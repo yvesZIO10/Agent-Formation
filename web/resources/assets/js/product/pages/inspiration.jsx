@@ -1,32 +1,63 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Database, FileText, FileVideo, Globe, LayoutTemplate, Lightbulb, MessageCircleQuestion, Presentation, Sheet, Sparkles } from 'lucide-react';
+import { ArrowRight, Database, FileText, FileVideo, Globe, Lightbulb, MessageCircleQuestion, Presentation, Sheet, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { EmptyState, LoadError, Loading, PageHeader, SideSubMenuLayout } from '../common';
-import { api, dateOf, dateTimeOf, humanError, useResource } from '../lib';
-import { Button } from '../ui/button';
+import { EmptyState, LoadError, Loading } from '../common';
+import { api, cn, dateOf, dateTimeOf, humanError, useResource } from '../lib';
 import { useConversations, useSession } from '../shell';
+import { ArtifactCard, ArtifactSubToolbar } from '../ui/artifact-card';
+import { Button } from '../ui/button';
 import { examples, templates } from '../templates';
 import { InspirationMasonry } from './StyleGallery';
 
 const icons = { FileText, Sheet, Presentation, Database, Globe };
 
-function Tile({ icon: Icon, title, meta, text, onClick, action }) {
+const SOFTWARE_WASH = {
+    Word: 'bg-sky-100/75 text-sky-700 dark:bg-sky-950/35 dark:text-sky-300',
+    Excel: 'bg-emerald-100/70 text-emerald-700 dark:bg-emerald-950/35 dark:text-emerald-300',
+    PowerPoint: 'bg-orange-100/70 text-orange-700 dark:bg-orange-950/35 dark:text-orange-300',
+    Access: 'bg-rose-100/70 text-rose-700 dark:bg-rose-950/35 dark:text-rose-300',
+};
+
+/** Two-sheet paper miniature for prompt templates, examples, and employee questions. */
+function PromptPaperArtwork({ icon: Icon, title, text, phrasings = [], wash = 'bg-violet-100/65 text-violet-700 dark:bg-violet-950/30 dark:text-violet-300' }) {
     return (
-        <button
-            type="button"
-            onClick={onClick}
-            className="flex h-full min-w-0 flex-col gap-2 rounded-lg border border-stroke bg-surface p-4 text-left transition-[box-shadow,border-color] duration-150 hover:border-separator hover:shadow-float"
-        >
-            <span className="flex items-center gap-2 text-xs text-label-3">
-                {Icon && <Icon className="size-4 shrink-0" />}
-                <span className="truncate">{meta}</span>
-            </span>
-            <span className="line-clamp-2 break-words text-sm font-semibold text-label-1">{title}</span>
-            {text && <span className="line-clamp-3 break-words text-sm text-label-2">{text}</span>}
-            {action && <span className="mt-auto pt-1 text-sm text-primary">{action}</span>}
-        </button>
+        <div className={cn('relative size-full overflow-hidden', wash)}>
+            <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-7 top-4 bottom-[-14px] origin-bottom-left rotate-[-2deg] rounded-t-xl border border-black/[0.05] bg-surface/65 shadow-2xs dark:border-white/[0.06] dark:bg-surface/40"
+            />
+            <div className="relative mx-5 mt-4 flex h-[calc(100%-8px)] flex-col overflow-hidden rounded-t-xl border border-black/[0.07] bg-surface px-4 pt-3.5 pb-4 text-left shadow-[0_6px_20px_-10px_rgba(15,23,42,0.18)] transition-transform duration-200 group-hover:-translate-y-0.5 dark:border-white/[0.08]">
+                <div className="mb-1.5 flex items-center gap-1.5">
+                    {Icon && <Icon className="size-3.5 shrink-0 text-label-3" aria-hidden />}
+                    <p
+                        style={{ fontFamily: 'var(--font-editorial)' }}
+                        className="line-clamp-1 text-[12.5px] font-semibold leading-snug text-label-1"
+                    >
+                        {title}
+                    </p>
+                </div>
+                {text && (
+                    <p className="line-clamp-4 text-[10px] leading-[1.45] text-label-2">
+                        {text}
+                    </p>
+                )}
+                {phrasings.length > 0 && (
+                    <div className="mt-1 grid gap-1 overflow-hidden">
+                        {phrasings.slice(0, 3).map((p) => (
+                            <p key={p} className="truncate text-[9.5px] italic leading-[1.4] text-label-2/90">
+                                « {p} »
+                            </p>
+                        ))}
+                    </div>
+                )}
+                <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-surface via-surface/85 to-transparent"
+                />
+            </div>
+        </div>
     );
 }
 
@@ -46,7 +77,6 @@ function StyleDnaGallery({ workspace, create }) {
             showHeader={false}
             showSearch
             includeTemplates={false}
-            columnsClass="columns-1 gap-4 sm:columns-2 lg:columns-3 xl:columns-4"
             actionLabel="Créer dans ce style"
             onApplyPrompt={(prompt) => create(prompt)}
         />
@@ -61,26 +91,37 @@ function askedPrompt(group) {
         : __('An employee asked the assistant « :question »:others. None of our courses answers it. Prepare a tutorial that does.', { question: group.question, others });
 }
 
-/** A group of questions alike: what was asked, how often, by whom if the company shows it. */
-function AskedCard({ group, busy, actions }) {
+/** A group of questions alike, styled as a Claude Artifact card. */
+function AskedCard({ group, busy, onPrimary, actions }) {
     const asked = group.people === 1 ? __('1 person') : __(':count people', { count: group.people });
+    const countPill = group.count > group.people ? `${asked} · ${__(':n times', { n: group.count })}` : asked;
+    const extraMeta = [
+        dateOf(group.last_at),
+        group.names && group.names.length > 0 ? __('Asked by :names', { names: group.names.join(', ') }) : null,
+        group.buyers > 0 ? (group.buyers === 1 ? __('Including 1 buyer of the market place') : __('Including :n buyers of the market place', { n: group.buyers })) : null,
+    ].filter(Boolean);
+
     return (
-        <li className="grid content-start gap-3 rounded-lg border border-stroke bg-surface p-4" data-testid="asked-group">
-            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-label-3">
-                <MessageCircleQuestion className="size-4" aria-hidden />
-                <span>{asked}</span>
-                {group.count > group.people && <span>· {__(':n times', { n: group.count })}</span>}
-                <span>· {dateOf(group.last_at)}</span>
-            </span>
-            <span className="break-words text-sm font-semibold text-label-1">{group.question}</span>
-            {group.phrasings.length > 0 && (
-                <ul className="grid gap-1 text-sm text-label-2">
-                    {group.phrasings.map((p) => <li key={p} className="break-words">« {p} »</li>)}
-                </ul>
-            )}
-            {group.names && group.names.length > 0 && <span className="text-xs text-label-2">{__('Asked by :names', { names: group.names.join(', ') })}</span>}
-            {group.buyers > 0 && <span className="text-xs text-label-2">{group.buyers === 1 ? __('Including 1 buyer of the market place') : __('Including :n buyers of the market place', { n: group.buyers })}</span>}
-            <span className="flex flex-wrap gap-2">{actions(busy)}</span>
+        <li data-testid="asked-group">
+            <ArtifactCard
+                variant="course"
+                title={group.question}
+                onClick={onPrimary}
+                bottomRightPill={countPill}
+                statusDot="warning"
+                metaParts={extraMeta}
+                titleClamp={2}
+                artwork={(
+                    <PromptPaperArtwork
+                        icon={MessageCircleQuestion}
+                        title={group.question}
+                        phrasings={group.phrasings}
+                        text={group.phrasings.length === 0 ? __('When the assistant does not find the answer in your courses, the question comes here: an idea of tutorial.') : null}
+                        wash="bg-amber-100/65 text-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
+                    />
+                )}
+                notice={<div className="flex flex-wrap gap-1.5 pt-1">{actions(busy)}</div>}
+            />
         </li>
     );
 }
@@ -123,39 +164,44 @@ function Asked({ workspace, create }) {
                     </EmptyState>
                 )
                 : (
-                    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        {lists.open.map((group) => (
-                            <AskedCard
-                                key={group.id}
-                                group={group}
-                                actions={() => (
-                                    <>
-                                        <Button
-                                            size="sm"
-                                            busy={busy === group.id}
-                                            onClick={async () => {
-                                                if (await act(group, 'request')) {
-                                                    create(askedPrompt(group));
-                                                }
-                                            }}
-                                        >
-                                            {__('Make it a tutorial')}
-                                        </Button>
-                                        <Button size="sm" variant="ghost" disabled={busy === group.id} onClick={async () => (await act(group, 'dismiss')) && toast.success(__('Set aside.'))}>{__('Set it aside')}</Button>
-                                    </>
-                                )}
-                            />
-                        ))}
+                    <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
+                        {lists.open.map((group) => {
+                            const startTutorial = async () => {
+                                if (await act(group, 'request')) {
+                                    create(askedPrompt(group));
+                                }
+                            };
+                            return (
+                                <AskedCard
+                                    key={group.id}
+                                    group={group}
+                                    busy={busy === group.id}
+                                    onPrimary={startTutorial}
+                                    actions={() => (
+                                        <>
+                                            <Button size="sm" busy={busy === group.id} onClick={startTutorial}>
+                                                {__('Make it a tutorial')}
+                                            </Button>
+                                            <Button size="sm" variant="ghost" disabled={busy === group.id} onClick={async () => (await act(group, 'dismiss')) && toast.success(__('Set aside.'))}>
+                                                {__('Set it aside')}
+                                            </Button>
+                                        </>
+                                    )}
+                                />
+                            );
+                        })}
                     </ul>
                 )}
             {lists.requested.length > 0 && (
                 <section className="grid gap-3">
-                    <h2 className="text-sm font-semibold text-label-2">{__('A tutorial asked')}</h2>
-                    <ul className="grid gap-3 opacity-80 sm:grid-cols-2 lg:grid-cols-3">
+                    <h2 className="text-xs font-medium uppercase tracking-[0.06em] text-label-3">{__('A tutorial asked')}</h2>
+                    <ul className="grid grid-cols-1 gap-x-5 gap-y-7 opacity-75 sm:grid-cols-2 lg:grid-cols-3">
                         {lists.requested.map((group) => (
                             <AskedCard
                                 key={group.id}
                                 group={group}
+                                busy={busy === group.id}
+                                onPrimary={() => act(group, 'reopen')}
                                 actions={() => <Button size="sm" variant="ghost" busy={busy === group.id} onClick={() => act(group, 'reopen')}>{__('Open again')}</Button>}
                             />
                         ))}
@@ -187,18 +233,27 @@ function Made({ workspace, onUse }) {
         );
     }
     return (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
             {made.map((r) => (
-                <Tile
-                    key={r.id}
-                    icon={FileVideo}
-                    meta={dateTimeOf(r.created_at)}
-                    title={tutorialTitle(r)}
-                    action={__('Start a request from it')}
-                    onClick={() => onUse(r.prompt)}
-                />
+                <li key={r.id}>
+                    <ArtifactCard
+                        variant="media"
+                        title={tutorialTitle(r)}
+                        posterUrl={r.poster_url || null}
+                        fallbackIcon={FileVideo}
+                        onClick={() => onUse(r.prompt)}
+                        hoverBadge={(
+                            <>
+                                {__('Start a request from it')}
+                                <ArrowRight className="size-3" aria-hidden />
+                            </>
+                        )}
+                        metaParts={[dateTimeOf(r.created_at)]}
+                        titleClamp={2}
+                    />
+                </li>
             ))}
-        </div>
+        </ul>
     );
 }
 
@@ -211,54 +266,97 @@ export function Inspiration() {
         ['styles', 'templates', 'made', 'examples', 'asked'].includes(initialTab) ? initialTab : 'styles',
     );
 
+    const tabs = [
+        { key: 'styles', label: 'Directions vidéo', testId: 'inspiration-tab-styles' },
+        { key: 'templates', label: __('Templates'), testId: 'inspiration-tab-templates' },
+        { key: 'made', label: __('Your tutorials'), testId: 'inspiration-tab-made' },
+        { key: 'examples', label: __('Examples'), testId: 'inspiration-tab-examples' },
+        { key: 'asked', label: __('Asked by your employees'), testId: 'inspiration-tab-asked' },
+    ];
+
     return (
-        <>
-            <PageHeader title={__('Inspiration')} />
-            <SideSubMenuLayout
-                value={tab}
-                onChange={setTab}
-                ariaLabel={__('Inspiration')}
-                sections={[
-                    {
-                        label: __('Inspiration'),
-                        items: [
-                            { key: 'styles', icon: Sparkles, label: 'Directions vidéo', testId: 'inspiration-tab-styles' },
-                            { key: 'templates', icon: LayoutTemplate, label: __('Templates'), testId: 'inspiration-tab-templates' },
-                            { key: 'made', icon: FileVideo, label: __('Your tutorials'), testId: 'inspiration-tab-made' },
-                            { key: 'examples', icon: Lightbulb, label: __('Examples'), testId: 'inspiration-tab-examples' },
-                            // What the employees asked the assistant, left unanswered (lot 7, PR 3).
-                            { key: 'asked', icon: MessageCircleQuestion, label: __('Asked by your employees'), testId: 'inspiration-tab-asked' },
-                        ],
-                    },
-                ]}
-            >
-                {tab === 'styles' && <StyleDnaGallery workspace={workspace} create={create} />}
-                {tab === 'templates' && (
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        {templates().map((t) => (
-                            <Tile
-                                key={t.title}
-                                icon={icons[t.icon]}
-                                meta={t.software}
+        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 gap-6 pb-10">
+            <div className="grid gap-3">
+                <h1
+                    style={{ fontFamily: 'var(--font-editorial)' }}
+                    className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
+                >
+                    {__('Inspiration')}
+                </h1>
+                <ArtifactSubToolbar
+                    tabs={tabs}
+                    value={tab}
+                    onChange={setTab}
+                    ariaLabel={__('Inspiration')}
+                />
+            </div>
+
+            {tab === 'styles' && <StyleDnaGallery workspace={workspace} create={create} />}
+
+            {tab === 'templates' && (
+                <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
+                    {templates().map((t) => (
+                        <li key={t.title}>
+                            <ArtifactCard
+                                variant="course"
                                 title={t.title}
-                                text={t.prompt}
-                                action={__('Use this template')}
                                 onClick={() => create(t.prompt)}
+                                bottomRightPill={t.software}
+                                hoverBadge={(
+                                    <>
+                                        {__('Use this template')}
+                                        <ArrowRight className="size-3" aria-hidden />
+                                    </>
+                                )}
+                                metaParts={[t.software, __('Templates')]}
+                                titleClamp={2}
+                                artwork={(
+                                    <PromptPaperArtwork
+                                        icon={icons[t.icon]}
+                                        title={t.title}
+                                        text={t.prompt}
+                                        wash={SOFTWARE_WASH[t.software] || 'bg-violet-100/65 text-violet-700 dark:bg-violet-950/30 dark:text-violet-300'}
+                                    />
+                                )}
                             />
-                        ))}
-                    </div>
-                )}
-                {tab === 'made' && <Made workspace={workspace} onUse={(prompt) => create(prompt)} />}
-                {tab === 'asked' && <Asked workspace={workspace} create={create} />}
-                {tab === 'examples' && (
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        {examples().map((e) => (
-                            <Tile key={e.title} icon={Lightbulb} meta={__('Example')} title={e.title} text={e.text} />
-                        ))}
-                    </div>
-                )}
-            </SideSubMenuLayout>
-        </>
+                        </li>
+                    ))}
+                </ul>
+            )}
+
+            {tab === 'made' && <Made workspace={workspace} onUse={(prompt) => create(prompt)} />}
+            {tab === 'asked' && <Asked workspace={workspace} create={create} />}
+
+            {tab === 'examples' && (
+                <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
+                    {examples().map((e) => (
+                        <li key={e.title}>
+                            <ArtifactCard
+                                variant="course"
+                                title={e.title}
+                                onClick={() => create(e.text)}
+                                hoverBadge={(
+                                    <>
+                                        {__('Start a request from it')}
+                                        <ArrowRight className="size-3" aria-hidden />
+                                    </>
+                                )}
+                                metaParts={[__('Example')]}
+                                titleClamp={2}
+                                artwork={(
+                                    <PromptPaperArtwork
+                                        icon={Lightbulb}
+                                        title={e.title}
+                                        text={e.text}
+                                        wash="bg-sky-100/65 text-sky-700 dark:bg-sky-950/30 dark:text-sky-300"
+                                    />
+                                )}
+                            />
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
     );
 }
 
