@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Agent\Infrastructure\MediaStore;
 use Assistant\Application\SopStudio;
 use Conversation\Infrastructure\LiveSessions;
 use Easy\Http\Message\RequestMethod;
@@ -13,6 +14,8 @@ use Laminas\Diactoros\Stream;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Exceptions\HttpException;
+use Presentation\Exceptions\NotFoundException;
+use Presentation\Http\Message\CallbackStream;
 use Presentation\Response\JsonResponse;
 use Presentation\Response\Response;
 use Psr\Http\Message\ResponseInterface;
@@ -20,9 +23,13 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Ramsey\Uuid\Uuid;
 use RuntimeException;
+use Throwable;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
  * Complete API surface for the SOP Process Studio inside the Enterprise Knowledge Base:
+ * - GET  /[uuid:id]/knowledge/captures/[*:capture]
  * - GET  /[uuid:id]/knowledge/sop/templates
  * - POST /[uuid:id]/knowledge/sop
  * - GET  /[uuid:id]/knowledge/sop/[uuid:kid]
@@ -34,10 +41,13 @@ use RuntimeException;
  * - POST /[uuid:id]/knowledge/sop/[uuid:kid]/versions/[i:ver]/restore
  * - GET  /[uuid:id]/knowledge/sop/[uuid:kid]/pdf
  * - POST /[uuid:id]/knowledge/sop/[uuid:kid]/interview
+ * - POST /[uuid:id]/knowledge/sop/[uuid:kid]/interview/stream
+ * - POST /[uuid:id]/knowledge/sop/[uuid:kid]/confirm-action
  * - POST /[uuid:id]/knowledge/sop/[uuid:kid]/voice/session
  * - POST /[uuid:id]/knowledge/sop/[uuid:kid]/voice/tools
  * - POST /[uuid:id]/knowledge/sop/[uuid:kid]/voice/items
  */
+#[Route(path: '/[uuid:id]/knowledge/captures/[*:capture]', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/knowledge/sop/templates', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/knowledge/sop/templates', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/knowledge/sop/templates/[uuid:tid]', method: RequestMethod::DELETE)]
@@ -51,6 +61,8 @@ use RuntimeException;
 #[Route(path: '/[uuid:id]/knowledge/sop/[uuid:kid]/versions/[i:ver]/restore', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/knowledge/sop/[uuid:kid]/pdf', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/knowledge/sop/[uuid:kid]/interview', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/knowledge/sop/[uuid:kid]/interview/stream', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/knowledge/sop/[uuid:kid]/confirm-action', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/knowledge/sop/[uuid:kid]/assist', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/knowledge/sop/[uuid:kid]/comments', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/knowledge/sop/[uuid:kid]/comments', method: RequestMethod::POST)]
@@ -65,6 +77,7 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
         private WorkspaceAccessControl $ac,
         private SopStudio $sop,
         private LiveSessions $live,
+        private MediaStore $store,
     ) {
     }
 
@@ -84,6 +97,11 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
         }
 
         try {
+            $capture = (string) ($request->getAttribute('capture') ?? '');
+            if ($method === RequestMethod::GET->value && $capture !== '') {
+                return $this->serveCapture($workspace, $capture);
+            }
+
             if ($method === RequestMethod::GET->value && str_ends_with($path, '/knowledge/sop/templates')) {
                 return new JsonResponse(['data' => $this->sop->listWorkspaceTemplates($workspace)]);
             }
@@ -177,6 +195,36 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
                 $publish = (bool) ($body['publish'] ?? false);
                 $res = $this->sop->restoreVersion($workspace, $user, $kid, $ver, $publish);
                 $res['my_access'] = $access;
+
+                return new JsonResponse(['data' => $res]);
+            }
+
+            if ($method === RequestMethod::POST->value && str_ends_with($path, '/interview/stream')) {
+                $requireEdit();
+                $message = trim((string) ($body['message'] ?? ''));
+                if ($message === '') {
+                    throw new RuntimeException('Le message ne peut pas être vide.');
+                }
+                if (session_status() === PHP_SESSION_ACTIVE) {
+                    session_write_close();
+                }
+
+                return (new Response())
+                    ->withHeader('Content-Type', 'text/event-stream; charset=utf-8')
+                    ->withHeader('Cache-Control', 'no-store')
+                    ->withHeader('X-Accel-Buffering', 'no')
+                    ->withBody(new CallbackStream(fn() => $this->streamInterview($workspace, $user, $kid, $message, $access)));
+            }
+
+            if ($method === RequestMethod::POST->value && str_ends_with($path, '/confirm-action')) {
+                $requireEdit();
+                $toolName = trim((string) ($body['name'] ?? $body['tool'] ?? ''));
+                $input = is_array($body['input'] ?? null) ? $body['input'] : [];
+                $confirmed = (bool) ($body['confirmed'] ?? false);
+                $res = $this->sop->confirmAction($workspace, $user, $kid, $toolName, $input, $confirmed);
+                if (isset($res['sop']) && is_array($res['sop'])) {
+                    $res['sop']['my_access'] = $access;
+                }
 
                 return new JsonResponse(['data' => $res]);
             }
@@ -305,5 +353,68 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
         } catch (RuntimeException $e) {
             throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY);
         }
+    }
+
+    private function streamInterview(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        string $kid,
+        string $message,
+        string $access,
+    ): string {
+        ignore_user_abort(false);
+        while (ob_get_level() > 0) {
+            ob_end_flush();
+        }
+        $send = static function (string $event, array $data) use ($access): void {
+            if (isset($data['sop']) && is_array($data['sop'])) {
+                $data['sop']['my_access'] = $access;
+            }
+            echo "event: {$event}\ndata: " . json_encode($data, JSON_UNESCAPED_UNICODE) . "\n\n";
+            flush();
+        };
+
+        try {
+            $this->sop->streamInterviewTurn(
+                $workspace,
+                $user,
+                $kid,
+                $message,
+                $send,
+                static fn(): bool => connection_aborted() !== 0,
+            );
+        } catch (RuntimeException $e) {
+            $send('error', ['message' => $e->getMessage()]);
+        } catch (Throwable) {
+            $send('error', ['message' => "La réponse de l'IA s'est arrêtée avant la fin."]);
+        }
+
+        return '';
+    }
+
+    private function serveCapture(WorkspaceEntity $workspace, string $capture): ResponseInterface
+    {
+        $safe = strtolower(trim($capture));
+        if (preg_match('/\A[a-f0-9]{12}_cap_[a-z0-9_-]{1,64}\.(png|mp4)\z/', $safe) !== 1) {
+            throw new NotFoundException(param: 'capture');
+        }
+        $key = sprintf('workspaces/%s/captures/%s', $workspace->getId(), $safe);
+        $bytes = $this->store->read($key);
+        if ($bytes === '') {
+            throw new NotFoundException(param: 'capture');
+        }
+        $ext = pathinfo($safe, PATHINFO_EXTENSION);
+        $mime = $ext === 'mp4' ? 'video/mp4' : 'image/png';
+        $stream = new Stream('php://temp', 'wb+');
+        $stream->write($bytes);
+        $stream->rewind();
+
+        return new Response($stream, StatusCode::OK, [
+            'Content-Type' => $mime,
+            'Content-Length' => (string) strlen($bytes),
+            'Content-Disposition' => sprintf('inline; filename="%s"', $safe),
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, max-age=3600',
+        ]);
     }
 }

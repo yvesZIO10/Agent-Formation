@@ -4,16 +4,18 @@ declare(strict_types=1);
 
 namespace Conversation\Application\Tools;
 
+use Ai\Application\Agent\AgentContext;
+use Ai\Application\Agent\AgentToolInterface;
 use Conversation\Application\ConversationTool;
 use Conversation\Domain\Entities\ConversationEntity;
 use User\Domain\Entities\UserEntity;
 
 /**
- * Live task checklist & focus indicator (Antigravity-style progress UI in the creator thread).
- * Never requires confirmation and runs instantly in-process; ConversationTurns streams a
- * dedicated `progress` SSE event so the UI shows live steps + shimmering focus line + timer.
+ * Live task checklist & focus indicator (Antigravity-style progress UI across every creator surface).
+ * Never requires confirmation and runs instantly in-process; streams a dedicated `progress` SSE event
+ * so the UI shows live steps + shimmering focus line + timer.
  */
-class UpdateProgressTool implements ConversationTool
+class UpdateProgressTool implements ConversationTool, AgentToolInterface
 {
     private const STATUSES = ['pending', 'in_progress', 'done', 'skipped', 'failed'];
 
@@ -60,6 +62,14 @@ class UpdateProgressTool implements ConversationTool
     public function call(ConversationEntity $conversation, UserEntity $user, array $input): array
     {
         $clean = self::sanitize($input);
+
+        return ['ok' => true] + $clean;
+    }
+
+    public function execute(AgentContext $context, array $input): array
+    {
+        $clean = self::sanitize($input);
+        $context->emit('progress', $clean);
 
         return ['ok' => true] + $clean;
     }

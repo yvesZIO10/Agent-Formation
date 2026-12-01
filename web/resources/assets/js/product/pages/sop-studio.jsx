@@ -51,6 +51,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
+import { getCsrfToken } from '../../helpers';
 import { Forbidden, LoadError, Loading, PageHeader } from '../common';
 import { api, cn, humanError, upload, useResource } from '../lib';
 import { UnfoldSidebar, useSession } from '../shell';
@@ -104,6 +105,21 @@ const FOLLOW_UPS = [
     'Ajouter les points de contrôle et cas limites',
     'Générer le schéma de flux Mermaid',
 ];
+
+const SOP_TOOL_FOCUS = {
+    update_sop_meta: 'Mise à jour des métadonnées du SOP…',
+    upsert_sop_section: 'Rédaction d’une section en direct…',
+    append_sop_step: 'Ajout d’une étape numérotée…',
+    upsert_sop_mermaid: 'Génération du schéma de flux Mermaid…',
+    replace_sop_document: 'Refonte complète du document SOP…',
+    insert_sop_visual: 'Insertion du visuel dans le document…',
+    capture_product_visual: 'Capture en direct de l’écran produit…',
+    search_knowledge_base: 'Recherche dans la base de connaissances…',
+    search_company_knowledge: 'Recherche dans la base de connaissances…',
+    use_knowledge_asset: 'Lecture d’un document ou asset d’entreprise…',
+    find_tutorials: 'Consultation de la bibliothèque…',
+    memory: 'Consultation de la mémoire d’entreprise…',
+};
 
 const FALLBACK_TEMPLATES = [
     {
@@ -987,6 +1003,10 @@ export function SopStudioPage() {
     const [messages, setMessages] = useState([]);
     const [chatInput, setChatInput] = useState('');
     const [sendingChat, setSendingChat] = useState(false);
+    const [streamingText, setStreamingText] = useState('');
+    const [streamingFocus, setStreamingFocus] = useState('');
+    const [pendingConfirmations, setPendingConfirmations] = useState([]);
+    const [confirmingId, setConfirmingId] = useState(null);
     const [saveState, setSaveState] = useState('saved');
     const [liveNote, setLiveNote] = useState(null);
 
@@ -1024,6 +1044,7 @@ export function SopStudioPage() {
     const saveTimerRef = useRef(null);
     const savingInFlightRef = useRef(false);
     const noteTimerRef = useRef(null);
+    const streamAbortRef = useRef(null);
     const viewportRef = useRef(null);
     const imageInputRef = useRef(null);
     const fileImportRef = useRef(null);
@@ -1233,6 +1254,7 @@ export function SopStudioPage() {
     useEffect(() => () => {
         clearTimeout(saveTimerRef.current);
         clearTimeout(noteTimerRef.current);
+        streamAbortRef.current?.abort();
     }, []);
 
     // Live collaborative presence & sync heartbeat (3.5s)
@@ -1427,6 +1449,36 @@ export function SopStudioPage() {
         });
     };
 
+    const stopInterviewStream = useCallback(() => {
+        streamAbortRef.current?.abort();
+        streamAbortRef.current = null;
+    }, []);
+
+    const handleConfirmCrossAction = async (item, confirmed) => {
+        if (!item || confirmingId) return;
+        setConfirmingId(item.id);
+        try {
+            const res = await api('POST', `${base}/sop/${sopId}/confirm-action`, {
+                name: item.name,
+                input: item.input || {},
+                confirmed: Boolean(confirmed),
+            });
+            setPendingConfirmations((prev) => prev.filter((c) => c.id !== item.id));
+            if (res.data?.sop) {
+                syncSopState(res.data.sop, { bumpEditor: false });
+            }
+            if (confirmed) {
+                toast.success(res.data?.summary || __('Action executed.'));
+            } else {
+                toast(res.data?.summary || __('Action cancelled.'));
+            }
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setConfirmingId(null);
+        }
+    };
+
     const sendInterviewMessage = async (textOverride = null) => {
         const clean = String(typeof textOverride === 'string' ? textOverride : chatInput).trim();
         if (!clean || sendingChat) return;
@@ -1443,21 +1495,148 @@ export function SopStudioPage() {
             { id: optimisticId, role: 'user', content: clean, ops: [], created_at: new Date().toISOString() },
         ]);
         setSendingChat(true);
+        setStreamingText('');
+        setStreamingFocus('');
+        setPendingConfirmations([]);
+
+        const controller = new AbortController();
+        streamAbortRef.current = controller;
+        let receivedDone = false;
+        let updatedDuringStream = false;
+
         try {
-            const res = await api('POST', `${base}/sop/${sopId}/interview`, { message: clean });
-            const d = res.data;
-            if (d?.sop) {
-                syncSopState(d.sop, {
-                    bumpEditor: (d.changed_sections || []).length > 0,
-                    highlight: d.changed_sections || [],
-                });
+            const headers = {
+                Accept: 'text/event-stream',
+                'Content-Type': 'application/json',
+            };
+            const csrf = getCsrfToken();
+            if (csrf) {
+                headers['X-CSRF-Token'] = decodeURIComponent(csrf);
+            }
+
+            const response = await fetch(`${base}/sop/${sopId}/interview/stream`, {
+                method: 'POST',
+                headers,
+                credentials: 'same-origin',
+                signal: controller.signal,
+                body: JSON.stringify({ message: clean }),
+            });
+
+            if (!response.ok || !response.body) {
+                let errData = {};
+                try {
+                    errData = await response.json();
+                } catch {
+                    // ignore non-JSON body
+                }
+                const err = new Error(errData?.message || `HTTP ${response.status}`);
+                err.status = response.status;
+                err.code = errData?.code;
+                throw err;
+            }
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+
+            const handleSseBlock = (rawBlock) => {
+                const lines = rawBlock.split(/\r?\n/);
+                let evType = 'message';
+                const dataLines = [];
+                for (const line of lines) {
+                    if (line.startsWith('event:')) {
+                        evType = line.slice(6).trim();
+                    } else if (line.startsWith('data:')) {
+                        dataLines.push(line.slice(5).trimStart());
+                    }
+                }
+                if (dataLines.length === 0) return;
+                let payload = null;
+                try {
+                    payload = JSON.parse(dataLines.join('\n'));
+                } catch {
+                    return;
+                }
+
+                if (evType === 'text-delta' && typeof payload?.text === 'string') {
+                    setStreamingText((prev) => prev + payload.text);
+                } else if (evType === 'tool-call' && payload?.name) {
+                    setStreamingFocus(SOP_TOOL_FOCUS[payload.name] || `Exécution de ${payload.name}…`);
+                } else if (evType === 'progress' && payload?.focus) {
+                    setStreamingFocus(String(payload.focus));
+                } else if (evType === 'sop-updated' && payload?.sop) {
+                    updatedDuringStream = true;
+                    syncSopState(payload.sop, {
+                        bumpEditor: true,
+                        highlight: payload.changed_sections || (payload.summary ? [payload.summary] : []),
+                    });
+                } else if (evType === 'confirmation' && payload?.name) {
+                    setPendingConfirmations((prev) => {
+                        const id = payload.tool_use_id || `cf-${Date.now()}`;
+                        if (prev.some((x) => x.id === id)) return prev;
+                        return [...prev, {
+                            id,
+                            name: payload.name,
+                            input: payload.input || {},
+                            summary: payload.summary || payload.name,
+                        }];
+                    });
+                } else if (evType === 'done' && payload) {
+                    receivedDone = true;
+                    setStreamingText('');
+                    setStreamingFocus('');
+                    if (Array.isArray(payload.pending_confirmations)) {
+                        setPendingConfirmations(payload.pending_confirmations);
+                    }
+                    if (payload.sop) {
+                        syncSopState(payload.sop, {
+                            bumpEditor: (payload.changed_sections || []).length > 0 && !updatedDuringStream,
+                            highlight: payload.changed_sections || [],
+                        });
+                    }
+                } else if (evType === 'error') {
+                    toast.error(payload?.message || __('Something went wrong on our side. Try again in a moment.'));
+                }
+            };
+
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                let sepIdx;
+                while ((sepIdx = buffer.indexOf('\n\n')) !== -1) {
+                    const block = buffer.slice(0, sepIdx).trim();
+                    buffer = buffer.slice(sepIdx + 2);
+                    if (block) handleSseBlock(block);
+                }
+            }
+            if (buffer.trim()) {
+                handleSseBlock(buffer.trim());
+            }
+
+            if (!receivedDone) {
+                const refreshed = await api('GET', `${base}/sop/${sopId}`);
+                if (refreshed?.data) {
+                    syncSopState(refreshed.data, { bumpEditor: false });
+                }
             }
         } catch (err) {
-            toast.error(humanError(err));
-            setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
-            setChatInput(clean);
+            if (err?.name === 'AbortError') {
+                api('GET', `${base}/sop/${sopId}`)
+                    .then((r) => r?.data && syncSopState(r.data, { bumpEditor: false }))
+                    .catch(() => {});
+            } else {
+                toast.error(humanError(err));
+                if (!updatedDuringStream) {
+                    setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
+                    setChatInput(clean);
+                }
+            }
         } finally {
+            streamAbortRef.current = null;
             setSendingChat(false);
+            setStreamingText('');
+            setStreamingFocus('');
         }
     };
 
@@ -1695,7 +1874,7 @@ export function SopStudioPage() {
     const tagsList = tagsInput.split(',').map((t) => t.trim()).filter(Boolean);
     const hasMeta = Boolean(meta.owner || meta.roles || meta.tools || meta.frequency || meta.sla);
 
-    const scrollKey = `${messages.length}:${sendingChat}`;
+    const scrollKey = `${messages.length}:${sendingChat}:${streamingText.length}:${streamingFocus}:${pendingConfirmations.length}`;
 
     const composerNode = isVoiceActiveHere ? (
         <VoiceConsole compact />
@@ -1706,6 +1885,8 @@ export function SopStudioPage() {
             setText={setChatInput}
             onSend={sendInterviewMessage}
             sending={sendingChat}
+            running={sendingChat}
+            onStop={stopInterviewStream}
             placeholder={__('Describe a step, rule, tool or ask the AI to refine the SOP…')}
             ariaLabel={__('Describe a step, rule, tool or ask the AI to refine the SOP…')}
             leftActions={(
@@ -2810,7 +2991,73 @@ export function SopStudioPage() {
                                 )
                             ))}
 
-                            {sendingChat && <ChatStreamingDots label={__('Updating your SOP document…')} />}
+                            {sendingChat && (
+                                <div className="grid gap-2" data-testid="sop-streaming-turn">
+                                    {streamingFocus && (
+                                        <div
+                                            className="inline-flex w-fit items-center gap-2 rounded-full border border-stroke bg-fill-1/80 px-3 py-1 text-xs font-medium text-label-2"
+                                            data-testid="sop-streaming-focus"
+                                        >
+                                            <Loader2 className="size-3.5 animate-spin text-primary" />
+                                            <span>{streamingFocus}</span>
+                                        </div>
+                                    )}
+                                    {streamingText ? (
+                                        <ChatAssistantTurn
+                                            compact
+                                            text={streamingText}
+                                            scope="sop-stream-live"
+                                        />
+                                    ) : (
+                                        <ChatStreamingDots label={streamingFocus || __('Updating your SOP document…')} />
+                                    )}
+                                </div>
+                            )}
+
+                            {pendingConfirmations.length > 0 && (
+                                <div className="grid gap-2" data-testid="sop-confirmations">
+                                    {pendingConfirmations.map((pc) => (
+                                        <div
+                                            key={pc.id}
+                                            data-testid="sop-confirm-card"
+                                            className="grid gap-2.5 rounded-xl border border-primary/30 bg-primary/[0.04] p-3.5"
+                                        >
+                                            <div className="flex items-start gap-2">
+                                                <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" />
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="text-xs font-semibold text-label-1">{pc.summary || pc.name}</p>
+                                                    <p className="mt-0.5 text-[11px] text-label-3">
+                                                        {__('Confirmation required before launching this action.')}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center justify-end gap-1.5">
+                                                <Button
+                                                    type="button"
+                                                    size="xs"
+                                                    variant="outline"
+                                                    disabled={confirmingId === pc.id}
+                                                    onClick={() => handleConfirmCrossAction(pc, false)}
+                                                    data-testid="sop-confirm-cancel"
+                                                >
+                                                    {__('Cancel')}
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    size="xs"
+                                                    disabled={confirmingId === pc.id}
+                                                    onClick={() => handleConfirmCrossAction(pc, true)}
+                                                    data-testid="sop-confirm-approve"
+                                                >
+                                                    {confirmingId === pc.id && <Loader2 className="size-3 animate-spin" />}
+                                                    <Check className="size-3.5" />
+                                                    {__('Confirm')}
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
 
                             {!sendingChat && messages.length <= 2 && (
                                 <ChatFollowUps

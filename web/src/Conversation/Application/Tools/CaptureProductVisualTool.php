@@ -212,9 +212,10 @@ final class CaptureProductVisualTool implements ConversationTool, AgentToolInter
                 ]);
                 $publicUrl = sprintf('/api/workspaces/%s/media/%s/assets/%s', $workspace->getId(), $media->getId(), $fileName);
             } else {
-                $s3Key = sprintf('workspaces/%s/captures/%s_%s', $workspace->getId(), bin2hex(random_bytes(6)), $fileName);
+                $captureName = sprintf('%s_%s', bin2hex(random_bytes(6)), $fileName);
+                $s3Key = sprintf('workspaces/%s/captures/%s', $workspace->getId(), $captureName);
                 $this->store->put($s3Key, $png, 'image/png');
-                $publicUrl = $this->store->getUrl($s3Key, 86400);
+                $publicUrl = sprintf('/api/workspaces/%s/knowledge/captures/%s', $workspace->getId(), $captureName);
             }
 
             return [
@@ -230,7 +231,7 @@ final class CaptureProductVisualTool implements ConversationTool, AgentToolInter
                 'preview_keys' => [['scene' => 1, 'key' => $s3Key]],
                 'next' => $media instanceof MediaAssetEntity
                     ? "Capture produit réelle prête dans `assets/{$fileName}` : vérifie l'image reçue en Vision puis intègre-la dans ta scène (`<img src=\"assets/{$fileName}\">` ou `<canvas>`)."
-                    : "Capture produit réelle enregistrée (`storage_key`: {$s3Key}) : tu peux l'insérer dans le document ou le SOP.",
+                    : "Capture produit réelle enregistrée (`url`: {$publicUrl}) : appelle immédiatement `insert_sop_visual` avec `image_url: \"{$publicUrl}\"` pour l'insérer dans le SOP.",
             ];
         }
 
@@ -265,13 +266,14 @@ final class CaptureProductVisualTool implements ConversationTool, AgentToolInter
             ]);
             $publicUrl = sprintf('/api/workspaces/%s/media/%s/assets/%s', $workspace->getId(), $media->getId(), $fileName);
         } else {
-            $s3Key = sprintf('workspaces/%s/captures/%s_%s', $workspace->getId(), bin2hex(random_bytes(6)), $fileName);
+            $captureName = sprintf('%s_%s', bin2hex(random_bytes(6)), $fileName);
+            $s3Key = sprintf('workspaces/%s/captures/%s', $workspace->getId(), $captureName);
             $this->store->put($s3Key, $mp4, 'video/mp4');
             if (is_string($poster) && strlen($poster) > 100) {
                 $posterKey = $s3Key . '.poster.png';
                 $this->store->put($posterKey, $poster, 'image/png');
             }
-            $publicUrl = $this->store->getUrl($s3Key, 86400);
+            $publicUrl = sprintf('/api/workspaces/%s/knowledge/captures/%s', $workspace->getId(), $captureName);
         }
 
         return [

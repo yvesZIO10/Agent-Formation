@@ -5,22 +5,33 @@ declare(strict_types=1);
 namespace Assistant\Application;
 
 use Agent\Infrastructure\ClaudeRelay;
+use Ai\Application\Agent\AgentContext;
+use Ai\Application\Agent\AgentRuntime;
+use Ai\Application\Agent\CapabilityProfile;
+use Ai\Application\Agent\CapabilityRegistry;
+use Ai\Application\InlineAssistService;
+use Ai\Application\LlmGateway;
+use Closure;
+use Conversation\Application\Tools\MemoryTool;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Ramsey\Uuid\Uuid;
 use RuntimeException;
+use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use Shared\Infrastructure\Pdf\GuidePdf;
 use Throwable;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 
 /**
  * SOP Process Studio inside the Enterprise Knowledge Base:
  * - Creates & manages living Standard Operating Procedures (`kb_item.kind = 'sop'`)
  * - Maintains auto-saved working drafts separately from immutable published versions (`kb_item_version`)
  * - Guarantees RAG purity: ONLY the active published version is indexed section-by-section in Qdrant
- * - Powers both Hybrid Chat Interview (`ClaudeRelay`) and Live Voice WebRTC tools (`LiveSessions`)
+ * - Powers both Hybrid Chat Interview (unified `AgentRuntime` + SSE streaming + cross-module tools)
+ *   and Live Voice WebRTC tools (`LiveSessions`)
  * - Exports clean corporate PDFs (`GuidePdf`) with cover, TOC, metadata, and structured steps
  */
 final class SopStudio
@@ -28,6 +39,20 @@ final class SopStudio
     public const CHAT_MODEL = 'claude-sonnet-5-5';
     private const MAX_CONTENT_BYTES = 512 * 1024;
     private const MAX_HISTORY = 24;
+    private const MUTATING_TOOLS = [
+        'update_sop_meta',
+        'upsert_sop_section',
+        'append_sop_step',
+        'upsert_sop_mermaid',
+        'replace_sop_document',
+        'insert_sop_visual',
+    ];
+    private const CONFIRMABLE_CROSS_TOOLS = [
+        'create_training_request',
+        'build_course',
+        'write_quiz',
+        'draft_webinar',
+    ];
 
     public function __construct(
         private Connection $db,
@@ -35,6 +60,13 @@ final class SopStudio
         private ClaudeRelay $claude,
         private GuidePdf $pdf,
         private OrganizationRoles $orgRoles,
+        private LlmGateway $llm,
+        private AgentRuntime $runtime,
+        private CapabilityRegistry $registry,
+        private InlineAssistService $inlineAssist,
+        private MemoryTool $memory,
+        private WorkspaceMembershipRepositoryInterface $memberships,
+        private SecurityAuditTrail $audit,
     ) {
     }
 
@@ -1050,6 +1082,19 @@ MD,
                 ],
             ],
             [
+                'name' => 'insert_sop_visual',
+                'description' => "Insère une capture d'écran produit ou un visuel d'entreprise (`![légende](url)`) directement dans une section précise du document SOP (par exemple juste après `capture_product_visual(mode: \"web_screenshot\", attach_to_video: false)` ou `use_knowledge_asset(action: \"list_assets\")`).",
+                'input_schema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'image_url' => ['type' => 'string', 'description' => 'URL sûre de l\'image (`/api/workspaces/...` retournée par `capture_product_visual` ou `use_knowledge_asset`, ou URL https://).'],
+                        'caption' => ['type' => 'string', 'description' => 'Légende descriptive claire du visuel pour le lecteur (ex. "Tableau de bord principal").'],
+                        'section_heading' => ['type' => 'string', 'description' => 'Titre de la section `##` cible où insérer la capture (ex. "Étapes détaillées" ou "Aperçu visuel"). Créée automatiquement si absente.'],
+                    ],
+                    'required' => ['image_url', 'caption'],
+                ],
+            ],
+            [
                 'name' => 'search_company_knowledge',
                 'description' => 'Recherche dans les autres documents et SOP existants de l\'entreprise pour garantir la cohérence des outils, rôles et règles métier.',
                 'input_schema' => [
@@ -1064,9 +1109,9 @@ MD,
     }
 
     /**
-     * System prompt for the SOP Interviewer AI (used in both Chat and Live Voice brain).
+     * System prompt for the SOP Interviewer AI (used in both Chat Studio on AgentRuntime and Live Voice brain).
      */
-    public static function interviewerPrompt(array $sop, bool $oral = false): string
+    public static function interviewerPrompt(array $sop, bool $oral = false, string $memorySummary = ''): string
     {
         $meta = is_array($sop['sop_meta'] ?? null) ? $sop['sop_meta'] : [];
         $metaSummary = implode(' | ', array_filter([
@@ -1082,24 +1127,36 @@ MD,
             ? "\n- MODE VOCAL EN DIRECT : réponds en 1 à 2 phrases très naturelles à l'oral, sans listes ni Markdown. Utilise tes outils pour remplir le document à l'écran en silence, puis pose ta prochaine question courte."
             : "\n- MODE CHAT STUDIO : réponses concises, chaleureuses et structurées (2 à 4 phrases max), puis 1 à 2 questions ciblées pour avancer.";
 
+        $crossModuleBlock = $oral ? '' : <<<'CROSS'
+
+# Pouvoirs cross-modules à ta disposition
+Tu fais partie du moteur agentique unifié de DemoBox — tu peux combiner librement les outils de la plateforme selon le besoin du créateur :
+- **Captures produit réelles** : si l'utilisateur mentionne une URL web ou demande d'illustrer une étape avec un vrai écran, appelle `capture_product_visual(mode: "web_screenshot", url: "...", attach_to_video: false)` (tu verras la capture en Vision) puis insère-la aussitôt dans la bonne section avec `insert_sop_visual(image_url: <url retournée>, caption: "...", section_heading: "...")` !
+- **Base de connaissances & assets existants** : utilise `search_knowledge_base` et `use_knowledge_asset(action: "list_assets" | "read")` pour relire des documents internes ou insérer des visuels/logos déjà stockés via `insert_sop_visual`.
+- **Mémoire d'entreprise** : utilise `memory` pour relire ou mémoriser les conventions, termes métier et règles durables de l'entreprise.
+- **Déclencher une production depuis ce SOP** : si l'utilisateur veut transformer ce SOP en tutoriel filmé (`create_training_request`), en formation complète (`build_course`), y ajouter un quiz (`write_quiz`) ou lancer un Agent Live d'onboarding (`draft_webinar`), consulte d'abord `find_tutorials` si utile puis appelle directement l'outil concerné — une carte de confirmation apparaîtra au créateur avant toute création.
+CROSS;
+
+        $memorySection = trim($memorySummary) !== '' ? "\n" . trim($memorySummary) . "\n" : '';
+
         return <<<TXT
-Tu es l'architecte SOP en direct de DemoBox. Ta mission : interviewer l'utilisateur pour transformer son savoir métier oral ou écrit en une procédure opérationnelle standard (SOP) irréprochable, actionnable et prête à former ses équipes.
+Tu es l'architecte SOP en direct de DemoBox. Ta mission : interviewer l'utilisateur pour transformer son savoir métier oral ou écrit en une procédure opérationnelle standard (SOP) irréprochable, illustrée, actionnable et prête à former ses équipes.
 
 # Règles d'interview & rédaction en direct
 - Conduis l'entretien en 4 temps fluides, SANS jamais submerger l'utilisateur (1 à 2 questions courtes par tour) :
   1. Cadrage (objectif, déclencheur, rôles concernés, outils, fréquence/SLA)
-  2. Étapes chronologiques précises (actions concrètes, champs/règles, validations)
+  2. Étapes chronologiques précises (actions concrètes, champs/règles, validations, captures si utile)
   3. Contrôles qualité, cas limites, erreurs fréquentes et escalade
   4. Raffinage, diagramme de flux Mermaid si utile (`upsert_sop_mermaid`), et invitation à cliquer sur « Publier »
-- AGIS EN DIRECT : dès que l'utilisateur donne une info utile, appelle immédiatement `update_sop_meta`, `upsert_sop_section`, `append_sop_step` ou `upsert_sop_mermaid` pour remplir le document devant ses yeux AVANT de poser la question suivante.
+- AGIS EN DIRECT : dès que l'utilisateur donne une info utile ou demande un ajout/une capture, appelle immédiatement `update_sop_meta`, `upsert_sop_section`, `append_sop_step`, `insert_sop_visual` ou `upsert_sop_mermaid` pour remplir le document devant ses yeux AVANT de répondre.
 - Ne supprime jamais des détails déjà validés par l'utilisateur quand tu mets à jour une section : enrichis-les ou peaufine-les proprement.
 - Si l'utilisateur demande de peaufiner tout le document, réorganise-le clairement avec `replace_sop_document`.
-- Vérifie les outils et procédures déjà présents dans l'entreprise via `search_company_knowledge` si un doute existe.
-- Ne publie jamais tout seul : quand le SOP est complet, propose simplement à l'utilisateur de cliquer sur « Publier » pour enregistrer la version et l'indexer dans le RAG.{$oralRules}
+- Vérifie les outils et procédures déjà présents dans l'entreprise via `search_company_knowledge` ou `search_knowledge_base` si un doute existe.
+- Ne publie jamais tout seul : quand le SOP est complet, propose simplement à l'utilisateur de cliquer sur « Publier » pour enregistrer la version et l'indexer dans le RAG.{$oralRules}{$crossModuleBlock}{$memorySection}
 
 # État actuel du SOP en cours de rédaction
 Métadonnées : {$metaSummary}
-Version publiée actuelle : v{$sop['published_version']}
+Version publiée actuelle : v{$sop['published_version']} (révision brouillon : {$sop['draft_rev']})
 
 <document_sop_actuel>
 {$sop['draft_markdown']}
@@ -1126,7 +1183,7 @@ TXT;
         $changed = [];
         $summary = '';
 
-        if ($toolName === 'search_company_knowledge') {
+        if ($toolName === 'search_company_knowledge' || $toolName === 'search_knowledge_base') {
             $q = trim((string) ($input['query'] ?? ''));
             $res = $this->knowledge->search($workspace, $q, ['kind' => 'knowledge'], 5);
             return [
@@ -1136,6 +1193,15 @@ TXT;
                 'result' => ['chunks' => $res['chunks']],
                 'sop' => $sop,
             ];
+        }
+
+        // Optional optimistic revision lock so concurrent collaborators/tools never overwrite silently.
+        if (isset($input['base_rev']) && is_numeric($input['base_rev'])) {
+            $baseRev = (int) $input['base_rev'];
+            $currentRev = (int) ($sop['draft_rev'] ?? 1);
+            if ($baseRev > 0 && $baseRev < $currentRev) {
+                throw new RuntimeException("Conflit de révision brouillon (attendu v{$baseRev}, actuel v{$currentRev}) : le document vient d'être modifié par un collaborateur.");
+            }
         }
 
         if ($toolName === 'update_sop_meta') {
@@ -1195,6 +1261,17 @@ TXT;
             $markdown = self::upsertMarkdownSection($markdown, 'Schéma du flux', $body);
             $changed[] = 'Schéma du flux';
             $summary = 'Diagramme de flux Mermaid mis à jour';
+        } elseif ($toolName === 'insert_sop_visual') {
+            $imageUrl = self::validateVisualUrl(trim((string) ($input['image_url'] ?? '')));
+            $caption = trim((string) ($input['caption'] ?? 'Capture produit'));
+            $caption = str_replace(["\r", "\n", '[', ']'], [' ', ' ', '(', ')'], $caption);
+            if ($caption === '') {
+                $caption = 'Capture produit';
+            }
+            $targetHeading = trim((string) ($input['section_heading'] ?? ''));
+            [$markdown, $resolvedHeading] = self::appendVisualToMarkdown($markdown, $imageUrl, $caption, $targetHeading);
+            $changed[] = $resolvedHeading;
+            $summary = "Visuel « {$caption} » inséré dans « {$resolvedHeading} »";
         } elseif ($toolName === 'replace_sop_document') {
             $newMd = trim((string) ($input['content_markdown'] ?? ''));
             if ($newMd === '') {
@@ -1213,27 +1290,70 @@ TXT;
             'ok' => true,
             'summary' => $summary,
             'changed_sections' => $changed,
-            'result' => ['summary' => $summary, 'changed_sections' => $changed],
+            'result' => ['summary' => $summary, 'changed_sections' => $changed, 'draft_rev' => $updated['draft_rev'] ?? 1],
             'sop' => $updated,
         ];
     }
 
     /**
-     * Runs one hybrid Chat Interview turn via Claude with live SOP tool calls,
-     * applying every edit directly to the SOP draft and persisting the thread.
+     * Runs one hybrid Chat Interview turn (non-streaming JSON compatibility wrapper
+     * over the unified `AgentRuntime` streaming engine).
      *
-     * @return array{reply: string, ops: list<array{tool: string, summary: string, changed_sections: list<string>}>, changed_sections: list<string>, sop: array<string,mixed>}
+     * @return array{
+     *   status: string,
+     *   reply: string,
+     *   ops: list<array{tool: string, summary: string, changed_sections: list<string>}>,
+     *   changed_sections: list<string>,
+     *   pending_confirmations: list<array{id: string, name: string, input: array<string,mixed>, summary: string}>,
+     *   sop: array<string,mixed>
+     * }
      */
     public function interviewTurn(WorkspaceEntity $workspace, UserEntity $user, string $itemId, string $userMessage): array
     {
+        return $this->streamInterviewTurn(
+            $workspace,
+            $user,
+            $itemId,
+            $userMessage,
+            static function (): void {},
+        );
+    }
+
+    /**
+     * Runs one hybrid SOP Studio interview turn through the unified `AgentRuntime`
+     * (`CapabilityProfile::sopStudio()`), streaming live SSE events (`text-delta`, `thinking-delta`,
+     * `tool-call`, `tool-result`, `sop-updated`, `progress`, `confirmation`, `done`) and persisting
+     * the thread & ops in `kb_sop_message`.
+     *
+     * @param callable(string, array<string,mixed>): void $emit
+     * @param ?callable(): bool $shouldStop
+     * @return array{
+     *   status: string,
+     *   reply: string,
+     *   ops: list<array{tool: string, summary: string, changed_sections: list<string>}>,
+     *   changed_sections: list<string>,
+     *   pending_confirmations: list<array{id: string, name: string, input: array<string,mixed>, summary: string}>,
+     *   sop: array<string,mixed>
+     * }
+     */
+    public function streamInterviewTurn(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        string $itemId,
+        string $userMessage,
+        callable $emit,
+        ?callable $shouldStop = null,
+    ): array {
         $cleanMsg = trim($userMessage);
         if ($cleanMsg === '') {
             throw new RuntimeException('Le message ne peut pas être vide.');
         }
-        if (!$this->claude->isConfigured()) {
-            throw new RuntimeException("L'assistant IA n'est pas configuré (clé Anthropic manquante).");
+        if (!$this->llm->isConfiguredFor($workspace, LlmGateway::ROLE_PRIMARY)) {
+            throw new RuntimeException("L'assistant IA n'est pas configuré (clé API modèle manquante).");
         }
 
+        // Verify SOP belongs to this workspace before mutating history.
+        $this->requireSopRow($workspace, $itemId);
         $this->appendMessage($workspace, $itemId, 'user', $cleanMsg, null, $user);
 
         $sop = $this->get($workspace, $itemId);
@@ -1245,7 +1365,6 @@ TXT;
             if ($text === '') {
                 continue;
             }
-            // Claude requires alternating user/assistant messages; merge consecutive same-role entries.
             if ($messages !== [] && $messages[array_key_last($messages)]['role'] === $role) {
                 $messages[array_key_last($messages)]['content'] .= "\n\n" . $text;
             } else {
@@ -1256,98 +1375,210 @@ TXT;
             array_unshift($messages, ['role' => 'user', 'content' => 'Démarrons la rédaction de ce SOP.']);
         }
 
-        $tools = self::toolDefinitions();
+        $role = $this->memberships->roleOf($workspace, $user);
+        $memorySummary = $this->memory->promptSummary($workspace);
         $appliedOps = [];
         $allChanged = [];
-        $finalReply = '';
+        $profile = CapabilityProfile::sopStudio();
 
-        for ($round = 0; $round < 5; $round++) {
-            $sop = $this->get($workspace, $itemId);
-            $payload = [
-                'model' => self::CHAT_MODEL,
-                'max_tokens' => 4096,
-                'system' => self::interviewerPrompt($sop, false),
-                'tools' => $tools,
-                'messages' => $messages,
-            ];
+        $context = new AgentContext(
+            workspace: $workspace,
+            user: $user,
+            role: $role,
+            surface: AgentContext::SURFACE_SOP,
+            subjectId: $itemId,
+            onEvent: static function (string $event, array $data) use ($emit): void {
+                $emit($event, $data);
+            },
+        );
 
-            $response = $this->claude->send((string) json_encode($payload, JSON_UNESCAPED_UNICODE));
-            if ($response->getStatusCode() >= 400) {
-                throw new RuntimeException('Erreur du modèle IA (' . $response->getStatusCode() . ') : ' . mb_substr((string) $response->getBody(), 0, 240));
-            }
-            $data = json_decode((string) $response->getBody(), true);
-            if (!is_array($data)) {
-                throw new RuntimeException('Réponse IA invalide.');
-            }
-
-            $contentBlocks = is_array($data['content'] ?? null) ? $data['content'] : [];
-            $toolUses = [];
-            $textParts = [];
-            foreach ($contentBlocks as $block) {
-                if (!is_array($block)) {
-                    continue;
+        $run = $this->runtime->run($context, $profile, $messages, [
+            'system' => self::interviewerPrompt($sop, false, $memorySummary),
+            'transform_system' => fn(): string => self::interviewerPrompt($this->get($workspace, $itemId), false, $memorySummary),
+            'max_tokens' => 4096,
+            'should_stop' => $shouldStop !== null ? Closure::fromCallable($shouldStop) : null,
+            'on_tool_result' => function (string $toolUseId, string $toolName, array $result, bool $failed) use (
+                $workspace,
+                $itemId,
+                $emit,
+                &$appliedOps,
+                &$allChanged,
+            ): void {
+                if ($failed) {
+                    return;
                 }
-                if (($block['type'] ?? '') === 'text' && is_string($block['text'] ?? null)) {
-                    $textParts[] = trim($block['text']);
-                } elseif (($block['type'] ?? '') === 'tool_use') {
-                    $toolUses[] = $block;
-                }
-            }
-
-            if ($toolUses === []) {
-                $finalReply = trim(implode("\n\n", array_filter($textParts)));
-                break;
-            }
-
-            $messages[] = ['role' => 'assistant', 'content' => $contentBlocks];
-            $toolResults = [];
-            foreach ($toolUses as $tu) {
-                $tuId = (string) ($tu['id'] ?? '');
-                $tuName = (string) ($tu['name'] ?? '');
-                $tuInput = is_array($tu['input'] ?? null) ? $tu['input'] : [];
-                try {
-                    $exec = $this->executeTool($workspace, $user, $itemId, $tuName, $tuInput);
+                if (in_array($toolName, self::MUTATING_TOOLS, true)) {
+                    $summary = is_string($result['summary'] ?? null) && trim($result['summary']) !== ''
+                        ? trim($result['summary'])
+                        : 'Document SOP mis à jour';
+                    $changed = is_array($result['changed_sections'] ?? null)
+                        ? array_values(array_filter(array_map('strval', $result['changed_sections'])))
+                        : [];
                     $appliedOps[] = [
-                        'tool' => $tuName,
-                        'summary' => $exec['summary'],
-                        'changed_sections' => $exec['changed_sections'],
+                        'tool' => $toolName,
+                        'summary' => $summary,
+                        'changed_sections' => $changed,
                     ];
-                    foreach ($exec['changed_sections'] as $sec) {
+                    foreach ($changed as $sec) {
                         if (!in_array($sec, $allChanged, true)) {
                             $allChanged[] = $sec;
                         }
                     }
-                    $toolResults[] = [
-                        'type' => 'tool_result',
-                        'tool_use_id' => $tuId,
-                        'content' => (string) json_encode($exec['result'], JSON_UNESCAPED_UNICODE),
+                    $freshSop = $this->get($workspace, $itemId);
+                    $emit('sop-updated', [
+                        'tool' => $toolName,
+                        'summary' => $summary,
+                        'changed_sections' => $changed,
+                        'sop' => $freshSop,
+                    ]);
+                } elseif ($toolName === 'capture_product_visual') {
+                    $label = trim((string) ($result['title'] ?? $result['final_url'] ?? 'Produit web'));
+                    $appliedOps[] = [
+                        'tool' => $toolName,
+                        'summary' => "Capture produit effectuée ({$label})",
+                        'changed_sections' => [],
                     ];
-                } catch (Throwable $e) {
-                    $toolResults[] = [
-                        'type' => 'tool_result',
-                        'tool_use_id' => $tuId,
-                        'is_error' => true,
-                        'content' => $e->getMessage(),
+                } elseif ($toolName === 'search_knowledge_base' || $toolName === 'search_company_knowledge') {
+                    $q = trim((string) ($result['query'] ?? ''));
+                    $appliedOps[] = [
+                        'tool' => $toolName,
+                        'summary' => $q !== '' ? "Base de connaissances consultée : {$q}" : 'Base de connaissances consultée',
+                        'changed_sections' => [],
                     ];
                 }
-            }
-            $messages[] = ['role' => 'user', 'content' => $toolResults];
-        }
+            },
+        ]);
 
+        $pendingConfirmations = array_map(
+            static fn(array $pc): array => [
+                'id' => (string) $pc['id'],
+                'name' => (string) $pc['name'],
+                'input' => is_array($pc['input'] ?? null) ? $pc['input'] : [],
+                'summary' => self::describeConfirmation((string) $pc['name'], is_array($pc['input'] ?? null) ? $pc['input'] : []),
+            ],
+            $run['pending_confirmations'],
+        );
+
+        $finalReply = trim((string) ($run['text'] ?? ''));
         if ($finalReply === '') {
-            $finalReply = $appliedOps !== []
-                ? "J'ai mis à jour le document SOP à droite. Souhaitez-vous détailler une étape supplémentaire ou passer aux cas limites ?"
-                : 'Bien noté ! Quelle est la prochaine étape ou précision à intégrer au process ?';
+            if ($pendingConfirmations !== []) {
+                $finalReply = "Je suis prêt à lancer cette action pour vous. Cliquez sur **Confirmer** ci-dessous pour l'exécuter.";
+            } elseif ($run['status'] === 'stopped') {
+                $finalReply = 'Génération interrompue.';
+            } elseif ($appliedOps !== []) {
+                $finalReply = "J'ai mis à jour le document SOP à gauche. Souhaitez-vous détailler une étape supplémentaire ou passer aux cas limites ?";
+            } else {
+                $finalReply = 'Bien noté ! Quelle est la prochaine étape ou précision à intégrer au process ?';
+            }
         }
 
         $this->appendMessage($workspace, $itemId, 'assistant', $finalReply, $appliedOps !== [] ? $appliedOps : null, null);
         $latestSop = $this->get($workspace, $itemId);
 
-        return [
+        $payload = [
+            'status' => (string) ($run['status'] ?? 'complete'),
             'reply' => $finalReply,
             'ops' => $appliedOps,
             'changed_sections' => $allChanged,
+            'pending_confirmations' => $pendingConfirmations,
             'sop' => $latestSop,
+        ];
+        $emit('done', $payload);
+
+        return $payload;
+    }
+
+    /**
+     * Executes or cancels a pending Criterion 14 cross-module tool action proposed from SOP Studio
+     * (`create_training_request`, `build_course`, `write_quiz`, `draft_webinar`).
+     *
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
+    public function confirmAction(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        string $itemId,
+        string $toolName,
+        array $input,
+        bool $confirmed,
+    ): array {
+        $this->requireSopRow($workspace, $itemId);
+        $profile = CapabilityProfile::sopStudio();
+        if (!in_array($toolName, self::CONFIRMABLE_CROSS_TOOLS, true) || !$profile->allows($toolName)) {
+            throw new RuntimeException("Action cross-module non autorisée depuis SOP Studio : {$toolName}");
+        }
+
+        $label = self::describeConfirmation($toolName, $input);
+
+        if (!$confirmed) {
+            $this->audit->recordBestEffort(
+                'sop.confirm_action',
+                'cancelled',
+                'user',
+                (string) $user->getId(),
+                AgentContext::SURFACE_SOP,
+                $itemId,
+                (string) $workspace->getId(),
+                ['tool' => $toolName],
+            );
+            $this->appendMessage($workspace, $itemId, 'assistant', "Action annulée : {$label}.", null, null);
+
+            return [
+                'status' => 'cancelled',
+                'tool' => $toolName,
+                'summary' => "Action annulée : {$label}",
+                'url' => null,
+                'result' => null,
+                'sop' => $this->get($workspace, $itemId),
+            ];
+        }
+
+        $role = $this->memberships->roleOf($workspace, $user);
+        $context = new AgentContext(
+            workspace: $workspace,
+            user: $user,
+            role: $role,
+            surface: AgentContext::SURFACE_SOP,
+            subjectId: $itemId,
+        );
+
+        [$result, $failed] = $this->registry->call($toolName, $context, $profile, $input);
+        $this->audit->recordBestEffort(
+            'sop.confirm_action',
+            $failed ? 'failure' : 'success',
+            'user',
+            (string) $user->getId(),
+            AgentContext::SURFACE_SOP,
+            $itemId,
+            (string) $workspace->getId(),
+            ['tool' => $toolName],
+        );
+
+        if ($failed) {
+            throw new RuntimeException((string) ($result['error'] ?? "L'action n'a pas pu être exécutée."));
+        }
+
+        $url = is_string($result['url'] ?? null) ? $result['url'] : null;
+        $note = $url !== null
+            ? "Action exécutée : **{$label}** — [Ouvrir]({$url})."
+            : "Action exécutée : **{$label}**.";
+        $this->appendMessage(
+            $workspace,
+            $itemId,
+            'assistant',
+            $note,
+            [['tool' => $toolName, 'summary' => $label, 'changed_sections' => []]],
+            null,
+        );
+
+        return [
+            'status' => 'executed',
+            'tool' => $toolName,
+            'summary' => $label,
+            'url' => $url,
+            'result' => $result,
+            'sop' => $this->get($workspace, $itemId),
         ];
     }
 
@@ -1477,6 +1708,76 @@ TXT;
         return [$updated, $targetHeading];
     }
 
+    /**
+     * Validates an image URL before embedding it in SOP Markdown (`insert_sop_visual`),
+     * rejecting `javascript:`, `data:`, control characters, and unsafe relative paths.
+     */
+    public static function validateVisualUrl(string $url): string
+    {
+        if ($url === '' || preg_match('/[\s\x00-\x1F\x7F"<>`()]/', $url) === 1) {
+            throw new RuntimeException("URL d'image invalide ou non sécurisée.");
+        }
+        if (preg_match('/\A\/api\/workspaces\/[a-zA-Z0-9-]+\/(knowledge\/captures\/[a-zA-Z0-9._-]+|knowledge\/items\/[a-zA-Z0-9-]+\/file|media\/[a-zA-Z0-9-]+\/assets\/[a-zA-Z0-9._-]+)\z/', $url) === 1) {
+            return $url;
+        }
+        if (preg_match('/\Ahttps?:\/\//i', $url) === 1 && filter_var($url, FILTER_VALIDATE_URL) !== false) {
+            return $url;
+        }
+
+        throw new RuntimeException("Seules les URLs https:// ou les captures/assets internes DemoBox (/api/workspaces/...) peuvent être insérés dans un SOP.");
+    }
+
+    /**
+     * Appends a Markdown image `![caption](url)` into a target `## Section` (creating it if absent).
+     *
+     * @return array{0: string, 1: string} [updatedMarkdown, resolvedSectionHeading]
+     */
+    public static function appendVisualToMarkdown(
+        string $markdown,
+        string $imageUrl,
+        string $caption,
+        string $preferredHeading = '',
+    ): array {
+        $sections = WorkspaceKnowledge::splitMarkdownSections($markdown);
+        $targetHeading = $preferredHeading !== '' ? $preferredHeading : 'Aperçu visuel';
+        $existingBody = '';
+
+        foreach ($sections as $sec) {
+            $h = $sec['heading'];
+            if ($preferredHeading !== '' && self::normalizeHeadingKey($h) === self::normalizeHeadingKey($preferredHeading)) {
+                $targetHeading = $h;
+                $existingBody = trim(preg_replace('/^#{1,3}\s+.+?\R+/', '', $sec['body']) ?? '');
+                break;
+            }
+        }
+
+        $imgBlock = sprintf("![%s](%s)", $caption, $imageUrl);
+        $newBody = $existingBody !== '' ? $existingBody . "\n\n" . $imgBlock : $imgBlock;
+        $updated = self::upsertMarkdownSection($markdown, $targetHeading, $newBody);
+
+        return [$updated, $targetHeading];
+    }
+
+    /**
+     * Human-readable French summary for Criterion 14 cross-module confirmation cards in SOP Studio.
+     *
+     * @param array<string,mixed> $input
+     */
+    private static function describeConfirmation(string $toolName, array $input): string
+    {
+        return match ($toolName) {
+            'create_training_request' => 'Lancer une demande de tuto filmé'
+                . (!empty($input['title']) ? ' : « ' . trim((string) $input['title']) . ' »' : ''),
+            'build_course' => 'Créer le brouillon de formation'
+                . (!empty($input['title']) ? ' : « ' . trim((string) $input['title']) . ' »' : ''),
+            'write_quiz' => 'Mettre à jour le quiz de formation'
+                . (!empty($input['title']) ? ' : « ' . trim((string) $input['title']) . ' »' : ''),
+            'draft_webinar' => 'Préparer un Agent Live / Webinaire'
+                . (!empty($input['title']) ? ' : « ' . trim((string) $input['title']) . ' »' : ''),
+            default => "Exécuter {$toolName}",
+        };
+    }
+
     /** @return array<string,mixed> */
     private function requireSopRow(WorkspaceEntity $workspace, string $itemId): array
     {
@@ -1500,75 +1801,20 @@ TXT;
     /** @return array{id: string, name: string, subtitle: string, default_tags: list<string>, markdown: string} */
     /**
      * Inline AI assist on a selected passage inside the SOP document editor
-     * (powers the floating "Demander à l'IA" BubbleBar menu).
+     * (powers the floating "Demander à l'IA" BubbleBar menu) — routed through
+     * the unified `InlineAssistService` (`LlmGateway::ROLE_FAST`, Anthropic + OpenRouter).
      *
      * @param array<string,mixed> $input
      */
     public function assistSelection(WorkspaceEntity $workspace, string $itemId, array $input): string
     {
-        if (!$this->claude->isConfigured()) {
-            throw new RuntimeException('Claude n’est pas configuré dans cet espace.');
-        }
-        $text = trim((string) ($input['text'] ?? ''));
-        if ($text === '') {
-            throw new RuntimeException('Aucun texte sélectionné.');
-        }
-        $action = trim((string) ($input['action'] ?? 'improve'));
-        $instruction = trim((string) ($input['instruction'] ?? ''));
-        $language = trim((string) ($input['language'] ?? ''));
-
         $sop = $this->get($workspace, $itemId);
 
-        $directive = match ($action) {
-            'improve' => 'Améliore la clarté, la précision professionnelle et la fluidité de ce passage.',
-            'longer' => 'Développe et enrichis ce passage avec des détails opérationnels concrets et utiles.',
-            'shorter' => 'Raccourcis ce passage pour le rendre plus concis et direct sans perdre l’essentiel.',
-            'fix' => 'Corrige uniquement l’orthographe, la grammaire et la ponctuation sans changer le sens.',
-            'simplify' => 'Simplifie le langage pour qu’un nouvel arrivant comprenne immédiatement.',
-            'translate' => 'Traduis fidèlement ce passage en ' . ($language !== '' ? $language : 'anglais') . '.',
-            'continue' => 'Poursuis la rédaction de manière cohérente à la suite de ce passage.',
-            'custom' => $instruction !== '' ? $instruction : 'Améliore ce passage.',
-            default => 'Améliore ce passage.',
-        };
-
-        $system = "Tu es un rédacteur expert de procédures opérationnelles (SOP). "
-            . "Tu travailles sur le process « {$sop['title']} ». "
-            . "Réponds UNIQUEMENT avec le texte réécrit en Markdown propre, sans préambule, sans guillemets englobants, et sans explication autour. "
-            . "Conserve les mentions de rôles (@Rôle) si elles sont présentes.";
-
-        $payload = [
-            'model' => self::CHAT_MODEL,
-            'max_tokens' => 2048,
-            'system' => $system,
-            'messages' => [
-                [
-                    'role' => 'user',
-                    'content' => "Consigne : {$directive}\n\nPassage sélectionné :\n{$text}",
-                ],
-            ],
-        ];
-
-        $response = $this->claude->send((string) json_encode($payload, JSON_UNESCAPED_UNICODE));
-        if ($response->getStatusCode() >= 400) {
-            throw new RuntimeException('Erreur du modèle IA (' . $response->getStatusCode() . ').');
-        }
-        $data = json_decode((string) $response->getBody(), true);
-        if (!is_array($data)) {
-            throw new RuntimeException('Réponse IA invalide.');
-        }
-
-        $parts = [];
-        foreach (($data['content'] ?? []) as $block) {
-            if (is_array($block) && ($block['type'] ?? '') === 'text' && is_string($block['text'] ?? null)) {
-                $parts[] = $block['text'];
-            }
-        }
-        $result = trim(implode("\n\n", $parts));
-        if ($result === '') {
-            throw new RuntimeException('L’IA n’a renvoyé aucun texte.');
-        }
-
-        return $result;
+        return $this->inlineAssist->rewrite(
+            $workspace,
+            $input,
+            "Tu es un rédacteur expert de procédures opérationnelles (SOP) et tu travailles sur le process « {$sop['title']} ».",
+        );
     }
 
     /**

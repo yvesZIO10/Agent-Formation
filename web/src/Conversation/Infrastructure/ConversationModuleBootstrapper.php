@@ -6,6 +6,8 @@ namespace Conversation\Infrastructure;
 
 use Ai\Application\Agent\AgentToolInterface;
 use Ai\Application\Agent\CapabilityRegistry;
+use Assistant\Application\SopStudio;
+use Assistant\Application\Tools\SopAgentTool;
 use Conversation\Application\ConversationToolbox;
 use Conversation\Application\Tools\AskQuestionsTool;
 use Conversation\Application\Tools\AssignCourseTool;
@@ -139,6 +141,12 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
             } else {
                 $registry->registerConversationTool($instance);
             }
+        }
+
+        // Register native SOP Studio editing tools into the unified CapabilityRegistry (Chantier 4).
+        $sopStudio = $this->container->get(SopStudio::class);
+        foreach (SopStudio::toolDefinitions() as $sopToolDef) {
+            $registry->register(new SopAgentTool($sopStudio, $sopToolDef));
         }
     }
 }

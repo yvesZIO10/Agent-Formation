@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Conversation\Application\Tools;
 
 use Agent\Application\TrainingRequests;
+use Ai\Application\Agent\AgentConfirmedWhenInterface;
+use Ai\Application\Agent\AgentContext;
+use Ai\Application\Agent\AgentToolInterface;
 use Conversation\Application\ConfirmedWhen;
 use Conversation\Domain\Entities\ConversationEntity;
 use Learning\Application\Courses;
@@ -17,6 +20,7 @@ use Learning\Domain\Entities\QuizEntity;
 use Learning\Domain\Entities\QuizQuestionEntity;
 use RuntimeException;
 use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 
 /**
@@ -25,7 +29,7 @@ use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
  * published course at once: there, it waits for the click of its card;
  * on a draft, it runs.
  */
-final class WriteQuizTool extends TrainingTool implements ConfirmedWhen
+final class WriteQuizTool extends TrainingTool implements ConfirmedWhen, AgentToolInterface, AgentConfirmedWhenInterface
 {
     public function __construct(
         TrainingRequests $requests,
@@ -42,9 +46,10 @@ final class WriteQuizTool extends TrainingTool implements ConfirmedWhen
         return 'write_quiz';
     }
 
-    public function needsConfirmation(ConversationEntity $conversation, array $input): bool
+    public function needsConfirmation(ConversationEntity|AgentContext $target, array $input): bool
     {
-        $course = $this->courses->find(CourseEntity::class, $input['course'] ?? null, $conversation->getWorkspace());
+        $workspace = $target instanceof AgentContext ? $target->workspace : $target->getWorkspace();
+        $course = $this->courses->find(CourseEntity::class, $input['course'] ?? null, $workspace);
 
         return $course !== null && $course->getStatus() === CourseEntity::PUBLISHED;
     }
@@ -81,9 +86,24 @@ final class WriteQuizTool extends TrainingTool implements ConfirmedWhen
         ];
     }
 
+    public function execute(AgentContext $context, array $input): array
+    {
+        if ($context->user === null) {
+            throw new RuntimeException('Authentification requise pour modifier un quiz.');
+        }
+        $this->checkCreator($context->workspace, $context->user);
+
+        return $this->runForWorkspace($context->workspace, $input);
+    }
+
     protected function run(ConversationEntity $conversation, UserEntity $user, array $input): array
     {
-        $workspace = $conversation->getWorkspace();
+        return $this->runForWorkspace($conversation->getWorkspace(), $input);
+    }
+
+    /** @param array<string,mixed> $input */
+    private function runForWorkspace(WorkspaceEntity $workspace, array $input): array
+    {
         $course = $this->courses->find(CourseEntity::class, $input['course'] ?? null, $workspace)
             ?? throw new RuntimeException("Cette formation n'existe pas : reprends son identifiant avec find_tutorials.");
         $lesson = null;

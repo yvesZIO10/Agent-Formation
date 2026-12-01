@@ -4,18 +4,21 @@ declare(strict_types=1);
 
 namespace Conversation\Application\Tools;
 
+use Ai\Application\Agent\AgentContext;
+use Ai\Application\Agent\AgentToolInterface;
 use Conversation\Application\ConversationTool;
 use Conversation\Domain\Entities\ConversationEntity;
 use InvalidArgumentException;
 use Learning\Application\Webinars;
 use RuntimeException;
 use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
  * Creates or updates a complete interactive AI-hosted Webinar & Run-of-Show deck
- * directly from the Chat or Live Voice studio (Lot 10, PR 1).
+ * directly from Creator Chat, Live Voice, or SOP Studio (Lot 10 + Chantier 4).
  */
-final class DraftWebinarTool implements ConversationTool
+final class DraftWebinarTool implements ConversationTool, AgentToolInterface
 {
     public function __construct(private Webinars $webinars)
     {
@@ -94,9 +97,26 @@ final class DraftWebinarTool implements ConversationTool
         ];
     }
 
+    public function execute(AgentContext $context, array $input): array
+    {
+        if ($context->user === null || !$context->isCreator()) {
+            throw new RuntimeException('Seul un créateur peut préparer un Agent Live ou webinaire.');
+        }
+
+        return $this->draft($context->workspace, $context->user, $input);
+    }
+
     public function call(ConversationEntity $conversation, UserEntity $user, array $input): array
     {
-        $workspace = $conversation->getWorkspace();
+        return $this->draft($conversation->getWorkspace(), $user, $input);
+    }
+
+    /**
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
+    private function draft(WorkspaceEntity $workspace, UserEntity $user, array $input): array
+    {
         $webinarId = is_string($input['webinar_id'] ?? null) ? trim($input['webinar_id']) : '';
 
         try {

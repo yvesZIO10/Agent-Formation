@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace Conversation\Application\Tools;
 
 use Agent\Application\TrainingRequests;
+use Ai\Application\Agent\AgentContext;
+use Ai\Application\Agent\AgentToolInterface;
 use Conversation\Domain\Entities\ConversationEntity;
 use Learning\Application\Courses;
 use Learning\Application\Library;
 use Learning\Application\Webinars;
+use RuntimeException;
 use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 
 /**
@@ -17,7 +21,7 @@ use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
  * agents (onboarding/webinars), and its courses. What build_course,
  * manage_course_lessons, and publish_course name comes from here.
  */
-final class FindTutorialsTool extends TrainingTool
+final class FindTutorialsTool extends TrainingTool implements AgentToolInterface
 {
     private const LIMIT = 60;
 
@@ -49,7 +53,25 @@ final class FindTutorialsTool extends TrainingTool
         ];
     }
 
+    public function execute(AgentContext $context, array $input): array
+    {
+        if (!$context->isCreator()) {
+            throw new RuntimeException('Seul un créateur peut explorer la bibliothèque de formation.');
+        }
+
+        return $this->search($context->workspace, $input);
+    }
+
     protected function run(ConversationEntity $conversation, UserEntity $user, array $input): array
+    {
+        return $this->search($conversation->getWorkspace(), $input);
+    }
+
+    /**
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
+    private function search(WorkspaceEntity $workspace, array $input): array
     {
         $words = array_filter(preg_split('/\s+/', self::folded((string) ($input['query'] ?? ''))) ?: []);
         $matches = static function (string $said) use ($words): bool {
@@ -87,7 +109,7 @@ final class FindTutorialsTool extends TrainingTool
             }
         }
         $liveAgents = [];
-        foreach ($this->webinars->list($conversation->getWorkspace()) as $w) {
+        foreach ($this->webinars->list($workspace) as $w) {
             $mode = (string) ($w['agent_mode'] ?? 'sales');
             if ($matches("{$w['title']} {$mode} " . ((string) ($w['subtitle'] ?? '')))) {
                 $liveAgents[] = [

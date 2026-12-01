@@ -44,6 +44,13 @@ final readonly class CapabilityProfile
                 'learner_check_progress',
                 'learner_find_onboarding_agent',
                 'learner_record_gap',
+                'update_sop_meta',
+                'upsert_sop_section',
+                'append_sop_step',
+                'upsert_sop_mermaid',
+                'replace_sop_document',
+                'insert_sop_visual',
+                'search_company_knowledge',
             ],
         );
     }
