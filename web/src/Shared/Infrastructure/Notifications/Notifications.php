@@ -131,4 +131,30 @@ final class Notifications
             );
         }
     }
+
+    /** Deletes one notification (if $id is provided) or clears every notification of this member in this workspace. */
+    public function delete(string $userId, string $workspaceId, ?string $id = null): void
+    {
+        $user = Uuid::fromString($userId)->getBytes();
+        $workspace = Uuid::fromString($workspaceId)->getBytes();
+
+        if ($id !== null) {
+            if (!Uuid::isValid($id)) {
+                return;
+            }
+            $this->db->executeStatement(
+                'DELETE FROM notification WHERE id = ? AND user_id = ? AND workspace_id = ?',
+                [Uuid::fromString($id)->getBytes(), $user, $workspace],
+                [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY]
+            );
+
+            return;
+        }
+
+        $this->db->executeStatement(
+            'DELETE FROM notification WHERE user_id = ? AND workspace_id = ?',
+            [$user, $workspace],
+            [ParameterType::BINARY, ParameterType::BINARY]
+        );
+    }
 }

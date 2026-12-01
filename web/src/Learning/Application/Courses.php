@@ -335,11 +335,11 @@ class Courses
         return $this->view($copy);
     }
 
-    /** A draft only: what was published is archived, to keep what was learnt on it. */
+    /** Draft or archived courses may be deleted; a published course must be unpublished or archived first. */
     public function remove(CourseEntity $course): void
     {
-        if ($course->getStatus() !== CourseEntity::DRAFT) {
-            throw new InvalidArgumentException('Only a draft is deleted: archive a course that was published.');
+        if ($course->getStatus() === CourseEntity::PUBLISHED) {
+            throw new InvalidArgumentException('A published course must be unpublished or archived before it is deleted.');
         }
         $files = $this->filesOf($this->lessons($course));
         if ($course->getImageKey() !== null) {

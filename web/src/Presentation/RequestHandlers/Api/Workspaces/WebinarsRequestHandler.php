@@ -39,6 +39,7 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/duplicate', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/replay', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/analytics', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/webinars/[uuid:wid]/registrations/[uuid:regId]', method: RequestMethod::DELETE)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/registrants.csv', method: RequestMethod::GET)]
 class WebinarsRequestHandler extends WorkspaceApi implements RequestHandlerInterface
 {
@@ -168,6 +169,15 @@ class WebinarsRequestHandler extends WorkspaceApi implements RequestHandlerInter
             }
 
             return new JsonResponse(['data' => $updated], headers: ['Cache-Control' => 'no-store']);
+        }
+
+        $regId = $request->getAttribute('regId');
+        if ($method === RequestMethod::DELETE->value && is_string($regId) && $regId !== '') {
+            if (!$this->webinars->deleteRegistration($workspace, (string) $wid, $regId)) {
+                throw new NotFoundException(param: 'regId');
+            }
+
+            return new JsonResponse(['deleted' => true], headers: ['Cache-Control' => 'no-store']);
         }
 
         if ($method === RequestMethod::DELETE->value) {

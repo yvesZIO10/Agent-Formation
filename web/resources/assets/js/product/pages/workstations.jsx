@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Cpu, HardDrive, MonitorSmartphone, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
 import { api, boot, canManage, canSeeTeams, cn, dateTimeOf, useResource, useSubmit } from '../lib';
@@ -236,10 +237,10 @@ export function Workstations() {
 
     return (
         <>
-            <PageHeader title={__('Workstations')} description={manager ? __('The PCs of the company. Each one makes the tutorials of the person who paired it.') : __('Your PC makes your tutorials, and only yours.')}>
-                <div className="flex flex-wrap items-center gap-2">
-                    <Button variant="outline" size="sm" onClick={reload} aria-label={__('Refresh')}>
-                        <RefreshCw className="size-3.5" aria-hidden />
+            <PageHeader title={__('Workstations')}>
+                <div className="flex flex-wrap items-center gap-1.5">
+                    <Button variant="ghost" size="icon" onClick={reload} aria-label={__('Refresh')}>
+                        <RefreshCw aria-hidden />
                     </Button>
                     <PairWorkstation workspace={workspace} reload={reload} />
                 </div>
@@ -317,7 +318,24 @@ export function Workstations() {
                                                         />}
                                                     </>
                                                 )
-                                                : <Badge variant="outline">{__('Revoked')}</Badge>}
+                                                : (
+                                                    <>
+                                                        <Badge variant="outline">{__('Revoked')}</Badge>
+                                                        {manager && (
+                                                            <ConfirmDialog
+                                                                trigger={<Button variant="outline" size="sm" className="text-destructive" data-testid={`workstation-delete-${item.id}`}>{__('Delete')}</Button>}
+                                                                title={__('Delete :name?', { name: item.name })}
+                                                                description={__('This revoked workstation and its execution log will be permanently removed from the list.')}
+                                                                confirm={__('Delete')}
+                                                                onConfirm={async () => {
+                                                                    await api('DELETE', `${path}/${item.id}`);
+                                                                    toast.success(__('Workstation deleted.'));
+                                                                    await reload();
+                                                                }}
+                                                            />
+                                                        )}
+                                                    </>
+                                                )}
                                         </div>
                                     </div>
                                 </li>

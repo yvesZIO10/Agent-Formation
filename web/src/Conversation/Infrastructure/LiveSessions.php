@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Conversation\Infrastructure;
 
+use Assistant\Application\SopStudio;
 use Conversation\Application\ConversationToolbox;
 use Conversation\Application\ConversationTurns;
 use Conversation\Domain\Entities\ConversationEntity;
@@ -176,6 +177,75 @@ class LiveSessions
                                 'required' => ['query'],
                             ],
                         ]],
+                        'tool_choice' => 'auto',
+                        'parallel_tool_calls' => false,
+                    ],
+                ],
+            ],
+            'transport' => ['type' => 'webrtc', 'sdp' => $offer],
+        ];
+
+        return $this->sendOffer($key, $body);
+    }
+
+    /** How GPT-Live talks during a live SOP process interview. */
+    private const SOP_VOICE = <<<'TXT'
+        Tu es l'architecte SOP en direct de DemoBox et tu interviewes un collaborateur à voix haute pour rédiger une procédure interne (SOP) devant ses yeux. Tu parles français.
+        - Réponses courtes, naturelles et chaleureuses : 1 à 2 phrases maximum, comme un vrai intervieweur de studio, jamais de listes ni de Markdown à l'oral.
+        - Pose 1 à 2 questions précises à la fois pour avancer étape par étape (objectif/rôles/outils, puis étapes chronologiques, puis contrôles qualité et cas limites).
+        - Dès que l'utilisateur te donne un élément concret, délègue immédiatement au backend pour mettre à jour le document SOP à droite (`update_sop_meta`, `upsert_sop_section`, `append_sop_step`, `upsert_sop_mermaid`, `replace_sop_document`).
+        - Annonce naturellement ce que tu viens d'ajouter dans le document (« C'est noté, j'ai ajouté l'étape 3… ») puis enchaîne avec ta question suivante.
+        - Ne publie jamais tout seul : quand le SOP est complet, invite l'utilisateur à cliquer sur le bouton « Publier ».
+        TXT;
+
+    /**
+     * Opens a live WebRTC voice interview session dedicated to authoring & refining a SOP in real time.
+     *
+     * @param array<string,mixed> $sop Full SopStudio::get() payload
+     * @return array{sdp:string,session_id:string,model:string}
+     */
+    public function openSopInterview(array $sop, string $offer): array
+    {
+        $key = trim((string) $this->apiKey);
+        if ($key === '') {
+            throw new RuntimeException("La conversation orale n'est pas disponible : la clé OpenAI n'est pas réglée sur cette plateforme.");
+        }
+
+        $input = [];
+        $messages = is_array($sop['messages'] ?? null) ? $sop['messages'] : [];
+        foreach (array_slice($messages, -16) as $msg) {
+            $role = ($msg['role'] ?? '') === 'user' ? 'user' : 'assistant';
+            $text = trim((string) ($msg['content'] ?? ''));
+            if ($text === '') {
+                continue;
+            }
+            $input[] = [
+                'type' => 'message',
+                'role' => $role,
+                'content' => [[
+                    'type' => $role === 'user' ? 'input_text' : 'output_text',
+                    'text' => $text,
+                ]],
+            ];
+        }
+
+        $body = [
+            'session' => [
+                'model' => $this->model(),
+                'instructions' => self::SOP_VOICE,
+                'input' => $input,
+                'audio' => ['output' => ['voice' => in_array($this->voice, self::VOICES, true) ? $this->voice : self::DEFAULT_VOICE]],
+                'delegation' => [
+                    'type' => 'responses',
+                    'responses' => [
+                        'model' => trim((string) $this->brain) ?: self::DEFAULT_BRAIN,
+                        'instructions' => SopStudio::interviewerPrompt($sop, true),
+                        'tools' => array_map(static fn(array $tool): array => [
+                            'type' => 'function',
+                            'name' => $tool['name'],
+                            'description' => $tool['description'] ?? '',
+                            'parameters' => $tool['input_schema'] ?? ['type' => 'object'],
+                        ], SopStudio::toolDefinitions()),
                         'tool_choice' => 'auto',
                         'parallel_tool_calls' => false,
                     ],

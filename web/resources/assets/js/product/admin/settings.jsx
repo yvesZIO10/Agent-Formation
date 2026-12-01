@@ -305,7 +305,7 @@ function VoiceListen({ values, set }) {
                                             {playing === id ? <Loader2 className="animate-spin" /> : <Play />}
                                         </IconButton>
                                         {field && !kept && (
-                                            <Button type="button" size="sm" variant="ghost" className="h-7 rounded-full px-2" onClick={() => { set(field, v.id); set('voice.provider', p.key); }}>
+                                            <Button type="button" size="xs" variant="ghost" className="px-2" onClick={() => { set(field, v.id); set('voice.provider', p.key); }}>
                                                 {__('Choose')}
                                             </Button>
                                         )}

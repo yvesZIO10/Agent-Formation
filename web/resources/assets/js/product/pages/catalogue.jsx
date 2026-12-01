@@ -198,7 +198,7 @@ export function Catalogue() {
 
     return (
         <>
-            <PageHeader title={__('Catalogue')} description={__('The courses of your company: start one, and pick it up where you left it.')} />
+            <PageHeader title={__('Catalogue')} />
             {/* The paths first: courses in an order, the way the company advises. */}
             {paths.length > 0 && (
                 <section className="mb-8 grid gap-3">

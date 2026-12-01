@@ -353,7 +353,7 @@ export function MemoryDialog({ open, onOpenChange, workspace }) {
                         ) : selected ? (
                             <div className="flex items-center justify-between gap-2">
                                 <span className="truncate font-mono text-xs text-label-2">{selected}</span>
-                                <Button size="sm" variant="ghost" className="h-7 px-2 text-destructive hover:text-destructive" onClick={() => remove(selected)}>
+                                <Button size="xs" variant="ghost" className="px-2 text-destructive hover:text-destructive" onClick={() => remove(selected)}>
                                     <Trash2 className="size-3.5" />Supprimer
                                 </Button>
                             </div>

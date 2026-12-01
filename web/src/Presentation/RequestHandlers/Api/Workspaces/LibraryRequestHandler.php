@@ -15,6 +15,7 @@ use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
+use Presentation\Response\EmptyResponse;
 use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -29,6 +30,7 @@ use User\Domain\Entities\UserEntity;
  */
 #[Route(path: '/[uuid:id]/library', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/library/[uuid:rid]', method: RequestMethod::PATCH)]
+#[Route(path: '/[uuid:id]/library/[uuid:rid]', method: RequestMethod::DELETE)]
 class LibraryRequestHandler extends WorkspaceApi implements
     RequestHandlerInterface
 {
@@ -57,6 +59,20 @@ class LibraryRequestHandler extends WorkspaceApi implements
             || $this->library->latest($training) === null
         ) {
             throw new NotFoundException(param: 'rid');
+        }
+
+        if ($request->getMethod() === RequestMethod::DELETE->value) {
+            try {
+                $this->library->removeTutorial($training);
+            } catch (InvalidArgumentException $invalid) {
+                throw new HttpException(
+                    message: $invalid->getMessage(),
+                    statusCode: StatusCode::UNPROCESSABLE_ENTITY,
+                    errorCode: 'tutorial_in_use',
+                );
+            }
+
+            return new EmptyResponse();
         }
 
         $changes = json_decode((string) json_encode($request->getParsedBody()), true);

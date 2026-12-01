@@ -130,7 +130,7 @@ export function FileSender({ base, kind, label, onSent, disabled }) {
                             <Upload className="size-4 shrink-0 text-label-2" aria-hidden />
                             <span className="min-w-0 flex-1 truncate">{state.name}</span>
                             <span className="text-xs text-label-2">{Math.round(state.progress * 100)} %</span>
-                            <Button type="button" variant="ghost" size="icon" className="size-7" aria-label={__('Stop the sending')} onClick={() => stop.current?.abort()}><X /></Button>
+                            <Button type="button" variant="ghost" size="icon-xs" aria-label={__('Stop the sending')} onClick={() => stop.current?.abort()}><X /></Button>
                         </div>
                         <div className="h-1.5 overflow-hidden rounded-full bg-fill-2" aria-hidden>
                             <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${Math.round(state.progress * 100)}%` }} />

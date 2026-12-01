@@ -1724,7 +1724,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                     <div className="flex min-w-0 items-center gap-2.5">
                         {dryRun && <UnfoldSidebar />}
                         {dryRun && (
-                            <Button variant="ghost" size="sm" asChild className="h-8 px-2.5">
+                            <Button variant="ghost" size="sm" asChild className="px-2.5">
                                 <Link to={`/app/webinars/${id}`}>
                                     <ArrowLeft className="size-4" />{__('Studio')}
                                 </Link>
@@ -1791,7 +1791,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                             onClick={hangUp}
                             disabled={concluding || Boolean(concluded)}
                             data-testid="demo-hangup-btn"
-                            className="h-8 gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            className="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
                         >
                             <PhoneOff className="size-3.5" />
                             <span className="hidden sm:inline">{__('End call')}</span>
@@ -1886,8 +1886,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                 </span>
                                 <Button
                                     type="button"
-                                    size="sm"
-                                    className="h-7 text-xs"
+                                    size="xs"
                                     onClick={() => relayRef.current?.unlockAudio()}
                                     data-testid="webinar-unlock-audio-btn"
                                 >
@@ -1926,9 +1925,9 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                     {myFloorStatus?.is_speaking && (
                                         <Button
                                             type="button"
-                                            size="sm"
+                                            size="xs"
                                             variant="outline"
-                                            className="h-7 border-destructive/30 bg-surface text-xs text-destructive hover:bg-destructive/10"
+                                            className="border-destructive/30 bg-surface text-destructive hover:bg-destructive/10"
                                             onClick={() => relayRef.current?.releaseFloor()}
                                             data-testid="release-floor-btn"
                                         >
@@ -1939,9 +1938,9 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                         <>
                                             <Button
                                                 type="button"
-                                                size="sm"
+                                                size="xs"
                                                 variant="outline"
-                                                className="h-6 px-2 text-[11px]"
+                                                className="px-2"
                                                 onClick={() => relayRef.current?.cutSpeaker()}
                                                 data-testid="host-cut-speaker-btn"
                                             >
@@ -1949,9 +1948,9 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                             </Button>
                                             <Button
                                                 type="button"
-                                                size="sm"
+                                                size="xs"
                                                 variant="outline"
-                                                className="h-6 border-destructive/30 px-2 text-[11px] text-destructive hover:bg-destructive/10"
+                                                className="border-destructive/30 px-2 text-destructive hover:bg-destructive/10"
                                                 onClick={() => relayRef.current?.revokeSpeaker(activeSpeaker.participant_id)}
                                                 data-testid="host-revoke-speaker-btn"
                                             >
@@ -2009,8 +2008,8 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                 </div>
                                 <Button
                                     type="button"
-                                    size="sm"
-                                    className="h-7 shrink-0 text-xs"
+                                    size="xs"
+                                    className="shrink-0"
                                     onClick={() => confirmUserStepDone(handoverStep)}
                                     data-testid="onboarding-step-done-btn"
                                 >
@@ -2230,7 +2229,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                                 type="button"
                                                 size="sm"
                                                 variant="outline"
-                                                className="h-8 rounded-full border-destructive/40 bg-destructive/10 px-3 text-xs text-destructive hover:bg-destructive/15"
+                                                className="border-destructive/40 bg-destructive/10 px-3 text-xs text-destructive hover:bg-destructive/15"
                                                 onClick={() => relayRef.current?.releaseFloor()}
                                                 data-testid="raise-hand-btn"
                                             >
@@ -2241,7 +2240,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                                 type="button"
                                                 size="sm"
                                                 variant="outline"
-                                                className="h-8 rounded-full border-primary/40 bg-primary/10 px-3 text-xs text-primary"
+                                                className="border-primary/40 bg-primary/10 px-3 text-xs text-primary"
                                                 onClick={() => relayRef.current?.lowerHand()}
                                                 data-testid="raise-hand-btn"
                                             >
@@ -2261,7 +2260,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                                 type="button"
                                                 size="sm"
                                                 variant="default"
-                                                className="h-8 rounded-full px-3 text-xs"
+                                                className="px-3 text-xs"
                                                 disabled={relayConnState !== 'connected'}
                                                 onClick={() => relayRef.current?.raiseHand()}
                                                 data-testid="raise-hand-btn"
@@ -2271,7 +2270,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                         ) : null
                                     )
                                 ) : !isVoiceConnected && !concluded ? (
-                                    <Button size="sm" variant="outline" className="h-8 rounded-full px-3 text-xs" onClick={() => startLive(0)}>
+                                    <Button size="sm" variant="outline" className="px-3 text-xs" onClick={() => startLive(0)}>
                                         <Mic className="size-3.5" />{__('Connect voice')}
                                     </Button>
                                 ) : (
@@ -2320,9 +2319,9 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                 {isSharedWebinar && isRelayHost && (
                                     <Button
                                         type="button"
-                                        size="sm"
+                                        size="xs"
                                         variant="outline"
-                                        className="h-6 shrink-0 px-2 text-[11px]"
+                                        className="shrink-0 px-2"
                                         onClick={() => relayRef.current?.reconnectLive()}
                                     >
                                         <RefreshCw className="size-3" />{__('Retry')}
@@ -2343,9 +2342,9 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                 <div className="flex items-center gap-1.5">
                                     <Button
                                         type="button"
-                                        size="sm"
+                                        size="xs"
                                         variant={floorState?.locked ? 'default' : 'outline'}
-                                        className="h-6 px-2 text-[11px]"
+                                        className="px-2"
                                         onClick={() => relayRef.current?.toggleLock(!floorState?.locked)}
                                         data-testid="host-lock-btn"
                                     >
@@ -2354,9 +2353,9 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                     </Button>
                                     <Button
                                         type="button"
-                                        size="sm"
+                                        size="xs"
                                         variant={floorState?.phase === 'qa' ? 'default' : 'outline'}
-                                        className="h-6 px-2 text-[11px]"
+                                        className="px-2"
                                         onClick={() => relayRef.current?.setPhase(floorState?.phase === 'qa' ? 'presentation' : 'qa')}
                                         data-testid="host-qa-phase-btn"
                                     >
@@ -2381,8 +2380,8 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                             <div className="flex shrink-0 items-center gap-1">
                                                 <Button
                                                     type="button"
-                                                    size="sm"
-                                                    className="h-6 px-2 text-[11px]"
+                                                    size="xs"
+                                                    className="px-2"
                                                     onClick={() => relayRef.current?.approveSpeaker(item.participant_id)}
                                                     data-testid="host-approve-btn"
                                                 >
@@ -2413,8 +2412,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                     </span>
                                     <Button
                                         type="button"
-                                        size="sm"
-                                        className="h-7 text-xs"
+                                        size="xs"
                                         busy={answeringQa}
                                         onClick={() => answerTopQaQuestion()}
                                         data-testid="qa-answer-next-btn"
@@ -2507,8 +2505,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                     />
                                     <Button
                                         type="submit"
-                                        size="sm"
-                                        className="h-9 shrink-0 rounded-xl px-3"
+                                        className="shrink-0 px-3"
                                         busy={submittingQa}
                                         disabled={qaDraft.trim().length < 4 || Boolean(concluded)}
                                         data-testid="qa-submit-btn"

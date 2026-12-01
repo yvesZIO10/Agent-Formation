@@ -42,6 +42,8 @@ final class LearnerAssistant
         private ClaudeRelay $relay,
         #[Inject('config.dirs.root')]
         private string $root,
+        #[Inject(WorkspaceKnowledge::class)]
+        private ?WorkspaceKnowledge $workspaceKnowledge = null,
     ) {
     }
 
@@ -143,6 +145,7 @@ final class LearnerAssistant
         // Its meaning, once: to search, and to group it with those alike if it stays unanswered (PR 3).
         $meaning = $courses === [] ? null : $this->index->meaning($search);
         $hits = $this->findExtracts((string) $workspace->getId(), $courses, $search, $course, $lesson, $meaning ?? false);
+        $hits = $this->appendLearnerSopHits($workspace, $hits, $search);
 
         $answer = null;
         $status = 'unanswered';
@@ -230,11 +233,12 @@ final class LearnerAssistant
     public function searchForVoice(WorkspaceEntity $workspace, array $courses, string $query, ?string $course, ?string $lesson): array
     {
         $clean = trim($query);
-        if ($courses === [] || $clean === '') {
+        if ($clean === '') {
             return ['extracts' => [], 'sources' => []];
         }
-        $meaning = $this->index->meaning($clean);
-        $hits = $this->findExtracts((string) $workspace->getId(), $courses, $clean, $course, $lesson, $meaning ?? false);
+        $meaning = $courses === [] ? null : $this->index->meaning($clean);
+        $hits = $courses === [] ? [] : $this->findExtracts((string) $workspace->getId(), $courses, $clean, $course, $lesson, $meaning ?? false);
+        $hits = $this->appendLearnerSopHits($workspace, $hits, $clean);
         $extracts = [];
         $sources = [];
         foreach (array_slice($hits, 0, 5) as $hit) {
@@ -246,6 +250,7 @@ final class LearnerAssistant
             $sources[] = [
                 'course' => $hit['course'],
                 'lesson' => $hit['lesson'],
+                'sop_id' => $hit['sop_id'] ?? null,
                 'label' => $hit['label'],
                 'kind' => $hit['kind'],
                 'start_ms' => $hit['start_ms'],
@@ -253,6 +258,45 @@ final class LearnerAssistant
         }
 
         return ['extracts' => $extracts, 'sources' => $sources];
+    }
+
+    /**
+     * Merges published, learner-visible SOP chunks from `WorkspaceKnowledge` into learner search hits.
+     *
+     * @param list<array<string,mixed>> $hits
+     * @return list<array<string,mixed>>
+     */
+    private function appendLearnerSopHits(WorkspaceEntity $workspace, array $hits, string $query): array
+    {
+        if ($this->workspaceKnowledge === null || trim($query) === '') {
+            return $hits;
+        }
+        $sopHits = [];
+        try {
+            $res = $this->workspaceKnowledge->searchLearnerSops($workspace, $query, 4);
+            foreach ($res['chunks'] ?? [] as $chunk) {
+                $sopHits[] = [
+                    'course' => null,
+                    'lesson' => null,
+                    'sop_id' => (string) ($chunk['item_id'] ?? ''),
+                    'label' => (string) ($chunk['label'] ?? 'Process SOP'),
+                    'body' => (string) ($chunk['excerpt'] ?? ''),
+                    'kind' => 'sop',
+                    'start_ms' => null,
+                ];
+            }
+        } catch (Throwable) {
+            // Never fail course Q&A if SOP vector lookup is unavailable.
+        }
+
+        if ($sopHits === []) {
+            return array_slice($hits, 0, self::EXTRACTS);
+        }
+
+        // Reserve slots for matching SOP chunks so course hits never crowd them out before slicing.
+        $courseBudget = max(0, self::EXTRACTS - count($sopHits));
+
+        return array_merge($sopHits, array_slice($hits, 0, $courseBudget));
     }
 
     /**
@@ -534,7 +578,14 @@ final class LearnerAssistant
         $sources = [];
         foreach (array_keys($order) as $n) {
             $hit = $hits[$n - 1];
-            $sources[] = ['course' => $hit['course'], 'lesson' => $hit['lesson'], 'label' => $hit['label'], 'kind' => $hit['kind'], 'start_ms' => $hit['start_ms']];
+            $sources[] = [
+                'course' => $hit['course'],
+                'lesson' => $hit['lesson'],
+                'sop_id' => $hit['sop_id'] ?? null,
+                'label' => $hit['label'],
+                'kind' => $hit['kind'],
+                'start_ms' => $hit['start_ms'],
+            ];
         }
 
         return [trim($answer), $sources];

@@ -1,23 +1,188 @@
 import { useEffect, useRef, useState } from 'react';
-import { CircleAlert, ShieldOff } from 'lucide-react';
+import { ChevronDown, CircleAlert, ShieldOff } from 'lucide-react';
 import { __ } from '../base/translate';
-import { humanError, useSubmit } from './lib';
+import { humanError, cn, useSubmit } from './lib';
 import { Button } from './ui/button';
 import { DatePicker, DateTimePicker } from './ui/date-picker';
 import { Dialog, DialogClose, DialogContent } from './ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { Input, Label, NumberInput } from './ui/input';
 import { Alert, Card, Skeleton } from './ui/misc';
+import { Tooltip } from './ui/tooltip';
 
 export function PageHeader({ title, description, actions, children }) {
     const slot = children ?? actions;
     return (
-        <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-            <div className="min-w-[min(100%,18rem)] flex-1">
-                <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
-                {description && <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>}
+        <header className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <div className="min-w-[min(100%,14rem)] flex-1">
+                <h1 className="font-serif text-[22px] font-medium leading-8 tracking-[-0.015em] text-label-1 sm:text-2xl">{title}</h1>
+                {description && <p className="mt-1 max-w-2xl text-[13.5px] text-label-3">{description}</p>}
             </div>
             {slot && <div className="flex flex-wrap items-center gap-2">{slot}</div>}
         </header>
+    );
+}
+
+/**
+ * Claude-style single creation/action dropdown button ("Ajouter ▾", "Nouveau ▾").
+ * Replaces multiple competing creation buttons or heavy action-tile grids with one
+ * serene trigger opening a crisp grouped menu.
+ */
+export function ActionMenuButton({
+    label,
+    items = [],
+    variant = 'default',
+    size = 'default',
+    align = 'end',
+    testId,
+    className,
+    menuClassName,
+}) {
+    const visible = items.filter(Boolean);
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button type="button" variant={variant} size={size} data-testid={testId} className={cn('gap-1.5', className)}>
+                    <span>{label}</span>
+                    <ChevronDown className="size-3.5 opacity-70" aria-hidden />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align={align} className={cn('min-w-56', menuClassName)}>
+                {visible.map((item, idx) => {
+                    if (item.type === 'separator') {
+                        return <DropdownMenuSeparator key={`sep-${idx}`} />;
+                    }
+                    const Icon = item.icon;
+                    return (
+                        <DropdownMenuItem
+                            key={item.key || item.label || idx}
+                            disabled={item.disabled}
+                            destructive={item.destructive}
+                            data-testid={item.testId}
+                            onSelect={item.onSelect}
+                        >
+                            {Icon && <Icon aria-hidden />}
+                            <span className="truncate">{item.label}</span>
+                        </DropdownMenuItem>
+                    );
+                })}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+/**
+ * Atlas-style vertical left sub-navigation menu paired with main page content.
+ * Replaces scattered horizontal pill/tab bars across the app with one calm,
+ * scannable two-column layout (`w-52..56` sticky left sub-menu + fluid content).
+ */
+export function SideSubMenuLayout({
+    items = null,
+    sections = null,
+    value,
+    onChange,
+    ariaLabel,
+    testId,
+    className,
+    contentClassName,
+    children,
+}) {
+    const normalizedSections = sections
+        ? sections.filter((s) => s && Array.isArray(s.items) && s.items.length > 0)
+        : [{ label: null, items: (items || []).filter(Boolean) }];
+
+    const flat = normalizedSections.flatMap((s) => s.items);
+
+    const handleKeyDown = (e, key) => {
+        const idx = flat.findIndex((it) => it.key === key);
+        if (idx === -1) return;
+        let nextIdx = -1;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowRight') nextIdx = (idx + 1) % flat.length;
+        else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') nextIdx = (idx - 1 + flat.length) % flat.length;
+        else if (e.key === 'Home') nextIdx = 0;
+        else if (e.key === 'End') nextIdx = flat.length - 1;
+        if (nextIdx !== -1) {
+            e.preventDefault();
+            onChange(flat[nextIdx].key);
+        }
+    };
+
+    return (
+        <div className={cn('flex flex-col gap-6 md:flex-row md:items-start md:gap-8 lg:gap-10', className)}>
+            <nav
+                role="tablist"
+                aria-label={ariaLabel}
+                data-testid={testId}
+                className="no-scrollbar flex w-full shrink-0 gap-1 overflow-x-auto border-b border-hairline pb-3 md:sticky md:top-6 md:grid md:w-52 md:gap-5 md:overflow-visible md:border-b-0 md:pb-0 lg:w-56"
+            >
+                {normalizedSections.map((section, sIdx) => (
+                    <div key={section.label || sIdx} className="flex shrink-0 items-center gap-1 md:grid md:gap-0.5">
+                        {section.label && (
+                            <span className="mb-1 hidden px-2.5 text-xs font-medium text-label-3 md:block">
+                                {section.label}
+                            </span>
+                        )}
+                        {section.items.map((item) => {
+                            const Icon = item.icon;
+                            const active = value === item.key;
+                            const hasCount = item.count !== undefined && item.count !== null;
+                            const countNode = hasCount ? (
+                                <span
+                                    className={cn(
+                                        'ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-md px-1.5 text-[11px] font-medium tabular-nums',
+                                        item.tone === 'destructive'
+                                            ? 'bg-destructive/12 text-destructive'
+                                            : item.tone === 'accent'
+                                                ? 'bg-primary/12 text-primary'
+                                                : active
+                                                    ? 'text-label-2'
+                                                    : 'text-label-3',
+                                    )}
+                                >
+                                    {item.count}
+                                </span>
+                            ) : null;
+
+                            return (
+                                <button
+                                    key={item.key}
+                                    id={item.id}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={active}
+                                    aria-controls={item.controls}
+                                    tabIndex={active ? 0 : -1}
+                                    data-testid={item.testId}
+                                    onClick={() => onChange(item.key)}
+                                    onKeyDown={(e) => handleKeyDown(e, item.key)}
+                                    className={cn(
+                                        'flex h-8 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-2.5 text-left text-[13.5px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:w-full',
+                                        active
+                                            ? 'bg-fill-2 font-medium text-label-1'
+                                            : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
+                                    )}
+                                >
+                                    {Icon && (
+                                        <Icon
+                                            className={cn('size-4 shrink-0', active ? 'text-label-1' : 'text-label-3')}
+                                            aria-hidden
+                                        />
+                                    )}
+                                    <span className="min-w-0 truncate md:flex-1">{item.label}</span>
+                                    {countNode && item.badgeTooltip
+                                        ? <Tooltip label={item.badgeTooltip} side="right">{countNode}</Tooltip>
+                                        : countNode}
+                                </button>
+                            );
+                        })}
+                    </div>
+                ))}
+            </nav>
+
+            <div className={cn('min-w-0 flex-1', contentClassName)}>
+                {children}
+            </div>
+        </div>
     );
 }
 
