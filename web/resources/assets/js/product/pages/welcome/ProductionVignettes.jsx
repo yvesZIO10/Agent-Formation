@@ -8,16 +8,16 @@ import { CornerBrackets } from './ConversePrimitives';
  * not the screens of the app (the founder, 01/12/2026): a few shapes, a few words, one idea per card.
  */
 
-const paper = 'border-[#E5E4DF] bg-[#F8F7F4] dark:border-white/[0.1] dark:bg-[#0B0B0C]';
-const ink = 'bg-[#111111]/12 dark:bg-white/15';
+export const paper = 'border-[#E5E4DF] bg-[#F8F7F4] dark:border-white/[0.1] dark:bg-[#0B0B0C]';
+export const ink = 'bg-[#111111]/12 dark:bg-white/15';
 
 /** A line of text, drawn as a bar. */
-function Bar({ w, className }) {
+export function Bar({ w, className }) {
     return <span className={cn('block h-1.5 rounded-full', ink, className)} style={{ width: w }} />;
 }
 
 /** Sound, as bars that breathe. */
-function Wave({ bars = 24, className }) {
+export function Wave({ bars = 24, className }) {
     return (
         <span className={cn('flex h-6 items-center gap-[3px]', className)}>
             {Array.from({ length: bars }, (_, i) => (
@@ -71,12 +71,33 @@ function Video({ children }) {
     );
 }
 
-function Chip({ icon: Icon, children }) {
+export function Chip({ icon: Icon, children }) {
     return (
         <span className={cn('inline-flex items-center gap-1.5 border px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[#111111] dark:text-white/90', paper)}>
             <Icon className="size-3 text-[#FA5D19]" />
             {children}
         </span>
+    );
+}
+
+/** A software, drawn as a window: the pointer of the agent types in a field and clicks, while it is recorded. */
+export function AgentWindow() {
+    return (
+        <div className={cn('relative h-[150px] overflow-hidden rounded-lg border', paper)}>
+            <div className="flex h-7 items-center gap-1.5 border-b border-[#E5E4DF] px-3 dark:border-white/[0.1]">
+                <span className={cn('size-1.5 rounded-full', ink)} /><span className={cn('size-1.5 rounded-full', ink)} /><span className={cn('size-1.5 rounded-full', ink)} />
+                <span className="ml-auto inline-flex items-center gap-1.5 font-mono text-[9px] font-medium text-[#FA5D19]"><span className="mini-pulse size-1.5 rounded-full bg-[#FA5D19]" />REC</span>
+            </div>
+            <div className="grid gap-3 p-4">
+                <Bar w="45%" />
+                <span className="flex h-6 w-[70%] items-center rounded border border-[#FA5D19] px-2"><span className="mini-type block h-1.5 max-w-[60%] rounded-full bg-[#FA5D19]/70" /></span>
+                <span className="h-6 w-16 rounded bg-[#111111] dark:bg-white/85" />
+            </div>
+            <div className="mini-cursor absolute left-0 top-0">
+                <span className="mini-click absolute -left-2 -top-2 size-6 rounded-full border-2 border-[#FA5D19]" />
+                <MousePointer2 className="relative size-4 fill-white text-[#111111]" />
+            </div>
+        </div>
     );
 }
 
@@ -87,21 +108,7 @@ export function TutorialVignette() {
             ask={__('Film how to enter a supplier invoice.')}
             workLabel={__('The agent films')}
             work={(
-                <div className={cn('relative h-[150px] overflow-hidden rounded-lg border', paper)}>
-                    <div className="flex h-7 items-center gap-1.5 border-b border-[#E5E4DF] px-3 dark:border-white/[0.1]">
-                        <span className={cn('size-1.5 rounded-full', ink)} /><span className={cn('size-1.5 rounded-full', ink)} /><span className={cn('size-1.5 rounded-full', ink)} />
-                        <span className="ml-auto inline-flex items-center gap-1.5 font-mono text-[9px] font-medium text-[#FA5D19]"><span className="mini-pulse size-1.5 rounded-full bg-[#FA5D19]" />REC</span>
-                    </div>
-                    <div className="grid gap-3 p-4">
-                        <Bar w="45%" />
-                        <span className="flex h-6 w-[70%] items-center rounded border border-[#FA5D19] px-2"><span className="mini-type block h-1.5 max-w-[60%] rounded-full bg-[#FA5D19]/70" /></span>
-                        <span className="h-6 w-16 rounded bg-[#111111] dark:bg-white/85" />
-                    </div>
-                    <div className="mini-cursor absolute left-0 top-0">
-                        <span className="mini-click absolute -left-2 -top-2 size-6 rounded-full border-2 border-[#FA5D19]" />
-                        <MousePointer2 className="relative size-4 fill-white text-[#111111]" />
-                    </div>
-                </div>
+                <AgentWindow />
             )}
             get={(
                 <>

@@ -10,6 +10,8 @@ import { ConverseHero } from './welcome/ConverseHero';
 import { ConverseFeatures } from './welcome/ConverseFeatures';
 import { ConverseProductions } from './welcome/ConverseProductions';
 import { SoftwareMarquee } from './welcome/SoftwareMarquee';
+import { ConverseSteps } from './welcome/ConverseSteps';
+import { ConverseUpdate } from './welcome/ConverseUpdate';
 import { ConverseComparison } from './welcome/ConverseComparison';
 import { BracketBadge, HatchDivider } from './welcome/ConversePrimitives';
 
@@ -53,8 +55,18 @@ export function Welcome() {
 
             <HatchDivider />
 
+            {/* How it works: five steps, pinned on a wide page */}
+            <ConverseSteps />
+
+            <HatchDivider />
+
             {/* 2. Converse Asymmetric Features Bento with 4-Corner Brackets */}
             <ConverseFeatures primaryCta={primaryCta} />
+
+            <HatchDivider />
+
+            {/* Update by chapter: only what the new version touched is filmed again */}
+            <ConverseUpdate />
 
             <HatchDivider />
 
