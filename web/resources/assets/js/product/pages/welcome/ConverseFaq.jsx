@@ -1,0 +1,84 @@
+import { useState } from 'react';
+import { Plus } from 'lucide-react';
+import { __ } from '../../../base/translate';
+import { cn } from '../../lib';
+import { BracketBadge } from './ConversePrimitives';
+
+const questions = () => [
+    {
+        q: __('Which software does the agent work in?'),
+        a: __('Any software installed on a Windows PC, and any web application: an ERP, a payroll, a point of sale, an in-house tool. It opens the software, looks at the screen and acts as a colleague would.'),
+    },
+    {
+        q: __('Does our data leave the company?'),
+        a: __('The raw recordings stay on the PC. Only the images the agent needs to drive the software go to the AI model, and only the video you validated is hosted, streamed encrypted to your company alone.'),
+    },
+    {
+        q: __('Can the agent make a mistake in our software?'),
+        a: __('It replays a scenario you validated, and stops as soon as a screen is not the expected one. You list the actions it must never do, and anything irreversible waits for your click. Film on data that is not sensitive.'),
+    },
+    {
+        q: __('What happens when our software is updated?'),
+        a: __('The agent replays your scenarios on the new version, finds the chapters whose screen changed and films only those again. Your teams keep the previous video until you validate the new one.'),
+    },
+    {
+        q: __('Is there anything to install?'),
+        a: __('A small program on the Windows PC that films, paired with your space in one click. Your learners install nothing: they follow their courses in the browser, on a computer or a phone.'),
+    },
+    {
+        q: __('How do we pay?'),
+        a: __('By the seat and by the month, in CFA francs, with Paystack. A Creator seat for those who make the courses, a Learner seat at a small price for those who follow them.'),
+    },
+];
+
+/** Section 11 — The questions people ask before they start: one answer open at a time. */
+export function ConverseFaq() {
+    const [open, setOpen] = useState(0);
+
+    return (
+        <section className="bg-[#F8F7F4] text-[#111111] dark:bg-[#0A0A0B] dark:text-[#F5F5F4]" data-testid="landing-faq">
+            <div className="mx-auto grid max-w-6xl gap-10 border-x border-[#E5E4DF] px-4 py-16 sm:px-8 sm:py-24 lg:grid-cols-12 lg:gap-12 dark:border-white/[0.08]">
+                <div className="flex flex-col gap-5 lg:col-span-5">
+                    <BracketBadge>{__('Questions')}</BracketBadge>
+                    <h2 className="text-3xl font-semibold leading-[1.08] tracking-[-0.035em] text-[#111111] sm:text-5xl dark:text-[#F5F5F4]">
+                        {__('What people ask us')}{' '}
+                        <span className="text-[#FA5D19]">{__('before they start.')}</span>
+                    </h2>
+                </div>
+
+                <div className="overflow-hidden rounded-2xl border border-[#E5E4DF] bg-white lg:col-span-7 dark:border-white/[0.1] dark:bg-[#121214]">
+                    {questions().map(({ q, a }, i) => {
+                        const on = open === i;
+                        return (
+                            <div key={q} className="border-b border-[#E5E4DF] last:border-b-0 dark:border-white/[0.08]">
+                                <h3>
+                                    <button
+                                        type="button"
+                                        id={`faq-q-${i}`}
+                                        aria-expanded={on}
+                                        aria-controls={`faq-a-${i}`}
+                                        onClick={() => setOpen(on ? -1 : i)}
+                                        className="flex w-full items-center justify-between gap-4 whitespace-normal px-5 py-4 text-left text-base font-semibold tracking-tight transition-colors duration-150 hover:bg-[#F8F7F4] sm:px-6 dark:hover:bg-white/[0.03]"
+                                    >
+                                        <span>{q}</span>
+                                        <Plus className={cn('size-4 shrink-0 transition-transform duration-300', on ? 'rotate-45 text-[#FA5D19]' : 'text-[#66645E] dark:text-[#A1A1AA]')} aria-hidden />
+                                    </button>
+                                </h3>
+                                <div
+                                    id={`faq-a-${i}`}
+                                    role="region"
+                                    aria-labelledby={`faq-q-${i}`}
+                                    className={cn('grid transition-[grid-template-rows] duration-300 ease-out', on ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}
+                                >
+                                    <div className={cn('overflow-hidden', !on && 'invisible')}>
+                                        <p className="px-5 pb-5 text-sm leading-7 text-[#66645E] sm:px-6 dark:text-[#A1A1AA]">{a}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            </div>
+        </section>
+    );
+}

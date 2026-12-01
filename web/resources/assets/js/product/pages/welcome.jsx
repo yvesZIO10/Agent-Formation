@@ -12,6 +12,9 @@ import { ConverseProductions } from './welcome/ConverseProductions';
 import { SoftwareMarquee } from './welcome/SoftwareMarquee';
 import { ConverseSteps } from './welcome/ConverseSteps';
 import { ConverseUpdate } from './welcome/ConverseUpdate';
+import { ConverseSecurity } from './welcome/ConverseSecurity';
+import { ConversePricing } from './welcome/ConversePricing';
+import { ConverseFaq } from './welcome/ConverseFaq';
 import { ConverseComparison } from './welcome/ConverseComparison';
 import { BracketBadge, HatchDivider } from './welcome/ConversePrimitives';
 
@@ -73,6 +76,16 @@ export function Welcome() {
             {/* 3. Hyper-Style Architectural Comparison Matrix */}
             <ConverseComparison />
 
+            <HatchDivider />
+
+            {/* Security: four guarantees */}
+            <ConverseSecurity />
+
+            <HatchDivider />
+
+            {/* Pricing by the seat, with fictitious prices for now */}
+            <ConversePricing primaryCta={primaryCta} />
+
             {/* 4. Dynamic preview of Open E-learning storefront (/formations) */}
             {featuredCourses.length > 0 && (
                 <>
@@ -106,6 +119,11 @@ export function Welcome() {
                     </section>
                 </>
             )}
+
+            <HatchDivider />
+
+            {/* The questions people ask before they start */}
+            <ConverseFaq />
 
             <HatchDivider />
 
