@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-    AlertCircle, ArrowLeft, Calendar, Check, CheckCircle2, ChevronDown, ChevronRight, Copy, Download, ExternalLink, FileText, Flame, Globe, GraduationCap, HelpCircle, Link2, Lock, Pause, Play, Plus, Presentation, Radio, RefreshCw, Save, ShieldCheck, Sparkles, Trash2, TrendingUp, Users,
+    AlertCircle, ArrowLeft, BookOpen, Calendar, Check, CheckCircle2, ChevronDown, ChevronRight, Code2, Copy, Download, ExternalLink, FileText, Flame, Globe, GraduationCap, HelpCircle, Layers, Link2, Lock, MessageCircle, MoreHorizontal, Pause, Play, Plus, Presentation, Radio, RefreshCw, Save, Settings, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, TrendingUp, Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ConfirmDialog, EmptyState, Forbidden, LoadError, Loading, PageHeader } from '../common';
+import { ActionMenuButton, ConfirmDialog, EmptyState, Forbidden, LoadError, Loading, PageHeader, SideSubMenuLayout } from '../common';
 import { api, canSeeTeams, cn, dateTimeOf, humanError, useResource } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogTrigger } from '../ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import { IconButton } from '../ui/icon-button';
 import { Input, Label, Textarea } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 import { webinarDurationOptions } from '../ui/schedule-options';
@@ -136,8 +138,10 @@ function tierBadge(tier, score, isOnboarding = false) {
 }
 
 /** Create unified Live Agent modal (Sales Demo / Onboarding / Webinar). */
-function CreateDemoAgentDialog({ workspace, onCreated, iconOnly = false }) {
-    const [open, setOpen] = useState(false);
+function CreateDemoAgentDialog({ workspace, onCreated, open: controlledOpen, onOpenChange: controlledOnOpenChange, showTrigger = true }) {
+    const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+    const open = controlledOpen !== undefined ? controlledOpen : uncontrolledOpen;
+    const setOpen = controlledOnOpenChange ?? setUncontrolledOpen;
     const [agentMode, setAgentMode] = useState('sales');
     const [title, setTitle] = useState('');
     const [agentName, setAgentName] = useState('Aria');
@@ -207,17 +211,7 @@ function CreateDemoAgentDialog({ workspace, onCreated, iconOnly = false }) {
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            {iconOnly ? (
-                <Button
-                    type="button"
-                    size="icon"
-                    aria-label={__('New live agent')}
-                    data-testid="new-webinar-btn"
-                    onClick={() => setOpen(true)}
-                >
-                    <Plus className="size-4" />
-                </Button>
-            ) : (
+            {showTrigger && (
                 <DialogTrigger asChild>
                     <Button data-testid="new-webinar-btn"><Plus className="size-4" />{__('New live agent')}</Button>
                 </DialogTrigger>
@@ -337,10 +331,28 @@ export function Webinars() {
     const { role, workspace } = useSession();
     const navigate = useNavigate();
     const [modeFilter, setModeFilter] = useState('all');
+    const [createOpen, setCreateOpen] = useState(false);
+    const [deleteTarget, setDeleteTarget] = useState(null);
+    const [deleting, setDeleting] = useState(false);
     const { data, error, loading, reload } = useResource(
         () => api('GET', `/api/workspaces/${workspace.id}/webinars`),
         `webinars-${workspace.id}`,
     );
+
+    const handleDeleteWebinar = async () => {
+        if (!deleteTarget || deleting) return;
+        setDeleting(true);
+        try {
+            await api('DELETE', `/api/workspaces/${workspace.id}/webinars/${deleteTarget.id}`);
+            toast.success(__('Demo agent deleted.'));
+            setDeleteTarget(null);
+            reload();
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setDeleting(false);
+        }
+    };
 
     if (!canSeeTeams(role)) {
         return <><PageHeader title={__('Live agents')} /><Forbidden /></>;
@@ -373,88 +385,41 @@ export function Webinars() {
 
     return (
         <>
-            <header className="mb-6 flex items-start justify-between gap-4">
-                <div className="grid min-w-0 gap-1">
-                    <h1 className="text-2xl font-semibold tracking-tight text-label-1 sm:text-3xl">{__('Live agents')}</h1>
-                    <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
-                        {__('One AI voice & screen engine for live sales demos, guided onboarding (E-learning & SaaS) and automated webinars.')}
-                    </p>
+            <PageHeader title={__('Live agents')}>
+                <div className="flex flex-wrap items-center gap-2" data-testid="webinars-header-actions">
+                    <ActionMenuButton
+                        label={__('New live agent')}
+                        testId="webinars-new-menu"
+                        items={[
+                            {
+                                key: 'ai',
+                                icon: MessageCircle,
+                                label: __('Create with AI'),
+                                testId: 'draft-webinar-agent-btn',
+                                onSelect: () => navigate('/app/chat', { state: { creationMode: 'webinar', draft: __('Prepare a live AI agent for: ') } }),
+                            },
+                            {
+                                key: 'manual',
+                                icon: Settings,
+                                label: __('Set up manually'),
+                                testId: 'new-webinar-btn',
+                                onSelect: () => setCreateOpen(true),
+                            },
+                        ]}
+                    />
                 </div>
-                <div className="flex shrink-0 items-center gap-2 pt-0.5" data-testid="webinars-header-actions">
-                    <CreateDemoAgentDialog workspace={workspace} iconOnly onCreated={(w) => navigate(`/app/webinars/${w.id}`)} />
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        aria-label={__('Draft with the agent')}
-                        data-testid="draft-webinar-agent-btn"
-                        onClick={() => navigate('/app/chat', { state: { creationMode: 'webinar', draft: __('Prepare a live AI agent for: ') } })}
-                    >
-                        <Sparkles className="size-4" />
-                    </Button>
-                </div>
-            </header>
+            </PageHeader>
+
+            <CreateDemoAgentDialog
+                workspace={workspace}
+                open={createOpen}
+                onOpenChange={setCreateOpen}
+                showTrigger={false}
+                onCreated={(w) => navigate(`/app/webinars/${w.id}`)}
+            />
 
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
-
-            {data && list.length > 0 && (
-                <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <Card className="p-4">
-                        <p className="text-xs text-label-2">{__('Active agents')}</p>
-                        <p className="mt-1 text-2xl font-semibold tabular-nums">{activeCount}</p>
-                        <p className="mt-0.5 text-xs text-label-3">{__('Ready for live sessions')}</p>
-                    </Card>
-                    <Card className="p-4">
-                        <p className="text-xs text-label-2">{__('Sessions run')}</p>
-                        <p className="mt-1 text-2xl font-semibold tabular-nums">{totalDemos}</p>
-                        <p className="mt-0.5 text-xs text-label-3">{__('Participants who joined')}</p>
-                    </Card>
-                    <Card className="p-4">
-                        <p className="text-xs text-label-2">{__('Validated / hot')}</p>
-                        <p className="mt-1 text-2xl font-semibold tabular-nums">{totalHot}</p>
-                        <p className="mt-0.5 text-xs text-label-3">{__('Above target threshold')}</p>
-                    </Card>
-                    <Card className="p-4">
-                        <p className="text-xs text-label-2">{__('Average score')}</p>
-                        <p className="mt-1 text-2xl font-semibold tabular-nums">{globalAvgScore !== null ? `${globalAvgScore}/100` : '—'}</p>
-                        <p className="mt-0.5 text-xs text-label-3">{__('Across scored sessions')}</p>
-                    </Card>
-                </div>
-            )}
-
-            {data && list.length > 0 && (
-                <div className="mb-4 flex flex-wrap items-center gap-1.5" role="tablist" aria-label={__('Filter by mode')} data-testid="webinars-mode-filter">
-                    {[
-                        { id: 'all', label: __('All'), count: list.length },
-                        ...Object.values(modes).map((m) => ({
-                            id: m.id,
-                            label: m.label,
-                            count: list.filter((w) => (w.agent_mode || 'sales') === m.id).length,
-                        })),
-                    ].map((pill) => (
-                        <button
-                            key={pill.id}
-                            type="button"
-                            role="tab"
-                            aria-selected={modeFilter === pill.id}
-                            onClick={() => setModeFilter(pill.id)}
-                            data-testid={`filter-mode-${pill.id}`}
-                            className={cn(
-                                'inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors',
-                                modeFilter === pill.id
-                                    ? 'border-primary bg-primary text-primary-foreground'
-                                    : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
-                            )}
-                        >
-                            <span>{pill.label}</span>
-                            <span className={cn('tabular-nums text-[11px]', modeFilter === pill.id ? 'opacity-80' : 'text-label-3')}>
-                                {pill.count}
-                            </span>
-                        </button>
-                    ))}
-                </div>
-            )}
 
             {data && list.length === 0 && (
                 <EmptyState
@@ -466,116 +431,248 @@ export function Webinars() {
                 </EmptyState>
             )}
 
-            {data && list.length > 0 && filteredList.length === 0 && (
-                <Card className="p-8 text-center">
-                    <p className="text-sm font-medium text-label-1">{__('No agent in this mode yet')}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                        {__('Click + at the top right to create a new agent in this mode.')}
-                    </p>
-                </Card>
-            )}
+            {data && list.length > 0 && (
+                <SideSubMenuLayout
+                    value={modeFilter}
+                    onChange={setModeFilter}
+                    ariaLabel={__('Filter by mode')}
+                    testId="webinars-mode-filter"
+                    sections={[
+                        {
+                            label: __('Modes'),
+                            items: [
+                                {
+                                    key: 'all',
+                                    icon: Layers,
+                                    label: __('All'),
+                                    count: list.length,
+                                    testId: 'filter-mode-all',
+                                },
+                                ...Object.values(modes).map((m) => ({
+                                    key: m.id,
+                                    icon: m.icon,
+                                    label: m.label,
+                                    count: list.filter((w) => (w.agent_mode || 'sales') === m.id).length,
+                                    testId: `filter-mode-${m.id}`,
+                                })),
+                            ],
+                        },
+                    ]}
+                    contentClassName="grid min-w-0 gap-4"
+                >
+                    {/* Compact unified 4-column KPI bar */}
+                    <div className="grid min-w-0 grid-cols-2 divide-y divide-hairline overflow-hidden rounded-xl border border-stroke bg-surface sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                        <div className="min-w-0 px-4 py-3.5">
+                            <p className="truncate text-xs text-label-2">{__('Active agents')}</p>
+                            <p className="mt-1 text-xl font-semibold tabular-nums text-label-1">{activeCount}</p>
+                            <p className="mt-0.5 truncate text-[11.5px] text-label-3">{__('Ready for live sessions')}</p>
+                        </div>
+                        <div className="min-w-0 px-4 py-3.5">
+                            <p className="truncate text-xs text-label-2">{__('Sessions run')}</p>
+                            <p className="mt-1 text-xl font-semibold tabular-nums text-label-1">{totalDemos}</p>
+                            <p className="mt-0.5 truncate text-[11.5px] text-label-3">{__('Participants who joined')}</p>
+                        </div>
+                        <div className="min-w-0 px-4 py-3.5">
+                            <p className="truncate text-xs text-label-2">{__('Validated / hot')}</p>
+                            <p className="mt-1 text-xl font-semibold tabular-nums text-label-1">{totalHot}</p>
+                            <p className="mt-0.5 truncate text-[11.5px] text-label-3">{__('Above target threshold')}</p>
+                        </div>
+                        <div className="min-w-0 px-4 py-3.5">
+                            <p className="truncate text-xs text-label-2">{__('Average score')}</p>
+                            <p className="mt-1 text-xl font-semibold tabular-nums text-label-1">{globalAvgScore !== null ? `${globalAvgScore}/100` : '—'}</p>
+                            <p className="mt-0.5 truncate text-[11.5px] text-label-3">{__('Across scored sessions')}</p>
+                        </div>
+                    </div>
 
-            {data && filteredList.length > 0 && (
-                <div className="grid gap-3 md:grid-cols-2" data-testid="webinars-list">
-                    {filteredList.map((w) => {
-                        const st = statuses[w.status] ?? { label: w.status, variant: 'default' };
-                        const mMeta = modeMetaOf(w.agent_mode || 'sales');
-                        const ModeIcon = mMeta.icon;
-                        const isOnboarding = (w.agent_mode || 'sales') === 'onboarding';
-                        const isInternalOnly = w.visibility === 'workspace';
-                        const host = (() => {
-                            if (!w.product_url) return null;
-                            try {
-                                return new URL(w.product_url).host;
-                            } catch {
-                                return w.product_url;
-                            }
-                        })();
-                        return (
-                            <Card key={w.id} className="flex flex-col justify-between gap-4 p-5">
-                                <div className="grid gap-2.5">
-                                    <div className="flex items-start justify-between gap-3">
-                                        <div className="flex min-w-0 flex-1 items-start gap-3">
-                                            <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary" aria-hidden>
-                                                <ModeIcon className="size-4" />
-                                            </span>
-                                            <div className="min-w-0 flex-1">
-                                                <Link to={`/app/webinars/${w.id}`} className="line-clamp-2 text-base font-semibold text-label-1 hover:underline">
-                                                    {w.title}
-                                                </Link>
-                                                <p className="mt-0.5 text-xs text-label-2">
-                                                    {w.agent_name || mMeta.defaultAgent} · {LANGUAGE_LABELS[w.language] || 'Français'} · {__(':min min', { min: w.duration_min })}
-                                                </p>
+                    {filteredList.length === 0 && (
+                        <Card className="p-8 text-center">
+                            <p className="text-sm font-medium text-label-1">{__('No agent in this mode yet')}</p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                                {__('Create your first live AI agent: sales demo, employee/SaaS onboarding or automated webinar.')}
+                            </p>
+                        </Card>
+                    )}
+
+                    {filteredList.length > 0 && (
+                        <div className="min-w-0 overflow-hidden rounded-xl border border-stroke bg-surface" data-testid="webinars-list">
+                            <ul className="divide-y divide-hairline">
+                                {filteredList.map((w) => {
+                                    const st = statuses[w.status] ?? { label: w.status, variant: 'default' };
+                                    const mMeta = modeMetaOf(w.agent_mode || 'sales');
+                                    const ModeIcon = mMeta.icon;
+                                    const isOnboarding = (w.agent_mode || 'sales') === 'onboarding';
+                                    const isWebinarMode = (w.agent_mode || 'sales') === 'webinar';
+                                    const isInternalOnly = w.visibility === 'workspace';
+                                    const isLive = w.status === 'live' || w.status === 'scheduled';
+                                    const host = (() => {
+                                        if (!w.product_url) return null;
+                                        try {
+                                            return new URL(w.product_url).host;
+                                        } catch {
+                                            return w.product_url;
+                                        }
+                                    })();
+                                    return (
+                                        <li
+                                            key={w.id}
+                                            className="group flex min-w-0 flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-fill-1/50 sm:flex-row sm:items-center sm:gap-4"
+                                        >
+                                            <div className="flex min-w-0 flex-1 items-start gap-3.5 overflow-hidden">
+                                                <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg bg-fill-1 text-label-2" aria-hidden>
+                                                    <ModeIcon className="size-[17px]" />
+                                                </span>
+                                                <div className="grid min-w-0 flex-1 gap-1 overflow-hidden">
+                                                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                                                        <Link
+                                                            to={`/app/webinars/${w.id}`}
+                                                            title={w.title}
+                                                            className="min-w-0 truncate text-sm font-semibold text-label-1 transition-colors hover:text-primary"
+                                                        >
+                                                            {w.title}
+                                                        </Link>
+                                                        <Badge variant="outline" className="shrink-0 whitespace-nowrap">{mMeta.shortLabel}</Badge>
+                                                        <Badge variant={st.variant} className="shrink-0 whitespace-nowrap">{st.label}</Badge>
+                                                    </div>
+
+                                                    {w.subtitle && (
+                                                        <p className="truncate text-xs text-muted-foreground">{w.subtitle}</p>
+                                                    )}
+
+                                                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-label-2">
+                                                        <span className="shrink-0 text-label-3">
+                                                            {w.agent_name || mMeta.defaultAgent} · {LANGUAGE_LABELS[w.language] || 'Français'} · {__(':min min', { min: w.duration_min })}
+                                                        </span>
+                                                        {isWebinarMode && w.deck_page_count > 0 && (
+                                                            <span className="inline-flex shrink-0 items-center gap-1">
+                                                                <FileText className="size-3.5 text-label-3" aria-hidden />
+                                                                {__('PDF deck · :n slides', { n: w.deck_page_count })}
+                                                            </span>
+                                                        )}
+                                                        {isWebinarMode && w.next_starts_at && (
+                                                            <span className="inline-flex shrink-0 items-center gap-1">
+                                                                <Calendar className="size-3.5 text-label-3" aria-hidden />
+                                                                {dateTimeOf(w.next_starts_at)}
+                                                            </span>
+                                                        )}
+                                                        {host && (
+                                                            <span className="inline-flex max-w-[14rem] items-center gap-1 truncate font-mono text-[11.5px] text-label-3">
+                                                                <Globe className="size-3.5 shrink-0" aria-hidden />
+                                                                <span className="truncate">{host}</span>
+                                                            </span>
+                                                        )}
+                                                        <span className="inline-flex shrink-0 items-center gap-1">
+                                                            <Users className="size-3.5 text-label-3" aria-hidden />
+                                                            {isOnboarding
+                                                                ? __(':n learner(s)', { n: w.registrations_count })
+                                                                : isWebinarMode
+                                                                    ? __(':n registrant(s)', { n: w.registrations_count })
+                                                                    : __(':n lead(s)', { n: w.registrations_count })}
+                                                        </span>
+                                                        <span className="inline-flex shrink-0 items-center gap-1">
+                                                            {isOnboarding
+                                                                ? <CheckCircle2 className="size-3.5 text-label-3" aria-hidden />
+                                                                : <Flame className="size-3.5 text-label-3" aria-hidden />}
+                                                            {isOnboarding
+                                                                ? __(':n activated', { n: w.hot_leads_count ?? 0 })
+                                                                : __(':n hot', { n: w.hot_leads_count ?? 0 })}
+                                                        </span>
+                                                        {isInternalOnly ? (
+                                                            <span className="inline-flex shrink-0 items-center gap-1 text-label-3">
+                                                                <Lock className="size-3 shrink-0" aria-hidden />
+                                                                {__('Internal E-learning')}
+                                                            </span>
+                                                        ) : w.public_path ? (
+                                                            <span className="hidden max-w-[13rem] truncate font-mono text-[11.5px] text-label-3 xl:inline">
+                                                                {w.public_path}
+                                                            </span>
+                                                        ) : null}
+                                                    </div>
+                                                </div>
                                             </div>
-                                        </div>
-                                        <div className="flex shrink-0 items-center gap-1.5">
-                                            <Badge variant="outline">{mMeta.shortLabel}</Badge>
-                                            <Badge variant={st.variant}>{st.label}</Badge>
-                                        </div>
-                                    </div>
-                                    {w.subtitle && <p className="line-clamp-2 text-sm text-muted-foreground">{w.subtitle}</p>}
-                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-0.5 text-xs text-label-2">
-                                        {(w.agent_mode || 'sales') === 'webinar' && w.deck_page_count > 0 && (
-                                            <span className="inline-flex items-center gap-1 text-label-2">
-                                                <FileText className="size-3.5 text-label-3" />
-                                                {__('PDF deck · :n slides', { n: w.deck_page_count })}
-                                            </span>
-                                        )}
-                                        {(w.agent_mode || 'sales') === 'webinar' && w.next_starts_at && (
-                                            <span className="inline-flex items-center gap-1 text-label-2">
-                                                <Calendar className="size-3.5 text-label-3" />
-                                                {dateTimeOf(w.next_starts_at)}
-                                            </span>
-                                        )}
-                                        {host && (
-                                            <span className="inline-flex items-center gap-1 font-mono text-label-2">
-                                                <Globe className="size-3.5 text-label-3" />{host}
-                                            </span>
-                                        )}
-                                        <span className="inline-flex items-center gap-1">
-                                            <Users className="size-3.5 text-label-3" />
-                                            {isOnboarding
-                                                ? __(':n learner(s)', { n: w.registrations_count })
-                                                : (w.agent_mode || 'sales') === 'webinar'
-                                                    ? __(':n registrant(s)', { n: w.registrations_count })
-                                                    : __(':n lead(s)', { n: w.registrations_count })}
-                                        </span>
-                                        <span className="inline-flex items-center gap-1">
-                                            {isOnboarding ? <CheckCircle2 className="size-3.5 text-label-3" /> : <Flame className="size-3.5 text-label-3" />}
-                                            {isOnboarding
-                                                ? __(':n activated', { n: w.hot_leads_count ?? 0 })
-                                                : __(':n hot', { n: w.hot_leads_count ?? 0 })}
-                                        </span>
-                                    </div>
-                                </div>
-                                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3">
-                                    <span className="inline-flex min-w-0 flex-1 items-center gap-1.5 truncate font-mono text-xs text-label-3">
-                                        {isInternalOnly ? (
-                                            <>
-                                                <Lock className="size-3 shrink-0" />
-                                                <span className="font-sans">{__('Internal E-learning')}</span>
-                                            </>
-                                        ) : w.public_path}
-                                    </span>
-                                    <div className="flex shrink-0 items-center gap-1.5">
-                                        <Button variant="ghost" size="sm" asChild>
-                                            <Link to={`/app/webinars/${w.id}/rehearsal`}>
-                                                <Play className="size-3.5" />{__('Test live')}
-                                            </Link>
-                                        </Button>
-                                        <Button variant="ghost" size="sm" onClick={() => duplicate(w.id)}>
-                                            <Copy className="size-3.5" />{__('Duplicate')}
-                                        </Button>
-                                        <Button variant="outline" size="sm" asChild>
-                                            <Link to={`/app/webinars/${w.id}`}>{__('Configure')}</Link>
-                                        </Button>
-                                    </div>
-                                </div>
-                            </Card>
-                        );
-                    })}
-                </div>
+
+                                            <div className="flex shrink-0 items-center justify-end gap-1 sm:ml-auto">
+                                                <Button variant="ghost" size="sm" asChild>
+                                                    <Link to={`/app/webinars/${w.id}/rehearsal`}>
+                                                        <Play className="size-3.5" />{__('Test live')}
+                                                    </Link>
+                                                </Button>
+                                                <DropdownMenu>
+                                                    <DropdownMenuTrigger asChild>
+                                                        <IconButton size="sm" label={__('Actions')}>
+                                                            <MoreHorizontal />
+                                                        </IconButton>
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="end">
+                                                        <DropdownMenuItem asChild>
+                                                            <Link to={`/app/webinars/${w.id}`}>
+                                                                <Settings />{__('Configure')}
+                                                            </Link>
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem onSelect={() => duplicate(w.id)}>
+                                                            <Copy />{__('Duplicate')}
+                                                        </DropdownMenuItem>
+                                                        {!isInternalOnly && w.public_url && (
+                                                            <DropdownMenuItem
+                                                                onSelect={() => {
+                                                                    if (!isLive) {
+                                                                        toast.warning(__('Link copied — activate this agent before sharing it.'));
+                                                                    } else {
+                                                                        toast.success(__('Link copied.'));
+                                                                    }
+                                                                    navigator.clipboard?.writeText(w.public_url).catch(() => {});
+                                                                }}
+                                                            >
+                                                                <Link2 />{__('Copy public link')}
+                                                            </DropdownMenuItem>
+                                                        )}
+                                                        {!isInternalOnly && isLive && w.public_path && (
+                                                            <DropdownMenuItem asChild>
+                                                                <a href={w.public_path} target="_blank" rel="noopener noreferrer">
+                                                                    <ExternalLink />
+                                                                    {isOnboarding
+                                                                        ? __('Open onboarding page')
+                                                                        : isWebinarMode
+                                                                            ? __('Open webinar page')
+                                                                            : __('Open demo page')}
+                                                                </a>
+                                                            </DropdownMenuItem>
+                                                        )}
+                                                        <DropdownMenuSeparator />
+                                                        <DropdownMenuItem
+                                                            className="text-destructive focus:text-destructive"
+                                                            onSelect={() => setDeleteTarget(w)}
+                                                            data-testid={`webinar-list-delete-${w.id}`}
+                                                        >
+                                                            <Trash2 />{__('Delete')}
+                                                        </DropdownMenuItem>
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
+                                            </div>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </div>
+                    )}
+                </SideSubMenuLayout>
             )}
+            <Dialog open={Boolean(deleteTarget)} onOpenChange={(v) => !v && setDeleteTarget(null)}>
+                <DialogContent
+                    title={__('Delete this live agent?')}
+                    description={__('Its configuration, sessions, transcripts and analytics will be permanently deleted.')}
+                    className="max-w-md"
+                >
+                    <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+                        <Button type="button" variant="outline" disabled={deleting} onClick={() => setDeleteTarget(null)}>
+                            {__('Cancel')}
+                        </Button>
+                        <Button type="button" variant="destructive" busy={deleting} onClick={handleDeleteWebinar} data-testid="webinar-list-delete-confirm">
+                            {!deleting && <Trash2 />}
+                            {__('Delete')}
+                        </Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </>
     );
 }
@@ -1313,9 +1410,33 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                                                 <p className="line-clamp-2">{r.ai_summary?.overview || __('Waiting for call completion…')}</p>
                                             </td>
                                             <td className="py-3 text-right">
-                                                <Button type="button" variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); setSelectedLead(r); }}>
-                                                    {__('Open lead card')}
-                                                </Button>
+                                                <div className="inline-flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                                                    <Button type="button" variant="outline" size="sm" onClick={() => setSelectedLead(r)}>
+                                                        {__('Open lead card')}
+                                                    </Button>
+                                                    <ConfirmDialog
+                                                        trigger={(
+                                                            <IconButton
+                                                                size="sm"
+                                                                label={__('Delete')}
+                                                                data-testid={`webinar-reg-delete-${r.id}`}
+                                                                className="text-label-3 hover:text-destructive"
+                                                            >
+                                                                <Trash2 />
+                                                            </IconButton>
+                                                        )}
+                                                        title={__('Delete « :name »?', { name: [r.first_name, r.last_name].filter(Boolean).join(' ') || r.email })}
+                                                        description={__('This participant, their session transcript and analytics entry will be permanently deleted.')}
+                                                        confirm={__('Delete')}
+                                                        onConfirm={async () => {
+                                                            await api('DELETE', `/api/workspaces/${workspace.id}/webinars/${webinar.id}/registrations/${r.id}`);
+                                                            if (selectedLead?.id === r.id) setSelectedLead(null);
+                                                            toast.success(__('Participant deleted.'));
+                                                            await reload();
+                                                            await onUpdated?.();
+                                                        }}
+                                                    />
+                                                </div>
                                             </td>
                                         </tr>
                                     ))}
@@ -1565,29 +1686,46 @@ export function WebinarStudio() {
     const isOnboardingStudio = studioMode === 'onboarding';
     const isWebinarStudio = studioMode === 'webinar';
     const isInternalOnlyStudio = (meta?.visibility || webinar?.visibility) === 'workspace';
-    const studioTabs = isOnboardingStudio
-        ? [
-            ['agent', __('1. Instructor & Path')],
-            ['knowledge', __('2. Knowledge')],
-            ['qualification', __('3. Mastery & Validation')],
-            ['embed', __('4. E-learning & Share')],
-            ['insights', webinar?.registrations_count > 0 ? `${__('Activation & Tracking')} (${webinar.registrations_count})` : __('Activation & Tracking')],
-        ]
-        : isWebinarStudio
-            ? [
-                ['agent', __('1. Host & Stage')],
-                ['knowledge', __('2. Knowledge')],
-                ['qualification', __('3. Q&A & Engagement')],
-                ['embed', __('4. Schedule & Share')],
-                ['insights', webinar?.registrations_count > 0 ? `${__('Attendees & Insights')} (${webinar.registrations_count})` : __('Attendees & Insights')],
-            ]
-            : [
-                ['agent', __('1. Agent & Plan')],
-                ['knowledge', __('2. Knowledge')],
-                ['qualification', __('3. Qualification & Scoring')],
-                ['embed', __('4. Embed & CRM')],
-                ['insights', webinar?.registrations_count > 0 ? `${__('Leads & Insights')} (${webinar.registrations_count})` : __('Leads & Insights')],
-            ];
+    const studioSections = [
+        {
+            label: __('Configuration'),
+            items: isOnboardingStudio
+                ? [
+                    { key: 'agent', icon: StudioModeIcon, label: __('1. Instructor & Path') },
+                    { key: 'knowledge', icon: BookOpen, label: __('2. Knowledge') },
+                    { key: 'qualification', icon: SlidersHorizontal, label: __('3. Mastery & Validation') },
+                    { key: 'embed', icon: Code2, label: __('4. E-learning & Share') },
+                ]
+                : isWebinarStudio
+                    ? [
+                        { key: 'agent', icon: StudioModeIcon, label: __('1. Host & Stage') },
+                        { key: 'knowledge', icon: BookOpen, label: __('2. Knowledge') },
+                        { key: 'qualification', icon: SlidersHorizontal, label: __('3. Q&A & Engagement') },
+                        { key: 'embed', icon: Calendar, label: __('4. Schedule & Share') },
+                    ]
+                    : [
+                        { key: 'agent', icon: StudioModeIcon, label: __('1. Agent & Plan') },
+                        { key: 'knowledge', icon: BookOpen, label: __('2. Knowledge') },
+                        { key: 'qualification', icon: SlidersHorizontal, label: __('3. Qualification & Scoring') },
+                        { key: 'embed', icon: Code2, label: __('4. Embed & CRM') },
+                    ],
+        },
+        {
+            label: __('Tracking'),
+            items: [
+                {
+                    key: 'insights',
+                    icon: TrendingUp,
+                    label: isOnboardingStudio
+                        ? __('Activation & Tracking')
+                        : isWebinarStudio
+                            ? __('Attendees & Insights')
+                            : __('Leads & Insights'),
+                    count: webinar?.registrations_count > 0 ? webinar.registrations_count : null,
+                },
+            ],
+        },
+    ];
 
     return (
         <>
@@ -1695,25 +1833,13 @@ export function WebinarStudio() {
                         </div>
                     </header>
 
-                    {/* 4-Step Builder + Insights Tabs */}
-                    <div className="mb-5 flex flex-wrap items-center gap-1.5 border-b border-hairline pb-3" role="tablist">
-                        {studioTabs.map(([key, label]) => (
-                            <button
-                                key={key}
-                                type="button"
-                                role="tab"
-                                aria-selected={tab === key}
-                                onClick={() => setTab(key)}
-                                className={cn(
-                                    'inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                                    tab === key ? 'bg-primary text-primary-foreground' : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
-                                )}
-                            >
-                                {label}
-                            </button>
-                        ))}
-                    </div>
-
+                    {/* 4-Step Builder + Insights Vertical Sub-Menu */}
+                    <SideSubMenuLayout
+                        sections={studioSections}
+                        value={tab}
+                        onChange={setTab}
+                        ariaLabel={__('Agent studio sections')}
+                    >
                     {/* STEP 1: AGENT IDENTITY, LIVE SOFTWARE PILOTING & INTERACTIONS */}
                     {tab === 'agent' && (
                         <div className="grid gap-5" data-testid="demo-step-agent">
@@ -1934,6 +2060,7 @@ export function WebinarStudio() {
                     {tab === 'insights' && (
                         <DemoInsightsPanel workspace={workspace} webinar={webinar} onUpdated={reload} />
                     )}
+                    </SideSubMenuLayout>
                 </>
             )}
         </>

@@ -128,9 +128,11 @@ class WorkspaceKnowledge
         }
 
         $sql = 'SELECT i.id, i.folder_id, i.created_by, i.kind, i.title, i.description, i.source_url,'
-            . ' i.original_name, i.mime_type, i.size_bytes, i.width, i.height, i.tags,'
-            . ' i.rag_status, i.rag_error, i.chunk_count, i.active, i.pinned, i.synced_at, i.created_at, i.updated_at,'
+            . ' i.original_name, i.mime_type, i.size_bytes, i.width, i.height, i.tags, i.sop_meta,'
+            . ' i.rag_status, i.rag_error, i.chunk_count, i.published_version, i.active, i.pinned, i.learner_visible,'
+            . ' i.synced_at, i.created_at, i.updated_at,'
             . ' COALESCE(LENGTH(i.extracted_text), 0) AS text_length,'
+            . " CASE WHEN i.kind = 'sop' AND i.draft_text IS NOT NULL AND i.draft_text != COALESCE(i.extracted_text, '') THEN 1 ELSE 0 END AS has_unpublished_changes,"
             . ' u.first_name AS creator_first, u.last_name AS creator_last'
             . ' FROM kb_item i LEFT JOIN user u ON u.id = i.created_by'
             . ' WHERE i.workspace_id = ?';
@@ -140,17 +142,17 @@ class WorkspaceKnowledge
         $q = trim((string) ($filters['q'] ?? ''));
         if ($q !== '') {
             $like = '%' . addcslashes($q, '%_\\') . '%';
-            $sql .= ' AND (i.title LIKE ? OR i.description LIKE ? OR i.original_name LIKE ? OR i.source_url LIKE ? OR i.extracted_text LIKE ? OR CAST(i.tags AS CHAR) LIKE ?)';
-            array_push($params, $like, $like, $like, $like, $like, $like);
-            array_push($types, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING);
+            $sql .= ' AND (i.title LIKE ? OR i.description LIKE ? OR i.original_name LIKE ? OR i.source_url LIKE ? OR i.extracted_text LIKE ? OR i.draft_text LIKE ? OR CAST(i.tags AS CHAR) LIKE ?)';
+            array_push($params, $like, $like, $like, $like, $like, $like, $like);
+            array_push($types, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING);
         }
 
         $kind = trim((string) ($filters['kind'] ?? ''));
         if ($kind === 'assets') {
             $sql .= " AND i.kind IN ('image', 'audio', 'video')";
         } elseif ($kind === 'knowledge') {
-            $sql .= " AND i.kind IN ('document', 'text', 'url')";
-        } elseif ($kind !== '' && in_array($kind, ['document', 'text', 'url', 'image', 'audio', 'video'], true)) {
+            $sql .= " AND i.kind IN ('document', 'text', 'url', 'sop')";
+        } elseif ($kind !== '' && in_array($kind, ['document', 'text', 'url', 'sop', 'image', 'audio', 'video'], true)) {
             $sql .= ' AND i.kind = ?';
             $params[] = $kind;
             $types[] = ParameterType::STRING;
@@ -204,6 +206,7 @@ class WorkspaceKnowledge
             . ' COALESCE(SUM(chunk_count), 0) AS total_chunks,'
             . " COALESCE(SUM(CASE WHEN kind IN ('image', 'audio', 'video') THEN 1 ELSE 0 END), 0) AS assets_count,"
             . " COALESCE(SUM(CASE WHEN kind = 'url' THEN 1 ELSE 0 END), 0) AS urls_count,"
+            . " COALESCE(SUM(CASE WHEN kind = 'sop' THEN 1 ELSE 0 END), 0) AS sops_count,"
             . ' COALESCE(SUM(CASE WHEN active = 1 THEN 1 ELSE 0 END), 0) AS active_count'
             . ' FROM kb_item WHERE workspace_id = ?',
             [$wid],
@@ -258,6 +261,7 @@ class WorkspaceKnowledge
                 'active_count' => (int) ($agg['active_count'] ?? 0),
                 'assets_count' => (int) ($agg['assets_count'] ?? 0),
                 'urls_count' => (int) ($agg['urls_count'] ?? 0),
+                'sops_count' => (int) ($agg['sops_count'] ?? 0),
                 'total_chunks' => (int) ($agg['total_chunks'] ?? 0),
                 'indexed_chunks' => $indexedChunks,
                 'pending_chunks' => $pendingChunks,
@@ -687,6 +691,7 @@ class WorkspaceKnowledge
 
         $row = $this->db->fetchAssociative(
             'SELECT i.*, COALESCE(LENGTH(i.extracted_text), 0) AS text_length,'
+            . " CASE WHEN i.kind = 'sop' AND i.draft_text IS NOT NULL AND i.draft_text != COALESCE(i.extracted_text, '') THEN 1 ELSE 0 END AS has_unpublished_changes,"
             . ' u.first_name AS creator_first, u.last_name AS creator_last,'
             . ' f.name AS folder_name'
             . ' FROM kb_item i'
@@ -772,6 +777,9 @@ class WorkspaceKnowledge
         if (array_key_exists('pinned', $patch)) {
             $updates['pinned'] = $patch['pinned'] ? 1 : 0;
         }
+        if (array_key_exists('learner_visible', $patch)) {
+            $updates['learner_visible'] = $patch['learner_visible'] ? 1 : 0;
+        }
         if (array_key_exists('active', $patch)) {
             $updates['active'] = $patch['active'] ? 1 : 0;
             $needsReindex = true;
@@ -816,6 +824,9 @@ class WorkspaceKnowledge
         );
 
         $this->qdrant->forgetItem((string) $workspace->getId(), $itemId);
+        $this->db->executeStatement('DELETE FROM kb_sop_access WHERE kb_item_id = ? AND workspace_id = ?', [$iid, $wid], [ParameterType::BINARY, ParameterType::BINARY]);
+        $this->db->executeStatement('DELETE FROM kb_sop_presence WHERE kb_item_id = ?', [$iid], [ParameterType::BINARY]);
+        $this->db->executeStatement('DELETE FROM kb_sop_comment WHERE item_id = ? AND workspace_id = ?', [$iid, $wid], [ParameterType::BINARY, ParameterType::BINARY]);
         $this->db->executeStatement('DELETE FROM kb_chunk WHERE item_id = ? AND workspace_id = ?', [$iid, $wid], [ParameterType::BINARY, ParameterType::BINARY]);
         $this->db->executeStatement('DELETE FROM kb_item WHERE id = ? AND workspace_id = ?', [$iid, $wid], [ParameterType::BINARY, ParameterType::BINARY]);
 
@@ -1082,6 +1093,7 @@ class WorkspaceKnowledge
             $counts = $this->db->fetchAssociative(
                 'SELECT COUNT(*) AS total,'
                 . " COALESCE(SUM(CASE WHEN kind IN ('document', 'text', 'url') THEN 1 ELSE 0 END), 0) AS docs,"
+                . " COALESCE(SUM(CASE WHEN kind = 'sop' AND published_version > 0 THEN 1 ELSE 0 END), 0) AS sops,"
                 . " COALESCE(SUM(CASE WHEN kind IN ('image', 'audio', 'video') THEN 1 ELSE 0 END), 0) AS assets"
                 . ' FROM kb_item WHERE workspace_id = ? AND active = 1',
                 [$wid],
@@ -1098,22 +1110,24 @@ class WorkspaceKnowledge
                 [ParameterType::BINARY],
             );
 
+            $sopsCount = (int) ($counts['sops'] ?? 0);
             $lines = [
                 sprintf(
-                    "\n\nBase de connaissances & Assets de l'entreprise (%d documents/URLs/notes indexés en RAG, %d assets médias/visuels actifs%s) :",
+                    "\n\nBase de connaissances, Process SOP & Assets de l'entreprise (%d documents/URLs/notes, %d process SOP publiés en RAG, %d assets médias/visuels actifs%s) :",
                     (int) ($counts['docs'] ?? 0),
+                    $sopsCount,
                     (int) ($counts['assets'] ?? 0),
                     $folders !== [] ? ' ; dossiers : ' . implode(', ', $folders) : '',
                 ),
-                "- Utilise `search_knowledge_base` avant de rédiger un cours, scénario, quiz, webinaire ou vidéo sur les produits/procédures de l'entreprise.",
-                "- Utilise `use_knowledge_asset` pour lire un document complet ou importer directement les vrais logos, photos et captures de l'entreprise dans `draft_2d_video` / `draft_2d_scene`.",
+                "- Utilise `search_knowledge_base` avant de répondre à une question métier ou de concevoir un cours, un tuto filmé, une démo live, un quiz ou une vidéo 2D : appuie-toi sur les SOP et procédures internes pour respecter les étapes réelles, rôles, seuils et outils de l'entreprise.",
+                "- Utilise `use_knowledge_asset` pour lire un SOP ou document complet ou importer directement les vrais logos, photos et captures de l'entreprise dans `draft_2d_video` / `draft_2d_scene`.",
             ];
 
-            // Surface pinned/recent visual assets & pinned key documents directly.
+            // Surface published SOPs, pinned docs, and visual assets directly.
             $highlights = $this->db->fetchAllAssociative(
-                "SELECT id, kind, title, description, width, height, tags, pinned FROM kb_item"
-                . " WHERE workspace_id = ? AND active = 1 AND (pinned = 1 OR kind IN ('image', 'audio', 'video'))"
-                . " ORDER BY pinned DESC, updated_at DESC LIMIT 12",
+                "SELECT id, kind, title, description, width, height, tags, sop_meta, published_version, pinned FROM kb_item"
+                . " WHERE workspace_id = ? AND active = 1 AND ((kind = 'sop' AND published_version > 0) OR pinned = 1 OR kind IN ('image', 'audio', 'video'))"
+                . " ORDER BY CASE WHEN kind = 'sop' THEN 0 ELSE 1 END ASC, pinned DESC, updated_at DESC LIMIT 16",
                 [$wid],
                 [ParameterType::BINARY],
             );
@@ -1121,17 +1135,26 @@ class WorkspaceKnowledge
                 $idStr = Uuid::fromBytes($h['id'])->toString();
                 $tags = self::decodeTags($h['tags'] ?? null);
                 $dims = $h['width'] && $h['height'] ? " {$h['width']}×{$h['height']}" : '';
+                $ver = $h['kind'] === 'sop' && (int) ($h['published_version'] ?? 0) > 0
+                    ? ' v' . (int) $h['published_version']
+                    : '';
                 $tagStr = $tags !== [] ? ' [' . implode(', ', array_slice($tags, 0, 4)) . ']' : '';
                 $desc = is_string($h['description'] ?? null) && trim($h['description']) !== ''
                     ? ' — ' . mb_substr(trim($h['description']), 0, 90)
                     : '';
-                $lines[] = sprintf('- [%s%s] `%s` : %s%s%s', $h['kind'], $dims, $idStr, $h['title'], $tagStr, $desc);
+                $lines[] = sprintf('- [%s%s%s] `%s` : %s%s%s', $h['kind'], $ver, $dims, $idStr, $h['title'], $tagStr, $desc);
             }
 
             return implode("\n", $lines);
         } catch (Throwable) {
             return '';
         }
+    }
+
+    /** Rebuilds chunks & Qdrant vectors for an item (public entry point used by SopStudio on Publish). */
+    public function reindexPublicItem(WorkspaceEntity $workspace, string $itemId): void
+    {
+        $this->reindexItem($workspace, $itemId);
     }
 
     /**
@@ -1147,7 +1170,7 @@ class WorkspaceKnowledge
 
         $row = $this->db->fetchAssociative(
             'SELECT i.id, i.kind, i.title, i.description, i.source_url, i.original_name, i.width, i.height,'
-            . ' i.extracted_text, i.tags, i.active, f.name AS folder_name'
+            . ' i.extracted_text, i.tags, i.sop_meta, i.published_version, i.active, f.name AS folder_name'
             . ' FROM kb_item i LEFT JOIN kb_folder f ON f.id = i.folder_id'
             . ' WHERE i.id = ? AND i.workspace_id = ?',
             [$iid, $wid],
@@ -1157,11 +1180,43 @@ class WorkspaceKnowledge
             return;
         }
 
-        $prefix = $row['folder_name'] ? "{$row['folder_name']} › {$row['title']}" : (string) $row['title'];
+        // RAG purity rule: unpublished SOP drafts (published_version = 0) are never indexed in Qdrant.
+        if ($row['kind'] === 'sop' && (int) ($row['published_version'] ?? 0) <= 0) {
+            $this->qdrant->forgetItem($widStr, $itemId);
+            $this->db->executeStatement('DELETE FROM kb_chunk WHERE item_id = ? AND workspace_id = ?', [$iid, $wid], [ParameterType::BINARY, ParameterType::BINARY]);
+            $this->db->update('kb_item', ['chunk_count' => 0, 'rag_status' => 'ready', 'rag_error' => null], ['id' => $iid, 'workspace_id' => $wid], ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY]);
+            return;
+        }
+
+        $verSuffix = $row['kind'] === 'sop' && (int) ($row['published_version'] ?? 0) > 0
+            ? ' (v' . (int) $row['published_version'] . ')'
+            : '';
+        $baseTitle = $row['kind'] === 'sop' ? 'SOP : ' . (string) $row['title'] . $verSuffix : (string) $row['title'];
+        $prefix = $row['folder_name'] ? "{$row['folder_name']} › {$baseTitle}" : $baseTitle;
         $tags = self::decodeTags($row['tags'] ?? null);
+        $sopMeta = self::decodeJsonAssoc($row['sop_meta'] ?? null);
+        $sopMetaParts = [];
+        if ($row['kind'] === 'sop') {
+            if (!empty($sopMeta['owner'])) {
+                $sopMetaParts[] = 'Propriétaire : ' . (string) $sopMeta['owner'];
+            }
+            if (!empty($sopMeta['roles'])) {
+                $sopMetaParts[] = 'Rôles : ' . (is_array($sopMeta['roles']) ? implode(', ', $sopMeta['roles']) : (string) $sopMeta['roles']);
+            }
+            if (!empty($sopMeta['tools'])) {
+                $sopMetaParts[] = 'Outils : ' . (is_array($sopMeta['tools']) ? implode(', ', $sopMeta['tools']) : (string) $sopMeta['tools']);
+            }
+            if (!empty($sopMeta['frequency'])) {
+                $sopMetaParts[] = 'Fréquence : ' . (string) $sopMeta['frequency'];
+            }
+            if (!empty($sopMeta['sla'])) {
+                $sopMetaParts[] = 'SLA : ' . (string) $sopMeta['sla'];
+            }
+        }
         $metaLine = trim(implode(' · ', array_filter([
-            (string) $row['title'],
+            $baseTitle,
             $row['description'] ? (string) $row['description'] : '',
+            $sopMetaParts !== [] ? implode(' · ', $sopMetaParts) : '',
             $tags !== [] ? 'Tags: ' . implode(', ', $tags) : '',
             $row['width'] && $row['height'] ? "Dimensions: {$row['width']}x{$row['height']}" : '',
             $row['original_name'] ? "Fichier: {$row['original_name']}" : '',
@@ -1173,6 +1228,13 @@ class WorkspaceKnowledge
                 $label = $p['page'] !== null ? "{$prefix}, page {$p['page']}" : $prefix;
                 foreach (KnowledgeSources::passages((string) $p['text']) as $passage) {
                     $chunks[] = ['label' => mb_substr($label, 0, 500), 'body' => $passage, 'page' => $p['page']];
+                }
+            }
+        } elseif ($row['kind'] === 'sop' && is_string($row['extracted_text'] ?? null) && trim($row['extracted_text']) !== '') {
+            foreach (self::splitMarkdownSections($row['extracted_text']) as $sec) {
+                $secLabel = $sec['heading'] !== '' ? "{$prefix} › {$sec['heading']}" : $prefix;
+                foreach (KnowledgeSources::passages($sec['body']) as $passage) {
+                    $chunks[] = ['label' => mb_substr($secLabel, 0, 500), 'body' => $passage, 'page' => null];
                 }
             }
         } elseif (is_string($row['extracted_text'] ?? null) && trim($row['extracted_text']) !== '') {
@@ -1592,13 +1654,17 @@ class WorkspaceKnowledge
             'height' => $row['height'] === null ? null : (int) $row['height'],
             'text_length' => (int) ($row['text_length'] ?? 0),
             'tags' => self::decodeTags($row['tags'] ?? null),
+            'sop_meta' => self::decodeJsonAssoc($row['sop_meta'] ?? null),
+            'published_version' => (int) ($row['published_version'] ?? 0),
+            'learner_visible' => (bool) ($row['learner_visible'] ?? false),
+            'has_unpublished_changes' => (bool) ($row['has_unpublished_changes'] ?? false),
             'rag_status' => (string) $row['rag_status'],
             'rag_error' => $row['rag_error'] === null ? null : (string) $row['rag_error'],
             'chunk_count' => (int) $row['chunk_count'],
             'active' => (bool) $row['active'],
             'pinned' => (bool) $row['pinned'],
-            'has_file' => !in_array($row['kind'], ['text', 'url'], true),
-            'file_url' => !in_array($row['kind'], ['text', 'url'], true)
+            'has_file' => !in_array($row['kind'], ['text', 'url', 'sop'], true),
+            'file_url' => !in_array($row['kind'], ['text', 'url', 'sop'], true)
                 ? sprintf('/api/workspaces/%s/knowledge/items/%s/file', $widStr, $idStr)
                 : null,
             'synced_at' => $row['synced_at'] === null ? null : (string) $row['synced_at'],
@@ -1626,7 +1692,7 @@ class WorkspaceKnowledge
             'page' => $row['page'] === null ? null : (int) $row['page'],
             'source_url' => $row['source_url'] === null ? null : (string) $row['source_url'],
             'tags' => self::decodeTags($row['tags'] ?? null),
-            'file_url' => !in_array($row['kind'], ['text', 'url'], true)
+            'file_url' => !in_array($row['kind'], ['text', 'url', 'sop'], true)
                 ? sprintf('/api/workspaces/%s/knowledge/items/%s/file', $widStr, $itemId)
                 : null,
             'score' => round($score, 4),
@@ -1638,10 +1704,149 @@ class WorkspaceKnowledge
     {
         return match (trim((string) $kind)) {
             'assets', 'asset' => ['image', 'audio', 'video'],
-            'knowledge' => ['document', 'text', 'url'],
+            'knowledge' => ['document', 'text', 'url', 'sop'],
+            'process', 'sop' => ['sop'],
             'document', 'text', 'url', 'image', 'audio', 'video' => [trim((string) $kind)],
             default => null,
         };
+    }
+
+    /**
+     * Lists published SOPs marked visible to company learners.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function listLearnerSops(WorkspaceEntity $workspace): array
+    {
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $rows = $this->db->fetchAllAssociative(
+            'SELECT i.id, i.title, i.description, i.tags, i.sop_meta, i.published_version, i.synced_at, i.updated_at,'
+            . ' f.name AS folder_name'
+            . ' FROM kb_item i LEFT JOIN kb_folder f ON f.id = i.folder_id'
+            . " WHERE i.workspace_id = ? AND i.kind = 'sop' AND i.active = 1 AND i.learner_visible = 1 AND i.published_version > 0"
+            . ' ORDER BY i.pinned DESC, i.updated_at DESC LIMIT 100',
+            [$wid],
+            [ParameterType::BINARY],
+        );
+
+        return array_map(static fn(array $r): array => [
+            'id' => Uuid::fromBytes($r['id'])->toString(),
+            'title' => (string) $r['title'],
+            'description' => $r['description'] === null ? null : (string) $r['description'],
+            'folder_name' => $r['folder_name'] === null ? null : (string) $r['folder_name'],
+            'tags' => self::decodeTags($r['tags'] ?? null),
+            'sop_meta' => self::decodeJsonAssoc($r['sop_meta'] ?? null),
+            'published_version' => (int) $r['published_version'],
+            'updated_at' => (string) ($r['synced_at'] ?: $r['updated_at']),
+        ], $rows);
+    }
+
+    /**
+     * Returns one published learner-visible SOP (read-only).
+     *
+     * @return array<string,mixed>
+     */
+    public function getLearnerSop(WorkspaceEntity $workspace, string $itemId): array
+    {
+        if (!Uuid::isValid($itemId)) {
+            throw new RuntimeException('Process introuvable.');
+        }
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $iid = Uuid::fromString($itemId)->getBytes();
+        $row = $this->db->fetchAssociative(
+            'SELECT i.id, i.title, i.description, i.extracted_text, i.tags, i.sop_meta, i.published_version, i.synced_at, i.updated_at,'
+            . ' f.name AS folder_name'
+            . ' FROM kb_item i LEFT JOIN kb_folder f ON f.id = i.folder_id'
+            . " WHERE i.id = ? AND i.workspace_id = ? AND i.kind = 'sop' AND i.active = 1 AND i.learner_visible = 1 AND i.published_version > 0",
+            [$iid, $wid],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if (!$row) {
+            throw new RuntimeException('Process introuvable ou non partagé.');
+        }
+
+        return [
+            'id' => Uuid::fromBytes($row['id'])->toString(),
+            'title' => (string) $row['title'],
+            'description' => $row['description'] === null ? null : (string) $row['description'],
+            'folder_name' => $row['folder_name'] === null ? null : (string) $row['folder_name'],
+            'content_markdown' => (string) ($row['extracted_text'] ?? ''),
+            'tags' => self::decodeTags($row['tags'] ?? null),
+            'sop_meta' => self::decodeJsonAssoc($row['sop_meta'] ?? null),
+            'published_version' => (int) $row['published_version'],
+            'updated_at' => (string) ($row['synced_at'] ?: $row['updated_at']),
+        ];
+    }
+
+    /**
+     * Searches ONLY published, active, learner-visible SOPs of a workspace (used by LearnerAssistant).
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function searchLearnerSops(WorkspaceEntity $workspace, string $query, int $limit = 4): array
+    {
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $ids = $this->db->fetchFirstColumn(
+            "SELECT id FROM kb_item WHERE workspace_id = ? AND kind = 'sop' AND active = 1 AND learner_visible = 1 AND published_version > 0",
+            [$wid],
+            [ParameterType::BINARY],
+        );
+        if ($ids === []) {
+            return [];
+        }
+        $itemIds = array_map(static fn(string $b): string => Uuid::fromBytes($b)->toString(), $ids);
+
+        return $this->search($workspace, $query, ['kind' => 'sop', 'item_ids' => $itemIds], $limit);
+    }
+
+    /**
+     * Splits a Markdown SOP into heading-anchored sections so Qdrant RAG chunks carry exact section titles.
+     *
+     * @return list<array{heading: string, body: string}>
+     */
+    public static function splitMarkdownSections(string $markdown): array
+    {
+        $lines = preg_split('/\R/', trim($markdown)) ?: [];
+        $sections = [];
+        $heading = '';
+        $buf = [];
+        $inFence = false;
+
+        foreach ($lines as $line) {
+            if (preg_match('/^\s*```/', $line)) {
+                $inFence = !$inFence;
+            }
+            if (!$inFence && preg_match('/^(#{1,3})\s+(.+?)\s*#*$/', $line, $m)) {
+                $text = trim(implode("\n", $buf));
+                if ($text !== '') {
+                    $sections[] = ['heading' => $heading, 'body' => $text];
+                }
+                $heading = trim($m[2]);
+                $buf = [$line];
+                continue;
+            }
+            $buf[] = $line;
+        }
+        $tail = trim(implode("\n", $buf));
+        if ($tail !== '') {
+            $sections[] = ['heading' => $heading, 'body' => $tail];
+        }
+
+        return $sections;
+    }
+
+    /** @return array<string,mixed> */
+    public static function decodeJsonAssoc(mixed $raw): array
+    {
+        if (is_array($raw)) {
+            return $raw;
+        }
+        if (!is_string($raw) || trim($raw) === '') {
+            return [];
+        }
+        $decoded = json_decode($raw, true);
+
+        return is_array($decoded) ? $decoded : [];
     }
 
     private function assertQuota(WorkspaceEntity $workspace, int $incomingBytes): void

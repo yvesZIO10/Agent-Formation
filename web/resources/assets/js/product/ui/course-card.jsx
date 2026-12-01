@@ -32,6 +32,7 @@ export function CourseCardShell({
     ctaLabel,
     ctaMeta = null,
     ctaIcon: CtaIcon = ArrowUpRight,
+    actions = null,
     muted = false,
     className,
     ...props
@@ -42,13 +43,12 @@ export function CourseCardShell({
         : 0;
 
     return (
-        <Link
-            to={to}
+        <div
             className={cn(
-                'course-card group/card relative flex h-full flex-col overflow-hidden rounded-2xl border border-stroke bg-surface text-left',
+                'course-card group/card relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-stroke bg-surface text-left',
                 'transition-[transform,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]',
                 'hover:-translate-y-0.5 hover:border-label-1/30 hover:shadow-[0_18px_40px_-22px_rgba(17,17,17,0.22)] dark:hover:border-white/25 dark:hover:shadow-[0_18px_40px_-22px_rgba(0,0,0,0.75)]',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+                'focus-within:outline-none focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 focus-within:ring-offset-background',
                 muted && 'opacity-90',
                 className,
             )}
@@ -113,21 +113,23 @@ export function CourseCardShell({
             </div>
 
             {/* Card body: crisp typography, company attribution, progress & monospace telemetry */}
-            <div className="flex flex-1 flex-col gap-2.5 p-5">
-                <div className="space-y-1.5">
-                    <h3 className="line-clamp-2 font-sans text-base font-semibold leading-snug tracking-[-0.02em] text-label-1 transition-colors duration-150 group-hover/card:text-primary">
-                        {title}
+            <div className="flex min-w-0 flex-1 flex-col gap-2.5 p-5">
+                <div className="min-w-0 space-y-1.5">
+                    <h3 className="line-clamp-2 break-words font-sans text-base font-semibold leading-snug tracking-[-0.02em] text-label-1 transition-colors duration-150 group-hover/card:text-primary">
+                        <Link to={to} className="after:absolute after:inset-0 focus-visible:outline-none">
+                            {title}
+                        </Link>
                     </h3>
 
                     {subtitle && (
-                        <p className="line-clamp-2 text-xs leading-5 text-label-2">
+                        <p className="line-clamp-2 break-words text-xs leading-5 text-label-2">
                             {subtitle}
                         </p>
                     )}
                 </div>
 
                 {notice && (
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
                         {notice}
                     </div>
                 )}
@@ -199,20 +201,27 @@ export function CourseCardShell({
                     )}
                 </div>
 
-                <span
-                    className={cn(
-                        'inline-flex shrink-0 items-center gap-1.5 rounded-md border border-label-1/15 bg-surface px-3 py-1.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] text-label-1',
-                        'transition-colors duration-200',
-                        'group-hover/card:border-primary group-hover/card:bg-primary group-hover/card:text-primary-foreground',
-                        'group-focus-visible/card:border-primary group-focus-visible/card:bg-primary group-focus-visible/card:text-primary-foreground',
-                        'dark:border-white/15 dark:bg-white/[0.05] dark:text-white',
+                <div className="flex shrink-0 items-center gap-1.5">
+                    {actions && (
+                        <div className="relative z-10 flex items-center">
+                            {actions}
+                        </div>
                     )}
-                >
-                    {ctaMeta && <span>{ctaLabel}</span>}
-                    <CtaIcon className="size-3.5 transition-transform duration-200 group-hover/card:-translate-y-0.5 group-hover/card:translate-x-0.5" aria-hidden />
-                </span>
+                    <span
+                        className={cn(
+                            'inline-flex shrink-0 items-center gap-1.5 rounded-md border border-label-1/15 bg-surface px-3 py-1.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] text-label-1',
+                            'transition-colors duration-200',
+                            'group-hover/card:border-primary group-hover/card:bg-primary group-hover/card:text-primary-foreground',
+                            'group-focus-visible/card:border-primary group-focus-visible/card:bg-primary group-focus-visible/card:text-primary-foreground',
+                            'dark:border-white/15 dark:bg-white/[0.05] dark:text-white',
+                        )}
+                    >
+                        {ctaMeta && <span>{ctaLabel}</span>}
+                        <CtaIcon className="size-3.5 transition-transform duration-200 group-hover/card:-translate-y-0.5 group-hover/card:translate-x-0.5" aria-hidden />
+                    </span>
+                </div>
             </div>
-        </Link>
+        </div>
     );
 }
 

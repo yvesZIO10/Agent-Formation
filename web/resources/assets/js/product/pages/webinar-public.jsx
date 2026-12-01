@@ -430,7 +430,7 @@ export function PublicWebinarPage() {
                                     />
                                 </div>
 
-                                <Button type="submit" busy={submitting} disabled={full} className="mt-1 h-11 w-full text-sm font-semibold">
+                                <Button type="submit" size="lg" busy={submitting} disabled={full} className="mt-1 w-full font-semibold">
                                     {full
                                         ? __('Session full')
                                         : <>

@@ -30,6 +30,7 @@ use User\Domain\Entities\UserEntity;
  */
 #[Route(path: '/[uuid:id]/software', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/software/[uuid:hid]', method: RequestMethod::PATCH)]
+#[Route(path: '/[uuid:id]/software/[uuid:hid]', method: RequestMethod::DELETE)]
 #[Route(path: '/[uuid:id]/categories', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/categories', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/categories/[uuid:hid]', method: RequestMethod::PATCH)]
@@ -80,6 +81,11 @@ class LibraryHeadingsRequestHandler extends WorkspaceApi implements
             }
 
             if ($heading instanceof SoftwareEntity) {
+                if ($method === RequestMethod::DELETE->value) {
+                    $this->library->removeSoftware($heading);
+
+                    return new EmptyResponse();
+                }
                 $hasName = is_object($body) && property_exists($body, 'name');
                 $hasVersion = is_object($body) && property_exists($body, 'version');
                 if (!$hasName && !$hasVersion) {

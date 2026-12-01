@@ -28,18 +28,31 @@ for (const [needle, message] of requiredCss) {
     }
 }
 
-// 2. Scan product JSX/JS files for scrollbar primitive bypasses.
+// 2. Scan product JSX/JS files for scrollbar primitive bypasses and Button/IconButton height drift.
 for (const entry of fs.readdirSync(jsRoot, { recursive: true })) {
     if (!/\.jsx?$/.test(entry)) {
         continue;
     }
     const fullPath = path.join(jsRoot, entry);
-    const lines = fs.readFileSync(fullPath, 'utf8').split(/\r?\n/);
+    const content = fs.readFileSync(fullPath, 'utf8');
+    const lines = content.split(/\r?\n/);
     lines.forEach((line, idx) => {
         if (/\[scrollbar-|\[&::-webkit-scrollbar/.test(line)) {
             errors.push(`${entry}:${idx + 1}: ad-hoc inline scrollbar override detected — use chat-scroll, subtle-scroll, no-scrollbar, or <ScrollArea> instead`);
         }
     });
+    const btnRe = /<(Button|IconButton)\b[\s\S]*?>/g;
+    let m;
+    while ((m = btnRe.exec(content))) {
+        const tag = m[0];
+        const lineNum = content.slice(0, m.index).split('\n').length;
+        if (/className=/.test(tag) && /\b(h-\d|h-\[|min-h-|py-\d|size-\d)/.test(tag)) {
+            errors.push(`${entry}:${lineNum}: ad-hoc height/size override on <${m[1]}> — use the canonical size prop (xs, sm, default, lg, icon, icon-sm, icon-xs) instead`);
+        }
+        if (m[1] === 'Button' && /className=/.test(tag) && /\brounded-(?!md\b)\S+/.test(tag)) {
+            errors.push(`${entry}:${lineNum}: ad-hoc border-radius override on <Button> — keep the canonical rounded-md (8px) button primitive shape`);
+        }
+    }
 }
 
 if (errors.length > 0) {

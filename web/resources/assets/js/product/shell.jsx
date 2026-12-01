@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-    Award, Banknote, Bell, BookMarked, BookOpen, BookOpenText, Building2, ChartNoAxesColumn, ChevronRight, ChevronsUpDown, CreditCard, Equal, Folder, FolderPlus, GraduationCap, House, LibraryBig, Lightbulb, LogOut, Mail, MessageSquarePlus, MonitorSmartphone, Moon, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Radio, Route as RouteIcon, Search, ShieldCheck, ShoppingBag, Sparkles, Sun, Trash2, UserRound, Users, UsersRound,
+    Award, Banknote, Bell, BookMarked, BookOpen, BookOpenText, Building2, ChartNoAxesColumn, ChevronRight, ChevronsUpDown, ClipboardList, CreditCard, Equal, Folder, FolderPlus, GraduationCap, House, LibraryBig, Lightbulb, LogOut, Mail, MonitorSmartphone, Moon, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Plus, Radio, Route as RouteIcon, Search, ShieldCheck, ShoppingBag, Sparkles, Sun, Trash2, UserRound, Users, UsersRound, X,
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
@@ -136,6 +136,7 @@ function navigation(role, leads) {
         { title: __('Learn'), entries: [
             { to: '/app/catalogue', label: __('Catalogue'), icon: BookOpen },
             { to: '/app/my-courses', label: __('My courses'), icon: BookMarked },
+            { to: '/app/sops', label: __('Internal processes (SOP)'), icon: ClipboardList },
             { to: '/app/certificates', label: __('My certificates'), icon: Award, end: true },
             // What one bought on the market place, outside the company (lot 6, palier 6, PR 3).
             { to: '/formations/mes-achats', label: __('My purchases'), icon: ShoppingBag },
@@ -169,10 +170,10 @@ function navigation(role, leads) {
     ].map((group) => ({ ...group, entries: group.entries.filter(Boolean) })).filter((group) => group.entries.length > 0);
 }
 
-/** An entry of the sidebar: 36 px, fill-1 on hover, fill-2 when it is the page shown. */
+/** An entry of the sidebar: 32 px (Claude compact rhythm), fill-1 on hover, fill-2 when active. */
 export const entry = (active) => cn(
-    'flex h-9 min-w-0 items-center gap-2 rounded-md px-2 text-sm text-label-1 transition-colors duration-150 [&_svg]:size-[18px] [&_svg]:shrink-0',
-    active ? 'bg-fill-2' : 'hover:bg-fill-1',
+    'flex h-8 min-w-0 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] text-label-1 transition-colors duration-150 [&_svg]:size-[17px] [&_svg]:shrink-0 [&_svg]:text-label-2',
+    active ? 'bg-fill-2 font-medium [&_svg]:text-label-1' : 'hover:bg-fill-1',
 );
 
 function Navigation({ role, leads, onNavigate }) {
@@ -183,8 +184,8 @@ function Navigation({ role, leads, onNavigate }) {
                 // A title only where there are several groups to tell apart.
                 const titled = group.title && groups.filter((g) => g.title).length > 1;
                 return (
-                    <div key={group.title ?? index} className="grid grid-cols-1 gap-px" role={titled ? 'group' : undefined} aria-label={titled ? group.title : undefined}>
-                        {titled && <p className="px-2 pb-1 text-xs font-medium text-label-3" aria-hidden>{group.title}</p>}
+                    <div key={group.title ?? index} className="grid grid-cols-1 gap-0.5" role={titled ? 'group' : undefined} aria-label={titled ? group.title : undefined}>
+                        {titled && <p className="px-2.5 pb-1 text-[11.5px] font-medium text-label-3" aria-hidden>{group.title}</p>}
                         {group.entries.map(({ to, label, icon: Icon, end, match }) => (
                             <NavLink
                                 key={to}
@@ -207,7 +208,7 @@ function Navigation({ role, leads, onNavigate }) {
 function NewConversation({ onNavigate }) {
     const { create, creating, openSearch } = useConversations();
     return (
-        <div className="grid gap-1.5">
+        <div className="grid gap-0.5">
             <button
                 type="button"
                 onClick={() => {
@@ -215,12 +216,12 @@ function NewConversation({ onNavigate }) {
                     onNavigate?.();
                 }}
                 disabled={creating}
-                className="flex h-[40px] w-full items-center gap-2 rounded-lg border border-separator bg-surface px-3 text-sm text-label-1 transition-[box-shadow,background-color] duration-150 hover:shadow-float disabled:opacity-60 [&_svg]:size-[18px]"
+                className="flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] font-medium text-label-1 transition-colors duration-150 hover:bg-fill-1 disabled:opacity-60 [&_svg]:size-[17px] [&_svg]:text-label-2"
             >
-                <MessageSquarePlus aria-hidden />
+                <Plus aria-hidden />
                 <span className="truncate whitespace-nowrap">{__('New chat')}</span>
-                <span className="ml-auto flex shrink-0 gap-1 text-xs text-label-3" aria-hidden>
-                    <kbd className="rounded-sm bg-fill-2 px-1 font-sans">{isMac ? '⇧⌘O' : 'Ctrl+Maj+O'}</kbd>
+                <span className="ml-auto flex shrink-0 gap-1 text-[11px] text-label-3" aria-hidden>
+                    <kbd className="rounded bg-fill-1 px-1 font-sans">{isMac ? '⇧⌘O' : 'Ctrl+Maj+O'}</kbd>
                 </span>
             </button>
             <button
@@ -229,14 +230,14 @@ function NewConversation({ onNavigate }) {
                     openSearch();
                     onNavigate?.();
                 }}
-                className="flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 [&_svg]:size-4"
+                className="flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] text-label-1 transition-colors duration-150 hover:bg-fill-1 [&_svg]:size-[17px] [&_svg]:text-label-2"
                 data-testid="open-search"
             >
                 <Search aria-hidden />
                 <span className="truncate">Rechercher</span>
-                <span className="ml-auto flex shrink-0 gap-0.5 text-xs text-label-3" aria-hidden>
-                    <kbd className="rounded-sm bg-fill-2 px-1.5 font-sans">{isMac ? '⌘' : 'Ctrl'}</kbd>
-                    <kbd className="rounded-sm bg-fill-2 px-1.5 font-sans">K</kbd>
+                <span className="ml-auto flex shrink-0 gap-0.5 text-[11px] text-label-3" aria-hidden>
+                    <kbd className="rounded bg-fill-1 px-1 font-sans">{isMac ? '⌘' : 'Ctrl'}</kbd>
+                    <kbd className="rounded bg-fill-1 px-1 font-sans">K</kbd>
                 </span>
             </button>
         </div>
@@ -624,6 +625,25 @@ function Notifications({ workspace, onNavigate }) {
         }
     };
 
+    const clearAll = async () => {
+        try {
+            await api('DELETE', path);
+            reload();
+        } catch (err) {
+            toast.error(humanError(err));
+        }
+    };
+    const removeOne = async (event, id) => {
+        event.preventDefault();
+        event.stopPropagation();
+        try {
+            await api('DELETE', `${path}/${id}`);
+            reload();
+        } catch (err) {
+            toast.error(humanError(err));
+        }
+    };
+
     return (
         <DropdownMenu onOpenChange={open}>
             <DropdownMenuTrigger
@@ -641,16 +661,39 @@ function Notifications({ workspace, onNavigate }) {
                 // Beside its icon, on the page; on a phone there is no room beside it: above.
                 side={wide ? 'right' : 'top'}
                 sideOffset={12}
-                className="max-h-[min(70vh,34rem)] min-h-80 w-64 max-w-[calc(100vw-1rem)]"
+                className="max-h-[min(70vh,34rem)] min-h-80 w-72 max-w-[calc(100vw-1rem)]"
             >
-                <DropdownMenuLabel>{__('Notifications')}</DropdownMenuLabel>
+                <div className="flex items-center justify-between gap-2 pr-1">
+                    <DropdownMenuLabel>{__('Notifications')}</DropdownMenuLabel>
+                    {lines.length > 0 && (
+                        <button
+                            type="button"
+                            onClick={clearAll}
+                            data-testid="notifications-clear-all"
+                            className="rounded-md px-2 py-1 text-xs font-medium text-label-3 transition-colors hover:bg-fill-1 hover:text-label-1"
+                        >
+                            {__('Clear all')}
+                        </button>
+                    )}
+                </div>
                 {lines.length === 0 && <p className="px-2 py-3 text-sm text-label-3">{__('Nothing new.')}</p>}
                 {lines.slice(0, 20).map((n) => {
                     const [title, detail] = noticeOf(n);
                     return (
-                        <DropdownMenuItem key={n.id} onSelect={() => { onNavigate?.(); navigate(n.href); }} className="grid h-auto items-start gap-0.5 py-2">
-                            <span className={cn('line-clamp-2 text-sm', !n.read && 'font-medium')}>{title}</span>
-                            {detail && <span className="text-xs text-label-3">{detail}</span>}
+                        <DropdownMenuItem key={n.id} onSelect={() => { onNavigate?.(); navigate(n.href); }} className="group flex h-auto items-start justify-between gap-2 py-2">
+                            <span className="grid min-w-0 flex-1 gap-0.5">
+                                <span className={cn('line-clamp-2 text-sm', !n.read && 'font-medium')}>{title}</span>
+                                {detail && <span className="text-xs text-label-3">{detail}</span>}
+                            </span>
+                            <button
+                                type="button"
+                                aria-label={__('Delete')}
+                                data-testid={`notification-delete-${n.id}`}
+                                onClick={(e) => removeOne(e, n.id)}
+                                className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-md text-label-3 opacity-0 transition-opacity hover:bg-fill-2 hover:text-label-1 group-hover:opacity-100 focus-visible:opacity-100"
+                            >
+                                <X className="size-3.5" />
+                            </button>
                         </DropdownMenuItem>
                     );
                 })}
@@ -890,8 +933,12 @@ export function AppShell() {
     const courseSplit = /^\/app\/learn\/(?!paths(?:\/|$))[^/]+$/.test(pathname)
         || /^\/app\/courses\/[^/]+\/preview$/.test(pathname)
         || /^\/app\/(webinars|demos)\/[^/]+\/rehearsal$/.test(pathname);
-    const bare = pathname.startsWith('/app/chat') || pathname.startsWith('/app/assistant') || courseSplit;
-    const wide = /^\/app\/(catalogue|my-courses|learn\/paths|inspiration)/.test(pathname);
+    const bare = pathname.startsWith('/app/chat')
+        || pathname.startsWith('/app/assistant')
+        || pathname.startsWith('/app/knowledge/sop/')
+        || pathname.startsWith('/app/sops/')
+        || courseSplit;
+    const wide = /^\/app\/(catalogue|my-courses|learn\/paths|inspiration|webinars|demos|company|account|members|invitations|teams|roles|tracking|assignments|questions|moderation|certificates\/company|courses|library|knowledge|sops)/.test(pathname);
     // Apply the account-persisted display theme when the browser has no explicit local override.
     const accountTheme = user?.preferences?.theme;
     useEffect(() => {

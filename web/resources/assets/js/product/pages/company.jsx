@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Award, Building2, CreditCard, GraduationCap, MonitorSmartphone, Palette, Plug, Radio, Search, ShieldCheck, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
+import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading, PageHeader, SideSubMenuLayout } from '../common';
 import { api, canManage, cn, humanError, instantOf, upload, useResource, useSubmit } from '../lib';
 import { logout, useSession } from '../shell';
 import { Button } from '../ui/button';
@@ -1136,12 +1136,22 @@ function WebinarDefaults({ company, reload }) {
     );
 }
 
-const COMPANY_TABS = () => [
-    ['general', Building2, __('General')],
-    ['branding', Palette, __('Branding & Studio')],
-    ['learning', GraduationCap, __('E-Learning & Webinars')],
-    ['integrations', Plug, __('Integrations')],
-    ['security', ShieldCheck, __('Security & Access')],
+const COMPANY_SECTIONS = () => [
+    {
+        label: __('Organization'),
+        items: [
+            { key: 'general', icon: Building2, label: __('General') },
+            { key: 'branding', icon: Palette, label: __('Branding & Studio') },
+        ],
+    },
+    {
+        label: __('Platform'),
+        items: [
+            { key: 'learning', icon: GraduationCap, label: __('E-Learning & Webinars') },
+            { key: 'integrations', icon: Plug, label: __('Integrations') },
+            { key: 'security', icon: ShieldCheck, label: __('Security & Access') },
+        ],
+    },
 ];
 
 export function Company() {
@@ -1168,30 +1178,16 @@ export function Company() {
 
     return (
         <>
-            <PageHeader title={__('Company settings')} description={__('Identity, studio branding, e-learning, webinars, external integrations and access controls.')} />
+            <PageHeader title={__('Company settings')} />
             {loading && !company && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {company && (
-                <div className="grid gap-5">
-                    <div className="flex flex-wrap gap-1.5 border-b border-hairline pb-3" role="tablist" aria-label={__('Company settings sections')}>
-                        {COMPANY_TABS().map(([key, Icon, label]) => (
-                            <button
-                                key={key}
-                                type="button"
-                                role="tab"
-                                aria-selected={tab === key}
-                                onClick={() => setTab(key)}
-                                className={cn(
-                                    'inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-sm font-medium transition-colors',
-                                    tab === key ? 'bg-primary text-primary-foreground' : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
-                                )}
-                            >
-                                <Icon className="size-4" aria-hidden />
-                                {label}
-                            </button>
-                        ))}
-                    </div>
-
+                <SideSubMenuLayout
+                    sections={COMPANY_SECTIONS()}
+                    value={tab}
+                    onChange={setTab}
+                    ariaLabel={__('Company settings sections')}
+                >
                     {tab === 'general' && (
                         <div className="grid gap-4">
                             <Card className="p-5 sm:p-6">
@@ -1303,7 +1299,7 @@ export function Company() {
                             </Card>
                         </div>
                     )}
-                </div>
+                </SideSubMenuLayout>
             )}
         </>
     );

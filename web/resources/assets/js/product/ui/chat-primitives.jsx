@@ -452,8 +452,9 @@ export function ChatComposer({
                         <IconButton
                             label={__('Stop the answer')}
                             tooltip="top"
+                            size={compact ? 'sm' : 'md'}
                             onClick={onStop}
-                            className={cn('rounded-full bg-label-1 text-surface hover:bg-label-1 hover:text-surface', compact && 'size-8')}
+                            className="rounded-full bg-label-1 text-surface hover:bg-label-1 hover:text-surface"
                         >
                             <Square className="!size-3.5 fill-current" />
                         </IconButton>
@@ -555,11 +556,11 @@ export function ChatThreadViewport({
                 )}
             >
                 {showScrollDown && (
-                    <div className="pointer-events-none absolute inset-x-0 -top-11 z-10 flex justify-center">
+                    <div className="pointer-events-none absolute inset-x-0 -top-11 z-20 flex justify-center">
                         <button
                             type="button"
                             onClick={() => scrollToBottom(true)}
-                            className="pointer-events-auto inline-flex h-8 items-center gap-1.5 rounded-full border border-stroke bg-surface px-3 text-xs font-medium text-label-1 shadow-float transition hover:bg-fill-1"
+                            className="pointer-events-auto inline-flex h-8 items-center gap-1.5 rounded-full border border-primary bg-primary px-3 text-xs font-medium text-white shadow-float transition hover:bg-primary/90"
                             data-testid="scroll-to-bottom"
                         >
                             <ArrowDown className="size-3.5" />

@@ -18,7 +18,11 @@ export const IconButton = forwardRef(function IconButton(
                 aria-label={label}
                 className={cn(
                     'inline-flex shrink-0 items-center justify-center rounded-md text-label-2 transition-colors duration-300 hover:bg-fill-1 hover:text-label-1 active:bg-fill-1-hover disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0',
-                    size === 'sm' ? 'size-7 [&_svg]:size-4' : 'size-9 [&_svg]:size-[18px]',
+                    size === 'xs'
+                        ? 'size-7 [&_svg]:size-3.5'
+                        : size === 'sm'
+                            ? 'size-8 [&_svg]:size-4'
+                            : 'size-9 [&_svg]:size-[18px]',
                     className,
                 )}
                 {...props}

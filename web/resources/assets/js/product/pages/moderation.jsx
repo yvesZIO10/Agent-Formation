@@ -73,7 +73,7 @@ export function ReportButton({
     };
     return (
         <>
-            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-label-3" onClick={() => setOpen(true)}>
+            <Button variant="ghost" size="xs" className="px-2 text-label-3" onClick={() => setOpen(true)}>
                 <Flag className="size-3.5" />{label}
             </Button>
             <Dialog open={open} onOpenChange={setOpen}>
