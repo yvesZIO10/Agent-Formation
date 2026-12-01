@@ -71,6 +71,12 @@ const TOOL_LABELS = {
     update_progress: 'Mise à jour des étapes',
     ask_questions: 'Préparation des questions',
     search_courses: 'Recherche dans vos formations',
+    update_sop_meta: 'Mise à jour des métadonnées SOP',
+    upsert_sop_section: 'Rédaction d\'une section SOP',
+    append_sop_step: 'Ajout d\'une étape SOP',
+    upsert_sop_mermaid: 'Génération du schéma de flux',
+    replace_sop_document: 'Peaufinage complet du SOP',
+    search_company_knowledge: 'Consultation de la base interne',
 };
 
 const VIDEO_TOOL_SET = new Set([
@@ -89,6 +95,7 @@ const PAGE_LABELS = [
     ['/app/paths', 'Parcours'],
     ['/app/courses', 'Formations'],
     ['/app/library', 'Bibliothèque'],
+    ['/app/knowledge/sop', 'Studio SOP'],
     ['/app/knowledge', 'Base de connaissances'],
     ['/app/inspiration', 'Inspiration'],
     ['/app/catalogue', 'Catalogue'],
@@ -1152,10 +1159,10 @@ export function VoiceConsole({ onOpenVideo, compact = false }) {
                     </div>
                 </div>
                 <div className="mt-3.5 flex justify-end gap-2">
-                    <Button variant="outline" size="sm" className="rounded-full" onClick={voice.cancelNotice}>
+                    <Button variant="outline" size="sm" onClick={voice.cancelNotice}>
                         {__('Cancel')}
                     </Button>
-                    <Button size="sm" className="rounded-full" onClick={voice.confirmNotice}>
+                    <Button size="sm" onClick={voice.confirmNotice}>
                         <Mic className="size-3.5" />
                         {__('Talk')}
                     </Button>
@@ -1279,8 +1286,8 @@ export function VoiceConsole({ onOpenVideo, compact = false }) {
                         <>
                             <Button
                                 type="button"
-                                size="sm"
-                                className={cn('rounded-full', compact ? 'h-8 px-2.5 text-xs' : 'h-9 px-3.5')}
+                                size={compact ? 'sm' : 'default'}
+                                className={compact ? 'px-2.5 text-xs' : 'px-3.5'}
                                 onClick={voice.reconnect}
                                 data-testid="voice-reconnect"
                             >
@@ -1365,7 +1372,7 @@ export function VoiceConsole({ onOpenVideo, compact = false }) {
                         placeholder="Préciser un nom, coller un lien ou écrire sans couper l'appel…"
                         className="h-8 min-w-0 flex-1 rounded-full border border-stroke bg-surface px-3.5 text-xs text-label-1 placeholder:text-label-4 focus:border-primary focus:outline-none"
                     />
-                    <Button type="submit" size="sm" className="h-8 rounded-full px-3" disabled={!noteText.trim()}>
+                    <Button type="submit" size="sm" disabled={!noteText.trim()}>
                         <Send className="size-3" />
                         Envoyer
                     </Button>

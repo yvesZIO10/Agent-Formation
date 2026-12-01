@@ -93,8 +93,7 @@ function TeamPanel({ team, people, editable, workspace, reload, close }) {
                                     {editable && (
                                         <Button
                                             variant="ghost"
-                                            size="icon"
-                                            className="size-8"
+                                            size="icon-sm"
                                             aria-label={__('Remove :name', { name: member.name })}
                                             onClick={async () => {
                                                 try {

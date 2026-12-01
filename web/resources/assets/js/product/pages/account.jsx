@@ -3,8 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { Building2, CircleCheck, Copy, Database, KeyRound, Mail, Shield, SlidersHorizontal, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ConfirmDialog, ErrorAlert, Field, FormError, PageHeader } from '../common';
-import { api, boot, canSeeTeams, cn, humanError, useSubmit } from '../lib';
+import { ConfirmDialog, ErrorAlert, Field, FormError, PageHeader, SideSubMenuLayout } from '../common';
+import { api, boot, canSeeTeams, humanError, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Input, Label } from '../ui/input';
@@ -395,11 +395,21 @@ function DataAndDeletion() {
     );
 }
 
-const ACCOUNT_TABS = () => [
-    ['profile', UserRound, __('Profile')],
-    ['preferences', SlidersHorizontal, __('Preferences & Spaces')],
-    ['security', Shield, __('Security & Access')],
-    ['data', Database, __('My data')],
+const ACCOUNT_SECTIONS = () => [
+    {
+        label: __('Personal'),
+        items: [
+            { key: 'profile', icon: UserRound, label: __('Profile') },
+            { key: 'preferences', icon: SlidersHorizontal, label: __('Preferences & Spaces') },
+            { key: 'security', icon: Shield, label: __('Security & Access') },
+        ],
+    },
+    {
+        label: __('Data'),
+        items: [
+            { key: 'data', icon: Database, label: __('My data') },
+        ],
+    },
 ];
 
 export function Account() {
@@ -419,45 +429,33 @@ export function Account() {
 
     return (
         <>
-            <PageHeader title={__('My account')} description={__('Personal details, interface preferences, workspaces, security and data.')} />
+            <PageHeader title={__('My account')} />
             <div className="grid gap-5">
                 {params.get('verified') && <Alert variant="success"><CircleCheck /><span>{__('Your address is confirmed.')}</span></Alert>}
                 {params.get('error') === 'sso' && <ErrorAlert>{__('The connection with this provider failed.')}</ErrorAlert>}
 
-                <div className="flex flex-wrap gap-1.5 border-b border-hairline pb-3" role="tablist" aria-label={__('Account sections')}>
-                    {ACCOUNT_TABS().map(([key, Icon, label]) => (
-                        <button
-                            key={key}
-                            type="button"
-                            role="tab"
-                            aria-selected={tab === key}
-                            onClick={() => setTab(key)}
-                            className={cn(
-                                'inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-sm font-medium transition-colors',
-                                tab === key ? 'bg-primary text-primary-foreground' : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
-                            )}
-                        >
-                            <Icon className="size-4" aria-hidden />
-                            {label}
-                        </button>
-                    ))}
-                </div>
-
-                {tab === 'profile' && <Profile />}
-                {tab === 'preferences' && (
-                    <div className="grid gap-4">
-                        <InterfacePreferences />
-                        <MySpaces />
-                    </div>
-                )}
-                {tab === 'security' && (
-                    <div className="grid gap-4">
-                        <EmailAddress />
-                        <Password />
-                        <PersonalApiKey />
-                    </div>
-                )}
-                {tab === 'data' && <DataAndDeletion />}
+                <SideSubMenuLayout
+                    sections={ACCOUNT_SECTIONS()}
+                    value={tab}
+                    onChange={setTab}
+                    ariaLabel={__('Account sections')}
+                >
+                    {tab === 'profile' && <Profile />}
+                    {tab === 'preferences' && (
+                        <div className="grid gap-4">
+                            <InterfacePreferences />
+                            <MySpaces />
+                        </div>
+                    )}
+                    {tab === 'security' && (
+                        <div className="grid gap-4">
+                            <EmailAddress />
+                            <Password />
+                            <PersonalApiKey />
+                        </div>
+                    )}
+                    {tab === 'data' && <DataAndDeletion />}
+                </SideSubMenuLayout>
             </div>
         </>
     );

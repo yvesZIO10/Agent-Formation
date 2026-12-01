@@ -1,0 +1,1789 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Assistant\Application;
+
+use Agent\Infrastructure\ClaudeRelay;
+use DateTimeImmutable;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
+use Ramsey\Uuid\Uuid;
+use RuntimeException;
+use Shared\Infrastructure\Pdf\GuidePdf;
+use Throwable;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/**
+ * SOP Process Studio inside the Enterprise Knowledge Base:
+ * - Creates & manages living Standard Operating Procedures (`kb_item.kind = 'sop'`)
+ * - Maintains auto-saved working drafts separately from immutable published versions (`kb_item_version`)
+ * - Guarantees RAG purity: ONLY the active published version is indexed section-by-section in Qdrant
+ * - Powers both Hybrid Chat Interview (`ClaudeRelay`) and Live Voice WebRTC tools (`LiveSessions`)
+ * - Exports clean corporate PDFs (`GuidePdf`) with cover, TOC, metadata, and structured steps
+ */
+final class SopStudio
+{
+    public const CHAT_MODEL = 'claude-sonnet-5-5';
+    private const MAX_CONTENT_BYTES = 512 * 1024;
+    private const MAX_HISTORY = 24;
+
+    public function __construct(
+        private Connection $db,
+        private WorkspaceKnowledge $knowledge,
+        private ClaudeRelay $claude,
+        private GuidePdf $pdf,
+        private OrganizationRoles $orgRoles,
+    ) {
+    }
+
+    /**
+     * Starter SOP templates offered when creating a new process.
+     *
+     * @return list<array{id: string, name: string, subtitle: string, default_tags: list<string>, markdown: string}>
+     */
+    public static function templates(): array
+    {
+        return [
+            [
+                'id' => 'blank',
+                'name' => 'Création libre',
+                'subtitle' => 'Page vierge sans trame imposée : rédigez librement ou construisez le process en direct avec l’IA.',
+                'default_tags' => ['sop'],
+                'markdown' => '',
+            ],
+            [
+                'id' => 'operational',
+                'name' => 'SOP Opérationnel',
+                'subtitle' => 'Procédure métier standard : objectif, étapes numérotées, contrôles qualité et escalade.',
+                'default_tags' => ['sop', 'opérations'],
+                'markdown' => <<<'MD'
+## Objectif & périmètre
+
+Décrire le résultat attendu de ce process, son déclencheur et les équipes concernées.
+
+## Prérequis & outils
+
+- Accès ou droits nécessaires
+- Logiciels / documents requis avant de démarrer
+
+## Étapes détaillées
+
+1. **Étape 1** — Décrire l'action précise et le résultat attendu.
+2. **Étape 2** — Préciser les paramètres, validations ou champs obligatoires.
+
+## Points de contrôle qualité
+
+- [ ] Vérifier que toutes les informations obligatoires sont complètes
+- [ ] Confirmer l'enregistrement dans l'outil métier
+
+## Cas limites & escalade
+
+Indiquer les erreurs fréquentes, les seuils de validation et qui contacter en cas de blocage.
+
+## Ressources & FAQ
+
+Liens utiles, modèles associés et réponses aux questions récurrentes.
+MD,
+            ],
+            [
+                'id' => 'it_tool',
+                'name' => 'Procédure IT / Logiciel',
+                'subtitle' => 'Mode opératoire sur un outil interne (ERP, CRM, SIRH) avec sécurité et dépannage.',
+                'default_tags' => ['sop', 'logiciel', 'it'],
+                'markdown' => <<<'MD'
+## Contexte & outil concerné
+
+Nom du logiciel, module visé et situation dans laquelle appliquer cette procédure.
+
+## Droits & prérequis techniques
+
+- Profil utilisateur / rôle requis dans l'outil
+- Données à préparer avant de lancer la manipulation
+
+## Pas-à-pas opératoire
+
+1. **Connexion & navigation** — Menu ou écran d'entrée.
+2. **Saisie & exécution** — Champs à renseigner et options à sélectionner.
+3. **Validation** — Confirmation finale et vérification du statut.
+
+## Vérification & sécurité
+
+- [ ] Contrôler la conformité des données saisies
+- [ ] Vérifier qu'aucune donnée sensible n'est exposée
+
+## Dépannage & incidents fréquents
+
+Que faire si un message d'erreur apparaît ou si une synchronisation échoue.
+
+## Contacts support
+
+Personne référente, canal d'escalade et délai de prise en charge.
+MD,
+            ],
+            [
+                'id' => 'onboarding',
+                'name' => 'Onboarding poste',
+                'subtitle' => 'Parcours d\'intégration d\'un nouvel arrivant : accès, première semaine et validation.',
+                'default_tags' => ['sop', 'onboarding', 'rh'],
+                'markdown' => <<<'MD'
+## Mission & objectifs 30 / 60 / 90 jours
+
+Rôle du poste et jalons clés des trois premiers mois.
+
+## Outils & comptes à activer
+
+- [ ] Messagerie & accès SSO
+- [ ] Outils métier et espaces DemoBox
+
+## Parcours première semaine
+
+1. **Jour 1 — Accueil & installation** — Présentation de l'équipe et prise en main du poste.
+2. **Jours 2 à 5 — Premières missions guidées** — Découverte des process essentiels et binômage.
+
+## Rituels & interlocuteurs clés
+
+Réunions récurrentes, référents métier et canaux de communication.
+
+## Checklist de validation
+
+- [ ] Accès vérifiés et fonctionnels
+- [ ] Formations obligatoires complétées
+
+## Ressources utiles
+
+Guides internes, organigramme et documentation de référence.
+MD,
+            ],
+            [
+                'id' => 'sales_support',
+                'name' => 'Script Commercial / Support',
+                'subtitle' => 'Trame d\'exécution client : qualification, étapes clés, objections et SLA.',
+                'default_tags' => ['sop', 'client', 'support'],
+                'markdown' => <<<'MD'
+## Contexte & cible client
+
+Type de demande ou profil client couvert par ce process.
+
+## Préparation & qualification
+
+Informations à vérifier dans le CRM / outil de ticketing avant de répondre.
+
+## Étapes détaillées
+
+1. **Prise de contact & diagnostic** — Questions clés à poser pour qualifier le besoin.
+2. **Proposition / résolution** — Actions concrètes et éléments de langage.
+3. **Clôture & suivi** — Compte-rendu et mise à jour du dossier client.
+
+## Objections & réponses types
+
+Réponses recommandées aux questions ou blocages les plus fréquents.
+
+## Critères de clôture & SLA
+
+Délai cible de réponse, niveau de qualité attendu et traces à consigner.
+
+## Escalade
+
+Cas nécessitant un transfert vers un manager ou un expert technique.
+MD,
+            ],
+        ];
+    }
+
+    /**
+     * Lists all templates available to the workspace: custom team templates first,
+     * followed by the 4 built-in structured templates (excluding `blank` since blank is the default).
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function listWorkspaceTemplates(WorkspaceEntity $workspace): array
+    {
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $rows = $this->db->fetchAllAssociative(
+            <<<'SQL'
+                SELECT t.id, t.name, t.subtitle, t.default_tags, t.markdown, t.created_by, t.created_at,
+                       u.first_name, u.last_name
+                FROM kb_sop_template t
+                LEFT JOIN `user` u ON u.id = t.created_by
+                WHERE t.workspace_id = ?
+                ORDER BY t.created_at DESC
+            SQL,
+            [$wid],
+            [ParameterType::BINARY],
+        );
+
+        $custom = [];
+        foreach ($rows as $row) {
+            $tags = [];
+            if (is_string($row['default_tags'] ?? null) && $row['default_tags'] !== '') {
+                $decoded = json_decode($row['default_tags'], true);
+                if (is_array($decoded)) {
+                    $tags = array_values(array_filter(array_map('strval', $decoded)));
+                }
+            }
+            $author = trim(((string) ($row['first_name'] ?? '')) . ' ' . ((string) ($row['last_name'] ?? '')));
+            $custom[] = [
+                'id' => Uuid::fromBytes((string) $row['id'])->toString(),
+                'name' => (string) $row['name'],
+                'subtitle' => (string) ($row['subtitle'] ?? ''),
+                'default_tags' => $tags ?: ['sop'],
+                'markdown' => (string) $row['markdown'],
+                'is_custom' => true,
+                'created_by' => $row['created_by'] ? Uuid::fromBytes((string) $row['created_by'])->toString() : null,
+                'created_by_name' => $author !== '' ? $author : null,
+                'created_at' => (string) $row['created_at'],
+            ];
+        }
+
+        $builtins = [];
+        foreach (self::templates() as $tpl) {
+            if ($tpl['id'] === 'blank') {
+                continue;
+            }
+            $builtins[] = array_merge($tpl, ['is_custom' => false]);
+        }
+
+        return array_merge($custom, $builtins);
+    }
+
+    /**
+     * Saves a reusable custom SOP template shared with the entire workspace team.
+     *
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
+    public function createCustomTemplate(WorkspaceEntity $workspace, UserEntity $user, array $input): array
+    {
+        $name = mb_substr(trim((string) ($input['name'] ?? '')), 0, 120);
+        if ($name === '') {
+            throw new RuntimeException('Le nom du modèle est requis.');
+        }
+        $subtitle = mb_substr(trim((string) ($input['subtitle'] ?? '')), 0, 255);
+        $markdown = trim((string) ($input['markdown'] ?? ''));
+        if ($markdown === '') {
+            throw new RuntimeException('Le contenu du modèle ne peut pas être vide.');
+        }
+        if (strlen($markdown) > self::MAX_CONTENT_BYTES) {
+            throw new RuntimeException('Le modèle est trop volumineux (max 512 Ko).');
+        }
+        $tags = is_array($input['default_tags'] ?? null) && $input['default_tags'] !== []
+            ? WorkspaceKnowledge::normalizeTags($input['default_tags'])
+            : ['sop'];
+
+        $id = Uuid::uuid7();
+        $now = (new DateTimeImmutable())->format('Y-m-d H:i:s');
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $uid = $user->getId()->getValue()->getBytes();
+
+        $this->db->insert('kb_sop_template', [
+            'id' => $id->getBytes(),
+            'workspace_id' => $wid,
+            'name' => $name,
+            'subtitle' => $subtitle !== '' ? $subtitle : null,
+            'default_tags' => json_encode($tags, JSON_UNESCAPED_UNICODE),
+            'markdown' => $markdown,
+            'created_by' => $uid,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ], [
+            ParameterType::BINARY,
+            ParameterType::BINARY,
+            ParameterType::STRING,
+            ParameterType::STRING,
+            ParameterType::STRING,
+            ParameterType::STRING,
+            ParameterType::BINARY,
+            ParameterType::STRING,
+            ParameterType::STRING,
+        ]);
+
+        return [
+            'id' => $id->toString(),
+            'name' => $name,
+            'subtitle' => $subtitle,
+            'default_tags' => $tags,
+            'markdown' => $markdown,
+            'is_custom' => true,
+            'created_by' => $user->getId()->getValue()->toString(),
+            'created_by_name' => trim($user->getFirstName()->value . ' ' . $user->getLastName()->value),
+            'created_at' => $now,
+        ];
+    }
+
+    /**
+     * Deletes a custom workspace SOP template (allowed for its creator or workspace admins/owners).
+     */
+    public function deleteCustomTemplate(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        string $templateId,
+        string $wsRole,
+    ): void {
+        if (!Uuid::isValid($templateId)) {
+            throw new RuntimeException('Identifiant de modèle invalide.');
+        }
+        $tid = Uuid::fromString($templateId)->getBytes();
+        $wid = $workspace->getId()->getValue()->getBytes();
+
+        $row = $this->db->fetchAssociative(
+            'SELECT created_by FROM kb_sop_template WHERE id = ? AND workspace_id = ?',
+            [$tid, $wid],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if (!$row) {
+            throw new RuntimeException('Modèle introuvable.');
+        }
+
+        $isAdmin = in_array($wsRole, ['owner', 'admin'], true);
+        $isCreator = $row['created_by'] !== null
+            && Uuid::fromBytes((string) $row['created_by'])->toString() === $user->getId()->getValue()->toString();
+
+        if (!$isAdmin && !$isCreator) {
+            throw new RuntimeException('Seul le créateur du modèle ou un administrateur peut le supprimer.');
+        }
+
+        $this->db->delete('kb_sop_template', ['id' => $tid, 'workspace_id' => $wid], [ParameterType::BINARY, ParameterType::BINARY]);
+    }
+
+    /**
+     * Permanently deletes a SOP process, its versions, comments, access rules,
+     * interview history, and indexed RAG vectors.
+     */
+    public function delete(WorkspaceEntity $workspace, string $itemId): void
+    {
+        $this->requireSopRow($workspace, $itemId);
+        $this->knowledge->deleteItem($workspace, $itemId);
+    }
+
+    /**
+     * Creates a new SOP draft in the workspace Knowledge Base.
+     *
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
+    public function create(WorkspaceEntity $workspace, UserEntity $user, array $input): array
+    {
+        $title = mb_substr(trim((string) ($input['title'] ?? '')), 0, 255);
+        if ($title === '') {
+            $title = 'Nouveau process SOP';
+        }
+        $templateId = trim((string) ($input['template'] ?? 'blank'));
+        $tpl = self::findTemplate($templateId);
+
+        $description = is_string($input['description'] ?? null) && trim($input['description']) !== ''
+            ? mb_substr(trim($input['description']), 0, 2000)
+            : null;
+        $folderId = is_string($input['folder_id'] ?? null) && trim($input['folder_id']) !== ''
+            ? trim($input['folder_id'])
+            : null;
+        $tags = is_array($input['tags'] ?? null) && $input['tags'] !== []
+            ? WorkspaceKnowledge::normalizeTags($input['tags'])
+            : $tpl['default_tags'];
+        $learnerVisible = (bool) ($input['learner_visible'] ?? false);
+
+        $sopMeta = self::normalizeMeta(array_merge([
+            'template' => $tpl['id'],
+            'owner' => trim($user->getFirstName()->value . ' ' . $user->getLastName()->value),
+            'roles' => '',
+            'tools' => '',
+            'frequency' => '',
+            'sla' => '',
+            'objective' => $description ?? '',
+        ], is_array($input['sop_meta'] ?? null) ? $input['sop_meta'] : []));
+
+        $draftMarkdown = is_string($input['content_markdown'] ?? null) && trim($input['content_markdown']) !== ''
+            ? trim($input['content_markdown'])
+            : $tpl['markdown'];
+
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $folderBytes = $folderId !== null && Uuid::isValid($folderId) ? Uuid::fromString($folderId)->getBytes() : null;
+        if ($folderBytes !== null) {
+            $exists = $this->db->fetchOne('SELECT 1 FROM kb_folder WHERE id = ? AND workspace_id = ?', [$folderBytes, $wid], [ParameterType::BINARY, ParameterType::BINARY]);
+            if (!$exists) {
+                $folderBytes = null;
+            }
+        }
+
+        $id = Uuid::uuid7();
+        $now = (new DateTimeImmutable())->format('Y-m-d H:i:s');
+
+        $this->db->insert('kb_item', [
+            'id' => $id->getBytes(),
+            'workspace_id' => $wid,
+            'folder_id' => $folderBytes,
+            'created_by' => $user->getId()->getValue()->getBytes(),
+            'kind' => 'sop',
+            'title' => $title,
+            'description' => $description,
+            'mime_type' => 'text/markdown',
+            'size_bytes' => strlen($draftMarkdown),
+            'extracted_text' => '',
+            'draft_text' => $draftMarkdown,
+            'tags' => json_encode($tags, JSON_UNESCAPED_UNICODE),
+            'sop_meta' => json_encode($sopMeta, JSON_UNESCAPED_UNICODE),
+            'rag_status' => 'ready',
+            'chunk_count' => 0,
+            'published_version' => 0,
+            'active' => 1,
+            'pinned' => 0,
+            'learner_visible' => $learnerVisible ? 1 : 0,
+            'draft_rev' => 1,
+            'draft_updated_by' => $sopMeta['owner'] ?: null,
+            'content_hash' => hash('sha256', $draftMarkdown),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ], [
+            'id' => ParameterType::BINARY,
+            'workspace_id' => ParameterType::BINARY,
+            'folder_id' => ParameterType::BINARY,
+            'created_by' => ParameterType::BINARY,
+        ]);
+
+        if (is_array($input['access_rules'] ?? null) && $input['access_rules'] !== []) {
+            $this->orgRoles->replaceSopAccess($workspace, $id->toString(), $input['access_rules']);
+        }
+
+        // Seed the interviewer's welcoming opening message so the creator can immediately speak or type.
+        $greeting = sprintf(
+            "Bonjour ! Je suis prêt à rédiger le process **« %s »** avec vous en direct. "
+            . "Lancez le micro ou répondez ici : quel est l'objectif précis de ce process, qui l'exécute et qu'est-ce qui le déclenche ?",
+            $title,
+        );
+        $this->appendMessage($workspace, $id->toString(), 'assistant', $greeting, null, null);
+
+        return $this->get($workspace, $id->toString());
+    }
+
+    /**
+     * Loads the complete SOP Studio state: item, draft, published text, version history, and interview thread.
+     *
+     * @return array<string,mixed>
+     */
+    public function get(WorkspaceEntity $workspace, string $itemId): array
+    {
+        $row = $this->requireSopRow($workspace, $itemId);
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $iid = Uuid::fromString($itemId)->getBytes();
+
+        $item = $this->knowledge->getItem($workspace, $itemId);
+        $draftMarkdown = (string) ($row['draft_text'] ?? $row['extracted_text'] ?? '');
+        $publishedMarkdown = (string) ($row['extracted_text'] ?? '');
+        $publishedVersion = (int) ($row['published_version'] ?? 0);
+        $hasUnpublished = $publishedVersion === 0 || trim($draftMarkdown) !== trim($publishedMarkdown);
+
+        $versions = $this->db->fetchAllAssociative(
+            'SELECT v.id, v.version_number, v.status, v.title, v.content_markdown, v.sop_meta, v.changelog, v.source, v.created_at,'
+            . ' u.first_name, u.last_name'
+            . ' FROM kb_item_version v LEFT JOIN user u ON u.id = v.created_by'
+            . ' WHERE v.item_id = ? AND v.workspace_id = ? ORDER BY v.version_number DESC LIMIT 50',
+            [$iid, $wid],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+
+        $messages = $this->db->fetchAllAssociative(
+            'SELECT id, role, content, ops_json, created_at FROM kb_sop_message'
+            . ' WHERE item_id = ? AND workspace_id = ? ORDER BY created_at ASC, id ASC LIMIT 120',
+            [$iid, $wid],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+
+        return [
+            'item' => $item,
+            'id' => $itemId,
+            'title' => (string) $row['title'],
+            'description' => $row['description'] === null ? null : (string) $row['description'],
+            'folder_id' => $row['folder_id'] === null ? null : Uuid::fromBytes($row['folder_id'])->toString(),
+            'tags' => WorkspaceKnowledge::decodeJsonAssoc($row['tags'] ?? null),
+            'sop_meta' => self::normalizeMeta(WorkspaceKnowledge::decodeJsonAssoc($row['sop_meta'] ?? null)),
+            'draft_markdown' => $draftMarkdown,
+            'published_markdown' => $publishedMarkdown,
+            'published_version' => $publishedVersion,
+            'has_unpublished_changes' => $hasUnpublished,
+            'draft_rev' => (int) ($row['draft_rev'] ?? 1),
+            'draft_updated_by' => $row['draft_updated_by'] !== null ? (string) $row['draft_updated_by'] : null,
+            'access_rules' => $this->orgRoles->listSopAccess($workspace, $itemId),
+            'learner_visible' => (bool) ($row['learner_visible'] ?? false),
+            'active' => (bool) ($row['active'] ?? true),
+            'pinned' => (bool) ($row['pinned'] ?? false),
+            'rag_status' => (string) $row['rag_status'],
+            'chunk_count' => (int) ($row['chunk_count'] ?? 0),
+            'versions' => array_map(static fn(array $v): array => [
+                'id' => Uuid::fromBytes($v['id'])->toString(),
+                'version_number' => (int) $v['version_number'],
+                'status' => (string) $v['status'],
+                'title' => (string) $v['title'],
+                'content_markdown' => (string) $v['content_markdown'],
+                'sop_meta' => self::normalizeMeta(WorkspaceKnowledge::decodeJsonAssoc($v['sop_meta'] ?? null)),
+                'changelog' => $v['changelog'] === null ? null : (string) $v['changelog'],
+                'source' => (string) $v['source'],
+                'author_name' => trim(($v['first_name'] ?? '') . ' ' . ($v['last_name'] ?? '')) ?: null,
+                'created_at' => (string) $v['created_at'],
+            ], $versions),
+            'messages' => array_map(static fn(array $m): array => [
+                'id' => Uuid::fromBytes($m['id'])->toString(),
+                'role' => (string) $m['role'],
+                'content' => (string) $m['content'],
+                'ops' => WorkspaceKnowledge::decodeJsonAssoc($m['ops_json'] ?? null),
+                'created_at' => (string) $m['created_at'],
+            ], $messages),
+            'templates' => self::templates(),
+        ];
+    }
+
+    /**
+     * Auto-saves the working draft & metadata WITHOUT polluting Qdrant (RAG stays synced to the published version).
+     *
+     * @param array<string,mixed> $patch
+     * @return array<string,mixed>
+     */
+    public function saveDraft(WorkspaceEntity $workspace, UserEntity $user, string $itemId, array $patch): array
+    {
+        $row = $this->requireSopRow($workspace, $itemId);
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $iid = Uuid::fromString($itemId)->getBytes();
+
+        $currentRev = (int) ($row['draft_rev'] ?? 1);
+        if (isset($patch['base_rev']) && is_numeric($patch['base_rev']) && empty($patch['force'])) {
+            $baseRev = (int) $patch['base_rev'];
+            if ($baseRev > 0 && $baseRev < $currentRev) {
+                return [
+                    'conflict' => true,
+                    'server_rev' => $currentRev,
+                    'draft_updated_by' => $row['draft_updated_by'] !== null ? (string) $row['draft_updated_by'] : null,
+                    'sop' => $this->get($workspace, $itemId),
+                ];
+            }
+        }
+
+        $editorName = trim($user->getFirstName()->value . ' ' . $user->getLastName()->value);
+        if ($editorName === '') {
+            $editorName = (string) $user->getEmail()->value;
+        }
+
+        $updates = [
+            'updated_at' => (new DateTimeImmutable())->format('Y-m-d H:i:s'),
+            'draft_rev' => $currentRev + 1,
+            'draft_updated_by' => $editorName,
+        ];
+        $types = [];
+
+        if (array_key_exists('title', $patch)) {
+            $title = mb_substr(trim((string) $patch['title']), 0, 255);
+            if ($title !== '') {
+                $updates['title'] = $title;
+            }
+        }
+        if (array_key_exists('description', $patch)) {
+            $desc = trim((string) ($patch['description'] ?? ''));
+            $updates['description'] = $desc !== '' ? mb_substr($desc, 0, 2000) : null;
+        }
+        if (array_key_exists('folder_id', $patch)) {
+            $fid = is_string($patch['folder_id']) && Uuid::isValid($patch['folder_id'])
+                ? Uuid::fromString($patch['folder_id'])->getBytes()
+                : null;
+            $updates['folder_id'] = $fid;
+            $types['folder_id'] = ParameterType::BINARY;
+        }
+        if (array_key_exists('tags', $patch) && is_array($patch['tags'])) {
+            $updates['tags'] = json_encode(WorkspaceKnowledge::normalizeTags($patch['tags']), JSON_UNESCAPED_UNICODE);
+        }
+        if (array_key_exists('pinned', $patch)) {
+            $updates['pinned'] = $patch['pinned'] ? 1 : 0;
+        }
+        if (array_key_exists('learner_visible', $patch)) {
+            $updates['learner_visible'] = $patch['learner_visible'] ? 1 : 0;
+        }
+        if (array_key_exists('sop_meta', $patch) && is_array($patch['sop_meta'])) {
+            $merged = self::normalizeMeta(array_merge(
+                WorkspaceKnowledge::decodeJsonAssoc($row['sop_meta'] ?? null),
+                $patch['sop_meta'],
+            ));
+            $updates['sop_meta'] = json_encode($merged, JSON_UNESCAPED_UNICODE);
+            if (!array_key_exists('description', $updates) && ($merged['objective'] ?? '') !== '') {
+                $updates['description'] = mb_substr((string) $merged['objective'], 0, 2000);
+            }
+        }
+        if (array_key_exists('draft_markdown', $patch) || array_key_exists('content_markdown', $patch)) {
+            $md = (string) ($patch['draft_markdown'] ?? $patch['content_markdown'] ?? '');
+            if (strlen($md) > self::MAX_CONTENT_BYTES) {
+                throw new RuntimeException('Le document SOP dépasse la limite de 512 Ko.');
+            }
+            $updates['draft_text'] = $md;
+            $updates['size_bytes'] = strlen($md);
+        }
+
+        $this->db->update(
+            'kb_item',
+            $updates,
+            ['id' => $iid, 'workspace_id' => $wid],
+            $types + ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY],
+        );
+
+        return $this->get($workspace, $itemId);
+    }
+
+    /**
+     * Lists all active SOPs accessible to a given workspace member (published learner-visible SOPs,
+     * SOPs shared via @roles/teams/members/organization, and the member's own drafts).
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function listAccessibleSops(WorkspaceEntity $workspace, UserEntity $user, string $workspaceRole): array
+    {
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $rows = $this->db->fetchAllAssociative(
+            'SELECT i.id, i.created_by, i.title, i.description, i.tags, i.sop_meta, i.published_version, i.learner_visible, i.synced_at, i.updated_at,'
+            . ' f.name AS folder_name'
+            . ' FROM kb_item i LEFT JOIN kb_folder f ON f.id = i.folder_id'
+            . " WHERE i.workspace_id = ? AND i.kind = 'sop' AND i.active = 1"
+            . ' ORDER BY i.pinned DESC, i.updated_at DESC LIMIT 150',
+            [$wid],
+            [ParameterType::BINARY],
+        );
+
+        $out = [];
+        foreach ($rows as $r) {
+            $id = Uuid::fromBytes($r['id'])->toString();
+            $access = $this->orgRoles->resolveSopAccess(
+                $workspace,
+                $user,
+                $id,
+                $workspaceRole,
+                is_string($r['created_by'] ?? null) ? $r['created_by'] : null,
+                (bool) ($r['learner_visible'] ?? false),
+                (int) ($r['published_version'] ?? 0),
+            );
+            if ($access === 'none') {
+                continue;
+            }
+            $out[] = [
+                'id' => $id,
+                'title' => (string) $r['title'],
+                'description' => $r['description'] === null ? null : (string) $r['description'],
+                'folder_name' => $r['folder_name'] === null ? null : (string) $r['folder_name'],
+                'tags' => WorkspaceKnowledge::decodeJsonAssoc($r['tags'] ?? null),
+                'sop_meta' => self::normalizeMeta(WorkspaceKnowledge::decodeJsonAssoc($r['sop_meta'] ?? null)),
+                'published_version' => (int) ($r['published_version'] ?? 0),
+                'my_access' => $access,
+                'updated_at' => (string) ($r['synced_at'] ?: $r['updated_at']),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Resolves a user's effective permission level on a SOP (`manage` | `edit` | `read` | `none`).
+     */
+    public function accessFor(WorkspaceEntity $workspace, UserEntity $user, string $itemId, string $workspaceRole): string
+    {
+        $row = $this->requireSopRow($workspace, $itemId);
+
+        return $this->orgRoles->resolveSopAccess(
+            $workspace,
+            $user,
+            $itemId,
+            $workspaceRole,
+            is_string($row['created_by'] ?? null) ? $row['created_by'] : null,
+            (bool) ($row['learner_visible'] ?? false),
+            (int) ($row['published_version'] ?? 0),
+        );
+    }
+
+    /**
+     * Updates the organization access rules for a SOP.
+     *
+     * @param list<array<string,mixed>> $rules
+     * @return list<array<string,mixed>>
+     */
+    public function updateAccess(WorkspaceEntity $workspace, string $itemId, array $rules): array
+    {
+        $this->requireSopRow($workspace, $itemId);
+
+        return $this->orgRoles->replaceSopAccess($workspace, $itemId, $rules);
+    }
+
+    /**
+     * Lightweight collaborative sync & live presence heartbeat.
+     *
+     * @return array<string,mixed>
+     */
+    public function sync(WorkspaceEntity $workspace, UserEntity $user, string $itemId, int $sinceRev = 0, string $mode = 'read'): array
+    {
+        $row = $this->requireSopRow($workspace, $itemId);
+        $presence = $this->orgRoles->touchPresence($itemId, $user, $mode);
+        $rev = (int) ($row['draft_rev'] ?? 1);
+        $changed = $sinceRev > 0 && $rev > $sinceRev;
+
+        $payload = [
+            'draft_rev' => $rev,
+            'draft_updated_by' => $row['draft_updated_by'] !== null ? (string) $row['draft_updated_by'] : null,
+            'presence' => $presence,
+            'changed' => $changed,
+        ];
+        if ($changed) {
+            $payload['sop'] = $this->get($workspace, $itemId);
+        }
+
+        return $payload;
+    }
+
+    /**
+     * Publishes the current working draft as a new immutable version (`v1`, `v2`, ...)
+     * and indexes ONLY this active published version section-by-section in Qdrant + SQL.
+     *
+     * @return array<string,mixed>
+     */
+    public function publish(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        string $itemId,
+        ?string $changelog = null,
+        string $source = 'manual',
+    ): array {
+        $row = $this->requireSopRow($workspace, $itemId);
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $iid = Uuid::fromString($itemId)->getBytes();
+
+        $draft = trim((string) ($row['draft_text'] ?? ''));
+        if ($draft === '') {
+            throw new RuntimeException('Le brouillon du SOP est vide : rédigez au moins une section avant de publier.');
+        }
+
+        $maxVer = (int) $this->db->fetchOne(
+            'SELECT COALESCE(MAX(version_number), 0) FROM kb_item_version WHERE item_id = ? AND workspace_id = ?',
+            [$iid, $wid],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        $nextVer = $maxVer + 1;
+        $now = (new DateTimeImmutable())->format('Y-m-d H:i:s');
+        $cleanLog = $changelog !== null && trim($changelog) !== ''
+            ? mb_substr(trim($changelog), 0, 500)
+            : ($nextVer === 1 ? 'Version initiale publiée' : "Mise à jour v{$nextVer}");
+        $cleanSource = in_array($source, ['live_interview', 'chat_refine', 'manual', 'restore'], true) ? $source : 'manual';
+
+        // Mark all older versions archived so exactly one version is `published`.
+        $this->db->executeStatement(
+            "UPDATE kb_item_version SET status = 'archived' WHERE item_id = ? AND workspace_id = ? AND status = 'published'",
+            [$iid, $wid],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+
+        $verId = Uuid::uuid7();
+        $this->db->insert('kb_item_version', [
+            'id' => $verId->getBytes(),
+            'workspace_id' => $wid,
+            'item_id' => $iid,
+            'version_number' => $nextVer,
+            'status' => 'published',
+            'title' => (string) $row['title'],
+            'content_markdown' => $draft,
+            'sop_meta' => $row['sop_meta'],
+            'changelog' => $cleanLog,
+            'source' => $cleanSource,
+            'created_by' => $user->getId()->getValue()->getBytes(),
+            'created_at' => $now,
+        ], [
+            'id' => ParameterType::BINARY,
+            'workspace_id' => ParameterType::BINARY,
+            'item_id' => ParameterType::BINARY,
+            'created_by' => ParameterType::BINARY,
+        ]);
+
+        // Promote published Markdown into `extracted_text` and trigger section-level RAG indexing.
+        $this->db->update('kb_item', [
+            'extracted_text' => $draft,
+            'draft_text' => $draft,
+            'size_bytes' => strlen($draft),
+            'published_version' => $nextVer,
+            'content_hash' => hash('sha256', $draft),
+            'rag_status' => 'pending',
+            'synced_at' => $now,
+            'updated_at' => $now,
+        ], ['id' => $iid, 'workspace_id' => $wid], ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY]);
+
+        if ((bool) $row['active']) {
+            $this->knowledge->reindexPublicItem($workspace, $itemId);
+        }
+
+        return $this->get($workspace, $itemId);
+    }
+
+    /**
+     * Restores an earlier version into the working draft (optionally publishing immediately as v(N+1)).
+     *
+     * @return array<string,mixed>
+     */
+    public function restoreVersion(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        string $itemId,
+        int $versionNumber,
+        bool $publishImmediately = false,
+    ): array {
+        $this->requireSopRow($workspace, $itemId);
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $iid = Uuid::fromString($itemId)->getBytes();
+
+        $ver = $this->db->fetchAssociative(
+            'SELECT title, content_markdown, sop_meta FROM kb_item_version WHERE item_id = ? AND workspace_id = ? AND version_number = ?',
+            [$iid, $wid, $versionNumber],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::INTEGER],
+        );
+        if (!$ver) {
+            throw new RuntimeException("Version v{$versionNumber} introuvable.");
+        }
+
+        $this->saveDraft($workspace, $user, $itemId, [
+            'title' => (string) $ver['title'],
+            'draft_markdown' => (string) $ver['content_markdown'],
+            'sop_meta' => WorkspaceKnowledge::decodeJsonAssoc($ver['sop_meta'] ?? null),
+        ]);
+
+        if ($publishImmediately) {
+            return $this->publish($workspace, $user, $itemId, "Restauré depuis la v{$versionNumber}", 'restore');
+        }
+
+        return $this->get($workspace, $itemId);
+    }
+
+    /**
+     * Renders a publication-ready corporate PDF of the SOP (working draft or a specific published version).
+     *
+     * @return array{filename: string, bytes: string}
+     */
+    public function exportPdf(WorkspaceEntity $workspace, string $itemId, ?int $versionNumber = null): array
+    {
+        $sop = $this->get($workspace, $itemId);
+        $title = (string) $sop['title'];
+        $markdown = (string) $sop['draft_markdown'];
+        $meta = is_array($sop['sop_meta']) ? $sop['sop_meta'] : [];
+        $verLabel = $sop['published_version'] > 0 ? 'v' . $sop['published_version'] : 'Brouillon';
+
+        if ($versionNumber !== null && $versionNumber > 0) {
+            foreach ($sop['versions'] as $v) {
+                if ((int) $v['version_number'] === $versionNumber) {
+                    $title = (string) $v['title'];
+                    $markdown = (string) $v['content_markdown'];
+                    $meta = is_array($v['sop_meta']) ? $v['sop_meta'] : $meta;
+                    $verLabel = 'v' . $versionNumber;
+                    break;
+                }
+            }
+        }
+
+        $introParts = array_filter([
+            "Version : {$verLabel}",
+            !empty($meta['owner']) ? 'Propriétaire : ' . $meta['owner'] : '',
+            !empty($meta['roles']) ? 'Rôles concernés : ' . $meta['roles'] : '',
+            !empty($meta['tools']) ? 'Outils : ' . $meta['tools'] : '',
+            !empty($meta['frequency']) ? 'Fréquence : ' . $meta['frequency'] : '',
+            !empty($meta['sla']) ? 'SLA / Délai : ' . $meta['sla'] : '',
+            !empty($meta['objective']) ? "\n" . $meta['objective'] : '',
+        ]);
+        $intro = implode('  ·  ', array_slice($introParts, 0, 5));
+        if (!empty($meta['objective'])) {
+            $intro .= "\n\n" . (string) $meta['objective'];
+        }
+
+        $sections = WorkspaceKnowledge::splitMarkdownSections($markdown);
+        $steps = [];
+        foreach ($sections as $sec) {
+            $bodyClean = preg_replace('/^#{1,3}\s+.+?\R+/', '', $sec['body']) ?? $sec['body'];
+            $bodyClean = preg_replace('/```mermaid[\s\S]*?```/i', '[Diagramme de flux inclus dans DemoBox]', $bodyClean) ?? $bodyClean;
+            $bodyClean = str_replace(['**', '__', '`'], '', $bodyClean);
+            $steps[] = [
+                'title' => $sec['heading'] !== '' ? $sec['heading'] : 'Procédure',
+                'comment' => trim($bodyClean),
+                'image' => null,
+            ];
+        }
+        if ($steps === []) {
+            $steps[] = ['title' => $title, 'comment' => trim($markdown), 'image' => null];
+        }
+
+        $company = trim($workspace->getName()->value) ?: 'DemoBox';
+        $date = (new DateTimeImmutable())->format('d/m/Y');
+        $bytes = $this->pdf->render(
+            $title . ' (' . $verLabel . ')',
+            $company,
+            $intro,
+            $steps,
+            'Document SOP géré dans la Base de connaissances DemoBox.',
+            null,
+            $date,
+        );
+
+        $slug = preg_replace('/[^a-z0-9]+/i', '-', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $title) ?: 'sop') ?: 'sop';
+        $slug = trim(strtolower($slug), '-');
+
+        return [
+            'filename' => sprintf('sop-%s-%s.pdf', $slug ?: 'process', strtolower($verLabel)),
+            'bytes' => $bytes,
+        ];
+    }
+
+    /**
+     * Tool definitions shared between Claude Chat Interview (`interviewTurn`)
+     * and OpenAI GPT-Live WebRTC (`LiveSessions::openSopInterview`).
+     *
+     * @return list<array<string,mixed>>
+     */
+    public static function toolDefinitions(): array
+    {
+        return [
+            [
+                'name' => 'update_sop_meta',
+                'description' => 'Met à jour le titre, l\'objectif, les métadonnées structurées (propriétaire, rôles, outils, fréquence, SLA) et les tags du SOP en direct dans l\'éditeur.',
+                'input_schema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'title' => ['type' => 'string', 'description' => 'Titre clair et actionnable du process SOP.'],
+                        'objective' => ['type' => 'string', 'description' => 'Résumé court de l\'objectif du process (1-2 phrases).'],
+                        'owner' => ['type' => 'string', 'description' => 'Responsable / propriétaire du process.'],
+                        'roles' => ['type' => 'string', 'description' => 'Équipes ou rôles concernés (ex. "Équipe Compta, Managers").'],
+                        'tools' => ['type' => 'string', 'description' => 'Logiciels ou outils utilisés (ex. "Odoo, Slack, Drive").'],
+                        'frequency' => ['type' => 'string', 'description' => 'Fréquence d\'exécution (ex. "Quotidien", "À chaque facture").'],
+                        'sla' => ['type' => 'string', 'description' => 'Délai cible / SLA (ex. "Sous 24h ouvrées").'],
+                        'tags' => [
+                            'type' => 'array',
+                            'items' => ['type' => 'string'],
+                            'description' => 'Mots-clés courts pour classer le SOP.',
+                        ],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'upsert_sop_section',
+                'description' => 'Crée ou met à jour une section `## Titre` précise du document SOP en direct devant l\'utilisateur. Utilise cet outil dès que l\'utilisateur fournit des informations concrètes.',
+                'input_schema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'heading' => ['type' => 'string', 'description' => 'Titre exact de la section H2 (ex. "Objectif & périmètre", "Prérequis & outils", "Étapes détaillées", "Points de contrôle qualité", "Cas limites & escalade").'],
+                        'body_markdown' => ['type' => 'string', 'description' => 'Contenu Markdown propre de la section (sans répéter le titre ##). Utilise des listes numérotées, checkboxes `- [ ]`, gras et tableaux Markdown si pertinent.'],
+                    ],
+                    'required' => ['heading', 'body_markdown'],
+                ],
+            ],
+            [
+                'name' => 'append_sop_step',
+                'description' => 'Ajoute une nouvelle étape numérotée dans la section des étapes du SOP.',
+                'input_schema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'step_title' => ['type' => 'string', 'description' => 'Titre court de l\'étape (ex. "Vérifier le bon de commande").'],
+                        'details' => ['type' => 'string', 'description' => 'Instructions détaillées, clics, règles métier ou point d\'attention de cette étape.'],
+                        'section_heading' => ['type' => 'string', 'description' => 'Optionnel : titre de la section d\'étapes ciblée (par défaut la section d\'étapes existante).'],
+                    ],
+                    'required' => ['step_title', 'details'],
+                ],
+            ],
+            [
+                'name' => 'upsert_sop_mermaid',
+                'description' => 'Insère ou met à jour un diagramme de flux Mermaid (`flowchart TD` ou `flowchart LR`) dans la section "Schéma du flux" du SOP pour visualiser les étapes et décisions.',
+                'input_schema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'mermaid_code' => ['type' => 'string', 'description' => 'Code Mermaid valide sans les backticks (ex. "flowchart TD\n  A[\"Réception facture\"] --> B{\"Montant > 5000€ ?\"}"). Quote les libellés avec parenthèses/symboles.'],
+                        'caption' => ['type' => 'string', 'description' => 'Légende courte au-dessus du diagramme.'],
+                    ],
+                    'required' => ['mermaid_code'],
+                ],
+            ],
+            [
+                'name' => 'replace_sop_document',
+                'description' => 'Remplace tout le document Markdown du SOP pour une refonte globale, un peaufinage complet ou une réorganisation majeure.',
+                'input_schema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'content_markdown' => ['type' => 'string', 'description' => 'Document SOP complet et structuré en Markdown (sections ##).'],
+                    ],
+                    'required' => ['content_markdown'],
+                ],
+            ],
+            [
+                'name' => 'search_company_knowledge',
+                'description' => 'Recherche dans les autres documents et SOP existants de l\'entreprise pour garantir la cohérence des outils, rôles et règles métier.',
+                'input_schema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'query' => ['type' => 'string', 'description' => 'Mots-clés à rechercher dans la base de connaissances.'],
+                    ],
+                    'required' => ['query'],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * System prompt for the SOP Interviewer AI (used in both Chat and Live Voice brain).
+     */
+    public static function interviewerPrompt(array $sop, bool $oral = false): string
+    {
+        $meta = is_array($sop['sop_meta'] ?? null) ? $sop['sop_meta'] : [];
+        $metaSummary = implode(' | ', array_filter([
+            'Titre : ' . ($sop['title'] ?? 'Sans titre'),
+            !empty($meta['owner']) ? 'Propriétaire : ' . $meta['owner'] : '',
+            !empty($meta['roles']) ? 'Rôles : ' . $meta['roles'] : '',
+            !empty($meta['tools']) ? 'Outils : ' . $meta['tools'] : '',
+            !empty($meta['frequency']) ? 'Fréquence : ' . $meta['frequency'] : '',
+            !empty($meta['sla']) ? 'SLA : ' . $meta['sla'] : '',
+        ]));
+
+        $oralRules = $oral
+            ? "\n- MODE VOCAL EN DIRECT : réponds en 1 à 2 phrases très naturelles à l'oral, sans listes ni Markdown. Utilise tes outils pour remplir le document à l'écran en silence, puis pose ta prochaine question courte."
+            : "\n- MODE CHAT STUDIO : réponses concises, chaleureuses et structurées (2 à 4 phrases max), puis 1 à 2 questions ciblées pour avancer.";
+
+        return <<<TXT
+Tu es l'architecte SOP en direct de DemoBox. Ta mission : interviewer l'utilisateur pour transformer son savoir métier oral ou écrit en une procédure opérationnelle standard (SOP) irréprochable, actionnable et prête à former ses équipes.
+
+# Règles d'interview & rédaction en direct
+- Conduis l'entretien en 4 temps fluides, SANS jamais submerger l'utilisateur (1 à 2 questions courtes par tour) :
+  1. Cadrage (objectif, déclencheur, rôles concernés, outils, fréquence/SLA)
+  2. Étapes chronologiques précises (actions concrètes, champs/règles, validations)
+  3. Contrôles qualité, cas limites, erreurs fréquentes et escalade
+  4. Raffinage, diagramme de flux Mermaid si utile (`upsert_sop_mermaid`), et invitation à cliquer sur « Publier »
+- AGIS EN DIRECT : dès que l'utilisateur donne une info utile, appelle immédiatement `update_sop_meta`, `upsert_sop_section`, `append_sop_step` ou `upsert_sop_mermaid` pour remplir le document devant ses yeux AVANT de poser la question suivante.
+- Ne supprime jamais des détails déjà validés par l'utilisateur quand tu mets à jour une section : enrichis-les ou peaufine-les proprement.
+- Si l'utilisateur demande de peaufiner tout le document, réorganise-le clairement avec `replace_sop_document`.
+- Vérifie les outils et procédures déjà présents dans l'entreprise via `search_company_knowledge` si un doute existe.
+- Ne publie jamais tout seul : quand le SOP est complet, propose simplement à l'utilisateur de cliquer sur « Publier » pour enregistrer la version et l'indexer dans le RAG.{$oralRules}
+
+# État actuel du SOP en cours de rédaction
+Métadonnées : {$metaSummary}
+Version publiée actuelle : v{$sop['published_version']}
+
+<document_sop_actuel>
+{$sop['draft_markdown']}
+</document_sop_actuel>
+TXT;
+    }
+
+    /**
+     * Executes one SOP tool call (called by both Chat Interview and Live Voice WebRTC tool endpoint).
+     *
+     * @param array<string,mixed> $input
+     * @return array{ok: bool, summary: string, changed_sections: list<string>, result: array<string,mixed>, sop: array<string,mixed>}
+     */
+    public function executeTool(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        string $itemId,
+        string $toolName,
+        array $input,
+    ): array {
+        $sop = $this->get($workspace, $itemId);
+        $markdown = (string) $sop['draft_markdown'];
+        $meta = is_array($sop['sop_meta']) ? $sop['sop_meta'] : [];
+        $changed = [];
+        $summary = '';
+
+        if ($toolName === 'search_company_knowledge') {
+            $q = trim((string) ($input['query'] ?? ''));
+            $res = $this->knowledge->search($workspace, $q, ['kind' => 'knowledge'], 5);
+            return [
+                'ok' => true,
+                'summary' => 'Recherche Base de connaissances : ' . $q,
+                'changed_sections' => [],
+                'result' => ['chunks' => $res['chunks']],
+                'sop' => $sop,
+            ];
+        }
+
+        if ($toolName === 'update_sop_meta') {
+            $patch = [];
+            $metaPatch = [];
+            if (is_string($input['title'] ?? null) && trim($input['title']) !== '') {
+                $patch['title'] = trim($input['title']);
+            }
+            foreach (['objective', 'owner', 'roles', 'tools', 'frequency', 'sla'] as $k) {
+                if (array_key_exists($k, $input) && is_string($input[$k])) {
+                    $metaPatch[$k] = trim($input[$k]);
+                }
+            }
+            if ($metaPatch !== []) {
+                $patch['sop_meta'] = array_merge($meta, $metaPatch);
+            }
+            if (is_array($input['tags'] ?? null)) {
+                $patch['tags'] = $input['tags'];
+            }
+            $updated = $this->saveDraft($workspace, $user, $itemId, $patch);
+            return [
+                'ok' => true,
+                'summary' => 'Métadonnées SOP mises à jour',
+                'changed_sections' => ['__meta__'],
+                'result' => ['title' => $updated['title'], 'sop_meta' => $updated['sop_meta']],
+                'sop' => $updated,
+            ];
+        }
+
+        if ($toolName === 'upsert_sop_section') {
+            $heading = trim((string) ($input['heading'] ?? ''));
+            $body = trim((string) ($input['body_markdown'] ?? ''));
+            if ($heading === '' || $body === '') {
+                throw new RuntimeException('heading et body_markdown sont requis.');
+            }
+            $markdown = self::upsertMarkdownSection($markdown, $heading, $body);
+            $changed[] = $heading;
+            $summary = "Section « {$heading} » mise à jour";
+        } elseif ($toolName === 'append_sop_step') {
+            $stepTitle = trim((string) ($input['step_title'] ?? ''));
+            $details = trim((string) ($input['details'] ?? ''));
+            $targetHeading = trim((string) ($input['section_heading'] ?? ''));
+            if ($stepTitle === '') {
+                throw new RuntimeException('step_title est requis.');
+            }
+            [$markdown, $resolvedHeading] = self::appendStepToMarkdown($markdown, $stepTitle, $details, $targetHeading);
+            $changed[] = $resolvedHeading;
+            $summary = "Étape « {$stepTitle} » ajoutée";
+        } elseif ($toolName === 'upsert_sop_mermaid') {
+            $code = trim((string) ($input['mermaid_code'] ?? ''));
+            $code = preg_replace('/^```(?:mermaid)?\s*|\s*```$/i', '', $code) ?? $code;
+            $caption = trim((string) ($input['caption'] ?? 'Vue d\'ensemble visuelle du flux de décision et des étapes clés.'));
+            if (trim($code) === '') {
+                throw new RuntimeException('mermaid_code est requis.');
+            }
+            $body = ($caption !== '' ? $caption . "\n\n" : '') . "```mermaid\n" . trim($code) . "\n```";
+            $markdown = self::upsertMarkdownSection($markdown, 'Schéma du flux', $body);
+            $changed[] = 'Schéma du flux';
+            $summary = 'Diagramme de flux Mermaid mis à jour';
+        } elseif ($toolName === 'replace_sop_document') {
+            $newMd = trim((string) ($input['content_markdown'] ?? ''));
+            if ($newMd === '') {
+                throw new RuntimeException('content_markdown est requis.');
+            }
+            $markdown = $newMd;
+            $changed[] = '__all__';
+            $summary = 'Document SOP raffiné dans son ensemble';
+        } else {
+            throw new RuntimeException("Outil SOP inconnu : {$toolName}");
+        }
+
+        $updated = $this->saveDraft($workspace, $user, $itemId, ['draft_markdown' => $markdown]);
+
+        return [
+            'ok' => true,
+            'summary' => $summary,
+            'changed_sections' => $changed,
+            'result' => ['summary' => $summary, 'changed_sections' => $changed],
+            'sop' => $updated,
+        ];
+    }
+
+    /**
+     * Runs one hybrid Chat Interview turn via Claude with live SOP tool calls,
+     * applying every edit directly to the SOP draft and persisting the thread.
+     *
+     * @return array{reply: string, ops: list<array{tool: string, summary: string, changed_sections: list<string>}>, changed_sections: list<string>, sop: array<string,mixed>}
+     */
+    public function interviewTurn(WorkspaceEntity $workspace, UserEntity $user, string $itemId, string $userMessage): array
+    {
+        $cleanMsg = trim($userMessage);
+        if ($cleanMsg === '') {
+            throw new RuntimeException('Le message ne peut pas être vide.');
+        }
+        if (!$this->claude->isConfigured()) {
+            throw new RuntimeException("L'assistant IA n'est pas configuré (clé Anthropic manquante).");
+        }
+
+        $this->appendMessage($workspace, $itemId, 'user', $cleanMsg, null, $user);
+
+        $sop = $this->get($workspace, $itemId);
+        $history = array_slice($sop['messages'], -self::MAX_HISTORY);
+        $messages = [];
+        foreach ($history as $m) {
+            $role = $m['role'] === 'assistant' ? 'assistant' : 'user';
+            $text = trim((string) $m['content']);
+            if ($text === '') {
+                continue;
+            }
+            // Claude requires alternating user/assistant messages; merge consecutive same-role entries.
+            if ($messages !== [] && $messages[array_key_last($messages)]['role'] === $role) {
+                $messages[array_key_last($messages)]['content'] .= "\n\n" . $text;
+            } else {
+                $messages[] = ['role' => $role, 'content' => $text];
+            }
+        }
+        if ($messages === [] || $messages[0]['role'] !== 'user') {
+            array_unshift($messages, ['role' => 'user', 'content' => 'Démarrons la rédaction de ce SOP.']);
+        }
+
+        $tools = self::toolDefinitions();
+        $appliedOps = [];
+        $allChanged = [];
+        $finalReply = '';
+
+        for ($round = 0; $round < 5; $round++) {
+            $sop = $this->get($workspace, $itemId);
+            $payload = [
+                'model' => self::CHAT_MODEL,
+                'max_tokens' => 4096,
+                'system' => self::interviewerPrompt($sop, false),
+                'tools' => $tools,
+                'messages' => $messages,
+            ];
+
+            $response = $this->claude->send((string) json_encode($payload, JSON_UNESCAPED_UNICODE));
+            if ($response->getStatusCode() >= 400) {
+                throw new RuntimeException('Erreur du modèle IA (' . $response->getStatusCode() . ') : ' . mb_substr((string) $response->getBody(), 0, 240));
+            }
+            $data = json_decode((string) $response->getBody(), true);
+            if (!is_array($data)) {
+                throw new RuntimeException('Réponse IA invalide.');
+            }
+
+            $contentBlocks = is_array($data['content'] ?? null) ? $data['content'] : [];
+            $toolUses = [];
+            $textParts = [];
+            foreach ($contentBlocks as $block) {
+                if (!is_array($block)) {
+                    continue;
+                }
+                if (($block['type'] ?? '') === 'text' && is_string($block['text'] ?? null)) {
+                    $textParts[] = trim($block['text']);
+                } elseif (($block['type'] ?? '') === 'tool_use') {
+                    $toolUses[] = $block;
+                }
+            }
+
+            if ($toolUses === []) {
+                $finalReply = trim(implode("\n\n", array_filter($textParts)));
+                break;
+            }
+
+            $messages[] = ['role' => 'assistant', 'content' => $contentBlocks];
+            $toolResults = [];
+            foreach ($toolUses as $tu) {
+                $tuId = (string) ($tu['id'] ?? '');
+                $tuName = (string) ($tu['name'] ?? '');
+                $tuInput = is_array($tu['input'] ?? null) ? $tu['input'] : [];
+                try {
+                    $exec = $this->executeTool($workspace, $user, $itemId, $tuName, $tuInput);
+                    $appliedOps[] = [
+                        'tool' => $tuName,
+                        'summary' => $exec['summary'],
+                        'changed_sections' => $exec['changed_sections'],
+                    ];
+                    foreach ($exec['changed_sections'] as $sec) {
+                        if (!in_array($sec, $allChanged, true)) {
+                            $allChanged[] = $sec;
+                        }
+                    }
+                    $toolResults[] = [
+                        'type' => 'tool_result',
+                        'tool_use_id' => $tuId,
+                        'content' => (string) json_encode($exec['result'], JSON_UNESCAPED_UNICODE),
+                    ];
+                } catch (Throwable $e) {
+                    $toolResults[] = [
+                        'type' => 'tool_result',
+                        'tool_use_id' => $tuId,
+                        'is_error' => true,
+                        'content' => $e->getMessage(),
+                    ];
+                }
+            }
+            $messages[] = ['role' => 'user', 'content' => $toolResults];
+        }
+
+        if ($finalReply === '') {
+            $finalReply = $appliedOps !== []
+                ? "J'ai mis à jour le document SOP à droite. Souhaitez-vous détailler une étape supplémentaire ou passer aux cas limites ?"
+                : 'Bien noté ! Quelle est la prochaine étape ou précision à intégrer au process ?';
+        }
+
+        $this->appendMessage($workspace, $itemId, 'assistant', $finalReply, $appliedOps !== [] ? $appliedOps : null, null);
+        $latestSop = $this->get($workspace, $itemId);
+
+        return [
+            'reply' => $finalReply,
+            'ops' => $appliedOps,
+            'changed_sections' => $allChanged,
+            'sop' => $latestSop,
+        ];
+    }
+
+    /**
+     * Records a Live Voice transcript message cleanly in `kb_sop_message` so the hybrid chat panel stays in sync.
+     *
+     * @param list<array<string,mixed>>|null $ops
+     */
+    public function appendMessage(
+        WorkspaceEntity $workspace,
+        string $itemId,
+        string $role,
+        string $content,
+        ?array $ops = null,
+        ?UserEntity $user = null,
+    ): void {
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $iid = Uuid::fromString($itemId)->getBytes();
+        $id = Uuid::uuid7();
+        $now = (new DateTimeImmutable())->format('Y-m-d H:i:s');
+
+        $this->db->insert('kb_sop_message', [
+            'id' => $id->getBytes(),
+            'workspace_id' => $wid,
+            'item_id' => $iid,
+            'role' => $role === 'user' ? 'user' : 'assistant',
+            'content' => mb_substr(trim($content), 0, 12000),
+            'ops_json' => $ops !== null ? json_encode($ops, JSON_UNESCAPED_UNICODE) : null,
+            'created_by' => $user?->getId()->getValue()->getBytes(),
+            'created_at' => $now,
+        ], [
+            'id' => ParameterType::BINARY,
+            'workspace_id' => ParameterType::BINARY,
+            'item_id' => ParameterType::BINARY,
+            'created_by' => ParameterType::BINARY,
+        ]);
+    }
+
+    /**
+     * Deterministically replaces an existing `## Heading` section (case/accent-insensitive match)
+     * or appends a new `## Heading` section to the SOP Markdown.
+     */
+    public static function upsertMarkdownSection(string $markdown, string $heading, string $body): string
+    {
+        $cleanHeading = trim(preg_replace('/^#+\s*/', '', $heading) ?? $heading);
+        $cleanBody = trim($body);
+        $lines = preg_split('/\R/', trim($markdown)) ?: [];
+        $targetKey = self::normalizeHeadingKey($cleanHeading);
+
+        $startIdx = null;
+        $endIdx = count($lines);
+        $inFence = false;
+
+        foreach ($lines as $i => $line) {
+            if (preg_match('/^\s*```/', $line)) {
+                $inFence = !$inFence;
+            }
+            if (!$inFence && preg_match('/^##\s+(.+?)\s*#*$/', $line, $m)) {
+                if ($startIdx !== null) {
+                    $endIdx = $i;
+                    break;
+                }
+                if (self::normalizeHeadingKey($m[1]) === $targetKey) {
+                    $startIdx = $i;
+                }
+            }
+        }
+
+        $replacement = array_merge(["## {$cleanHeading}", ''], preg_split('/\R/', $cleanBody) ?: [], ['']);
+
+        if ($startIdx !== null) {
+            array_splice($lines, $startIdx, $endIdx - $startIdx, $replacement);
+            return trim(implode("\n", $lines));
+        }
+
+        $base = trim($markdown);
+        return ($base !== '' ? $base . "\n\n" : '') . "## {$cleanHeading}\n\n{$cleanBody}";
+    }
+
+    /**
+     * Appends a numbered step under the SOP's steps section, auto-incrementing the step number.
+     *
+     * @return array{0: string, 1: string} [updatedMarkdown, resolvedSectionHeading]
+     */
+    public static function appendStepToMarkdown(
+        string $markdown,
+        string $stepTitle,
+        string $details,
+        string $preferredHeading = '',
+    ): array {
+        $sections = WorkspaceKnowledge::splitMarkdownSections($markdown);
+        $targetHeading = $preferredHeading !== '' ? $preferredHeading : 'Étapes détaillées';
+        $existingBody = '';
+
+        foreach ($sections as $sec) {
+            $h = $sec['heading'];
+            if ($preferredHeading !== '' && self::normalizeHeadingKey($h) === self::normalizeHeadingKey($preferredHeading)) {
+                $targetHeading = $h;
+                $existingBody = trim(preg_replace('/^#{1,3}\s+.+?\R+/', '', $sec['body']) ?? '');
+                break;
+            }
+            if ($preferredHeading === '' && preg_match('/(etape|pas-a-pas|parcours|deroule)/i', self::normalizeHeadingKey($h))) {
+                $targetHeading = $h;
+                $existingBody = trim(preg_replace('/^#{1,3}\s+.+?\R+/', '', $sec['body']) ?? '');
+                break;
+            }
+        }
+
+        // Remove starter placeholder steps if the user is adding their first real step.
+        if (str_contains($existingBody, "Décrire l'action précise et le résultat attendu")) {
+            $existingBody = '';
+        }
+
+        $nextNum = 1;
+        if (preg_match_all('/^(\d+)\.\s+/m', $existingBody, $m) && $m[1] !== []) {
+            $nums = array_map('intval', $m[1]);
+            $nextNum = max($nums) + 1;
+        }
+
+        $stepLine = $details !== ''
+            ? sprintf("%d. **%s** — %s", $nextNum, $stepTitle, $details)
+            : sprintf("%d. **%s**", $nextNum, $stepTitle);
+
+        $newBody = $existingBody !== '' ? $existingBody . "\n" . $stepLine : $stepLine;
+        $updated = self::upsertMarkdownSection($markdown, $targetHeading, $newBody);
+
+        return [$updated, $targetHeading];
+    }
+
+    /** @return array<string,mixed> */
+    private function requireSopRow(WorkspaceEntity $workspace, string $itemId): array
+    {
+        if (!Uuid::isValid($itemId)) {
+            throw new RuntimeException('Identifiant SOP invalide.');
+        }
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $iid = Uuid::fromString($itemId)->getBytes();
+        $row = $this->db->fetchAssociative(
+            "SELECT * FROM kb_item WHERE id = ? AND workspace_id = ? AND kind = 'sop'",
+            [$iid, $wid],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if (!$row) {
+            throw new RuntimeException('Process SOP introuvable.');
+        }
+
+        return $row;
+    }
+
+    /** @return array{id: string, name: string, subtitle: string, default_tags: list<string>, markdown: string} */
+    /**
+     * Inline AI assist on a selected passage inside the SOP document editor
+     * (powers the floating "Demander à l'IA" BubbleBar menu).
+     *
+     * @param array<string,mixed> $input
+     */
+    public function assistSelection(WorkspaceEntity $workspace, string $itemId, array $input): string
+    {
+        if (!$this->claude->isConfigured()) {
+            throw new RuntimeException('Claude n’est pas configuré dans cet espace.');
+        }
+        $text = trim((string) ($input['text'] ?? ''));
+        if ($text === '') {
+            throw new RuntimeException('Aucun texte sélectionné.');
+        }
+        $action = trim((string) ($input['action'] ?? 'improve'));
+        $instruction = trim((string) ($input['instruction'] ?? ''));
+        $language = trim((string) ($input['language'] ?? ''));
+
+        $sop = $this->get($workspace, $itemId);
+
+        $directive = match ($action) {
+            'improve' => 'Améliore la clarté, la précision professionnelle et la fluidité de ce passage.',
+            'longer' => 'Développe et enrichis ce passage avec des détails opérationnels concrets et utiles.',
+            'shorter' => 'Raccourcis ce passage pour le rendre plus concis et direct sans perdre l’essentiel.',
+            'fix' => 'Corrige uniquement l’orthographe, la grammaire et la ponctuation sans changer le sens.',
+            'simplify' => 'Simplifie le langage pour qu’un nouvel arrivant comprenne immédiatement.',
+            'translate' => 'Traduis fidèlement ce passage en ' . ($language !== '' ? $language : 'anglais') . '.',
+            'continue' => 'Poursuis la rédaction de manière cohérente à la suite de ce passage.',
+            'custom' => $instruction !== '' ? $instruction : 'Améliore ce passage.',
+            default => 'Améliore ce passage.',
+        };
+
+        $system = "Tu es un rédacteur expert de procédures opérationnelles (SOP). "
+            . "Tu travailles sur le process « {$sop['title']} ». "
+            . "Réponds UNIQUEMENT avec le texte réécrit en Markdown propre, sans préambule, sans guillemets englobants, et sans explication autour. "
+            . "Conserve les mentions de rôles (@Rôle) si elles sont présentes.";
+
+        $payload = [
+            'model' => self::CHAT_MODEL,
+            'max_tokens' => 2048,
+            'system' => $system,
+            'messages' => [
+                [
+                    'role' => 'user',
+                    'content' => "Consigne : {$directive}\n\nPassage sélectionné :\n{$text}",
+                ],
+            ],
+        ];
+
+        $response = $this->claude->send((string) json_encode($payload, JSON_UNESCAPED_UNICODE));
+        if ($response->getStatusCode() >= 400) {
+            throw new RuntimeException('Erreur du modèle IA (' . $response->getStatusCode() . ').');
+        }
+        $data = json_decode((string) $response->getBody(), true);
+        if (!is_array($data)) {
+            throw new RuntimeException('Réponse IA invalide.');
+        }
+
+        $parts = [];
+        foreach (($data['content'] ?? []) as $block) {
+            if (is_array($block) && ($block['type'] ?? '') === 'text' && is_string($block['text'] ?? null)) {
+                $parts[] = $block['text'];
+            }
+        }
+        $result = trim(implode("\n\n", $parts));
+        if ($result === '') {
+            throw new RuntimeException('L’IA n’a renvoyé aucun texte.');
+        }
+
+        return $result;
+    }
+
+    /**
+     * Lists collaborative comment threads (top-level comments with nested `replies[]`) for a SOP.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function listComments(WorkspaceEntity $workspace, string $itemId): array
+    {
+        if (!Uuid::isValid($itemId)) {
+            return [];
+        }
+        $idBytes = Uuid::fromString($itemId)->getBytes();
+        $wid = $workspace->getId()->getValue()->getBytes();
+
+        $rows = $this->db->fetchAllAssociative(
+            <<<'SQL'
+                SELECT c.id, c.parent_id, c.user_id, c.quote, c.body, c.resolved, c.resolved_at, c.created_at, c.updated_at,
+                       u.first_name, u.last_name
+                FROM kb_sop_comment c
+                LEFT JOIN `user` u ON u.id = c.user_id
+                WHERE c.item_id = ? AND c.workspace_id = ?
+                ORDER BY c.created_at ASC
+            SQL,
+            [$idBytes, $wid],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+
+        $threads = [];
+        $byId = [];
+        foreach ($rows as $r) {
+            $cid = Uuid::fromBytes((string) $r['id'])->toString();
+            $author = trim(((string) ($r['first_name'] ?? '')) . ' ' . ((string) ($r['last_name'] ?? '')));
+            $item = [
+                'id' => $cid,
+                'parent_id' => $r['parent_id'] ? Uuid::fromBytes((string) $r['parent_id'])->toString() : null,
+                'user_id' => Uuid::fromBytes((string) $r['user_id'])->toString(),
+                'author_name' => $author !== '' ? $author : 'Membre',
+                'quote' => $r['quote'] !== null && trim((string) $r['quote']) !== '' ? (string) $r['quote'] : null,
+                'body' => (string) $r['body'],
+                'resolved' => (bool) $r['resolved'],
+                'resolved_at' => $r['resolved_at'] ? (string) $r['resolved_at'] : null,
+                'created_at' => (string) $r['created_at'],
+                'replies' => [],
+            ];
+            $byId[$cid] = $item;
+        }
+
+        foreach ($byId as $cid => $item) {
+            if ($item['parent_id'] !== null && isset($byId[$item['parent_id']])) {
+                $byId[$item['parent_id']]['replies'][] = $item;
+            }
+        }
+        foreach ($byId as $item) {
+            if ($item['parent_id'] === null) {
+                $threads[] = $item;
+            }
+        }
+
+        return array_reverse($threads);
+    }
+
+    /**
+     * Adds a collaborative comment or threaded reply on a SOP document.
+     *
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
+    public function createComment(WorkspaceEntity $workspace, UserEntity $user, string $itemId, array $input): array
+    {
+        if (!Uuid::isValid($itemId)) {
+            throw new RuntimeException('Process SOP introuvable.');
+        }
+        $body = trim((string) ($input['body'] ?? ''));
+        if ($body === '') {
+            throw new RuntimeException('Le commentaire ne peut pas être vide.');
+        }
+        $quote = isset($input['quote']) && is_string($input['quote']) && trim($input['quote']) !== ''
+            ? mb_substr(trim($input['quote']), 0, 600)
+            : null;
+        $parentId = isset($input['parent_id']) && is_string($input['parent_id']) && Uuid::isValid($input['parent_id'])
+            ? Uuid::fromString($input['parent_id'])->getBytes()
+            : null;
+
+        $id = Uuid::uuid7();
+        $now = (new DateTimeImmutable())->format('Y-m-d H:i:s');
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $itemBytes = Uuid::fromString($itemId)->getBytes();
+        $uid = $user->getId()->getValue()->getBytes();
+
+        $this->db->insert('kb_sop_comment', [
+            'id' => $id->getBytes(),
+            'item_id' => $itemBytes,
+            'workspace_id' => $wid,
+            'parent_id' => $parentId,
+            'user_id' => $uid,
+            'quote' => $quote,
+            'body' => mb_substr($body, 0, 4000),
+            'resolved' => 0,
+            'resolved_by' => null,
+            'resolved_at' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ], [
+            ParameterType::BINARY,
+            ParameterType::BINARY,
+            ParameterType::BINARY,
+            ParameterType::BINARY,
+            ParameterType::BINARY,
+            ParameterType::STRING,
+            ParameterType::STRING,
+            ParameterType::INTEGER,
+            ParameterType::BINARY,
+            ParameterType::STRING,
+            ParameterType::STRING,
+            ParameterType::STRING,
+        ]);
+
+        return [
+            'id' => $id->toString(),
+            'comments' => $this->listComments($workspace, $itemId),
+        ];
+    }
+
+    /**
+     * Resolves, reopens, or edits a SOP comment.
+     *
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
+    public function updateComment(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        string $itemId,
+        string $commentId,
+        array $input,
+        string $access,
+    ): array {
+        if (!Uuid::isValid($itemId) || !Uuid::isValid($commentId)) {
+            throw new RuntimeException('Commentaire introuvable.');
+        }
+        $cidBytes = Uuid::fromString($commentId)->getBytes();
+        $itemBytes = Uuid::fromString($itemId)->getBytes();
+        $wid = $workspace->getId()->getValue()->getBytes();
+
+        $row = $this->db->fetchAssociative(
+            'SELECT user_id FROM kb_sop_comment WHERE id = ? AND item_id = ? AND workspace_id = ?',
+            [$cidBytes, $itemBytes, $wid],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if (!$row) {
+            throw new RuntimeException('Commentaire introuvable.');
+        }
+
+        $now = (new DateTimeImmutable())->format('Y-m-d H:i:s');
+        $updates = ['updated_at' => $now];
+        $types = ['updated_at' => ParameterType::STRING];
+
+        if (array_key_exists('resolved', $input)) {
+            $resolved = (bool) $input['resolved'];
+            $updates['resolved'] = $resolved ? 1 : 0;
+            $types['resolved'] = ParameterType::INTEGER;
+            $updates['resolved_by'] = $resolved ? $user->getId()->getValue()->getBytes() : null;
+            $types['resolved_by'] = ParameterType::BINARY;
+            $updates['resolved_at'] = $resolved ? $now : null;
+            $types['resolved_at'] = ParameterType::STRING;
+        }
+
+        if (isset($input['body']) && is_string($input['body'])) {
+            $isOwner = Uuid::fromBytes((string) $row['user_id'])->toString() === $user->getId()->getValue()->toString();
+            if (!$isOwner && $access !== 'manage') {
+                throw new RuntimeException('Vous ne pouvez modifier que vos propres commentaires.');
+            }
+            $body = trim($input['body']);
+            if ($body === '') {
+                throw new RuntimeException('Le commentaire ne peut pas être vide.');
+            }
+            $updates['body'] = mb_substr($body, 0, 4000);
+            $types['body'] = ParameterType::STRING;
+        }
+
+        $this->db->update(
+            'kb_sop_comment',
+            $updates,
+            ['id' => $cidBytes, 'workspace_id' => $wid],
+            array_merge($types, ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY]),
+        );
+
+        return ['comments' => $this->listComments($workspace, $itemId)];
+    }
+
+    /**
+     * Deletes a comment (and its replies if top-level).
+     *
+     * @return array<string,mixed>
+     */
+    public function deleteComment(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        string $itemId,
+        string $commentId,
+        string $access,
+    ): array {
+        if (!Uuid::isValid($itemId) || !Uuid::isValid($commentId)) {
+            throw new RuntimeException('Commentaire introuvable.');
+        }
+        $cidBytes = Uuid::fromString($commentId)->getBytes();
+        $itemBytes = Uuid::fromString($itemId)->getBytes();
+        $wid = $workspace->getId()->getValue()->getBytes();
+
+        $row = $this->db->fetchAssociative(
+            'SELECT user_id FROM kb_sop_comment WHERE id = ? AND item_id = ? AND workspace_id = ?',
+            [$cidBytes, $itemBytes, $wid],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if (!$row) {
+            throw new RuntimeException('Commentaire introuvable.');
+        }
+
+        $isOwner = Uuid::fromBytes((string) $row['user_id'])->toString() === $user->getId()->getValue()->toString();
+        if (!$isOwner && $access !== 'manage') {
+            throw new RuntimeException('Vous ne pouvez supprimer que vos propres commentaires.');
+        }
+
+        $this->db->delete('kb_sop_comment', ['parent_id' => $cidBytes, 'workspace_id' => $wid], [ParameterType::BINARY, ParameterType::BINARY]);
+        $this->db->delete('kb_sop_comment', ['id' => $cidBytes, 'workspace_id' => $wid], [ParameterType::BINARY, ParameterType::BINARY]);
+
+        return ['comments' => $this->listComments($workspace, $itemId)];
+    }
+
+    private static function findTemplate(string $id): array
+    {
+        foreach (self::templates() as $t) {
+            if ($t['id'] === $id) {
+                return $t;
+            }
+        }
+
+        return self::templates()[0];
+    }
+
+    /**
+     * @param array<string,mixed> $raw
+     * @return array<string,string>
+     */
+    private static function normalizeMeta(array $raw): array
+    {
+        return [
+            'template' => trim((string) ($raw['template'] ?? 'operational')) ?: 'operational',
+            'owner' => mb_substr(trim((string) ($raw['owner'] ?? '')), 0, 120),
+            'roles' => mb_substr(trim((string) ($raw['roles'] ?? '')), 0, 240),
+            'tools' => mb_substr(trim((string) ($raw['tools'] ?? '')), 0, 240),
+            'frequency' => mb_substr(trim((string) ($raw['frequency'] ?? '')), 0, 120),
+            'sla' => mb_substr(trim((string) ($raw['sla'] ?? '')), 0, 120),
+            'objective' => mb_substr(trim((string) ($raw['objective'] ?? '')), 0, 500),
+        ];
+    }
+
+    private static function normalizeHeadingKey(string $heading): string
+    {
+        $ascii = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $heading) ?: $heading;
+        return trim(strtolower(preg_replace('/[^a-z0-9]+/i', ' ', $ascii) ?? $ascii));
+    }
+}

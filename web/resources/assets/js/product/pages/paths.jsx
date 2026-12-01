@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Clock, GraduationCap, ListOrdered, Lock, Plus, Route as PathIcon, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Clock, GraduationCap, ListOrdered, Lock, MoreHorizontal, Pencil, Plus, Route as PathIcon, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
@@ -9,6 +9,8 @@ import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { CourseCardPill, CourseCardShell } from '../ui/course-card';
 import { Dialog, DialogContent } from '../ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import { IconButton } from '../ui/icon-button';
 import { Label, Textarea } from '../ui/input';
 import { Badge, badgeLink } from '../ui/misc';
 import { Select } from '../ui/select';
@@ -49,9 +51,27 @@ function CreatePath({ base }) {
 /** The paths of the company, for who builds the courses. */
 export function Paths() {
     const { role, workspace } = useSession();
+    const navigate = useNavigate();
+    const [deleteTarget, setDeleteTarget] = useState(null);
+    const [deleting, setDeleting] = useState(false);
     const allowed = canSeeTeams(role);
     const base = `/api/workspaces/${workspace.id}`;
     const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/paths`) : null), workspace.id);
+
+    const handleDeletePath = async () => {
+        if (!deleteTarget || deleting) return;
+        setDeleting(true);
+        try {
+            await api('DELETE', `${base}/paths/${deleteTarget.id}`);
+            toast.success(__('Path deleted.'));
+            setDeleteTarget(null);
+            reload();
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setDeleting(false);
+        }
+    };
 
     if (!allowed) {
         return <><PageHeader title={__('Paths')} /><Forbidden /></>;
@@ -61,7 +81,7 @@ export function Paths() {
 
     return (
         <>
-            <PageHeader title={__('Paths')} description={__('Courses in an order, for a role or a team: assign them next.')}>
+            <PageHeader title={__('Paths')}>
                 <CreatePath base={base} />
             </PageHeader>
             {loading && !data && <Loading />}
@@ -92,12 +112,56 @@ export function Paths() {
                                     ]}
                                     ctaLabel={__('Edit')}
                                     muted={path.status === 'archived'}
+                                    actions={path.status !== 'published' ? (
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <IconButton
+                                                    size="xs"
+                                                    label={__('Actions')}
+                                                    data-testid={`path-card-actions-${path.id}`}
+                                                    className="text-label-3 hover:text-label-1"
+                                                >
+                                                    <MoreHorizontal />
+                                                </IconButton>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end">
+                                                <DropdownMenuItem onSelect={() => navigate(`/app/paths/${path.id}`)}>
+                                                    <Pencil />{__('Edit')}
+                                                </DropdownMenuItem>
+                                                <DropdownMenuSeparator />
+                                                <DropdownMenuItem
+                                                    className="text-destructive focus:text-destructive"
+                                                    onSelect={() => setDeleteTarget(path)}
+                                                    data-testid={`path-card-delete-${path.id}`}
+                                                >
+                                                    <Trash2 />{__('Delete')}
+                                                </DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    ) : null}
                                 />
                             </li>
                         );
                     })}
                 </ul>
             )}
+            <Dialog open={Boolean(deleteTarget)} onOpenChange={(v) => !v && setDeleteTarget(null)}>
+                <DialogContent
+                    title={__('Delete :name?', { name: deleteTarget?.title || '' })}
+                    description={__('Its courses stay, and so does what your employees learnt on them.')}
+                    className="max-w-md"
+                >
+                    <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+                        <Button type="button" variant="outline" disabled={deleting} onClick={() => setDeleteTarget(null)}>
+                            {__('Cancel')}
+                        </Button>
+                        <Button type="button" variant="destructive" busy={deleting} onClick={handleDeletePath} data-testid="path-delete-confirm">
+                            {!deleting && <Trash2 />}
+                            {__('Delete')}
+                        </Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </>
     );
 }
@@ -196,9 +260,9 @@ export function PathBuilder() {
                                     <Badge variant={courseStatusVariant[course.status]}>{courseLabels[course.status]}</Badge>{contents(course)}
                                 </span>
                             </span>
-                            <Button variant="ghost" size="icon" className="size-8" aria-label={__('Move :name up', { name: course.title })} disabled={rank === 0} onClick={() => move(rank, -1)}><ArrowUp /></Button>
-                            <Button variant="ghost" size="icon" className="size-8" aria-label={__('Move :name down', { name: course.title })} disabled={rank === courses.length - 1} onClick={() => move(rank, 1)}><ArrowDown /></Button>
-                            <Button variant="ghost" size="icon" className="size-8" aria-label={__('Take :name out of the path', { name: course.title })} onClick={() => arrange(ids.filter((one) => one !== course.id))}><Trash2 /></Button>
+                            <Button variant="ghost" size="icon-sm" aria-label={__('Move :name up', { name: course.title })} disabled={rank === 0} onClick={() => move(rank, -1)}><ArrowUp /></Button>
+                            <Button variant="ghost" size="icon-sm" aria-label={__('Move :name down', { name: course.title })} disabled={rank === courses.length - 1} onClick={() => move(rank, 1)}><ArrowDown /></Button>
+                            <Button variant="ghost" size="icon-sm" aria-label={__('Take :name out of the path', { name: course.title })} onClick={() => arrange(ids.filter((one) => one !== course.id))}><Trash2 /></Button>
                         </li>
                     ))}
                 </ol>

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Check, CircleX, LoaderCircle, Mail, Search, Shield, Trash2, User, UserPlus, Users, UsersRound } from 'lucide-react';
+import { AtSign, Check, CircleX, LoaderCircle, Mail, Search, Shield, Trash2, User, UserPlus, Users, UsersRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ConfirmDialog, EmptyState, Forbidden, LoadError, Loading, PageHeader } from '../common';
+import { ConfirmDialog, EmptyState, Forbidden, LoadError, Loading, PageHeader, SideSubMenuLayout } from '../common';
 import { api, canManage, canSeeTeams, cn, dateOf, humanError, roleLabels, useResource } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
@@ -14,6 +14,7 @@ import { SearchWithSuggestions } from '../ui/search-input';
 import { Select } from '../ui/select';
 import { Tooltip } from '../ui/tooltip';
 import { CreateTeam, TeamsPanel } from './teams';
+import { CreateRole, RolesPanel } from './roles';
 
 /** Roles the actor can give: strictly below their own, as the server enforces. */
 const assignable = (role) => (role === 'owner' ? ['admin', 'creator', 'learner'] : ['creator', 'learner'])
@@ -502,17 +503,18 @@ export function PeopleHub({ activeTab = 'members' }) {
     const [inviteFocus, setInviteFocus] = useState(0);
     const [pendingTeamId, setPendingTeamId] = useState(null);
 
-    const allowedHere = activeTab === 'teams' ? canViewTeams : manager;
+    const allowedHere = activeTab === 'teams' || activeTab === 'roles' ? canViewTeams : manager;
 
     const { data, error, loading, reload } = useResource(async () => {
         if (!canViewTeams) {
             return null;
         }
-        const [company, teamsResponse] = await Promise.all([
+        const [company, teamsResponse, rolesResponse] = await Promise.all([
             api('GET', `/api/workspaces/${workspace.id}`),
             api('GET', `/api/workspaces/${workspace.id}/teams`),
+            api('GET', `/api/workspaces/${workspace.id}/roles`).catch(() => ({ data: { roles: [] } })),
         ]);
-        return { company, teams: teamsResponse.data };
+        return { company, teams: teamsResponse.data, orgRoles: rolesResponse.data?.roles || [] };
     }, `${workspace.id}:${canViewTeams ? '1' : '0'}`);
 
     const clearPendingTeam = useCallback(() => setPendingTeamId(null), []);
@@ -522,12 +524,15 @@ export function PeopleHub({ activeTab = 'members' }) {
             ? __('Invitations')
             : activeTab === 'teams'
                 ? __('Teams')
-                : __('Members');
+                : activeTab === 'roles'
+                    ? __('Business roles')
+                    : __('Members');
         return <><PageHeader title={forbiddenTitle} /><Forbidden /></>;
     }
 
     const company = data?.company ?? null;
     const teams = data?.teams ?? [];
+    const orgRoles = data?.orgRoles ?? [];
     const members = company
         ? [
             { ...company.owner, email: company.owner.id === user.id ? user.email : company.owner.email, role: 'owner' },
@@ -560,6 +565,7 @@ export function PeopleHub({ activeTab = 'members' }) {
         { key: 'members', to: '/app/members', icon: Users, label: __('Members'), count: members.length },
         { key: 'invitations', to: '/app/invitations', icon: Mail, label: __('Invitations'), count: invitations.length, accent: invitations.length > 0 },
         { key: 'teams', to: '/app/teams', icon: UsersRound, label: __('Teams'), count: teams.length },
+        { key: 'roles', to: '/app/roles', icon: AtSign, label: __('Business roles'), count: orgRoles.length },
     ];
 
     const goTab = (tabKey, { focusInvite = false, openTeamId = null } = {}) => {
@@ -578,22 +584,9 @@ export function PeopleHub({ activeTab = 'members' }) {
         }
     };
 
-    const onTabKeyDown = (e, idx) => {
-        if (e.key === 'ArrowRight') {
-            e.preventDefault();
-            goTab(tabs[(idx + 1) % tabs.length].key);
-        } else if (e.key === 'ArrowLeft') {
-            e.preventDefault();
-            goTab(tabs[(idx - 1 + tabs.length) % tabs.length].key);
-        }
-    };
-
     return (
         <>
-            <PageHeader
-                title={__('Members & teams')}
-                description={__('Manage your company members, pending invitations and teams.')}
-            >
+            <PageHeader title={__('Members & teams')}>
                 {activeTab === 'members' && (
                     <Button type="button" onClick={() => goTab('invitations', { focusInvite: true })}>
                         <UserPlus className="size-4" aria-hidden />
@@ -601,87 +594,76 @@ export function PeopleHub({ activeTab = 'members' }) {
                     </Button>
                 )}
                 {activeTab === 'teams' && <CreateTeam workspace={workspace} reload={reload} />}
+                {activeTab === 'roles' && <CreateRole workspace={workspace} reload={reload} />}
             </PageHeader>
 
-            <div className="mb-5 flex flex-wrap gap-1.5 border-b border-hairline pb-3" role="tablist" aria-label={__('Organization sections')}>
-                {tabs.map((item, idx) => {
-                    const Icon = item.icon;
-                    const active = activeTab === item.key;
-                    return (
-                        <button
-                            key={item.key}
-                            id={`people-tab-${item.key}`}
-                            type="button"
-                            role="tab"
-                            aria-selected={active}
-                            aria-controls={`people-panel-${item.key}`}
-                            tabIndex={active ? 0 : -1}
-                            onClick={() => goTab(item.key)}
-                            onKeyDown={(e) => onTabKeyDown(e, idx)}
-                            className={cn(
-                                'inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                                active ? 'bg-primary text-primary-foreground' : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
-                            )}
-                        >
-                            <Icon className="size-4 shrink-0" aria-hidden />
-                            <span>{item.label}</span>
-                            {data && (
-                                <span
-                                    className={cn(
-                                        'inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums',
-                                        active
-                                            ? 'bg-white/20 text-primary-foreground'
-                                            : item.accent
-                                                ? 'bg-primary/12 text-primary'
-                                                : 'bg-fill-2 text-label-2',
-                                    )}
-                                >
-                                    {item.count}
-                                </span>
-                            )}
-                        </button>
-                    );
-                })}
-            </div>
+            <SideSubMenuLayout
+                value={activeTab}
+                onChange={(key) => goTab(key)}
+                ariaLabel={__('Organization sections')}
+                sections={[
+                    {
+                        label: __('Organization'),
+                        items: tabs.map((item) => ({
+                            key: item.key,
+                            id: `people-tab-${item.key}`,
+                            controls: `people-panel-${item.key}`,
+                            icon: item.icon,
+                            label: item.label,
+                            count: data ? item.count : null,
+                            tone: item.accent ? 'accent' : 'neutral',
+                        })),
+                    },
+                ]}
+            >
+                {loading && !data && <Loading />}
+                {error && <LoadError error={error} retry={reload} />}
 
-            {loading && !data && <Loading />}
-            {error && <LoadError error={error} retry={reload} />}
-
-            {data && (
-                <div role="tabpanel" id={`people-panel-${activeTab}`} aria-labelledby={`people-tab-${activeTab}`}>
-                    {activeTab === 'members' && (
-                        <MembersPanel
-                            company={company}
-                            members={members}
-                            teams={teams}
-                            user={user}
-                            role={role}
-                            reload={reload}
-                            onGoInvite={() => goTab('invitations', { focusInvite: true })}
-                            onOpenTeam={(teamId) => goTab('teams', { openTeamId: teamId })}
-                        />
-                    )}
-                    {activeTab === 'invitations' && (
-                        <InvitationsPanel
-                            company={company}
-                            role={role}
-                            reload={reload}
-                            focusTrigger={inviteFocus}
-                        />
-                    )}
-                    {activeTab === 'teams' && (
-                        <TeamsPanel
-                            teams={teams}
-                            people={members}
-                            editable
-                            workspace={workspace}
-                            reload={reload}
-                            initialTeamId={pendingTeamId}
-                            onInitialTeamConsumed={clearPendingTeam}
-                        />
-                    )}
-                </div>
-            )}
+                {data && (
+                    <div role="tabpanel" id={`people-panel-${activeTab}`} aria-labelledby={`people-tab-${activeTab}`}>
+                        {activeTab === 'members' && (
+                            <MembersPanel
+                                company={company}
+                                members={members}
+                                teams={teams}
+                                user={user}
+                                role={role}
+                                reload={reload}
+                                onGoInvite={() => goTab('invitations', { focusInvite: true })}
+                                onOpenTeam={(teamId) => goTab('teams', { openTeamId: teamId })}
+                            />
+                        )}
+                        {activeTab === 'invitations' && (
+                            <InvitationsPanel
+                                company={company}
+                                role={role}
+                                reload={reload}
+                                focusTrigger={inviteFocus}
+                            />
+                        )}
+                        {activeTab === 'teams' && (
+                            <TeamsPanel
+                                teams={teams}
+                                people={members}
+                                editable
+                                workspace={workspace}
+                                reload={reload}
+                                initialTeamId={pendingTeamId}
+                                onInitialTeamConsumed={clearPendingTeam}
+                            />
+                        )}
+                        {activeTab === 'roles' && (
+                            <RolesPanel
+                                roles={orgRoles}
+                                people={members}
+                                editable
+                                workspace={workspace}
+                                reload={reload}
+                            />
+                        )}
+                    </div>
+                )}
+            </SideSubMenuLayout>
         </>
     );
 }

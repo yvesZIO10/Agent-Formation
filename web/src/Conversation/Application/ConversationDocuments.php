@@ -89,6 +89,13 @@ class ConversationDocuments
         return $this->em->getRepository(ConversationDocumentVersionEntity::class)->findBy(['document' => $document], ['number' => 'ASC']);
     }
 
+    /** Permanently deletes a document and all of its versions from the thread. */
+    public function delete(ConversationDocumentEntity $document): void
+    {
+        $this->em->remove($document);
+        $this->em->flush();
+    }
+
     /** @return array<string,mixed> */
     public static function view(ConversationDocumentVersionEntity $version, bool $withContent = true): array
     {

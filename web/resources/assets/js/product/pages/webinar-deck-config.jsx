@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
 import {
-    ChevronDown, ChevronRight, FileText, Globe, Layers, Loader2, Radio, Sparkles, Upload,
+    ChevronDown, ChevronRight, FileText, Globe, Layers, Loader2, Radio, Sparkles, Trash2, Upload, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { api, cn, humanError, upload, useResource } from '../lib';
 import { Button } from '../ui/button';
+import { IconButton } from '../ui/icon-button';
 import { Input, Label, Textarea } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 import { Select } from '../ui/select';
@@ -133,6 +134,23 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
         updateWebinarConfig({ deck_pages: next });
     };
 
+    const removePage = (idx) => {
+        const next = deckPages.filter((_, i) => i !== idx);
+        updateWebinarConfig({ deck_pages: next });
+    };
+
+    const detachDeck = () => {
+        setMeta((m) => ({
+            ...m,
+            deck_kb_item_id: null,
+            webinar_config: {
+                ...(m.webinar_config || { qa_duration_min: 5, recurrence: { type: 'none', days: [2, 4], time: '17:00', skip_holidays: false } }),
+                deck_pages: [],
+            },
+        }));
+        toast.info(__('PDF detached. Click Save to apply.'));
+    };
+
     const kbOptions = [
         { value: '__none__', label: __('Select a PDF from Knowledge Base…') },
         ...pdfItems.map((it) => ({
@@ -249,7 +267,7 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
                             )}
                         </div>
 
-                        {webinar?.deck_info && (
+                        {webinar?.deck_info && meta.deck_kb_item_id && (
                             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-hairline bg-fill-1/40 px-3.5 py-2.5 text-xs">
                                 <FileText className="size-4 shrink-0 text-primary" />
                                 <span className="font-medium text-label-1">
@@ -265,6 +283,17 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
                                         · {__('~ :min min spoken + :qa min Q&A', { min: totalScriptMin, qa: webinarCfg.qa_duration_min ?? 5 })}
                                     </span>
                                 )}
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="xs"
+                                    onClick={detachDeck}
+                                    data-testid="webinar-pdf-detach-btn"
+                                    className="ml-auto text-destructive"
+                                >
+                                    <X className="size-3.5" />
+                                    {__('Detach PDF')}
+                                </Button>
                             </div>
                         )}
                     </div>
@@ -333,6 +362,15 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
                                                 aria-label={__('Duration (sec)')}
                                             />
                                             <span className="text-xs text-label-3">s</span>
+                                            <IconButton
+                                                size="xs"
+                                                label={__('Remove slide')}
+                                                onClick={() => removePage(idx)}
+                                                data-testid={`deck-slide-delete-${dp.page}`}
+                                                className="text-label-3 hover:text-destructive"
+                                            >
+                                                <Trash2 />
+                                            </IconButton>
                                         </div>
                                     </div>
                                     <Textarea

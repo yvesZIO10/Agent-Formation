@@ -227,7 +227,7 @@ export function MarketHome() {
                                 </button>
                             )}
                         </div>
-                        <Button type="submit" className="h-11 rounded-xl px-5">
+                        <Button type="submit" size="lg">
                             {__('Search')}
                         </Button>
                     </form>
@@ -356,7 +356,7 @@ function MarketActions({ course, inBasket, adding, buying, onAdd, onBuy, compact
                         {__('This course belongs to your company. Follow it directly in your workspace.')}
                     </p>
                 )}
-                <Button asChild size={compact ? 'sm' : 'default'} className={cn(!compact && 'h-10 w-full')} data-testid="market-open-workspace">
+                <Button asChild size={compact ? 'sm' : 'lg'} className={cn(!compact && 'w-full')} data-testid="market-open-workspace">
                     <a href={`/app/learn/${course.course_id}`}>
                         {__('Open in my space')}<ArrowRight className="size-4" aria-hidden />
                     </a>
@@ -367,7 +367,7 @@ function MarketActions({ course, inBasket, adding, buying, onAdd, onBuy, compact
 
     if (course.bought) {
         return (
-            <Button asChild size={compact ? 'sm' : 'default'} className={cn(!compact && 'h-10 w-full')} data-testid="market-open-bought">
+            <Button asChild size={compact ? 'sm' : 'lg'} className={cn(!compact && 'w-full')} data-testid="market-open-bought">
                 <Link to={`/formations/mes-achats/${course.workspace_id}/${course.course_id}`}>
                     {__('Open the course')}<ArrowRight className="size-4" aria-hidden />
                 </Link>
@@ -378,8 +378,8 @@ function MarketActions({ course, inBasket, adding, buying, onAdd, onBuy, compact
     return (
         <div className={cn(compact ? 'flex flex-wrap items-center gap-2' : 'grid gap-2.5')}>
             <Button
-                size={compact ? 'sm' : 'default'}
-                className={cn(!compact && 'h-10 w-full')}
+                size={compact ? 'sm' : 'lg'}
+                className={cn(!compact && 'w-full')}
                 busy={buying}
                 onClick={onBuy}
                 data-testid="market-buy"
@@ -387,14 +387,14 @@ function MarketActions({ course, inBasket, adding, buying, onAdd, onBuy, compact
                 {__('Buy now')}
             </Button>
             {inBasket ? (
-                <Button asChild variant="outline" size={compact ? 'sm' : 'default'} className={cn(!compact && 'h-10 w-full')}>
+                <Button asChild variant="outline" size={compact ? 'sm' : 'lg'} className={cn(!compact && 'w-full')}>
                     <Link to="/formations/panier"><Check />{__('In the basket')}</Link>
                 </Button>
             ) : (
                 <Button
                     variant="outline"
-                    size={compact ? 'sm' : 'default'}
-                    className={cn(!compact && 'h-10 w-full')}
+                    size={compact ? 'sm' : 'lg'}
+                    className={cn(!compact && 'w-full')}
                     busy={adding}
                     onClick={onAdd}
                     data-testid="market-add"

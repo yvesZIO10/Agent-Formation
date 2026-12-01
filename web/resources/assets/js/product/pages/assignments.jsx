@@ -18,15 +18,31 @@ export const dayOf = (day) => longDay(day) || '—';
 
 const today = () => new Date().toLocaleDateString('sv');
 
+/** « 31 déc. 2026 » compact form so due badges never overflow narrow cards. */
+const shortDayOf = (day) => {
+    if (!day) return '—';
+    const parts = String(day).split('-').map(Number);
+    if (parts.length !== 3 || parts.some(Number.isNaN)) return dayOf(day);
+    return new Intl.DateTimeFormat(document.documentElement.lang || 'fr-FR', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+    }).format(new Date(Date.UTC(parts[0], parts[1] - 1, parts[2])));
+};
+
 /** Mandatory with its due date, or advised: the two badges every list shows. */
 export function DueBadges({ mandatory, due, overdue = false, completed = false }) {
+    const label = due ? (overdue ? __('Late since :date', { date: shortDayOf(due) }) : __('By :date', { date: shortDayOf(due) })) : '';
     return (
         <>
-            <Badge variant={mandatory ? 'default' : 'outline'}>{mandatory ? __('Mandatory') : __('Advised')}</Badge>
+            <Badge variant={mandatory ? 'default' : 'outline'}>
+                <span className="truncate">{mandatory ? __('Mandatory') : __('Advised')}</span>
+            </Badge>
             {due && !completed && (
                 <Badge variant={overdue ? 'destructive' : 'outline'}>
                     <CalendarClock className="size-3 shrink-0" aria-hidden />
-                    {overdue ? __('Late since :date', { date: dayOf(due) }) : __('By :date', { date: dayOf(due) })}
+                    <span className="min-w-0 truncate">{label}</span>
                 </Badge>
             )}
         </>

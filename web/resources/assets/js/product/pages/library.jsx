@@ -1,9 +1,9 @@
 import { Fragment, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Clock, CornerDownRight, FileVideo, FolderCog, GitCompare, GraduationCap, Pencil, Plus, RefreshCw, RotateCcw, Layers, Sparkles, Trash2 } from 'lucide-react';
+import { Archive, Clock, CornerDownRight, FileVideo, FolderCog, GitCompare, GraduationCap, Pencil, Plus, RefreshCw, RotateCcw, Layers, Sparkles, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
+import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader, SideSubMenuLayout } from '../common';
 import { api, canSeeTeams, cn, humanError, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
@@ -106,10 +106,23 @@ function SoftwareVersionRow({ software, base, reload }) {
                         </Badge>
                     )}
                 </div>
-                <Button size="sm" variant="outline" busy={checking} onClick={checkAll}>
-                    <RefreshCw className="size-3.5" aria-hidden />
-                    {__('Check tutorials')}
-                </Button>
+                <div className="flex items-center gap-1.5">
+                    <Button size="sm" variant="outline" busy={checking} onClick={checkAll}>
+                        <RefreshCw className="size-3.5" aria-hidden />
+                        {__('Check tutorials')}
+                    </Button>
+                    <ConfirmDialog
+                        trigger={<Button type="button" variant="ghost" size="icon-sm" aria-label={__('Delete :name', { name: software.name })} data-testid={`software-delete-${software.id}`}><Trash2 /></Button>}
+                        title={__('Delete :name?', { name: software.name })}
+                        description={__('Tutorials and courses linked to this software stay, without a software.')}
+                        confirm={__('Delete')}
+                        onConfirm={async () => {
+                            await api('DELETE', `${base}/software/${software.id}`);
+                            await reload();
+                            toast.success(__('Software deleted.'));
+                        }}
+                    />
+                </div>
             </div>
             <form className="flex flex-wrap items-center gap-2" onSubmit={saveVersion}>
                 <Input
@@ -180,10 +193,10 @@ function CategoryRow({ category, base, reload, child, onAddChild }) {
                 : (
                     <>
                         <span className="min-w-0 flex-1 truncate">{category.name}</span>
-                        {onAddChild && <Button variant="ghost" size="icon" className="size-8" aria-label={__('Add a sub-category to :name', { name: category.name })} onClick={onAddChild}><Plus /></Button>}
-                        <Button variant="ghost" size="icon" className="size-8" aria-label={__('Rename :name', { name: category.name })} onClick={() => setEditing(true)}><Pencil /></Button>
+                        {onAddChild && <Button variant="ghost" size="icon-sm" aria-label={__('Add a sub-category to :name', { name: category.name })} onClick={onAddChild}><Plus /></Button>}
+                        <Button variant="ghost" size="icon-sm" aria-label={__('Rename :name', { name: category.name })} onClick={() => setEditing(true)}><Pencil /></Button>
                         <ConfirmDialog
-                            trigger={<Button variant="ghost" size="icon" className="size-8" aria-label={__('Delete :name', { name: category.name })}><Trash2 /></Button>}
+                            trigger={<Button variant="ghost" size="icon-sm" aria-label={__('Delete :name', { name: category.name })}><Trash2 /></Button>}
                             title={__('Delete :name?', { name: category.name })}
                             description={child ? __('What is filed under it stays, without a category.') : __('Its sub-categories go with it. What is filed under them stays, without a category.')}
                             confirm={__('Delete')}
@@ -251,7 +264,7 @@ function Categories({ base, categories, reload }) {
 }
 
 /** The sheet of one tutorial: its words, its software, chapter-level maintenance, archived or not. */
-function TutorialPanel({ item, base, software, reload, onCompare, onAddToCourse, onBuildAiCourse }) {
+function TutorialPanel({ item, base, software, reload, onCompare, onAddToCourse, onBuildAiCourse, onDeleted }) {
     const [chosen, setChosen] = useState(item.software?.id ?? NONE);
     const [replayBusy, setReplayBusy] = useState(false);
     const path = `${base}/library/${item.request_id}`;
@@ -413,9 +426,28 @@ function TutorialPanel({ item, base, software, reload, onCompare, onAddToCourse,
                         </Button>
                     </div>
                 )}
-                <Button variant="outline" className="justify-self-start" onClick={() => archive(!item.archived)}>
-                    {item.archived ? __('Restore') : __('Archive')}
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                    <Button variant="outline" onClick={() => archive(!item.archived)}>
+                        {item.archived ? __('Restore') : __('Archive')}
+                    </Button>
+                    <ConfirmDialog
+                        trigger={(
+                            <Button variant="outline" className="text-destructive" data-testid="library-delete-tutorial-btn">
+                                <Trash2 />
+                                {__('Delete permanently')}
+                            </Button>
+                        )}
+                        title={__('Delete « :name »?', { name: item.title })}
+                        description={__('This permanently deletes this tutorial and its video files. Tutorials used in a course must be removed from the course first.')}
+                        confirm={__('Delete')}
+                        onConfirm={async () => {
+                            await api('DELETE', path);
+                            toast.success(__('Tutorial deleted.'));
+                            onDeleted?.();
+                            await reload();
+                        }}
+                    />
+                </div>
             </section>
         </div>
     );
@@ -459,16 +491,16 @@ export function Library() {
     const validatedReplays = (data?.replays ?? []).filter((r) => r.status === 'validated').slice(0, 10);
 
     const tabs = [
-        ['active', __('Tutorials'), activeItems.length],
-        ['updates', __('Updates'), updateItems.length],
-        ['archived', __('Archived tutorials'), archivedItems.length],
+        { key: 'active', icon: FileVideo, label: __('Tutorials'), count: activeItems.length },
+        { key: 'updates', icon: RefreshCw, label: __('Updates'), count: updateItems.length, tone: updateItems.length > 0 ? 'accent' : 'neutral' },
+        { key: 'archived', icon: Archive, label: __('Archived tutorials'), count: archivedItems.length },
     ];
     const items = shown === 'archived' ? archivedItems : shown === 'updates' ? updateItems : activeItems;
     const labels = kindLabels();
 
     return (
         <>
-            <PageHeader title={__('Library')} description={__('The tutorials made by the agent, ready to enter your courses.')}>
+            <PageHeader title={__('Library')}>
                 {data && (
                     <div className="flex flex-wrap items-center gap-2">
                         <SoftwareVersionsDialog base={base} software={data.software} reload={reload} />
@@ -484,25 +516,12 @@ export function Library() {
                 </EmptyState>
             )}
             {data && data.items.length > 0 && (
-                <>
-                    <div className="mb-4 flex flex-wrap gap-1.5" role="tablist" aria-label={__('State')}>
-                        {tabs.map(([value, label, n]) => (
-                            <button
-                                key={value}
-                                type="button"
-                                role="tab"
-                                aria-selected={shown === value}
-                                onClick={() => setShown(value)}
-                                className={cn(
-                                    'h-8 rounded-full px-3 text-sm transition-colors duration-150',
-                                    shown === value ? 'bg-fill-3 text-label-1' : 'text-label-2 hover:bg-fill-1',
-                                )}
-                            >
-                                {label}
-                                <span className="ml-1.5 text-label-3">{n}</span>
-                            </button>
-                        ))}
-                    </div>
+                <SideSubMenuLayout
+                    value={shown}
+                    onChange={setShown}
+                    ariaLabel={__('State')}
+                    sections={[{ label: __('State'), items: tabs }]}
+                >
                     {items.length === 0
                         ? <p className="text-sm text-muted-foreground">{shown === 'updates' ? __('All tutorials are up to date.') : __('No tutorial in this state.')}</p>
                         : (
@@ -557,7 +576,7 @@ export function Library() {
                             </ul>
                         </section>
                     )}
-                </>
+                </SideSubMenuLayout>
             )}
             <Dialog open={Boolean(item)} onOpenChange={(open) => !open && setSelected(null)}>
                 {item && (
@@ -588,6 +607,7 @@ export function Library() {
                                     },
                                 });
                             }}
+                            onDeleted={() => setSelected(null)}
                         />
                     </SheetContent>
                 )}

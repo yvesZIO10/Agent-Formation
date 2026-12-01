@@ -16,6 +16,7 @@ use InvalidArgumentException;
 use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
+use Presentation\Response\EmptyResponse;
 use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -28,6 +29,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 #[Route(path: '/[uuid:id]/conversations/[uuid:cid]/documents/[uuid:did]', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/conversations/[uuid:cid]/documents/[uuid:did]', method: RequestMethod::PUT)]
+#[Route(path: '/[uuid:id]/conversations/[uuid:cid]/documents/[uuid:did]', method: RequestMethod::DELETE)]
 class ConversationDocumentRequestHandler extends ConversationApi implements RequestHandlerInterface
 {
     public function __construct(
@@ -42,6 +44,12 @@ class ConversationDocumentRequestHandler extends ConversationApi implements Requ
         $conversation = $this->conversation($this->em, $request, $this->workspace($this->ac, $request));
         $document = $this->documents->find($conversation, (string) $request->getAttribute('did'))
             ?? throw new NotFoundException(param: 'did');
+
+        if ($request->getMethod() === RequestMethod::DELETE->value) {
+            $this->documents->delete($document);
+
+            return new EmptyResponse();
+        }
 
         if ($request->getMethod() === RequestMethod::PUT->value) {
             $body = json_decode((string) json_encode($request->getParsedBody()), true);

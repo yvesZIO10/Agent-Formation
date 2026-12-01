@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarClock, ChartNoAxesColumn, Download, Flag, MessageCircleQuestion, ShieldCheck } from 'lucide-react';
 import { __ } from '../../base/translate';
-import { Forbidden, PageHeader } from '../common';
-import { api, canFollow, canManage, canSeeTeams, cn, useResource } from '../lib';
+import { Forbidden, PageHeader, SideSubMenuLayout } from '../common';
+import { api, canFollow, canManage, canSeeTeams, useResource } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Tooltip } from '../ui/tooltip';
@@ -162,7 +162,7 @@ export function FollowHub({ activeTab = 'tracking' }) {
                         ? __('Your teams: who has begun, who has finished, who is late, and how the quizzes went.')
                         : __('Who has begun, who has finished, who is late, and how the quizzes went.'));
 
-    const goTab = (tabKey, focusButton = false) => {
+    const goTab = (tabKey) => {
         const target = tabs.find((t) => t.key === tabKey);
         if (!target) {
             return;
@@ -170,35 +170,18 @@ export function FollowHub({ activeTab = 'tracking' }) {
         if (activeTab !== tabKey) {
             navigate(target.to);
         }
-        if (focusButton) {
-            requestAnimationFrame(() => document.getElementById(`follow-tab-${tabKey}`)?.focus());
-        }
-    };
-
-    const onTabKeyDown = (e, idx) => {
-        if (e.key === 'ArrowRight') {
-            e.preventDefault();
-            goTab(tabs[(idx + 1) % tabs.length].key, true);
-        } else if (e.key === 'ArrowLeft') {
-            e.preventDefault();
-            goTab(tabs[(idx - 1 + tabs.length) % tabs.length].key, true);
-        } else if (e.key === 'Home') {
-            e.preventDefault();
-            goTab(tabs[0].key, true);
-        } else if (e.key === 'End') {
-            e.preventDefault();
-            goTab(tabs[tabs.length - 1].key, true);
-        }
     };
 
     return (
         <>
-            <PageHeader title={__('Tracking & operations')} description={description}>
+            <PageHeader title={__('Tracking & operations')}>
                 {activeTab === 'tracking' && (
                     <>
-                        <Button variant="outline" asChild>
-                            <a href={`${base}/tracking/export`} download><Download />{__('Export as CSV')}</a>
-                        </Button>
+                        <Tooltip label={__('Export as CSV')} side="bottom">
+                            <Button variant="ghost" size="icon" asChild aria-label={__('Export as CSV')}>
+                                <a href={`${base}/tracking/export`} download><Download /></a>
+                            </Button>
+                        </Tooltip>
                         <CreateAssignment base={base} whole={whole} reload={reloadAssignmentsAndTracking} />
                     </>
                 )}
@@ -207,108 +190,75 @@ export function FollowHub({ activeTab = 'tracking' }) {
                 )}
             </PageHeader>
 
-            <div
-                className="no-scrollbar mb-5 flex items-center gap-1.5 overflow-x-auto border-b border-hairline pb-3"
-                role="tablist"
-                aria-label={__('Follow sections')}
+            <SideSubMenuLayout
+                value={activeTab}
+                onChange={goTab}
+                ariaLabel={__('Follow sections')}
+                sections={[
+                    {
+                        label: __('Follow'),
+                        items: tabs.map((item) => ({
+                            key: item.key,
+                            id: `follow-tab-${item.key}`,
+                            controls: `follow-panel-${item.key}`,
+                            icon: item.icon,
+                            label: item.label,
+                            count: item.loaded ? item.count : null,
+                            tone: item.tone,
+                            badgeTooltip: item.badgeTooltip,
+                        })),
+                    },
+                ]}
             >
-                {tabs.map((item, idx) => {
-                    const Icon = item.icon;
-                    const active = activeTab === item.key;
-                    const counter = item.loaded ? (
-                        <span
-                            className={cn(
-                                'inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums',
-                                active
-                                    ? 'bg-white/20 text-primary-foreground'
-                                    : item.tone === 'destructive'
-                                        ? 'bg-destructive/12 text-destructive'
-                                        : item.tone === 'accent'
-                                            ? 'bg-primary/12 text-primary'
-                                            : 'bg-fill-2 text-label-2',
-                            )}
-                        >
-                            {item.count}
-                        </span>
-                    ) : null;
-
-                    return (
-                        <button
-                            key={item.key}
-                            id={`follow-tab-${item.key}`}
-                            type="button"
-                            role="tab"
-                            aria-selected={active}
-                            aria-controls={`follow-panel-${item.key}`}
-                            tabIndex={active ? 0 : -1}
-                            onClick={(e) => {
-                                goTab(item.key);
-                                e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-                            }}
-                            onKeyDown={(e) => onTabKeyDown(e, idx)}
-                            className={cn(
-                                'inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                                active ? 'bg-primary text-primary-foreground' : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
-                            )}
-                        >
-                            <Icon className="size-4 shrink-0" aria-hidden />
-                            <span>{item.label}</span>
-                            {counter && (item.badgeTooltip
-                                ? <Tooltip label={item.badgeTooltip} side="top">{counter}</Tooltip>
-                                : counter)}
-                        </button>
-                    );
-                })}
-            </div>
-
-            <div role="tabpanel" id={`follow-panel-${activeTab}`} aria-labelledby={`follow-tab-${activeTab}`}>
-                {activeTab === 'tracking' && (
-                    <TrackingPanel
-                        data={trackingRes.data}
-                        error={trackingRes.error}
-                        loading={trackingRes.loading}
-                        reload={trackingRes.reload}
-                        base={base}
-                    />
-                )}
-                {activeTab === 'assignments' && (
-                    <AssignmentsPanel
-                        data={assignmentsRes.data}
-                        error={assignmentsRes.error}
-                        loading={assignmentsRes.loading}
-                        reload={reloadAssignmentsAndTracking}
-                        base={base}
-                    />
-                )}
-                {activeTab === 'questions' && (
-                    <QuestionsPanel
-                        data={questionsRes.data}
-                        error={questionsRes.error}
-                        loading={questionsRes.loading}
-                        reload={questionsRes.reload}
-                        base={base}
-                    />
-                )}
-                {activeTab === 'moderation' && (
-                    <ModerationPanel
-                        data={moderationRes.data}
-                        error={moderationRes.error}
-                        loading={moderationRes.loading}
-                        reload={moderationRes.reload}
-                        path={`${base}/moderation`}
-                        onQueueChange={setLiveModeration}
-                    />
-                )}
-                {activeTab === 'certificates' && (
-                    <CompanyCertificatesPanel
-                        data={certificatesRes.data}
-                        error={certificatesRes.error}
-                        loading={certificatesRes.loading}
-                        reload={certificatesRes.reload}
-                        base={base}
-                    />
-                )}
-            </div>
+                <div role="tabpanel" id={`follow-panel-${activeTab}`} aria-labelledby={`follow-tab-${activeTab}`}>
+                    {activeTab === 'tracking' && (
+                        <TrackingPanel
+                            data={trackingRes.data}
+                            error={trackingRes.error}
+                            loading={trackingRes.loading}
+                            reload={trackingRes.reload}
+                            base={base}
+                        />
+                    )}
+                    {activeTab === 'assignments' && (
+                        <AssignmentsPanel
+                            data={assignmentsRes.data}
+                            error={assignmentsRes.error}
+                            loading={assignmentsRes.loading}
+                            reload={reloadAssignmentsAndTracking}
+                            base={base}
+                        />
+                    )}
+                    {activeTab === 'questions' && (
+                        <QuestionsPanel
+                            data={questionsRes.data}
+                            error={questionsRes.error}
+                            loading={questionsRes.loading}
+                            reload={questionsRes.reload}
+                            base={base}
+                        />
+                    )}
+                    {activeTab === 'moderation' && (
+                        <ModerationPanel
+                            data={moderationRes.data}
+                            error={moderationRes.error}
+                            loading={moderationRes.loading}
+                            reload={moderationRes.reload}
+                            path={`${base}/moderation`}
+                            onQueueChange={setLiveModeration}
+                        />
+                    )}
+                    {activeTab === 'certificates' && (
+                        <CompanyCertificatesPanel
+                            data={certificatesRes.data}
+                            error={certificatesRes.error}
+                            loading={certificatesRes.loading}
+                            reload={certificatesRes.reload}
+                            base={base}
+                        />
+                    )}
+                </div>
+            </SideSubMenuLayout>
         </>
     );
 }

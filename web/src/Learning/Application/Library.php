@@ -11,8 +11,10 @@ use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Domain\Entities\TutorialReplayEntity;
 use Agent\Domain\ValueObjects\TrainingSoftware;
 use Agent\Infrastructure\MediaStore;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
+use Throwable;
 use Learning\Domain\Entities\CategoryEntity;
 use Learning\Domain\Entities\SoftwareEntity;
 use Learning\Domain\Entities\TutorialEntity;
@@ -200,6 +202,48 @@ class Library
     {
         $this->em->remove($category);
         $this->em->flush();
+    }
+
+    /** Removes a tracked software; tutorials and courses filed under it stay, without a software. */
+    public function removeSoftware(SoftwareEntity $software): void
+    {
+        $this->em->remove($software);
+        $this->em->flush();
+    }
+
+    /**
+     * Permanently deletes a tutorial, its media assets, scenarios, replays and bucket files.
+     * Refused while any course lesson still uses one of its videos so courses are never broken silently.
+     */
+    public function removeTutorial(TrainingRequestEntity $request): void
+    {
+        $reqBytes = $request->getId()->getValue()->getBytes();
+        $usedCount = (int) $this->em->getConnection()->fetchOne(
+            'SELECT COUNT(*) FROM lesson l JOIN media_asset m ON m.id = l.media_asset_id WHERE m.training_request_id = ?',
+            [$reqBytes],
+            [ParameterType::BINARY],
+        );
+        if ($usedCount > 0) {
+            throw new InvalidArgumentException(
+                'Ce tutoriel est utilisé dans une formation : retirez-le d’abord de la formation ou archivez-le.'
+            );
+        }
+
+        $assets = $this->em->getRepository(MediaAssetEntity::class)->findBy(['trainingRequest' => $request]);
+        $prefixes = array_map(static fn(MediaAssetEntity $a): string => $a->prefix(), $assets);
+
+        $this->em->remove($request);
+        $this->em->flush();
+
+        if ($this->store->isConfigured()) {
+            foreach ($prefixes as $prefix) {
+                try {
+                    $this->store->deletePrefix($prefix);
+                } catch (Throwable) {
+                    // Best-effort bucket cleanup after DB commit.
+                }
+            }
+        }
     }
 
     /** @return array<string,mixed> */

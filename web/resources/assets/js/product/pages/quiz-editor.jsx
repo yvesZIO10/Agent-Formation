@@ -66,7 +66,7 @@ function Choices({ question, onChange }) {
                         className="flex-1"
                     />
                     {question.choices.length > 2 && (
-                        <Button type="button" variant="ghost" size="icon" className="size-8" aria-label={__('Remove the choice')} onClick={() => drop(i)}><X /></Button>
+                        <Button type="button" variant="ghost" size="icon-sm" aria-label={__('Remove the choice')} onClick={() => drop(i)}><X /></Button>
                     )}
                 </div>
             ))}
@@ -94,9 +94,9 @@ function Question({ question, rank, count, onChange, onMove, onRemove }) {
                 <span className="text-sm font-semibold tabular-nums">{rank + 1}.</span>
                 <Select value={question.type} onValueChange={retype} options={questionTypes()} aria-label={__('Kind of question')} className="max-w-48" />
                 <span className="flex-1" />
-                <Button type="button" variant="ghost" size="icon" className="size-8" aria-label={__('Move up')} disabled={rank === 0} onClick={() => onMove(-1)}><ArrowUp /></Button>
-                <Button type="button" variant="ghost" size="icon" className="size-8" aria-label={__('Move down')} disabled={rank === count - 1} onClick={() => onMove(1)}><ArrowDown /></Button>
-                <Button type="button" variant="ghost" size="icon" className="size-8" aria-label={__('Remove the question')} onClick={onRemove}><Trash2 /></Button>
+                <Button type="button" variant="ghost" size="icon-sm" aria-label={__('Move up')} disabled={rank === 0} onClick={() => onMove(-1)}><ArrowUp /></Button>
+                <Button type="button" variant="ghost" size="icon-sm" aria-label={__('Move down')} disabled={rank === count - 1} onClick={() => onMove(1)}><ArrowDown /></Button>
+                <Button type="button" variant="ghost" size="icon-sm" aria-label={__('Remove the question')} onClick={onRemove}><Trash2 /></Button>
             </div>
             <Textarea
                 value={question.prompt}

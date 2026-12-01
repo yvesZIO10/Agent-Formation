@@ -17,6 +17,7 @@ import { Billing, Plans, Receipt } from './pages/billing';
 import { Workstations } from './pages/workstations';
 import { Library } from './pages/library';
 import { KnowledgeBase } from './pages/knowledge';
+import { LearnerSopsPage, SopStudioPage } from './pages/sop-studio';
 import { Courses } from './pages/courses';
 import { Webinars, WebinarStudio } from './pages/webinars';
 import { PublicWebinarPage } from './pages/webinar-public';
@@ -87,9 +88,13 @@ function App() {
                     <Route path="members" element={<PeopleHub activeTab="members" />} />
                     <Route path="invitations" element={<PeopleHub activeTab="invitations" />} />
                     <Route path="teams" element={<PeopleHub activeTab="teams" />} />
+                    <Route path="roles" element={<PeopleHub activeTab="roles" />} />
                     <Route path="workstations" element={<Workstations />} />
                     <Route path="training" element={<Navigate to="/app/chat" replace />} />
                     <Route path="knowledge" element={<KnowledgeBase />} />
+                    <Route path="knowledge/sop/:id" element={<SopStudioPage />} />
+                    <Route path="sops" element={<LearnerSopsPage />} />
+                    <Route path="sops/:id" element={<SopStudioPage />} />
                     <Route path="library" element={<Library />} />
                     <Route path="courses" element={<Courses />} />
                     <Route path="courses/:id" element={<Course />} />

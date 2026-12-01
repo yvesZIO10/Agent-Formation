@@ -634,6 +634,41 @@ final class Webinars
     }
 
     /**
+     * Permanently deletes a single registrant/lead/test session of a live agent,
+     * along with its transcript turns, funnel events, browser sessions and questions.
+     */
+    public function deleteRegistration(WorkspaceEntity $workspace, string $webinarId, string $registrationId): bool
+    {
+        if (!Uuid::isValid($webinarId) || !Uuid::isValid($registrationId)) {
+            return false;
+        }
+        $wsBytes = $workspace->getId()->getValue()->getBytes();
+        $wBytes = Uuid::fromString($webinarId)->getBytes();
+        $rBytes = Uuid::fromString($registrationId)->getBytes();
+
+        $exists = $this->db->fetchOne(
+            'SELECT 1 FROM webinar_registration WHERE id = ? AND webinar_id = ? AND workspace_id = ?',
+            [$rBytes, $wBytes, $wsBytes],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if ($exists === false) {
+            return false;
+        }
+
+        $this->db->executeStatement('DELETE FROM webinar_turn WHERE registration_id = ? AND webinar_id = ?', [$rBytes, $wBytes], [ParameterType::BINARY, ParameterType::BINARY]);
+        $this->db->executeStatement('DELETE FROM webinar_funnel_event WHERE registration_id = ? AND webinar_id = ?', [$rBytes, $wBytes], [ParameterType::BINARY, ParameterType::BINARY]);
+        $this->db->executeStatement('DELETE FROM webinar_browser_session WHERE registration_id = ? AND webinar_id = ?', [$rBytes, $wBytes], [ParameterType::BINARY, ParameterType::BINARY]);
+        $this->db->executeStatement('DELETE FROM webinar_question WHERE registration_id = ? AND webinar_id = ?', [$rBytes, $wBytes], [ParameterType::BINARY, ParameterType::BINARY]);
+        $deleted = $this->db->executeStatement(
+            'DELETE FROM webinar_registration WHERE id = ? AND webinar_id = ? AND workspace_id = ?',
+            [$rBytes, $wBytes, $wsBytes],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY],
+        );
+
+        return $deleted > 0;
+    }
+
+    /**
      * Compiles and publishes the structured chaptered replay + Q&A synthesis + poll tallies
      * of a webinar, marks it `ended` (if not archived) and invalidates Qdrant indexing for
      * every course referencing this webinar (Lot 10, PR 4).

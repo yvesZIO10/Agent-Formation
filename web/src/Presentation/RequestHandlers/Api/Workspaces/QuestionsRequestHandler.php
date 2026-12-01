@@ -18,6 +18,7 @@ use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
+use Presentation\Response\EmptyResponse;
 use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -33,7 +34,9 @@ use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
 #[Route(path: '/[uuid:id]/catalogue/[uuid:kid]/questions', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/catalogue/[uuid:kid]/questions', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/catalogue/[uuid:kid]/questions/[uuid:qid]', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/catalogue/[uuid:kid]/questions/[uuid:qid]', method: RequestMethod::DELETE)]
 #[Route(path: '/[uuid:id]/catalogue/[uuid:kid]/questions/[uuid:qid]/answers', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/catalogue/[uuid:kid]/questions/[uuid:qid]/answers/[uuid:aid]', method: RequestMethod::DELETE)]
 #[Route(path: '/[uuid:id]/catalogue/[uuid:kid]/questions/[uuid:qid]/accepted', method: RequestMethod::PUT)]
 class QuestionsRequestHandler extends WorkspaceApi implements
     RequestHandlerInterface
@@ -90,7 +93,16 @@ class QuestionsRequestHandler extends WorkspaceApi implements
                 )], headers: ['Cache-Control' => 'no-store']);
             }
             $path = $request->getUri()->getPath();
-            if (str_ends_with($path, '/answers')) {
+            $aid = $request->getAttribute('aid');
+            if ($method === RequestMethod::DELETE->value) {
+                if (is_string($aid) && $aid !== '') {
+                    $this->questions->deleteAnswer($course, (string) $qid, $aid, $user, $builds);
+                } else {
+                    $this->questions->deleteQuestion($course, (string) $qid, $user, $builds);
+
+                    return new EmptyResponse();
+                }
+            } elseif (str_ends_with($path, '/answers')) {
                 $this->questions->answer($course, (string) $qid, $user, $body['body'] ?? null);
             } elseif (str_ends_with($path, '/accepted')) {
                 $this->questions->accept($course, (string) $qid, $body['answer'] ?? null, $user, $builds);
