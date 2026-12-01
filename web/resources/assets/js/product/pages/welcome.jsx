@@ -15,6 +15,8 @@ import { ConverseUpdate } from './welcome/ConverseUpdate';
 import { ConverseSecurity } from './welcome/ConverseSecurity';
 import { ConversePricing } from './welcome/ConversePricing';
 import { ConverseFaq } from './welcome/ConverseFaq';
+import { LandingFooter } from './welcome/LandingFooter';
+import { AscendParticlesCanvas } from './welcome/AscendParticlesCanvas';
 import { ConverseComparison } from './welcome/ConverseComparison';
 import { BracketBadge, HatchDivider } from './welcome/ConversePrimitives';
 
@@ -27,6 +29,7 @@ export function Welcome() {
     const { data: marketRes } = useResource(() => api('GET', '/api/market').catch(() => null), 'landing-market');
     const featuredCourses = (marketRes?.data?.courses ?? []).slice(0, 3);
     const basketCount = basket?.courses?.length ?? 0;
+    const wide = window.matchMedia?.('(min-width: 1024px)').matches ?? false;
 
     const primaryCta = boot.signed_in
         ? (boot.buyer_only
@@ -42,6 +45,7 @@ export function Welcome() {
             basketCount={basketCount}
             showBasket={basketCount > 0}
             signOutRedirect="/"
+            footer={<LandingFooter />}
         >
             {/* 1. Interactive Saffron Field WebGL Hero + Short Hook + Centered Chat Bar */}
             <ConverseHero />
@@ -128,8 +132,10 @@ export function Welcome() {
             <HatchDivider />
 
             {/* 5. Stark #111111 Full-Bleed Architectural CTA Band (Hyper dark finale) */}
-            <section className="bg-[#111111] text-white">
-                <div className="mx-auto flex max-w-6xl flex-col gap-8 border-x border-white/[0.1] px-4 py-16 sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-24">
+            <section className="relative overflow-hidden bg-[#0A0A0B] text-white">
+                {/* The sky of the hero comes back behind the last call, on wide screens only: one more canvas is too much for a phone. */}
+                {wide && <div className="absolute inset-0 opacity-70" aria-hidden="true"><AscendParticlesCanvas dark /></div>}
+                <div className="relative mx-auto flex max-w-6xl flex-col gap-8 border-x border-white/[0.1] px-4 py-16 sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-24">
                     <div className="grid max-w-xl gap-3">
                         <span className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-[#FA5D19]">
                             <span className="size-1.5 bg-[#FA5D19]" aria-hidden="true" />
