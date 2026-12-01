@@ -86,7 +86,13 @@ final class OpenAiVoice implements VoiceSynthesizer
 
     public function defaultVoice(): string
     {
-        return in_array($this->voice, $this->list(), true) ? (string) $this->voice : 'marin';
+        $voices = $this->list();
+        if (in_array($this->voice, $voices, true)) {
+            return (string) $this->voice;
+        }
+
+        // « marin » only exists on the Realtime models: an old speech model falls back to « coral », which it has.
+        return in_array('marin', $voices, true) ? 'marin' : 'coral';
     }
 
     /**

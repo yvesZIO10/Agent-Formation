@@ -58,7 +58,7 @@ final class CourseToolsTest extends AgentTestCase
         self::assertSame(['Les bases', 'Pour aller plus loin'], array_column($course['sections'], 'title'));
         self::assertSame('Créer un tableau croisé', $course['sections'][0]['lessons'][0]['title'], 'a lesson takes the title of its tutorial');
         self::assertSame(['beginner', ['Créer un tableau croisé']], [$course['level'], $course['objectives']]);
-        self::assertSame([['id' => $built['course']['id'], 'title' => 'Facturer avec Excel', 'status' => 'draft', 'lessons' => 3]], $this->call('find_tutorials', ['query' => 'excel'])[0]['courses']);
+        self::assertSame([['id' => $built['course']['id'], 'title' => 'Facturer avec Excel', 'status' => 'draft', 'lessons' => 3, 'planned_count' => 0]], $this->call('find_tutorials', ['query' => 'excel'])[0]['courses']);
 
         [$published, $failed] = $this->call('publish_course', ['course' => $built['course']['id']]);
         self::assertFalse($failed, json_encode($published) ?: '');

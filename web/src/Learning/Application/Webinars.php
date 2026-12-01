@@ -482,8 +482,8 @@ final class Webinars
             }
             $effectiveMode = $updates['schedule_mode'] ?? $current['schedule_mode'];
             $effectiveStart = array_key_exists('starts_at', $updates) ? $updates['starts_at'] : ($current['starts_at'] ? gmdate('Y-m-d H:i:s', (int) $current['starts_at']) : null);
-            $isWeeklyRecurring = ($effectiveWebinarCfg['recurrence']['type'] ?? 'none') === 'weekly'
-                && ($effectiveWebinarCfg['recurrence']['days'] ?? []) !== [];
+            $isWeeklyRecurring = $effectiveWebinarCfg['recurrence']['type'] === 'weekly'
+                && $effectiveWebinarCfg['recurrence']['days'] !== [];
             if ($status === self::SCHEDULED && $effectiveMode === self::SCHEDULE_FIXED && $effectiveStart === null && !$isWeeklyRecurring) {
                 throw new InvalidArgumentException('Définissez une date de début ou une récurrence hebdomadaire pour un webinaire programmé, ou passez en mode Evergreen.');
             }
@@ -732,8 +732,7 @@ final class Webinars
                     'asked_at' => self::ts($turn['created_at']),
                 ];
             } elseif ($kind === 'presenter_a' && $pendingQuestion !== null) {
-                $pendingQuestion['answer'] = trim($pendingQuestion['answer'] === '' ? $text : ($pendingQuestion['answer'] . "\n" . $text));
-                $pendingQuestion['answer'] = mb_substr($pendingQuestion['answer'], 0, 2400);
+                $pendingQuestion['answer'] = mb_substr($text, 0, 2400);
                 $qa[] = $pendingQuestion;
                 $pendingQuestion = null;
             }
@@ -880,9 +879,7 @@ final class Webinars
             foreach ($deckPages as $dp) {
                 $sumDeck += max(10, (int) ($dp['duration_sec'] ?? 35));
             }
-            if ($sumDeck > 0) {
-                $expectedWatchSec = $sumDeck;
-            }
+            $expectedWatchSec = $sumDeck;
         }
         $slideViewCounts = [];
         foreach ($deckPages as $dp) {

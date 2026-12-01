@@ -187,7 +187,10 @@ final class WebinarFunnel
      * and fires Composio MCP `funnel_register` automations.
      *
      * @param array<string,mixed> $input
-     * @return array{registration_id:string,live_path:string,live_url:string,ics_path:string,already_registered:bool}
+     * `live_path` and `live_url` are null when the e-mail was already registered by someone not signed in
+     * as its owner: the access link then only goes to the mailbox (`email_resent`).
+     *
+     * @return array{registration_id:string,live_path:?string,live_url:?string,ics_path:string,already_registered:bool,email_resent?:bool}
      */
     public function register(string $slug, array $input, ?UserEntity $member = null, string $source = 'public'): array
     {
