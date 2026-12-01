@@ -530,7 +530,7 @@ class ConversationTurns
             $lastIdx = array_key_last($history);
             if ($lastIdx !== null && $history[$lastIdx]['role'] === 'user' && $history[$lastIdx]['content'] !== []) {
                 $lastBlock = array_key_last($history[$lastIdx]['content']);
-                if ($lastBlock !== null && is_array($history[$lastIdx]['content'][$lastBlock])) {
+                if ($lastBlock !== null) {
                     $history[$lastIdx]['content'][$lastBlock]['cache_control'] = ['type' => 'ephemeral'];
                 }
             }
@@ -746,7 +746,7 @@ class ConversationTurns
                         continue;
                     }
                     $raw = $this->mediaStore->read($frame['key']);
-                    if ($raw === null || $raw === '') {
+                    if ($raw === '') {
                         continue;
                     }
                     $frames[] = ['scene' => (int) ($frame['scene'] ?? (count($frames) + 1)), 'raw' => $raw];
@@ -1008,6 +1008,11 @@ class ConversationTurns
      */
     private static function autoFocus(string $toolName, array $input): string
     {
+        $clips = count(is_array($input['clips'] ?? null) ? $input['clips'] : [1]);
+        $images = count(is_array($input['images'] ?? null) ? $input['images'] : [1]);
+        $clipsPlural = $clips > 1 ? 's' : '';
+        $imagesPlural = $images > 1 ? 's' : '';
+
         return match ($toolName) {
             'web_search' => 'Recherche d\'informations sur le web…',
             'web_fetch' => 'Lecture d\'une page web…',
@@ -1025,14 +1030,14 @@ class ConversationTurns
             },
             'generate_scene_videos' => sprintf(
                 'Génération de %d plan%s vidéo réaliste%s…',
-                max(1, count(is_array($input['clips'] ?? null) ? $input['clips'] : [1])),
-                count(is_array($input['clips'] ?? null) ? $input['clips'] : [1]) > 1 ? 's' : '',
-                count(is_array($input['clips'] ?? null) ? $input['clips'] : [1]) > 1 ? 's' : '',
+                max(1, $clips),
+                $clipsPlural,
+                $clipsPlural,
             ),
             'generate_scene_images' => sprintf(
                 'Création de %d visuel%s haute qualité…',
-                max(1, count(is_array($input['images'] ?? null) ? $input['images'] : [1])),
-                count(is_array($input['images'] ?? null) ? $input['images'] : [1]) > 1 ? 's' : '',
+                max(1, $images),
+                $imagesPlural,
             ),
             'draft_2d_scene' => isset($input['scene_number'])
                 ? 'Réalisation de la scène ' . (int) $input['scene_number'] . '…'

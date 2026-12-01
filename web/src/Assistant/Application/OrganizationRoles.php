@@ -459,7 +459,7 @@ final class OrganizationRoles
     /**
      * Atomically replaces all access rules for a SOP.
      *
-     * @param list<array<string,mixed>> $rules
+     * @param array<int,mixed> $rules Decoded JSON: each rule is checked below.
      * @return list<array<string,mixed>>
      */
     public function replaceSopAccess(WorkspaceEntity $workspace, string $sopId, array $rules): array

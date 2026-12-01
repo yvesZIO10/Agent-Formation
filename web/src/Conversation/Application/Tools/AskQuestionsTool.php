@@ -275,7 +275,7 @@ final class AskQuestionsTool implements ConversationTool
             // Strip identical decorative swatches repeated across non-visual options (e.g. audience/duration questions).
             $normalizedSwatches = [];
             foreach ($options as $opt) {
-                if (isset($opt['swatch']) && is_string($opt['swatch']) && $opt['swatch'] !== '') {
+                if (isset($opt['swatch']) && $opt['swatch'] !== '') {
                     $normalizedSwatches[strtolower($opt['swatch'])] = true;
                 }
             }

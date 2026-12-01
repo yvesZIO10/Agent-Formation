@@ -64,7 +64,7 @@ final class AdminScreensTest extends HttpTestCase
     {
         $setup = $this->json($this->request('GET', '/admin/api/dashboard', $this->admin))['setup'];
 
-        self::assertSame(['plans', 'payments', 'company', 'claude'], array_keys($setup));
+        self::assertSame(['plans', 'payments', 'company', 'claude', 'openai', 'openrouter', 'composio'], array_keys($setup));
         foreach ($setup as $step => $done) {
             self::assertIsBool($done, "{$step} is a yes or a no, never a value of the settings");
         }
