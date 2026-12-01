@@ -78,6 +78,10 @@ final class UseKnowledgeAssetTool extends TrainingTool
                     'type' => 'string',
                     'description' => 'Filtre tag optionnel, ex. "logo" ou "produit" (pour list_assets).',
                 ],
+                'use_as_music' => [
+                    'type' => 'boolean',
+                    'description' => 'Pour import_to_video avec un fichier audio : l\'attacher comme piste musicale mixée du film.',
+                ],
             ], ['action']),
         ];
     }
@@ -143,26 +147,17 @@ final class UseKnowledgeAssetTool extends TrainingTool
             $title = is_string($input['title'] ?? null) && trim($input['title']) !== ''
                 ? mb_substr(trim($input['title']), 0, Draft2dVideoTool::TITLE_MAX)
                 : 'Film animé';
-            $request = $conversation->getTrainingRequest();
-            if ($request === null || $request->getSoftware() !== TrainingSoftware::ANIMATION_2D) {
-                $request = new TrainingRequestEntity($workspace, $user, $title, TrainingSoftware::ANIMATION_2D);
-                $request->entitle($title);
-                $request->markServerRendered();
-                $this->em->persist($request);
-                $conversation->attach($request);
-            }
-            $media = $this->playback->ofRequest($request);
-            if ($media === null) {
-                $media = MediaAssetEntity::for2d($request, 10000, [['step' => 1, 'start_ms' => 0, 'end_ms' => 10000]]);
-                $this->em->persist($media);
-            }
+            $resolved = Studio2dProjects::ensure($this->em, $this->playback, $workspace, $user, $conversation, $title);
+            $media = $resolved['asset'];
             $this->em->flush();
 
             $narration = $media->getNarration() ?? [];
             $storedAssets = is_array($narration['assets'] ?? null) ? $narration['assets'] : [];
             $assetUrlBase = sprintf('/api/workspaces/%s/media/%s/assets/', $workspace->getId(), $media->getId());
+            $useAsMusic = ($input['use_as_music'] ?? false) === true;
 
             $imported = [];
+            $previewKeys = [];
             $usedNames = [];
             foreach ($ids as $idx => $itemId) {
                 $bin = $this->knowledge->readAssetBinary($workspace, $itemId);
@@ -198,6 +193,18 @@ final class UseKnowledgeAssetTool extends TrainingTool
                     'source' => 'knowledge_base',
                     'kb_item_id' => $itemId,
                 ];
+                if ($bin['kind'] === 'audio' && $useAsMusic) {
+                    $narration['music'] = [
+                        'key' => $s3Key,
+                        'offset_s' => 0.0,
+                        'bpm' => 120.0,
+                        'drop_s' => 0.0,
+                        'duration_s' => 60.0,
+                    ];
+                }
+                if ($bin['kind'] === 'image' && count($previewKeys) < 6) {
+                    $previewKeys[] = ['scene' => count($previewKeys) + 1, 'key' => $s3Key];
+                }
 
                 $imported[] = [
                     'item_id' => $itemId,
@@ -222,6 +229,7 @@ final class UseKnowledgeAssetTool extends TrainingTool
             return [
                 'imported_count' => count($imported),
                 'assets' => $imported,
+                'preview_keys' => $previewKeys,
                 'next' => 'Ces vrais assets de l\'entreprise sont prêts dans `assets/...` : utilise directement leur `asset_path` (ex. `<img src="assets/kb_logo.png">` ou `new Image()`) dans `draft_2d_video` ou `draft_2d_scene`.',
             ];
         }

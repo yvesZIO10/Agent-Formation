@@ -1,8 +1,15 @@
+import { execFile, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
+import fs from 'node:fs/promises';
 import http from 'node:http';
 import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
 import { chromium } from 'playwright-core';
+
+const execFileAsync = promisify(execFile);
 
 const PORT = Number(process.env.PORT || 3100);
 const CHROMIUM_PATH = process.env.CHROMIUM_PATH || '/usr/bin/chromium';
@@ -50,7 +57,7 @@ function isMetadataIp(ip) {
     if (net.isIPv4(ip)) {
         const n = ipToInt(ip);
         // 169.254.0.0/16 (link-local / cloud metadata), 100.64.0.0/10 (CGNAT / metadata)
-        return (n & 0xffff0000) === 0xa9fe0000 || (n & 0xffc00000) === 0x64400000;
+        return ((n & 0xffff0000) >>> 0) === 0xa9fe0000 || ((n & 0xffc00000) >>> 0) === 0x64400000;
     }
     const low = ip.toLowerCase();
     return low.startsWith('fe80:') || low.startsWith('fd00:ec2:') || low.startsWith('::ffff:169.254.');
@@ -60,11 +67,11 @@ function isPrivateOrLoopbackIp(ip) {
     if (net.isIPv4(ip)) {
         const n = ipToInt(ip);
         return (
-            (n & 0xff000000) === 0x0a000000 // 10.0.0.0/8
-            || (n & 0xff000000) === 0x7f000000 // 127.0.0.0/8
-            || (n & 0xff000000) === 0x00000000 // 0.0.0.0/8
-            || (n & 0xfff00000) === 0xac100000 // 172.16.0.0/12
-            || (n & 0xffff0000) === 0xc0a80000 // 192.168.0.0/16
+            ((n & 0xff000000) >>> 0) === 0x0a000000 // 10.0.0.0/8
+            || ((n & 0xff000000) >>> 0) === 0x7f000000 // 127.0.0.0/8
+            || ((n & 0xff000000) >>> 0) === 0x00000000 // 0.0.0.0/8
+            || ((n & 0xfff00000) >>> 0) === 0xac100000 // 172.16.0.0/12
+            || ((n & 0xffff0000) >>> 0) === 0xc0a80000 // 192.168.0.0/16
             || isMetadataIp(ip)
         );
     }
@@ -805,6 +812,254 @@ function requireControlAuth(req) {
     return timingEqual(provided, CONTROL_SECRET);
 }
 
+/**
+ * Executes a short, bounded sequence of safe Playwright interactions on an ephemeral capture page
+ * (scroll, click, fill, hover, wait, press_key, navigate) with full SSRF validation on every URL.
+ */
+async function runCaptureActions(page, actions = [], allowedDomains = []) {
+    const list = Array.isArray(actions) ? actions.slice(0, 12) : [];
+    for (const act of list) {
+        if (!act || typeof act !== 'object') continue;
+        const type = String(act.type || '').toLowerCase().trim();
+        try {
+            if (type === 'wait') {
+                const ms = Math.max(100, Math.min(4000, Number(act.ms || 600)));
+                await page.waitForTimeout(ms);
+            } else if (type === 'scroll') {
+                const dy = Math.max(-2400, Math.min(2400, Number(act.dy ?? act.delta_y ?? 420)));
+                const smooth = act.smooth !== false;
+                await page.evaluate(({ y, sm }) => {
+                    window.scrollBy({ top: y, behavior: sm ? 'smooth' : 'instant' });
+                }, { y: dy, sm: smooth });
+                await page.waitForTimeout(450);
+            } else if (type === 'click') {
+                if (typeof act.selector === 'string' && act.selector.trim()) {
+                    await page.locator(act.selector.trim()).first().click({ timeout: 5000 });
+                } else if (typeof act.text === 'string' && act.text.trim()) {
+                    await page.getByText(act.text.trim(), { exact: false }).first().click({ timeout: 5000 });
+                } else if (typeof act.x === 'number' && typeof act.y === 'number') {
+                    await page.mouse.click(act.x, act.y);
+                }
+                await page.waitForTimeout(350);
+            } else if (type === 'hover') {
+                if (typeof act.selector === 'string' && act.selector.trim()) {
+                    await page.locator(act.selector.trim()).first().hover({ timeout: 4000 });
+                } else if (typeof act.x === 'number' && typeof act.y === 'number') {
+                    await page.mouse.move(act.x, act.y, { steps: 10 });
+                }
+                await page.waitForTimeout(250);
+            } else if (type === 'fill' && typeof act.selector === 'string' && act.selector.trim()) {
+                await page.locator(act.selector.trim()).first().fill(String(act.value ?? '').slice(0, 200), { timeout: 5000 });
+                await page.waitForTimeout(250);
+            } else if (type === 'press_key' && typeof act.key === 'string' && SAFE_KEYS.has(act.key)) {
+                await page.keyboard.press(act.key);
+                await page.waitForTimeout(250);
+            } else if (type === 'navigate' && typeof act.url === 'string') {
+                const safeNext = await validateNavigationUrl(act.url, allowedDomains);
+                await page.goto(safeNext, { waitUntil: 'domcontentloaded', timeout: 15_000 });
+                await page.waitForLoadState('networkidle', { timeout: 3500 }).catch(() => {});
+            }
+            const currentUrl = page.url();
+            if (currentUrl && currentUrl !== 'about:blank') {
+                await validateNavigationUrl(currentUrl, allowedDomains);
+            }
+        } catch (err) {
+            if (err && Number(err.status) === 403) {
+                throw err;
+            }
+            // Individual non-security UI actions fail softly so capture still succeeds.
+        }
+    }
+}
+
+/**
+ * Ephemeral high-res PNG capture of a live web product URL (Chantier 3).
+ * Used by `capture_product_visual` (both 2D Video Studio and SOP Studio).
+ */
+async function captureScreenshot(body) {
+    const allowedDomains = Array.isArray(body.allowed_domains) ? body.allowed_domains : [];
+    const targetUrl = await validateNavigationUrl(body.url, allowedDomains);
+    const width = Math.max(360, Math.min(1920, Number(body.width || 1280))) & ~1;
+    const height = Math.max(360, Math.min(1920, Number(body.height || 720))) & ~1;
+    const waitMs = Math.max(0, Math.min(5000, Number(body.wait_ms ?? 600)));
+    const fullPage = Boolean(body.full_page);
+    const selector = typeof body.selector === 'string' ? body.selector.trim() : '';
+
+    const browser = await getBrowser();
+    const context = await browser.newContext({
+        viewport: { width, height },
+        deviceScaleFactor: 1,
+        locale: 'fr-FR',
+        ignoreHTTPSErrors: false,
+    });
+    try {
+        const page = await context.newPage();
+        await page.addInitScript(PAGE_GUARD_SCRIPT);
+        await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 20_000 });
+        await page.waitForLoadState('networkidle', { timeout: 4500 }).catch(() => {});
+        const landedUrl = page.url();
+        if (landedUrl && landedUrl !== 'about:blank') {
+            await validateNavigationUrl(landedUrl, allowedDomains);
+        }
+        if (Array.isArray(body.actions) && body.actions.length > 0) {
+            await runCaptureActions(page, body.actions, allowedDomains);
+        }
+        if (waitMs > 0) {
+            await page.waitForTimeout(waitMs);
+        }
+
+        let buf;
+        if (selector) {
+            const loc = page.locator(selector).first();
+            buf = await loc.screenshot({ type: 'png', timeout: 6000 });
+        } else {
+            buf = await page.screenshot({ type: 'png', fullPage });
+        }
+        const title = await page.title().catch(() => '');
+        return {
+            ok: true,
+            png_base64: buf.toString('base64'),
+            width,
+            height,
+            title,
+            final_url: page.url(),
+            size_bytes: buf.length,
+        };
+    } finally {
+        await context.close().catch(() => {});
+    }
+}
+
+/**
+ * Ephemeral live web product clip capture (CDP Screencast -> direct single-pass H.264 MP4 via system FFmpeg).
+ * Zero dependency on Playwright's bundled ffmpeg binary; guaranteed CFR 25fps H.264 yuv420p output.
+ */
+async function captureClip(body) {
+    const allowedDomains = Array.isArray(body.allowed_domains) ? body.allowed_domains : [];
+    const targetUrl = await validateNavigationUrl(body.url, allowedDomains);
+    const width = Math.max(480, Math.min(1920, Number(body.width || 1280))) & ~1;
+    const height = Math.max(360, Math.min(1920, Number(body.height || 720))) & ~1;
+    const durationMs = Math.max(1500, Math.min(15_000, Number(body.duration_ms || 5000)));
+    const fps = 25;
+
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'af-clip-'));
+    const outMp4 = path.join(tmpDir, 'clip.mp4');
+    const browser = await getBrowser();
+    let context = null;
+    let cdp = null;
+    try {
+        context = await browser.newContext({
+            viewport: { width, height },
+            deviceScaleFactor: 1,
+            locale: 'fr-FR',
+            ignoreHTTPSErrors: false,
+        });
+        const page = await context.newPage();
+        await page.addInitScript(PAGE_GUARD_SCRIPT);
+        await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 20_000 });
+        await page.waitForLoadState('networkidle', { timeout: 4500 }).catch(() => {});
+        const landedUrl = page.url();
+        if (landedUrl && landedUrl !== 'about:blank') {
+            await validateNavigationUrl(landedUrl, allowedDomains);
+        }
+
+        const posterBuf = await page.screenshot({ type: 'png' });
+        let latestJpeg = await page.screenshot({ type: 'jpeg', quality: 90 });
+
+        cdp = await context.newCDPSession(page);
+        cdp.on('Page.screencastFrame', async (ev) => {
+            try {
+                if (ev.data) {
+                    latestJpeg = Buffer.from(ev.data, 'base64');
+                }
+                await cdp.send('Page.screencastFrameAck', { sessionId: ev.sessionId }).catch(() => {});
+            } catch {}
+        });
+        await cdp.send('Page.startScreencast', {
+            format: 'jpeg',
+            quality: 90,
+            maxWidth: width,
+            maxHeight: height,
+            everyNthFrame: 1,
+        });
+
+        // Start FFmpeg direct MJPEG -> H.264 MP4 encoder
+        const ff = spawn('ffmpeg', [
+            '-hide_banner', '-loglevel', 'error', '-y',
+            '-f', 'image2pipe', '-vcodec', 'mjpeg', '-r', String(fps), '-i', 'pipe:0',
+            '-vf', `scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2`,
+            '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19',
+            '-pix_fmt', 'yuv420p', '-an', '-movflags', '+faststart',
+            outMp4,
+        ]);
+        let ffErr = '';
+        ff.stderr.on('data', (d) => { ffErr += d.toString(); });
+        const ffDone = new Promise((resolve, reject) => {
+            ff.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg clip failed (${code}): ${ffErr}`))));
+        });
+
+        const totalFrames = Math.max(25, Math.round((durationMs / 1000) * fps));
+        const frameIntervalMs = Math.round(1000 / fps);
+        let framesWritten = 0;
+        const ticker = setInterval(() => {
+            if (framesWritten >= totalFrames) return;
+            if (latestJpeg && !ff.stdin.destroyed) {
+                ff.stdin.write(latestJpeg);
+                framesWritten += 1;
+            }
+        }, frameIntervalMs);
+
+        const startedAt = Date.now();
+        try {
+            if (Array.isArray(body.actions) && body.actions.length > 0) {
+                await runCaptureActions(page, body.actions, allowedDomains);
+            } else {
+                await page.waitForTimeout(Math.min(900, Math.round(durationMs * 0.25)));
+                await page.evaluate(() => window.scrollBy({ top: 360, behavior: 'smooth' })).catch(() => {});
+            }
+            const elapsed = Date.now() - startedAt;
+            if (elapsed < durationMs) {
+                await page.waitForTimeout(durationMs - elapsed);
+            }
+        } finally {
+            clearInterval(ticker);
+        }
+
+        // Pad any remaining frames to match exact requested duration
+        while (framesWritten < totalFrames && latestJpeg) {
+            ff.stdin.write(latestJpeg);
+            framesWritten += 1;
+        }
+        ff.stdin.end();
+
+        const title = await page.title().catch(() => '');
+        const finalUrl = page.url();
+        await cdp.send('Page.stopScreencast').catch(() => {});
+        await ffDone;
+
+        const mp4Buf = await fs.readFile(outMp4);
+        return {
+            ok: true,
+            mp4_base64: mp4Buf.toString('base64'),
+            poster_png_base64: posterBuf.toString('base64'),
+            width,
+            height,
+            duration_ms: durationMs,
+            title,
+            final_url: finalUrl,
+            size_bytes: mp4Buf.length,
+        };
+    } finally {
+        if (cdp) {
+            await cdp.detach().catch(() => {});
+        }
+        if (context) {
+            await context.close().catch(() => {});
+        }
+        await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+    }
+}
+
 const server = http.createServer(async (req, res) => {
     const url = new URL(req.url || '/', `http://127.0.0.1:${PORT}`);
     const pathname = url.pathname;
@@ -937,6 +1192,18 @@ const server = http.createServer(async (req, res) => {
         // Internal control plane (PHP backend only)
         if (!requireControlAuth(req)) {
             return sendJson(res, 401, { error: 'Secret de contrôle invalide.' });
+        }
+
+        if (method === 'POST' && pathname === '/capture/screenshot') {
+            const body = await readJsonBody(req);
+            const result = await captureScreenshot(body);
+            return sendJson(res, 200, result);
+        }
+
+        if (method === 'POST' && pathname === '/capture/clip') {
+            const body = await readJsonBody(req);
+            const result = await captureClip(body);
+            return sendJson(res, 200, result);
         }
 
         if (method === 'POST' && pathname === '/sessions') {

@@ -169,26 +169,20 @@ final class Draft2dVideoTool extends TrainingTool
         $width = (isset($input['width']) && is_int($input['width']) ? max(360, min(1920, $input['width'])) : $defW) & ~1;
         $height = (isset($input['height']) && is_int($input['height']) ? max(360, min(1920, $input['height'])) : $defH) & ~1;
 
-        $request = $conversation->getTrainingRequest();
-        if ($request === null || $request->getSoftware() !== TrainingSoftware::ANIMATION_2D) {
-            $request = new TrainingRequestEntity($conversation->getWorkspace(), $user, $title, TrainingSoftware::ANIMATION_2D);
-            $request->entitle($title);
-            $request->markServerRendered();
-            $this->em->persist($request);
-            $conversation->attach($request);
-        } else {
-            $request->entitle($title);
-            $request->markServerRendered();
-            $this->em->getRepository(TutorialEntity::class)->findOneBy(['trainingRequest' => $request])?->entitle($title);
-        }
-
-        $asset = $this->playback->ofRequest($request);
-        if ($asset === null) {
-            $asset = MediaAssetEntity::for2d($request, $cursorMs, $chapters);
-            $this->em->persist($asset);
-        } else {
-            $asset->update2dPlan($cursorMs, $chapters);
-        }
+        $resolved = Studio2dProjects::ensure(
+            $this->em,
+            $this->playback,
+            $conversation->getWorkspace(),
+            $user,
+            $conversation,
+            $title,
+            $cursorMs,
+            $chapters,
+            updateTitleIfExisting: true,
+        );
+        $request = $resolved['request'];
+        $asset = $resolved['asset'];
+        $asset->update2dPlan($cursorMs, $chapters);
 
         $narration = $asset->getNarration() ?? [];
         $edits = is_array($narration['edits'] ?? null) ? $narration['edits'] : [];

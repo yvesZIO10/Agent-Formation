@@ -55,6 +55,8 @@ const TOOL_LABELS = {
     prepare_voiceover: 'Enregistrement de la voix off',
     generate_music: 'Composition de la bande-son',
     fetch_stock_media: 'Recherche de visuels photo',
+    capture_product_visual: 'Capture en direct du produit',
+    import_media_to_project: 'Importation de médias dans la vidéo',
     render_2d_video: 'Préparation du rendu final',
     mount_video: 'Préparation du montage vidéo',
     inspect_recorded_video: 'Inspection de la vidéo enregistrée',

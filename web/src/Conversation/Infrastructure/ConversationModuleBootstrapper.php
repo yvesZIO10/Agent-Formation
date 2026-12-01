@@ -14,10 +14,12 @@ use Conversation\Application\Tools\OpenQuestionsTool;
 use Conversation\Application\Tools\BuildCourseTool;
 use Conversation\Application\Tools\BuildPathTool;
 use Conversation\Application\Tools\CallAppApiTool;
+use Conversation\Application\Tools\CaptureProductVisualTool;
 use Conversation\Application\Tools\CheckSoftwareUpdatesTool;
 use Conversation\Application\Tools\CreateTrainingRequestTool;
 use Conversation\Application\Tools\FindTutorialsTool;
 use Conversation\Application\Tools\GetReplayDiffTool;
+use Conversation\Application\Tools\ImportMediaToProjectTool;
 use Conversation\Application\Tools\InspectRecordedVideoTool;
 use Conversation\Application\Tools\ListAppEndpointsTool;
 use Conversation\Application\Tools\PublishCourseTool;
@@ -114,6 +116,9 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         // Enterprise Knowledge Base RAG search & company visual/media asset importer.
         SearchKnowledgeBaseTool::class,
         UseKnowledgeAssetTool::class,
+        // Bidirectional product visual capture & workspace media importer (Chantier 3).
+        CaptureProductVisualTool::class,
+        ImportMediaToProjectTool::class,
     ];
 
     public function __construct(

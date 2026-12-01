@@ -706,6 +706,33 @@ fn telecharger_assets_2d(plateforme: &Plateforme, dir_hf: &Path, tache: &Value) 
         recuperer(&plateforme.http, url, &chemin)?;
         if nom.ends_with(".mp4") {
             preparer_clip_video_ia(&chemin, nom, tache);
+        } else if nom.ends_with(".webm") || nom.ends_with(".mov") {
+            let mp4_nom = format!("{}.mp4", nom.trim_end_matches(".webm").trim_end_matches(".mov"));
+            let mp4_chemin = dir_assets.join(&mp4_nom);
+            if hls::ffmpeg(&[
+                "-hide_banner".into(),
+                "-loglevel".into(),
+                "error".into(),
+                "-y".into(),
+                "-i".into(),
+                chemin.display().to_string(),
+                "-c:v".into(),
+                "libx264".into(),
+                "-preset".into(),
+                "veryfast".into(),
+                "-crf".into(),
+                "19".into(),
+                "-pix_fmt".into(),
+                "yuv420p".into(),
+                "-an".into(),
+                "-movflags".into(),
+                "+faststart".into(),
+                mp4_chemin.display().to_string(),
+            ])
+            .is_ok()
+            {
+                preparer_clip_video_ia(&mp4_chemin, &mp4_nom, tache);
+            }
         } else {
             if a_scenes {
                 let _ = fs::copy(&chemin, dir_scenes_assets.join(nom));
@@ -848,14 +875,31 @@ fn preparer_composition_2d(dir_hf: &Path, tache: &Value, logo: Option<&Path>) ->
             let html = item["html"].as_str().unwrap_or_default().to_string();
             let tr = item["transition"].as_str().unwrap_or("wipe_left").to_string();
             let video_asset = item["video_asset"].as_str().map(str::to_string);
+            let video_assets: Vec<String> = item["video_assets"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect();
             scenes.push(hyperframes::SceneModulaire {
                 num,
                 html,
                 transition: tr,
                 video_asset,
+                video_assets,
             });
         }
-        return hyperframes::preparer_scenes_modulaires(dir_hf, &scenes, &tache["audio_timing"], logo);
+        let largeur = (tache["width"].as_u64().unwrap_or(1920).clamp(360, 1920) as u32) & !1;
+        let hauteur = (tache["height"].as_u64().unwrap_or(1080).clamp(360, 1920) as u32) & !1;
+        return hyperframes::preparer_scenes_modulaires(
+            dir_hf,
+            &scenes,
+            &tache["audio_timing"],
+            logo,
+            largeur,
+            hauteur,
+        );
     }
     let html_brut = tache["html"].as_str().unwrap_or_default();
     hyperframes::verifier_html(html_brut)?;

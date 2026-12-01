@@ -1089,6 +1089,12 @@ class ConversationTurns
             'fetch_stock_media' => 'Sélection de photos réelles…',
             'ask_questions' => 'Préparation de quelques questions…',
             'search_style_references' => 'Exploration de directions artistiques…',
+            'capture_product_visual' => match ((string) ($input['mode'] ?? '')) {
+                'web_clip' => 'Capture vidéo en direct du produit…',
+                'desktop_guide' => 'Recherche des captures produit disponibles…',
+                default => 'Capture haute netteté de l\'écran produit…',
+            },
+            'import_media_to_project' => 'Importation de médias réels dans le projet vidéo…',
             'inspect_recorded_video' => 'Inspection visuelle de la vidéo enregistrée…',
             'edit_video' => 'Retouche de la vidéo et des effets visuels…',
             'retouch_in_openscreen' => 'Envoi des retouches au poste de montage…',

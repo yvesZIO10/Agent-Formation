@@ -25,7 +25,7 @@ import { VoiceConsole, useVoice } from './VoiceMode.jsx';
 const Canvas = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.Canvas })));
 const VIDEO_READY = 'La vidéo est prête';
 /** Video production tools whose draft, preview, and final playback live in the Canvas panel. */
-const VIDEO_TOOLS = ['prepare_voiceover', 'generate_music', 'fetch_stock_media', 'generate_scene_images', 'generate_scene_videos', 'draft_2d_scene', 'draft_2d_video', 'render_2d_video', 'inspect_recorded_video', 'edit_video', 'mount_video'];
+const VIDEO_TOOLS = ['prepare_voiceover', 'generate_music', 'fetch_stock_media', 'capture_product_visual', 'import_media_to_project', 'generate_scene_images', 'generate_scene_videos', 'draft_2d_scene', 'draft_2d_video', 'render_2d_video', 'inspect_recorded_video', 'edit_video', 'mount_video'];
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { Tooltip } from '../ui/tooltip';
 
@@ -69,6 +69,8 @@ const toolLabels = () => ({
     draft_2d_video: 'Vidéo animée préparée',
     draft_webinar: 'Webinaire live préparé',
     fetch_stock_media: 'Banque photo préparée',
+    capture_product_visual: 'Visuel produit capturé',
+    import_media_to_project: 'Médias importés dans le projet',
     prepare_voiceover: 'Voix off & timings Whisper prêts',
     generate_music: 'Bande-son composée',
     generate_scene_videos: 'Plans vidéo générés',

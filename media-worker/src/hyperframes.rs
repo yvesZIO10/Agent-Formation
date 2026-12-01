@@ -325,13 +325,14 @@ pub fn preparer_dossier(dossier: &Path, html: &str, logo: Option<&Path>) -> Resu
     fs::write(dossier.join("index.html"), html).map_err(|e| e.to_string())
 }
 
-/// Une scène isolée dans le moteur modulaire scène-par-scène (optionnellement accompagnée d'un plan vidéo IA).
+/// Une scène isolée dans le moteur modulaire scène-par-scène (optionnellement accompagnée d'un ou plusieurs plans vidéo).
 #[derive(Clone, Debug)]
 pub struct SceneModulaire {
     pub num: usize,
     pub html: String,
     pub transition: String,
     pub video_asset: Option<String>,
+    pub video_assets: Vec<String>,
 }
 
 /// Vérifie qu'un chemin de vidéo IA locale reste strictement dans `assets/<nom>.mp4`.
@@ -340,45 +341,65 @@ pub fn valider_asset_video(chemin: &str) -> Option<String> {
     let nom = clean.strip_prefix("assets/")?;
     let base = nom.strip_suffix(".mp4")?;
     if base.is_empty()
-        || base.len() > 48
+        || base.len() > 56
         || base.contains("..")
         || !base
             .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'_' | b'-'))
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'_' | b'-' | b'.'))
     {
         return None;
     }
     Some(format!("assets/{base}.mp4"))
 }
 
-/// Extrait `data-ai-video="assets/nom.mp4"` si la scène déclare un encart vidéo dans son HTML.
-fn detecter_video_html(html: &str) -> Option<String> {
+/// Extrait tous les `data-ai-video="assets/nom.mp4"` déclarés dans le HTML de la scène (jusqu'à 4).
+fn detecter_videos_html(html: &str) -> Vec<String> {
     let lower = html.to_ascii_lowercase();
-    let idx = lower.find("data-ai-video=")?;
-    let rest = &lower[idx + 14..];
-    let quote = rest.as_bytes().first().copied()?;
-    if quote != b'"' && quote != b'\'' {
-        return None;
+    let mut out = Vec::new();
+    let mut cursor = 0;
+    while let Some(rel) = lower[cursor..].find("data-ai-video=") {
+        let start = cursor + rel + 14;
+        let rest = &lower[start..];
+        let Some(quote) = rest.as_bytes().first().copied() else {
+            break;
+        };
+        if quote != b'"' && quote != b'\'' {
+            cursor = start + 1;
+            continue;
+        }
+        let after = &rest[1..];
+        let Some(end) = after.find(quote as char) else {
+            break;
+        };
+        if let Some(valid) = valider_asset_video(&after[..end]) {
+            if !out.contains(&valid) && out.len() < 4 {
+                out.push(valid);
+            }
+        }
+        cursor = start + 1 + end + 1;
     }
-    let after = &rest[1..];
-    let end = after.find(quote as char)?;
-    valider_asset_video(&after[..end])
+    out
 }
 
 /// Prépare un dossier HyperFrames modulaire scène-par-scène :
 /// chaque scène est isolée dans `scenes/scene_N.html` (CSS/JS 100 % isolés, accès identique à `vendor/` et `logo.png`),
-/// pilotée par un orchestrateur maître `index.html` qui gère `window.__AUDIO_TIMING` (converti en secondes !),
-/// les transitions cinéma avec flou directionnel (`push_left`, `push_up`, `clock_wipe`, etc.)
-/// et l'incrustation native de plans vidéo IA (`<video class="scene-ai-video" data-start="..." data-duration="...">`).
+/// pilotée par un orchestrateur maître `index.html` respectant `largeur × hauteur` (16:9, 1:1, 9:16, 4:5),
+/// les transitions cinéma avec flou directionnel et jusqu'à 4 plans vidéo simultanés par scène.
 pub fn preparer_scenes_modulaires(
     dossier: &Path,
     scenes: &[SceneModulaire],
     timing: &Value,
     logo: Option<&Path>,
+    largeur: u32,
+    hauteur: u32,
 ) -> Result<(), String> {
     if scenes.is_empty() {
         return Err("aucune scène modulaire à assembler".into());
     }
+    let w = (largeur.clamp(360, 1920)) & !1;
+    let h = (hauteur.clamp(360, 1920)) & !1;
+    let inset_w_lim = w.saturating_sub(70);
+    let inset_h_lim = h.saturating_sub(50);
     let dir_scenes = dossier.join("scenes");
     let vendor_root = dossier.join("vendor");
     let vendor_scenes = dir_scenes.join("vendor");
@@ -419,23 +440,31 @@ pub fn preparer_scenes_modulaires(
                 (idx as f64 * step, step)
             });
 
-        let video_opt = sc
-            .video_asset
-            .as_deref()
-            .and_then(valider_asset_video)
-            .or_else(|| detecter_video_html(&sc.html));
+        let mut scene_videos: Vec<String> = Vec::new();
+        for raw_v in sc.video_asset.iter().chain(sc.video_assets.iter()) {
+            if let Some(v) = valider_asset_video(raw_v) {
+                if !scene_videos.contains(&v) && scene_videos.len() < 4 {
+                    scene_videos.push(v);
+                }
+            }
+        }
+        for v in detecter_videos_html(&sc.html) {
+            if !scene_videos.contains(&v) && scene_videos.len() < 4 {
+                scene_videos.push(v);
+            }
+        }
 
-        let video_tag = match video_opt {
-            Some(va) => format!(
-                r#"    <video class="scene-ai-video" id="vid-{idx}" data-scene-idx="{idx}" data-asset="{va}" src="{va}" poster="{va}.poster.jpg" muted playsinline preload="auto" data-start="{start_s:.3}" data-duration="{dur_s:.3}" data-track-index="0" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;z-index:1;background:url('{va}.poster.jpg') center/cover no-repeat;"></video>
+        let mut video_tags = String::new();
+        for (vidx, va) in scene_videos.iter().enumerate() {
+            video_tags.push_str(&format!(
+                r#"    <video class="scene-ai-video" id="vid-{idx}-{vidx}" data-scene-idx="{idx}" data-asset="{va}" src="{va}" poster="{va}.poster.jpg" muted playsinline preload="auto" data-start="{start_s:.3}" data-duration="{dur_s:.3}" data-track-index="{vidx}" style="position:absolute;left:0;top:0;width:{w}px;height:{h}px;object-fit:cover;z-index:1;background:url('{va}.poster.jpg') center/cover no-repeat;"></video>
 "#
-            ),
-            None => String::new(),
-        };
+            ));
+        }
 
         stages_html.push_str(&format!(
             r#"  <div class="scene-stage" id="stage-{idx}">
-{video_tag}    <iframe class="scene-frame" id="sc-{idx}" src="scenes/{fname}" scrolling="no" allowtransparency="true"></iframe>
+{video_tags}    <iframe class="scene-frame" id="sc-{idx}" src="scenes/{fname}" scrolling="no" allowtransparency="true"></iframe>
   </div>
 "#
         ));
@@ -451,22 +480,22 @@ pub fn preparer_scenes_modulaires(
 <script src="vendor/motion-physics.js"></script>
 <style>
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-  html, body {{ width: 1920px; height: 1080px; overflow: hidden; background: #0B0D12; }}
-  #root {{ position: relative; width: 1920px; height: 1080px; overflow: hidden; }}
+  html, body {{ width: {w}px; height: {h}px; overflow: hidden; background: #0B0D12; }}
+  #root {{ position: relative; width: {w}px; height: {h}px; overflow: hidden; }}
   .scene-stage {{
-    position: absolute; inset: 0; width: 1920px; height: 1080px;
+    position: absolute; inset: 0; width: {w}px; height: {h}px;
     overflow: hidden; opacity: 0; visibility: hidden; z-index: 1;
     transform-origin: center center;
   }}
   .scene-frame {{
-    position: absolute; inset: 0; width: 1920px; height: 1080px;
+    position: absolute; inset: 0; width: {w}px; height: {h}px;
     border: 0; display: block; pointer-events: none;
     background: transparent; z-index: 2;
   }}
 </style>
 </head>
 <body>
-<div id="root" data-composition-id="main" data-start="0" data-duration="{total_s}" data-width="1920" data-height="1080">
+<div id="root" data-composition-id="main" data-start="0" data-duration="{total_s}" data-width="{w}" data-height="{h}">
   <svg width="0" height="0" style="position:absolute;pointer-events:none">
     <defs>
       <filter id="hf-blur-x"><feGaussianBlur id="hf-blur-x-node" in="SourceGraphic" stdDeviation="0,0" /></filter>
@@ -479,7 +508,7 @@ window.__timelines = window.__timelines || {{}};
 (function () {{
   var stages = Array.from(document.querySelectorAll('.scene-stage'));
   var frames = stages.map(function (st) {{ return st.querySelector('iframe.scene-frame'); }});
-  var videos = stages.map(function (st) {{ return st.querySelector('video.scene-ai-video'); }});
+  var videosByStage = stages.map(function (st) {{ return Array.from(st.querySelectorAll('video.scene-ai-video')); }});
   var transitions = [{transitions_arr}];
   var blurX = document.getElementById('hf-blur-x-node');
   var blurY = document.getElementById('hf-blur-y-node');
@@ -516,44 +545,47 @@ window.__timelines = window.__timelines || {{}};
   }}
 
   function syncVideoSlot(idx) {{
-    var vid = videos[idx];
+    var list = videosByStage[idx] || [];
     var f = frames[idx];
-    if (!vid || !f || !f.contentDocument) return;
-    try {{
-      var asset = vid.getAttribute('data-asset') || '';
-      var slot = f.contentDocument.querySelector('[data-ai-video="' + asset + '"]') || f.contentDocument.querySelector('[data-ai-video]');
-      var next = vid.nextElementSibling;
-      var renderImg = (next && next.classList && next.classList.contains('__render_frame__')) ? next : null;
-      if (!slot) {{
-        vid.style.left = '0px';
-        vid.style.top = '0px';
-        vid.style.width = '1920px';
-        vid.style.height = '1080px';
-        vid.style.borderRadius = '0px';
-        vid.style.boxShadow = 'none';
-        vid.style.zIndex = '1';
-        vid.style.opacity = '1';
-        return;
-      }}
-      var r = slot.getBoundingClientRect();
-      var cs = f.contentWindow.getComputedStyle(slot);
-      var fit = slot.getAttribute('data-fit') || 'cover';
-      var isInset = r.width < 1850 || r.height < 1030;
-      var z = isInset ? (slot.getAttribute('data-layer') === 'behind' ? '1' : '3') : '1';
-      var targets = renderImg ? [vid, renderImg] : [vid];
-      for (var k = 0; k < targets.length; k++) {{
-        var el = targets[k];
-        el.style.left = r.left.toFixed(2) + 'px';
-        el.style.top = r.top.toFixed(2) + 'px';
-        el.style.width = Math.max(2, r.width).toFixed(2) + 'px';
-        el.style.height = Math.max(2, r.height).toFixed(2) + 'px';
-        el.style.borderRadius = cs.borderRadius || '0px';
-        el.style.boxShadow = cs.boxShadow && cs.boxShadow !== 'none' ? cs.boxShadow : 'none';
-        el.style.opacity = cs.opacity || '1';
-        el.style.objectFit = fit;
-        el.style.zIndex = z;
-      }}
-    }} catch (_e) {{}}
+    if (!list.length || !f || !f.contentDocument) return;
+    for (var v = 0; v < list.length; v++) {{
+      var vid = list[v];
+      try {{
+        var asset = vid.getAttribute('data-asset') || '';
+        var slot = f.contentDocument.querySelector('[data-ai-video="' + asset + '"]') || (list.length === 1 ? f.contentDocument.querySelector('[data-ai-video]') : null);
+        var next = vid.nextElementSibling;
+        var renderImg = (next && next.classList && next.classList.contains('__render_frame__')) ? next : null;
+        if (!slot) {{
+          vid.style.left = '0px';
+          vid.style.top = '0px';
+          vid.style.width = '{w}px';
+          vid.style.height = '{h}px';
+          vid.style.borderRadius = '0px';
+          vid.style.boxShadow = 'none';
+          vid.style.zIndex = '1';
+          vid.style.opacity = '1';
+          continue;
+        }}
+        var r = slot.getBoundingClientRect();
+        var cs = f.contentWindow.getComputedStyle(slot);
+        var fit = slot.getAttribute('data-fit') || 'cover';
+        var isInset = r.width < {inset_w_lim} || r.height < {inset_h_lim};
+        var z = isInset ? (slot.getAttribute('data-layer') === 'behind' ? '1' : '3') : '1';
+        var targets = renderImg ? [vid, renderImg] : [vid];
+        for (var k = 0; k < targets.length; k++) {{
+          var el = targets[k];
+          el.style.left = r.left.toFixed(2) + 'px';
+          el.style.top = r.top.toFixed(2) + 'px';
+          el.style.width = Math.max(2, r.width).toFixed(2) + 'px';
+          el.style.height = Math.max(2, r.height).toFixed(2) + 'px';
+          el.style.borderRadius = cs.borderRadius || '0px';
+          el.style.boxShadow = cs.boxShadow && cs.boxShadow !== 'none' ? cs.boxShadow : 'none';
+          el.style.opacity = cs.opacity || '1';
+          el.style.objectFit = fit;
+          el.style.zIndex = z;
+        }}
+      }} catch (_e) {{}}
+    }}
   }}
 
   function seekFrame(idx, localSec) {{
@@ -604,11 +636,11 @@ window.__timelines = window.__timelines || {{}};
         if (inTrans) {{
           if (kind === 'push_left') {{
             el.style.clipPath = 'none';
-            el.style.transform = 'translateX(' + ((1 - p) * 1920).toFixed(2) + 'px)';
+            el.style.transform = 'translateX(' + ((1 - p) * {w}).toFixed(2) + 'px)';
             el.style.filter = vel > 0.04 ? 'url(#hf-blur-x)' : 'none';
           }} else if (kind === 'push_up') {{
             el.style.clipPath = 'none';
-            el.style.transform = 'translateY(' + ((1 - p) * 1080).toFixed(2) + 'px)';
+            el.style.transform = 'translateY(' + ((1 - p) * {h}).toFixed(2) + 'px)';
             el.style.filter = vel > 0.04 ? 'url(#hf-blur-y)' : 'none';
           }} else if (kind === 'clock_wipe') {{
             el.style.clipPath = clockPolygon(p);
@@ -646,10 +678,10 @@ window.__timelines = window.__timelines || {{}};
         el.style.zIndex = '5';
         el.style.clipPath = 'none';
         if (kind === 'push_left') {{
-          el.style.transform = 'translateX(' + (-p * 1920).toFixed(2) + 'px)';
+          el.style.transform = 'translateX(' + (-p * {w}).toFixed(2) + 'px)';
           el.style.filter = vel > 0.04 ? 'url(#hf-blur-x)' : 'none';
         }} else if (kind === 'push_up') {{
-          el.style.transform = 'translateY(' + (-p * 1080).toFixed(2) + 'px)';
+          el.style.transform = 'translateY(' + (-p * {h}).toFixed(2) + 'px)';
           el.style.filter = vel > 0.04 ? 'url(#hf-blur-y)' : 'none';
         }} else {{
           el.style.transform = 'scale(' + (1 + 0.04 * p).toFixed(4) + ')';
@@ -1394,20 +1426,22 @@ mod tests {
     }
 
     #[test]
-    fn preparer_scenes_modulaires_incruste_video_ia() {
+    fn preparer_scenes_modulaires_incruste_video_ia_et_multi_slots_vertical() {
         let tmp = std::env::temp_dir().join(format!("hf_test_vid_{}", std::process::id()));
         let _ = fs::remove_dir_all(&tmp);
         let sc = vec![SceneModulaire {
             num: 1,
-            html: r#"<!DOCTYPE html><html><body><div data-composition-id="main" data-duration="8"><div data-ai-video="assets/intro_bureau.mp4"></div></div></body></html>"#.into(),
+            html: r#"<!DOCTYPE html><html><body><div data-composition-id="main" data-duration="8"><div data-ai-video="assets/intro_bureau.mp4"></div><div data-ai-video="assets/cap_demo.mp4"></div></div></body></html>"#.into(),
             transition: "push_left".into(),
             video_asset: None,
+            video_assets: vec![],
         }];
         let timing = json!({"total_ms": 8000, "scenes": [{"step": 1, "start": 0, "duration": 8000}]});
-        preparer_scenes_modulaires(&tmp, &sc, &timing, None).expect("prep ok");
+        preparer_scenes_modulaires(&tmp, &sc, &timing, None, 1080, 1920).expect("prep ok");
         let master = fs::read_to_string(tmp.join("index.html")).expect("index");
-        assert!(master.contains(r#"<video class="scene-ai-video""#));
+        assert!(master.contains(r#"data-width="1080" data-height="1920""#));
         assert!(master.contains(r#"src="assets/intro_bureau.mp4""#));
+        assert!(master.contains(r#"src="assets/cap_demo.mp4""#));
         assert!(master.contains(r#"poster="assets/intro_bureau.mp4.poster.jpg""#));
         assert!(master.contains(r#"data-start="0.000" data-duration="8.000""#));
         let _ = fs::remove_dir_all(&tmp);

@@ -481,7 +481,7 @@ class MediaJobs
         $modular = $this->modularScenesPayload($comp);
         $sfx = $this->sfxTimeline($comp, $plan['audio_timing']);
 
-        $hasVideoAsset = array_filter($modular, static fn(array $s): bool => !empty($s['video_asset'])) !== [];
+        $hasVideoAsset = array_filter($modular, static fn(array $s): bool => !empty($s['video_asset']) || !empty($s['video_assets'])) !== [];
         $fps = (int) ($comp['fps'] ?? ($modular !== [] ? 60 : 30));
         if ($hasVideoAsset) {
             $fps = min(30, $fps);
@@ -541,11 +541,15 @@ class MediaJobs
                 continue;
             }
             $videoAsset = is_string($s['video_asset'] ?? null) && $s['video_asset'] !== '' ? $s['video_asset'] : null;
+            $videoAssets = is_array($s['video_assets'] ?? null)
+                ? array_values(array_filter($s['video_assets'], static fn(mixed $v): bool => is_string($v) && $v !== ''))
+                : ($videoAsset !== null ? [$videoAsset] : []);
             $out[] = [
                 'step' => (int) ($s['step'] ?? (count($out) + 1)),
                 'html' => $s['html'],
                 'transition' => is_string($s['transition'] ?? null) ? $s['transition'] : 'wipe_left',
                 'video_asset' => $videoAsset,
+                'video_assets' => $videoAssets,
             ];
         }
 
