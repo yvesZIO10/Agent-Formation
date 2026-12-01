@@ -10,11 +10,14 @@ use Agent\Domain\Entities\MediaAssetEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Domain\ValueObjects\TrainingSoftware;
 use Agent\Infrastructure\MediaStore;
+use Ai\Application\Agent\AgentContext;
+use Ai\Application\Agent\AgentToolInterface;
 use Assistant\Application\WorkspaceKnowledge;
 use Conversation\Domain\Entities\ConversationEntity;
 use Doctrine\ORM\EntityManagerInterface;
 use RuntimeException;
 use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 
 /**
@@ -22,7 +25,7 @@ use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
  * or directly import real company logos, product screenshots, photos, and audio/video clips
  * into the active 2D/hybrid Video Studio (`assets/...`) so every creation uses authentic brand assets.
  */
-final class UseKnowledgeAssetTool extends TrainingTool
+final class UseKnowledgeAssetTool extends TrainingTool implements AgentToolInterface
 {
     public const MAX_IMPORT = 24;
 
@@ -78,13 +81,36 @@ final class UseKnowledgeAssetTool extends TrainingTool
                     'type' => 'string',
                     'description' => 'Filtre tag optionnel, ex. "logo" ou "produit" (pour list_assets).',
                 ],
+                'use_as_music' => [
+                    'type' => 'boolean',
+                    'description' => 'Pour import_to_video avec un fichier audio : l\'attacher comme piste musicale mixée du film.',
+                ],
             ], ['action']),
         ];
     }
 
+    public function execute(AgentContext $context, array $input): array
+    {
+        if ($context->user === null) {
+            throw new RuntimeException('Authentification requise pour accéder aux assets de la base de connaissances.');
+        }
+        $this->checkCreator($context->workspace, $context->user);
+
+        return $this->runInWorkspace($context->workspace, $context->user, $context->conversation, $input);
+    }
+
     protected function run(ConversationEntity $conversation, UserEntity $user, array $input): array
     {
-        $workspace = $conversation->getWorkspace();
+        return $this->runInWorkspace($conversation->getWorkspace(), $user, $conversation, $input);
+    }
+
+    /** @param array<string,mixed> $input */
+    private function runInWorkspace(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        ?ConversationEntity $conversation,
+        array $input,
+    ): array {
         $action = (string) ($input['action'] ?? '');
 
         if ($action === 'list_assets') {
@@ -128,6 +154,9 @@ final class UseKnowledgeAssetTool extends TrainingTool
         }
 
         if ($action === 'import_to_video') {
+            if ($conversation === null) {
+                throw new RuntimeException("L'import vers le studio vidéo 2D requiert une conversation de création vidéo active. Pour illustrer un SOP, utilise `list_assets` puis `insert_sop_visual` avec son `file_url`.");
+            }
             $ids = is_array($input['item_ids'] ?? null) ? array_values(array_filter($input['item_ids'], 'is_string')) : [];
             if ($ids === [] && is_string($input['item_id'] ?? null) && trim($input['item_id']) !== '') {
                 $ids = [trim($input['item_id'])];
@@ -143,26 +172,17 @@ final class UseKnowledgeAssetTool extends TrainingTool
             $title = is_string($input['title'] ?? null) && trim($input['title']) !== ''
                 ? mb_substr(trim($input['title']), 0, Draft2dVideoTool::TITLE_MAX)
                 : 'Film animé';
-            $request = $conversation->getTrainingRequest();
-            if ($request === null || $request->getSoftware() !== TrainingSoftware::ANIMATION_2D) {
-                $request = new TrainingRequestEntity($workspace, $user, $title, TrainingSoftware::ANIMATION_2D);
-                $request->entitle($title);
-                $request->markServerRendered();
-                $this->em->persist($request);
-                $conversation->attach($request);
-            }
-            $media = $this->playback->ofRequest($request);
-            if ($media === null) {
-                $media = MediaAssetEntity::for2d($request, 10000, [['step' => 1, 'start_ms' => 0, 'end_ms' => 10000]]);
-                $this->em->persist($media);
-            }
+            $resolved = Studio2dProjects::ensure($this->em, $this->playback, $workspace, $user, $conversation, $title);
+            $media = $resolved['asset'];
             $this->em->flush();
 
             $narration = $media->getNarration() ?? [];
             $storedAssets = is_array($narration['assets'] ?? null) ? $narration['assets'] : [];
             $assetUrlBase = sprintf('/api/workspaces/%s/media/%s/assets/', $workspace->getId(), $media->getId());
+            $useAsMusic = ($input['use_as_music'] ?? false) === true;
 
             $imported = [];
+            $previewKeys = [];
             $usedNames = [];
             foreach ($ids as $idx => $itemId) {
                 $bin = $this->knowledge->readAssetBinary($workspace, $itemId);
@@ -198,6 +218,18 @@ final class UseKnowledgeAssetTool extends TrainingTool
                     'source' => 'knowledge_base',
                     'kb_item_id' => $itemId,
                 ];
+                if ($bin['kind'] === 'audio' && $useAsMusic) {
+                    $narration['music'] = [
+                        'key' => $s3Key,
+                        'offset_s' => 0.0,
+                        'bpm' => 120.0,
+                        'drop_s' => 0.0,
+                        'duration_s' => 60.0,
+                    ];
+                }
+                if ($bin['kind'] === 'image' && count($previewKeys) < 6) {
+                    $previewKeys[] = ['scene' => count($previewKeys) + 1, 'key' => $s3Key];
+                }
 
                 $imported[] = [
                     'item_id' => $itemId,
@@ -222,6 +254,7 @@ final class UseKnowledgeAssetTool extends TrainingTool
             return [
                 'imported_count' => count($imported),
                 'assets' => $imported,
+                'preview_keys' => $previewKeys,
                 'next' => 'Ces vrais assets de l\'entreprise sont prêts dans `assets/...` : utilise directement leur `asset_path` (ex. `<img src="assets/kb_logo.png">` ou `new Image()`) dans `draft_2d_video` ou `draft_2d_scene`.',
             ];
         }

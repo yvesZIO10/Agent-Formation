@@ -7,6 +7,8 @@ namespace Conversation\Application\Tools;
 use Agent\Application\TrainingRequests;
 use Agent\Domain\ValueObjects\TrainingRequestStatus;
 use Agent\Domain\ValueObjects\TrainingSoftware;
+use Ai\Application\Agent\AgentContext;
+use Ai\Application\Agent\AgentToolInterface;
 use Conversation\Application\ToolRefusal;
 use Conversation\Domain\Entities\ConversationAttachmentEntity;
 use Conversation\Domain\Entities\ConversationEntity;
@@ -14,10 +16,11 @@ use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 use RuntimeException;
 use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 
-/** The request of the thread: the agent of a workstation explores it and proposes a scenario. */
-final class CreateTrainingRequestTool extends TrainingTool
+/** The request of the thread (or standalone from SOP Studio): the agent of a workstation explores it and proposes a scenario. */
+final class CreateTrainingRequestTool extends TrainingTool implements AgentToolInterface
 {
     public function __construct(
         TrainingRequests $requests,
@@ -51,9 +54,27 @@ final class CreateTrainingRequestTool extends TrainingTool
         ];
     }
 
+    public function execute(AgentContext $context, array $input): array
+    {
+        if ($context->user === null || !$context->isCreator()) {
+            throw new RuntimeException('Seul un créateur peut lancer un enregistrement tutoriel.');
+        }
+
+        return $this->createRequest($context->workspace, $context->user, $context->conversation, $input);
+    }
+
     protected function run(ConversationEntity $conversation, UserEntity $user, array $input): array
     {
-        $current = $conversation->getTrainingRequest();
+        return $this->createRequest($conversation->getWorkspace(), $user, $conversation, $input);
+    }
+
+    /**
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
+    private function createRequest(WorkspaceEntity $workspace, UserEntity $user, ?ConversationEntity $conversation, array $input): array
+    {
+        $current = $conversation?->getTrainingRequest();
         $over = array_values(array_filter(TrainingRequestStatus::cases(), static fn(TrainingRequestStatus $s): bool => $s->isFinished()));
         if ($current !== null && !in_array($current->getStatus(), $over, true)) {
             throw new ToolRefusal('Ce fil a déjà une demande en cours.', 'Suis-la avec get_job_status.');
@@ -71,10 +92,10 @@ final class CreateTrainingRequestTool extends TrainingTool
 
         // Checked before anything is created: a wrong name leaves no request behind.
         $name = trim((string) ($input['fichier'] ?? ''));
-        $sample = $name === '' ? null : $this->sample($conversation, $name);
+        $sample = ($name === '' || $conversation === null) ? null : $this->sample($conversation, $name);
         $application = isset($input['application']) ? trim((string) $input['application']) : null;
         try {
-            $request = $this->requests->create($conversation->getWorkspace(), $user, $prompt, $software, $url ?: null, $application ?: null);
+            $request = $this->requests->create($workspace, $user, $prompt, $software, $url ?: null, $application ?: null);
         } catch (InvalidArgumentException) {
             throw new RuntimeException($software === TrainingSoftware::APPLICATION
                 ? 'Pour un autre logiciel, il faut son nom (255 caractères au plus) ou son emplacement sur le poste.'
@@ -83,9 +104,9 @@ final class CreateTrainingRequestTool extends TrainingTool
         if ($sample !== null) {
             $request->useSample($sample);
         }
-        $conversation->attach($request);
+        $conversation?->attach($request);
 
-        return ['created' => true, 'next' => "Le PC du créateur va explorer la tâche et proposer un scénario : un message l'annoncera dans ce fil. "
+        return ['created' => true, 'next' => "Le PC du créateur va explorer la tâche et proposer un scénario. "
             . "Si `workstation.state` n'est pas `online`, dis-le au créateur avec `workstation.hint`."]
             + $this->requests->progress($request);
     }

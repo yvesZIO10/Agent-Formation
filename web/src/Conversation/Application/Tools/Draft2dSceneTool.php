@@ -72,7 +72,16 @@ final class Draft2dSceneTool extends TrainingTool
                     . '5) **INCRUSTATION MÉDIAS IA** : '
                     . '• **Images IA (`generate_scene_images` → `assets/<nom>.png`)** : affiche `<img src="assets/nom.png" style="width:100%;height:100%;object-fit:cover;">` dans une carte arrondie, un écran partagé ou un fond avec léger zoom Ken Burns + voile sombre. '
                     . '• **Vidéos IA (`generate_scene_videos` → `assets/<nom>.mp4`)** : pour un fond cinéma plein écran, passe `video_asset: "assets/nom.mp4"`, mets `html, body { background: transparent; }`, ajoute un voile dégradé sombre (`linear-gradient`) pour la lisibilité et anime tes titres/cartes par-dessus. Pour un encart vidéo dans un cadre arrondi / écran partagé / mockup, passe `video_asset: "assets/nom.mp4"` ET place `<div data-ai-video="assets/nom.mp4" style="position:absolute; left:920px; top:140px; width:880px; height:640px; border-radius:28px;"></div>` dans le HTML (ajoute `data-layer="behind"` si tu veux des badges/textes HTML par-dessus cet encart transparent).'],
-                'video_asset' => ['type' => 'string', 'description' => 'Chemin local d\'un plan vidéo IA généré par `generate_scene_videos` à incruster dans cette scène, ex. "assets/intro_bureau.mp4".'],
+                'video_asset' => ['type' => 'string', 'description' => 'Chemin local d\'un plan vidéo IA ou clip produit (`capture_product_visual` / `import_media_to_project`) à incruster dans cette scène, ex. "assets/cap_demo.mp4".'],
+                'video_assets' => [
+                    'type' => 'array',
+                    'maxItems' => 4,
+                    'items' => ['type' => 'string'],
+                    'description' => 'Jusqu\'à 4 clips vidéo locaux (`assets/*.mp4`) incrustés simultanément dans cette scène (chacun lié à son `<div data-ai-video="assets/..."></div>`).',
+                ],
+                'aspect_ratio' => ['type' => 'string', 'enum' => ['16:9', '1:1', '9:16', '4:5'], 'description' => 'Format du film modulaire : "16:9" (1920×1080 défaut), "1:1" (1440×1440), "9:16" (1080×1920), "4:5" (1080×1350).'],
+                'width' => ['type' => 'integer', 'minimum' => 360, 'maximum' => 1920, 'description' => 'Largeur native en pixels (optionnel, 1920 par défaut).'],
+                'height' => ['type' => 'integer', 'minimum' => 360, 'maximum' => 1920, 'description' => 'Hauteur native en pixels (optionnel, 1080 par défaut).'],
                 'transition' => ['type' => 'string', 'enum' => self::TRANSITIONS, 'description' => 'Transition physique cinéma avec flou directionnel de mouvement (`push_left` whip-pan horizontal, `push_up` whip-tilt vertical, `clock_wipe` balayage radial, `wipe_left`, `wipe_up`, `circle_reveal`, `zoom_in`, `morph_flash`, `cut`). Jamais un simple fondu mou.'],
                 'sfx' => [
                     'type' => 'array',
@@ -126,16 +135,27 @@ final class Draft2dSceneTool extends TrainingTool
             ? $input['transition']
             : ($sceneNum === 1 ? 'cut' : 'wipe_left');
         $voiceText = is_string($input['voice_text'] ?? null) ? trim($input['voice_text']) : '';
-        $videoAsset = null;
+        $videoAssets = [];
+        $pushVideo = static function (string $raw) use (&$videoAssets): void {
+            $candidate = strtolower(trim($raw));
+            if (preg_match('/\Aassets\/[a-z0-9][a-z0-9_.-]{0,56}\.mp4\z/', $candidate) === 1 && !in_array($candidate, $videoAssets, true) && count($videoAssets) < 4) {
+                $videoAssets[] = $candidate;
+            }
+        };
         if (is_string($input['video_asset'] ?? null)) {
-            $candidate = strtolower(trim($input['video_asset']));
-            if (preg_match('/\Aassets\/[a-z0-9][a-z0-9_-]{0,40}\.mp4\z/', $candidate) === 1) {
-                $videoAsset = $candidate;
+            $pushVideo($input['video_asset']);
+        }
+        foreach (is_array($input['video_assets'] ?? null) ? $input['video_assets'] : [] as $va) {
+            if (is_string($va)) {
+                $pushVideo($va);
             }
         }
-        if ($videoAsset === null && preg_match('/data-ai-video\s*=\s*["\'](assets\/[a-z0-9][a-z0-9_-]{0,40}\.mp4)["\']/i', $html, $vm) === 1) {
-            $videoAsset = strtolower($vm[1]);
+        if (preg_match_all('/data-ai-video\s*=\s*["\'](assets\/[a-z0-9][a-z0-9_.-]{0,56}\.mp4)["\']/i', $html, $vm) > 0) {
+            foreach ($vm[1] as $found) {
+                $pushVideo($found);
+            }
         }
+        $videoAsset = $videoAssets[0] ?? null;
 
         $sfx = [];
         foreach (is_array($input['sfx'] ?? null) ? array_slice($input['sfx'], 0, 10) : [] as $item) {
@@ -157,27 +177,27 @@ final class Draft2dSceneTool extends TrainingTool
             $sfx[] = $entry;
         }
 
-        $request = $conversation->getTrainingRequest();
         $titleInput = is_string($input['title'] ?? null) ? trim($input['title']) : '';
-        $title = $titleInput !== '' ? mb_substr($titleInput, 0, Draft2dVideoTool::TITLE_MAX) : ($request?->getTitle() ?: $sceneTitle);
+        $existingReq = $conversation->getTrainingRequest();
+        $title = $titleInput !== ''
+            ? mb_substr($titleInput, 0, Draft2dVideoTool::TITLE_MAX)
+            : (($existingReq !== null && $existingReq->getSoftware() === TrainingSoftware::ANIMATION_2D && $existingReq->getTitle() !== null)
+                ? $existingReq->getTitle()
+                : $sceneTitle);
 
-        if ($request === null || $request->getSoftware() !== TrainingSoftware::ANIMATION_2D) {
-            $request = new TrainingRequestEntity($conversation->getWorkspace(), $user, $title, TrainingSoftware::ANIMATION_2D);
-            $request->entitle($title);
-            $request->markServerRendered();
-            $this->em->persist($request);
-            $conversation->attach($request);
-        } elseif ($titleInput !== '') {
-            $request->entitle($title);
-            $request->markServerRendered();
-            $this->em->getRepository(TutorialEntity::class)->findOneBy(['trainingRequest' => $request])?->entitle($title);
-        }
-
-        $asset = $this->playback->ofRequest($request);
-        if ($asset === null) {
-            $asset = MediaAssetEntity::for2d($request, (int) round($dur * 1000), [['step' => 1, 'start_ms' => 0, 'end_ms' => (int) round($dur * 1000)]]);
-            $this->em->persist($asset);
-        }
+        $resolved = Studio2dProjects::ensure(
+            $this->em,
+            $this->playback,
+            $conversation->getWorkspace(),
+            $user,
+            $conversation,
+            $title,
+            (int) round($dur * 1000),
+            [['step' => 1, 'start_ms' => 0, 'end_ms' => (int) round($dur * 1000)]],
+            updateTitleIfExisting: $titleInput !== '',
+        );
+        $request = $resolved['request'];
+        $asset = $resolved['asset'];
 
         $narration = $asset->getNarration() ?? [];
         $edits = is_array($narration['edits'] ?? null) ? $narration['edits'] : [];
@@ -205,8 +225,19 @@ final class Draft2dSceneTool extends TrainingTool
             'transition' => $transition,
             'sfx' => $sfx,
             'video_asset' => $videoAsset,
+            'video_assets' => $videoAssets,
         ];
         uksort($modular, static fn(string $a, string $b): int => (int) $a <=> (int) $b);
+
+        [$defW, $defH] = match ($input['aspect_ratio'] ?? null) {
+            '1:1' => [1440, 1440],
+            '9:16' => [1080, 1920],
+            '4:5' => [1080, 1350],
+            '16:9' => [1920, 1080],
+            default => [(int) ($comp['width'] ?? 1920), (int) ($comp['height'] ?? 1080)],
+        };
+        $width = (isset($input['width']) && is_int($input['width']) ? max(360, min(1920, $input['width'])) : $defW) & ~1;
+        $height = (isset($input['height']) && is_int($input['height']) ? max(360, min(1920, $input['height'])) : $defH) & ~1;
 
         // Rebuild ordered scenes list, chapters, total duration, and smart 60fps/30fps selection
         $scenes = [];
@@ -216,7 +247,7 @@ final class Draft2dSceneTool extends TrainingTool
         foreach ($modular as $s) {
             $durMs = max(2000, (int) $s['duration_ms']);
             $step = (int) $s['step'];
-            if (str_contains((string) $s['html'], 'WebGLRenderer') || !empty($s['video_asset'])) {
+            if (str_contains((string) $s['html'], 'WebGLRenderer') || !empty($s['video_asset']) || !empty($s['video_assets'])) {
                 $hasHeavyMedia = true;
             }
             $scenes[] = [
@@ -240,6 +271,8 @@ final class Draft2dSceneTool extends TrainingTool
             'modular_scenes' => $modular,
             'html' => '',
             'fps' => $fps,
+            'width' => $width,
+            'height' => $height,
             'duration_ms' => $cursorMs,
             'scenes' => $scenes,
         ];

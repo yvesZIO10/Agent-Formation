@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Admin\Api\Options;
 
 use Adbar\Dot;
+use Ai\Application\AiModels;
 use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use JsonException;
@@ -36,6 +37,7 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
         #[Inject('config.dirs.uploads')]
         private string $uploadDir,
         ?ImageUploadHelper $helper = null,
+        private ?AiModels $aiModels = null,
     ) {
         $this->helper = $helper;
     }
@@ -75,6 +77,7 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
         $payload = (object) $payloadValues;
         $this->normalizeBillingOptions($payload);
         $this->normalizeMarketOptions($payload);
+        $this->normalizeAiRoleOptions($payload);
         $this->normalizeAssistantOptions($payload);
         $this->normalizeAgentOptions($payload);
         $this->normalizeWebinarOptions($payload);
@@ -269,7 +272,50 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
     }
 
     /**
-     * The assistant of the learners (lot 7, PR 2): a Claude model for the questions, a stronger one for those that
+     * Unified agentic engine model roles (`ai.model_primary`, `ai.model_fast`, `ai.model_complex`).
+     * Accepts any enabled conversational LLM from `AiModels` (Anthropic direct or OpenRouter).
+     */
+    private function normalizeAiRoleOptions(object $payload): void
+    {
+        if (!isset($payload->ai) || (!is_array($payload->ai) && !is_object($payload->ai))) {
+            return;
+        }
+        $allowed = $this->allowedLlmKeys();
+        $ai = (array) $payload->ai;
+        foreach (['model_primary', 'model_fast', 'model_complex'] as $key) {
+            if (!array_key_exists($key, $ai)) {
+                continue;
+            }
+            $val = trim((string) $ai[$key]);
+            if ($val === '') {
+                $ai[$key] = null;
+                continue;
+            }
+            if (!in_array($val, $allowed, true)) {
+                throw new UnprocessableEntityException('Choose an enabled AI model of the list.', "ai.{$key}");
+            }
+            $ai[$key] = $val;
+        }
+        $payload->ai = $ai;
+    }
+
+    /** @return list<string> */
+    private function allowedLlmKeys(): array
+    {
+        $keys = \Assistant\Application\LearnerAssistant::MODELS;
+        if ($this->aiModels !== null) {
+            foreach ($this->aiModels->all() as $model) {
+                if ($model->isEnabled() && $model->canConverse()) {
+                    $keys[] = $model->getModelKey();
+                }
+            }
+        }
+
+        return array_values(array_unique($keys));
+    }
+
+    /**
+     * The assistant of the learners (lot 7, PR 2): an LLM model for the questions, a stronger one for those that
      * mix several courses, and how many questions a person may ask a day.
      */
     private function normalizeAssistantOptions(object $payload): void
@@ -277,10 +323,11 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
         if (!isset($payload->assistant)) {
             return;
         }
+        $allowed = $this->allowedLlmKeys();
         $assistant = (array) $payload->assistant;
         foreach (['model', 'model_complex'] as $key) {
-            if (array_key_exists($key, $assistant) && !in_array($assistant[$key], \Assistant\Application\LearnerAssistant::MODELS, true)) {
-                throw new UnprocessableEntityException('Choose a Claude model of the list.', "assistant.{$key}");
+            if (array_key_exists($key, $assistant) && !in_array($assistant[$key], $allowed, true)) {
+                throw new UnprocessableEntityException('Choose an enabled AI model of the list.', "assistant.{$key}");
             }
         }
         if (array_key_exists('daily_limit', $assistant)) {

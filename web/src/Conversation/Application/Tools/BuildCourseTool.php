@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Conversation\Application\Tools;
 
 use Agent\Application\TrainingRequests;
+use Ai\Application\Agent\AgentContext;
+use Ai\Application\Agent\AgentToolInterface;
 use Conversation\Domain\Entities\ConversationEntity;
 use Learning\Application\Courses;
 use Learning\Domain\Entities\CourseEntity;
 use RuntimeException;
 use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 
 /**
@@ -18,7 +21,7 @@ use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
  * that block publication until filled progressively via `manage_course_lessons`.
  * Runs only on the click of its confirmation card (ConversationToolbox::CONFIRMED).
  */
-final class BuildCourseTool extends TrainingTool
+final class BuildCourseTool extends TrainingTool implements AgentToolInterface
 {
     public function __construct(
         TrainingRequests $requests,
@@ -103,7 +106,25 @@ final class BuildCourseTool extends TrainingTool
         ];
     }
 
+    public function execute(AgentContext $context, array $input): array
+    {
+        if ($context->user === null || !$context->isCreator()) {
+            throw new RuntimeException('Seul un créateur peut bâtir une formation.');
+        }
+
+        return $this->assembleCourse($context->workspace, $context->user, $input);
+    }
+
     protected function run(ConversationEntity $conversation, UserEntity $user, array $input): array
+    {
+        return $this->assembleCourse($conversation->getWorkspace(), $user, $input);
+    }
+
+    /**
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
+    private function assembleCourse(WorkspaceEntity $workspace, UserEntity $user, array $input): array
     {
         $sections = [];
         foreach (is_array($input['sections'] ?? null) ? $input['sections'] : [] as $s) {
@@ -118,7 +139,7 @@ final class BuildCourseTool extends TrainingTool
                 throw new RuntimeException("La section « {$s['title']} » doit contenir `lessons` ou `tutorials`.");
             }
         }
-        $course = $this->courses->assemble($conversation->getWorkspace(), $user, (string) ($input['title'] ?? ''), $input, $sections);
+        $course = $this->courses->assemble($workspace, $user, (string) ($input['title'] ?? ''), $input, $sections);
         $plannedCount = (int) ($course['planned_count'] ?? 0);
 
         return [

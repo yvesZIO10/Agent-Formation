@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Learning\Application;
 
 use Agent\Infrastructure\MediaStore;
+use Ai\Application\LlmGateway;
 use Assistant\Application\WorkspaceKnowledge;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -61,6 +62,8 @@ final class WebinarBroadcastService
         private string $baseUrl = 'https://api.openai.com',
         #[Inject(WebinarRelayClient::class)]
         private ?WebinarRelayClient $relay = null,
+        #[Inject(LlmGateway::class)]
+        private ?LlmGateway $llm = null,
     ) {
     }
 
@@ -828,12 +831,7 @@ final class WebinarBroadcastService
             }
         }
 
-        // 3. Semantic AI moderation + duplicate merge when OpenAI key is available.
-        $key = trim((string) $this->apiKey);
-        if ($key === '') {
-            return ['spam' => false, 'duplicate_of' => null];
-        }
-
+        // 3. Semantic AI moderation + duplicate merge via unified LlmGateway::ROLE_FAST (Anthropic + OpenRouter), fallback OpenAI.
         $existingList = [];
         foreach (array_slice($existing, 0, 20) as $q) {
             $existingList[] = "- {$q['id']}: {$q['question']}";
@@ -841,48 +839,77 @@ final class WebinarBroadcastService
         $existingBlock = $existingList !== []
             ? "Existing questions in this webinar:\n" . implode("\n", $existingList)
             : 'No existing questions yet.';
+        $modSystem = 'You moderate live business webinar Q&A. Return strict JSON: {"spam":boolean,"duplicate_of":string|null}. Mark spam=true ONLY for abusive insults, promotional links, gibberish, or trolling. Mark duplicate_of="<existing_uuid>" ONLY when the new question asks essentially the exact same thing as one of the existing questions.';
+        $modUser = "{$existingBlock}\n\nNew attendee question: {$question}";
 
-        $payload = [
-            'model' => 'gpt-4o-mini',
-            'temperature' => 0.0,
-            'response_format' => ['type' => 'json_object'],
-            'messages' => [
-                [
-                    'role' => 'system',
-                    'content' => 'You moderate live business webinar Q&A. Return strict JSON: {"spam":boolean,"duplicate_of":string|null}. Mark spam=true ONLY for abusive insults, promotional links, gibberish, or trolling. Mark duplicate_of="<existing_uuid>" ONLY when the new question asks essentially the exact same thing as one of the existing questions.',
-                ],
-                [
-                    'role' => 'user',
-                    'content' => "{$existingBlock}\n\nNew attendee question: {$question}",
-                ],
-            ],
-        ];
+        $parsed = null;
+        if ($this->llm !== null && $this->llm->isConfiguredFor(null, LlmGateway::ROLE_FAST)) {
+            try {
+                $modSchema = [
+                    'type' => 'object',
+                    'additionalProperties' => false,
+                    'properties' => [
+                        'spam' => ['type' => 'boolean'],
+                        'duplicate_of' => ['type' => ['string', 'null']],
+                    ],
+                    'required' => ['spam', 'duplicate_of'],
+                ];
+                $parsed = $this->llm->completeJson(
+                    [['role' => 'user', 'content' => $modUser]],
+                    $modSchema,
+                    [
+                        'role' => LlmGateway::ROLE_FAST,
+                        'system' => $modSystem,
+                        'max_tokens' => 180,
+                        'thinking' => ['type' => 'disabled'],
+                    ],
+                );
+            } catch (Throwable) {
+                $parsed = null;
+            }
+        }
 
-        try {
-            $req = $this->requests->createRequest('POST', rtrim($this->baseUrl, '/') . '/v1/chat/completions')
-                ->withHeader('Authorization', 'Bearer ' . $key)
-                ->withHeader('Content-Type', 'application/json')
-                ->withBody($this->streams->createStream(json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)));
-            $res = $this->http->withHttpsOnly()->withMaxDuration(10)->sendRequest($req);
-            if ($res->getStatusCode() !== 200) {
+        if (!is_array($parsed)) {
+            $key = trim((string) $this->apiKey);
+            if ($key === '') {
                 return ['spam' => false, 'duplicate_of' => null];
             }
-            $data = json_decode((string) $res->getBody(), true);
-            $parsed = json_decode((string) ($data['choices'][0]['message']['content'] ?? ''), true);
-            if (!is_array($parsed)) {
-                return ['spam' => false, 'duplicate_of' => null];
-            }
-            $dup = is_string($parsed['duplicate_of'] ?? null) && Uuid::isValid($parsed['duplicate_of'])
-                ? strtolower($parsed['duplicate_of'])
-                : null;
-
-            return [
-                'spam' => !empty($parsed['spam']),
-                'duplicate_of' => $dup,
+            $payload = [
+                'model' => 'gpt-4o-mini',
+                'temperature' => 0.0,
+                'response_format' => ['type' => 'json_object'],
+                'messages' => [
+                    ['role' => 'system', 'content' => $modSystem],
+                    ['role' => 'user', 'content' => $modUser],
+                ],
             ];
-        } catch (Throwable) {
+            try {
+                $req = $this->requests->createRequest('POST', rtrim($this->baseUrl, '/') . '/v1/chat/completions')
+                    ->withHeader('Authorization', 'Bearer ' . $key)
+                    ->withHeader('Content-Type', 'application/json')
+                    ->withBody($this->streams->createStream(json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)));
+                $res = $this->http->withHttpsOnly()->withMaxDuration(10)->sendRequest($req);
+                if ($res->getStatusCode() !== 200) {
+                    return ['spam' => false, 'duplicate_of' => null];
+                }
+                $data = json_decode((string) $res->getBody(), true);
+                $parsed = json_decode((string) ($data['choices'][0]['message']['content'] ?? ''), true);
+            } catch (Throwable) {
+                return ['spam' => false, 'duplicate_of' => null];
+            }
+        }
+
+        if (!is_array($parsed)) {
             return ['spam' => false, 'duplicate_of' => null];
         }
+        $dup = is_string($parsed['duplicate_of'] ?? null) && Uuid::isValid($parsed['duplicate_of'])
+            ? strtolower($parsed['duplicate_of'])
+            : null;
+
+        return [
+            'spam' => !empty($parsed['spam']),
+            'duplicate_of' => $dup,
+        ];
     }
 
     /** @return list<string> */
@@ -938,23 +965,40 @@ final class WebinarBroadcastService
             default => 'French',
         };
 
+        $kbBlock = $excerpts !== []
+            ? "Verified company knowledge & slides:\n- " . implode("\n- ", $excerpts)
+            : 'No extra document excerpts found.';
+        $qaSystem = "You are {$agentName}, live webinar host for {$company} presenting \"{$webinar['title']}\". Answer the attendee's question aloud in {$langName}, warmly addressing {$authorName} by first name in the very first sentence. Keep it natural, clear, spoken (2 to 4 sentences, zero markdown, zero bullets), strictly grounded in the verified knowledge provided. If a detail is not in the knowledge base, say honestly that the team will follow up right after the webinar.";
+        $qaUser = "{$kbBlock}\n\nQuestion from {$authorName}: {$question}";
+
+        if ($this->llm !== null && $this->llm->isConfiguredFor($ctx['workspace'], LlmGateway::ROLE_FAST)) {
+            try {
+                $res = $this->llm->complete(
+                    [['role' => 'user', 'content' => $qaUser]],
+                    [
+                        'workspace' => $ctx['workspace'],
+                        'role' => LlmGateway::ROLE_FAST,
+                        'system' => $qaSystem,
+                        'max_tokens' => 450,
+                        'thinking' => ['type' => 'disabled'],
+                    ],
+                );
+                $content = trim($res['text']);
+                if ($content !== '') {
+                    return mb_substr($content, 0, 1200);
+                }
+            } catch (Throwable) {
+            }
+        }
+
         $key = trim((string) $this->apiKey);
         if ($key !== '') {
-            $kbBlock = $excerpts !== []
-                ? "Verified company knowledge & slides:\n- " . implode("\n- ", $excerpts)
-                : 'No extra document excerpts found.';
             $payload = [
                 'model' => 'gpt-4o-mini',
                 'temperature' => 0.4,
                 'messages' => [
-                    [
-                        'role' => 'system',
-                        'content' => "You are {$agentName}, live webinar host for {$company} presenting \"{$webinar['title']}\". Answer the attendee's question aloud in {$langName}, warmly addressing {$authorName} by first name in the very first sentence. Keep it natural, clear, spoken (2 to 4 sentences, zero markdown, zero bullets), strictly grounded in the verified knowledge provided. If a detail is not in the knowledge base, say honestly that the team will follow up right after the webinar.",
-                    ],
-                    [
-                        'role' => 'user',
-                        'content' => "{$kbBlock}\n\nQuestion from {$authorName}: {$question}",
-                    ],
+                    ['role' => 'system', 'content' => $qaSystem],
+                    ['role' => 'user', 'content' => $qaUser],
                 ],
             ];
             try {

@@ -75,6 +75,28 @@ final class DemoBrowserClient
     }
 
     /**
+     * Captures an ephemeral high-res PNG screenshot of a live web product URL (Chantier 3).
+     *
+     * @param array<string,mixed> $payload
+     * @return array<string,mixed>
+     */
+    public function captureScreenshot(array $payload): array
+    {
+        return $this->call('POST', '/capture/screenshot', $payload);
+    }
+
+    /**
+     * Captures a short live web product clip (Playwright recordVideo -> H.264 MP4) with poster PNG (Chantier 3).
+     *
+     * @param array<string,mixed> $payload
+     * @return array<string,mixed>
+     */
+    public function captureClip(array $payload): array
+    {
+        return $this->call('POST', '/capture/clip', $payload);
+    }
+
+    /**
      * Encrypts a sandbox demo password at rest using AES-256-GCM.
      */
     public static function encryptSecret(string $plaintext): string

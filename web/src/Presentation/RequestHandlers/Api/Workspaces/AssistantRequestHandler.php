@@ -69,7 +69,7 @@ class AssistantRequestHandler extends WorkspaceApi implements RequestHandlerInte
         if ($this->assistant->askedToday($user) >= $this->assistant->settings()['daily_limit']) {
             throw new HttpException(message: 'You have asked every question of the day.', statusCode: StatusCode::TOO_MANY_REQUESTS, errorCode: 'too_many_questions');
         }
-        if (!$this->assistant->isConfigured()) {
+        if (!$this->assistant->isConfigured($workspace)) {
             throw new HttpException(message: 'Claude is not configured.', statusCode: StatusCode::SERVICE_UNAVAILABLE, errorCode: 'claude_unavailable');
         }
         $ask = fn(\Closure $onText): array => $this->assistant->ask($workspace, $user, $courses, $question, $course, $lesson, $follows, $onText);

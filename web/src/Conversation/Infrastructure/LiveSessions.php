@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Conversation\Infrastructure;
 
+use Ai\Application\Agent\CapabilityProfile;
+use Ai\Application\Agent\CapabilityRegistry;
 use Assistant\Application\SopStudio;
 use Conversation\Application\ConversationToolbox;
 use Conversation\Application\ConversationTurns;
@@ -66,6 +68,7 @@ class LiveSessions
         private StreamFactoryInterface $streams,
         private ConversationToolbox $toolbox,
         private ConversationTurns $turns,
+        private CapabilityRegistry $registry,
         #[Inject('config.dirs.root')]
         private string $root,
         #[Inject('option.openai.api_key')]
@@ -151,6 +154,30 @@ class LiveSessions
             $brainPrompt .= "\n\n<extraits_lecon_ouverte>\n" . implode("\n\n", $lines) . "\n</extraits_lecon_ouverte>";
         }
 
+        $learnerTools = array_map(static fn(array $tool): array => [
+            'type' => 'function',
+            'name' => $tool['name'],
+            'description' => $tool['description'] ?? '',
+            'parameters' => $tool['input_schema'] ?? ['type' => 'object'],
+        ], $this->registry->definitionsFor(CapabilityProfile::learnerSafe()));
+        if ($learnerTools === []) {
+            $learnerTools = [[
+                'type' => 'function',
+                'name' => 'search_courses',
+                'description' => "Recherche les extraits pertinents dans les formations de l'entreprise accessibles à cet apprenant (vidéos, étapes, transcriptions, leçons texte).",
+                'parameters' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'query' => [
+                            'type' => 'string',
+                            'description' => 'La question ou les mots-clés à rechercher dans les formations.',
+                        ],
+                    ],
+                    'required' => ['query'],
+                ],
+            ]];
+        }
+
         $body = [
             'session' => [
                 'model' => $this->model(),
@@ -162,21 +189,7 @@ class LiveSessions
                     'responses' => [
                         'model' => trim((string) $this->brain) ?: self::DEFAULT_BRAIN,
                         'instructions' => $brainPrompt,
-                        'tools' => [[
-                            'type' => 'function',
-                            'name' => 'search_courses',
-                            'description' => "Recherche les extraits pertinents dans les formations de l'entreprise accessibles à cet apprenant (vidéos, étapes, transcriptions, leçons texte).",
-                            'parameters' => [
-                                'type' => 'object',
-                                'properties' => [
-                                    'query' => [
-                                        'type' => 'string',
-                                        'description' => 'La question ou les mots-clés à rechercher dans les formations.',
-                                    ],
-                                ],
-                                'required' => ['query'],
-                            ],
-                        ]],
+                        'tools' => $learnerTools,
                         'tool_choice' => 'auto',
                         'parallel_tool_calls' => false,
                     ],
@@ -278,8 +291,7 @@ class LiveSessions
                     'type' => 'responses',
                     'responses' => [
                         'model' => trim((string) $this->brain) ?: self::DEFAULT_BRAIN,
-                        'instructions' => (string) file_get_contents($this->root . '/resources/prompts/createur.md')
-                            . ConversationTurns::today() . "\n" . self::ORAL,
+                        'instructions' => $this->turns->systemPromptFor($conversation) . "\n" . self::ORAL,
                         'tools' => array_map(static fn(array $tool): array => [
                             'type' => 'function',
                             'name' => $tool['name'],

@@ -4,6 +4,15 @@ declare(strict_types=1);
 
 namespace Conversation\Infrastructure;
 
+use Ai\Application\Agent\AgentToolInterface;
+use Ai\Application\Agent\CapabilityRegistry;
+use Assistant\Application\SopStudio;
+use Assistant\Application\Tools\LearnerCheckProgressTool;
+use Assistant\Application\Tools\LearnerFindOnboardingAgentTool;
+use Assistant\Application\Tools\LearnerReadSectionTool;
+use Assistant\Application\Tools\LearnerRecordGapTool;
+use Assistant\Application\Tools\LearnerSearchKnowledgeTool;
+use Assistant\Application\Tools\SopAgentTool;
 use Conversation\Application\ConversationToolbox;
 use Conversation\Application\Tools\AskQuestionsTool;
 use Conversation\Application\Tools\AssignCourseTool;
@@ -12,10 +21,13 @@ use Conversation\Application\Tools\OpenQuestionsTool;
 use Conversation\Application\Tools\BuildCourseTool;
 use Conversation\Application\Tools\BuildPathTool;
 use Conversation\Application\Tools\CallAppApiTool;
+use Conversation\Application\Tools\CaptureProductVisualTool;
 use Conversation\Application\Tools\CheckSoftwareUpdatesTool;
 use Conversation\Application\Tools\CreateTrainingRequestTool;
 use Conversation\Application\Tools\FindTutorialsTool;
 use Conversation\Application\Tools\GetReplayDiffTool;
+use Conversation\Application\Tools\ImportMediaToProjectTool;
+use Conversation\Application\Tools\InspectRecordedVideoTool;
 use Conversation\Application\Tools\ListAppEndpointsTool;
 use Conversation\Application\Tools\PublishCourseTool;
 use Conversation\Application\Tools\ReadCourseTool;
@@ -42,6 +54,7 @@ use Conversation\Application\Tools\Render2dVideoTool;
 use Conversation\Application\Tools\RetouchInOpenScreenTool;
 use Conversation\Application\Tools\SearchKnowledgeBaseTool;
 use Conversation\Application\Tools\SearchStyleReferencesTool;
+use Conversation\Application\Tools\SynthesizeWebinarInsightsTool;
 use Conversation\Application\Tools\UpdateProgressTool;
 use Conversation\Application\Tools\UpdateScenarioTool;
 use Conversation\Application\Tools\UseKnowledgeAssetTool;
@@ -68,6 +81,7 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         StartRecordingTool::class,
         WriteDocumentTool::class,
         ReadDocumentTool::class,
+        InspectRecordedVideoTool::class,
         EditVideoTool::class,
         MountVideoTool::class,
         RetouchInOpenScreenTool::class,
@@ -110,6 +124,11 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         // Enterprise Knowledge Base RAG search & company visual/media asset importer.
         SearchKnowledgeBaseTool::class,
         UseKnowledgeAssetTool::class,
+        // Bidirectional product visual capture & workspace media importer (Chantier 3).
+        CaptureProductVisualTool::class,
+        ImportMediaToProjectTool::class,
+        // Closed-loop Live Agent & Webinar insights synthesizer (Chantier 6).
+        SynthesizeWebinarInsightsTool::class,
     ];
 
     public function __construct(
@@ -121,8 +140,32 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
     public function bootstrap(): void
     {
         $toolbox = $this->container->get(ConversationToolbox::class);
+        $registry = $this->container->get(CapabilityRegistry::class);
         foreach (self::TOOLS as $tool) {
-            $toolbox->register($this->container->get($tool));
+            $instance = $this->container->get($tool);
+            $toolbox->register($instance);
+            if ($instance instanceof AgentToolInterface) {
+                $registry->register($instance);
+            } else {
+                $registry->registerConversationTool($instance);
+            }
+        }
+
+        // Register native SOP Studio editing tools into the unified CapabilityRegistry (Chantier 4).
+        $sopStudio = $this->container->get(SopStudio::class);
+        foreach (SopStudio::toolDefinitions() as $sopToolDef) {
+            $registry->register(new SopAgentTool($sopStudio, $sopToolDef));
+        }
+
+        // Register strictly read-only Learner Assistant tools (excluded from creatorFull, allowed only in learnerSafe — Chantier 5).
+        foreach ([
+            LearnerSearchKnowledgeTool::class,
+            LearnerReadSectionTool::class,
+            LearnerCheckProgressTool::class,
+            LearnerFindOnboardingAgentTool::class,
+            LearnerRecordGapTool::class,
+        ] as $learnerToolClass) {
+            $registry->register($this->container->get($learnerToolClass));
         }
     }
 }

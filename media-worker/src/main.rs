@@ -442,6 +442,30 @@ fn monter(
         outro_video: outro_mp4.as_ref().map(|(p, d)| (p.as_path(), *d)),
     };
     montage::monter(source, &fichiers, carton.as_ref(), &plan, &video, &rendu)?;
+    if let Some(vfx) = tache.get("visual_effects").filter(|v| v.is_object()) {
+        let has_effects = vfx["effects"].as_array().is_some_and(|a| !a.is_empty());
+        if has_effects {
+            let spec = json!({
+                "duration_ms": plan.duree,
+                "brand": tache["brand"],
+                "chapters": plan.chapitres.iter().map(|c| {
+                    let mut ch = json!({"step": c.etape, "start_ms": c.debut, "end_ms": c.fin});
+                    if let Some(k) = c.clic {
+                        ch["click_ms"] = json!(k);
+                    }
+                    ch
+                }).collect::<Vec<_>>(),
+                "effects": vfx["effects"],
+            });
+            appliquer_effets_visuels(dossier, &video, &spec)?;
+        }
+        if vfx["sfx_enabled"].as_bool().unwrap_or(false) && has_effects {
+            let sfx = sfx_depuis_effets(&vfx["effects"], &plan.chapitres, plan.duree);
+            if !sfx.is_empty() {
+                let _ = mixer_sfx_montage(dossier, &video, &sfx);
+            }
+        }
+    }
     let placements = parties
         .iter()
         .zip(&plan.voix)
@@ -595,6 +619,41 @@ fn apercevoir(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<
     ])?;
     noms.push(nom);
 
+    if let Some(effects) = tache["visual_effects"]["effects"].as_array().filter(|a| !a.is_empty()) {
+        let duree_ms = tache["duration_ms"].as_u64().unwrap_or(15_000).max(1000);
+        let spec_path = dossier.join("preview_overlay_spec.json");
+        let spec = json!({
+            "duration_ms": duree_ms,
+            "brand": tache["brand"],
+            "chapters": tache["chapters"],
+            "effects": effects,
+        });
+        if fs::write(&spec_path, spec.to_string()).is_ok() {
+            let instants_ms = instants_apercu_effets(effects, &tache["chapters"], duree_ms);
+            for (idx, at_ms) in instants_ms.into_iter().enumerate() {
+                let raw_png = dossier.join(format!("raw_fx_{}.png", idx + 1));
+                let frame_nom = format!("{prefixe}frame_{}.png", idx + 1);
+                let frame_out = dossier.join(&frame_nom);
+                let t_s = (at_ms as f64) / 1000.0;
+                if ff(vec![
+                    "-ss".into(),
+                    format!("{t_s:.3}"),
+                    "-i".into(),
+                    source.display().to_string(),
+                    "-frames:v".into(),
+                    "1".into(),
+                    raw_png.display().to_string(),
+                ])
+                .is_ok()
+                    && rendre_apercu_effet(&spec_path, &raw_png, at_ms, &frame_out).is_ok()
+                    && fs::metadata(&frame_out).is_ok_and(|m| m.len() > 500)
+                {
+                    noms.push(frame_nom);
+                }
+            }
+        }
+    }
+
     let liens = match plateforme.appel(&format!("/jobs/{id}/uploads"), json!({"files": noms}))? {
         (200, corps) => corps["urls"].as_object().cloned().unwrap_or_default(),
         (statut, corps) => return Err(format!("liens refusés ({statut}) : {}", corps["message"])),
@@ -647,6 +706,33 @@ fn telecharger_assets_2d(plateforme: &Plateforme, dir_hf: &Path, tache: &Value) 
         recuperer(&plateforme.http, url, &chemin)?;
         if nom.ends_with(".mp4") {
             preparer_clip_video_ia(&chemin, nom, tache);
+        } else if nom.ends_with(".webm") || nom.ends_with(".mov") {
+            let mp4_nom = format!("{}.mp4", nom.trim_end_matches(".webm").trim_end_matches(".mov"));
+            let mp4_chemin = dir_assets.join(&mp4_nom);
+            if hls::ffmpeg(&[
+                "-hide_banner".into(),
+                "-loglevel".into(),
+                "error".into(),
+                "-y".into(),
+                "-i".into(),
+                chemin.display().to_string(),
+                "-c:v".into(),
+                "libx264".into(),
+                "-preset".into(),
+                "veryfast".into(),
+                "-crf".into(),
+                "19".into(),
+                "-pix_fmt".into(),
+                "yuv420p".into(),
+                "-an".into(),
+                "-movflags".into(),
+                "+faststart".into(),
+                mp4_chemin.display().to_string(),
+            ])
+            .is_ok()
+            {
+                preparer_clip_video_ia(&mp4_chemin, &mp4_nom, tache);
+            }
         } else {
             if a_scenes {
                 let _ = fs::copy(&chemin, dir_scenes_assets.join(nom));
@@ -789,14 +875,31 @@ fn preparer_composition_2d(dir_hf: &Path, tache: &Value, logo: Option<&Path>) ->
             let html = item["html"].as_str().unwrap_or_default().to_string();
             let tr = item["transition"].as_str().unwrap_or("wipe_left").to_string();
             let video_asset = item["video_asset"].as_str().map(str::to_string);
+            let video_assets: Vec<String> = item["video_assets"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect();
             scenes.push(hyperframes::SceneModulaire {
                 num,
                 html,
                 transition: tr,
                 video_asset,
+                video_assets,
             });
         }
-        return hyperframes::preparer_scenes_modulaires(dir_hf, &scenes, &tache["audio_timing"], logo);
+        let largeur = (tache["width"].as_u64().unwrap_or(1920).clamp(360, 1920) as u32) & !1;
+        let hauteur = (tache["height"].as_u64().unwrap_or(1080).clamp(360, 1920) as u32) & !1;
+        return hyperframes::preparer_scenes_modulaires(
+            dir_hf,
+            &scenes,
+            &tache["audio_timing"],
+            logo,
+            largeur,
+            hauteur,
+        );
     }
     let html_brut = tache["html"].as_str().unwrap_or_default();
     hyperframes::verifier_html(html_brut)?;
@@ -1337,6 +1440,255 @@ pub fn aleatoire<const N: usize>() -> io::Result<[u8; N]> {
     Ok(octets)
 }
 
+fn script_overlay() -> String {
+    std::env::var("OVERLAY_RENDERER").unwrap_or_else(|_| "/opt/hyperframes/render-overlay.mjs".into())
+}
+
+/// Incruste les effets visuels déclaratifs (`arrow`, `callout`, `spotlight`, `ripple`, `zoom`, `blur`,
+/// `keystroke`, `motion_insert`) sur `video` via `render-overlay.mjs` (Chromium hors-ligne + FFmpeg).
+fn appliquer_effets_visuels(dossier: &Path, video: &Path, spec: &Value) -> Result<(), String> {
+    let script = script_overlay();
+    if !Path::new(&script).is_file() {
+        return Err(format!("moteur d'effets visuels introuvable : {script}"));
+    }
+    let spec_path = dossier.join("overlay_spec.json");
+    fs::write(&spec_path, spec.to_string()).map_err(|e| e.to_string())?;
+    let sortie = dossier.join("montage_fx.mp4");
+    let out = std::process::Command::new("node")
+        .args([
+            script.as_str(),
+            "--mode",
+            "composite",
+            "--spec",
+            &spec_path.display().to_string(),
+            "--input",
+            &video.display().to_string(),
+            "--out",
+            &sortie.display().to_string(),
+            "--fps",
+            "30",
+        ])
+        .output()
+        .map_err(|e| format!("render-overlay impossible à lancer : {e}"))?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        return Err(format!("render-overlay composite a échoué : {}", err.trim()));
+    }
+    if fs::metadata(&sortie).is_ok_and(|m| m.len() > 1000) {
+        fs::rename(&sortie, video).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Rend une image d'aperçu annotée d'un instant donné via `render-overlay.mjs --mode preview`.
+fn rendre_apercu_effet(spec_path: &Path, bg_png: &Path, at_ms: u64, out_png: &Path) -> Result<(), String> {
+    let script = script_overlay();
+    if !Path::new(&script).is_file() {
+        return Err(format!("moteur d'effets visuels introuvable : {script}"));
+    }
+    let out = std::process::Command::new("node")
+        .args([
+            script.as_str(),
+            "--mode",
+            "preview",
+            "--spec",
+            &spec_path.display().to_string(),
+            "--bg",
+            &bg_png.display().to_string(),
+            "--at-ms",
+            &at_ms.to_string(),
+            "--out",
+            &out_png.display().to_string(),
+        ])
+        .output()
+        .map_err(|e| format!("render-overlay preview impossible : {e}"))?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        return Err(format!("render-overlay preview a échoué : {}", err.trim()));
+    }
+    Ok(())
+}
+
+/// Choisit jusqu'à 4 instants représentatifs (en ms) couvrant les effets déclarés pour les aperçus rapides.
+fn instants_apercu_effets(effects: &[Value], chapters: &Value, duree_ms: u64) -> Vec<u64> {
+    let mut instants: Vec<u64> = Vec::new();
+    let chapitres = chapters.as_array();
+    for fx in effects {
+        let ch = fx["step"].as_u64().and_then(|step| {
+            chapitres?.iter().find(|c| c["step"].as_u64() == Some(step))
+        });
+        let kind = fx["kind"].as_str().unwrap_or("");
+        let mid_ms = if kind == "ripple" {
+            let start = fx["at_ms"]
+                .as_u64()
+                .or_else(|| {
+                    let c = ch?;
+                    let off = fx["offset_ms"].as_u64().unwrap_or_else(|| {
+                        c["click_ms"]
+                            .as_u64()
+                            .unwrap_or(c["start_ms"].as_u64().unwrap_or(0) + 250)
+                            .saturating_sub(c["start_ms"].as_u64().unwrap_or(0))
+                    });
+                    Some(c["start_ms"].as_u64().unwrap_or(0) + off)
+                })
+                .unwrap_or(300);
+            start + 220
+        } else {
+            let start = fx["start_ms"]
+                .as_u64()
+                .or_else(|| {
+                    let c = ch?;
+                    Some(c["start_ms"].as_u64().unwrap_or(0) + fx["offset_ms"].as_u64().unwrap_or(150))
+                })
+                .unwrap_or(200);
+            let end = fx["end_ms"]
+                .as_u64()
+                .or_else(|| fx["duration_ms"].as_u64().map(|d| start + d))
+                .or_else(|| ch.and_then(|c| c["end_ms"].as_u64()).map(|e| e.saturating_sub(120).max(start + 800)))
+                .unwrap_or((start + 2800).min(duree_ms));
+            start + (end.saturating_sub(start)) / 2
+        };
+        let clamped = mid_ms.min(duree_ms.saturating_sub(50));
+        if instants.iter().all(|&t| t.abs_diff(clamped) >= 600) {
+            instants.push(clamped);
+            if instants.len() >= 4 {
+                break;
+            }
+        }
+    }
+    instants.sort_unstable();
+    instants
+}
+
+/// Dérive des bruitages UI subtils (clics, apparitions d'encarts/flèches, transitions) synchronisés sur les effets.
+fn sfx_depuis_effets(
+    effects: &Value,
+    chapitres: &[montage::Chapitre],
+    duree_ms: u64,
+) -> Vec<(PathBuf, u64, f64)> {
+    let dir_sfx = std::env::var("HYPERFRAMES_SFX_DIR").unwrap_or_else(|_| "/opt/hyperframes/sfx".into());
+    let base = Path::new(&dir_sfx);
+    let mut out = Vec::new();
+    for fx in effects.as_array().into_iter().flatten().take(24) {
+        let kind = fx["kind"].as_str().unwrap_or("");
+        let (son, vol) = match kind {
+            "ripple" => ("click", 0.34),
+            "callout" | "arrow" | "keystroke" => ("pop", 0.24),
+            "motion_insert" | "zoom" | "spotlight" => ("whoosh", 0.20),
+            _ => continue,
+        };
+        let wav = base.join(format!("{son}.wav"));
+        if !wav.exists() {
+            continue;
+        }
+        let ch = fx["step"]
+            .as_u64()
+            .and_then(|s| chapitres.iter().find(|c| c.etape == s));
+        let at_ms = if kind == "ripple" {
+            fx["at_ms"]
+                .as_u64()
+                .or_else(|| {
+                    let c = ch?;
+                    let off = fx["offset_ms"]
+                        .as_u64()
+                        .unwrap_or_else(|| c.clic.unwrap_or(c.debut + 250).saturating_sub(c.debut));
+                    Some(c.debut + off)
+                })
+                .unwrap_or(300)
+        } else {
+            fx["start_ms"]
+                .as_u64()
+                .or_else(|| ch.map(|c| c.debut + fx["offset_ms"].as_u64().unwrap_or(150)))
+                .unwrap_or(200)
+        };
+        out.push((wav, at_ms.min(duree_ms.saturating_sub(50)), vol));
+    }
+    out
+}
+
+/// Mixe les bruitages UI sur la bande audio du montage sans ré-encoder la vidéo (`-c:v copy`).
+fn mixer_sfx_montage(dossier: &Path, video: &Path, sfx: &[(PathBuf, u64, f64)]) -> Result<(), String> {
+    if sfx.is_empty() {
+        return Ok(());
+    }
+    // Vérifie si la vidéo possède déjà une piste audio (voix off).
+    let probe = std::process::Command::new("ffprobe")
+        .args([
+            "-v",
+            "error",
+            "-select_streams",
+            "a:0",
+            "-show_entries",
+            "stream=codec_type",
+            "-of",
+            "default=nw=1:nk=1",
+            &video.display().to_string(),
+        ])
+        .output()
+        .map_err(|e| e.to_string())?;
+    let a_audio = !String::from_utf8_lossy(&probe.stdout).trim().is_empty();
+
+    let mut args = vec![
+        "-hide_banner".into(),
+        "-loglevel".into(),
+        "error".into(),
+        "-y".into(),
+        "-i".into(),
+        video.display().to_string(),
+    ];
+    for (wav, _, _) in sfx {
+        args.push("-i".into());
+        args.push(wav.display().to_string());
+    }
+
+    let mut filters = Vec::new();
+    let mut mix_inputs = Vec::new();
+    if a_audio {
+        filters.push("[0:a]aformat=sample_rates=48000:channel_layouts=stereo[base_a]".to_string());
+        mix_inputs.push("[base_a]".to_string());
+    } else {
+        filters.push("anullsrc=r=48000:cl=stereo[base_a]".to_string());
+        mix_inputs.push("[base_a]".to_string());
+    }
+    for (i, (_, at_ms, vol)) in sfx.iter().enumerate() {
+        let inp = i + 1;
+        filters.push(format!(
+            "[{inp}:a]aformat=sample_rates=48000:channel_layouts=stereo,volume={vol:.3},adelay={at_ms}|{at_ms}[s_{i}]"
+        ));
+        mix_inputs.push(format!("[s_{i}]"));
+    }
+    let n = mix_inputs.len();
+    filters.push(format!(
+        "{}amix=inputs={n}:duration=first:normalize=0,alimiter=limit=0.92[aout]",
+        mix_inputs.join("")
+    ));
+
+    let out_mp4 = dossier.join("montage_sfx.mp4");
+    args.extend([
+        "-filter_complex".into(),
+        filters.join(";"),
+        "-map".into(),
+        "0:v:0".into(),
+        "-map".into(),
+        "[aout]".into(),
+        "-c:v".into(),
+        "copy".into(),
+        "-c:a".into(),
+        "aac".into(),
+        "-b:a".into(),
+        "192k".into(),
+        "-shortest".into(),
+        "-movflags".into(),
+        "+faststart".into(),
+        out_mp4.display().to_string(),
+    ]);
+    hls::ffmpeg(&args)?;
+    if fs::metadata(&out_mp4).is_ok_and(|m| m.len() > 1000) {
+        fs::rename(&out_mp4, video).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1354,5 +1706,27 @@ mod tests {
             alias_plateforme("https://plateforme.example.com"),
             ("https://plateforme.example.com".into(), None)
         );
+    }
+
+    #[test]
+    fn instants_apercu_effets_deduplique_et_plafonne_a_quatre() {
+        let chapters = json!([
+            {"step": 1, "start_ms": 0, "end_ms": 3000, "click_ms": 800},
+            {"step": 2, "start_ms": 3000, "end_ms": 6000, "click_ms": 3900},
+            {"step": 3, "start_ms": 6000, "end_ms": 9000, "click_ms": 6800},
+            {"step": 4, "start_ms": 9000, "end_ms": 12000, "click_ms": 9800},
+            {"step": 5, "start_ms": 12000, "end_ms": 15000, "click_ms": 12800}
+        ]);
+        let effects = vec![
+            json!({"kind": "arrow", "step": 1}),
+            json!({"kind": "callout", "step": 1}), // même étape -> dédupliqué
+            json!({"kind": "spotlight", "step": 2}),
+            json!({"kind": "ripple", "step": 3}),
+            json!({"kind": "zoom", "step": 4}),
+            json!({"kind": "keystroke", "step": 5}),
+        ];
+        let instants = instants_apercu_effets(&effects, &chapters, 15_000);
+        assert_eq!(instants.len(), 4);
+        assert!(instants.windows(2).all(|w| w[0] < w[1]));
     }
 }

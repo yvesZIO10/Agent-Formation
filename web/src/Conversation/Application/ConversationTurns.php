@@ -6,7 +6,9 @@ namespace Conversation\Application;
 
 use Agent\Infrastructure\ClaudeRelay;
 use Agent\Infrastructure\MediaStore;
+use Ai\Application\Agent\AgentRuntime;
 use Ai\Application\AiModels;
+use Ai\Application\LlmGateway;
 use Ai\Domain\Entities\AiModelEntity;
 use Assistant\Application\WorkspaceKnowledge;
 use Conversation\Application\Tools\MemoryTool;
@@ -93,6 +95,10 @@ class ConversationTurns
         private ?MemoryTool $memoryTool = null,
         #[Inject(WorkspaceKnowledge::class)]
         private ?WorkspaceKnowledge $workspaceKnowledge = null,
+        #[Inject(LlmGateway::class)]
+        private ?LlmGateway $llm = null,
+        #[Inject(AgentRuntime::class)]
+        private ?AgentRuntime $runtime = null,
     ) {
     }
 
@@ -514,16 +520,33 @@ class ConversationTurns
         $this->lastThinkingDelta = microtime(true);
     }
 
+    /**
+     * Full enriched creator system prompt shared identically between text chat
+     * (`ConversationTurns`) and voice mode (`LiveSessions::open`).
+     */
+    public function systemPromptFor(ConversationEntity $conversation): string
+    {
+        $memorySummary = $this->memoryTool?->promptSummary($conversation->getWorkspace()) ?? '';
+        $knowledgeSummary = $this->workspaceKnowledge?->promptSummary($conversation->getWorkspace()) ?? '';
+        $modeNote = self::creationModeNote($conversation->getCreationMode());
+
+        return (string) file_get_contents($this->root . '/resources/prompts/createur.md')
+            . self::today()
+            . $modeNote
+            . $memorySummary
+            . $knowledgeSummary;
+    }
+
     /** @return array<string,mixed> */
     private function body(ConversationEntity $conversation): array
     {
         $model = $this->model($conversation);
         $openRouter = $model->getProvider() === 'openrouter';
-        $memorySummary = $this->memoryTool?->promptSummary($conversation->getWorkspace()) ?? '';
-        $knowledgeSummary = $this->workspaceKnowledge?->promptSummary($conversation->getWorkspace()) ?? '';
-        $modeNote = self::creationModeNote($conversation->getCreationMode());
-        $systemText = (string) file_get_contents($this->root . '/resources/prompts/createur.md') . self::today() . $modeNote . $memorySummary . $knowledgeSummary;
+        $systemText = $this->systemPromptFor($conversation);
         $history = $this->history($conversation, $openRouter);
+        if ($openRouter && $this->runtime !== null) {
+            [$history] = $this->runtime->compactHistoryIfNeeded($history, $conversation->getWorkspace());
+        }
 
         // Prompt caching on Anthropic direct: caches system prompt + full toolbox + recent conversation prefix (~85% cost & latency cut).
         if (!$openRouter && $history !== []) {
@@ -732,61 +755,78 @@ class ConversationTurns
                 if (!is_array($decoded) || !is_array($decoded['preview_keys'] ?? null)) {
                     continue;
                 }
-                $keys = $decoded['preview_keys'];
-                unset($decoded['preview_keys']);
-                $cleanJson = json_encode($decoded, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
                 if ([$i, $j] !== $latestPos || $this->mediaStore === null) {
-                    $history[$i]['content'][$j]['content'] = $cleanJson;
+                    unset($decoded['preview_keys']);
+                    $history[$i]['content'][$j]['content'] = json_encode($decoded, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
                     continue;
                 }
-                $parts = [['type' => 'text', 'text' => $cleanJson]];
-                $frames = [];
-                foreach (array_slice($keys, 0, 24) as $frame) {
-                    if (!is_array($frame) || !is_string($frame['key'] ?? null)) {
-                        continue;
-                    }
-                    $raw = $this->mediaStore->read($frame['key']);
-                    if ($raw === '') {
-                        continue;
-                    }
-                    $frames[] = ['scene' => (int) ($frame['scene'] ?? (count($frames) + 1)), 'raw' => $raw];
-                }
-                if (count($frames) <= 6) {
-                    foreach ($frames as $frame) {
-                        [$imgBytes, $mime] = self::optimizeVisionFrame($frame['raw']);
-                        if ($imgBytes === null) {
-                            continue;
-                        }
-                        $parts[] = ['type' => 'text', 'text' => "Capture réelle rendue — Instant/Scène {$frame['scene']} :"];
-                        $parts[] = ['type' => 'image', 'source' => [
-                            'type' => 'base64',
-                            'media_type' => $mime,
-                            'data' => base64_encode($imgBytes),
-                        ]];
-                    }
-                } else {
-                    // Pack 7..16 frames into 2x2 sheets (<=4 images) or 17..24 frames into 2 crisp 4x3 aspect-preserving sheets.
-                    $perSheet = count($frames) > 16 ? 12 : 4;
-                    foreach (array_chunk($frames, $perSheet) as $chunk) {
-                        [$sheetBytes, $mime] = self::buildContactSheet($chunk);
-                        if ($sheetBytes === null) {
-                            continue;
-                        }
-                        $first = $chunk[0]['scene'];
-                        $last = $chunk[array_key_last($chunk)]['scene'];
-                        $parts[] = ['type' => 'text', 'text' => "Planche contact réelle (instants #{$first} à #{$last}, gauche→droite, haut→bas) :"];
-                        $parts[] = ['type' => 'image', 'source' => [
-                            'type' => 'base64',
-                            'media_type' => $mime,
-                            'data' => base64_encode($sheetBytes),
-                        ]];
-                    }
-                }
-                $history[$i]['content'][$j]['content'] = count($parts) > 1 ? $parts : $cleanJson;
+                $history[$i]['content'][$j]['content'] = self::buildVisionParts($this->mediaStore, $decoded);
             }
         }
 
         return $history;
+    }
+
+    /**
+     * Converts a tool result payload containing `preview_keys` into multimodal Vision blocks
+     * (individual JPEG frames up to 6, or labeled aspect-preserving contact sheets up to 24).
+     * Shared identically between Creator Chat (`ConversationTurns`) and `AgentRuntime`.
+     *
+     * @param array<string,mixed> $decoded
+     * @return string|list<array<string,mixed>>
+     */
+    public static function buildVisionParts(MediaStore $store, array $decoded): string|array
+    {
+        $keys = is_array($decoded['preview_keys'] ?? null) ? $decoded['preview_keys'] : [];
+        unset($decoded['preview_keys']);
+        $cleanJson = json_encode($decoded, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        if ($keys === []) {
+            return $cleanJson;
+        }
+        $parts = [['type' => 'text', 'text' => $cleanJson]];
+        $frames = [];
+        foreach (array_slice($keys, 0, 24) as $frame) {
+            if (!is_array($frame) || !is_string($frame['key'] ?? null)) {
+                continue;
+            }
+            $raw = $store->read($frame['key']);
+            if ($raw === '') {
+                continue;
+            }
+            $frames[] = ['scene' => (int) ($frame['scene'] ?? (count($frames) + 1)), 'raw' => $raw];
+        }
+        if (count($frames) <= 6) {
+            foreach ($frames as $frame) {
+                [$imgBytes, $mime] = self::optimizeVisionFrame($frame['raw']);
+                if ($imgBytes === null) {
+                    continue;
+                }
+                $parts[] = ['type' => 'text', 'text' => "Capture réelle rendue — Instant/Scène {$frame['scene']} :"];
+                $parts[] = ['type' => 'image', 'source' => [
+                    'type' => 'base64',
+                    'media_type' => $mime,
+                    'data' => base64_encode($imgBytes),
+                ]];
+            }
+        } else {
+            $perSheet = count($frames) > 16 ? 12 : 4;
+            foreach (array_chunk($frames, $perSheet) as $chunk) {
+                [$sheetBytes, $mime] = self::buildContactSheet($chunk);
+                if ($sheetBytes === null) {
+                    continue;
+                }
+                $first = $chunk[0]['scene'];
+                $last = $chunk[array_key_last($chunk)]['scene'];
+                $parts[] = ['type' => 'text', 'text' => "Planche contact réelle (instants #{$first} à #{$last}, gauche→droite, haut→bas) :"];
+                $parts[] = ['type' => 'image', 'source' => [
+                    'type' => 'base64',
+                    'media_type' => $mime,
+                    'data' => base64_encode($sheetBytes),
+                ]];
+            }
+        }
+
+        return count($parts) > 1 ? $parts : $cleanJson;
     }
 
     /** @return array{0:?string,1:string} */
@@ -1049,7 +1089,14 @@ class ConversationTurns
             'fetch_stock_media' => 'Sélection de photos réelles…',
             'ask_questions' => 'Préparation de quelques questions…',
             'search_style_references' => 'Exploration de directions artistiques…',
-            'edit_video' => 'Ajustement de la voix off et des sous-titres…',
+            'capture_product_visual' => match ((string) ($input['mode'] ?? '')) {
+                'web_clip' => 'Capture vidéo en direct du produit…',
+                'desktop_guide' => 'Recherche des captures produit disponibles…',
+                default => 'Capture haute netteté de l\'écran produit…',
+            },
+            'import_media_to_project' => 'Importation de médias réels dans le projet vidéo…',
+            'inspect_recorded_video' => 'Inspection visuelle de la vidéo enregistrée…',
+            'edit_video' => 'Retouche de la vidéo et des effets visuels…',
             'retouch_in_openscreen' => 'Envoi des retouches au poste de montage…',
             'create_training_request' => 'Création de la demande de tutoriel…',
             'get_job_status' => 'Vérification de l\'avancement…',
@@ -1272,6 +1319,49 @@ class ConversationTurns
         return $message;
     }
 
+    /**
+     * Queues a server-generated autonomous proposal (e.g. PostProductionDirector's
+     * `mount_video` card after desktop capture) with a pending Criterion 14 confirmation
+     * button. The creator sees the explanation + live annotated preview card and decides
+     * with 1 click (or ignores it by typing in the thread).
+     *
+     * @param array<string,mixed> $input
+     */
+    public function queueProposedToolCall(
+        ConversationEntity $conversation,
+        string $text,
+        string $toolName,
+        array $input,
+        string $model,
+    ): ConversationToolCallEntity {
+        $toolUseId = 'auto_' . bin2hex(random_bytes(10));
+        $blocks = [];
+        if (trim($text) !== '') {
+            $blocks[] = ['type' => 'text', 'text' => trim($text)];
+        }
+        $blocks[] = [
+            'type' => 'tool_use',
+            'id' => $toolUseId,
+            'name' => $toolName,
+            'input' => $input === [] ? new \stdClass() : $input,
+        ];
+
+        $message = $this->message($conversation, MessageRole::ASSISTANT, $blocks, MessageStatus::WAITING);
+        $message->finish($blocks, MessageStatus::WAITING, $model, 0, 0);
+
+        $call = new ConversationToolCallEntity($message, $toolUseId, $toolName, $input, true);
+        $this->em->persist($call);
+        $conversation->touch();
+        $this->em->flush();
+
+        if (trim($text) !== '') {
+            $this->events->append($conversation, 'note', ['message_id' => (string) $message->getId(), 'text' => trim($text)]);
+        }
+        $this->events->append($conversation, 'confirmation', $this->callView($call));
+
+        return $call;
+    }
+
     /** @param list<array<string,mixed>> $content */
     private function message(
         ConversationEntity $conversation,
@@ -1387,12 +1477,20 @@ class ConversationTurns
     }
 
     /**
-     * The model of the thread if the plan still offers it, else the default
-     * of the platform, else the first the plan offers.
+     * The model of the thread if the plan still offers it, else the platform primary role
+     * via `LlmGateway`, else the first model the plan offers.
      */
     private function model(ConversationEntity $conversation): AiModelEntity
     {
         $workspace = $conversation->getWorkspace();
+        if ($this->llm !== null) {
+            return $this->llm->resolveModel(
+                $workspace,
+                LlmGateway::ROLE_PRIMARY,
+                trim((string) $conversation->getModel()) !== '' ? (string) $conversation->getModel() : null,
+                enforcePlan: true,
+            );
+        }
         $default = trim((string) $this->model) !== '' ? (string) $this->model : self::DEFAULT_MODEL;
         foreach ([(string) $conversation->getModel(), $default] as $key) {
             if ($key !== '' && ($model = $this->models->forConversation($workspace, $key)) !== null) {
@@ -1453,10 +1551,10 @@ class ConversationTurns
     private static function creationModeNote(?string $mode): string
     {
         return match ($mode) {
-            'tutorial' => "\n\n# Mode de création actif : Tuto logiciel\n\nLe créateur travaille en mode Tuto logiciel : privilégie la capture pas-à-pas sur logiciel (create_training_request, scénario, répétition, enregistrement) et l'intégration en formation E-Learning.",
-            'capsule' => "\n\n# Mode de création actif : Capsule vidéo / Documentaire\n\nLe créateur travaille en mode Capsule vidéo / Documentaire : privilégie le Studio Vidéo 2D / Cinéma (search_style_references, draft_2d_video, draft_2d_scene, generate_scene_images, generate_scene_videos, prepare_voiceover, render_2d_video).",
-            'webinar' => "\n\n# Mode de création actif : Webinaire live & Funnel\n\nLe créateur travaille en mode Webinaire live : privilégie la préparation du webinaire complet avec `draft_webinar` (titre, promesse, conducteur de slides/démos/sondages/CTA, consignes de l'animateur IA GPT-Live et page d'inscription /w/slug), puis propose d'ouvrir le Studio Webinaire via `navigate_app(page=\"webinars\", item_id=...)`.",
-            'course' => "\n\n# Mode de création actif : Formation complète E-Learning\n\nLe créateur veut bâtir ou compléter une formation E-Learning entière : commence par appeler `find_tutorials` (qui liste les tutos/vidéos prêts, les Agents Live/Onboarding disponibles et les formations existantes) et `search_knowledge_base` si utile, propose un programme structuré mélangeant vidéos prêtes (`tutorial`), fiches écrites (`text`), quiz (`quiz`), Agents Live/Onboarding (`webinar`) et emplacements « à produire » (`planned` avec `brief`), puis crée le brouillon avec `build_course` (ou mets à jour la formation existante via `manage_course_lessons`). Si le créateur arrive depuis une leçon « à produire » ciblée (`course_id` + `lesson_id`), produis le contenu demandé puis remplis directement cette leçon avec `manage_course_lessons(action=\"fill_lesson\")`.",
+            'tutorial' => "\n\n# Point de départ choisi : Tuto logiciel (orchestration libre)\n\nLe créateur démarre avec l'objectif d'un tuto logiciel (`create_training_request`, scénario, répétition, enregistrement). Tu restes libre de combiner toutes les capacités utiles de la plateforme : inspecter la vidéo enregistrée (`inspect_recorded_video`) pour y ajouter des effets pédagogiques (flèches, encarts, zooms, flous, ondes de clic, SFX) via `edit_video` → `mount_video`, consulter la base de connaissances/SOP (`search_knowledge_base`), ou intégrer le tuto dans une formation.",
+            'capsule' => "\n\n# Point de départ choisi : Capsule vidéo / Film animé (orchestration libre)\n\nLe créateur démarre en mode Capsule vidéo / Film animé (`search_style_references`, `draft_2d_video`, `draft_2d_scene`, `generate_scene_images`, `generate_scene_videos`, `prepare_voiceover`, `generate_music`, `render_2d_video`). Si montrer le vrai produit renforce le film, propose ou capture directement de vrais écrans/clips web (`capture_product_visual`), importe des captures/tutos déjà tournés ou des logos/assets d'entreprise (`import_media_to_project`, `use_knowledge_asset`) et incruste-les dans tes scènes animées.",
+            'webinar' => "\n\n# Point de départ choisi : Agent Live / Webinaire (orchestration libre)\n\nLe créateur démarre sur un Agent Live ou Webinaire (`draft_webinar` : titre, promesse, conducteur, consignes et page /w/slug, puis `navigate_app(page=\"webinars\", item_id=...)`). Appuie-toi librement sur la base de connaissances/SOP (`search_knowledge_base`), les tutos existants (`find_tutorials`), les retours des sessions précédentes (`synthesize_webinar_insights`) ou une capture produit live (`capture_product_visual`) pour enrichir la démo.",
+            'course' => "\n\n# Point de départ choisi : Formation complète E-Learning (orchestration libre)\n\nLe créateur veut bâtir ou compléter une formation E-Learning entière : commence par `find_tutorials` (tutos/vidéos prêts, Agents Live/Onboarding, formations existantes), `search_knowledge_base` (SOP/docs) et si pertinent `learner_questions` / `synthesize_webinar_insights`. Propose un programme structuré mélangeant vidéos prêtes (`tutorial`), fiches écrites (`text`), quiz (`quiz`), Agents Live/Onboarding (`webinar`) et emplacements « à produire » (`planned` avec `brief`), puis crée le brouillon avec `build_course` (ou mets à jour via `manage_course_lessons`). Si le créateur arrive depuis une leçon « à produire » ciblée (`course_id` + `lesson_id`), produis le contenu (tuto filmé, vidéo 2D avec vraies captures produit, ou fiche) puis remplis directement cette leçon avec `manage_course_lessons(action=\"fill_lesson\")`.",
             default => '',
         };
     }

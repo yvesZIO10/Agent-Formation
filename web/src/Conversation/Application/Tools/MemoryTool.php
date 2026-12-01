@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Conversation\Application\Tools;
 
 use Agent\Infrastructure\MediaStore;
+use Ai\Application\Agent\AgentContext;
+use Ai\Application\Agent\AgentToolInterface;
 use Conversation\Application\ConversationTool;
 use Conversation\Domain\Entities\ConversationEntity;
 use RuntimeException;
@@ -20,7 +22,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * Lets Claude remember company brand rules, voice preferences, target audience, recurring
  * terminology, and artistic choices across every conversation — strictly isolated per workspace.
  */
-final class MemoryTool implements ConversationTool
+final class MemoryTool implements ConversationTool, AgentToolInterface
 {
     public const MAX_FILES = 40;
     public const MAX_FILE_BYTES = 32 * 1024;
@@ -175,10 +177,20 @@ final class MemoryTool implements ConversationTool
 
     public function call(ConversationEntity $conversation, UserEntity $user, array $input): array
     {
+        return $this->runInWorkspace($conversation->getWorkspace(), $input);
+    }
+
+    public function execute(AgentContext $context, array $input): array
+    {
+        return $this->runInWorkspace($context->workspace, $input);
+    }
+
+    /** @param array<string,mixed> $input */
+    private function runInWorkspace(WorkspaceEntity $workspace, array $input): array
+    {
         if (!$this->store->isConfigured()) {
             throw new RuntimeException("Le stockage mémoire n'est pas configuré sur cette plateforme.");
         }
-        $workspace = $conversation->getWorkspace();
         $cmd = is_string($input['command'] ?? null) ? strtolower(trim($input['command'])) : '';
 
         $output = match ($cmd) {

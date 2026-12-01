@@ -10,6 +10,7 @@ use Agent\Infrastructure\MediaStore;
 use Ai\Application\Voice\Voices;
 use Ai\Application\Voice\VoiceUnavailable;
 use Conversation\Application\ConversationNotes;
+use Conversation\Application\PostProductionDirector;
 use Conversation\Application\ShortTitles;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
@@ -46,6 +47,7 @@ class MediaJobs
         private ShortTitles $titles,
         private GuidePages $pages,
         private VoiceOverTexts $texts,
+        private ?PostProductionDirector $postProd = null,
     ) {
     }
 
@@ -133,12 +135,24 @@ class MediaJobs
      */
     private function montage(MediaAssetEntity $asset): ?array
     {
+        $kept = Narrations::kept($asset, $this->filmed($asset));
+        $visualEffects = VisualEffects::forWorker($asset, $kept);
+        $tracks = [];
         try {
             $narration = $this->narrations->prepare($asset);
+            $tracks = array_map(fn(array $t): array => [
+                'part' => $t['part'],
+                'step' => $t['step'],
+                'text' => $t['text'],
+                'duration_ms' => $t['duration_ms'],
+                'url' => $this->store->getUrl($t['key'], self::LINK_SECONDS, inside: true),
+            ], $narration['tracks']);
         } catch (VoiceUnavailable $e) {
-            $this->fail($asset, $e->getMessage());
+            if ($visualEffects === null) {
+                $this->fail($asset, $e->getMessage());
 
-            return null;
+                return null;
+            }
         }
         $number = (int) ($asset->getOutput()['montage'] ?? 0) + 1;
         $this->entitle($asset);
@@ -154,7 +168,7 @@ class MediaJobs
             // A pause asked after a step (lot 5, E) holds its last image a little longer.
             'chapters' => array_map(static fn(array $c): array => $c + [
                 'pause_ms' => (int) ($asset->getNarration()['edits']['pauses'][(string) $c['step']] ?? 0),
-            ], Narrations::kept($asset, $this->filmed($asset))),
+            ], $kept),
             // The retouches of 23/11: the pace of the voice, and its subtitles burned in when the creator wants them so.
             'tempo' => Narrations::tempo($asset),
             'captions' => Captions::of($asset)['burned'] ? Captions::forWorker(Captions::of($asset)) : null,
@@ -162,13 +176,10 @@ class MediaJobs
             'title' => $this->playback->tutorialTitle($asset),
             'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
             'brand' => self::brand($asset),
-            'tracks' => array_map(fn(array $t): array => [
-                'part' => $t['part'],
-                'step' => $t['step'],
-                'text' => $t['text'],
-                'duration_ms' => $t['duration_ms'],
-                'url' => $this->store->getUrl($t['key'], self::LINK_SECONDS, inside: true),
-            ], $narration['tracks']),
+            'visual_effects' => $visualEffects,
+            'music_track' => $this->musicTrack($asset),
+            'telemetry_url' => $this->telemetryUrl($asset),
+            'tracks' => $tracks,
         ];
     }
 
@@ -470,7 +481,7 @@ class MediaJobs
         $modular = $this->modularScenesPayload($comp);
         $sfx = $this->sfxTimeline($comp, $plan['audio_timing']);
 
-        $hasVideoAsset = array_filter($modular, static fn(array $s): bool => !empty($s['video_asset'])) !== [];
+        $hasVideoAsset = array_filter($modular, static fn(array $s): bool => !empty($s['video_asset']) || !empty($s['video_assets'])) !== [];
         $fps = (int) ($comp['fps'] ?? ($modular !== [] ? 60 : 30));
         if ($hasVideoAsset) {
             $fps = min(30, $fps);
@@ -530,11 +541,15 @@ class MediaJobs
                 continue;
             }
             $videoAsset = is_string($s['video_asset'] ?? null) && $s['video_asset'] !== '' ? $s['video_asset'] : null;
+            $videoAssets = is_array($s['video_assets'] ?? null)
+                ? array_values(array_filter($s['video_assets'], static fn(mixed $v): bool => is_string($v) && $v !== ''))
+                : ($videoAsset !== null ? [$videoAsset] : []);
             $out[] = [
                 'step' => (int) ($s['step'] ?? (count($out) + 1)),
                 'html' => $s['html'],
                 'transition' => is_string($s['transition'] ?? null) ? $s['transition'] : 'wipe_left',
                 'video_asset' => $videoAsset,
+                'video_assets' => $videoAssets,
             ];
         }
 
@@ -675,8 +690,9 @@ class MediaJobs
         $version = (int) ($asset->getNarration()['preview']['version'] ?? 0) + 1;
         $said = array_values(array_filter($this->narrations->parts($asset), static fn(array $p): bool => $p[0] === 'step'));
         $shown = $said[0] ?? null;
+        $kept = Narrations::kept($asset, $this->filmed($asset));
         $chapter = null;
-        foreach (Narrations::kept($asset, $this->filmed($asset)) as $c) {
+        foreach ($kept as $c) {
             if ($shown === null || $c['step'] === $shown[1]) {
                 $chapter = $c;
                 break;
@@ -695,10 +711,23 @@ class MediaJobs
             'title' => $this->playback->tutorialTitle($asset),
             'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
             'brand' => self::brand($asset),
+            'duration_ms' => $asset->getDurationMs(),
+            'chapters' => $kept,
+            'visual_effects' => VisualEffects::forWorker($asset, $kept),
             'frame_ms' => $chapter === null ? 0 : ($chapter['click_ms'] ?? $chapter['start_ms']),
             'sample' => $sentence,
             'captions' => Captions::forWorker(Captions::of($asset)),
         ];
+    }
+
+    private function telemetryUrl(MediaAssetEntity $asset): ?string
+    {
+        $file = $asset->getSteps()['_telemetry']['file'] ?? null;
+        if (!is_string($file) || $file === '') {
+            return null;
+        }
+
+        return $this->store->getUrl($asset->prefix() . 'hls/' . $file, self::LINK_SECONDS, inside: true);
     }
 
     /**
@@ -814,7 +843,11 @@ class MediaJobs
         // The staged guide next, after the montage when there is one.
         $asset->queueRender();
         $this->em->flush();
-        $this->notes->videoReady($asset->getTrainingRequest(), $asset->getMontage() === MediaAssetEntity::MONTAGE_PENDING);
+        $voiceComing = $asset->getMontage() === MediaAssetEntity::MONTAGE_PENDING;
+        $this->notes->videoReady($asset->getTrainingRequest(), $voiceComing);
+        if (!$voiceComing) {
+            $this->postProd?->proposeIfUseful($asset);
+        }
     }
 
     /**
@@ -896,6 +929,9 @@ class MediaJobs
         $asset->queueRender();
         $this->em->flush();
         $this->notes->montageReady($asset->getTrainingRequest());
+        if ($number === 1 && !$asset->is2d()) {
+            $this->postProd?->proposeIfUseful($asset);
+        }
     }
 
     /**

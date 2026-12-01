@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Assistant\Application;
 
 use Agent\Infrastructure\ClaudeRelay;
+use Ai\Application\LlmGateway;
 use Assistant\Infrastructure\Embeddings;
 use Cron\Domain\Events\CronEvent;
 use DateTimeImmutable;
@@ -46,6 +47,7 @@ final class UnansweredQuestions
         private ClaudeRelay $relay,
         #[Inject('config.dirs.root')]
         private string $root,
+        private ?LlmGateway $llm = null,
         private ?LoggerInterface $logger = null,
     ) {
     }
@@ -136,24 +138,42 @@ final class UnansweredQuestions
      */
     private function choose(array $question, array $groups): ?array
     {
-        if ($this->relay->isConfigured()) {
+        $canUseLlm = ($this->llm !== null && $this->llm->isConfiguredFor(null, LlmGateway::ROLE_FAST))
+            || $this->relay->isConfigured();
+        if ($canUseLlm) {
             try {
                 $listed = [];
                 foreach ($groups as $n => $group) {
                     $listed[] = ($n + 1) . '. ' . implode(' / ', array_map(static fn(string $q): string => "« $q »", explode("\n", (string) $group['questions'])));
                 }
-                $response = $this->relay->send((string) json_encode([
-                    'model' => self::MODEL,
-                    'max_tokens' => 10,
-                    'thinking' => ['type' => 'disabled'],
-                    'system' => (string) file_get_contents($this->root . '/resources/prompts/regroupement.md'),
-                    'messages' => [['role' => 'user', 'content' => "<question>\n{$question['question']}\n</question>\n\n<groupes>\n" . implode("\n", $listed) . "\n</groupes>"]],
-                ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
-                if ($response->getStatusCode() === 200) {
-                    $text = (string) (json_decode((string) $response->getBody(), true)['content'][0]['text'] ?? '');
-                    if (preg_match('/\d+/', $text, $m) === 1) {
-                        return $groups[(int) $m[0] - 1] ?? null;
-                    }
+                $systemPrompt = (string) file_get_contents($this->root . '/resources/prompts/regroupement.md');
+                $userPrompt = "<question>\n{$question['question']}\n</question>\n\n<groupes>\n" . implode("\n", $listed) . "\n</groupes>";
+
+                if ($this->llm !== null && $this->llm->isConfiguredFor(null, LlmGateway::ROLE_FAST)) {
+                    $res = $this->llm->complete(
+                        [['role' => 'user', 'content' => $userPrompt]],
+                        [
+                            'role' => LlmGateway::ROLE_FAST,
+                            'max_tokens' => 16,
+                            'thinking' => ['type' => 'disabled'],
+                            'system' => $systemPrompt,
+                        ],
+                    );
+                    $text = $res['text'];
+                } else {
+                    $response = $this->relay->send((string) json_encode([
+                        'model' => self::MODEL,
+                        'max_tokens' => 10,
+                        'thinking' => ['type' => 'disabled'],
+                        'system' => $systemPrompt,
+                        'messages' => [['role' => 'user', 'content' => $userPrompt]],
+                    ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+                    $text = $response->getStatusCode() === 200
+                        ? (string) (json_decode((string) $response->getBody(), true)['content'][0]['text'] ?? '')
+                        : '';
+                }
+                if (preg_match('/\d+/', $text, $m) === 1) {
+                    return $groups[(int) $m[0] - 1] ?? null;
                 }
             } catch (Throwable $failed) {
                 $this->logger?->warning('assistant_grouping_failed', ['reason' => $failed->getMessage()]);

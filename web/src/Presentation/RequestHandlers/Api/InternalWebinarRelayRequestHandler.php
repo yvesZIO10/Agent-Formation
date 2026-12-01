@@ -65,8 +65,11 @@ class InternalWebinarRelayRequestHandler extends AbstractRequestHandler implemen
         $webinarId = is_string($body['webinar_id'] ?? null) ? trim($body['webinar_id']) : '';
         $roomKey = is_string($body['room_key'] ?? null) ? trim($body['room_key']) : '';
         $isDryRun = !empty($body['is_dry_run']);
+        $participantId = is_string($body['participant_id'] ?? null) && trim($body['participant_id']) !== ''
+            ? trim($body['participant_id'])
+            : null;
 
-        $ctx = $this->live->resolveInternalRelayContext($webinarId, $isDryRun, $roomKey);
+        $ctx = $this->live->resolveInternalRelayContext($webinarId, $isDryRun, $roomKey, $participantId);
         if ($ctx === null) {
             throw new NotFoundException(param: 'webinar_id');
         }

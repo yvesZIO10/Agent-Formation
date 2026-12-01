@@ -25,11 +25,15 @@ const DRAFT_LABELS = {
     prepare_voiceover: 'Enregistrement de la voix off et détection des temps…',
     generate_music: 'Composition de la bande-son originale et analyse du rythme…',
     fetch_stock_media: 'Préparation des visuels et médias de scène…',
+    capture_product_visual: 'Capture en direct de l’interface produit…',
+    import_media_to_project: 'Importation des captures réelles dans le projet…',
     generate_scene_images: 'Création des visuels de studio…',
     generate_scene_videos: 'Génération des plans vidéo…',
     draft_2d_scene: 'Mise en scène et aperçu de la séquence…',
     draft_2d_video: 'Composition des scènes, rendu des aperçus clés et audit visuel…',
     render_2d_video: 'Lancement du rendu vidéo final…',
+    inspect_recorded_video: 'Inspection des captures de la vidéo…',
+    edit_video: 'Préparation des retouches et effets visuels…',
     mount_video: 'Lancement du montage vidéo…',
 };
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Conversation\Application\Tools;
 
+use Ai\Application\Agent\AgentContext;
+use Ai\Application\Agent\AgentToolInterface;
 use Assistant\Application\WorkspaceKnowledge;
 use Conversation\Application\ConversationTool;
 use Conversation\Domain\Entities\ConversationEntity;
@@ -14,7 +16,7 @@ use User\Domain\Entities\UserEntity;
  * and visual/media assets) so the Creator AI grounds every course, script, quiz, webinar,
  * and 2D/hybrid video in real company facts and assets.
  */
-final class SearchKnowledgeBaseTool implements ConversationTool
+final class SearchKnowledgeBaseTool implements ConversationTool, AgentToolInterface
 {
     public function __construct(private WorkspaceKnowledge $knowledge)
     {
@@ -65,9 +67,20 @@ final class SearchKnowledgeBaseTool implements ConversationTool
 
     public function call(ConversationEntity $conversation, UserEntity $user, array $input): array
     {
+        return $this->searchWorkspace($conversation->getWorkspace(), $input);
+    }
+
+    public function execute(AgentContext $context, array $input): array
+    {
+        return $this->searchWorkspace($context->workspace, $input);
+    }
+
+    /** @param array<string,mixed> $input */
+    private function searchWorkspace(\Workspace\Domain\Entities\WorkspaceEntity $workspace, array $input): array
+    {
         $query = trim((string) ($input['query'] ?? ''));
         $limit = max(1, min(15, (int) ($input['limit'] ?? 8)));
-        $res = $this->knowledge->search($conversation->getWorkspace(), $query, [
+        $res = $this->knowledge->search($workspace, $query, [
             'kind' => is_string($input['kind'] ?? null) ? $input['kind'] : null,
             'folder_id' => is_string($input['folder_id'] ?? null) ? $input['folder_id'] : null,
             'tag' => is_string($input['tag'] ?? null) ? $input['tag'] : null,

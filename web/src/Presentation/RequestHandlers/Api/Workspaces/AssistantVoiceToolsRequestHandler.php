@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Ai\Application\Agent\CapabilityProfile;
 use Assistant\Application\LearnerAssistant;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
@@ -20,8 +21,8 @@ use Ramsey\Uuid\Uuid;
 use User\Domain\Entities\UserEntity;
 
 /**
- * Executes the single learner-safe RAG tool (`search_courses`) during a Live Voice call,
- * strictly bounded to the courses the learner or buyer is entitled to read.
+ * Executes strictly learner-safe tools (`CapabilityProfile::learnerSafe()` + legacy `search_courses`)
+ * during a Live Voice call, enforcing server-side course & SOP ACL entitlements on every call.
  */
 #[Route(path: '/[uuid:id]/assistant/voice/tools', method: RequestMethod::POST)]
 class AssistantVoiceToolsRequestHandler extends WorkspaceApi implements RequestHandlerInterface
@@ -53,7 +54,8 @@ class AssistantVoiceToolsRequestHandler extends WorkspaceApi implements RequestH
         ]);
         $body = (array) $request->getParsedBody();
         $name = (string) $body['name'];
-        if ($name !== 'search_courses') {
+        $profile = CapabilityProfile::learnerSafe();
+        if ($name !== 'search_courses' && !$profile->allows($name)) {
             throw new ValidationException('Unsupported learner voice tool.', 'name');
         }
         $input = json_decode(trim((string) ($body['arguments'] ?? '')) ?: '{}', true);
@@ -69,10 +71,12 @@ class AssistantVoiceToolsRequestHandler extends WorkspaceApi implements RequestH
             ? strtolower($body['lesson'])
             : null;
 
-        $found = $this->assistant->searchForVoice(
+        $executed = $this->assistant->executeVoiceTool(
             $workspace,
+            $user,
             $courses,
-            (string) ($input['query'] ?? ''),
+            $name,
+            $input,
             $course,
             $lesson,
         );
@@ -82,13 +86,11 @@ class AssistantVoiceToolsRequestHandler extends WorkspaceApi implements RequestH
             'tool_call' => [
                 'tool_call_id' => (string) $body['call_id'],
                 'name' => $name,
-                'status' => 'done',
-                'result' => ['sources' => $found['sources']],
+                'status' => $executed['failed'] ? 'failed' : 'done',
+                'result' => ['sources' => $executed['sources']],
             ],
             'output' => json_encode(
-                $found['extracts'] === []
-                    ? ['found' => false, 'message' => 'Aucun extrait pertinent trouvé dans les formations accessibles.']
-                    : ['found' => true, 'extracts' => $found['extracts']],
+                $executed['result'],
                 JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE,
             ),
         ]);
