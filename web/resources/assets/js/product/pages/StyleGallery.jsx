@@ -3,6 +3,7 @@ import { ArrowRight, Database, FileText, Film, Globe, Lightbulb, Music, Presenta
 import { __ } from '../../base/translate';
 import { EmptyState, LoadError, Loading } from '../common';
 import { api, cn, useResource } from '../lib';
+import { ArtifactCard } from '../ui/artifact-card';
 import { Button } from '../ui/button';
 import { templates } from '../templates';
 
@@ -242,75 +243,62 @@ export function InspirationMasonry({
                 )}
             </div>
 
-            {/* Pinterest-style multi-column masonry grid */}
+            {/* Unified 3-column Claude Artifacts gallery */}
             {category === 'templates' ? (
-                <div className={cn('w-full min-w-0', columnsClass)} data-testid="pinterest-masonry">
+                <ul className="grid w-full min-w-0 grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3" data-testid="pinterest-masonry">
                     {filteredTemplates.map((t) => (
-                        <button
-                            key={t.title}
-                            type="button"
-                            onClick={() => onApplyPrompt?.(t.prompt, { sendImmediately: false })}
-                            className="group mb-4 block w-full break-inside-avoid overflow-hidden rounded-2xl border border-hairline bg-surface text-left shadow-[0_1px_4px_rgba(0,0,0,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-separator hover:shadow-[0_12px_28px_rgba(0,0,0,0.09)]"
-                        >
-                            <TemplateArtwork software={t.software} icon={t.icon} />
-                            <div className="grid gap-1 p-3.5">
-                                <p className="text-sm font-semibold text-label-1">{t.title}</p>
-                                <p className="line-clamp-2 text-xs leading-relaxed text-label-3">{t.prompt}</p>
-                            </div>
-                        </button>
+                        <li key={t.title}>
+                            <ArtifactCard
+                                variant="course"
+                                title={t.title}
+                                onClick={() => onApplyPrompt?.(t.prompt, { sendImmediately: false })}
+                                bottomRightPill={t.software}
+                                metaParts={[t.software, t.prompt]}
+                                artwork={<TemplateArtwork software={t.software} icon={t.icon} />}
+                            />
+                        </li>
                     ))}
-                </div>
+                </ul>
             ) : filteredStyles.length === 0 ? (
                 <EmptyState icon={Sparkles} title="Aucune direction ne correspond">
                     Essayez un autre mot-clé ou affichez la sélection « À la une ».
                 </EmptyState>
             ) : (
-                <div className={cn('w-full min-w-0', columnsClass)} data-testid="pinterest-masonry">
+                <ul className="grid w-full min-w-0 grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3" data-testid="pinterest-masonry">
                     {filteredStyles.map((style) => {
                         const colors = parseSwatch(style.swatch);
+                        const medium = MEDIUM_LABELS[style.recommended_medium] || style.recommended_medium;
                         return (
-                            <button
-                                key={style.id}
-                                type="button"
-                                onClick={() => { setSelected(style); setIntention(''); }}
-                                data-testid={`style-card-${style.id}`}
-                                className="group relative mb-4 block w-full break-inside-avoid overflow-hidden rounded-2xl border border-hairline/80 bg-surface text-left shadow-[0_1px_4px_rgba(0,0,0,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_34px_rgba(0,0,0,0.14)]"
-                            >
-                                <StyleThumbnail
-                                    style={style}
-                                    className="transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-                                />
-
-                                {/* Subtle top-right palette swatch dots on hover */}
-                                <span
-                                    className="pointer-events-none absolute top-3 right-3 inline-flex items-center -space-x-1 rounded-full bg-black/45 p-1.5 opacity-0 backdrop-blur-md transition-opacity duration-200 group-hover:opacity-100"
-                                    aria-hidden
-                                >
-                                    {colors.map((hex, i) => (
-                                        <span key={`${hex}-${i}`} className="size-3 rounded-full ring-1 ring-white/85" style={{ backgroundColor: hex }} />
-                                    ))}
-                                </span>
-
-                                {/* Clean Pinterest-style bottom glass gradient overlay */}
-                                <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-3.5 pt-10 pb-3 transition-opacity duration-200">
-                                    <div className="flex items-end justify-between gap-2">
-                                        <div className="min-w-0">
-                                            <p className="truncate text-[13.5px] font-semibold text-white drop-shadow-xs">
-                                                {style.name}
-                                            </p>
-                                            <p className="truncate text-[11px] text-white/80">
-                                                {style.category} · {MEDIUM_LABELS[style.recommended_medium] || style.recommended_medium} · {style.recommended_aspect}
-                                            </p>
-                                        </div>
-                                        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white/20 text-white opacity-0 backdrop-blur-md transition-all duration-200 group-hover:bg-white group-hover:text-neutral-900 group-hover:opacity-100">
-                                            <ArrowRight className="size-3.5" />
+                            <li key={style.id}>
+                                <ArtifactCard
+                                    variant="media"
+                                    title={style.name}
+                                    posterUrl={styleThumbnailUrl(style)}
+                                    onClick={() => { setSelected(style); setIntention(''); }}
+                                    testId={`style-card-${style.id}`}
+                                    bottomRightPill={style.recommended_aspect || null}
+                                    hoverBadge={(
+                                        <>
+                                            {actionLabel}
+                                            <ArrowRight className="size-3" aria-hidden />
+                                        </>
+                                    )}
+                                    topLeftBadge={(
+                                        <span
+                                            className="inline-flex items-center -space-x-1 rounded-full bg-black/45 p-1 opacity-0 backdrop-blur-md transition-opacity duration-200 group-hover:opacity-100"
+                                            aria-hidden
+                                        >
+                                            {colors.map((hex, i) => (
+                                                <span key={`${hex}-${i}`} className="size-2.5 rounded-full ring-1 ring-white/85" style={{ backgroundColor: hex }} />
+                                            ))}
                                         </span>
-                                    </div>
-                                </div>
-                            </button>
+                                    )}
+                                    metaParts={[style.category, medium]}
+                                />
+                            </li>
                         );
                     })}
-                </div>
+                </ul>
             )}
 
             {/* Style DNA detail + subject injection modal */}
