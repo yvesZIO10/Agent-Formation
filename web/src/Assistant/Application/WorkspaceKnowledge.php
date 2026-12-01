@@ -1843,14 +1843,101 @@ class WorkspaceKnowledge
     }
 
     /**
-     * Searches ONLY published, active, learner-visible SOPs of a workspace (used by LearnerAssistant).
+     * Resolves the exact list of published, active SOP IDs that a user is allowed to consult
+     * via the Learner Assistant, strictly enforcing `OrganizationRoles::resolveSopAccess()`.
      *
-     * The same shape as `search()`, or an empty array when no SOP is shared with learners.
+     * External marketplace buyers (`$workspaceRole === null`) NEVER receive access to internal
+     * company SOPs.
      *
+     * @return list<string>
+     */
+    public function accessibleLearnerSopIds(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        ?string $workspaceRole,
+        OrganizationRoles $orgRoles,
+    ): array {
+        if ($workspaceRole === null || trim($workspaceRole) === '') {
+            return [];
+        }
+
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $rows = $this->db->fetchAllAssociative(
+            "SELECT id, created_by, learner_visible, published_version FROM kb_item"
+            . " WHERE workspace_id = ? AND kind = 'sop' AND active = 1 AND published_version > 0",
+            [$wid],
+            [ParameterType::BINARY],
+        );
+
+        $allowed = [];
+        foreach ($rows as $row) {
+            $id = Uuid::fromBytes((string) $row['id'])->toString();
+            $access = $orgRoles->resolveSopAccess(
+                $workspace,
+                $user,
+                $id,
+                $workspaceRole,
+                is_string($row['created_by'] ?? null) ? $row['created_by'] : null,
+                (bool) ($row['learner_visible'] ?? false),
+                (int) ($row['published_version'] ?? 0),
+            );
+            if ($access !== 'none') {
+                $allowed[] = $id;
+            }
+        }
+
+        return $allowed;
+    }
+
+    /**
+     * Reads the published version of one SOP strictly if its ID is in `$allowedSopIds`.
+     *
+     * @param list<string> $allowedSopIds
+     * @return array{id:string,title:string,description:?string,content_markdown:string,published_version:int}|null
+     */
+    public function readPublishedSop(WorkspaceEntity $workspace, string $sopId, array $allowedSopIds): ?array
+    {
+        $cleanId = strtolower(trim($sopId));
+        if ($cleanId === '' || !Uuid::isValid($cleanId) || !in_array($cleanId, array_map('strtolower', $allowedSopIds), true)) {
+            return null;
+        }
+        $row = $this->db->fetchAssociative(
+            "SELECT id, title, description, extracted_text, published_version FROM kb_item"
+            . " WHERE id = ? AND workspace_id = ? AND kind = 'sop' AND active = 1 AND published_version > 0",
+            [Uuid::fromString($cleanId)->getBytes(), $workspace->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if (!$row) {
+            return null;
+        }
+
+        return [
+            'id' => Uuid::fromBytes((string) $row['id'])->toString(),
+            'title' => (string) $row['title'],
+            'description' => $row['description'] === null ? null : (string) $row['description'],
+            'content_markdown' => (string) ($row['extracted_text'] ?? ''),
+            'published_version' => (int) ($row['published_version'] ?? 0),
+        ];
+    }
+
+    /**
+     * Searches ONLY published, active SOPs the learner is entitled to read (used by LearnerAssistant).
+     * When `$allowedSopIds` is provided (always enforced by `LearnerAssistant`), restricts strictly
+     * to those ACL-verified SOP IDs (returning empty immediately for marketplace buyers or restricted roles).
+     *
+     * @param ?list<string> $allowedSopIds
      * @return array{mode?: string, chunks?: list<array<string,mixed>>, assets?: list<array<string,mixed>>}
      */
-    public function searchLearnerSops(WorkspaceEntity $workspace, string $query, int $limit = 4): array
+    public function searchLearnerSops(WorkspaceEntity $workspace, string $query, int $limit = 4, ?array $allowedSopIds = null): array
     {
+        if ($allowedSopIds !== null) {
+            if ($allowedSopIds === []) {
+                return [];
+            }
+
+            return $this->search($workspace, $query, ['kind' => 'sop', 'item_ids' => $allowedSopIds], $limit);
+        }
+
         $wid = $workspace->getId()->getValue()->getBytes();
         $ids = $this->db->fetchFirstColumn(
             "SELECT id FROM kb_item WHERE workspace_id = ? AND kind = 'sop' AND active = 1 AND learner_visible = 1 AND published_version > 0",

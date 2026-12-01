@@ -62,7 +62,17 @@ class AssistantVoiceItemsRequestHandler extends WorkspaceApi implements RequestH
             return new JsonResponse(['message_id' => 'voice-user-' . Uuid::uuid7()->toString()], StatusCode::CREATED);
         }
 
+        // Enforce the exact same daily quota on voice Q&A turns as on written Q&A turns.
+        if ($this->assistant->askedToday($user) >= $this->assistant->settings()['daily_limit']) {
+            throw new HttpException(
+                message: 'You have asked every question of the day.',
+                statusCode: StatusCode::TOO_MANY_REQUESTS,
+                errorCode: 'too_many_questions',
+            );
+        }
+
         $courses = $this->assistant->readableIn($workspace, $user);
+        $allowedSops = array_map('strtolower', $this->assistant->readableSopIds($workspace, $user));
         $course = is_string($body['course'] ?? null) && Uuid::isValid($body['course']) && in_array(strtolower($body['course']), $courses, true)
             ? strtolower($body['course'])
             : null;
@@ -73,10 +83,22 @@ class AssistantVoiceItemsRequestHandler extends WorkspaceApi implements RequestH
             ? trim($body['question'])
             : 'Question vocale';
         $sources = is_array($body['sources'] ?? null) ? $body['sources'] : [];
-        // Normalize stdClass items (from JsonBodyParserMiddleware) and filter strictly to readable courses.
+        // Normalize stdClass items (from JsonBodyParserMiddleware) and keep BOTH readable courses AND ACL-verified SOP citations.
         $sources = array_values(array_filter(
             array_map(static fn(mixed $s): mixed => is_object($s) ? (array) $s : $s, $sources),
-            static fn(mixed $s): bool => is_array($s) && is_string($s['course'] ?? null) && in_array(strtolower($s['course']), $courses, true),
+            static function (mixed $s) use ($courses, $allowedSops): bool {
+                if (!is_array($s)) {
+                    return false;
+                }
+                if (is_string($s['course'] ?? null) && in_array(strtolower($s['course']), $courses, true)) {
+                    return true;
+                }
+                if (($s['kind'] ?? '') === 'sop' && is_string($s['sop_id'] ?? null) && in_array(strtolower($s['sop_id']), $allowedSops, true)) {
+                    return true;
+                }
+
+                return false;
+            },
         ));
 
         $item = $this->assistant->recordVoiceTurn(

@@ -93,6 +93,7 @@ class AgentRuntime
         $totalOut = 0;
         $toolRuns = [];
         $finalTextParts = [];
+        $lastRoundText = '';
         $rounds = 0;
 
         $shouldStop = $options['should_stop'] ?? null;
@@ -171,16 +172,23 @@ class AgentRuntime
             $totalOut += $reader->outputTokens();
 
             $blocks = $reader->blocks();
+            $roundTextParts = [];
             foreach ($blocks as $block) {
                 if (($block['type'] ?? '') === 'text' && is_string($block['text'] ?? null)) {
-                    $finalTextParts[] = $block['text'];
+                    $roundTextParts[] = $block['text'];
                 }
+            }
+            $roundText = trim(implode('', $roundTextParts));
+            $lastRoundText = $roundText;
+            if ($roundText !== '') {
+                $finalTextParts[] = $roundText;
             }
 
             if ($reader->stopReason() === 'stopped') {
                 return [
                     'status' => 'stopped',
-                    'text' => trim(implode('', $finalTextParts)),
+                    'text' => trim(implode("\n\n", $finalTextParts)),
+                    'final_text' => $lastRoundText,
                     'model' => $streamRes['model']->getModelKey(),
                     'provider' => $streamRes['model']->getProvider(),
                     'input_tokens' => $totalIn,
@@ -193,14 +201,22 @@ class AgentRuntime
             }
 
             if ($reader->stopReason() === 'pause_turn') {
-                $history[] = ['role' => 'assistant', 'content' => $blocks];
+                $normalizedBlocks = array_map(static function (array $b): array {
+                    if (($b['type'] ?? '') === 'tool_use' && (!isset($b['input']) || $b['input'] === [])) {
+                        $b['input'] = (object) [];
+                    }
+
+                    return $b;
+                }, $blocks);
+                $history[] = ['role' => 'assistant', 'content' => $normalizedBlocks];
                 continue;
             }
 
             if ($reader->stopReason() !== 'tool_use') {
                 return [
                     'status' => 'complete',
-                    'text' => trim(implode('', $finalTextParts)),
+                    'text' => trim(implode("\n\n", $finalTextParts)),
+                    'final_text' => $lastRoundText,
                     'model' => $streamRes['model']->getModelKey(),
                     'provider' => $streamRes['model']->getProvider(),
                     'input_tokens' => $totalIn,
@@ -212,7 +228,14 @@ class AgentRuntime
                 ];
             }
 
-            $history[] = ['role' => 'assistant', 'content' => $blocks];
+            $normalizedBlocks = array_map(static function (array $b): array {
+                if (($b['type'] ?? '') === 'tool_use' && (!isset($b['input']) || $b['input'] === [])) {
+                    $b['input'] = (object) [];
+                }
+
+                return $b;
+            }, $blocks);
+            $history[] = ['role' => 'assistant', 'content' => $normalizedBlocks];
 
             $pendingConfirmations = [];
             $toolResults = [];
@@ -294,7 +317,8 @@ class AgentRuntime
             if ($pendingConfirmations !== []) {
                 return [
                     'status' => 'waiting',
-                    'text' => trim(implode('', $finalTextParts)),
+                    'text' => trim(implode("\n\n", $finalTextParts)),
+                    'final_text' => $lastRoundText,
                     'model' => $streamRes['model']->getModelKey(),
                     'provider' => $streamRes['model']->getProvider(),
                     'input_tokens' => $totalIn,
@@ -313,7 +337,8 @@ class AgentRuntime
 
         return [
             'status' => 'complete',
-            'text' => trim(implode('', $finalTextParts)),
+            'text' => trim(implode("\n\n", $finalTextParts)),
+            'final_text' => $lastRoundText,
             'model' => $model->getModelKey(),
             'provider' => $model->getProvider(),
             'input_tokens' => $totalIn,

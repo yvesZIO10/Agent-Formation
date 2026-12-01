@@ -7,6 +7,11 @@ namespace Conversation\Infrastructure;
 use Ai\Application\Agent\AgentToolInterface;
 use Ai\Application\Agent\CapabilityRegistry;
 use Assistant\Application\SopStudio;
+use Assistant\Application\Tools\LearnerCheckProgressTool;
+use Assistant\Application\Tools\LearnerFindOnboardingAgentTool;
+use Assistant\Application\Tools\LearnerReadSectionTool;
+use Assistant\Application\Tools\LearnerRecordGapTool;
+use Assistant\Application\Tools\LearnerSearchKnowledgeTool;
 use Assistant\Application\Tools\SopAgentTool;
 use Conversation\Application\ConversationToolbox;
 use Conversation\Application\Tools\AskQuestionsTool;
@@ -147,6 +152,17 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         $sopStudio = $this->container->get(SopStudio::class);
         foreach (SopStudio::toolDefinitions() as $sopToolDef) {
             $registry->register(new SopAgentTool($sopStudio, $sopToolDef));
+        }
+
+        // Register strictly read-only Learner Assistant tools (excluded from creatorFull, allowed only in learnerSafe — Chantier 5).
+        foreach ([
+            LearnerSearchKnowledgeTool::class,
+            LearnerReadSectionTool::class,
+            LearnerCheckProgressTool::class,
+            LearnerFindOnboardingAgentTool::class,
+            LearnerRecordGapTool::class,
+        ] as $learnerToolClass) {
+            $registry->register($this->container->get($learnerToolClass));
         }
     }
 }

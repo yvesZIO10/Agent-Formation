@@ -5,8 +5,14 @@ declare(strict_types=1);
 namespace Assistant\Application;
 
 use Agent\Infrastructure\ClaudeRelay;
+use Ai\Application\Agent\AgentContext;
+use Ai\Application\Agent\AgentRuntime;
+use Ai\Application\Agent\CapabilityProfile;
+use Ai\Application\Agent\CapabilityRegistry;
+use Ai\Application\LlmGateway;
+use ArrayObject;
+use Assistant\Infrastructure\Embeddings;
 use Closure;
-use Conversation\Infrastructure\ClaudeStreamReader;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
@@ -19,11 +25,15 @@ use RuntimeException;
 use Throwable;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 
 /**
- * The assistant of the learners (lot 7, PR 2). A question is searched among the fragments of the courses the person
- * may read, never elsewhere; Claude answers from the extracts found only, cites them by their number, or says it
- * does not know. Each question is kept, with its answer, the sources cited, the model and what it cost.
+ * The assistant of the learners (Chantier 5: unified on `AgentRuntime` + `LlmGateway`).
+ * Strictly restricted server-side to the courses the learner/buyer may read and the
+ * published SOPs allowed by `OrganizationRoles::resolveSopAccess()` (zero internal SOPs
+ * for external marketplace buyers). Supports 5 read-only learner-safe tools across both
+ * text SSE and Live Voice mode, 12-turn memory with compaction, cost metering, and
+ * automatic gap capture for `UnansweredQuestions`.
  */
 final class LearnerAssistant
 {
@@ -42,6 +52,11 @@ final class LearnerAssistant
         private ClaudeRelay $relay,
         #[Inject('config.dirs.root')]
         private string $root,
+        private LlmGateway $llm,
+        private AgentRuntime $runtime,
+        private CapabilityRegistry $registry,
+        private OrganizationRoles $orgRoles,
+        private WorkspaceMembershipRepositoryInterface $memberships,
         #[Inject(WorkspaceKnowledge::class)]
         private ?WorkspaceKnowledge $workspaceKnowledge = null,
     ) {
@@ -62,9 +77,26 @@ final class LearnerAssistant
         return ['model' => $model, 'model_complex' => $complex, 'daily_limit' => $limit];
     }
 
-    public function isConfigured(): bool
+    public function isConfigured(?WorkspaceEntity $workspace = null): bool
     {
-        return $this->relay->isConfigured();
+        return $this->llm->isConfiguredFor($workspace, LlmGateway::ROLE_FAST)
+            || $this->relay->isConfigured();
+    }
+
+    /**
+     * Published, active SOP IDs accessible to this user via `OrganizationRoles::resolveSopAccess()`.
+     * External marketplace buyers (non-members of the workspace) strictly receive an empty list.
+     *
+     * @return list<string>
+     */
+    public function readableSopIds(WorkspaceEntity $workspace, UserEntity $user): array
+    {
+        if ($this->workspaceKnowledge === null) {
+            return [];
+        }
+        $wsRole = $this->memberships->roleOf($workspace, $user)?->value;
+
+        return $this->workspaceKnowledge->accessibleLearnerSopIds($workspace, $user, $wsRole, $this->orgRoles);
     }
 
     /** How many questions this person asked today. */
@@ -139,13 +171,14 @@ final class LearnerAssistant
      */
     public function ask(WorkspaceEntity $workspace, UserEntity $user, array $courses, string $question, ?string $course, ?string $lesson, ?string $follows, Closure $onText): array
     {
-        $history = $follows === null ? [] : $this->previousChain($workspace, $user, $follows);
+        $history = $follows === null ? [] : $this->previousChain($workspace, $user, $follows, 12);
         $lastPrev = $history !== [] ? $history[array_key_last($history)] : null;
         $search = $lastPrev === null ? $question : "{$lastPrev['question']}\n$question";
-        // Its meaning, once: to search, and to group it with those alike if it stays unanswered (PR 3).
+
+        $allowedSops = $this->readableSopIds($workspace, $user);
         $meaning = $courses === [] ? null : $this->index->meaning($search);
         $hits = $this->findExtracts((string) $workspace->getId(), $courses, $search, $course, $lesson, $meaning ?? false);
-        $hits = $this->appendLearnerSopHits($workspace, $hits, $search);
+        $hits = $this->appendLearnerSopHits($workspace, $hits, $search, $allowedSops);
 
         $answer = null;
         $status = 'unanswered';
@@ -153,25 +186,63 @@ final class LearnerAssistant
         $tokens = [0, 0];
         $cited = [];
         $error = null;
-        if ($hits !== []) {
-            $settings = $this->settings();
-            // A question whose extracts come from three courses or more mixes them: the stronger model.
-            $model = count(array_unique(array_column(array_slice($hits, 0, 5), 'course'))) >= 3 ? $settings['model_complex'] : $settings['model'];
-            $readingContext = $course !== null ? $this->readingContext($workspace, $course, $lesson) : null;
+
+        $wsRole = $this->memberships->roleOf($workspace, $user);
+        $hitCollector = new ArrayObject($hits);
+        $recordedGaps = new ArrayObject();
+        $complex = count(array_unique(array_filter(array_column(array_slice($hits, 0, 5), 'course')))) >= 3
+            || mb_strlen($question) > 220;
+        $profile = CapabilityProfile::learnerSafe($complex);
+
+        $readingContext = $course !== null ? $this->readingContext($workspace, $course, $lesson) : null;
+        $context = new AgentContext(
+            workspace: $workspace,
+            user: $user,
+            role: $wsRole,
+            surface: AgentContext::SURFACE_LEARNER,
+            subjectId: $course ?? (string) $workspace->getId(),
+            metadata: [
+                'readable_courses' => $courses,
+                'readable_sops' => $allowedSops,
+                'hit_collector' => $hitCollector,
+                'recorded_gaps' => $recordedGaps,
+                'open_course' => $course,
+                'open_lesson' => $lesson,
+            ],
+        );
+
+        try {
+            [$text, $tokens, $model] = $this->runAgentTurn(
+                $context,
+                $profile,
+                $question,
+                $history,
+                $hits,
+                $readingContext,
+                $onText,
+            );
+            $allHits = $hitCollector->getArrayCopy();
+            $trimmed = ltrim($text);
+            $gapFlagged = $recordedGaps->count() > 0 && ($trimmed === '' || preg_match('/\bINCONNU\b/u', $trimmed) === 1);
+            if ($trimmed !== '' && !str_starts_with($trimmed, self::UNKNOWN) && !$gapFlagged) {
+                [$answer, $cited] = self::cite($text, $allHits);
+                $status = 'answered';
+            }
+        } catch (Throwable $failed) {
+            $status = 'failed';
+            $error = $failed;
+        }
+
+        if ($status === 'unanswered' && $meaning === null) {
             try {
-                [$text, $tokens] = $this->claude($model, $question, $history, $hits, $readingContext, $onText);
-                if (!str_starts_with(ltrim($text), self::UNKNOWN)) {
-                    [$answer, $cited] = self::cite($text, $hits);
-                    $status = 'answered';
-                }
-            } catch (Throwable $failed) {
-                $status = 'failed';
-                $error = $failed;
+                $meaning = $this->index->meaning($question);
+            } catch (Throwable) {
+                $meaning = null;
             }
         }
 
         $id = Uuid::uuid7();
-        $price = self::PRICES[$model ?? ''] ?? [0.0, 0.0];
+        $price = self::PRICES[$model ?? ''] ?? [0.50, 2.00];
         $this->db->insert('learner_question', [
             'id' => $id->getBytes(),
             'workspace_id' => $workspace->getId()->getValue()->getBytes(),
@@ -187,7 +258,7 @@ final class LearnerAssistant
             'input_tokens' => $tokens[0],
             'output_tokens' => $tokens[1],
             'cost_micro_usd' => (int) round($tokens[0] * $price[0] + $tokens[1] * $price[1]),
-            'embedding' => $status === 'unanswered' && $meaning !== null ? \Assistant\Infrastructure\Embeddings::pack($meaning) : null,
+            'embedding' => $status === 'unanswered' && $meaning !== null ? Embeddings::pack($meaning) : null,
             'created_at' => (new DateTimeImmutable())->format('Y-m-d H:i:s'),
         ], ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY, 'user_id' => ParameterType::BINARY, 'course_id' => ParameterType::BINARY, 'lesson_id' => ParameterType::BINARY, 'follows_id' => ParameterType::BINARY, 'embedding' => ParameterType::LARGE_OBJECT]);
 
@@ -225,20 +296,27 @@ final class LearnerAssistant
 
     /**
      * RAG lookup executed by GPT-Live's `search_courses` tool during a live voice call:
-     * strictly restricted to courses this learner may read.
+     * strictly restricted to courses and ACL-verified SOPs this learner may read.
      *
      * @param list<string> $courses
      * @return array{extracts: list<array<string,mixed>>, sources: list<array<string,mixed>>}
      */
-    public function searchForVoice(WorkspaceEntity $workspace, array $courses, string $query, ?string $course, ?string $lesson): array
-    {
+    public function searchForVoice(
+        WorkspaceEntity $workspace,
+        array $courses,
+        string $query,
+        ?string $course,
+        ?string $lesson,
+        ?UserEntity $user = null,
+    ): array {
         $clean = trim($query);
         if ($clean === '') {
             return ['extracts' => [], 'sources' => []];
         }
+        $allowedSops = $user !== null ? $this->readableSopIds($workspace, $user) : [];
         $meaning = $courses === [] ? null : $this->index->meaning($clean);
         $hits = $courses === [] ? [] : $this->findExtracts((string) $workspace->getId(), $courses, $clean, $course, $lesson, $meaning ?? false);
-        $hits = $this->appendLearnerSopHits($workspace, $hits, $clean);
+        $hits = $this->appendLearnerSopHits($workspace, $hits, $clean, $allowedSops);
         $extracts = [];
         $sources = [];
         foreach (array_slice($hits, 0, 5) as $hit) {
@@ -246,6 +324,9 @@ final class LearnerAssistant
                 'label' => $hit['label'],
                 'body' => $hit['body'],
                 'start_ms' => $hit['start_ms'],
+                'course_id' => $hit['course'],
+                'lesson_id' => $hit['lesson'],
+                'sop_id' => $hit['sop_id'] ?? null,
             ];
             $sources[] = [
                 'course' => $hit['course'],
@@ -261,21 +342,109 @@ final class LearnerAssistant
     }
 
     /**
-     * Merges published, learner-visible SOP chunks from `WorkspaceKnowledge` into learner search hits.
+     * Executes any learner-safe tool from Live Voice mode through the unified `CapabilityRegistry`
+     * (`CapabilityProfile::learnerSafe()`), enforcing identical server-side course/SOP ACLs and
+     * immediately recording unanswered voice gaps into `learner_question` for `UnansweredQuestions`.
+     *
+     * @param list<string> $courses
+     * @param array<string,mixed> $input
+     * @return array{result: array<string,mixed>, sources: list<array<string,mixed>>, failed: bool}
+     */
+    public function executeVoiceTool(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        array $courses,
+        string $toolName,
+        array $input,
+        ?string $course = null,
+        ?string $lesson = null,
+    ): array {
+        if ($toolName === 'search_courses') {
+            $found = $this->searchForVoice($workspace, $courses, (string) ($input['query'] ?? ''), $course, $lesson, $user);
+
+            return [
+                'result' => $found['extracts'] === []
+                    ? ['found' => false, 'message' => 'Aucun extrait pertinent trouvé dans les formations et SOP accessibles.']
+                    : ['found' => true, 'extracts' => $found['extracts']],
+                'sources' => $found['sources'],
+                'failed' => false,
+            ];
+        }
+
+        $profile = CapabilityProfile::learnerSafe();
+        if (!$profile->allows($toolName)) {
+            throw new RuntimeException("Outil vocal apprenant non autorisé : {$toolName}");
+        }
+
+        $allowedSops = $this->readableSopIds($workspace, $user);
+        $wsRole = $this->memberships->roleOf($workspace, $user);
+        $hitCollector = new ArrayObject();
+        $recordedGaps = new ArrayObject();
+
+        $context = new AgentContext(
+            workspace: $workspace,
+            user: $user,
+            role: $wsRole,
+            surface: AgentContext::SURFACE_LEARNER,
+            subjectId: $course ?? (string) $workspace->getId(),
+            metadata: [
+                'readable_courses' => $courses,
+                'readable_sops' => $allowedSops,
+                'hit_collector' => $hitCollector,
+                'recorded_gaps' => $recordedGaps,
+                'open_course' => $course,
+                'open_lesson' => $lesson,
+            ],
+        );
+
+        [$result, $failed] = $this->registry->call($toolName, $context, $profile, $input);
+
+        // If the voice assistant explicitly flagged a missing topic, store it for UnansweredQuestions immediately.
+        if (!$failed && $recordedGaps->count() > 0) {
+            foreach ($recordedGaps as $gap) {
+                $gapQ = trim((string) ($gap['question'] ?? $gap['topic'] ?? ''));
+                if ($gapQ !== '') {
+                    $this->recordVoiceGap($workspace, $user, $gapQ, $course, $lesson);
+                }
+            }
+        }
+
+        $sources = [];
+        foreach ($hitCollector as $hit) {
+            if (!is_array($hit)) {
+                continue;
+            }
+            $sources[] = [
+                'course' => $hit['course'] ?? null,
+                'lesson' => $hit['lesson'] ?? null,
+                'sop_id' => $hit['sop_id'] ?? null,
+                'label' => (string) ($hit['label'] ?? ''),
+                'kind' => (string) ($hit['kind'] ?? 'step'),
+                'start_ms' => $hit['start_ms'] ?? null,
+            ];
+        }
+
+        return ['result' => $result, 'sources' => $sources, 'failed' => $failed];
+    }
+
+    /**
+     * Merges published, ACL-verified SOP chunks from `WorkspaceKnowledge` into learner search hits.
      *
      * @param list<array<string,mixed>> $hits
+     * @param list<string> $allowedSopIds
      * @return list<array<string,mixed>>
      */
-    private function appendLearnerSopHits(WorkspaceEntity $workspace, array $hits, string $query): array
+    private function appendLearnerSopHits(WorkspaceEntity $workspace, array $hits, string $query, array $allowedSopIds): array
     {
-        if ($this->workspaceKnowledge === null || trim($query) === '') {
-            return $hits;
+        if ($this->workspaceKnowledge === null || trim($query) === '' || $allowedSopIds === []) {
+            return array_slice($hits, 0, self::EXTRACTS);
         }
         $sopHits = [];
         try {
-            $res = $this->workspaceKnowledge->searchLearnerSops($workspace, $query, 4);
+            $res = $this->workspaceKnowledge->searchLearnerSops($workspace, $query, 4, $allowedSopIds);
             foreach ($res['chunks'] ?? [] as $chunk) {
                 $sopHits[] = [
+                    'id' => 'sop:' . ($chunk['item_id'] ?? '') . ':' . ($chunk['heading'] ?? ''),
                     'course' => null,
                     'lesson' => null,
                     'sop_id' => (string) ($chunk['item_id'] ?? ''),
@@ -301,7 +470,8 @@ final class LearnerAssistant
 
     /**
      * Persists a completed spoken Q&A exchange from Live Voice mode into `learner_question`
-     * so it appears in the learner's assistant thread & history alongside written exchanges.
+     * preserving BOTH course citations AND ACL-verified SOP citations, metering cost, and
+     * capturing unanswered voice turns with embeddings for `UnansweredQuestions`.
      *
      * @param list<array<string,mixed>> $sources
      * @return array<string,mixed>
@@ -321,13 +491,44 @@ final class LearnerAssistant
         $q = mb_substr(trim($question), 0, self::QUESTION_MAX);
         $a = trim($answer);
         $id = Uuid::uuid7();
-        $cleanSources = array_values(array_map(static fn(array $s): array => [
-            'course' => (string) $s['course'],
-            'lesson' => isset($s['lesson']) && is_string($s['lesson']) ? $s['lesson'] : null,
-            'label' => (string) $s['label'],
-            'kind' => (string) ($s['kind'] ?? 'step'),
-            'start_ms' => isset($s['start_ms']) && is_numeric($s['start_ms']) ? (int) $s['start_ms'] : null,
-        ], array_filter($sources, static fn(mixed $s): bool => is_array($s) && !empty($s['course']) && !empty($s['label']))));
+
+        $cleanSources = [];
+        foreach ($sources as $s) {
+            if (!is_array($s) || empty($s['label'])) {
+                continue;
+            }
+            $isSop = ($s['kind'] ?? '') === 'sop' && !empty($s['sop_id']) && is_string($s['sop_id']);
+            $hasCourse = !empty($s['course']) && is_string($s['course']);
+            if (!$isSop && !$hasCourse) {
+                continue;
+            }
+            $cleanSources[] = [
+                'course' => $hasCourse ? (string) $s['course'] : null,
+                'lesson' => isset($s['lesson']) && is_string($s['lesson']) ? $s['lesson'] : null,
+                'sop_id' => $isSop ? (string) $s['sop_id'] : null,
+                'label' => (string) $s['label'],
+                'kind' => $isSop ? 'sop' : (string) ($s['kind'] ?? 'step'),
+                'start_ms' => isset($s['start_ms']) && is_numeric($s['start_ms']) ? (int) $s['start_ms'] : null,
+            ];
+        }
+
+        $looksUnanswered = $cleanSources === []
+            && (str_starts_with(ltrim($a), self::UNKNOWN)
+                || preg_match('/\b(pas trouv[ée]|ne (?:figure|trouve) pas|aucun(?:e)? (?:formation|tuto|proc[ée]dure|source)|je n[\'’]ai pas cette information)\b/iu', $a) === 1);
+        $status = $looksUnanswered ? 'unanswered' : 'answered';
+        $meaning = null;
+        if ($status === 'unanswered' && $q !== '') {
+            try {
+                $meaning = $this->index->meaning($q);
+            } catch (Throwable) {
+                $meaning = null;
+            }
+        }
+
+        $safeIn = max(0, $inTokens);
+        $safeOut = max(0, $outTokens);
+        $price = self::PRICES[$model] ?? [2.0, 8.0];
+        $costMicro = (int) round($safeIn * $price[0] + $safeOut * $price[1]);
 
         $this->db->insert('learner_question', [
             'id' => $id->getBytes(),
@@ -337,14 +538,14 @@ final class LearnerAssistant
             'lesson_id' => $lesson === null ? null : Uuid::fromString($lesson)->getBytes(),
             'follows_id' => null,
             'question' => $q !== '' ? $q : 'Question vocale',
-            'answer' => $a,
+            'answer' => $status === 'unanswered' ? null : $a,
             'sources' => json_encode($cleanSources, JSON_UNESCAPED_UNICODE),
-            'status' => 'answered',
+            'status' => $status,
             'model' => $model,
-            'input_tokens' => max(0, $inTokens),
-            'output_tokens' => max(0, $outTokens),
-            'cost_micro_usd' => 0,
-            'embedding' => null,
+            'input_tokens' => $safeIn,
+            'output_tokens' => $safeOut,
+            'cost_micro_usd' => $costMicro,
+            'embedding' => $status === 'unanswered' && $meaning !== null ? Embeddings::pack($meaning) : null,
             'created_at' => (new DateTimeImmutable())->format('Y-m-d H:i:s'),
         ], [
             'id' => ParameterType::BINARY,
@@ -359,13 +560,58 @@ final class LearnerAssistant
         return [
             'id' => $id->toString(),
             'question' => $q !== '' ? $q : 'Question vocale',
-            'answer' => $a,
-            'status' => 'answered',
+            'answer' => $status === 'unanswered' ? null : $a,
+            'status' => $status,
             'sources' => $cleanSources,
             'course' => $course,
             'model' => $model,
             'created_at' => time(),
         ];
+    }
+
+    private function recordVoiceGap(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        string $question,
+        ?string $course,
+        ?string $lesson,
+    ): void {
+        $q = mb_substr(trim($question), 0, self::QUESTION_MAX);
+        if ($q === '') {
+            return;
+        }
+        $meaning = null;
+        try {
+            $meaning = $this->index->meaning($q);
+        } catch (Throwable) {
+            $meaning = null;
+        }
+        $this->db->insert('learner_question', [
+            'id' => Uuid::uuid7()->getBytes(),
+            'workspace_id' => $workspace->getId()->getValue()->getBytes(),
+            'user_id' => $user->getId()->getValue()->getBytes(),
+            'course_id' => $course === null ? null : Uuid::fromString($course)->getBytes(),
+            'lesson_id' => $lesson === null ? null : Uuid::fromString($lesson)->getBytes(),
+            'follows_id' => null,
+            'question' => $q,
+            'answer' => null,
+            'sources' => '[]',
+            'status' => 'unanswered',
+            'model' => 'gpt-live-1.1',
+            'input_tokens' => 0,
+            'output_tokens' => 0,
+            'cost_micro_usd' => 0,
+            'embedding' => $meaning !== null ? Embeddings::pack($meaning) : null,
+            'created_at' => (new DateTimeImmutable())->format('Y-m-d H:i:s'),
+        ], [
+            'id' => ParameterType::BINARY,
+            'workspace_id' => ParameterType::BINARY,
+            'user_id' => ParameterType::BINARY,
+            'course_id' => ParameterType::BINARY,
+            'lesson_id' => ParameterType::BINARY,
+            'follows_id' => ParameterType::BINARY,
+            'embedding' => ParameterType::LARGE_OBJECT,
+        ]);
     }
 
     /**
@@ -490,19 +736,31 @@ final class LearnerAssistant
     }
 
     /**
-     * The answer of Claude, streamed: the first words held back until they cannot be « INCONNU ».
+     * Executes one agentic turn via unified `AgentRuntime` (`CapabilityProfile::learnerSafe`),
+     * streaming tokens live while holding back the first bytes until they cannot be `INCONNU`.
      *
      * @param list<array<string,mixed>> $history
      * @param list<array<string,mixed>> $hits
      * @param Closure(string): void $onText
-     * @return array{0: string, 1: array{0: int, 1: int}}
+     * @return array{0: string, 1: array{0: int, 1: int}, 2: string}
      */
-    private function claude(string $model, string $question, array $history, array $hits, ?string $readingContext, Closure $onText): array
-    {
+    private function runAgentTurn(
+        AgentContext $context,
+        CapabilityProfile $profile,
+        string $question,
+        array $history,
+        array $hits,
+        ?string $readingContext,
+        Closure $onText,
+    ): array {
         $extracts = [];
         foreach ($hits as $n => $hit) {
-            $extracts[] = '[' . ($n + 1) . "] {$hit['label']}\n{$hit['body']}";
+            $metaTag = !empty($hit['sop_id'])
+                ? " (sop_id: {$hit['sop_id']})"
+                : (!empty($hit['lesson']) ? " (lesson_id: {$hit['lesson']})" : '');
+            $extracts[] = '[' . ($n + 1) . "] {$hit['label']}{$metaTag}\n{$hit['body']}";
         }
+
         $messages = [];
         foreach ($history as $turn) {
             if ($turn['answer'] !== null) {
@@ -510,52 +768,55 @@ final class LearnerAssistant
                 $messages[] = ['role' => 'assistant', 'content' => $turn['answer']];
             }
         }
+
         $reading = $readingContext !== null ? "\n\n{$readingContext}" : '';
-        $messages[] = ['role' => 'user', 'content' => "<question>\n$question\n</question>$reading\n\n<extraits>\n" . implode("\n\n", $extracts) . "\n</extraits>"];
-        $body = [
-            'model' => $model,
-            'max_tokens' => 1500,
-            'system' => (string) file_get_contents($this->root . '/resources/prompts/assistant.md'),
-            'messages' => $messages,
-            'stream' => true,
-        ] + match ($model) {
-            // Short answers from given extracts: no thinking where the model allows it off.
-            'claude-haiku-5-5' => ['thinking' => ['type' => 'disabled']],
-            'claude-sonnet-5-5' => ['thinking' => ['type' => 'between_tools']],
-            default => ['output_config' => ['effort' => 'low']],
-        };
+        $extractsBlock = $extracts !== []
+            ? "<extraits>\n" . implode("\n\n", $extracts) . "\n</extraits>"
+            : "<extraits>\nAucun extrait pré-chargé pour cette requête. Utilise tes outils sécurisés (`learner_search_knowledge`, `learner_check_progress`, `learner_find_onboarding_agent`) si pertinent, sinon appelle `learner_record_gap` et réponds INCONNU.\n</extraits>";
+        $messages[] = ['role' => 'user', 'content' => "<question>\n{$question}\n</question>{$reading}\n\n{$extractsBlock}"];
 
         $held = '';
         $open = false;
-        $reader = new ClaudeStreamReader(static function (string $text) use (&$held, &$open, $onText): void {
-            if ($open) {
-                $onText($text);
+        $hadToolCall = false;
 
-                return;
-            }
-            $held .= $text;
-            $start = ltrim($held);
-            if (strlen($start) >= strlen(self::UNKNOWN) || !str_starts_with(self::UNKNOWN, $start)) {
-                if (!str_starts_with($start, self::UNKNOWN)) {
-                    $open = true;
-                    $onText($held);
+        $run = $this->runtime->run($context, $profile, $messages, [
+            'system' => (string) file_get_contents($this->root . '/resources/prompts/assistant.md'),
+            'max_tokens' => 1500,
+            'thinking' => ['type' => 'disabled'],
+            'on_tool_start' => static function () use (&$held, &$open, &$hadToolCall): void {
+                $hadToolCall = true;
+                if (!$open) {
+                    $held = '';
                 }
-            }
-        });
-        $response = $this->relay->stream((string) json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
-        if ($response->getStatusCode() !== 200) {
-            throw new RuntimeException("Claude answered {$response->getStatusCode()}.");
-        }
-        $reader->read($response->chunks());
-        if ($reader->stopReason() === 'refusal') {
-            throw new RuntimeException('Claude refused to answer.');
-        }
-        $text = implode('', array_map(static fn(array $b): string => ($b['type'] ?? '') === 'text' ? (string) ($b['text'] ?? '') : '', $reader->blocks()));
-        if (!$open && !str_starts_with(ltrim($text), self::UNKNOWN)) {
-            $onText($text);
+            },
+            'on_text' => static function (string $delta) use (&$held, &$open, &$hadToolCall, $hits, $onText): void {
+                // Only live-stream directly when pre-loaded extracts exist and no tool round narration is expected;
+                // otherwise buffer until the final round completes cleanly so tool preambles or INCONNU never leak.
+                if ($hits === [] || $hadToolCall) {
+                    return;
+                }
+                if ($open) {
+                    $onText($delta);
+
+                    return;
+                }
+                $held .= $delta;
+                $start = ltrim($held);
+                if (strlen($start) >= strlen(self::UNKNOWN) || !str_starts_with(self::UNKNOWN, $start)) {
+                    if (!str_starts_with($start, self::UNKNOWN)) {
+                        $open = true;
+                        $onText($held);
+                    }
+                }
+            },
+        ]);
+
+        $finalText = trim((string) ($run['final_text'] ?? $run['text'] ?? ''));
+        if (!$open && $finalText !== '' && !str_starts_with(ltrim($finalText), self::UNKNOWN)) {
+            $onText($finalText);
         }
 
-        return [trim($text), [$reader->inputTokens(), $reader->outputTokens()]];
+        return [$finalText, [(int) ($run['input_tokens'] ?? 0), (int) ($run['output_tokens'] ?? 0)], (string) ($run['model'] ?? '')];
     }
 
     /**
@@ -592,11 +853,11 @@ final class LearnerAssistant
     }
 
     /**
-     * Walks up `follows_id` up to 4 prior answered turns of this user in this workspace (oldest first).
+     * Walks up `follows_id` up to 12 prior answered turns of this user in this workspace (oldest first).
      *
      * @return list<array<string,mixed>>
      */
-    private function previousChain(WorkspaceEntity $workspace, UserEntity $user, string $id, int $maxTurns = 4): array
+    private function previousChain(WorkspaceEntity $workspace, UserEntity $user, string $id, int $maxTurns = 12): array
     {
         $chain = [];
         $seen = [];
