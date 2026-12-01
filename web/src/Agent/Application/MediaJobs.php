@@ -299,7 +299,7 @@ class MediaJobs
      * then computes the exact start/duration of every scene so HyperFrames renders at the exact
      * voice duration with ZERO freeze-frames.
      *
-     * @return array{total_ms:int,chapters:list<array{step:int,start_ms:int,end_ms:int}>,tracks:list<array<string,mixed>>,audio_timing:array<string,mixed>}
+     * @return array{total_ms:int,chapters:list<array{step:int,start_ms:int,end_ms:int}>,tracks:list<array<string,mixed>>,audio_timing:array<string,mixed>,word_timings:?array<mixed>}
      */
     private function audioFirst2d(MediaAssetEntity $asset): array
     {

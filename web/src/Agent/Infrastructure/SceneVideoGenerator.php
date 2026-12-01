@@ -91,7 +91,7 @@ class SceneVideoGenerator
 
         $jobs = [];
         foreach ($specs as $idx => $spec) {
-            $prompt = trim((string) ($spec['prompt'] ?? ''));
+            $prompt = trim($spec['prompt']);
             if ($prompt === '') {
                 throw new RuntimeException('Chaque clip vidéo doit avoir une description.');
             }
@@ -130,7 +130,9 @@ class SceneVideoGenerator
             }
             usleep(self::POLL_INTERVAL_US);
 
-            foreach ($jobs as $idx => &$job) {
+            // By key, not by reference: the type of each job stays known to static analysis.
+            foreach (array_keys($jobs) as $idx) {
+                $job = $jobs[$idx];
                 if ($job['done']) {
                     continue;
                 }
@@ -142,8 +144,8 @@ class SceneVideoGenerator
                     $cost = isset($poll['usage']['cost']) && is_numeric($poll['usage']['cost'])
                         ? (float) $poll['usage']['cost']
                         : null;
-                    $job['done'] = true;
-                    $job['result'] = [
+                    $jobs[$idx]['done'] = true;
+                    $jobs[$idx]['result'] = [
                         'bytes' => $bytes,
                         'mime' => $mime,
                         'ext' => 'mp4',
@@ -158,7 +160,6 @@ class SceneVideoGenerator
                     throw new RuntimeException("Génération vidéo OpenRouter ({$job['model']}) échouée : {$err}");
                 }
             }
-            unset($job);
         }
 
         $out = [];
@@ -198,8 +199,10 @@ class SceneVideoGenerator
     public static function resolveModelForAspect(string $modelKey, string $aspect): string
     {
         $lower = strtolower($modelKey);
-        if (!in_array($aspect, ['16:9', '9:16'], true)
-            && (str_starts_with($lower, 'google/veo-') || str_starts_with($lower, 'google/gemini-omni-') || str_starts_with($lower, 'runway/gen-'))) {
+        if (
+            !in_array($aspect, ['16:9', '9:16'], true)
+            && (str_starts_with($lower, 'google/veo-') || str_starts_with($lower, 'google/gemini-omni-') || str_starts_with($lower, 'runway/gen-'))
+        ) {
             return self::MULTIASPECT_MODEL;
         }
 

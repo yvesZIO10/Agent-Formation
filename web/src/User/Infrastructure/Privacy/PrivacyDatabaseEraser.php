@@ -62,6 +62,10 @@ final class PrivacyDatabaseEraser
         'xapi_config',
         'composio_action_log',
         'composio_connection',
+        'webinar_browser_session',
+        'webinar_component_poll_vote',
+        'webinar_funnel_event',
+        'webinar_question',
         'webinar_poll_vote',
         'webinar_live_turn',
         'webinar_registration',
@@ -84,6 +88,15 @@ final class PrivacyDatabaseEraser
         'quiz_question',
         'quiz',
         'learner_question',
+        'kb_chunk',
+        'kb_sop_access',
+        'kb_sop_comment',
+        'kb_sop_message',
+        'kb_sop_template',
+        'kb_item_version',
+        'kb_item',
+        'kb_folder',
+        'org_role',
         'knowledge_chunk',
         'knowledge_file',
         'lesson_resource',
@@ -154,6 +167,9 @@ final class PrivacyDatabaseEraser
                 foreach (
                     [
                         'federated_identity',
+                        // No workspace_id on these two: the roles someone holds, and who is reading a procedure, by name.
+                        'org_role_member',
+                        'kb_sop_presence',
                     ] as $table
                 ) {
                     if (!$this->tableHasColumns($table, ['user_id'])) {

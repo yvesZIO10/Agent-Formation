@@ -67,8 +67,7 @@ class ListAppEndpointsTool implements ConversationTool
         $all = [];
         $domains = [];
         foreach ($mapper as $route) {
-            $rawMethod = $route->method;
-            $method = strtoupper(is_object($rawMethod) && property_exists($rawMethod, 'value') ? (string) $rawMethod->value : (string) $rawMethod);
+            $method = strtoupper($route->method->value);
             $template = (string) $route->path;
             if (!in_array($method, AppApiPolicy::ALLOWED_METHODS, true)) {
                 continue;

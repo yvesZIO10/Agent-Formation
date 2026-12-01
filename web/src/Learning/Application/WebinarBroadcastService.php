@@ -102,9 +102,9 @@ final class WebinarBroadcastService
         $totalSec = 0;
 
         foreach ($cfg['deck_pages'] as $idx => $page) {
-            $script = trim((string) ($page['speaker_script'] ?? ''));
+            $script = trim($page['speaker_script']);
             if ($script === '') {
-                $totalSec += (int) ($page['duration_sec'] ?? 35);
+                $totalSec += $page['duration_sec'];
                 continue;
             }
             $hash = substr(hash('sha256', $ttsVoice . '|' . $script), 0, 12);
@@ -118,7 +118,7 @@ final class WebinarBroadcastService
                 $rendered++;
                 $totalSec += $dur;
             } else {
-                $totalSec += (int) ($page['duration_sec'] ?? 35);
+                $totalSec += $page['duration_sec'];
             }
         }
 
@@ -228,7 +228,7 @@ final class WebinarBroadcastService
         $qaDurationSec = max(0, (int) $cfg['qa_duration_min']) * 60;
         $totalPresentationSec = 0;
         foreach ($pages as $p) {
-            $totalPresentationSec += max(10, (int) ($p['duration_sec'] ?? 35));
+            $totalPresentationSec += max(10, $p['duration_sec']);
         }
 
         $scheduleMode = (string) ($webinar['schedule_mode'] ?? Webinars::SCHEDULE_EVERGREEN);
@@ -266,12 +266,12 @@ final class WebinarBroadcastService
         } elseif ($elapsed < 0 && !$isDryRun) {
             $phase = 'waiting';
             $syncedPage = 1;
-        } elseif ($pages !== [] && $totalPresentationSec > 0) {
+        } elseif ($pages !== []) {
             if ($elapsed < $totalPresentationSec) {
                 $phase = 'presenting';
                 $cursor = 0;
                 foreach ($pages as $p) {
-                    $d = max(10, (int) ($p['duration_sec'] ?? 35));
+                    $d = max(10, $p['duration_sec']);
                     if ($elapsed < ($cursor + $d)) {
                         $syncedPage = (int) $p['page'];
                         $slideOffsetSec = max(0, $elapsed - $cursor);
@@ -822,7 +822,7 @@ final class WebinarBroadcastService
             if ($normNew !== [] && $normOld !== []) {
                 $inter = count(array_intersect($normNew, $normOld));
                 $union = count(array_unique(array_merge($normNew, $normOld)));
-                if ($union > 0 && ($inter / $union) >= 0.72) {
+                if (($inter / $union) >= 0.72) {
                     return ['spam' => false, 'duplicate_of' => (string) $q['id']];
                 }
             }
@@ -900,7 +900,7 @@ final class WebinarBroadcastService
                     $filters['folder_id'] = Uuid::fromBytes($webinar['kb_folder_id'])->toString();
                 }
                 $res = $this->workspaceKnowledge->search($ctx['workspace'], $query, $filters, 4);
-                foreach (($res['chunks'] ?? []) as $ch) {
+                foreach ($res['chunks'] as $ch) {
                     if (is_array($ch) && !empty($ch['body'])) {
                         $out[] = mb_substr((string) $ch['label'] . ' : ' . (string) $ch['body'], 0, 450);
                     }

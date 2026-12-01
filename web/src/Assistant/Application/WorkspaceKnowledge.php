@@ -613,7 +613,7 @@ class WorkspaceKnowledge
             $height = null;
             if ($kind === 'image' && $detected !== 'image/svg+xml') {
                 $info = @getimagesizefromstring($bytes);
-                if (is_array($info) && ($info[0] ?? 0) > 0 && ($info[1] ?? 0) > 0) {
+                if (is_array($info) && $info[0] > 0 && $info[1] > 0) {
                     $width = (int) $info[0];
                     $height = (int) $info[1];
                 }
@@ -1781,7 +1781,9 @@ class WorkspaceKnowledge
     /**
      * Searches ONLY published, active, learner-visible SOPs of a workspace (used by LearnerAssistant).
      *
-     * @return list<array<string,mixed>>
+     * The same shape as `search()`, or an empty array when no SOP is shared with learners.
+     *
+     * @return array{mode?: string, chunks?: list<array<string,mixed>>, assets?: list<array<string,mixed>>}
      */
     public function searchLearnerSops(WorkspaceEntity $workspace, string $query, int $limit = 4): array
     {

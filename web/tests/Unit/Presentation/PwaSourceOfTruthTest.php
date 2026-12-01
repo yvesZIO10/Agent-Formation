@@ -28,8 +28,8 @@ final class PwaSourceOfTruthTest extends TestCase
             flags: JSON_THROW_ON_ERROR
         );
 
-        self::assertSame('Agent-Formation', $manifest['name']);
-        self::assertSame('Agent-Formation', $manifest['short_name']);
+        self::assertSame('DemoBox', $manifest['name']);
+        self::assertSame('DemoBox', $manifest['short_name']);
         self::assertSame('/app', $manifest['id']);
         self::assertSame('/', $manifest['scope']);
         self::assertSame('/app', $manifest['start_url']);

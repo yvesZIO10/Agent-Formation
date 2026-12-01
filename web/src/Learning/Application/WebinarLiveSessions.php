@@ -77,7 +77,7 @@ final class WebinarLiveSessions
      * Resolves a public registrant session context from `(slug, rawToken)`.
      * Returns null when the webinar is unavailable or the token does not match.
      *
-     * @return array{webinar:array<string,mixed>,workspace:WorkspaceEntity,registration:array<string,mixed>,is_dry_run:bool,participant_name:string}|null
+     * @return array{webinar:array<string,mixed>,workspace:WorkspaceEntity,registration:array<string,mixed>,actor_user_id:null,is_dry_run:bool,raw_token:string,participant_name:string}|null
      */
     public function resolvePublicContext(string $slug, string $rawToken): ?array
     {
@@ -146,7 +146,7 @@ final class WebinarLiveSessions
     /**
      * Resolves a creator rehearsal (`dry_run`) context for any webinar of the workspace (even draft).
      *
-     * @return array{webinar:array<string,mixed>,workspace:WorkspaceEntity,registration:null,actor_user_id:string,is_dry_run:bool,participant_name:string}|null
+     * @return array{webinar:array<string,mixed>,workspace:WorkspaceEntity,registration:null,actor_user_id:string,is_dry_run:bool,is_host:bool,participant_name:string}|null
      */
     public function resolveDryRunContext(WorkspaceEntity $workspace, UserEntity $creator, string $webinarId): ?array
     {
@@ -341,7 +341,9 @@ final class WebinarLiveSessions
      * Loads complete live room state (slides, playable video URLs, poll tallies, recent Q&A, CTA).
      * Marks attendance on first entry for real registrants.
      *
-     * @param array{webinar:array<string,mixed>,workspace:WorkspaceEntity,registration:?array<string,mixed>,is_dry_run:bool,participant_name:string} $ctx
+     * `is_host` is only set for workspace members, `raw_token` only for public registrants.
+     *
+     * @param array{webinar:array<string,mixed>,workspace:WorkspaceEntity,registration:?array<string,mixed>,is_dry_run:bool,participant_name:string,is_host?:bool,raw_token?:string} $ctx
      * @return array<string,mixed>
      */
     public function roomState(array $ctx): array
@@ -1467,7 +1469,7 @@ final class WebinarLiveSessions
                     $kbFilters['folder_id'] = Uuid::fromBytes($ctx['webinar']['kb_folder_id'])->toString();
                 }
                 $kbRes = $this->workspaceKnowledge->search($ctx['workspace'], $q, $kbFilters, 5);
-                foreach ($kbRes['chunks'] ?? [] as $hit) {
+                foreach ($kbRes['chunks'] as $hit) {
                     $title = (string) ($hit['title'] ?? $hit['label'] ?? 'Base de connaissances');
                     $matches[] = [
                         'source' => $title,
@@ -2674,8 +2676,8 @@ TXT;
         if ($webinarCfg['deck_pages'] !== []) {
             $lines[] = "\n## Support de présentation PDF — Script slide par slide (appeler `go_to_page` à chaque passage de slide)";
             foreach ($webinarCfg['deck_pages'] as $dp) {
-                $script = trim((string) ($dp['speaker_script'] ?? ''));
-                $excerpt = trim((string) ($dp['extracted_text'] ?? ''));
+                $script = trim($dp['speaker_script']);
+                $excerpt = trim($dp['extracted_text']);
                 $lines[] = sprintf(
                     '- Slide %d : %s (~%ds)%s%s',
                     (int) $dp['page'],
