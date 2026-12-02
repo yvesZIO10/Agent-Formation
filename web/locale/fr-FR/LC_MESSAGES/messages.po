@@ -49778,3 +49778,6 @@ msgstr "Ajouter depuis la base de connaissances"
 
 msgid "SOPs, internal documents, files…"
 msgstr "SOP, documents internes, fichiers…"
+
+msgid "Brand Kit"
+msgstr "Brand Kit"

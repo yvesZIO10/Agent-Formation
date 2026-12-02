@@ -70,6 +70,10 @@ class WorkspaceEntity
     #[ORM\Column(name: 'appearance', type: Types::JSON, nullable: true)]
     private ?array $appearance = null;
 
+    /** @var array<string,mixed>|null Full Brand Kit (sources, logos, colors, fonts, assets, voice, tones, custom rules). */
+    #[ORM\Column(name: 'brand_kit', type: Types::JSON, nullable: true)]
+    private ?array $brandKit = null;
+
     /** Whether its creators see who asked the questions the assistant could not answer (lot 7, PR 3). */
     #[ORM\Column(name: 'assistant_show_names', type: Types::BOOLEAN, options: ['default' => false])]
     private bool $assistantShowNames = false;
@@ -245,6 +249,18 @@ class WorkspaceEntity
     public function setGuideTheme(array $theme): void
     {
         $this->guideTheme = $theme;
+    }
+
+    /** @return array<string,mixed>|null */
+    public function getBrandKit(): ?array
+    {
+        return $this->brandKit;
+    }
+
+    /** @param array<string,mixed>|null $kit */
+    public function setBrandKit(?array $kit): void
+    {
+        $this->brandKit = $kit;
     }
 
     /**

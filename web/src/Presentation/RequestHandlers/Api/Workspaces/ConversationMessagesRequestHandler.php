@@ -52,13 +52,20 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
             'model' => 'nullable|string|max:191',
             'effort' => 'nullable|string|max:16',
             'creation_mode' => 'nullable|string|in:tutorial,capsule,webinar,course',
+            'aspect_ratio' => 'nullable|string|in:16:9,1:1,9:16',
+            'target_duration_s' => 'nullable|integer|min:5|max:600',
             'files' => 'nullable|array|max:10',
             'files.*' => 'string|uuid',
         ]);
-        $text = trim((string) ($request->getParsedBody()->text ?? ''));
-        $model = $request->getParsedBody()->model ?? null;
-        $effort = $request->getParsedBody()->effort ?? null;
-        $creationMode = $request->getParsedBody()->creation_mode ?? null;
+        $body = $request->getParsedBody();
+        $text = trim((string) ($body->text ?? ''));
+        $model = $body->model ?? null;
+        $effort = $body->effort ?? null;
+        $creationMode = $body->creation_mode ?? null;
+        $hasAspect = is_object($body) && property_exists($body, 'aspect_ratio');
+        $aspectRatio = $hasAspect ? ($body->aspect_ratio === null ? null : (string) $body->aspect_ratio) : null;
+        $hasDuration = is_object($body) && property_exists($body, 'target_duration_s');
+        $targetDurationS = $hasDuration ? ($body->target_duration_s === null ? null : (int) $body->target_duration_s) : null;
         if ($model !== null) {
             $offered = $this->models->forConversation($workspace, (string) $model);
             if ($offered === null) {
@@ -85,6 +92,12 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
             }
             if ($creationMode !== null) {
                 $conversation->useCreationMode((string) $creationMode);
+            }
+            if ($hasAspect) {
+                $conversation->useAspectRatio($aspectRatio);
+            }
+            if ($hasDuration) {
+                $conversation->useTargetDurationS($targetDurationS);
             }
             $message = $this->turns->say($conversation, $user, $text, $files);
         } catch (\Throwable $e) {

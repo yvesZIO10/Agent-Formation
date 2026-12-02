@@ -252,6 +252,8 @@ export function FolderPage() {
 
     const [text, setText] = useState('');
     const [creationMode, setCreationMode] = useState(() => user?.preferences?.default_creation_mode || null);
+    const [aspectRatio, setAspectRatio] = useState(null);
+    const [targetDurationS, setTargetDurationS] = useState(null);
     const [model, setModel] = useState(null);
     const [effort, setEffort] = useState(null);
     const [files, setFiles] = useState([]);
@@ -365,6 +367,8 @@ export function FolderPage() {
                 ...(offered?.key ? { model: offered.key } : {}),
                 ...(chosenEffort ? { effort: chosenEffort } : {}),
                 ...(creationMode ? { creation_mode: creationMode } : {}),
+                ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
+                ...(targetDurationS ? { target_duration_s: targetDurationS } : {}),
             };
             const thread = await api('POST', `/api/workspaces/${workspace.id}/conversations`, payload);
             const threadPath = `/api/workspaces/${workspace.id}/conversations/${thread.id}`;
@@ -387,6 +391,8 @@ export function FolderPage() {
                 ...(offered?.key ? { model: offered.key } : {}),
                 ...(chosenEffort ? { effort: chosenEffort } : {}),
                 ...(creationMode ? { creation_mode: creationMode } : {}),
+                ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
+                ...(targetDurationS ? { target_duration_s: targetDurationS } : {}),
                 ...(uploadedIds.length > 0 ? { files: uploadedIds } : {}),
             });
             setText('');
@@ -621,6 +627,10 @@ export function FolderPage() {
                             }}
                             creationMode={creationMode}
                             setCreationMode={setCreationMode}
+                            aspectRatio={aspectRatio}
+                            setAspectRatio={setAspectRatio}
+                            targetDurationS={targetDurationS}
+                            setTargetDurationS={setTargetDurationS}
                             workspace={workspace}
                             files={files}
                             onFiles={addFiles}

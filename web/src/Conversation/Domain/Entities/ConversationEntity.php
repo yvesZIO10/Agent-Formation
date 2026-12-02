@@ -61,6 +61,14 @@ class ConversationEntity implements WorkspaceScoped
     #[ORM\Column(name: 'creation_mode', type: Types::STRING, length: 16, nullable: true)]
     private ?string $creationMode = null;
 
+    /** Selected video aspect ratio (16:9 | 1:1 | 9:16), or null for automatic. */
+    #[ORM\Column(name: 'aspect_ratio', type: Types::STRING, length: 12, nullable: true)]
+    private ?string $aspectRatio = null;
+
+    /** Selected target video duration in seconds (5..600), or null for automatic. */
+    #[ORM\Column(name: 'target_duration_s', type: Types::INTEGER, nullable: true)]
+    private ?int $targetDurationS = null;
+
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
     private DateTimeInterface $createdAt;
 
@@ -218,6 +226,31 @@ class ConversationEntity implements WorkspaceScoped
     {
         $clean = is_string($mode) ? strtolower(trim($mode)) : null;
         $this->creationMode = in_array($clean, ['tutorial', 'capsule', 'webinar', 'course'], true) ? $clean : null;
+    }
+
+    public function getAspectRatio(): ?string
+    {
+        return $this->aspectRatio;
+    }
+
+    public function useAspectRatio(?string $ratio): void
+    {
+        $clean = is_string($ratio) ? trim($ratio) : null;
+        $this->aspectRatio = in_array($clean, ['16:9', '1:1', '9:16'], true) ? $clean : null;
+    }
+
+    public function getTargetDurationS(): ?int
+    {
+        return $this->targetDurationS;
+    }
+
+    public function useTargetDurationS(?int $seconds): void
+    {
+        if ($seconds === null || $seconds <= 0) {
+            $this->targetDurationS = null;
+            return;
+        }
+        $this->targetDurationS = max(5, min(600, $seconds));
     }
 
     public function touch(): void

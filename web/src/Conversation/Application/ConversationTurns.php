@@ -529,14 +529,45 @@ class ConversationTurns
         $memorySummary = $this->memoryTool?->promptSummary($conversation->getWorkspace()) ?? '';
         $knowledgeSummary = $this->workspaceKnowledge?->promptSummary($conversation->getWorkspace()) ?? '';
         $modeNote = self::creationModeNote($conversation->getCreationMode());
+        $formatNote = self::videoFormatNote($conversation);
+        $brandKitNote = \Workspace\Application\BrandKitExtractor::promptSummary($conversation->getWorkspace());
         $folderNote = $this->folderPromptNote($conversation);
 
         return (string) file_get_contents($this->root . '/resources/prompts/createur.md')
             . self::today()
             . $modeNote
+            . $formatNote
+            . $brandKitNote
             . $folderNote
             . $memorySummary
             . $knowledgeSummary;
+    }
+
+    /** Injects the user's explicit aspect ratio and target duration chosen in the chat composer. */
+    private static function videoFormatNote(ConversationEntity $conversation): string
+    {
+        $ratio = $conversation->getAspectRatio();
+        $duration = $conversation->getTargetDurationS();
+        if ($ratio === null && $duration === null) {
+            return '';
+        }
+        $lines = [];
+        if ($ratio !== null) {
+            $dims = match ($ratio) {
+                '1:1' => '1440×1440 (carré LinkedIn / social)',
+                '9:16' => '1080×1920 (vertical Reels / Shorts / TikTok)',
+                default => '1920×1080 (paysage YouTube / Web / formation)',
+            };
+            $lines[] = sprintf('- Format choisi par le créateur : %s — %s. Respecte impérativement ce ratio dans tous les outils de génération vidéo (`draft_2d_video`, `draft_2d_scene`, `render_2d_video`).', $ratio, $dims);
+        }
+        if ($duration !== null) {
+            $label = $duration >= 60 && $duration % 60 === 0
+                ? ($duration / 60) . ' min (' . $duration . ' s)'
+                : $duration . ' s';
+            $lines[] = sprintf('- Durée cible choisie par le créateur : %s. Adapte la longueur du script voix off et le découpage des scènes à cette durée.', $label);
+        }
+
+        return "\n\n<format_video>\n" . implode("\n", $lines) . "\n</format_video>";
     }
 
     /** Injects custom folder/project instructions and linked Knowledge Base documents when the thread lives inside a folder. */
@@ -559,9 +590,6 @@ class ConversationTurns
             foreach (array_slice($kbIds, 0, 10) as $kbId) {
                 try {
                     $item = $this->workspaceKnowledge->getItem($conversation->getWorkspace(), $kbId);
-                    if ($item === null) {
-                        continue;
-                    }
                     $excerpt = trim((string) ($item['summary'] ?? $item['content'] ?? ''));
                     if (mb_strlen($excerpt) > 600) {
                         $excerpt = mb_substr($excerpt, 0, 600) . '…';
