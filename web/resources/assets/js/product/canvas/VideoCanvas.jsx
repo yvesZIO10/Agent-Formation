@@ -72,7 +72,7 @@ function StoryboardViewer({ frames, activeIndex, onSelect, onZoom, footer }) {
                             type="button"
                             onClick={() => onSelect((idx - 1 + count) % count)}
                             aria-label="Image précédente"
-                            className="absolute left-2.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-surface/90 text-label-1 shadow-sm ring-1 ring-stroke transition hover:bg-surface"
+                            className="absolute left-2.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-lg bg-surface/90 text-label-1 shadow-xs ring-1 ring-hairline transition hover:bg-surface"
                         >
                             <ChevronLeft className="size-4" />
                         </button>
@@ -80,7 +80,7 @@ function StoryboardViewer({ frames, activeIndex, onSelect, onZoom, footer }) {
                             type="button"
                             onClick={() => onSelect((idx + 1) % count)}
                             aria-label="Image suivante"
-                            className="absolute right-2.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-surface/90 text-label-1 shadow-sm ring-1 ring-stroke transition hover:bg-surface"
+                            className="absolute right-2.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-lg bg-surface/90 text-label-1 shadow-xs ring-1 ring-hairline transition hover:bg-surface"
                         >
                             <ChevronRight className="size-4" />
                         </button>
@@ -262,17 +262,17 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
     return (
         <div className="flex min-h-0 flex-1 flex-col" data-testid="canvas-video">
             {(showTabs || specs.length > 0) && (
-                <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-hairline px-4 pb-3">
+                <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-1.5 border-b border-hairline px-3.5 py-1.5">
                     {showTabs && (
-                        <div className="inline-flex h-8 items-center rounded-full bg-fill-1 p-0.5 text-xs font-medium" role="group" aria-label={__('View')}>
+                        <div className="inline-flex items-center gap-0.5 text-xs font-medium" role="group" aria-label={__('View')}>
                             <button
                                 type="button"
                                 aria-pressed={tab === 'video'}
                                 onClick={() => setTab('video')}
                                 data-testid="canvas-pane-video"
                                 className={cn(
-                                    'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-150 [&_svg]:size-3.5',
-                                    tab === 'video' ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'hover:text-label-1',
+                                    'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 transition-colors duration-150 [&_svg]:size-3.5',
+                                    tab === 'video' ? 'bg-fill-2 text-label-1' : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
                                 )}
                             >
                                 <Film />Vidéo
@@ -284,8 +284,8 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
                                     onClick={() => setTab('frames')}
                                     data-testid="canvas-pane-frames"
                                     className={cn(
-                                        'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-150 [&_svg]:size-3.5',
-                                        tab === 'frames' ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'hover:text-label-1',
+                                        'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 transition-colors duration-150 [&_svg]:size-3.5',
+                                        tab === 'frames' ? 'bg-fill-2 text-label-1' : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
                                     )}
                                 >
                                     <Images />Aperçus ({frames.length})
@@ -298,8 +298,8 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
                                     onClick={() => setTab('steps')}
                                     data-testid="canvas-pane-steps"
                                     className={cn(
-                                        'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-150 [&_svg]:size-3.5',
-                                        tab === 'steps' ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'hover:text-label-1',
+                                        'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 transition-colors duration-150 [&_svg]:size-3.5',
+                                        tab === 'steps' ? 'bg-fill-2 text-label-1' : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
                                     )}
                                 >
                                     <ListVideo />{__('Steps')}
@@ -310,7 +310,7 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
                                     type="button"
                                     onClick={onSwitchScenario}
                                     data-testid="canvas-pane-scenario"
-                                    className="inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-150 hover:text-label-1 [&_svg]:size-3.5"
+                                    className="inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 [&_svg]:size-3.5"
                                 >
                                     <FileText />{__('Scenario')}
                                 </button>
@@ -318,7 +318,7 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
                         </div>
                     )}
                     {specs.length > 0 && (
-                        <span className="ml-auto text-xs text-label-3 tabular-nums" data-testid="canvas-video-specs">
+                        <span className="ml-auto text-[11.5px] text-label-3 tabular-nums" data-testid="canvas-video-specs">
                             {specs.join(' · ')}
                         </span>
                     )}
@@ -385,8 +385,8 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
                                             <li
                                                 key={label}
                                                 className={cn(
-                                                    'flex items-center gap-1 rounded-full px-2.5 py-1 text-xs transition-colors duration-300',
-                                                    i === lit ? 'bg-primary/15 font-medium text-primary' : 'bg-fill-2 text-label-3',
+                                                    'flex items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors duration-300',
+                                                    i === lit ? 'bg-fill-2 font-medium text-label-1' : 'text-label-3',
                                                 )}
                                             >
                                                 <PartIcon className="size-3" />

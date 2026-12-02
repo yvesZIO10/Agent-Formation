@@ -153,7 +153,7 @@ function Steps({ chapters, current, onSeek, layouts, chosen, onLayout }) {
 /** The steps under a video, as the chapters of a video site: a time and a title per line, nothing that looks like a section. */
 export function LessonChapters({ chapters, currentStep, onSeek, showComments = false }) {
     return (
-        <ol className="grid gap-1" aria-label={__('Steps')} data-testid="video-chapters">
+        <ol className="grid gap-0.5" aria-label={__('Steps')} data-testid="video-chapters">
             {chapters.map((c) => {
                 const on = currentStep === c.step;
                 return (
@@ -163,14 +163,12 @@ export function LessonChapters({ chapters, currentStep, onSeek, showComments = f
                             onClick={() => onSeek(c.start_ms)}
                             aria-current={on ? 'step' : undefined}
                             className={cn(
-                                'relative flex w-full items-start gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors duration-150',
-                                on
-                                    ? 'bg-primary/[0.07] before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary'
-                                    : 'hover:bg-fill-1',
+                                'relative flex w-full items-start gap-3 rounded-lg px-2.5 py-2 text-left text-sm transition-colors duration-150',
+                                on ? 'bg-fill-1 text-label-1' : 'text-label-2 hover:bg-fill-1/60 hover:text-label-1',
                             )}
                         >
-                            <span className={cn('mt-0.5 inline-flex w-11 shrink-0 items-center gap-1 text-xs font-medium tabular-nums', on ? 'text-primary' : 'text-label-3')}>
-                                {on && <Play className="size-2.5 shrink-0 fill-current" aria-hidden />}
+                            <span className={cn('mt-0.5 inline-flex w-11 shrink-0 items-center gap-1 text-xs font-medium tabular-nums', on ? 'text-label-1' : 'text-label-3')}>
+                                {on && <Play className="size-2.5 shrink-0 fill-current text-primary" aria-hidden />}
                                 {clock(c.start_ms)}
                             </span>
                             <span className="grid min-w-0 flex-1 gap-0.5">
