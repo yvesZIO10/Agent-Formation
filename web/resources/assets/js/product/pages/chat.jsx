@@ -1,15 +1,16 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowUpRight, AudioLines, BookOpen, Box, Brain, Building2, Captions, Check, Clapperboard, Clock, Download, Film, GraduationCap, Layers, ListOrdered, Palette, Play, RectangleHorizontal, RectangleVertical, Square, Upload, ChevronDown, CircleAlert, CircleCheck, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, MonitorSmartphone, PanelRight, Paperclip, Plus, Radio, RotateCcw, Sparkles, WifiOff, X } from 'lucide-react';
+import { ArrowUpRight, AudioLines, BookOpen, Box, Brain, Building2, Captions, Check, Clapperboard, Clock, Download, Film, GraduationCap, Layers, ListOrdered, MessageSquare, Palette, Play, RectangleHorizontal, RectangleVertical, Square, Upload, ChevronDown, CircleAlert, CircleCheck, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, MonitorSmartphone, PanelRight, Paperclip, Plus, Radio, RotateCcw, Sparkles, WifiOff, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
 import { ActivityProgress, CitationsBar, CompactionDivider, GeneratedMediaGallery, GeneratedSandboxFiles } from './ChatActivity';
 import { AddToCourseDialog } from './AddToCourseDialog';
 import { QuestionCard } from './QuestionCard';
-import { Forbidden, LoadError, Loading } from '../common';
+import { EmptyState, Forbidden, LoadError, Loading } from '../common';
 import { api, cn, humanError, upload, useResource } from '../lib';
 import { ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
+import { ArtifactCard } from '../ui/artifact-card';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Input } from '../ui/input';
@@ -19,8 +20,6 @@ import {
 } from '../ui/chat-primitives';
 import { IconButton } from '../ui/icon-button';
 import { Badge, badgeLink } from '../ui/misc';
-import { InspirationButton } from './inspiration';
-import { InspirationMasonry } from './StyleGallery';
 import { ARCADE_USE_CASE_PILLS, templates } from '../templates';
 import { parsePartial } from '../canvas/scenario-doc.js';
 import { VoiceConsole, useVoice } from './VoiceMode.jsx';
@@ -1944,43 +1943,197 @@ function DurationPicker({ value, onChange }) {
     );
 }
 
-/** Compact inline Creation Mode dropdown keeping all 4 DemoBox modes accessible without crowding the composer. */
-function CreationModePicker({ value, onChange }) {
-    const modes = CREATION_MODES();
-    const current = modes.find((m) => m.key === value) || null;
-    const Icon = current?.icon || Layers;
+function formatRecentDate(raw) {
+    if (!raw) return null;
+    const ms = typeof raw === 'number' && Number.isFinite(raw) ? raw * 1000 : Date.parse(String(raw));
+    if (!Number.isFinite(ms)) return null;
+    try {
+        return new Intl.DateTimeFormat(document.documentElement.lang || 'fr-FR', { dateStyle: 'medium' }).format(ms);
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Serene Arcade-structured empty chat home built strictly with DemoBox Claude primitives:
+ * centered editorial greeting -> clean composer -> 6 quick pills -> 2 calm tabs (Récents / Modèles) + 3-col ArtifactCard grid.
+ */
+function ArcadeChatHome({ user, workspace, currentThreadId, composer, onPickTemplate, onPickPill }) {
+    const navigate = useNavigate();
+    const { threads } = useConversations();
+    const scrollRef = useRef(null);
+    const [tab, setTab] = useState('templates');
+    const { data: reqData } = useResource(
+        () => (workspace?.id ? api('GET', `/api/workspaces/${workspace.id}/training-requests`) : Promise.resolve({ data: [] })),
+        workspace?.id ? `home-recents-${workspace.id}` : null,
+    );
+
+    const firstName = user?.first_name || (user?.name ? String(user.name).split(' ')[0] : '');
+    const allTemplates = templates();
+    const quickPills = ARCADE_USE_CASE_PILLS();
+
+    // Recent finished videos first, supplemented by recent named conversations so Récents is immediately useful.
+    const recentVideos = (reqData?.data || [])
+        .filter((r) => r.status === 'completed')
+        .slice(0, 6)
+        .map((r) => ({
+            key: `req-${r.id}`,
+            title: (r.title || r.scenario?.title || String(r.prompt || '').split(/\r?\n/)[0] || 'Création vidéo').trim(),
+            posterUrl: r.poster_url || null,
+            meta: formatRecentDate(r.created_at),
+            onClick: () => (r.conversation_id ? navigate(`/app/chat/${r.conversation_id}`) : onPickPill({
+                id: `recent-${r.id}`,
+                label: (r.title || 'Création').trim(),
+                prompt: r.prompt || '',
+            })),
+        }));
+    const recentThreads = (threads || [])
+        .filter((t) => t.id !== currentThreadId && t.title && t.title.trim() !== '')
+        .slice(0, Math.max(0, 9 - recentVideos.length))
+        .map((t) => ({
+            key: `thread-${t.id}`,
+            title: t.title,
+            posterUrl: null,
+            meta: formatRecentDate(t.updated_at || t.created_at),
+            isThread: true,
+            onClick: () => navigate(`/app/chat/${t.id}`),
+        }));
+    const recentItems = [...recentVideos, ...recentThreads];
+
+    const pickTemplate = (t) => {
+        onPickTemplate(t);
+        scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
     return (
-        <DropdownMenu>
-            <Tooltip label={__('Creation mode')} side="top">
-                <DropdownMenuTrigger
-                    className={cn(COMPOSER_TRIGGER, current && 'text-label-1')}
-                    aria-label={__('Creation mode')}
-                    data-testid="creation-mode-switcher"
-                >
-                    <Icon className="size-4 text-label-2" aria-hidden />
-                    <span className="hidden max-w-28 truncate sm:inline">{current ? current.label : 'Mode'}</span>
-                </DropdownMenuTrigger>
-            </Tooltip>
-            <DropdownMenuContent align="start" side="top" className="w-56">
-                <DropdownMenuItem onSelect={() => onChange?.(null)}>
-                    <Layers className="size-4 text-label-2" />
-                    <span className="flex-1">Automatique</span>
-                    {!value && <Check className="size-4 text-primary" />}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                {modes.map((m) => {
-                    const MIcon = m.icon;
-                    const active = value === m.key;
-                    return (
-                        <DropdownMenuItem key={m.key} onSelect={() => onChange?.(active ? null : m.key)}>
-                            <MIcon className="size-4 text-label-2" />
-                            <span className="flex-1">{m.label}</span>
-                            {active && <Check className="size-4 text-primary" />}
-                        </DropdownMenuItem>
-                    );
-                })}
-            </DropdownMenuContent>
-        </DropdownMenu>
+        <div
+            ref={scrollRef}
+            className="chat-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-surface"
+            data-testid="chat-home-arcade"
+        >
+            {/* Centered Hero: Claude editorial greeting + clean composer + 6 quick-start pills */}
+            <section className="mx-auto w-full max-w-[720px] px-4 pt-7 pb-8 sm:pt-10 sm:pb-10">
+                <div className="mb-6 text-center">
+                    <h1
+                        className="font-serif text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1 sm:text-[32px]"
+                        data-testid="chat-home-greeting"
+                    >
+                        {firstName ? `Bonjour ${firstName},` : 'Bonjour,'}
+                    </h1>
+                    <p className="mt-1 font-serif text-[20px] font-normal leading-snug tracking-[-0.015em] text-label-3 sm:text-[24px]">
+                        Que créons-nous aujourd&apos;hui ?
+                    </p>
+                </div>
+
+                <div>{composer}</div>
+
+                <div className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5 sm:-mx-10" data-testid="arcade-quick-pills">
+                    {quickPills.map((pill) => (
+                        <button
+                            key={pill.id}
+                            type="button"
+                            data-testid={`arcade-pill-${pill.id}`}
+                            onClick={() => onPickPill(pill)}
+                            className="inline-flex h-7 items-center whitespace-nowrap rounded-full border border-hairline bg-surface px-3 text-xs font-medium text-label-2 transition-colors duration-150 hover:border-stroke hover:bg-fill-1 hover:text-label-1"
+                        >
+                            {pill.label}
+                        </button>
+                    ))}
+                </div>
+            </section>
+
+            {/* Below-Hero Gallery: strictly 2 calm Claude tabs (Récents | Modèles) + 3-column grid */}
+            <section className="mx-auto w-full max-w-[1040px] px-5 pb-16 sm:px-8">
+                <div className="mb-5 flex items-center gap-1" role="tablist" aria-label="Créations et modèles">
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={tab === 'recents'}
+                        onClick={() => setTab('recents')}
+                        data-testid="chat-home-tab-recents"
+                        className={cn(
+                            'h-8 rounded-lg px-3 text-[13.5px] transition-colors duration-150',
+                            tab === 'recents'
+                                ? 'bg-fill-2 font-medium text-label-1'
+                                : 'text-label-3 hover:bg-fill-1 hover:text-label-1',
+                        )}
+                    >
+                        Récents
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={tab === 'templates'}
+                        onClick={() => setTab('templates')}
+                        data-testid="chat-home-tab-templates"
+                        className={cn(
+                            'h-8 rounded-lg px-3 text-[13.5px] transition-colors duration-150',
+                            tab === 'templates'
+                                ? 'bg-fill-2 font-medium text-label-1'
+                                : 'text-label-3 hover:bg-fill-1 hover:text-label-1',
+                        )}
+                    >
+                        Modèles
+                    </button>
+                </div>
+
+                {tab === 'templates' ? (
+                    <ul className="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2 lg:grid-cols-3" data-testid="chat-home-templates-grid">
+                        <li>
+                            <article className="group flex min-w-0 flex-col gap-2.5">
+                                <button
+                                    type="button"
+                                    onClick={() => navigate('/app/inspiration')}
+                                    data-testid="chat-home-add-template"
+                                    className="grid aspect-[16/10] w-full place-items-center rounded-2xl border border-hairline bg-surface text-label-2 transition-colors duration-150 hover:border-stroke hover:bg-fill-1 hover:text-label-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                >
+                                    <Plus className="size-5" aria-hidden />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => navigate('/app/inspiration')}
+                                    className="block truncate px-0.5 text-left text-[14px] font-medium leading-snug text-label-1 transition-colors group-hover:text-primary"
+                                >
+                                    Explorer les styles
+                                </button>
+                            </article>
+                        </li>
+                        {allTemplates.map((t) => (
+                            <li key={t.id}>
+                                <ArtifactCard
+                                    variant="media"
+                                    title={t.title}
+                                    posterUrl={t.thumbnail}
+                                    showPlayOnHover
+                                    testId={`video-template-${t.id}`}
+                                    onClick={() => pickTemplate(t)}
+                                    bottomRightPill={`${t.aspectRatio} · ${t.durationS >= 60 ? `${Math.round(t.durationS / 60)}m` : `${t.durationS}s`}`}
+                                />
+                            </li>
+                        ))}
+                    </ul>
+                ) : recentItems.length === 0 ? (
+                    <EmptyState icon={Film} title="Aucune création récente">
+                        Choisissez un modèle ou décrivez votre première vidéo ci-dessus pour démarrer.
+                    </EmptyState>
+                ) : (
+                    <ul className="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2 lg:grid-cols-3" data-testid="chat-home-recents-grid">
+                        {recentItems.map((item) => (
+                            <li key={item.key}>
+                                <ArtifactCard
+                                    variant={item.isThread ? 'course' : 'media'}
+                                    title={item.title}
+                                    posterUrl={item.posterUrl}
+                                    fallbackIcon={item.isThread ? MessageSquare : FileVideo}
+                                    onClick={item.onClick}
+                                    metaParts={item.meta ? [item.meta] : []}
+                                />
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </section>
+        </div>
     );
 }
 
@@ -1995,6 +2148,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
     const [localTemplate, setLocalTemplate] = useState(null);
     const activeTemplate = onSelectTemplate ? selectedTemplate : localTemplate;
     const setActiveTemplate = onSelectTemplate || setLocalTemplate;
+    const activeModeObj = creationMode ? CREATION_MODES().find((m) => m.key === creationMode) : null;
 
     // A "/" at the start lists the Arcade video templates that match what follows it, without blocking paths like /memories.
     const slash = text.startsWith('/') && !text.includes('\n') ? text.slice(1).toLowerCase() : null;
@@ -2012,6 +2166,14 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
     const slashMatches = slash !== null
         ? templateItems(templates().filter((t) => `${t.software} ${t.title} ${t.originalName || ''} ${t.tagline || ''} ${t.prompt}`.toLowerCase().includes(slash)))
         : [];
+    const modeItems = setCreationMode ? CREATION_MODES().map((m) => ({
+        key: `mode-${m.key}`,
+        label: m.label,
+        hint: creationMode === m.key ? 'Actif' : undefined,
+        icon: m.icon,
+        action: 'mode',
+        modeKey: m.key,
+    })) : [];
     const items = slashMatches.length > 0
         ? [{ section: __('Request templates') }, ...slashMatches]
         : plus
@@ -2020,6 +2182,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                 ...(workspace?.id ? [{ key: 'knowledge', label: __('Add from Knowledge Base'), hint: __('SOPs, internal documents, files…'), icon: BookOpen, action: 'knowledge' }] : []),
                 ...(workspace?.id ? [{ key: 'brand-kit', label: 'Brand Kit', hint: 'Charte graphique, couleurs, polices, voix', icon: Palette, action: 'brand-kit' }] : []),
                 { key: 'inspiration', label: __('Explore inspiration'), hint: __('Templates, your tutorials, examples'), icon: Lightbulb, action: 'inspiration' },
+                ...(modeItems.length > 0 ? [{ section: __('Creation mode') }, ...modeItems] : []),
                 { section: __('Request templates') },
                 ...templateItems(templates().slice(0, 6)),
             ]
@@ -2041,6 +2204,9 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
             navigate('/app/brand-kit');
         } else if (item.action === 'inspiration') {
             navigate('/app/inspiration');
+        } else if (item.action === 'mode') {
+            setCreationMode?.(creationMode === item.modeKey ? null : item.modeKey);
+            area.current?.focus();
         } else if (item.prompt) {
             setText(item.prompt);
             if (item.template) setActiveTemplate(item.template);
@@ -2054,7 +2220,8 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
     const uploading = files.some((f) => f.uploading);
     const hasContent = text.trim() !== '' || files.length > 0;
     const ready = hasContent && !sending && !uploading;
-    const hasTopTray = Boolean(activeTemplate) || files.length > 0 || queued.length > 0;
+    const showModeChip = Boolean(activeModeObj) && !activeTemplate;
+    const hasTopTray = Boolean(activeTemplate) || showModeChip || files.length > 0 || queued.length > 0;
 
     return (
         <>
@@ -2072,7 +2239,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
             ariaLabel={__('Your message')}
             placeholder={running
                 ? __('Keep going: your messages are sent one after the other…')
-                : (CREATION_MODES().find((m) => m.key === creationMode)?.placeholder || placeholderOverride || 'Décrivez votre vidéo ou utilisez un modèle…')}
+                : (activeModeObj?.placeholder || placeholderOverride || 'Décrivez votre vidéo ou utilisez un modèle…')}
             onBlur={() => setTimeout(() => setPlus(false), 150)}
             onDropFiles={onFiles}
             onPaste={(e) => {
@@ -2110,7 +2277,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                 return false;
             }}
             topTray={hasTopTray ? (
-                <div className={cn('grid gap-2.5 px-3.5 pt-3', (activeTemplate || files.length > 0) ? 'pb-1' : 'pb-1')} data-testid="composer-files-tray">
+                <div className="grid gap-2.5 px-3.5 pt-3 pb-1" data-testid="composer-files-tray">
                     {activeTemplate && (
                         <div className="flex flex-wrap items-center gap-2" data-testid="composer-template-bar">
                             <div
@@ -2149,6 +2316,22 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                             </button>
                         </div>
                     )}
+                    {showModeChip && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="inline-flex h-7 items-center gap-1.5 rounded-md border border-hairline bg-fill-1 pl-2.5 pr-1 text-xs font-medium text-label-1">
+                                <activeModeObj.icon className="size-3.5 text-label-2" aria-hidden />
+                                <span>{activeModeObj.label}</span>
+                                <button
+                                    type="button"
+                                    aria-label="Retirer le mode"
+                                    onClick={() => setCreationMode?.(null)}
+                                    className="grid size-5 place-items-center rounded-sm text-label-3 hover:bg-fill-2 hover:text-label-1"
+                                >
+                                    <X className="size-3" />
+                                </button>
+                            </span>
+                        </div>
+                    )}
                     {files.length > 0 && (
                         <div className="flex flex-wrap items-stretch gap-2.5">
                             {files.map((f) => <FileChip key={f.key} file={f} onRemove={() => onRemoveFile(f.key)} onZoom={onZoomFile} />)}
@@ -2175,7 +2358,6 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                     {workspace?.id && <BrandKitDotPicker workspace={workspace} />}
                     {setAspectRatio && <AspectRatioPicker value={aspectRatio} onChange={setAspectRatio} />}
                     {setTargetDurationS && <DurationPicker value={targetDurationS} onChange={setTargetDurationS} />}
-                    {setCreationMode && <CreationModePicker value={creationMode} onChange={setCreationMode} />}
                     {folder}
                 </>
             )}
@@ -2788,7 +2970,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             {targetBanner}
             <Composer
                 onVoice={() => voiceSession?.start({ id, path, title: title || __('New conversation') })}
-                folder={thread ? <FolderPicker workspace={workspace} thread={thread} /> : null}
+                folder={thread?.folder_id ? <FolderPicker workspace={workspace} thread={thread} /> : null}
                 text={text}
                 setText={setText}
                 onSend={send}
@@ -2835,106 +3017,95 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
-            <ChatHeader
-                compact
-                bordered={Boolean(canvas)}
-                left={(
-                    <>
+            {messages.length === 0 ? (
+                <header className="flex h-11 shrink-0 items-center justify-between px-3">
+                    <div className="flex items-center gap-1">
                         <UnfoldSidebar />
-                        {thread ? (
-                            <ThreadMenu
-                                thread={thread}
-                                trigger={(
-                                    <DropdownMenuTrigger className="flex min-w-0 items-center gap-1 rounded-md px-2 py-1 text-base text-label-1 transition-colors duration-150 hover:bg-fill-1 data-[state=open]:bg-fill-1">
-                                        <span className="truncate">{title || __('New conversation')}</span>
-                                        <ChevronDown className="size-4 shrink-0 text-label-3" />
-                                    </DropdownMenuTrigger>
-                                )}
-                            />
-                        ) : <p className="min-w-0 truncate px-2 text-base text-label-1">{title || __('New conversation')}</p>}
-                    </>
-                )}
-                right={(
-                    <>
-                        <IconButton label="Mémoire de l'entreprise" onClick={openMemory} data-testid="open-memory">
+                    </div>
+                    <div className="flex items-center gap-0.5">
+                        <IconButton size="sm" label="Mémoire de l'entreprise" onClick={openMemory} data-testid="open-memory">
                             <Brain />
                         </IconButton>
-                        {messages.length > 0 && (
-                            <IconButton label="Exporter la conversation (.md)" onClick={exportMarkdown} data-testid="export-thread">
-                                <Download />
-                            </IconButton>
-                        )}
                         <div className="relative">
-                            <IconButton label={canvas ? __('Close the canvas') : __('Open the canvas')} onClick={onCanvas} aria-pressed={canvas}>
+                            <IconButton size="sm" label={canvas ? __('Close the canvas') : __('Open the canvas')} onClick={onCanvas} aria-pressed={canvas}>
                                 <PanelRight />
                             </IconButton>
                             {docCount > 0 && !canvas && (
-                                <span className="pointer-events-none absolute top-1 right-1 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground tabular-nums">
+                                <span className="pointer-events-none absolute top-0.5 right-0.5 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground tabular-nums">
                                     {docCount}
                                 </span>
                             )}
                         </div>
-                    </>
-                )}
-            />
+                    </div>
+                </header>
+            ) : (
+                <ChatHeader
+                    compact
+                    bordered={Boolean(canvas)}
+                    left={(
+                        <>
+                            <UnfoldSidebar />
+                            {thread ? (
+                                <ThreadMenu
+                                    thread={thread}
+                                    trigger={(
+                                        <DropdownMenuTrigger className="flex min-w-0 items-center gap-1 rounded-md px-2 py-1 text-base text-label-1 transition-colors duration-150 hover:bg-fill-1 data-[state=open]:bg-fill-1">
+                                            <span className="truncate">{title || __('New conversation')}</span>
+                                            <ChevronDown className="size-4 shrink-0 text-label-3" />
+                                        </DropdownMenuTrigger>
+                                    )}
+                                />
+                            ) : <p className="min-w-0 truncate px-2 text-base text-label-1">{title || __('New conversation')}</p>}
+                        </>
+                    )}
+                    right={(
+                        <>
+                            <IconButton label="Mémoire de l'entreprise" onClick={openMemory} data-testid="open-memory">
+                                <Brain />
+                            </IconButton>
+                            <IconButton label="Exporter la conversation (.md)" onClick={exportMarkdown} data-testid="export-thread">
+                                <Download />
+                            </IconButton>
+                            <div className="relative">
+                                <IconButton label={canvas ? __('Close the canvas') : __('Open the canvas')} onClick={onCanvas} aria-pressed={canvas}>
+                                    <PanelRight />
+                                </IconButton>
+                                {docCount > 0 && !canvas && (
+                                    <span className="pointer-events-none absolute top-1 right-1 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground tabular-nums">
+                                        {docCount}
+                                    </span>
+                                )}
+                            </div>
+                        </>
+                    )}
+                />
+            )}
 
             {messages.length === 0 ? (
-                // Empty thread: Kimi / Pinterest-style Inspiration masonry gallery by category with floating bottom composer.
-                <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden" data-testid="chat-home-inspiration">
-                    <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-5 pt-3 sm:px-8">
-                        <div className="mx-auto w-full min-w-0 max-w-[1360px]">
-                            <InspirationMasonry
-                                workspace={workspace}
-                                showHeader
-                                includeTemplates
-                                allowDirectSend
-                                actionLabel="Injecter dans le chat"
-                                bottomPaddingClass="pb-56"
-                                onApplyPrompt={(prompt, opts) => {
-                                    if (opts?.template) setSelectedTemplate(opts.template);
-                                    if (opts?.aspectRatio) setAspectRatio(opts.aspectRatio);
-                                    if (opts?.durationS) setTargetDurationS(opts.durationS);
-                                    if (opts?.creationMode) setCreationMode(opts.creationMode);
-                                    if (opts?.sendImmediately) {
-                                        post(prompt, []);
-                                    } else {
-                                        setText(prompt);
-                                    }
-                                }}
-                            />
-                        </div>
-                    </div>
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-surface via-surface/95 to-transparent pt-12 pb-4">
-                        <div className={cn(COLUMN, 'pointer-events-auto grid gap-3')}>
-                            <div>
-                                {composer}
-                            </div>
-                            <div className="flex flex-wrap items-center justify-center gap-1.5" data-testid="arcade-quick-pills">
-                                {ARCADE_USE_CASE_PILLS().map((pill) => (
-                                    <button
-                                        key={pill.id}
-                                        type="button"
-                                        data-testid={`arcade-pill-${pill.id}`}
-                                        onClick={() => {
-                                            setText(pill.prompt);
-                                            setSelectedTemplate({
-                                                id: pill.templateId || pill.id,
-                                                title: pill.label,
-                                                thumbnail: pill.thumbnail,
-                                            });
-                                            setAspectRatio(pill.aspectRatio);
-                                            setTargetDurationS(pill.durationS);
-                                            setCreationMode(pill.creationMode);
-                                        }}
-                                        className="inline-flex h-7 items-center rounded-full border border-stroke bg-surface px-3 text-xs font-medium text-label-2 transition-colors duration-150 hover:border-separator hover:bg-fill-1 hover:text-label-1"
-                                    >
-                                        {pill.label}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <ArcadeChatHome
+                    user={user}
+                    workspace={workspace}
+                    currentThreadId={id}
+                    composer={composer}
+                    onPickTemplate={(t) => {
+                        setSelectedTemplate(t);
+                        setText(t.prompt);
+                        if (t.aspectRatio) setAspectRatio(t.aspectRatio);
+                        if (t.durationS) setTargetDurationS(t.durationS);
+                        if (t.creationMode) setCreationMode(t.creationMode);
+                    }}
+                    onPickPill={(pill) => {
+                        setText(pill.prompt);
+                        setSelectedTemplate({
+                            id: pill.templateId || pill.id,
+                            title: pill.label,
+                            thumbnail: pill.thumbnail,
+                        });
+                        if (pill.aspectRatio) setAspectRatio(pill.aspectRatio);
+                        if (pill.durationS) setTargetDurationS(pill.durationS);
+                        if (pill.creationMode) setCreationMode(pill.creationMode);
+                    }}
+                />
             ) : (
                 <ChatThreadViewport
                     viewportRef={viewportRef}
