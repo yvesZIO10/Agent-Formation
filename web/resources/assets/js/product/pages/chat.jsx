@@ -1842,25 +1842,29 @@ function AspectRatioPicker({ value, onChange }) {
                     <span className={cn('tabular-nums', !current && 'hidden @[440px]:inline')}>{current ? current.label : '16:9'}</span>
                 </DropdownMenuTrigger>
             </Tooltip>
-            <DropdownMenuContent align="start" side="top" className="w-52" data-testid="composer-aspect-ratio-menu">
+            <DropdownMenuContent align="start" side="top" className="w-max min-w-64 max-w-[min(22rem,calc(100vw-2rem))]" data-testid="composer-aspect-ratio-menu">
                 {ASPECT_RATIOS.map((r) => {
                     const RIcon = r.icon;
                     const active = value === r.key;
                     return (
-                        <DropdownMenuItem key={r.key} onSelect={() => onChange?.(r.key)} data-testid={`aspect-ratio-${r.key}`}>
-                            <RIcon className="size-4 text-label-2" />
-                            <span className="flex-1">
-                                <span className="font-medium text-label-1">{r.label}</span>
-                                <span className="ml-1.5 text-[11px] text-label-3">{r.hint}</span>
+                        <DropdownMenuItem key={r.key} onSelect={() => onChange?.(r.key)} className="gap-2.5 whitespace-nowrap" data-testid={`aspect-ratio-${r.key}`}>
+                            <RIcon className="size-4 shrink-0 text-label-2" />
+                            <span className="inline-flex flex-1 items-baseline gap-2 whitespace-nowrap">
+                                <span className="inline-block w-8 font-medium tabular-nums text-label-1">{r.label}</span>
+                                <span className="text-xs tabular-nums text-label-3">{r.hint}</span>
                             </span>
-                            {active && <Check className="size-4 text-primary" />}
+                            <span className="ml-2 grid size-4 shrink-0 place-items-center">
+                                {active && <Check className="size-4 text-primary" />}
+                            </span>
                         </DropdownMenuItem>
                     );
                 })}
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => onChange?.(null)} data-testid="aspect-ratio-auto">
+                <DropdownMenuItem onSelect={() => onChange?.(null)} className="gap-2.5 whitespace-nowrap" data-testid="aspect-ratio-auto">
                     <span className="flex-1 text-label-2">Automatique</span>
-                    {!value && <Check className="size-4 text-primary" />}
+                    <span className="ml-2 grid size-4 shrink-0 place-items-center">
+                        {!value && <Check className="size-4 text-primary" />}
+                    </span>
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
@@ -1898,16 +1902,16 @@ function DurationPicker({ value, onChange }) {
                     <span className={cn('tabular-nums', !pillLabel && 'hidden @[540px]:inline')}>{pillLabel || 'Durée'}</span>
                 </DropdownMenuTrigger>
             </Tooltip>
-            <DropdownMenuContent align="start" side="top" className="w-48" data-testid="composer-duration-menu">
-                <DropdownMenuItem onSelect={() => onChange?.(null)} data-testid="duration-auto">
+            <DropdownMenuContent align="start" side="top" className="w-max min-w-48 max-w-[min(18rem,calc(100vw-2rem))]" data-testid="composer-duration-menu">
+                <DropdownMenuItem onSelect={() => onChange?.(null)} className="whitespace-nowrap" data-testid="duration-auto">
                     <span className="flex-1">Automatique</span>
-                    {!value && <Check className="size-4 text-primary" />}
+                    {!value && <Check className="ml-3 size-4 shrink-0 text-primary" />}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 {DURATION_PRESETS.map((p) => (
-                    <DropdownMenuItem key={p.seconds} onSelect={() => onChange?.(p.seconds)} data-testid={`duration-${p.seconds}`}>
+                    <DropdownMenuItem key={p.seconds} onSelect={() => onChange?.(p.seconds)} className="whitespace-nowrap" data-testid={`duration-${p.seconds}`}>
                         <span className="flex-1 tabular-nums">{p.label}</span>
-                        {value === p.seconds && <Check className="size-4 text-primary" />}
+                        {value === p.seconds && <Check className="ml-3 size-4 shrink-0 text-primary" />}
                     </DropdownMenuItem>
                 ))}
                 <DropdownMenuSeparator />
