@@ -36,13 +36,24 @@ class ConversationFoldersRequestHandler extends ConversationApi implements Reque
 
         if ($request->getMethod() === RequestMethod::GET->value) {
             $folders = $this->em->getRepository(ConversationFolderEntity::class)
-                ->findBy(['workspace' => $workspace, 'owner' => $user], ['name' => 'ASC'], 200);
+                ->findBy(['workspace' => $workspace, 'owner' => $user], ['pinnedAt' => 'DESC', 'name' => 'ASC'], 200);
 
             return new JsonResponse(['data' => array_map(ConversationResource::folder(...), $folders)]);
         }
 
-        $this->validator->validateRequest($request, ['name' => 'required|string|max:100']);
-        $folder = new ConversationFolderEntity($workspace, $user, (string) $request->getParsedBody()->name);
+        $this->validator->validateRequest($request, [
+            'name' => 'required|string|max:100',
+            'description' => 'nullable|string|max:500',
+            'instructions' => 'nullable|string|max:8000',
+        ]);
+        $body = $request->getParsedBody();
+        $folder = new ConversationFolderEntity($workspace, $user, (string) $body->name);
+        if (isset($body->description)) {
+            $folder->describe((string) $body->description);
+        }
+        if (isset($body->instructions)) {
+            $folder->instruct((string) $body->instructions);
+        }
         $this->em->persist($folder);
 
         return new JsonResponse(ConversationResource::folder($folder), StatusCode::CREATED);

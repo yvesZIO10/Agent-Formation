@@ -39,8 +39,29 @@ class ConversationFolderRequestHandler extends ConversationApi implements Reques
             return new EmptyResponse();
         }
 
-        $this->validator->validateRequest($request, ['name' => 'required|string|max:100']);
-        $folder->rename((string) $request->getParsedBody()->name);
+        $this->validator->validateRequest($request, [
+            'name' => 'nullable|string|max:100',
+            'description' => 'nullable|string|max:500',
+            'instructions' => 'nullable|string|max:8000',
+            'pinned' => 'nullable|boolean',
+            'kb_item_ids' => 'nullable|array',
+        ]);
+        $body = (array) ($request->getParsedBody() ?? []);
+        if (array_key_exists('name', $body) && is_string($body['name']) && trim($body['name']) !== '') {
+            $folder->rename($body['name']);
+        }
+        if (array_key_exists('description', $body)) {
+            $folder->describe(is_string($body['description']) ? $body['description'] : null);
+        }
+        if (array_key_exists('instructions', $body)) {
+            $folder->instruct(is_string($body['instructions']) ? $body['instructions'] : null);
+        }
+        if (array_key_exists('pinned', $body)) {
+            $folder->pin((bool) $body['pinned']);
+        }
+        if (array_key_exists('kb_item_ids', $body) && is_array($body['kb_item_ids'])) {
+            $folder->setKbItemIds(array_values(array_filter($body['kb_item_ids'], 'is_string')));
+        }
 
         return new JsonResponse(ConversationResource::folder($folder));
     }

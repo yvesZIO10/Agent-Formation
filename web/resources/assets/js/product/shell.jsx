@@ -245,7 +245,7 @@ function NewConversation({ onNavigate }) {
 }
 
 /** Names a new folder, or renames one. */
-function FolderDialog({ open, onOpenChange, folder }) {
+function FolderDialog({ open, onOpenChange, folder, onCreated }) {
     const { workspace } = useSession();
     const { reload } = useConversations();
     const [name, setName] = useState('');
@@ -260,9 +260,12 @@ function FolderDialog({ open, onOpenChange, folder }) {
         setBusy(true);
         try {
             const base = `/api/workspaces/${workspace.id}/conversation-folders`;
-            await (folder ? api('PATCH', `${base}/${folder.id}`, { name }) : api('POST', base, { name }));
+            const saved = await (folder ? api('PATCH', `${base}/${folder.id}`, { name }) : api('POST', base, { name }));
             await reload();
             onOpenChange(false);
+            if (!folder && saved?.id) {
+                onCreated?.(saved);
+            }
         } catch (e) {
             toast.error(humanError(e));
         } finally {
@@ -285,11 +288,16 @@ function FolderDialog({ open, onOpenChange, folder }) {
 function FolderActions({ folder, onRename }) {
     const { workspace } = useSession();
     const { reload } = useConversations();
+    const navigate = useNavigate();
+    const { pathname } = useLocation();
     const remove = async () => {
         try {
             await api('DELETE', `/api/workspaces/${workspace.id}/conversation-folders/${folder.id}`);
             await reload();
             toast.success(__('Folder deleted: its conversations are kept.'));
+            if (pathname.endsWith(`/chat/folders/${folder.id}`)) {
+                navigate('/app/chat');
+            }
         } catch (e) {
             toast.error(humanError(e));
         }
@@ -434,6 +442,7 @@ function groupThreadsByDate(list) {
 /** The folders, open or closed, with their threads; then the threads grouped by date with pagination. */
 function Threads({ onNavigate }) {
     const { threads, folders, hasMore, loadingMore, loadMore } = useConversations();
+    const navigate = useNavigate();
     const [open, setOpen] = useState({});
     const [dialog, setDialog] = useState(null);
     const loose = threads.filter((t) => !t.folder_id);
@@ -451,12 +460,33 @@ function Threads({ onNavigate }) {
                     const shown = open[folder.id];
                     return (
                         <div key={folder.id} className="grid grid-cols-1 gap-px">
-                            <div className={cn(entry(false), 'group/folder cursor-pointer pr-1')} onClick={() => setOpen({ ...open, [folder.id]: !shown })}>
-                                <ChevronRight aria-hidden className={cn('!size-4 text-label-3 transition-transform duration-150', shown && 'rotate-90')} />
-                                <Folder aria-hidden />
-                                <span className="truncate">{folder.name}</span>
-                                {inside.length > 0 && <span className="text-xs text-label-3">{inside.length}</span>}
-                                <FolderActions folder={folder} onRename={() => setDialog({ folder })} />
+                            <div className="group/folder relative flex min-w-0 items-center">
+                                <NavLink
+                                    to={`/app/chat/folders/${folder.id}`}
+                                    onClick={onNavigate}
+                                    data-testid={`sidebar-folder-${folder.id}`}
+                                    className={({ isActive }) => cn(entry(isActive), 'flex-1 pr-8')}
+                                >
+                                    <button
+                                        type="button"
+                                        aria-label={shown ? __('Collapse folder') : __('Expand folder')}
+                                        onClick={(e) => {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            setOpen({ ...open, [folder.id]: !shown });
+                                        }}
+                                        className="-ml-1 grid size-5 shrink-0 place-items-center rounded text-label-3 hover:bg-fill-2 hover:text-label-1"
+                                    >
+                                        <ChevronRight aria-hidden className={cn('!size-3.5 transition-transform duration-150', shown && 'rotate-90')} />
+                                    </button>
+                                    <Folder aria-hidden />
+                                    <span className="truncate">{folder.name}</span>
+                                    {folder.pinned && <Pin aria-hidden className="!size-3 shrink-0 text-label-3" />}
+                                    {inside.length > 0 && <span className="text-xs text-label-3">{inside.length}</span>}
+                                </NavLink>
+                                <div className="absolute top-1/2 right-1 -translate-y-1/2">
+                                    <FolderActions folder={folder} onRename={() => setDialog({ folder })} />
+                                </div>
                             </div>
                             {shown && inside.map((thread) => <ThreadLink key={thread.id} thread={thread} onNavigate={onNavigate} inset />)}
                         </div>
@@ -479,7 +509,15 @@ function Threads({ onNavigate }) {
                     {loadingMore ? 'Chargement…' : 'Charger plus de conversations'}
                 </button>
             )}
-            <FolderDialog open={dialog !== null} onOpenChange={(next) => !next && setDialog(null)} folder={dialog?.folder} />
+            <FolderDialog
+                open={dialog !== null}
+                onOpenChange={(next) => !next && setDialog(null)}
+                folder={dialog?.folder}
+                onCreated={(created) => {
+                    navigate(`/app/chat/folders/${created.id}`);
+                    onNavigate?.();
+                }}
+            />
         </>
     );
 }
