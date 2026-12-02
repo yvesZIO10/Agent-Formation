@@ -185,6 +185,7 @@ export function DocumentEditor({
     mentionRef.current = mention;
     const slashItemsRef = useRef(slashItems);
     slashItemsRef.current = slashItems;
+    const [scrollEl, setScrollEl] = useState(null);
     const editor = useEditor({
         extensions: [
             ...wordExtensions(),
@@ -251,9 +252,10 @@ export function DocumentEditor({
             )}
             {/* A click anywhere on the page writes in it, not only on its first line. */}
             <div
+                ref={setScrollEl}
                 className="chat-scroll relative min-h-0 flex-1 cursor-text overflow-y-auto overflow-x-hidden"
                 onMouseDown={(e) => {
-                    // Ignore events bubbling through React portals (Radix DropdownMenu / Dialog in document.body).
+                    // Ignore events bubbling through React portals (Radix DropdownMenu / Dialog / BubbleBar in document.body).
                     if (!e.currentTarget.contains(e.target)) {
                         return;
                     }
@@ -266,7 +268,7 @@ export function DocumentEditor({
             >
                 <div className={cn('relative min-h-full', pageClassName)} style={pageStyle}>
                     {pageHeader}
-                    <BubbleBar editor={editor} assist={assist} onComment={onComment} />
+                    <BubbleBar editor={editor} assist={assist} onComment={onComment} scrollTarget={scrollEl} />
                     <BlockHandle editor={editor} />
                     <EditorContent editor={editor} />
                     {pageFooter}
