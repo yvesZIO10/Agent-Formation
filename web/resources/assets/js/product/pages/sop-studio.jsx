@@ -2909,8 +2909,10 @@ export function SopStudioPage() {
                         role="separator"
                         aria-orientation="vertical"
                         onPointerDown={startResize}
-                        className="absolute inset-y-0 -left-1 z-10 hidden w-2 cursor-col-resize transition-colors hover:bg-primary/25 md:block"
-                    />
+                        className="group absolute inset-y-0 -left-1 z-10 hidden w-2 cursor-col-resize touch-none select-none items-center justify-center focus-visible:outline-none md:flex"
+                    >
+                        <span className="h-full w-0.5 rounded-full bg-transparent transition-colors duration-150 group-hover:bg-stroke group-active:bg-primary/60 group-focus-visible:bg-primary/60" />
+                    </div>
 
                     <ChatHeader
                         bordered
@@ -3083,8 +3085,10 @@ export function SopStudioPage() {
                         role="separator"
                         aria-orientation="vertical"
                         onPointerDown={startResize}
-                        className="absolute inset-y-0 -left-1 z-10 hidden w-2 cursor-col-resize transition-colors hover:bg-primary/25 md:block"
-                    />
+                        className="group absolute inset-y-0 -left-1 z-10 hidden w-2 cursor-col-resize touch-none select-none items-center justify-center focus-visible:outline-none md:flex"
+                    >
+                        <span className="h-full w-0.5 rounded-full bg-transparent transition-colors duration-150 group-hover:bg-stroke group-active:bg-primary/60 group-focus-visible:bg-primary/60" />
+                    </div>
 
                     {/* Minimal 48px header: Title · filter dropdown (Ouverts / Résolus) · + · × */}
                     <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-hairline px-3.5">
