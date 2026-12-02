@@ -551,17 +551,25 @@ export function GeneratedSandboxFiles({ files }) {
                     );
                 }
                 return (
-                    <div key={f.file_id} className="flex items-center justify-between gap-3 rounded-xl border border-stroke bg-fill-1/60 px-3.5 py-2.5 text-sm">
-                        <span className="inline-flex min-w-0 items-center gap-2 text-label-1">
-                            <FileDown className="size-4 shrink-0 text-primary" />
-                            <span className="truncate font-medium">{name}</span>
+                    <div
+                        key={f.file_id}
+                        className="flex w-full max-w-[500px] items-center gap-3.5 rounded-2xl border border-hairline bg-surface p-2.5 pr-3.5 shadow-[0_1px_2px_rgba(17,17,19,0.04)] transition-[border-color,box-shadow] duration-150 hover:border-stroke hover:shadow-[0_4px_14px_-6px_rgba(17,17,19,0.10)]"
+                    >
+                        <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-hairline bg-surface-2/85 text-label-2">
+                            <FileDown className="size-4" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[14.5px] font-medium leading-snug text-label-1">{name}</span>
+                            <span className="mt-0.5 block truncate text-[12.5px] leading-snug text-label-3">
+                                Fichier généré
+                            </span>
                         </span>
                         <div className="flex shrink-0 items-center gap-1.5">
-                            <a href={f.url} target="_blank" rel="noopener noreferrer" className="inline-flex h-7 items-center gap-1 rounded-full border border-stroke bg-surface px-2.5 text-xs font-medium text-label-2 hover:bg-fill-1 hover:text-label-1">
-                                <ExternalLink className="size-3" />Ouvrir
+                            <a href={f.url} target="_blank" rel="noopener noreferrer" className="inline-flex h-8 items-center gap-1 rounded-lg border border-hairline bg-surface px-2.5 text-[13px] font-medium text-label-1 shadow-[0_1px_1px_rgba(17,17,19,0.03)] transition-colors hover:border-stroke hover:bg-surface-2">
+                                Ouvrir
                             </a>
-                            <a href={f.download_url} download={f.filename || undefined} className="inline-flex h-7 items-center gap-1 rounded-full bg-primary px-2.5 text-xs font-medium text-primary-foreground hover:opacity-90">
-                                <Download className="size-3" />Télécharger
+                            <a href={f.download_url} download={f.filename || undefined} aria-label={`Télécharger ${name}`} className="grid size-8 place-items-center rounded-lg border border-hairline bg-surface text-label-2 shadow-[0_1px_1px_rgba(17,17,19,0.03)] transition-colors hover:border-stroke hover:bg-surface-2 hover:text-label-1">
+                                <Download className="size-3.5" />
                             </a>
                         </div>
                     </div>
