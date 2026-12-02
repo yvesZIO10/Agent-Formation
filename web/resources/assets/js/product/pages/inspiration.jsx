@@ -8,7 +8,7 @@ import { api, cn, dateOf, dateTimeOf, humanError, useResource } from '../lib';
 import { useConversations, useSession } from '../shell';
 import { ArtifactCard, ArtifactSubToolbar } from '../ui/artifact-card';
 import { Button } from '../ui/button';
-import { examples, templates } from '../templates';
+import { ARCADE_USE_CASE_CATEGORIES, examples, templates } from '../templates';
 import { InspirationMasonry } from './StyleGallery';
 
 const icons = { FileText, Sheet, Presentation, Database, Globe };
@@ -263,16 +263,20 @@ export function Inspiration() {
     const [search] = useSearchParams();
     const initialTab = search.get('tab');
     const [tab, setTab] = useState(
-        ['styles', 'templates', 'made', 'examples', 'asked'].includes(initialTab) ? initialTab : 'styles',
+        ['styles', 'templates', 'made', 'examples', 'asked'].includes(initialTab) ? initialTab : 'templates',
     );
+    const [useCase, setUseCase] = useState('all');
 
     const tabs = [
-        { key: 'styles', label: 'Directions vidéo', testId: 'inspiration-tab-styles' },
         { key: 'templates', label: __('Templates'), testId: 'inspiration-tab-templates' },
+        { key: 'styles', label: 'Directions vidéo', testId: 'inspiration-tab-styles' },
         { key: 'made', label: __('Your tutorials'), testId: 'inspiration-tab-made' },
         { key: 'examples', label: __('Examples'), testId: 'inspiration-tab-examples' },
         { key: 'asked', label: __('Asked by your employees'), testId: 'inspiration-tab-asked' },
     ];
+
+    const allTemplates = templates();
+    const visibleTemplates = useCase === 'all' ? allTemplates : allTemplates.filter((t) => t.category === useCase);
 
     return (
         <div className="mx-auto grid w-full max-w-[1000px] min-w-0 gap-6 pb-10">
@@ -294,34 +298,65 @@ export function Inspiration() {
             {tab === 'styles' && <StyleDnaGallery workspace={workspace} create={create} />}
 
             {tab === 'templates' && (
-                <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
-                    {templates().map((t) => (
-                        <li key={t.title}>
-                            <ArtifactCard
-                                variant="course"
-                                title={t.title}
-                                onClick={() => create(t.prompt)}
-                                bottomRightPill={t.software}
-                                hoverBadge={(
-                                    <>
-                                        {__('Use this template')}
-                                        <ArrowRight className="size-3" aria-hidden />
-                                    </>
+                <div className="grid gap-5">
+                    <div className="flex flex-wrap items-center gap-1.5" data-testid="inspiration-use-case-filters">
+                        <button
+                            type="button"
+                            onClick={() => setUseCase('all')}
+                            className={cn(
+                                'h-7 rounded-full border px-3 text-xs font-medium transition-colors',
+                                useCase === 'all'
+                                    ? 'border-label-1 bg-label-1 text-surface'
+                                    : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
+                            )}
+                        >
+                            Tous les usages ({allTemplates.length})
+                        </button>
+                        {ARCADE_USE_CASE_CATEGORIES().map((uc) => (
+                            <button
+                                key={uc.key}
+                                type="button"
+                                onClick={() => setUseCase(uc.key)}
+                                className={cn(
+                                    'h-7 rounded-full border px-3 text-xs font-medium transition-colors',
+                                    useCase === uc.key
+                                        ? 'border-label-1 bg-label-1 text-surface'
+                                        : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
                                 )}
-                                metaParts={[t.software, __('Templates')]}
-                                titleClamp={2}
-                                artwork={(
-                                    <PromptPaperArtwork
-                                        icon={icons[t.icon]}
-                                        title={t.title}
-                                        text={t.prompt}
-                                        wash={SOFTWARE_WASH[t.software] || 'bg-violet-100/65 text-violet-700 dark:bg-violet-950/30 dark:text-violet-300'}
-                                    />
-                                )}
-                            />
-                        </li>
-                    ))}
-                </ul>
+                            >
+                                {uc.label}
+                            </button>
+                        ))}
+                    </div>
+                    <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
+                        {visibleTemplates.map((t) => (
+                            <li key={t.id || t.title}>
+                                <ArtifactCard
+                                    variant="course"
+                                    title={t.title}
+                                    onClick={() => create(t.prompt)}
+                                    bottomRightPill={`${t.aspectRatio} · ${t.durationS >= 60 ? `${Math.round(t.durationS / 60)}m` : `${t.durationS}s`}`}
+                                    hoverBadge={(
+                                        <>
+                                            {__('Use this template')}
+                                            <ArrowRight className="size-3" aria-hidden />
+                                        </>
+                                    )}
+                                    metaParts={[t.software, t.tagline]}
+                                    titleClamp={2}
+                                    artwork={(
+                                        <PromptPaperArtwork
+                                            icon={icons[t.icon] || FileVideo}
+                                            title={t.title}
+                                            text={t.tagline || t.prompt}
+                                            wash="bg-surface-2/80 text-label-1"
+                                        />
+                                    )}
+                                />
+                            </li>
+                        ))}
+                    </ul>
+                </div>
             )}
 
             {tab === 'made' && <Made workspace={workspace} onUse={(prompt) => create(prompt)} />}

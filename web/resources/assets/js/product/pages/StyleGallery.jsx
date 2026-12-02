@@ -1,13 +1,17 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, Database, FileText, Film, Globe, Lightbulb, Music, Presentation, Search, Send, Sheet, Sparkles, X } from 'lucide-react';
+import {
+    ArrowRight, BarChart3, BookOpen, Captions, Clapperboard, Film, Focus, Lightbulb, Megaphone, MousePointerClick, Music, Play, Rocket, Search, Send, Smartphone, Sparkles, Users, X, Zap,
+} from 'lucide-react';
 import { __ } from '../../base/translate';
 import { EmptyState, LoadError, Loading } from '../common';
 import { api, cn, useResource } from '../lib';
 import { ArtifactCard } from '../ui/artifact-card';
 import { Button } from '../ui/button';
-import { templates } from '../templates';
+import { ARCADE_USE_CASE_CATEGORIES, templates } from '../templates';
 
-const SOFTWARE_ICONS = { FileText, Sheet, Presentation, Database, Globe };
+const TEMPLATE_ICONS = {
+    Sparkles, Film, Clapperboard, Megaphone, Rocket, Focus, Users, BarChart3, Smartphone, Zap, Captions, Play, BookOpen, MousePointerClick,
+};
 
 export const MEDIUM_LABELS = {
     svg: 'Vectoriel',
@@ -69,36 +73,40 @@ export function StyleThumbnail({ style, banner = false, className }) {
     );
 }
 
-/** Clean miniature artwork for software tutorial templates when browsing the "Modèles logiciels" category. */
-function TemplateArtwork({ software, icon }) {
-    const palette = {
-        Word: ['#EFF6FF', '#1D4ED8', '#93C5FD'],
-        Excel: ['#ECFDF5', '#047857', '#6EE7B7'],
-        PowerPoint: ['#FFF7ED', '#C2410C', '#FDBA74'],
-        Access: ['#FEF2F2', '#B91C1C', '#FCA5A5'],
-    }[software] || ['#F4F4F5', '#18181B', '#A1A1AA'];
-    const Icon = SOFTWARE_ICONS[icon] || Globe;
+/** Arcade-style video use-case template miniature showing aspect ratio, duration, and motion preview. */
+function TemplateArtwork({ template }) {
+    const palette = Array.isArray(template.swatch) ? template.swatch : ['#F7F7F8', '#111113', '#FA5D19'];
+    const Icon = TEMPLATE_ICONS[template.icon] || Film;
+    const durLabel = template.durationS >= 60 ? `${Math.round(template.durationS / 60)} min` : `${template.durationS}s`;
 
     return (
         <div
             className="relative flex aspect-[4/3] w-full flex-col justify-between overflow-hidden p-5"
             style={{ backgroundColor: palette[0] }}
         >
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
                 <span
-                    className="grid size-10 place-items-center rounded-xl text-white shadow-xs"
+                    className="grid size-9 place-items-center rounded-xl text-white shadow-xs"
                     style={{ backgroundColor: palette[1] }}
                 >
-                    <Icon className="size-5" />
+                    <Icon className="size-4" />
                 </span>
-                <span className="rounded-full bg-white/85 px-2.5 py-0.5 text-[11px] font-medium text-neutral-700">
-                    {software}
-                </span>
+                <div className="flex items-center gap-1.5">
+                    <span className="rounded-full bg-white/90 px-2 py-0.5 text-[10.5px] font-medium text-neutral-800 shadow-2xs">
+                        {template.aspectRatio}
+                    </span>
+                    <span className="rounded-full bg-white/90 px-2 py-0.5 text-[10.5px] font-medium text-neutral-600 shadow-2xs">
+                        {durLabel}
+                    </span>
+                </div>
             </div>
-            <div className="grid gap-1.5 rounded-xl bg-white/92 p-3 shadow-xs">
-                <span className="h-2 w-24 rounded-full" style={{ backgroundColor: palette[1], opacity: 0.85 }} />
-                <span className="h-1.5 w-36 rounded-full bg-neutral-300" />
-                <span className="h-1.5 w-28 rounded-full" style={{ backgroundColor: palette[2] }} />
+            <div className="grid gap-1.5 rounded-xl border border-black/[0.06] bg-white/95 p-3 shadow-xs">
+                <div className="flex items-center justify-between gap-2">
+                    <span className="h-2 w-24 rounded-full" style={{ backgroundColor: palette[1], opacity: 0.85 }} />
+                    <span className="size-2 rounded-full" style={{ backgroundColor: palette[2] }} />
+                </div>
+                <span className="h-1.5 w-36 rounded-full bg-neutral-200" />
+                <span className="h-1.5 w-28 rounded-full" style={{ backgroundColor: palette[2], opacity: 0.45 }} />
             </div>
         </div>
     );
@@ -124,14 +132,16 @@ export function InspirationMasonry({
         () => api('GET', `/api/workspaces/${workspace.id}/style-references`),
         `style-refs-${workspace.id}`,
     );
-    const [category, setCategory] = useState('featured');
+    const [category, setCategory] = useState(includeTemplates ? 'templates' : 'featured');
+    const [useCaseFilter, setUseCaseFilter] = useState('all');
     const [query, setQuery] = useState('');
     const [selected, setSelected] = useState(null);
     const [intention, setIntention] = useState('');
 
     const styles = data?.data || [];
     const categories = data?.categories || [];
-    const softwareTemplates = useMemo(() => templates(), []);
+    const videoTemplates = useMemo(() => templates(), []);
+    const useCaseCategories = useMemo(() => ARCADE_USE_CASE_CATEGORIES(), []);
 
     const filteredStyles = useMemo(() => {
         if (category === 'templates') {
@@ -155,11 +165,16 @@ export function InspirationMasonry({
             return [];
         }
         const q = query.trim().toLowerCase();
-        if (!q) {
-            return softwareTemplates;
-        }
-        return softwareTemplates.filter((t) => `${t.software} ${t.title} ${t.prompt}`.toLowerCase().includes(q));
-    }, [includeTemplates, category, query, softwareTemplates]);
+        return videoTemplates.filter((t) => {
+            if (useCaseFilter !== 'all' && t.category !== useCaseFilter) {
+                return false;
+            }
+            if (!q) {
+                return true;
+            }
+            return `${t.software} ${t.title} ${t.originalName || ''} ${t.tagline || ''} ${t.prompt}`.toLowerCase().includes(q);
+        });
+    }, [includeTemplates, category, useCaseFilter, query, videoTemplates]);
 
     const buildStylePrompt = (style, customIntention) => {
         const cleanIntent = (customIntention || '').trim();
@@ -186,9 +201,9 @@ export function InspirationMasonry({
     ].filter(([, v]) => Boolean(v)) : [];
 
     const categoryPills = [
-        { id: 'featured', label: 'À la une' },
+        ...(includeTemplates ? [{ id: 'templates', label: 'Templates vidéo' }] : []),
+        { id: 'featured', label: 'Directions artistiques' },
         ...categories.map((c) => ({ id: c, label: c })),
-        ...(includeTemplates ? [{ id: 'templates', label: 'Modèles logiciels' }] : []),
     ];
 
     if (loading && !data) {
@@ -245,20 +260,65 @@ export function InspirationMasonry({
 
             {/* Unified 3-column Claude Artifacts gallery */}
             {category === 'templates' ? (
-                <ul className="grid w-full min-w-0 grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3" data-testid="pinterest-masonry">
-                    {filteredTemplates.map((t) => (
-                        <li key={t.title}>
-                            <ArtifactCard
-                                variant="course"
-                                title={t.title}
-                                onClick={() => onApplyPrompt?.(t.prompt, { sendImmediately: false })}
-                                bottomRightPill={t.software}
-                                metaParts={[t.software, t.prompt]}
-                                artwork={<TemplateArtwork software={t.software} icon={t.icon} />}
-                            />
-                        </li>
-                    ))}
-                </ul>
+                <div className="grid gap-5">
+                    {/* Arcade official 6 use-case sub-filter pills */}
+                    <div className="flex flex-wrap items-center gap-1.5" data-testid="arcade-use-case-filters">
+                        <button
+                            type="button"
+                            onClick={() => setUseCaseFilter('all')}
+                            className={cn(
+                                'h-7 rounded-full border px-3 text-xs font-medium transition-colors',
+                                useCaseFilter === 'all'
+                                    ? 'border-label-1 bg-label-1 text-surface'
+                                    : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
+                            )}
+                        >
+                            Tous les usages ({videoTemplates.length})
+                        </button>
+                        {useCaseCategories.map((uc) => (
+                            <button
+                                key={uc.key}
+                                type="button"
+                                onClick={() => setUseCaseFilter(uc.key)}
+                                data-testid={`arcade-uc-${uc.key}`}
+                                className={cn(
+                                    'h-7 rounded-full border px-3 text-xs font-medium transition-colors',
+                                    useCaseFilter === uc.key
+                                        ? 'border-label-1 bg-label-1 text-surface'
+                                        : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
+                                )}
+                            >
+                                {uc.label}
+                            </button>
+                        ))}
+                    </div>
+                    {filteredTemplates.length === 0 ? (
+                        <EmptyState icon={Film} title="Aucun template ne correspond">
+                            Essayez un autre mot-clé ou affichez tous les usages vidéo.
+                        </EmptyState>
+                    ) : (
+                        <ul className="grid w-full min-w-0 grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3" data-testid="pinterest-masonry">
+                            {filteredTemplates.map((t) => (
+                                <li key={t.id}>
+                                    <ArtifactCard
+                                        variant="course"
+                                        title={t.title}
+                                        testId={`video-template-${t.id}`}
+                                        onClick={() => onApplyPrompt?.(t.prompt, {
+                                            sendImmediately: false,
+                                            aspectRatio: t.aspectRatio,
+                                            durationS: t.durationS,
+                                            creationMode: t.creationMode,
+                                        })}
+                                        bottomRightPill={`${t.aspectRatio} · ${t.durationS >= 60 ? `${Math.round(t.durationS / 60)}m` : `${t.durationS}s`}`}
+                                        metaParts={[t.software, t.tagline]}
+                                        artwork={<TemplateArtwork template={t} />}
+                                    />
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
             ) : filteredStyles.length === 0 ? (
                 <EmptyState icon={Sparkles} title="Aucune direction ne correspond">
                     Essayez un autre mot-clé ou affichez la sélection « À la une ».

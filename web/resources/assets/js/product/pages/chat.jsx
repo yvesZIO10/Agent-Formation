@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowUpRight, AudioLines, BookOpen, Brain, Building2, Captions, Check, Clapperboard, Download, Film, GraduationCap, ListOrdered, Play, Upload, ChevronDown, CircleAlert, CircleCheck, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, MonitorSmartphone, PanelRight, Paperclip, Plus, Radio, RotateCcw, Sparkles, WifiOff, X } from 'lucide-react';
+import { ArrowUpRight, AudioLines, BookOpen, Brain, Building2, Captions, Check, Clapperboard, Clock, Download, Film, GraduationCap, ListOrdered, Palette, Play, RectangleHorizontal, RectangleVertical, Square, Upload, ChevronDown, CircleAlert, CircleCheck, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, MonitorSmartphone, PanelRight, Paperclip, Plus, Radio, RotateCcw, Sparkles, WifiOff, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -20,7 +20,7 @@ import { IconButton } from '../ui/icon-button';
 import { Badge, badgeLink } from '../ui/misc';
 import { InspirationButton } from './inspiration';
 import { InspirationMasonry } from './StyleGallery';
-import { templates } from '../templates';
+import { ARCADE_USE_CASE_PILLS, templates } from '../templates';
 import { parsePartial } from '../canvas/scenario-doc.js';
 import { VoiceConsole, useVoice } from './VoiceMode.jsx';
 // The editor of the canvas is loaded when the canvas opens, not with the thread.
@@ -1709,7 +1709,151 @@ function KnowledgeBasePickerDialog({ open, onOpenChange, workspace, onAttachFile
     );
 }
 
-export function Composer({ text, setText, onSend, onStop, running = false, sending = false, models, model, effort, setModel, creationMode, setCreationMode, workspace, files = [], onFiles, onRemoveFile, onZoomFile, onEditLast, queued = [], onRemoveQueued, folder = null, onVoice, quote = '', onClearQuote = null, placeholderOverride = null, textareaRef = null }) {
+const ASPECT_RATIOS = [
+    { key: '16:9', label: '16:9', hint: 'Paysage · 1920×1080', icon: RectangleHorizontal },
+    { key: '1:1', label: '1:1', hint: 'Carré · 1440×1440', icon: Square },
+    { key: '9:16', label: '9:16', hint: 'Vertical · 1080×1920', icon: RectangleVertical },
+];
+
+const DURATION_PRESETS = [
+    { seconds: 15, label: '15s' },
+    { seconds: 30, label: '30s' },
+    { seconds: 60, label: '1m' },
+    { seconds: 120, label: '2m' },
+    { seconds: 180, label: '3m' },
+];
+
+function formatDurationPill(seconds) {
+    if (!seconds || seconds <= 0) return null;
+    if (seconds >= 60 && seconds % 60 === 0) return `${seconds / 60}m`;
+    return `${seconds}s`;
+}
+
+/** Arcade-style Aspect Ratio picker pill (16:9, 1:1, 9:16, Auto). */
+function AspectRatioPicker({ value, onChange }) {
+    const current = ASPECT_RATIOS.find((r) => r.key === value) || null;
+    const Icon = current?.icon || RectangleHorizontal;
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                className={cn(
+                    'inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors',
+                    current ? 'bg-fill-2 text-label-1 ring-1 ring-hairline' : 'bg-fill-1 text-label-2 hover:bg-fill-2 hover:text-label-1',
+                )}
+                aria-label="Format vidéo"
+                data-testid="composer-aspect-ratio"
+            >
+                <Icon className="size-3.5" aria-hidden />
+                <span>{current ? current.label : '16:9'}</span>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" side="top" className="w-52" data-testid="composer-aspect-ratio-menu">
+                {ASPECT_RATIOS.map((r) => {
+                    const RIcon = r.icon;
+                    const active = value === r.key;
+                    return (
+                        <DropdownMenuItem key={r.key} onSelect={() => onChange?.(r.key)} data-testid={`aspect-ratio-${r.key}`}>
+                            <RIcon className="size-4 text-label-2" />
+                            <span className="flex-1">
+                                <span className="font-medium text-label-1">{r.label}</span>
+                                <span className="ml-1.5 text-[11px] text-label-3">{r.hint}</span>
+                            </span>
+                            {active && <Check className="size-4 text-primary" />}
+                        </DropdownMenuItem>
+                    );
+                })}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => onChange?.(null)} data-testid="aspect-ratio-auto">
+                    <span className="flex-1 text-label-2">Automatique</span>
+                    {!value && <Check className="size-4 text-primary" />}
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+/** Arcade-style Duration picker pill (Auto, 15s, 30s, 1m, 2m, 3m, Personnalisé). */
+function DurationPicker({ value, onChange }) {
+    const [customOpen, setCustomOpen] = useState(false);
+    const [customVal, setCustomVal] = useState('');
+    const pillLabel = formatDurationPill(value);
+
+    const applyCustom = (e) => {
+        if (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        const num = parseInt(customVal, 10);
+        if (Number.isFinite(num) && num >= 5 && num <= 600) {
+            onChange?.(num);
+            setCustomOpen(false);
+            setCustomVal('');
+        }
+    };
+
+    return (
+        <DropdownMenu onOpenChange={(o) => !o && setCustomOpen(false)}>
+            <DropdownMenuTrigger
+                className={cn(
+                    'inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors',
+                    pillLabel ? 'bg-fill-2 text-label-1 ring-1 ring-hairline' : 'bg-fill-1 text-label-2 hover:bg-fill-2 hover:text-label-1',
+                )}
+                aria-label="Durée cible de la vidéo"
+                data-testid="composer-duration"
+            >
+                <Clock className="size-3.5" aria-hidden />
+                <span className="tabular-nums">{pillLabel || 'Durée'}</span>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" side="top" className="w-48" data-testid="composer-duration-menu">
+                <DropdownMenuItem onSelect={() => onChange?.(null)} data-testid="duration-auto">
+                    <span className="flex-1">Automatique</span>
+                    {!value && <Check className="size-4 text-primary" />}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                {DURATION_PRESETS.map((p) => (
+                    <DropdownMenuItem key={p.seconds} onSelect={() => onChange?.(p.seconds)} data-testid={`duration-${p.seconds}`}>
+                        <span className="flex-1 tabular-nums">{p.label}</span>
+                        {value === p.seconds && <Check className="size-4 text-primary" />}
+                    </DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator />
+                {customOpen ? (
+                    <div className="flex items-center gap-1.5 p-1.5" onClick={(e) => e.stopPropagation()}>
+                        <Input
+                            type="number"
+                            min={5}
+                            max={600}
+                            autoFocus
+                            value={customVal}
+                            onChange={(e) => setCustomVal(e.target.value)}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                    applyCustom(e);
+                                }
+                            }}
+                            placeholder="ex. 45s"
+                            aria-label="Durée personnalisée en secondes"
+                            className="h-7 px-2 text-xs tabular-nums"
+                        />
+                        <Button type="button" size="xs" onClick={applyCustom} data-testid="duration-custom-apply">OK</Button>
+                    </div>
+                ) : (
+                    <DropdownMenuItem
+                        onSelect={(e) => {
+                            e.preventDefault();
+                            setCustomVal(value ? String(value) : '45');
+                            setCustomOpen(true);
+                        }}
+                        data-testid="duration-custom"
+                    >
+                        <span className="flex-1 text-label-2">Personnalisé…</span>
+                    </DropdownMenuItem>
+                )}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+export function Composer({ text, setText, onSend, onStop, running = false, sending = false, models, model, effort, setModel, creationMode, setCreationMode, aspectRatio = null, setAspectRatio = null, targetDurationS = null, setTargetDurationS = null, workspace, files = [], onFiles, onRemoveFile, onZoomFile, onEditLast, queued = [], onRemoveQueued, folder = null, onVoice, quote = '', onClearQuote = null, placeholderOverride = null, textareaRef = null }) {
     const innerArea = useRef(null);
     const area = textareaRef || innerArea;
     const picker = useRef(null);
@@ -1718,11 +1862,20 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
     const [kbOpen, setKbOpen] = useState(false);
     const [active, setActive] = useState(-1);
 
-    // A "/" at the start lists the templates that match what follows it, without blocking paths like /memories.
+    // A "/" at the start lists the Arcade video templates that match what follows it, without blocking paths like /memories.
     const slash = text.startsWith('/') && !text.includes('\n') ? text.slice(1).toLowerCase() : null;
-    const templateItems = (list) => list.map((t) => ({ key: t.title, label: t.title, hint: t.software, icon: FileText, prompt: t.prompt }));
+    const templateItems = (list) => list.map((t) => ({
+        key: t.id || t.title,
+        label: t.title,
+        hint: `${t.software}${t.aspectRatio ? ` · ${t.aspectRatio}` : ''}`,
+        icon: Film,
+        prompt: t.prompt,
+        aspectRatio: t.aspectRatio || null,
+        durationS: t.durationS || null,
+        creationMode: t.creationMode || null,
+    }));
     const slashMatches = slash !== null
-        ? templateItems(templates().filter((t) => `${t.software} ${t.title} ${t.prompt}`.toLowerCase().includes(slash)))
+        ? templateItems(templates().filter((t) => `${t.software} ${t.title} ${t.originalName || ''} ${t.tagline || ''} ${t.prompt}`.toLowerCase().includes(slash)))
         : [];
     const items = slashMatches.length > 0
         ? [{ section: __('Request templates') }, ...slashMatches]
@@ -1730,9 +1883,10 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
             ? [
                 { key: 'files', label: __('Add files and images'), hint: __('PDF, Office, images, audio, video…'), icon: Paperclip, action: 'files' },
                 ...(workspace?.id ? [{ key: 'knowledge', label: __('Add from Knowledge Base'), hint: __('SOPs, internal documents, files…'), icon: BookOpen, action: 'knowledge' }] : []),
+                ...(workspace?.id ? [{ key: 'brand-kit', label: 'Brand Kit', hint: 'Charte graphique, couleurs, polices, voix', icon: Palette, action: 'brand-kit' }] : []),
                 { key: 'inspiration', label: __('Explore inspiration'), hint: __('Templates, your tutorials, examples'), icon: Lightbulb, action: 'inspiration' },
                 { section: __('Request templates') },
-                ...templateItems(templates().slice(0, 5)),
+                ...templateItems(templates().slice(0, 6)),
             ]
             : [];
     const choosable = items.map((item, index) => (item.section ? -1 : index)).filter((i) => i >= 0);
@@ -1748,10 +1902,15 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
             picker.current?.click();
         } else if (item.action === 'knowledge') {
             setKbOpen(true);
+        } else if (item.action === 'brand-kit') {
+            navigate('/app/brand-kit');
         } else if (item.action === 'inspiration') {
             navigate('/app/inspiration');
         } else if (item.prompt) {
             setText(item.prompt);
+            if (item.aspectRatio && setAspectRatio) setAspectRatio(item.aspectRatio);
+            if (item.durationS && setTargetDurationS) setTargetDurationS(item.durationS);
+            if (item.creationMode && setCreationMode) setCreationMode(item.creationMode);
             area.current?.focus();
         }
     };
@@ -1848,6 +2007,12 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                             </button>
                         );
                     })}
+                    {(setAspectRatio || setTargetDurationS) && (
+                        <div className="ml-auto flex items-center gap-1">
+                            {setAspectRatio && <AspectRatioPicker value={aspectRatio} onChange={setAspectRatio} />}
+                            {setTargetDurationS && <DurationPicker value={targetDurationS} onChange={setTargetDurationS} />}
+                        </div>
+                    )}
                 </div>
             )}
             leftActions={(
@@ -2003,6 +2168,8 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     const [model, setModel] = useState(DEFAULT_MODEL);
     const [effort, setEffort] = useState(null);
     const [creationMode, setCreationMode] = useState(() => location.state?.creationMode || user?.preferences?.default_creation_mode || null);
+    const [aspectRatio, setAspectRatio] = useState(() => location.state?.aspectRatio || null);
+    const [targetDurationS, setTargetDurationS] = useState(() => location.state?.durationS || null);
     const [targetLesson, setTargetLesson] = useState(() => location.state?.targetLesson || readTargetLesson(id));
     const [placingTarget, setPlacingTarget] = useState(false);
     const [files, setFiles] = useState([]);
@@ -2165,6 +2332,8 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             cursor.current = thread.last_event;
             setModel(thread.model || DEFAULT_MODEL);
             setEffort(thread.effort || null);
+            if (thread.aspect_ratio) setAspectRatio(thread.aspect_ratio);
+            if (thread.target_duration_s) setTargetDurationS(thread.target_duration_s);
             setRunning(thread.running);
             if (thread.running) {
                 listen();
@@ -2199,6 +2368,8 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 model: offered?.key,
                 effort: chosen || undefined,
                 creation_mode: creationMode || undefined,
+                aspect_ratio: aspectRatio ?? null,
+                target_duration_s: targetDurationS ?? null,
                 files: attached.map((f) => f.id),
             });
             cursor.current = Math.max(cursor.current, sent.after);
@@ -2480,6 +2651,10 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 setModel={(key, e) => { setModel(key); setEffort(e || null); }}
                 creationMode={creationMode}
                 setCreationMode={setCreationMode}
+                aspectRatio={aspectRatio}
+                setAspectRatio={setAspectRatio}
+                targetDurationS={targetDurationS}
+                setTargetDurationS={setTargetDurationS}
                 workspace={workspace}
                 files={files}
                 onFiles={addFiles}
@@ -2562,6 +2737,9 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                                 actionLabel="Injecter dans le chat"
                                 bottomPaddingClass="pb-52"
                                 onApplyPrompt={(prompt, opts) => {
+                                    if (opts?.aspectRatio) setAspectRatio(opts.aspectRatio);
+                                    if (opts?.durationS) setTargetDurationS(opts.durationS);
+                                    if (opts?.creationMode) setCreationMode(opts.creationMode);
                                     if (opts?.sendImmediately) {
                                         post(prompt, []);
                                     } else {
@@ -2571,8 +2749,26 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                             />
                         </div>
                     </div>
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-surface via-surface/92 to-transparent pt-12 pb-4">
-                        <div className={cn(COLUMN, 'pointer-events-auto')}>
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-surface via-surface/95 to-transparent pt-10 pb-4">
+                        <div className={cn(COLUMN, 'pointer-events-auto grid gap-2.5')}>
+                            <div className="flex flex-wrap items-center justify-center gap-1.5" data-testid="arcade-quick-pills">
+                                {ARCADE_USE_CASE_PILLS().map((pill) => (
+                                    <button
+                                        key={pill.id}
+                                        type="button"
+                                        data-testid={`arcade-pill-${pill.id}`}
+                                        onClick={() => {
+                                            setText(pill.prompt);
+                                            setAspectRatio(pill.aspectRatio);
+                                            setTargetDurationS(pill.durationS);
+                                            setCreationMode(pill.creationMode);
+                                        }}
+                                        className="inline-flex h-7 items-center rounded-full border border-hairline bg-surface/95 px-3 text-xs font-medium text-label-2 shadow-[0_1px_2px_rgba(17,17,19,0.04)] backdrop-blur-xs transition-colors hover:border-stroke hover:bg-surface-2 hover:text-label-1"
+                                    >
+                                        {pill.label}
+                                    </button>
+                                ))}
+                            </div>
                             <div className="rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.12)]">
                                 {composer}
                             </div>

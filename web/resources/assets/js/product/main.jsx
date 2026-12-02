@@ -17,6 +17,7 @@ import { Billing, Plans, Receipt } from './pages/billing';
 import { Workstations } from './pages/workstations';
 import { Library } from './pages/library';
 import { KnowledgeBase } from './pages/knowledge';
+import { BrandKitPage } from './pages/brand-kit';
 import { LearnerSopsPage, SopStudioPage } from './pages/sop-studio';
 import { Courses } from './pages/courses';
 import { Webinars, WebinarStudio } from './pages/webinars';
@@ -93,6 +94,7 @@ function App() {
                     <Route path="workstations" element={<Workstations />} />
                     <Route path="training" element={<Navigate to="/app/chat" replace />} />
                     <Route path="knowledge" element={<KnowledgeBase />} />
+                    <Route path="brand-kit" element={<BrandKitPage />} />
                     <Route path="knowledge/sop/:id" element={<SopStudioPage />} />
                     <Route path="sops" element={<LearnerSopsPage />} />
                     <Route path="sops/:id" element={<SopStudioPage />} />
