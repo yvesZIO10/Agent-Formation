@@ -80,25 +80,25 @@
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Claude warm alabaster & parchment light mode tokens (#F5F4ED ground, #FAF9F5 surface, #F0EEE6 secondary, #141413 warm ink). */
+/* Pure white light mode tokens (#FFFFFF surface, #F7F7F8 sidebar/ground, #F2F3F5 secondary/bubbles, #111113 neutral ink). */
 :root {
-  --ground: #f5f4ed;
-  --surface: #faf9f5;
-  --surface-2: #f0eee6;
-  --surface-hover: #eceae1;
-  --label-1: #141413;
-  --label-2: #5e5d59;
-  --label-3: #73726c;
-  --label-4: #9c9a92;
-  --fill-1: rgb(20 20 19 / 0.04);
-  --fill-1-hover: rgb(20 20 19 / 0.07);
-  --fill-2: rgb(20 20 19 / 0.065);
-  --fill-2-hover: rgb(20 20 19 / 0.10);
-  --fill-3: rgb(20 20 19 / 0.16);
-  --fill-4: rgb(20 20 19 / 0.26);
-  --hairline: rgb(31 30 29 / 0.09);
-  --stroke: rgb(31 30 29 / 0.14);
-  --separator: rgb(31 30 29 / 0.22);
+  --ground: #f7f7f8;
+  --surface: #ffffff;
+  --surface-2: #f2f3f5;
+  --surface-hover: #eaecef;
+  --label-1: #111113;
+  --label-2: #52525b;
+  --label-3: #71717a;
+  --label-4: #a1a1aa;
+  --fill-1: rgb(17 17 19 / 0.04);
+  --fill-1-hover: rgb(17 17 19 / 0.07);
+  --fill-2: rgb(17 17 19 / 0.065);
+  --fill-2-hover: rgb(17 17 19 / 0.10);
+  --fill-3: rgb(17 17 19 / 0.15);
+  --fill-4: rgb(17 17 19 / 0.25);
+  --hairline: rgb(17 17 19 / 0.08);
+  --stroke: rgb(17 17 19 / 0.13);
+  --separator: rgb(17 17 19 / 0.20);
   --accent: #fa5d19;
   --on-accent: #ffffff;
   --danger: #dc2626;
