@@ -208,7 +208,7 @@ export function ChatUserBubble({ text, compact = false, attachments = null, acti
     return (
         <div className={cn('motion-message group/user grid justify-items-end gap-1', className)}>
             {attachments && (
-                <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5">{attachments}</div>
+                <div className="flex max-w-[85%] flex-wrap justify-end gap-2">{attachments}</div>
             )}
             {text && (
                 <div
