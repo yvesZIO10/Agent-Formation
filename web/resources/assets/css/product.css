@@ -384,6 +384,24 @@ html.theme-switching *::after {
 .canvas-doc th { background: var(--fill-1); font-weight: 600; }
 .canvas-doc th p, .canvas-doc td p { margin: 0; }
 
+/* Claude-like assistant voice: editorial serif for prose paragraphs & lists, crisp sans for code/tables/UI. */
+[data-assistant-prose] .prose {
+  font-family: var(--font-editorial, ui-serif, Georgia, serif);
+  font-size: 15.5px;
+  line-height: 1.7;
+}
+[data-assistant-prose] .prose code,
+[data-assistant-prose] .prose pre,
+[data-assistant-prose] .prose table,
+[data-assistant-prose] .prose kbd,
+[data-assistant-prose] .prose button {
+  font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+}
+[data-assistant-prose] .prose code,
+[data-assistant-prose] .prose pre {
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+
 /*
  * Unified scrollbar primitive for every scrollable surface in Agent-Formation:
  * - Zero native arrow buttons

@@ -49739,3 +49739,12 @@ msgstr "Instructions"
 
 msgid "Delete this folder? Its conversations will be kept outside of it."
 msgstr "Supprimer ce dossier ? Ses conversations seront conservées en dehors."
+
+msgid "Remove quote"
+msgstr "Retirer la citation"
+
+msgid "Selection actions"
+msgstr "Actions sur la sélection"
+
+msgid "Reply"
+msgstr "Répondre"

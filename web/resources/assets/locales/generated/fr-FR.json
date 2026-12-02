@@ -7833,5 +7833,8 @@
   "Orchestrate this folder": "Orchestrer ce dossier",
   "Let the agent break your goal into tutorials, SOPs, 2D videos or courses inside this folder.": "Laissez l'agent découper votre objectif en tutos, SOP, vidéos 2D ou formations directement dans ce dossier.",
   "Instructions": "Instructions",
-  "Delete this folder? Its conversations will be kept outside of it.": "Supprimer ce dossier ? Ses conversations seront conservées en dehors."
+  "Delete this folder? Its conversations will be kept outside of it.": "Supprimer ce dossier ? Ses conversations seront conservées en dehors.",
+  "Remove quote": "Retirer la citation",
+  "Selection actions": "Actions sur la sélection",
+  "Reply": "Répondre"
 }
