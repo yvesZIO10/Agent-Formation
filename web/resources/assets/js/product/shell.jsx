@@ -1189,7 +1189,7 @@ export function AppShell() {
         || pathname.startsWith('/app/knowledge/sop/')
         || pathname.startsWith('/app/sops/')
         || courseSplit;
-    const wide = /^\/app\/(catalogue|my-courses|learn\/paths|inspiration|webinars|demos|company|account|members|invitations|teams|roles|tracking|assignments|questions|moderation|certificates\/company|courses|library|knowledge|sops)/.test(pathname);
+    const wide = /^\/app\/(catalogue|my-courses|learn\/paths|inspiration|webinars|demos|company|account|members|invitations|teams|roles|tracking|assignments|questions|moderation|certificates\/company|courses|library|knowledge|brand-kit|sops)/.test(pathname);
     // Apply the account-persisted display theme when the browser has no explicit local override.
     const accountTheme = user?.preferences?.theme;
     useEffect(() => {
