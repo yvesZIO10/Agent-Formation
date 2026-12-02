@@ -1936,8 +1936,7 @@ export function SopStudioPage() {
                 data-testid="sop-editor-pane"
             >
                 {/* Ultra-minimal Claude-style Top Bar: [← Title ▾ +] on left · [Share · Publish · Show chat] on right */}
-                <header className="shrink-0 border-b border-hairline">
-                    <div className="flex h-12 flex-nowrap items-center gap-2 px-3 sm:px-4">
+                <header className="flex h-12 shrink-0 flex-nowrap items-center gap-2 border-b border-hairline px-3 sm:px-4">
                         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
                             <UnfoldSidebar />
                             <Tooltip
@@ -2245,7 +2244,6 @@ export function SopStudioPage() {
                                 className="hidden"
                             />
                         </div>
-                    </div>
                 </header>
 
                 {/* Collaborative conflict banner (when 2 editors save simultaneously) */}
@@ -2915,6 +2913,7 @@ export function SopStudioPage() {
                     </div>
 
                     <ChatHeader
+                        compact
                         bordered
                         left={(
                             <div className="flex min-w-0 items-center gap-1.5">
