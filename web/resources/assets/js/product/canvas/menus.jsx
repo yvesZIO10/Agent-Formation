@@ -100,7 +100,7 @@ const SlashList = forwardRef(function SlashList({ items, command, maxHeight = 36
         <div
             ref={listRef}
             className={cn(
-                'motion-menu chat-scroll scroll-rounded overflow-y-auto rounded-xl bg-surface p-1.5 shadow-float ring-1 ring-stroke',
+                'motion-menu chat-scroll scroll-rounded overflow-y-auto rounded-xl border border-hairline bg-surface p-1.5 shadow-float',
                 rich ? 'w-72' : 'w-60',
             )}
             style={{ maxHeight, transformOrigin: origin }}
@@ -366,7 +366,7 @@ function AiPanel({ editor, ai, setAi, assist }) {
 
     const item = 'flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-label-1 hover:bg-fill-1 [&_svg]:size-4 [&_svg]:text-label-2';
     return (
-        <div className="w-[min(420px,80vw)] rounded-xl border border-stroke bg-surface p-1 shadow-float" data-testid="ai-panel">
+        <div className="w-[min(420px,80vw)] rounded-2xl border border-hairline bg-surface p-1.5 shadow-float" data-testid="ai-panel">
             {ai.phase === 'menu' ? (
                 <>
                     <form
@@ -520,7 +520,7 @@ export function BubbleBar({ editor, assist, onComment = null }) {
         >
             {!ai && (
                 <div ref={barRef} className="relative">
-                    <div className="flex items-center gap-0.5 rounded-lg border border-stroke bg-surface p-1 shadow-float">
+                    <div className="flex items-center gap-0.5 rounded-xl border border-hairline bg-surface p-1 shadow-float">
                         {assist && (
                             <>
                                 <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={askAi} className="flex h-8 items-center gap-1.5 rounded-md px-2 text-sm text-label-1 hover:bg-fill-1" data-testid="ask-ai">
