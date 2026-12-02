@@ -12,9 +12,8 @@ function Item({ to, href, children }) {
 
 function Column({ title, children }) {
     return (
-        <nav aria-label={title} className="grid content-start gap-4">
-            <h3 className="inline-flex items-center gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-label-1 dark:text-white/90">
-                <span className="size-1.5 bg-[#FA5D19]" aria-hidden="true" />
+        <nav aria-label={title} className="grid content-start gap-3.5">
+            <h3 className="text-xs font-semibold text-label-1">
                 {title}
             </h3>
             <ul className="grid gap-2.5">{children}</ul>
@@ -28,10 +27,8 @@ function Column({ title, children }) {
  */
 export function LandingFooter() {
     return (
-        <footer className="mt-auto border-t border-hairline bg-ground text-label-1 dark:border-white/[0.08] dark:bg-ground dark:text-label-1" data-testid="landing-footer">
-            <div className="mx-auto max-w-6xl overflow-hidden border-x border-hairline dark:border-white/[0.08]">
-                <div className="landing-dotband h-7 border-b border-hairline dark:border-white/[0.08]" aria-hidden="true" />
-
+        <footer className="mt-auto border-t border-hairline bg-surface text-label-1" data-testid="landing-footer">
+            <div className="mx-auto max-w-6xl overflow-hidden">
                 <div className="grid gap-10 px-4 py-14 sm:px-8 lg:grid-cols-12">
                     <div className="grid content-start gap-3 lg:col-span-5">
                         <Link to="/" className="justify-self-start"><Logo className="text-xl" /></Link>

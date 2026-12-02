@@ -36,11 +36,11 @@ export function ConverseFaq() {
     const [open, setOpen] = useState(0);
 
     return (
-        <section className="bg-ground text-label-1 dark:bg-ground dark:text-label-1" id="questions" data-testid="landing-faq">
-            <div className="mx-auto grid max-w-6xl gap-10 border-x border-hairline px-4 py-16 sm:px-8 sm:py-24 lg:grid-cols-12 lg:gap-12 dark:border-white/[0.08]">
+        <section className="bg-surface text-label-1" id="questions" data-testid="landing-faq">
+            <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-8 sm:py-24 lg:grid-cols-12 lg:gap-12">
                 <div className="flex flex-col gap-5 lg:col-span-5">
                     <BracketBadge>{__('Questions')}</BracketBadge>
-                    <h2 className="text-3xl font-semibold leading-[1.08] tracking-[-0.035em] text-label-1 sm:text-5xl dark:text-label-1">
+                    <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
                         {__('What people ask us')}{' '}
                         <span className="text-[#FA5D19]">{__('before they start.')}</span>
                     </h2>

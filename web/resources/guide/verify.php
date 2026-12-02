@@ -19,34 +19,38 @@
     *, *::before, *::after { box-sizing: border-box; }
     :root {
         color-scheme: light dark;
-        --bg: #f8f7f4;
+        --bg: #ffffff;
+        --surface-2: #f7f7f8;
         --card: #ffffff;
-        --fill: rgba(17, 17, 17, 0.035);
-        --text: #111111;
-        --muted: #57554f;
-        --subtle: #78756e;
-        --hairline: #e8e7e2;
-        --line: #e2e0da;
+        --fill: rgba(17, 17, 19, 0.04);
+        --text: #111113;
+        --muted: #52525b;
+        --subtle: #71717a;
+        --hairline: rgba(17, 17, 19, 0.08);
+        --line: rgba(17, 17, 19, 0.13);
         --accent: #fa5d19;
-        --on-accent: #ffffff;
+        --cta: #111113;
+        --on-cta: #ffffff;
         --ok: #16a34a;
         --ok-bg: rgba(22, 163, 74, 0.1);
         --no: #dc2626;
         --no-bg: rgba(220, 38, 38, 0.1);
-        --shadow: 0 4px 12px 0 rgba(0, 0, 0, 0.03), 0 5px 16px -4px rgba(0, 0, 0, 0.06);
+        --shadow: 0 2px 12px -4px rgba(17, 17, 19, 0.06), 0 1px 2px 0 rgba(17, 17, 19, 0.04);
     }
     @media (prefers-color-scheme: dark) {
         :root {
-            --bg: #0a0a0b;
-            --card: #121214;
-            --fill: rgba(255, 255, 255, 0.05);
-            --text: #f5f5f4;
-            --muted: #a1a1aa;
-            --subtle: #71717a;
-            --hairline: rgba(255, 255, 255, 0.08);
-            --line: rgba(255, 255, 255, 0.12);
+            --bg: #1f1e1d;
+            --surface-2: #30302e;
+            --card: #262624;
+            --fill: rgba(250, 249, 245, 0.05);
+            --text: #faf9f5;
+            --muted: #c2c0b6;
+            --subtle: #9c9a92;
+            --hairline: rgba(222, 220, 209, 0.10);
+            --line: rgba(222, 220, 209, 0.15);
             --accent: #fa5d19;
-            --on-accent: #ffffff;
+            --cta: #faf9f5;
+            --on-cta: #1f1e1d;
             --ok: #4ade80;
             --ok-bg: rgba(74, 222, 128, 0.14);
             --no: #f87171;
@@ -81,11 +85,12 @@
     .brand {
         display: inline-flex;
         align-items: center;
-        gap: 5px;
+        gap: 6px;
         color: inherit;
         text-decoration: none;
-        font-size: 16px;
-        font-weight: 600;
+        font-family: "Source Serif 4", Georgia, "Times New Roman", serif;
+        font-size: 18px;
+        font-weight: 500;
         letter-spacing: -0.02em;
     }
     .brand img { width: 24px; height: 24px; display: block; }
@@ -120,7 +125,14 @@
         color: var(--accent);
         letter-spacing: 0.01em;
     }
-    h1 { margin: 0 0 6px; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+    h1 {
+        margin: 0 0 8px;
+        font-family: "Source Serif 4", Georgia, "Times New Roman", serif;
+        font-size: 26px;
+        font-weight: 500;
+        letter-spacing: -0.02em;
+        line-height: 1.2;
+    }
     .muted { color: var(--muted); margin: 0; font-size: 14px; }
     .state {
         display: inline-flex;
@@ -151,7 +163,7 @@
         padding: 0 12px;
         border-radius: 10px;
         border: 1px solid var(--line);
-        background: var(--bg);
+        background: var(--surface-2);
         color: inherit;
         font: 600 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
         letter-spacing: .05em;
@@ -163,11 +175,11 @@
         padding: 0 18px;
         border: 0;
         border-radius: 10px;
-        background: var(--accent);
-        color: var(--on-accent);
+        background: var(--cta);
+        color: var(--on-cta);
         font: inherit;
         font-size: 14px;
-        font-weight: 600;
+        font-weight: 500;
         cursor: pointer;
     }
     button:hover { opacity: 0.92; }

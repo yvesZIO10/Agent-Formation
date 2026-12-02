@@ -30,11 +30,11 @@ export function ConverseUpdate() {
     );
 
     return (
-        <section className="bg-ground text-label-1 dark:bg-ground dark:text-label-1" data-testid="landing-update">
-            <div className="mx-auto grid max-w-6xl items-center gap-10 border-x border-hairline px-4 py-16 sm:px-8 sm:py-24 lg:grid-cols-2 lg:gap-12 dark:border-white/[0.08]">
+        <section className="bg-surface text-label-1" data-testid="landing-update">
+            <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 sm:px-8 sm:py-24 lg:grid-cols-2 lg:gap-12">
                 <div className="flex flex-col gap-5">
                     <BracketBadge>{__('Always up to date')}</BracketBadge>
-                    <h2 className="text-3xl font-semibold leading-[1.08] tracking-[-0.035em] text-label-1 sm:text-5xl dark:text-label-1">
+                    <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
                         {__('Your software changes.')}{' '}
                         <span className="text-[#FA5D19]">{__('Only the chapters it touched are filmed again.')}</span>
                     </h2>

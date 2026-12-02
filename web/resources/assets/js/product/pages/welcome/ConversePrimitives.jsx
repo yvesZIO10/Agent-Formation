@@ -1,94 +1,52 @@
 import { Link } from 'react-router-dom';
 import { cn } from '../../lib';
 
-/**
- * Exact 4-corner architectural bracket motif from Converse, adapted to Firecrawl/Hyper
- * light/dark architectural contrast with crisp #FA5D19 flame-orange accent support.
- */
-export function CornerBrackets({ dark = false, accent = false }) {
-    const color = accent
-        ? 'border-[#FA5D19]'
-        : dark
-            ? 'border-white/75'
-            : 'border-[#111111]/70 dark:border-white/70';
-
-    return (
-        <>
-            <span aria-hidden="true" className={cn('pointer-events-none absolute left-0 top-0 size-2 border-l border-t', color)} />
-            <span aria-hidden="true" className={cn('pointer-events-none absolute right-0 top-0 size-2 border-r border-t', color)} />
-            <span aria-hidden="true" className={cn('pointer-events-none absolute bottom-0 left-0 size-2 border-b border-l', color)} />
-            <span aria-hidden="true" className={cn('pointer-events-none absolute bottom-0 right-0 size-2 border-b border-r', color)} />
-        </>
-    );
+/** Kept as a no-op export for any legacy callers while aligning with Claude Pure White surfaces. */
+export function CornerBrackets() {
+    return null;
 }
 
-/** Bracketed section eyebrow badge from Converse + Firecrawl/Hyper orange square punctuation. */
-export function BracketBadge({ children, dark = false, className }) {
+/** Clean Claude-style editorial section eyebrow pill. */
+export function BracketBadge({ children, className }) {
     return (
         <div
             className={cn(
-                'relative inline-flex w-fit max-w-full items-center gap-2 border px-2.5 py-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.06em] sm:px-3.5 sm:text-[11px] sm:tracking-[0.12em]',
-                dark
-                    ? 'border-white/15 bg-white/[0.04] text-white/85'
-                    : 'border-hairline bg-surface text-label-1 dark:border-white/15 dark:bg-white/[0.04] dark:text-white/90',
+                'inline-flex w-fit max-w-full items-center gap-2 rounded-full border border-hairline bg-surface-2/80 px-3 py-1 text-xs font-medium text-label-2',
                 className,
             )}
         >
-            <CornerBrackets dark={dark} accent />
-            <span className="size-1.5 shrink-0 bg-[#FA5D19]" aria-hidden="true" />
+            <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
             <span>{children}</span>
         </div>
     );
 }
 
-/** Bracketed icon well from Converse FeatureCard. */
-export function BracketIcon({ children, dark = false }) {
+/** Crisp rounded icon container matching Claude Pure White cards. */
+export function BracketIcon({ children }) {
     return (
-        <div
-            className={cn(
-                'relative flex size-11 items-center justify-center border',
-                dark
-                    ? 'border-white/15 bg-white/[0.05] text-[#FA5D19]'
-                    : 'border-hairline bg-ground text-[#FA5D19] dark:border-white/15 dark:bg-white/[0.05]',
-            )}
-        >
-            <CornerBrackets dark={dark} />
+        <div className="flex size-11 items-center justify-center rounded-xl border border-hairline bg-surface-2/80 text-primary">
             {children}
         </div>
     );
 }
 
-/** Bracketed architectural action button/link from Converse GradientButton. */
-export function BracketAction({ children, to, href, onClick, dark = false, className }) {
+/** Clean Claude-style secondary action button/link. */
+export function BracketAction({ children, to, href, onClick, className }) {
     const cls = cn(
-        'group relative inline-flex items-center gap-2 border px-4 py-2.5 font-mono text-xs font-medium uppercase tracking-[0.08em] transition-colors duration-150',
-        dark
-            ? 'border-white/20 bg-white/[0.06] text-white hover:border-[#FA5D19] hover:bg-[#FA5D19] hover:text-white'
-            : 'border-[#111111]/15 bg-ground text-label-1 hover:border-[#111111] hover:bg-[#111111] hover:text-white dark:border-white/20 dark:bg-white/[0.06] dark:text-white dark:hover:border-[#FA5D19] dark:hover:bg-[#FA5D19]',
+        'group inline-flex h-10 items-center gap-2 rounded-xl border border-hairline bg-surface px-4 text-sm font-medium text-label-1 shadow-[0_1px_2px_rgba(17,17,19,0.04)] transition-colors duration-150 hover:border-stroke hover:bg-surface-2',
         className,
     );
 
-    const inner = (
-        <>
-            <CornerBrackets dark={dark} accent />
-            <span className="relative z-10 inline-flex items-center gap-2">{children}</span>
-        </>
-    );
-
     if (to) {
-        return <Link to={to} className={cls}>{inner}</Link>;
+        return <Link to={to} className={cls}>{children}</Link>;
     }
     if (href) {
-        return <a href={href} className={cls}>{inner}</a>;
+        return <a href={href} className={cls}>{children}</a>;
     }
-    return <button type="button" onClick={onClick} className={cls}>{inner}</button>;
+    return <button type="button" onClick={onClick} className={cls}>{children}</button>;
 }
 
-/** 45-degree diagonal architectural hatch separator from gethyper.ai. */
+/** Clean 1px hairline section separator (no Firecrawl diagonal hatch). */
 export function HatchDivider() {
-    return (
-        <div className="border-y border-hairline bg-ground dark:border-white/[0.08] dark:bg-ground" aria-hidden="true">
-            <div className="landing-hatch mx-auto h-7 max-w-6xl border-x border-hairline dark:border-white/[0.08]" />
-        </div>
-    );
+    return <div className="border-t border-hairline" aria-hidden="true" />;
 }

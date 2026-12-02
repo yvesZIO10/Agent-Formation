@@ -40,7 +40,7 @@ export function SoftwareMarquee() {
     }, []);
 
     return (
-        <section className="bg-ground text-label-1 dark:bg-ground dark:text-label-1" data-testid="landing-software">
+        <section className="bg-surface text-label-1" data-testid="landing-software">
             <div ref={band} className="mx-auto flex max-w-6xl flex-col gap-5 overflow-hidden border-x border-hairline py-10 dark:border-white/[0.08]">
                 <p className="px-4 text-center font-mono text-[11px] uppercase tracking-[0.1em] text-label-2 sm:px-8 dark:text-label-2">
                     {__('Works in the software your teams already use, on the desktop and on the web')}

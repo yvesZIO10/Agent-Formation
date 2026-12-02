@@ -95,17 +95,17 @@ export function Welcome() {
                 <>
                     <HatchDivider />
                     <section
-                        className="bg-ground text-label-1 dark:bg-ground dark:text-label-1"
+                        className="bg-surface text-label-1"
                         data-testid="landing-featured-courses"
                     >
-                        <div className="mx-auto grid max-w-6xl gap-8 border-x border-hairline px-4 py-16 sm:px-8 sm:py-20 dark:border-white/[0.08]">
+                        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-8 sm:py-20">
                             <div className="flex flex-wrap items-end justify-between gap-4">
                                 <div className="grid max-w-2xl gap-3">
                                     <BracketBadge>{__('Open e-learning')}</BracketBadge>
-                                    <h2 className="text-2xl font-semibold tracking-[-0.03em] text-label-1 sm:text-3xl dark:text-label-1">
+                                    <h2 className="font-editorial text-2xl font-medium tracking-[-0.02em] text-label-1 sm:text-4xl">
                                         {__('Discover courses published on the open storefront')}
                                     </h2>
-                                    <p className="text-sm text-label-2 dark:text-label-2">
+                                    <p className="text-sm text-label-2">
                                         {__('Try free preview lessons right now and earn a verifiable certificate on completion.')}
                                     </p>
                                 </div>
@@ -131,47 +131,44 @@ export function Welcome() {
 
             <HatchDivider />
 
-            {/* 5. Stark #111111 Full-Bleed Architectural CTA Band (Hyper dark finale) */}
-            <section className="relative overflow-hidden bg-[#0A0A0B] text-white">
-                {/* The sky of the hero comes back behind the last call, on wide screens only: one more canvas is too much for a phone. */}
-                {wide && <div className="absolute inset-0 opacity-70" aria-hidden="true"><AscendParticlesCanvas dark /></div>}
-                <div className="relative mx-auto flex max-w-6xl flex-col gap-8 border-x border-white/[0.1] px-4 py-16 sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-24">
-                    <div className="grid max-w-xl gap-3">
-                        <span className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-[#FA5D19]">
-                            <span className="size-1.5 bg-[#FA5D19]" aria-hidden="true" />
-                            {__('Start today')}
-                        </span>
-                        <h2 className="text-3xl font-semibold tracking-[-0.035em] text-white sm:text-4xl">
-                            {__('Ready to launch your first course or live agent?')}
-                        </h2>
-                        <p className="text-sm leading-6 text-white/65 sm:text-base">
-                            {__('Create your company workspace, invite your team and produce your first filmed tutorial directly from the chat.')}
-                        </p>
-                    </div>
-                    <div className="flex shrink-0 flex-wrap gap-3">
-                        {primaryCta.spa ? (
+            {/* 5. Clean Claude Pure White Final CTA Band */}
+            <section className="bg-surface-2/45 text-label-1">
+                <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-24">
+                    <div className="flex flex-col gap-8 rounded-2xl border border-hairline bg-surface p-8 shadow-[0_4px_20px_-10px_rgba(17,17,19,0.08)] sm:flex-row sm:items-center sm:justify-between sm:p-12">
+                        <div className="grid max-w-xl gap-3">
+                            <BracketBadge>{__('Start today')}</BracketBadge>
+                            <h2 className="font-editorial text-3xl font-medium leading-[1.12] tracking-[-0.02em] text-label-1 sm:text-4xl">
+                                {__('Ready to launch your first course or live agent?')}
+                            </h2>
+                            <p className="text-sm leading-6 text-label-2 sm:text-base">
+                                {__('Create your company workspace, invite your team and produce your first filmed tutorial directly from the chat.')}
+                            </p>
+                        </div>
+                        <div className="flex shrink-0 flex-wrap gap-3">
+                            {primaryCta.spa ? (
+                                <Link
+                                    to={primaryCta.href}
+                                    className="inline-flex h-11 items-center gap-2 rounded-xl bg-label-1 px-6 text-sm font-medium text-surface transition-opacity hover:opacity-90"
+                                >
+                                    <span>{primaryCta.label}</span>
+                                    <ArrowRight className="size-4" aria-hidden />
+                                </Link>
+                            ) : (
+                                <a
+                                    href={primaryCta.href}
+                                    className="inline-flex h-11 items-center gap-2 rounded-xl bg-label-1 px-6 text-sm font-medium text-surface transition-opacity hover:opacity-90"
+                                >
+                                    <span>{primaryCta.label}</span>
+                                    <ArrowRight className="size-4" aria-hidden />
+                                </a>
+                            )}
                             <Link
-                                to={primaryCta.href}
-                                className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#FA5D19] px-6 font-mono text-xs font-medium uppercase tracking-[0.08em] text-white transition-colors hover:bg-[#E54E0D]"
+                                to="/formations"
+                                className="inline-flex h-11 items-center gap-2 rounded-xl border border-hairline bg-surface px-6 text-sm font-medium text-label-1 transition-colors hover:border-stroke hover:bg-surface-2"
                             >
-                                <span>{primaryCta.label}</span>
-                                <ArrowUpRight className="size-4" aria-hidden />
+                                <span>{__('Explore open courses')}</span>
                             </Link>
-                        ) : (
-                            <a
-                                href={primaryCta.href}
-                                className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#FA5D19] px-6 font-mono text-xs font-medium uppercase tracking-[0.08em] text-white transition-colors hover:bg-[#E54E0D]"
-                            >
-                                <span>{primaryCta.label}</span>
-                                <ArrowUpRight className="size-4" aria-hidden />
-                            </a>
-                        )}
-                        <Link
-                            to="/formations"
-                            className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/25 px-6 font-mono text-xs font-medium uppercase tracking-[0.08em] text-white transition-colors hover:border-white hover:bg-white/[0.08]"
-                        >
-                            <span>{__('Explore open courses')}</span>
-                        </Link>
+                        </div>
                     </div>
                 </div>
             </section>

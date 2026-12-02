@@ -48,70 +48,71 @@ export function ConverseComparison() {
 
     return (
         <section
-            className="bg-ground text-label-1 dark:bg-ground dark:text-label-1"
+            className="bg-surface text-label-1"
             data-testid="landing-comparison"
         >
-            <div className="mx-auto max-w-6xl border-x border-hairline dark:border-white/[0.08]">
+            <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-20">
+                <div className="overflow-hidden rounded-2xl border border-hairline bg-surface shadow-[0_1px_3px_rgba(17,17,19,0.03)]">
                 <div className="overflow-x-auto no-scrollbar">
                     <table className="w-full min-w-[680px] border-collapse text-left">
                         <thead>
-                            <tr className="border-b border-hairline dark:border-white/[0.08]">
-                                <th className="w-[40%] px-6 py-5 font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-label-2 dark:text-label-2">
+                            <tr className="border-b border-hairline">
+                                <th className="w-[40%] px-6 py-5 text-xs font-medium text-label-3">
                                     {__('Why teams switch')}
                                 </th>
-                                <th className="w-[15%] border-l border-hairline px-4 py-5 text-center dark:border-white/[0.08]">
-                                    <span className="block font-mono text-[10px] uppercase tracking-[0.1em] text-label-2 dark:text-label-2">{__('Static')}</span>
-                                    <span className="mt-1 block text-sm font-semibold text-label-1 dark:text-white">{__('PDF / Wiki')}</span>
+                                <th className="w-[15%] border-l border-hairline px-4 py-5 text-center">
+                                    <span className="block text-[11px] text-label-3">{__('Static')}</span>
+                                    <span className="mt-0.5 block text-sm font-semibold text-label-1">{__('PDF / Wiki')}</span>
                                 </th>
-                                <th className="w-[15%] border-l border-hairline px-4 py-5 text-center dark:border-white/[0.08]">
-                                    <span className="block font-mono text-[10px] uppercase tracking-[0.1em] text-label-2 dark:text-label-2">{__('Recorded')}</span>
-                                    <span className="mt-1 block text-sm font-semibold text-label-1 dark:text-white">{__('Classic video')}</span>
+                                <th className="w-[15%] border-l border-hairline px-4 py-5 text-center">
+                                    <span className="block text-[11px] text-label-3">{__('Recorded')}</span>
+                                    <span className="mt-0.5 block text-sm font-semibold text-label-1">{__('Classic video')}</span>
                                 </th>
-                                <th className="w-[15%] border-l border-hairline px-4 py-5 text-center dark:border-white/[0.08]">
-                                    <span className="block font-mono text-[10px] uppercase tracking-[0.1em] text-label-2 dark:text-label-2">{__('Human')}</span>
-                                    <span className="mt-1 block text-sm font-semibold text-label-1 dark:text-white">{__('Live trainer')}</span>
+                                <th className="w-[15%] border-l border-hairline px-4 py-5 text-center">
+                                    <span className="block text-[11px] text-label-3">{__('Human')}</span>
+                                    <span className="mt-0.5 block text-sm font-semibold text-label-1">{__('Live trainer')}</span>
                                 </th>
-                                <th className="w-[15%] border-l border-[#111111] bg-[#111111] px-4 py-5 text-center text-white dark:border-white/15 dark:bg-surface-2">
-                                    <span className="block font-mono text-[10px] uppercase tracking-[0.1em] text-[#FA5D19]">{__('Unified AI')}</span>
-                                    <span className="mt-1 block text-sm font-semibold text-white">DemoBox</span>
+                                <th className="w-[15%] border-l border-primary/20 bg-primary/[0.05] px-4 py-5 text-center">
+                                    <span className="block text-[11px] font-medium text-primary">{__('Unified AI')}</span>
+                                    <span className="mt-0.5 block text-sm font-semibold text-label-1">DemoBox</span>
                                 </th>
                             </tr>
                         </thead>
                         <tbody>
                             {items.map((row) => (
-                                <tr key={row.label} className="border-b border-hairline last:border-b-0 dark:border-white/[0.08]">
-                                    <td className="px-6 py-4 text-sm font-medium text-label-1 dark:text-label-1">
+                                <tr key={row.label} className="border-b border-hairline last:border-b-0">
+                                    <td className="px-6 py-4 text-sm font-medium text-label-1">
                                         {row.label}
                                     </td>
-                                    <td className="border-l border-hairline px-4 py-4 text-center font-mono text-xs text-label-2 dark:border-white/[0.08] dark:text-label-2">
+                                    <td className="border-l border-hairline px-4 py-4 text-center text-xs text-label-2">
                                         {row.pdf === '—' ? (
-                                            <span>—</span>
+                                            <span className="text-label-4">—</span>
                                         ) : (
-                                            <span className="inline-block rounded border border-hairline bg-surface px-2 py-0.5 text-[11px] dark:border-white/10 dark:bg-white/[0.04]">
+                                            <span className="inline-block rounded-md border border-hairline bg-surface-2/70 px-2 py-0.5 text-[11px]">
                                                 {row.pdf}
                                             </span>
                                         )}
                                     </td>
-                                    <td className="border-l border-hairline px-4 py-4 text-center font-mono text-xs text-label-2 dark:border-white/[0.08] dark:text-label-2">
+                                    <td className="border-l border-hairline px-4 py-4 text-center text-xs text-label-2">
                                         {row.video === '—' ? (
-                                            <span>—</span>
+                                            <span className="text-label-4">—</span>
                                         ) : (
-                                            <span className="inline-block rounded border border-hairline bg-surface px-2 py-0.5 text-[11px] dark:border-white/10 dark:bg-white/[0.04]">
+                                            <span className="inline-block rounded-md border border-hairline bg-surface-2/70 px-2 py-0.5 text-[11px]">
                                                 {row.video}
                                             </span>
                                         )}
                                     </td>
-                                    <td className="border-l border-hairline px-4 py-4 text-center font-mono text-xs text-label-2 dark:border-white/[0.08] dark:text-label-2">
+                                    <td className="border-l border-hairline px-4 py-4 text-center text-xs text-label-2">
                                         {row.trainer === '—' ? (
-                                            <span>—</span>
+                                            <span className="text-label-4">—</span>
                                         ) : (
-                                            <span className="inline-block rounded border border-hairline bg-surface px-2 py-0.5 text-[11px] dark:border-white/10 dark:bg-white/[0.04]">
+                                            <span className="inline-block rounded-md border border-hairline bg-surface-2/70 px-2 py-0.5 text-[11px]">
                                                 {row.trainer}
                                             </span>
                                         )}
                                     </td>
-                                    <td className="border-l border-[#222222] bg-[#111111] px-4 py-4 text-center dark:border-white/15 dark:bg-surface-2">
-                                        <span className="inline-block size-2.5 bg-[#FA5D19]" aria-label={__('Included')} />
+                                    <td className="border-l border-primary/20 bg-primary/[0.04] px-4 py-4 text-center">
+                                        <span className="inline-block size-2.5 rounded-full bg-primary" aria-label={__('Included')} />
                                     </td>
                                 </tr>
                             ))}
@@ -119,9 +120,10 @@ export function ConverseComparison() {
                     </table>
                 </div>
 
-                <div className="flex items-center gap-2 border-t border-hairline px-6 py-3 font-mono text-[11px] uppercase tracking-[0.08em] text-label-2 dark:border-white/[0.08] dark:text-label-2">
-                    <span className="size-1.5 bg-[#111111] dark:bg-[#FA5D19]" aria-hidden="true" />
+                <div className="flex items-center gap-2 border-t border-hairline bg-surface-2/45 px-6 py-3 text-xs text-label-2">
+                    <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
                     <span>{__('Same accuracy in every session. Zero scheduling bottleneck.')}</span>
+                </div>
                 </div>
             </div>
         </section>

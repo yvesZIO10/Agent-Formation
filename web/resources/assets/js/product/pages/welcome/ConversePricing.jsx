@@ -35,22 +35,22 @@ export function ConversePricing({ primaryCta }) {
     const items = seats();
     const number = (key) => Math.max(0, Number(count[key]) || 0);
     const total = items.reduce((sum, { key }) => sum + number(key) * PRICES[key], 0);
-    const cta = 'inline-flex h-11 items-center gap-2 rounded-lg bg-[#FA5D19] px-6 font-mono text-xs font-medium uppercase tracking-[0.08em] text-white transition-colors hover:bg-[#E54E0D]';
+    const cta = 'inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-label-1 px-6 text-sm font-medium text-surface transition-opacity hover:opacity-90';
     const label = <><span>{primaryCta.label}</span><ArrowUpRight className="size-4" aria-hidden /></>;
 
     return (
-        <section className="bg-ground text-label-1 dark:bg-ground dark:text-label-1" id="tarifs" data-testid="landing-pricing">
-            <div className="mx-auto max-w-6xl border-x border-hairline px-4 py-16 sm:px-8 sm:py-24 dark:border-white/[0.08]">
+        <section className="bg-surface text-label-1" id="tarifs" data-testid="landing-pricing">
+            <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-24">
                 <div className="mb-14 grid gap-8 lg:grid-cols-12 lg:items-end">
                     <div className="flex flex-col gap-5 lg:col-span-7">
                         <BracketBadge>{__('Pricing')}</BracketBadge>
-                        <h2 className="text-3xl font-semibold leading-[1.08] tracking-[-0.035em] text-label-1 sm:text-5xl dark:text-label-1">
+                        <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
                             {__('Pay by the seat,')}{' '}
-                            <span className="text-[#FA5D19]">{__('in CFA francs.')}</span>
+                            <span className="text-primary">{__('in CFA francs.')}</span>
                         </h2>
                     </div>
                     <div className="lg:col-span-5 lg:text-right">
-                        <p className="text-sm leading-7 text-label-2 sm:text-base dark:text-label-2">
+                        <p className="text-sm leading-7 text-label-2 sm:text-base">
                             {__('One seat for those who create, one at a small price for those who learn. Change the numbers: the month adds itself up.')}
                         </p>
                     </div>
@@ -58,17 +58,17 @@ export function ConversePricing({ primaryCta }) {
 
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
                     {items.map(({ key, title, text, includes, max }) => (
-                        <article key={key} className="flex min-w-0 flex-col gap-6 rounded-2xl border border-hairline bg-surface p-6 sm:p-8 dark:border-white/[0.1] dark:bg-surface">
-                            <div className="space-y-2">
-                                <h3 className="text-xl font-semibold tracking-tight text-label-1 dark:text-label-1">{title}</h3>
-                                <p className="text-sm leading-6 text-label-2 dark:text-label-2">{text}</p>
+                        <article key={key} className="flex min-w-0 flex-col gap-6 rounded-2xl border border-hairline bg-surface p-6 shadow-[0_1px_3px_rgba(17,17,19,0.03)] sm:p-8">
+                            <div className="space-y-1.5">
+                                <h3 className="text-lg font-semibold tracking-tight text-label-1">{title}</h3>
+                                <p className="text-sm leading-6 text-label-2">{text}</p>
                             </div>
                             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                                <span className="text-3xl font-semibold tracking-tight tabular-nums text-label-1 dark:text-white">{money(PRICES[key])}</span>
-                                <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-label-2 dark:text-label-2">{__('per seat, per month')}</span>
+                                <span className="text-3xl font-semibold tracking-normal tabular-nums text-label-1">{money(PRICES[key])}</span>
+                                <span className="text-xs text-label-3">{__('per seat, per month')}</span>
                             </div>
-                            <label className="grid gap-2 border-y border-hairline py-5 dark:border-white/[0.08]">
-                                <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-label-2 dark:text-label-2">{__('Number of seats')}</span>
+                            <label className="grid gap-2 border-y border-hairline py-5">
+                                <span className="text-xs font-medium text-label-3">{__('Number of seats')}</span>
                                 <NumberInput
                                     value={count[key]}
                                     min={0}
@@ -80,8 +80,8 @@ export function ConversePricing({ primaryCta }) {
                             </label>
                             <ul className="grid gap-2.5">
                                 {includes.map((line) => (
-                                    <li key={line} className="grid grid-cols-[18px_minmax(0,1fr)] gap-2.5 text-sm leading-6 text-label-2 dark:text-label-2">
-                                        <Check className="mt-1 size-4 text-[#FA5D19]" aria-hidden />
+                                    <li key={line} className="grid grid-cols-[18px_minmax(0,1fr)] gap-2.5 text-sm leading-6 text-label-2">
+                                        <Check className="mt-1 size-4 text-primary" aria-hidden />
                                         <span>{line}</span>
                                     </li>
                                 ))}
@@ -89,25 +89,25 @@ export function ConversePricing({ primaryCta }) {
                         </article>
                     ))}
 
-                    <article className="flex min-w-0 flex-col justify-between gap-8 rounded-2xl border border-[#111111] bg-[#111111] p-6 text-white sm:p-8 dark:border-white/15 dark:bg-surface-2">
+                    <article className="flex min-w-0 flex-col justify-between gap-8 rounded-2xl border border-stroke bg-surface-2/60 p-6 shadow-[0_6px_24px_-12px_rgba(17,17,19,0.08)] sm:p-8">
                         <div className="grid min-w-0 gap-5">
-                            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#FA5D19]">
-                                <span className="size-1.5 bg-[#FA5D19]" aria-hidden="true" />
+                            <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+                                <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
                                 {__('Your month')}
                             </span>
                             <div aria-live="polite">
-                                <div className="text-3xl font-semibold tracking-tight tabular-nums xl:text-4xl" data-testid="landing-pricing-total">{money(total)}</div>
-                                <div className="mt-2 font-mono text-[10px] uppercase tracking-[0.08em] text-white/60">{__('per month')}</div>
+                                <div className="text-3xl font-semibold tracking-normal tabular-nums text-label-1 xl:text-4xl" data-testid="landing-pricing-total">{money(total)}</div>
+                                <div className="mt-1 text-xs text-label-3">{__('per month')}</div>
                             </div>
-                            <dl className="grid gap-2 border-y border-white/12 py-4 text-sm">
+                            <dl className="grid gap-2.5 border-y border-hairline py-4 text-sm">
                                 {items.map(({ key, title }) => (
                                     <div key={key} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                                        <dt className="text-white/65">{number(key)} × {title}</dt>
-                                        <dd className="font-mono text-[12px] tabular-nums text-white/90">{money(number(key) * PRICES[key])}</dd>
+                                        <dt className="text-label-2">{number(key)} × {title}</dt>
+                                        <dd className="font-medium tabular-nums text-label-1">{money(number(key) * PRICES[key])}</dd>
                                     </div>
                                 ))}
                             </dl>
-                            <p className="text-sm leading-6 text-white/65">{__('Paid with Paystack. You add or remove seats whenever you want.')}</p>
+                            <p className="text-sm leading-6 text-label-2">{__('Paid with Paystack. You add or remove seats whenever you want.')}</p>
                         </div>
                         <div>
                             {primaryCta.spa
