@@ -30,7 +30,8 @@ final class SimplePdfGenerator
      */
     public function generate(string $title, string $content, array $images = [], ?string $logo = null): string
     {
-        $title = trim($title) !== '' ? trim($title) : 'Document';
+        $title = PdfText::cleanPlain($title);
+        $title = $title !== '' ? $title : 'Document';
         $this->images = [];
         $indexes = array_map(fn(string $jpeg): ?int => $this->addImage($jpeg), $images);
         $blocks = $this->buildBlocks($title, $content);
@@ -447,7 +448,7 @@ final class SimplePdfGenerator
 
     private function normalizeInlineMarkdown(string $text): string
     {
-        $text = trim($text);
+        $text = PdfText::cleanPlain($text);
         $replacements = [
             '/`([^`]+)`/' => '$1',
             '/\*\*([^*]+)\*\*/' => '$1',

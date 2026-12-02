@@ -97,6 +97,40 @@ final class DemoBrowserClient
     }
 
     /**
+     * Renders self-contained editorial HTML (with optional Mermaid diagrams) into a vector PDF via headless Chromium.
+     *
+     * @param array<string,mixed> $payload
+     */
+    public function renderPdf(array $payload): string
+    {
+        $request = $this->requests->createRequest('POST', $this->baseUrl . '/render/pdf')
+            ->withHeader('Accept', 'application/pdf')
+            ->withHeader('Content-Type', 'application/json')
+            ->withBody($this->streams->createStream(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)));
+
+        if ($this->secret !== '') {
+            $request = $request->withHeader('X-Demo-Browser-Secret', $this->secret);
+        }
+
+        try {
+            $response = $this->http->sendRequest($request);
+        } catch (Throwable $e) {
+            throw new RuntimeException('Moteur PDF Chromium indisponible : ' . $e->getMessage(), 0, $e);
+        }
+
+        $body = (string) $response->getBody();
+        if ($response->getStatusCode() >= 400 || !str_starts_with($body, '%PDF-')) {
+            $decoded = json_decode($body, true);
+            $msg = is_array($decoded) && is_string($decoded['error'] ?? null)
+                ? $decoded['error']
+                : ('HTTP ' . $response->getStatusCode());
+            throw new RuntimeException('Échec du rendu PDF Chromium : ' . $msg);
+        }
+
+        return $body;
+    }
+
+    /**
      * Encrypts a sandbox demo password at rest using AES-256-GCM.
      */
     public static function encryptSecret(string $plaintext): string

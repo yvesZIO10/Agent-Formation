@@ -7,6 +7,7 @@
  * @var callable $e
  */
 $t = $doc['theme'];
+$accentHex = (string) ($t['accent'] ?? '#fa5d19');
 $shown = array_filter($doc['steps'], static fn(array $s): bool => !isset($s['layout']['in']));
 $total = count($doc['steps']);
 ?><!doctype html>
@@ -14,25 +15,27 @@ $total = count($doc['steps']);
 <head>
 <meta charset="utf-8">
 <title><?= $e($doc['title']) ?></title>
+<?php include __DIR__ . '/editorial-tokens.php'; ?>
 <?php include __DIR__ . '/styles.php'; ?>
 <style>
     @page { size: 1600px 900px; margin: 0; }
-    .slide { width: 1600px; height: 900px; overflow: hidden; position: relative; break-after: page; background: #fff; }
+    .slide { width: 1600px; height: 900px; overflow: hidden; position: relative; break-after: page; background: #ffffff; }
     .slide:last-child { break-after: auto; }
-    .cover { color: #fff; background: <?= $e($t['background']) ?>; display: flex; flex-direction: column; justify-content: center; padding: 0 120px; }
-    .cover .logo { position: absolute; left: 120px; top: 90px; height: 64px; background: #fff; border-radius: 12px; padding: 10px 14px; }
-    .cover .kicker { font: 700 22px/1 Inter, "Segoe UI", sans-serif; letter-spacing: .14em; text-transform: uppercase; opacity: .85; }
-    .cover h1 { font: 700 76px/1.08 Inter, "Segoe UI", sans-serif; margin: 22px 0 18px; max-width: 1200px; }
-    .cover .meta { font-size: 26px; opacity: .85; }
-    .step { display: flex; align-items: center; gap: 56px; padding: 0 70px; }
-    .step .staged { flex: none; width: 1000px; height: 625px; border-radius: 18px; overflow: hidden; }
+    .cover { color: #111113; background: #faf9f6; display: flex; flex-direction: column; justify-content: center; padding: 0 120px; }
+    .cover::before { content: ""; position: absolute; left: 0; top: 0; right: 0; height: 12px; background: var(--accent); }
+    .cover .logo { position: absolute; left: 120px; top: 82px; height: 60px; background: #fff; border: 1px solid #e4e4e7; border-radius: 12px; padding: 10px 14px; }
+    .cover .kicker { font: 700 20px/1 var(--font-sans); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+    .cover h1 { font-family: var(--font-serif); font-weight: 600; font-size: 76px; line-height: 1.08; letter-spacing: -0.02em; margin: 22px 0 18px; max-width: 1200px; color: #111113; }
+    .cover .meta { font-size: 24px; color: #52525b; }
+    .step { display: flex; align-items: center; gap: 56px; padding: 0 70px; background: #ffffff; }
+    .step .staged { flex: none; width: 1000px; height: 625px; border-radius: 18px; border: 1px solid #e4e4e7; overflow: hidden; }
     .step .staged .scene { zoom: .625; }
     .step .text { flex: 1; }
-    .step .label { font: 700 20px/1 Inter, "Segoe UI", sans-serif; color: <?= $e($t['accent']) ?>; margin-bottom: 14px; }
-    .step h2 { font: 700 38px/1.2 Inter, "Segoe UI", sans-serif; margin: 0 0 16px; }
-    .step p { font-size: 24px; line-height: 1.5; color: #555; margin: 0 0 22px; }
-    .folio { position: absolute; right: 60px; bottom: 40px; font-size: 18px; color: #9a9a9a; }
-    .brand { position: absolute; left: 70px; bottom: 40px; font: 600 18px/1 Inter, "Segoe UI", sans-serif; color: <?= $e($t['accent']) ?>; }
+    .step .label { display: inline-block; padding: 6px 14px; border-radius: 8px; background: var(--accent-soft); border: 1px solid var(--accent-border); font: 700 17px/1 var(--font-sans); letter-spacing: 0.06em; color: var(--accent); margin-bottom: 18px; }
+    .step h2 { font-family: var(--font-serif); font-weight: 600; font-size: 40px; line-height: 1.18; letter-spacing: -0.015em; margin: 0 0 16px; color: #111113; }
+    .step p { font-size: 23px; line-height: 1.55; color: #52525b; margin: 0 0 22px; }
+    .folio { position: absolute; right: 60px; bottom: 40px; font-size: 18px; color: #71717a; }
+    .brand { position: absolute; left: 70px; bottom: 40px; font: 600 18px/1 var(--font-sans); color: var(--accent); }
 </style>
 </head>
 <body>
