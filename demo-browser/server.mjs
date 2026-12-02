@@ -871,25 +871,25 @@ async function renderPdfDocument(body = {}) {
                         startOnLoad: false,
                         securityLevel: 'strict',
                         theme: 'base',
-                        flowchart: { htmlLabels: true, curve: 'basis', padding: 11, nodeSpacing: 32, rankSpacing: 34 },
+                        flowchart: { htmlLabels: true, curve: 'basis', padding: 13, nodeSpacing: 36, rankSpacing: 36 },
                         themeVariables: {
                             fontFamily: 'Inter, "DejaVu Sans", system-ui, sans-serif',
-                            fontSize: '13.5px',
-                            background: '#ffffff',
+                            fontSize: '14px',
+                            background: '#faf8f5',
                             primaryColor: '#ffffff',
-                            primaryTextColor: '#111113',
-                            primaryBorderColor: '#cbd5e1',
-                            secondaryColor: '#f7f7f8',
-                            secondaryTextColor: '#111113',
+                            primaryTextColor: '#141413',
+                            primaryBorderColor: '#d4d0c7',
+                            secondaryColor: '#ffffff',
+                            secondaryTextColor: '#141413',
                             secondaryBorderColor: accentHex,
-                            tertiaryColor: '#f7f7f8',
-                            tertiaryTextColor: '#111113',
+                            tertiaryColor: '#ffffff',
+                            tertiaryTextColor: '#141413',
                             tertiaryBorderColor: accentHex,
-                            lineColor: '#52525b',
-                            textColor: '#111113',
-                            edgeLabelBackground: '#f7f7f8',
-                            clusterBkg: '#f7f7f8',
-                            clusterBorder: '#e4e4e7',
+                            lineColor: '#73726c',
+                            textColor: '#141413',
+                            edgeLabelBackground: '#faf8f5',
+                            clusterBkg: '#faf8f5',
+                            clusterBorder: '#e6e3dc',
                         },
                     });
                     const nodes = Array.from(document.querySelectorAll('.mermaid-source'));
@@ -902,10 +902,27 @@ async function renderPdfDocument(body = {}) {
                             el.innerHTML = svg;
                             const svgEl = el.querySelector('svg');
                             if (svgEl) {
+                                // Refine node shapes for modern editorial look (crisp rounded rects + accent-tinted decisions)
+                                svgEl.querySelectorAll('.node rect').forEach((r) => {
+                                    r.setAttribute('rx', '8');
+                                    r.setAttribute('ry', '8');
+                                    r.style.stroke = '#d4d0c7';
+                                    r.style.strokeWidth = '1.25px';
+                                    r.style.fill = '#ffffff';
+                                });
+                                svgEl.querySelectorAll('.node polygon').forEach((p) => {
+                                    p.style.stroke = accentHex;
+                                    p.style.strokeWidth = '1.4px';
+                                    p.style.fill = '#ffffff';
+                                });
+                                svgEl.querySelectorAll('.edgePath path.path').forEach((ep) => {
+                                    ep.style.stroke = '#73726c';
+                                    ep.style.strokeWidth = '1.35px';
+                                });
                                 const vb = (svgEl.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
                                 if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) {
-                                    const maxW = 620;
-                                    const maxH = 470;
+                                    const maxW = 540;
+                                    const maxH = 395;
                                     const scale = Math.min(1, maxW / vb[2], maxH / vb[3]);
                                     const targetW = Math.max(120, Math.round(vb[2] * scale));
                                     const targetH = Math.max(80, Math.round(vb[3] * scale));

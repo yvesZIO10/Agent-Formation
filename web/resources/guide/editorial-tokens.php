@@ -1,6 +1,6 @@
 <?php
 /**
- * Shared Claude-like DemoBox Editorial Print Design System (fonts + tokens + rich prose CSS).
+ * Shared DemoBox Swiss / Anthropic Editorial Print Design System.
  * Self-contained offline: embeds Source Serif 4 Variable woff2 from `public/assets/` alongside native Inter.
  *
  * @var string $accentHex  Brand Kit or DemoBox accent (#fa5d19)
@@ -10,7 +10,7 @@ $accent = (isset($accentHex) && is_string($accentHex) && preg_match('/\A#[0-9a-f
     ? strtolower($accentHex)
     : '#fa5d19';
 
-// Locate self-hosted Source Serif 4 woff2 files (latin + latin-ext) for offline Chromium rendering
+// Locate self-hosted Source Serif 4 woff2 files (latin + latin-ext, normal + italic) for offline Chromium rendering
 $fontCss = '';
 $assetsDir = dirname(__DIR__, 2) . '/public/assets';
 if (is_dir($assetsDir)) {
@@ -54,24 +54,23 @@ if (is_dir($assetsDir)) {
 <?= $fontCss ?>
 
 :root {
-    --ground: #f7f7f8;
+    --paper: #ffffff;
+    --warm: #faf8f5;
+    --warm-2: #f3f0ea;
+    --ground: #faf8f5;
     --surface: #ffffff;
-    --surface-2: #f2f3f5;
-    --ink-1: #111113;
-    --ink-2: #3f3f46;
-    --ink-3: #71717a;
-    --ink-4: #a1a1aa;
-    --hairline: #e4e4e7;
-    --stroke: #d4d4d8;
+    --surface-2: #f3f0ea;
+    --ink-1: #141413;
+    --ink-2: #3d3d3a;
+    --ink-3: #73726c;
+    --ink-4: #a3a199;
+    --hairline: #e6e3dc;
+    --stroke: #d4d0c7;
     --accent: <?= $e($accent) ?>;
-    --accent-soft: color-mix(in srgb, <?= $e($accent) ?> 8%, #ffffff);
+    --accent-soft: color-mix(in srgb, <?= $e($accent) ?> 7%, #ffffff);
     --accent-border: color-mix(in srgb, <?= $e($accent) ?> 24%, #ffffff);
     --success: #15803d;
-    --success-bg: #f0fdf4;
-    --success-border: #bbf7d0;
-    --warning: #b45309;
-    --warning-bg: #fffbeb;
-    --warning-border: #fde68a;
+    --warning: #a16207;
     --font-sans: "Inter Variable", "Inter", "DejaVu Sans", system-ui, -apple-system, sans-serif;
     --font-serif: "Source Serif 4", "Source Serif 4 Variable", Georgia, "Liberation Serif", serif;
     --font-mono: "DejaVu Sans Mono", "Liberation Mono", ui-monospace, monospace;
@@ -81,23 +80,23 @@ if (is_dir($assetsDir)) {
 html, body {
     margin: 0;
     padding: 0;
-    background: var(--surface);
+    background: var(--paper);
     color: var(--ink-1);
     font-family: var(--font-sans);
-    font-size: 9.75pt;
-    line-height: 1.62;
+    font-size: 9.4pt;
+    line-height: 1.66;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
 }
 
-/* Editorial Prose Styling (Shared across SOPs, Docs, and Rich Guide Comments) */
+/* Swiss / Anthropic Editorial Prose (zero stacked grey boxes!) */
 .pdf-prose > *:first-child { margin-top: 0; }
 .pdf-prose > *:last-child { margin-bottom: 0; }
 
 .pdf-prose p {
-    margin: 0 0 8pt;
+    margin: 0 0 8.5pt;
     color: var(--ink-2);
     orphans: 3;
     widows: 3;
@@ -115,15 +114,16 @@ html, body {
 .pdf-prose a {
     color: var(--accent);
     text-decoration: underline;
+    text-decoration-thickness: 0.6pt;
     text-decoration-color: var(--accent-border);
     text-underline-offset: 2pt;
 }
 
 .pdf-prose h3 {
-    margin: 12pt 0 5pt;
+    margin: 13pt 0 5pt;
     font-family: var(--font-sans);
-    font-size: 10.5pt;
-    font-weight: 650;
+    font-size: 10pt;
+    font-weight: 600;
     color: var(--ink-1);
     letter-spacing: -0.01em;
     break-after: avoid;
@@ -132,13 +132,15 @@ html, body {
 .pdf-prose h4 {
     margin: 10pt 0 4pt;
     font-family: var(--font-sans);
-    font-size: 9.5pt;
+    font-size: 9pt;
     font-weight: 600;
-    color: var(--ink-2);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-3);
     break-after: avoid;
 }
 
-/* Unordered lists with clean Claude-like accent dots */
+/* Minimalist Unordered Lists (clean en-dash markers) */
 .pdf-prose ul:not(.pdf-checklist) {
     list-style: none;
     margin: 0 0 10pt;
@@ -146,58 +148,57 @@ html, body {
 }
 .pdf-prose ul:not(.pdf-checklist) > li {
     position: relative;
-    padding-left: 13pt;
+    padding-left: 14pt;
     margin-bottom: 4.5pt;
     color: var(--ink-2);
     break-inside: avoid;
 }
 .pdf-prose ul:not(.pdf-checklist) > li::before {
-    content: "";
+    content: "—";
     position: absolute;
-    left: 2pt;
-    top: 6.2pt;
-    width: 4pt;
-    height: 4pt;
-    border-radius: 50%;
-    background: var(--accent);
+    left: 0;
+    top: 0;
+    color: var(--accent);
+    font-weight: 500;
 }
 .pdf-prose ul:not(.pdf-checklist) > li > p {
     margin: 0 0 3pt;
 }
 
-/* Ordered procedure steps with crisp circular number pills */
+/* Editorial Timeline Ordered Steps (clean hairlines & outlined accent numerals — zero grey boxes) */
 .pdf-prose ol {
     list-style: none;
     counter-reset: pdf-step;
-    margin: 4pt 0 11pt;
+    margin: 6pt 0 12pt;
     padding: 0;
+    border-top: 0.5pt solid var(--hairline);
 }
 .pdf-prose ol > li {
     counter-increment: pdf-step;
     position: relative;
-    padding: 7pt 10pt 7pt 30pt;
-    margin-bottom: 6pt;
-    background: var(--ground);
-    border: 0.75pt solid var(--hairline);
-    border-radius: 7pt;
+    padding: 8.5pt 4pt 8.5pt 28pt;
+    margin: 0;
+    border-bottom: 0.5pt solid var(--hairline);
     color: var(--ink-2);
     break-inside: avoid;
 }
 .pdf-prose ol > li::before {
     content: counter(pdf-step);
     position: absolute;
-    left: 9pt;
-    top: 7.5pt;
-    width: 15pt;
-    height: 15pt;
+    left: 0;
+    top: 8.5pt;
+    width: 17pt;
+    height: 17pt;
     border-radius: 50%;
-    background: var(--accent-soft);
-    border: 0.75pt solid var(--accent-border);
+    background: var(--paper);
+    border: 0.9pt solid var(--accent);
     color: var(--accent);
+    font-family: var(--font-sans);
     font-size: 8pt;
-    font-weight: 700;
-    line-height: 14pt;
+    font-weight: 600;
+    line-height: 15.2pt;
     text-align: center;
+    font-variant-numeric: tabular-nums;
 }
 .pdf-prose ol > li > p {
     margin: 0 0 3pt;
@@ -206,29 +207,20 @@ html, body {
     margin-bottom: 0;
 }
 
-/* Print Checklist Rows (from GFM `- [ ]` / `- [x]`) */
+/* Minimalist Hairline Print Checklists (zero outer grey box) */
 .pdf-prose ul.pdf-checklist {
     list-style: none;
     margin: 4pt 0 10pt;
     padding: 0;
-    border: 0.75pt solid var(--hairline);
-    border-radius: 7pt;
-    overflow: hidden;
-    background: var(--surface);
+    border-top: 0.5pt solid var(--hairline);
 }
 .pdf-prose ul.pdf-checklist > li {
     position: relative;
-    padding: 6.5pt 10pt 6.5pt 27pt;
+    padding: 7pt 4pt 7pt 24pt;
     margin: 0;
     color: var(--ink-1);
-    border-bottom: 0.6pt solid var(--hairline);
+    border-bottom: 0.5pt solid var(--hairline);
     break-inside: avoid;
-}
-.pdf-prose ul.pdf-checklist > li:last-child {
-    border-bottom: none;
-}
-.pdf-prose ul.pdf-checklist > li:nth-child(even) {
-    background: var(--ground);
 }
 .pdf-prose ul.pdf-checklist > li > p {
     margin: 0 0 3pt;
@@ -239,43 +231,47 @@ html, body {
 }
 .pdf-check {
     position: absolute;
-    left: 9pt;
-    top: 7.2pt;
+    left: 0;
+    top: 8pt;
     display: inline-flex;
     align-items: center;
     justify-content: center;
 }
 
-/* Blockquote Callout */
+/* Editorial Pull-Quote Callout */
 .pdf-prose blockquote {
-    margin: 8pt 0 10pt;
-    padding: 8pt 12pt;
-    background: var(--accent-soft);
-    border: 0.75pt solid var(--accent-border);
-    border-left: 2.5pt solid var(--accent);
-    border-radius: 0 7pt 7pt 0;
+    margin: 9pt 0 11pt;
+    padding: 7pt 0 7pt 13pt;
+    background: transparent;
+    border: none;
+    border-left: 1.8pt solid var(--accent);
     color: var(--ink-1);
     break-inside: avoid;
+}
+.pdf-prose blockquote p {
+    color: var(--ink-1);
+    font-family: var(--font-serif);
+    font-size: 10.2pt;
+    font-style: italic;
 }
 .pdf-prose blockquote p:last-child { margin-bottom: 0; }
 
 /* Inline Code & Fenced Code Blocks */
 .pdf-prose code {
     font-family: var(--font-mono);
-    font-size: 8.4pt;
-    background: var(--surface-2);
+    font-size: 8.2pt;
+    background: var(--warm-2);
     color: var(--ink-1);
-    padding: 1pt 4pt;
-    border-radius: 3.5pt;
-    border: 0.5pt solid var(--hairline);
+    padding: 1pt 3.5pt;
+    border-radius: 2.5pt;
 }
 .pdf-prose pre,
 .pdf-code {
     margin: 8pt 0 10pt;
     padding: 9pt 11pt;
-    background: var(--ground);
-    border: 0.75pt solid var(--hairline);
-    border-radius: 7pt;
+    background: var(--warm);
+    border-left: 1.5pt solid var(--stroke);
+    border-radius: 2pt;
     overflow-x: hidden;
     white-space: pre-wrap;
     word-break: break-word;
@@ -284,51 +280,44 @@ html, body {
 .pdf-prose pre code,
 .pdf-code code {
     background: transparent;
-    border: none;
     padding: 0;
-    font-size: 8.2pt;
-    line-height: 1.5;
+    font-size: 8pt;
+    line-height: 1.55;
 }
 
-/* Clean Editorial Tables */
+/* Swiss Booktabs Editorial Tables (horizontal rules only) */
 .pdf-prose table {
     width: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
-    margin: 8pt 0 11pt;
-    font-size: 8.8pt;
-    border: 0.75pt solid var(--hairline);
-    border-radius: 7pt;
-    overflow: hidden;
+    border-collapse: collapse;
+    margin: 9pt 0 12pt;
+    font-size: 8.6pt;
+    border-top: 1pt solid var(--ink-1);
+    border-bottom: 1pt solid var(--ink-1);
 }
 .pdf-prose thead th {
-    background: var(--ground);
     color: var(--ink-1);
     font-weight: 600;
     text-align: left;
-    padding: 6.5pt 9pt;
-    border-bottom: 0.75pt solid var(--stroke);
+    padding: 6.5pt 8pt 6.5pt 0;
+    border-bottom: 0.7pt solid var(--ink-1);
 }
 .pdf-prose tbody td {
-    padding: 6pt 9pt;
+    padding: 6pt 8pt 6pt 0;
     color: var(--ink-2);
-    border-bottom: 0.6pt solid var(--hairline);
+    border-bottom: 0.5pt solid var(--hairline);
     vertical-align: top;
 }
 .pdf-prose tbody tr:last-child td {
     border-bottom: none;
 }
-.pdf-prose tbody tr:nth-child(even) td {
-    background: #fafafa;
-}
 
-/* Framed Vector Mermaid Diagram Figure */
+/* Architectural Editorial Plate for Mermaid Diagrams */
 .pdf-diagram {
-    margin: 8pt 0 10pt;
-    padding: 11pt 12pt;
-    background: var(--ground);
-    border: 0.75pt solid var(--hairline);
-    border-radius: 9pt;
+    margin: 9pt 0 11pt;
+    padding: 14pt 14pt;
+    background: var(--warm);
+    border: 0.6pt solid var(--hairline);
+    border-radius: 4pt;
     text-align: center;
     break-inside: avoid;
 }
@@ -347,32 +336,33 @@ html, body {
 /* Embedded Screenshot / Visual Figure */
 .pdf-figure {
     margin: 10pt 0 12pt;
-    padding: 6pt;
-    background: var(--ground);
-    border: 0.75pt solid var(--hairline);
-    border-radius: 9pt;
+    padding: 7pt;
+    background: var(--warm);
+    border: 0.6pt solid var(--hairline);
+    border-radius: 4pt;
     text-align: center;
     break-inside: avoid;
 }
 .pdf-figure img {
     display: block;
     max-width: 100%;
-    max-height: 120mm;
+    max-height: 118mm;
     width: auto;
     height: auto;
     margin: 0 auto;
-    border-radius: 5pt;
+    border-radius: 2pt;
     border: 0.5pt solid var(--hairline);
 }
 .pdf-figure figcaption {
     margin-top: 6pt;
-    font-size: 8.2pt;
+    font-size: 7.8pt;
     color: var(--ink-3);
+    letter-spacing: 0.01em;
 }
 
 .pdf-prose hr {
     border: none;
-    border-top: 0.75pt solid var(--hairline);
+    border-top: 0.6pt solid var(--hairline);
     margin: 12pt 0;
 }
 </style>

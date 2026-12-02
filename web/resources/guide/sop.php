@@ -1,6 +1,6 @@
 <?php
 /**
- * Claude-like Editorial SOP Procedure PDF Template (A4).
+ * Swiss / Anthropic Modern Editorial SOP Procedure PDF Template (A4).
  *
  * @var array{
  *   title: string,
@@ -24,6 +24,7 @@ $sectionCount = count($doc['sections']);
 $showToc = $sectionCount >= 3;
 $cssStr = static fn(string $text): string => '"' . addcslashes(str_replace(["\r", "\n"], ' ', $text), "\"\\") . '"';
 $headTitle = mb_strlen($doc['title']) > 68 ? rtrim(mb_substr($doc['title'], 0, 67)) . '…' : $doc['title'];
+$statusText = $doc['version_label'] . ($doc['is_published'] ? ' · Publié' : ($doc['version_label'] !== 'Brouillon' ? ' · Brouillon' : ''));
 ?><!doctype html>
 <html lang="fr">
 <head>
@@ -33,72 +34,74 @@ $headTitle = mb_strlen($doc['title']) > 68 ? rtrim(mb_substr($doc['title'], 0, 6
 <style>
     @page {
         size: A4;
-        margin: 22mm 15mm 19mm;
+        margin: 22mm 18mm 19mm;
         @top-left {
             content: <?= $cssStr($headTitle) ?>;
-            font: 500 8pt Inter, "DejaVu Sans", sans-serif;
-            color: #71717a;
-            border-bottom: 0.5pt solid #e4e4e7;
+            font: 400 7.6pt Inter, "DejaVu Sans", sans-serif;
+            color: #73726c;
+            border-bottom: 0.45pt solid #e6e3dc;
             padding-bottom: 5pt;
             margin-bottom: 9pt;
             vertical-align: bottom;
         }
         @top-center {
             content: "";
-            border-bottom: 0.5pt solid #e4e4e7;
+            border-bottom: 0.45pt solid #e6e3dc;
             padding-bottom: 5pt;
             margin-bottom: 9pt;
             vertical-align: bottom;
         }
         @top-right {
-            content: <?= $cssStr($doc['company']) ?>;
-            font: 600 8pt Inter, "DejaVu Sans", sans-serif;
+            content: <?= $cssStr(mb_strtoupper($doc['company'], 'UTF-8')) ?>;
+            font: 600 7pt Inter, "DejaVu Sans", sans-serif;
+            letter-spacing: 0.08em;
             color: <?= $e($accentHex) ?>;
-            border-bottom: 0.5pt solid #e4e4e7;
+            border-bottom: 0.45pt solid #e6e3dc;
             padding-bottom: 5pt;
             margin-bottom: 9pt;
             vertical-align: bottom;
         }
         @bottom-left {
-            content: <?= $cssStr($doc['company'] . ' · ' . $doc['version_label'] . ' · DemoBox') ?>;
-            font: 400 7.8pt Inter, "DejaVu Sans", sans-serif;
-            color: #71717a;
-            border-top: 0.5pt solid #e4e4e7;
+            content: <?= $cssStr($doc['company'] . '  ·  ' . $doc['version_label'] . '  ·  DemoBox') ?>;
+            font: 400 7.4pt Inter, "DejaVu Sans", sans-serif;
+            color: #73726c;
+            border-top: 0.45pt solid #e6e3dc;
             padding-top: 5pt;
             margin-top: 6pt;
             vertical-align: top;
         }
         @bottom-center {
             content: "";
-            border-top: 0.5pt solid #e4e4e7;
+            border-top: 0.45pt solid #e6e3dc;
             padding-top: 5pt;
             margin-top: 6pt;
             vertical-align: top;
         }
         @bottom-right {
-            content: "Page " counter(page) " / " counter(pages);
-            font: 500 7.8pt Inter, "DejaVu Sans", sans-serif;
-            color: #71717a;
-            border-top: 0.5pt solid #e4e4e7;
+            content: counter(page, decimal-leading-zero) " / " counter(pages, decimal-leading-zero);
+            font: 500 7.6pt Inter, "DejaVu Sans", sans-serif;
+            font-variant-numeric: tabular-nums;
+            color: #3d3d3a;
+            border-top: 0.45pt solid #e6e3dc;
             padding-top: 5pt;
             margin-top: 6pt;
             vertical-align: top;
         }
     }
     @page :first {
-        margin-top: 12mm;
+        margin-top: 14mm;
         @top-left { content: none; border-bottom: none; }
         @top-center { content: none; border-bottom: none; }
         @top-right { content: none; border-bottom: none; }
     }
 
-    /* Executive Editorial Masthead (Page 1 — crisp, zero wasted empty cover!) */
-    .sop-accent-bar {
-        height: 3.5pt;
-        width: 100%;
-        background: var(--accent);
-        border-radius: 2pt;
-        margin-bottom: 13pt;
+    /* Editorial Masthead — refined warm alabaster architectural plate, zero stacked boxes */
+    .sop-masthead {
+        background: var(--warm);
+        border-top: 2pt solid var(--accent);
+        border-bottom: 0.6pt solid var(--hairline);
+        padding: 13pt 16pt 13pt;
+        margin: 0 0 15pt;
     }
 
     .sop-topbar {
@@ -111,155 +114,126 @@ $headTitle = mb_strlen($doc['title']) > 68 ? rtrim(mb_substr($doc['title'], 0, 6
     .sop-brand {
         display: flex;
         align-items: center;
-        gap: 8pt;
+        gap: 7pt;
         min-width: 0;
     }
     .sop-logo {
-        max-height: 24pt;
-        max-width: 88pt;
+        max-height: 19pt;
+        max-width: 72pt;
         width: auto;
         height: auto;
         object-fit: contain;
-        border-radius: 4pt;
     }
     .sop-company {
-        font-size: 10pt;
+        font-size: 8.6pt;
         font-weight: 600;
         color: var(--ink-1);
         letter-spacing: -0.01em;
     }
-    .sop-badges {
-        display: flex;
-        align-items: center;
-        gap: 6pt;
-        flex: none;
+    .sop-docmeta {
+        font-size: 7.5pt;
+        font-weight: 500;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--ink-3);
+        font-variant-numeric: tabular-nums;
     }
-    .sop-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 4pt;
-        padding: 2.5pt 8pt;
-        border-radius: 999pt;
-        font-size: 7.8pt;
+    .sop-docmeta .status {
+        color: <?= $doc['is_published'] ? 'var(--success)' : 'var(--accent)' ?>;
         font-weight: 600;
-        letter-spacing: 0.01em;
-        border: 0.75pt solid var(--hairline);
-        background: var(--ground);
-        color: var(--ink-2);
-    }
-    .sop-pill.published {
-        background: var(--success-bg);
-        border-color: var(--success-border);
-        color: var(--success);
-    }
-    .sop-pill.draft {
-        background: var(--warning-bg);
-        border-color: var(--warning-border);
-        color: var(--warning);
-    }
-    .sop-pill-dot {
-        width: 4.5pt;
-        height: 4.5pt;
-        border-radius: 50%;
-        background: currentColor;
     }
 
     .sop-kicker {
-        font-size: 7.8pt;
-        font-weight: 700;
-        letter-spacing: 0.12em;
+        font-size: 7.2pt;
+        font-weight: 600;
+        letter-spacing: 0.14em;
         text-transform: uppercase;
         color: var(--accent);
         margin: 0 0 5pt;
     }
+
     .sop-title {
-        margin: 0 0 12pt;
+        margin: 0 0 9pt;
         font-family: var(--font-serif);
-        font-size: 24pt;
-        font-weight: 600;
-        line-height: 1.14;
-        letter-spacing: -0.02em;
+        font-size: 27pt;
+        font-weight: 400;
+        line-height: 1.09;
+        letter-spacing: -0.026em;
         color: var(--ink-1);
     }
 
     .sop-objective {
         margin: 0 0 13pt;
-        padding: 10pt 13pt;
-        background: var(--ground);
-        border: 0.75pt solid var(--hairline);
-        border-left: 2.8pt solid var(--accent);
-        border-radius: 0 8pt 8pt 0;
-        color: var(--ink-1);
-        font-size: 9.8pt;
-        line-height: 1.55;
+        max-width: 94%;
+        color: var(--ink-2);
+        font-size: 10pt;
+        line-height: 1.56;
     }
 
-    .sop-meta-grid {
+    /* Architectural Metadata Strip — pure hairlines, zero rounded boxes */
+    .sop-meta-strip {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 7pt;
-        margin: 0 0 11pt;
+        border-top: 0.5pt solid var(--stroke);
+        padding-top: 8.5pt;
+        margin-top: 4pt;
     }
-    .sop-meta-grid[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
-    .sop-meta-grid[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .sop-meta-grid[data-count="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    .sop-meta-grid[data-count="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-    .sop-meta-grid[data-count="5"] .sop-meta-card:nth-child(-n+3) { grid-column: span 2; }
-    .sop-meta-grid[data-count="5"] .sop-meta-card:nth-child(n+4) { grid-column: span 3; }
-    .sop-meta-card {
-        padding: 7pt 9.5pt;
-        background: var(--surface);
-        border: 0.75pt solid var(--hairline);
-        border-radius: 7pt;
-        break-inside: avoid;
+    .sop-meta-strip[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
+    .sop-meta-strip[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .sop-meta-strip[data-count="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .sop-meta-strip[data-count="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+    .sop-meta-cell {
+        padding: 0 9pt;
+        border-left: 0.5pt solid var(--hairline);
+    }
+    .sop-meta-cell:first-child {
+        padding-left: 0;
+        border-left: none;
     }
     .sop-meta-label {
         display: block;
-        font-size: 7.2pt;
+        font-size: 6.7pt;
         font-weight: 600;
         text-transform: uppercase;
-        letter-spacing: 0.08em;
+        letter-spacing: 0.1em;
         color: var(--ink-3);
         margin-bottom: 2pt;
     }
     .sop-meta-value {
         display: block;
-        font-size: 9pt;
+        font-size: 8.6pt;
         font-weight: 500;
         color: var(--ink-1);
         line-height: 1.35;
     }
 
     .sop-tags {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 5pt;
-        margin: 0 0 14pt;
+        margin: 9pt 0 0;
+        padding-top: 7pt;
+        border-top: 0.45pt solid var(--hairline);
+        font-size: 7.5pt;
+        color: var(--ink-3);
+        letter-spacing: 0.02em;
     }
-    .sop-tag {
-        padding: 2pt 7.5pt;
-        border-radius: 999pt;
-        background: var(--surface-2);
-        color: var(--ink-2);
-        font-size: 7.8pt;
-        font-weight: 500;
+    .sop-tags span + span::before {
+        content: "  ·  ";
+        color: var(--ink-4);
     }
 
-    /* Compact Inline Sommaire (2-column sleek directory — zero empty wasted TOC page!) */
+    /* Minimalist Architectural Directory (zero grey box) */
     .sop-toc {
-        margin: 0 0 18pt;
-        padding: 10pt 12pt;
-        background: var(--ground);
-        border: 0.75pt solid var(--hairline);
-        border-radius: 9pt;
+        margin: 0 0 16pt;
+        padding: 0 0 11pt;
+        border-bottom: 0.6pt solid var(--hairline);
         break-inside: avoid;
     }
     .sop-toc-title {
         margin: 0 0 7pt;
-        font-size: 7.8pt;
-        font-weight: 700;
+        font-size: 7pt;
+        font-weight: 600;
         text-transform: uppercase;
-        letter-spacing: 0.1em;
+        letter-spacing: 0.14em;
         color: var(--ink-3);
     }
     .sop-toc-list {
@@ -268,131 +242,136 @@ $headTitle = mb_strlen($doc['title']) > 68 ? rtrim(mb_substr($doc['title'], 0, 6
         padding: 0;
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 4.5pt 16pt;
+        gap: 3.5pt 22pt;
     }
     .sop-toc-item a {
         display: flex;
         align-items: baseline;
-        gap: 6.5pt;
+        gap: 7pt;
         text-decoration: none;
         color: var(--ink-1);
-        font-size: 8.8pt;
-        line-height: 1.38;
+        font-size: 8.6pt;
+        line-height: 1.4;
     }
     .sop-toc-num {
-        font-size: 7.8pt;
-        font-weight: 700;
+        font-family: var(--font-serif);
+        font-size: 9pt;
+        font-weight: 500;
         font-variant-numeric: tabular-nums;
         color: var(--accent);
         min-width: 14pt;
     }
 
-    /* Structured Content Sections */
+    /* Asymmetric Swiss 2-Column Editorial Sections (block flow + absolute left numeral rail for flawless print pagination) */
     .sop-section {
-        margin: 0 0 14pt;
-        padding-top: 2pt;
+        position: relative;
+        padding-left: 23mm;
+        margin: 0 0 11pt;
+        padding-top: 9pt;
+        border-top: 0.5pt solid var(--hairline);
     }
-    .sop-section:has(.pdf-diagram) {
+    .sop-section:first-child {
+        border-top: none;
+        padding-top: 0;
+    }
+    .sop-section:first-child .sop-rail {
+        top: 1pt;
+    }
+    .sop-section:has(.pdf-diagram),
+    .sop-section:has(.pdf-checklist) {
         break-inside: avoid;
     }
-    .sop-section-head {
-        display: flex;
-        align-items: center;
-        gap: 8.5pt;
-        margin: 0 0 8pt;
-        padding-bottom: 5.5pt;
-        border-bottom: 0.75pt solid var(--hairline);
+    .sop-rail {
+        position: absolute;
+        left: 0;
+        top: 10pt;
+        width: 16mm;
         break-after: avoid;
     }
-    .sop-section-badge {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 21pt;
-        height: 17pt;
-        padding: 0 5.5pt;
-        border-radius: 5pt;
-        background: var(--accent-soft);
-        border: 0.75pt solid var(--accent-border);
-        color: var(--accent);
-        font-size: 8pt;
-        font-weight: 700;
+    .sop-section-num {
+        display: block;
+        font-family: var(--font-serif);
+        font-size: 17pt;
+        font-weight: 400;
+        line-height: 1;
+        letter-spacing: -0.02em;
         font-variant-numeric: tabular-nums;
-        flex: none;
+        color: var(--accent);
+    }
+    .sop-section-body {
+        min-width: 0;
     }
     .sop-section-title {
-        margin: 0;
+        margin: 0 0 8pt;
         font-family: var(--font-serif);
-        font-size: 14.5pt;
-        font-weight: 600;
-        line-height: 1.22;
-        letter-spacing: -0.015em;
+        font-size: 15pt;
+        font-weight: 500;
+        line-height: 1.18;
+        letter-spacing: -0.016em;
         color: var(--ink-1);
+        break-after: avoid;
     }
 
-    /* Colophon closing strip */
+    /* Refined Editorial Colophon */
     .sop-colophon {
         margin-top: 18pt;
-        padding-top: 9pt;
-        border-top: 0.75pt solid var(--hairline);
+        padding-top: 8pt;
+        border-top: 0.5pt solid var(--hairline);
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 12pt;
-        font-size: 8pt;
+        font-size: 7.5pt;
         color: var(--ink-3);
         break-inside: avoid;
     }
 </style>
 </head>
 <body>
-    <div class="sop-accent-bar"></div>
+    <section class="sop-masthead">
+        <header class="sop-topbar">
+            <div class="sop-brand">
+                <?php if (!empty($doc['logo'])): ?>
+                    <img class="sop-logo" src="<?= $e($doc['logo']) ?>" alt="">
+                <?php endif; ?>
+                <span class="sop-company"><?= $e($doc['company']) ?></span>
+            </div>
+            <div class="sop-docmeta">
+                <span class="status"><?= $e($statusText) ?></span>
+                <span> · <?= $e($doc['date']) ?></span>
+            </div>
+        </header>
 
-    <header class="sop-topbar">
-        <div class="sop-brand">
-            <?php if (!empty($doc['logo'])): ?>
-                <img class="sop-logo" src="<?= $e($doc['logo']) ?>" alt="">
-            <?php endif; ?>
-            <span class="sop-company"><?= $e($doc['company']) ?></span>
-        </div>
-        <div class="sop-badges">
-            <span class="sop-pill <?= $doc['is_published'] ? 'published' : 'draft' ?>">
-                <span class="sop-pill-dot"></span>
-                <?= $e($doc['version_label']) ?><?= $doc['is_published'] ? ' · Publié' : ($doc['version_label'] !== 'Brouillon' ? ' · Brouillon' : '') ?>
-            </span>
-            <span class="sop-pill"><?= $e($doc['date']) ?></span>
-        </div>
-    </header>
+        <p class="sop-kicker"><?= $e($doc['kicker']) ?></p>
+        <h1 class="sop-title"><?= $e($doc['title']) ?></h1>
 
-    <p class="sop-kicker"><?= $e($doc['kicker']) ?></p>
-    <h1 class="sop-title"><?= $e($doc['title']) ?></h1>
+        <?php if ($doc['objective'] !== ''): ?>
+            <p class="sop-objective"><?= $e($doc['objective']) ?></p>
+        <?php endif; ?>
 
-    <?php if ($doc['objective'] !== ''): ?>
-        <div class="sop-objective"><?= $e($doc['objective']) ?></div>
-    <?php endif; ?>
+        <?php if ($doc['meta_cards'] !== []): ?>
+            <div class="sop-meta-strip" data-count="<?= count($doc['meta_cards']) ?>" aria-label="Métadonnées">
+                <?php foreach ($doc['meta_cards'] as $card): ?>
+                    <div class="sop-meta-cell">
+                        <span class="sop-meta-label"><?= $e($card['label']) ?></span>
+                        <span class="sop-meta-value"><?= $e($card['value']) ?></span>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
 
-    <?php if ($doc['meta_cards'] !== []): ?>
-        <section class="sop-meta-grid" data-count="<?= count($doc['meta_cards']) ?>" aria-label="Métadonnées">
-            <?php foreach ($doc['meta_cards'] as $card): ?>
-                <div class="sop-meta-card">
-                    <span class="sop-meta-label"><?= $e($card['label']) ?></span>
-                    <span class="sop-meta-value"><?= $e($card['value']) ?></span>
-                </div>
-            <?php endforeach; ?>
-        </section>
-    <?php endif; ?>
-
-    <?php if ($doc['tags'] !== []): ?>
-        <div class="sop-tags">
-            <?php foreach ($doc['tags'] as $tag): ?>
-                <span class="sop-tag">#<?= $e($tag) ?></span>
-            <?php endforeach; ?>
-        </div>
-    <?php endif; ?>
+        <?php if ($doc['tags'] !== []): ?>
+            <div class="sop-tags">
+                <?php foreach ($doc['tags'] as $tag): ?>
+                    <span><?= $e($tag) ?></span>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+    </section>
 
     <?php if ($showToc): ?>
         <nav class="sop-toc" aria-label="Sommaire">
-            <p class="sop-toc-title">Sommaire · <?= $sectionCount ?> sections</p>
+            <p class="sop-toc-title">Sommaire</p>
             <ol class="sop-toc-list">
                 <?php foreach ($doc['sections'] as $sec): ?>
                     <li class="sop-toc-item">
@@ -409,12 +388,14 @@ $headTitle = mb_strlen($doc['title']) > 68 ? rtrim(mb_substr($doc['title'], 0, 6
     <main>
         <?php foreach ($doc['sections'] as $sec): ?>
             <section class="sop-section" id="<?= $e($sec['id']) ?>">
-                <div class="sop-section-head">
-                    <span class="sop-section-badge"><?= sprintf('%02d', $sec['number']) ?></span>
-                    <h2 class="sop-section-title"><?= $e($sec['heading']) ?></h2>
+                <div class="sop-rail">
+                    <span class="sop-section-num"><?= sprintf('%02d', $sec['number']) ?></span>
                 </div>
-                <div class="pdf-prose">
-                    <?= $sec['html'] ?>
+                <div class="sop-section-body">
+                    <h2 class="sop-section-title"><?= $e($sec['heading']) ?></h2>
+                    <div class="pdf-prose">
+                        <?= $sec['html'] ?>
+                    </div>
                 </div>
             </section>
         <?php endforeach; ?>
