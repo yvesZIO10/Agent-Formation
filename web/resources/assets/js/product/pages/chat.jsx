@@ -21,6 +21,7 @@ import {
 import { IconButton } from '../ui/icon-button';
 import { Badge, badgeLink } from '../ui/misc';
 import { ARCADE_USE_CASE_PILLS, templates } from '../templates';
+import { TemplatePreviewDialog, TemplateVideoCard } from './TemplateVideoCard';
 import { parsePartial } from '../canvas/scenario-doc.js';
 import { VoiceConsole, useVoice } from './VoiceMode.jsx';
 // The editor of the canvas is loaded when the canvas opens, not with the thread.
@@ -1964,6 +1965,7 @@ function ArcadeChatHome({ user, workspace, currentThreadId, composer, onPickTemp
     const { threads } = useConversations();
     const scrollRef = useRef(null);
     const [tab, setTab] = useState('templates');
+    const [previewTemplate, setPreviewTemplate] = useState(null);
     const { data: reqData } = useResource(
         () => (workspace?.id ? api('GET', `/api/workspaces/${workspace.id}/training-requests`) : Promise.resolve({ data: [] })),
         workspace?.id ? `home-recents-${workspace.id}` : null,
@@ -2101,14 +2103,10 @@ function ArcadeChatHome({ user, workspace, currentThreadId, composer, onPickTemp
                         </li>
                         {allTemplates.map((t) => (
                             <li key={t.id}>
-                                <ArtifactCard
-                                    variant="media"
-                                    title={t.title}
-                                    posterUrl={t.thumbnail}
-                                    showPlayOnHover
-                                    testId={`video-template-${t.id}`}
-                                    onClick={() => pickTemplate(t)}
-                                    bottomRightPill={`${t.aspectRatio} · ${t.durationS >= 60 ? `${Math.round(t.durationS / 60)}m` : `${t.durationS}s`}`}
+                                <TemplateVideoCard
+                                    template={t}
+                                    onPreview={setPreviewTemplate}
+                                    onUse={pickTemplate}
                                 />
                             </li>
                         ))}
@@ -2134,6 +2132,12 @@ function ArcadeChatHome({ user, workspace, currentThreadId, composer, onPickTemp
                     </ul>
                 )}
             </section>
+            <TemplatePreviewDialog
+                template={previewTemplate}
+                open={Boolean(previewTemplate)}
+                onOpenChange={(open) => !open && setPreviewTemplate(null)}
+                onUse={pickTemplate}
+            />
         </div>
     );
 }

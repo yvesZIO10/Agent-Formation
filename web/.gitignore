@@ -50,6 +50,12 @@ pnpm-debug.log*
 /public/images/*
 !/public/images/styles/
 !/public/images/styles/*.webp
+!/public/images/templates/
+!/public/images/templates/*.webp
+!/public/videos/
+/public/videos/*
+!/public/videos/templates/
+!/public/videos/templates/*.mp4
 !/public/push/
 /public/push/*
 !/public/push/onesignal/

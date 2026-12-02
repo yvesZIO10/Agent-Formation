@@ -10,6 +10,7 @@ import { ArtifactCard, ArtifactSubToolbar } from '../ui/artifact-card';
 import { Button } from '../ui/button';
 import { ARCADE_USE_CASE_CATEGORIES, examples, templates } from '../templates';
 import { InspirationMasonry } from './StyleGallery';
+import { TemplatePreviewDialog, TemplateVideoCard } from './TemplateVideoCard';
 
 const icons = { FileText, Sheet, Presentation, Database, Globe };
 
@@ -266,6 +267,7 @@ export function Inspiration() {
         ['styles', 'templates', 'made', 'examples', 'asked'].includes(initialTab) ? initialTab : 'templates',
     );
     const [useCase, setUseCase] = useState('all');
+    const [previewTemplate, setPreviewTemplate] = useState(null);
 
     const tabs = [
         { key: 'templates', label: __('Templates'), testId: 'inspiration-tab-templates' },
@@ -331,25 +333,21 @@ export function Inspiration() {
                     <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
                         {visibleTemplates.map((t) => (
                             <li key={t.id || t.title}>
-                                <ArtifactCard
-                                    variant="media"
-                                    title={t.title}
-                                    posterUrl={t.thumbnail}
-                                    showPlayOnHover
-                                    onClick={() => create(t.prompt, { creationMode: t.creationMode })}
-                                    bottomRightPill={`${t.aspectRatio} · ${t.durationS >= 60 ? `${Math.round(t.durationS / 60)}m` : `${t.durationS}s`}`}
-                                    hoverBadge={(
-                                        <>
-                                            {__('Use this template')}
-                                            <ArrowRight className="size-3" aria-hidden />
-                                        </>
-                                    )}
-                                    metaParts={[t.software, t.tagline]}
-                                    titleClamp={2}
+                                <TemplateVideoCard
+                                    template={t}
+                                    showMeta
+                                    onPreview={setPreviewTemplate}
+                                    onUse={(tpl) => create(tpl.prompt, { creationMode: tpl.creationMode })}
                                 />
                             </li>
                         ))}
                     </ul>
+                    <TemplatePreviewDialog
+                        template={previewTemplate}
+                        open={Boolean(previewTemplate)}
+                        onOpenChange={(open) => !open && setPreviewTemplate(null)}
+                        onUse={(tpl) => create(tpl.prompt, { creationMode: tpl.creationMode })}
+                    />
                 </div>
             )}
 

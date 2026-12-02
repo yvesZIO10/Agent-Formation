@@ -7,6 +7,7 @@ import { api, cn, useResource } from '../lib';
 import { ArtifactCard } from '../ui/artifact-card';
 import { Button } from '../ui/button';
 import { ARCADE_USE_CASE_CATEGORIES, templates } from '../templates';
+import { TemplatePreviewDialog, TemplateVideoCard } from './TemplateVideoCard';
 
 export const MEDIUM_LABELS = {
     svg: 'Vectoriel',
@@ -92,6 +93,7 @@ export function InspirationMasonry({
     const [useCaseFilter, setUseCaseFilter] = useState('all');
     const [query, setQuery] = useState('');
     const [selected, setSelected] = useState(null);
+    const [previewTemplate, setPreviewTemplate] = useState(null);
     const [intention, setIntention] = useState('');
 
     const styles = data?.data || [];
@@ -256,32 +258,34 @@ export function InspirationMasonry({
                         <ul className="grid w-full min-w-0 grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3" data-testid="pinterest-masonry">
                             {filteredTemplates.map((t) => (
                                 <li key={t.id}>
-                                    <ArtifactCard
-                                        variant="media"
-                                        title={t.title}
-                                        posterUrl={t.thumbnail}
-                                        showPlayOnHover
-                                        testId={`video-template-${t.id}`}
-                                        onClick={() => onApplyPrompt?.(t.prompt, {
+                                    <TemplateVideoCard
+                                        template={t}
+                                        showMeta
+                                        onPreview={setPreviewTemplate}
+                                        onUse={(tpl) => onApplyPrompt?.(tpl.prompt, {
                                             sendImmediately: false,
-                                            aspectRatio: t.aspectRatio,
-                                            durationS: t.durationS,
-                                            creationMode: t.creationMode,
-                                            template: t,
+                                            aspectRatio: tpl.aspectRatio,
+                                            durationS: tpl.durationS,
+                                            creationMode: tpl.creationMode,
+                                            template: tpl,
                                         })}
-                                        bottomRightPill={`${t.aspectRatio} · ${t.durationS >= 60 ? `${Math.round(t.durationS / 60)}m` : `${t.durationS}s`}`}
-                                        hoverBadge={(
-                                            <span className="inline-flex items-center gap-1">
-                                                <span>Utiliser ce modèle</span>
-                                                <ArrowRight className="size-3" />
-                                            </span>
-                                        )}
-                                        metaParts={[t.software, t.tagline]}
                                     />
                                 </li>
                             ))}
                         </ul>
                     )}
+                    <TemplatePreviewDialog
+                        template={previewTemplate}
+                        open={Boolean(previewTemplate)}
+                        onOpenChange={(open) => !open && setPreviewTemplate(null)}
+                        onUse={(tpl) => onApplyPrompt?.(tpl.prompt, {
+                            sendImmediately: false,
+                            aspectRatio: tpl.aspectRatio,
+                            durationS: tpl.durationS,
+                            creationMode: tpl.creationMode,
+                            template: tpl,
+                        })}
+                    />
                 </div>
             ) : filteredStyles.length === 0 ? (
                 <EmptyState icon={Sparkles} title="Aucune direction ne correspond">
