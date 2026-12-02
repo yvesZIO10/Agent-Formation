@@ -5,32 +5,23 @@ import {
     Brain,
     Check,
     ChevronDown,
-    Clapperboard,
-    ClipboardList,
     FileText,
     Files,
     Folder,
     FolderPlus,
-    GraduationCap,
     Lock,
-    Monitor,
     MoreHorizontal,
     Pencil,
     Pin,
     PinOff,
-    Plus,
-    Radio,
     Search,
-    Sparkles,
     Trash2,
-    X,
 } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { Loading } from '../common';
-import { api, cn, humanError, useResource } from '../lib';
-import { ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
+import { api, cn, humanError, upload, useResource } from '../lib';
+import { THREAD_DRAG_MIME, ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
 import { Button } from '../ui/button';
-import { ChatComposer, ChatDictation } from '../ui/chat-primitives';
 import { Dialog, DialogContent } from '../ui/dialog';
 import {
     DropdownMenu,
@@ -42,15 +33,8 @@ import {
 } from '../ui/dropdown-menu';
 import { IconButton } from '../ui/icon-button';
 import { Input, Textarea } from '../ui/input';
-
-const CREATION_MODES = [
-    { id: null, label: () => __('Auto'), icon: Sparkles },
-    { id: 'tutorial', label: () => __('Software tutorial'), icon: Monitor },
-    { id: 'video', label: () => __('2D animated video'), icon: Clapperboard },
-    { id: 'course', label: () => __('Full course'), icon: GraduationCap },
-    { id: 'sop', label: () => __('SOP procedure'), icon: ClipboardList },
-    { id: 'webinar', label: () => __('Live AI agent'), icon: Radio },
-];
+import { Composer, useModels } from './chat';
+import { useVoice } from './VoiceMode.jsx';
 
 function formatRelativeDate(iso) {
     if (!iso) {
@@ -261,12 +245,19 @@ function ContextDialog({ open, onOpenChange, folder, workspaceId, kbItems, onSav
 export function FolderPage() {
     const { folderId } = useParams();
     const navigate = useNavigate();
-    const { workspace } = useSession();
+    const { workspace, user } = useSession();
     const { threads, folders, loaded, reload, openSearch, openMemory } = useConversations();
+    const voiceSession = useVoice();
+    const models = useModels(workspace);
 
     const [text, setText] = useState('');
-    const [creationMode, setCreationMode] = useState(null);
+    const [creationMode, setCreationMode] = useState(() => user?.preferences?.default_creation_mode || null);
+    const [model, setModel] = useState(null);
+    const [effort, setEffort] = useState(null);
+    const [files, setFiles] = useState([]);
+    const [zoomFile, setZoomFile] = useState(null);
     const [sending, setSending] = useState(false);
+    const [dropActive, setDropActive] = useState(false);
     const [instructionsOpen, setInstructionsOpen] = useState(false);
     const [contextOpen, setContextOpen] = useState(false);
     const [renaming, setRenaming] = useState(false);
@@ -276,6 +267,13 @@ export function FolderPage() {
     const [deleting, setDeleting] = useState(false);
     const [busyAction, setBusyAction] = useState(false);
     const composerRef = useRef(null);
+
+    useEffect(() => {
+        if (models?.length && !model) {
+            setModel(models[0].key);
+            setEffort(models[0].default_effort || null);
+        }
+    }, [models, model]);
 
     const kbResource = useResource(
         () => api('GET', `/api/workspaces/${workspace.id}/knowledge`),
@@ -325,31 +323,119 @@ export function FolderPage() {
         );
     }
 
-    const activeModeObj = CREATION_MODES.find((m) => m.id === creationMode) || CREATION_MODES[0];
+    const addFiles = (list) => {
+        for (const file of list.slice(0, 10)) {
+            if (file.size > 95 * 1024 * 1024) {
+                toast.error(__(':name is too large: 95 MB at most.', { name: file.name }));
+                continue;
+            }
+            const key = `${file.name}-${file.size}-${Math.random()}`;
+            const isImg = file.type?.startsWith('image/');
+            const preview = isImg ? URL.createObjectURL(file) : null;
+            setFiles((now) => [...now, { key, rawFile: file, name: file.name, kind: isImg ? 'image' : 'other', size: file.size, preview, uploading: false }]);
+        }
+    };
+
+    const removeFile = (key) => {
+        setFiles((now) => {
+            const target = now.find((f) => f.key === key);
+            if (target?.preview) {
+                URL.revokeObjectURL(target.preview);
+            }
+            return now.filter((f) => f.key !== key);
+        });
+    };
 
     const startSessionInFolder = async () => {
         const trimmed = text.trim();
-        if (!trimmed || sending) {
+        if ((!trimmed && files.length === 0) || sending) {
             return;
         }
         setSending(true);
         try {
-            const payload = { folder_id: folder.id };
-            if (creationMode) {
-                payload.creation_mode = creationMode;
-            }
-            const thread = await api('POST', `/api/workspaces/${workspace.id}/conversations`, payload);
-            await api('POST', `/api/workspaces/${workspace.id}/conversations/${thread.id}/messages`, {
-                text: trimmed,
+            const offered = models?.find((m) => m.key === model) || models?.[0];
+            const chosenEffort = offered && (offered.efforts?.includes(effort) ? effort : offered.default_effort);
+            const payload = {
+                folder_id: folder.id,
+                ...(offered?.key ? { model: offered.key } : {}),
+                ...(chosenEffort ? { effort: chosenEffort } : {}),
                 ...(creationMode ? { creation_mode: creationMode } : {}),
+            };
+            const thread = await api('POST', `/api/workspaces/${workspace.id}/conversations`, payload);
+            const threadPath = `/api/workspaces/${workspace.id}/conversations/${thread.id}`;
+
+            const uploadedIds = [];
+            for (const f of files) {
+                if (!f.rawFile) {
+                    continue;
+                }
+                const form = new FormData();
+                form.append('file', f.rawFile, f.name);
+                const stored = await upload(`${threadPath}/files`, form);
+                if (stored?.id) {
+                    uploadedIds.push(stored.id);
+                }
+            }
+
+            await api('POST', `${threadPath}/messages`, {
+                text: trimmed,
+                ...(offered?.key ? { model: offered.key } : {}),
+                ...(chosenEffort ? { effort: chosenEffort } : {}),
+                ...(creationMode ? { creation_mode: creationMode } : {}),
+                ...(uploadedIds.length > 0 ? { files: uploadedIds } : {}),
             });
             setText('');
+            files.forEach((f) => f.preview && URL.revokeObjectURL(f.preview));
+            setFiles([]);
             await reload();
             navigate(`/app/chat/${thread.id}`);
         } catch (err) {
             toast.error(humanError(err));
         } finally {
             setSending(false);
+        }
+    };
+
+    const startVoiceInFolder = async () => {
+        if (sending) {
+            return;
+        }
+        setSending(true);
+        try {
+            const offered = models?.find((m) => m.key === model) || models?.[0];
+            const thread = await api('POST', `/api/workspaces/${workspace.id}/conversations`, {
+                folder_id: folder.id,
+                ...(offered?.key ? { model: offered.key } : {}),
+                ...(creationMode ? { creation_mode: creationMode } : {}),
+            });
+            const threadPath = `/api/workspaces/${workspace.id}/conversations/${thread.id}`;
+            await reload();
+            navigate(`/app/chat/${thread.id}`);
+            voiceSession?.start({ id: thread.id, path: threadPath, title: folder.name });
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setSending(false);
+        }
+    };
+
+    const handleThreadDrop = async (e) => {
+        const threadId = e.dataTransfer?.getData(THREAD_DRAG_MIME);
+        if (!threadId) {
+            return;
+        }
+        e.preventDefault();
+        setDropActive(false);
+        const existing = threads.find((t) => t.id === threadId);
+        if (existing?.folder_id === folder.id) {
+            return;
+        }
+        try {
+            await api('PATCH', `/api/workspaces/${workspace.id}/conversations/${threadId}`, { folder_id: folder.id });
+            await reload();
+            toast.success(__('Conversation moved to ":name".', { name: folder.name }));
+        } catch (err) {
+            toast.error(humanError(err));
         }
     };
 
@@ -425,7 +511,26 @@ export function FolderPage() {
     };
 
     return (
-        <div className="flex h-full min-h-0 flex-col bg-surface" data-testid="folder-workspace-page">
+        <div
+            className={cn(
+                'relative flex h-full min-h-0 flex-col bg-surface transition-colors',
+                dropActive && 'ring-2 ring-inset ring-primary/50 bg-primary/[0.02]',
+            )}
+            data-testid="folder-workspace-page"
+            onDragOver={(e) => {
+                if (e.dataTransfer?.types?.includes(THREAD_DRAG_MIME)) {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    setDropActive(true);
+                }
+            }}
+            onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) {
+                    setDropActive(false);
+                }
+            }}
+            onDrop={handleThreadDrop}
+        >
             {/* Minimal top breadcrumb bar matching Claude Projects */}
             <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-hairline px-3 sm:px-5">
                 <div className="flex min-w-0 items-center gap-1.5 text-sm">
@@ -478,10 +583,10 @@ export function FolderPage() {
                 </div>
             </header>
 
-            {/* 2-column Claude-inspired Folder Workspace */}
+            {/* 2-column Claude-inspired Folder Workspace with FULL Creator Composer */}
             <div className="chat-scroll min-h-0 flex-1 overflow-y-auto">
                 <div className="mx-auto grid w-full max-w-[1060px] grid-cols-1 gap-10 px-5 py-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_300px] lg:py-12">
-                    {/* Main column: Title, Direct Composer, Recent threads */}
+                    {/* Main column: Title, Full Creator Composer, Recent threads */}
                     <div className="min-w-0">
                         <div className="mb-6">
                             <h1
@@ -496,72 +601,42 @@ export function FolderPage() {
                             )}
                         </div>
 
-                        <ChatComposer
+                        <Composer
                             textareaRef={composerRef}
                             text={text}
                             setText={setText}
                             onSend={startSessionInFolder}
                             sending={sending}
-                            placeholder={__('New session in :name', { name: folder.name })}
-                            ariaLabel={__('New session in :name', { name: folder.name })}
-                            topTray={creationMode ? (
-                                <div className="flex items-center gap-2 px-3.5 pt-2.5">
-                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-fill-1 px-2.5 py-0.5 text-xs font-medium text-label-1">
-                                        <activeModeObj.icon className="size-3.5 text-primary" />
-                                        {activeModeObj.label()}
-                                        <button
-                                            type="button"
-                                            onClick={() => setCreationMode(null)}
-                                            aria-label={__('Reset mode')}
-                                            className="ml-0.5 rounded-full p-0.5 text-label-3 hover:bg-fill-2 hover:text-label-1"
-                                        >
-                                            <X className="size-3" />
-                                        </button>
-                                    </span>
-                                </div>
-                            ) : null}
-                            leftActions={(
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger
-                                        aria-label={__('Creation mode')}
-                                        className="grid size-8 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
-                                    >
-                                        <Plus className="size-[18px]" />
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="start" className="w-56">
-                                        <DropdownMenuLabel>{__('Creation mode')}</DropdownMenuLabel>
-                                        {CREATION_MODES.map((m) => (
-                                            <DropdownMenuItem key={m.id ?? 'auto'} onSelect={() => setCreationMode(m.id)}>
-                                                <m.icon className="size-4 text-label-2" />
-                                                <span>{m.label()}</span>
-                                                {creationMode === m.id && <Check className="ml-auto size-3.5 text-primary" />}
-                                            </DropdownMenuItem>
-                                        ))}
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                            )}
-                            rightActions={(
-                                <ChatDictation
-                                    workspaceId={workspace.id}
-                                    value={text}
-                                    onChange={setText}
-                                    disabled={sending}
-                                />
-                            )}
+                            models={models}
+                            model={model}
+                            effort={effort}
+                            setModel={(nextModel, nextEffort) => {
+                                setModel(nextModel);
+                                setEffort(nextEffort || null);
+                            }}
+                            creationMode={creationMode}
+                            setCreationMode={setCreationMode}
+                            workspace={workspace}
+                            files={files}
+                            onFiles={addFiles}
+                            onRemoveFile={removeFile}
+                            onZoomFile={setZoomFile}
+                            onVoice={startVoiceInFolder}
+                            placeholderOverride={__('New session in :name', { name: folder.name })}
                         />
 
-                        {/* Subtle mode strip beneath composer */}
-                        <div className="mt-2.5 flex items-center justify-end gap-3 px-1 text-xs text-label-3">
-                            <span>{__('Mode: :mode', { mode: activeModeObj.label() })}</span>
-                            {linkedKbItems.length > 0 && (
-                                <span>
-                                    · {linkedKbItems.length === 1
-                                        ? __('1 context doc')
-                                        : __(':n context docs', { n: linkedKbItems.length })}
-                                </span>
-                            )}
-                            {folder.instructions && <span>· {__('Instructions active')}</span>}
-                        </div>
+                        {(linkedKbItems.length > 0 || folder.instructions) && (
+                            <div className="mt-2.5 flex items-center justify-end gap-3 px-1 text-xs text-label-3">
+                                {linkedKbItems.length > 0 && (
+                                    <span>
+                                        {linkedKbItems.length === 1
+                                            ? __('1 context doc')
+                                            : __(':n context docs', { n: linkedKbItems.length })}
+                                    </span>
+                                )}
+                                {folder.instructions && <span>· {__('Instructions active')}</span>}
+                            </div>
+                        )}
 
                         {/* Recent threads inside this folder */}
                         <section className="mt-10" aria-label={__('Recent')}>
@@ -584,7 +659,7 @@ export function FolderPage() {
                             ) : (
                                 <div className="divide-y divide-hairline border-t border-hairline" data-testid="folder-threads-list">
                                     {folderThreads.map((thread) => (
-                                        <div key={thread.id} className="group/row relative flex items-center gap-3 py-3 transition-colors hover:bg-fill-1/50 -mx-2.5 rounded-lg px-2.5">
+                                        <div key={thread.id} className="group/row relative -mx-2.5 flex items-center gap-3 rounded-lg px-2.5 py-3 transition-colors hover:bg-fill-1/50">
                                             <Link
                                                 to={`/app/chat/${thread.id}`}
                                                 className="flex min-w-0 flex-1 items-center justify-between gap-4"
@@ -644,7 +719,6 @@ export function FolderPage() {
                         </div>
 
                         <div className="divide-y divide-hairline border-b border-hairline">
-                            {/* Instructions row */}
                             <div className="py-3.5">
                                 <div className="flex items-center justify-between gap-2">
                                     <span className="flex items-center gap-2.5 text-sm text-label-1">
@@ -667,7 +741,6 @@ export function FolderPage() {
                                 )}
                             </div>
 
-                            {/* Context row */}
                             <div className="py-3.5">
                                 <div className="flex items-center justify-between gap-2">
                                     <span className="flex items-center gap-2.5 text-sm text-label-1">
@@ -700,7 +773,6 @@ export function FolderPage() {
                                 )}
                             </div>
 
-                            {/* Memory row */}
                             <div className="flex items-center justify-between gap-2 py-3.5">
                                 <span className="flex items-center gap-2.5 text-sm text-label-1">
                                     <Brain className="size-4 text-label-3" />
@@ -724,6 +796,17 @@ export function FolderPage() {
                     </aside>
                 </div>
             </div>
+
+            {zoomFile && (
+                <button
+                    type="button"
+                    className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-6"
+                    onClick={() => setZoomFile(null)}
+                    aria-label={__('Close')}
+                >
+                    <img src={zoomFile.preview || zoomFile.url} alt={zoomFile.name} className="max-h-full max-w-full rounded-lg" />
+                </button>
+            )}
 
             <InstructionsDialog
                 open={instructionsOpen}

@@ -109,7 +109,7 @@ const effortLabels = () => ({
 });
 
 /** The models the plan offers (GET conversation-models); null while they load. */
-function useModels(workspace) {
+export function useModels(workspace) {
     const [models, setModels] = useState(null);
     useEffect(() => {
         api('GET', `/api/workspaces/${workspace.id}/conversation-models`)
@@ -1346,8 +1346,9 @@ const CREATION_MODES = () => [
     { key: 'course', label: __('Full course'), icon: GraduationCap, placeholder: __('Describe the full course you want to build (audience, goal, modules)…') },
 ];
 
-function Composer({ text, setText, onSend, onStop, running, sending, models, model, effort, setModel, creationMode, setCreationMode, workspace, files, onFiles, onRemoveFile, onZoomFile, onEditLast, queued, onRemoveQueued, folder, onVoice, quote = '', onClearQuote = null }) {
-    const area = useRef(null);
+export function Composer({ text, setText, onSend, onStop, running = false, sending = false, models, model, effort, setModel, creationMode, setCreationMode, workspace, files = [], onFiles, onRemoveFile, onZoomFile, onEditLast, queued = [], onRemoveQueued, folder = null, onVoice, quote = '', onClearQuote = null, placeholderOverride = null, textareaRef = null }) {
+    const innerArea = useRef(null);
+    const area = textareaRef || innerArea;
     const picker = useRef(null);
     const navigate = useNavigate();
     const [plus, setPlus] = useState(false);
@@ -1407,7 +1408,7 @@ function Composer({ text, setText, onSend, onStop, running, sending, models, mod
             ariaLabel={__('Your message')}
             placeholder={running
                 ? __('Keep going: your messages are sent one after the other…')
-                : (CREATION_MODES().find((m) => m.key === creationMode)?.placeholder || __('Ask for a tutorial, or type / for a template…'))}
+                : (CREATION_MODES().find((m) => m.key === creationMode)?.placeholder || placeholderOverride || __('Ask for a tutorial, or type / for a template…'))}
             onBlur={() => setTimeout(() => setPlus(false), 150)}
             onDropFiles={onFiles}
             onPaste={(e) => {

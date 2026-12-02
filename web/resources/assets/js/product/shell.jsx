@@ -390,9 +390,23 @@ export function ThreadMenu({ thread, trigger, align = 'start' }) {
     );
 }
 
+export const THREAD_DRAG_MIME = 'application/x-demobox-thread-id';
+
 function ThreadLink({ thread, onNavigate, inset }) {
+    const [dragging, setDragging] = useState(false);
     return (
-        <div className="group/thread relative min-w-0">
+        <div
+            draggable
+            onDragStart={(e) => {
+                e.dataTransfer.setData(THREAD_DRAG_MIME, thread.id);
+                e.dataTransfer.setData('text/plain', thread.id);
+                e.dataTransfer.effectAllowed = 'move';
+                setDragging(true);
+            }}
+            onDragEnd={() => setDragging(false)}
+            data-testid={`sidebar-thread-${thread.id}`}
+            className={cn('group/thread relative min-w-0', dragging && 'opacity-45')}
+        >
             <NavLink to={`/app/chat/${thread.id}`} onClick={onNavigate} className={({ isActive }) => cn(entry(isActive), 'rounded-lg pr-8', inset && 'pl-8')}>
                 {thread.pinned && <Pin aria-hidden className="!size-3.5 text-label-3" />}
                 <span className="truncate">{thread.title || __('New conversation')}</span>
@@ -441,12 +455,38 @@ function groupThreadsByDate(list) {
 
 /** The folders, open or closed, with their threads; then the threads grouped by date with pagination. */
 function Threads({ onNavigate }) {
-    const { threads, folders, hasMore, loadingMore, loadMore } = useConversations();
+    const { workspace } = useSession();
+    const { threads, folders, hasMore, loadingMore, loadMore, reload } = useConversations();
     const navigate = useNavigate();
     const [open, setOpen] = useState({});
     const [dialog, setDialog] = useState(null);
+    const [dropFolderId, setDropFolderId] = useState(null);
+    const [dropLoose, setDropLoose] = useState(false);
     const loose = threads.filter((t) => !t.folder_id);
     const groups = groupThreadsByDate(loose);
+
+    const moveThreadToFolder = async (threadId, targetFolder) => {
+        if (!threadId) {
+            return;
+        }
+        const existing = threads.find((t) => t.id === threadId);
+        const targetId = targetFolder ? targetFolder.id : null;
+        if (!existing || (existing.folder_id ?? null) === targetId) {
+            return;
+        }
+        try {
+            await api('PATCH', `/api/workspaces/${workspace.id}/conversations/${threadId}`, { folder_id: targetId });
+            await reload();
+            if (targetFolder) {
+                setOpen((prev) => ({ ...prev, [targetFolder.id]: true }));
+                toast.success(__('Conversation moved to ":name".', { name: targetFolder.name }));
+            } else {
+                toast.success(__('Conversation removed from folder.'));
+            }
+        } catch (err) {
+            toast.error(humanError(err));
+        }
+    };
 
     return (
         <>
@@ -458,9 +498,31 @@ function Threads({ onNavigate }) {
                 {folders.map((folder) => {
                     const inside = threads.filter((t) => t.folder_id === folder.id);
                     const shown = open[folder.id];
+                    const isDropTarget = dropFolderId === folder.id;
                     return (
-                        <div key={folder.id} className="grid grid-cols-1 gap-px">
-                            <div className="group/folder relative flex min-w-0 items-center">
+                        <div
+                            key={folder.id}
+                            className="grid grid-cols-1 gap-px"
+                            onDragOver={(e) => {
+                                if (e.dataTransfer?.types?.includes(THREAD_DRAG_MIME) || e.dataTransfer?.types?.includes('text/plain')) {
+                                    e.preventDefault();
+                                    e.dataTransfer.dropEffect = 'move';
+                                    setDropFolderId(folder.id);
+                                }
+                            }}
+                            onDragLeave={(e) => {
+                                if (!e.currentTarget.contains(e.relatedTarget)) {
+                                    setDropFolderId((cur) => (cur === folder.id ? null : cur));
+                                }
+                            }}
+                            onDrop={(e) => {
+                                e.preventDefault();
+                                setDropFolderId(null);
+                                const tid = e.dataTransfer?.getData(THREAD_DRAG_MIME) || e.dataTransfer?.getData('text/plain');
+                                moveThreadToFolder(tid, folder);
+                            }}
+                        >
+                            <div className={cn('group/folder relative flex min-w-0 items-center rounded-lg transition-colors', isDropTarget && 'bg-primary/10 ring-1 ring-primary/60')}>
                                 <NavLink
                                     to={`/app/chat/folders/${folder.id}`}
                                     onClick={onNavigate}
@@ -493,12 +555,34 @@ function Threads({ onNavigate }) {
                     );
                 })}
             </section>
-            {groups.map(([label, items]) => (
-                <section key={label} className="grid grid-cols-1 gap-px" aria-label={label}>
-                    <p className="flex h-8 items-center px-2 text-xs font-medium text-label-3">{label}</p>
-                    {items.map((thread) => <ThreadLink key={thread.id} thread={thread} onNavigate={onNavigate} />)}
-                </section>
-            ))}
+            <div
+                className={cn('grid grid-cols-1 gap-3 rounded-lg transition-colors', dropLoose && 'bg-fill-1/70 ring-1 ring-stroke')}
+                onDragOver={(e) => {
+                    if (e.dataTransfer?.types?.includes(THREAD_DRAG_MIME) || e.dataTransfer?.types?.includes('text/plain')) {
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = 'move';
+                        setDropLoose(true);
+                    }
+                }}
+                onDragLeave={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget)) {
+                        setDropLoose(false);
+                    }
+                }}
+                onDrop={(e) => {
+                    e.preventDefault();
+                    setDropLoose(false);
+                    const tid = e.dataTransfer?.getData(THREAD_DRAG_MIME) || e.dataTransfer?.getData('text/plain');
+                    moveThreadToFolder(tid, null);
+                }}
+            >
+                {groups.map(([label, items]) => (
+                    <section key={label} className="grid grid-cols-1 gap-px" aria-label={label}>
+                        <p className="flex h-8 items-center px-2 text-xs font-medium text-label-3">{label}</p>
+                        {items.map((thread) => <ThreadLink key={thread.id} thread={thread} onNavigate={onNavigate} />)}
+                    </section>
+                ))}
+            </div>
             {hasMore && (
                 <button
                     type="button"
