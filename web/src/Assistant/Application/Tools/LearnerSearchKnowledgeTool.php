@@ -127,13 +127,13 @@ final class LearnerSearchKnowledgeTool implements AgentToolInterface
             $out[] = [
                 'citation' => "[{$citationNumber}]",
                 'number' => $citationNumber,
-                'kind' => (string) ($hit['kind'] ?? 'step'),
-                'label' => (string) ($hit['label'] ?? ''),
+                'kind' => (string) $hit['kind'],
+                'label' => (string) $hit['label'],
                 'course_id' => $hit['course'] ?? null,
                 'lesson_id' => $hit['lesson'] ?? null,
                 'sop_id' => $hit['sop_id'] ?? null,
                 'start_ms' => $hit['start_ms'] ?? null,
-                'excerpt' => (string) ($hit['body'] ?? ''),
+                'excerpt' => (string) $hit['body'],
             ];
         }
 

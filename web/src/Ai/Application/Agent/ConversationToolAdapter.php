@@ -33,7 +33,7 @@ final class ConversationToolAdapter implements AgentToolInterface, AgentConfirme
         if ($context->conversation === null || $context->user === null) {
             throw new ToolRefusal(
                 "L'outil {$this->inner->name()} nécessite un fil de conversation créateur actif.",
-                shown: false,
+                "Ouvre ou sélectionne une conversation créateur avant d'appeler cet outil.",
             );
         }
 

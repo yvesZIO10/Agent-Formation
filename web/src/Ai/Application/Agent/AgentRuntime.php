@@ -61,6 +61,7 @@ class AgentRuntime
      * @return array{
      *   status: 'complete'|'waiting'|'stopped',
      *   text: string,
+     *   final_text: string,
      *   model: string,
      *   provider: string,
      *   input_tokens: int,
@@ -106,7 +107,7 @@ class AgentRuntime
 
         for ($round = 0; $round < $profile->maxRounds; $round++) {
             $rounds++;
-            $system = $transformSystem instanceof Closure ? (string) $transformSystem() : (string) ($options['system'] ?? '');
+            $system = $transformSystem instanceof Closure ? (string) $transformSystem() : $options['system'];
             $tools = $this->toolsForRequest($profile, $openRouter);
 
             $reader = new ClaudeStreamReader(
@@ -144,7 +145,7 @@ class AgentRuntime
             if (!$openRouter && isset($options['thinking'])) {
                 $reqOptions['thinking'] = $options['thinking'];
             }
-            if (isset($options['effort']) && is_string($options['effort']) && $options['effort'] !== '') {
+            if (isset($options['effort']) && $options['effort'] !== '') {
                 $reqOptions['output_config'] = ['effort' => $options['effort']];
             }
             if (!$openRouter) {
@@ -464,7 +465,7 @@ class AgentRuntime
     /** @param array{role:string,content:mixed} $msg */
     private function isSafeBoundary(array $msg): bool
     {
-        if (($msg['role'] ?? '') !== 'user') {
+        if ($msg['role'] !== 'user') {
             return false;
         }
         $content = $msg['content'] ?? [];

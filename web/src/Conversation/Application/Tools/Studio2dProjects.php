@@ -51,7 +51,7 @@ final class Studio2dProjects
             $request->entitle($title);
             $request->markServerRendered();
             $em->persist($request);
-            $conversation?->attach($request);
+            $conversation->attach($request);
         } elseif ($existing === null) {
             $request = new TrainingRequestEntity($workspace, $user, $title, TrainingSoftware::ANIMATION_2D);
             $request->entitle($title);

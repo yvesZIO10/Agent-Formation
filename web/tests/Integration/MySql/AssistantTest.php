@@ -37,7 +37,10 @@ final class AssistantTest extends AssistantTestCase
         self::assertCount(1, $sent);
         self::assertSame('claude-haiku-5-5', $sent[0]['model']);
         self::assertSame(['type' => 'disabled'], $sent[0]['thinking']);
-        self::assertStringContainsString('INCONNU', $sent[0]['system']);
+        $systemText = is_array($sent[0]['system'])
+            ? implode("\n", array_column($sent[0]['system'], 'text'))
+            : (string) $sent[0]['system'];
+        self::assertStringContainsString('INCONNU', $systemText);
         self::assertStringContainsString(self::BOLD, $sent[0]['messages'][0]['content']);
 
         $row = $this->connection()->fetchAssociative('SELECT status, model, input_tokens, output_tokens, cost_micro_usd FROM learner_question WHERE id = ?', [Uuid::fromString($question['id'])->getBytes()], [ParameterType::BINARY]);

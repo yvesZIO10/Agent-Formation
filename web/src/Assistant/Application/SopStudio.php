@@ -57,7 +57,6 @@ final class SopStudio
     public function __construct(
         private Connection $db,
         private WorkspaceKnowledge $knowledge,
-        private ClaudeRelay $claude,
         private GuidePdf $pdf,
         private OrganizationRoles $orgRoles,
         private LlmGateway $llm,
@@ -1315,7 +1314,8 @@ TXT;
             $user,
             $itemId,
             $userMessage,
-            static function (): void {},
+            static function (): void {
+            },
         );
     }
 
@@ -1397,13 +1397,7 @@ TXT;
             'transform_system' => fn(): string => self::interviewerPrompt($this->get($workspace, $itemId), false, $memorySummary),
             'max_tokens' => 4096,
             'should_stop' => $shouldStop !== null ? Closure::fromCallable($shouldStop) : null,
-            'on_tool_result' => function (string $toolUseId, string $toolName, array $result, bool $failed) use (
-                $workspace,
-                $itemId,
-                $emit,
-                &$appliedOps,
-                &$allChanged,
-            ): void {
+            'on_tool_result' => function (string $toolUseId, string $toolName, array $result, bool $failed) use ($workspace, $itemId, $emit, &$appliedOps, &$allChanged): void {
                 if ($failed) {
                     return;
                 }
@@ -1451,15 +1445,15 @@ TXT;
 
         $pendingConfirmations = array_map(
             static fn(array $pc): array => [
-                'id' => (string) $pc['id'],
-                'name' => (string) $pc['name'],
-                'input' => is_array($pc['input'] ?? null) ? $pc['input'] : [],
-                'summary' => self::describeConfirmation((string) $pc['name'], is_array($pc['input'] ?? null) ? $pc['input'] : []),
+                'id' => $pc['id'],
+                'name' => $pc['name'],
+                'input' => $pc['input'],
+                'summary' => self::describeConfirmation($pc['name'], $pc['input']),
             ],
             $run['pending_confirmations'],
         );
 
-        $finalReply = trim((string) ($run['text'] ?? ''));
+        $finalReply = trim($run['text']);
         if ($finalReply === '') {
             if ($pendingConfirmations !== []) {
                 $finalReply = "Je suis prêt à lancer cette action pour vous. Cliquez sur **Confirmer** ci-dessous pour l'exécuter.";
@@ -1476,7 +1470,7 @@ TXT;
         $latestSop = $this->get($workspace, $itemId);
 
         $payload = [
-            'status' => (string) ($run['status'] ?? 'complete'),
+            'status' => $run['status'],
             'reply' => $finalReply,
             'ops' => $appliedOps,
             'changed_sections' => $allChanged,
