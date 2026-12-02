@@ -7,6 +7,8 @@ namespace Agent\Application;
 use Agent\Domain\Entities\MediaAssetEntity;
 use Agent\Infrastructure\MediaStore;
 use DateTimeImmutable;
+use Shared\Infrastructure\Pdf\PdfText;
+use Shared\Infrastructure\Pdf\StudioPdfRenderer;
 
 /**
  * The pages of a guide in HTML and CSS (retours d'essai du 10/11), written
@@ -68,8 +70,8 @@ class GuidePages
             $steps[$c['step']] = [
                 'number' => $c['step'],
                 // French typography: a guillemet never ends or starts a line alone.
-                'title' => str_replace(['« ', ' »'], ["«\u{A0}", "\u{A0}»"], (string) preg_replace('/^Étape \d+ · /u', '', $c['title'])),
-                'comment' => $c['comment'],
+                'title' => PdfText::frenchTypography(PdfText::cleanPlain((string) preg_replace('/^Étape \d+ · /u', '', $c['title']))),
+                'comment' => PdfText::cleanPlain((string) $c['comment']),
                 'image' => $url($c2['before'] ?? ($output['guide'][$key] ?? null)),
                 'before' => $url($c2['before'] ?? null),
                 'after' => $url($c2['after'] ?? null),
@@ -78,15 +80,18 @@ class GuidePages
             ];
         }
         $png = $this->logos->png($workspace);
+        $logoColors = $this->logos->colors($workspace);
+        $theme = GuideTheme::css(GuideTheme::of($workspace), $logoColors);
+        $theme['accent'] = StudioPdfRenderer::resolveBrandAccent($workspace, $logoColors);
 
         return [
-            'title' => $this->playback->tutorialTitle($asset),
-            'company' => $workspace->getName()->value,
+            'title' => PdfText::frenchTypography(PdfText::cleanPlain($this->playback->tutorialTitle($asset))),
+            'company' => PdfText::cleanPlain($workspace->getName()->value) ?: 'DemoBox',
             'date' => (new DateTimeImmutable())->format('d/m/Y'),
             'logo' => $png === null ? null : 'data:image/png;base64,' . base64_encode($png),
-            'introduction' => Narrations::said($asset, 'introduction', (string) ($scenario['introduction'] ?? '')),
-            'conclusion' => Narrations::said($asset, 'conclusion', (string) ($scenario['conclusion'] ?? '')),
-            'theme' => GuideTheme::css(GuideTheme::of($workspace), $this->logos->colors($workspace)),
+            'introduction' => PdfText::cleanPlain(Narrations::said($asset, 'introduction', (string) ($scenario['introduction'] ?? ''))),
+            'conclusion' => PdfText::cleanPlain(Narrations::said($asset, 'conclusion', (string) ($scenario['conclusion'] ?? ''))),
+            'theme' => $theme,
             'steps' => $steps,
         ];
     }

@@ -783,12 +783,12 @@ function reapExpiredSessions() {
 
 setInterval(reapExpiredSessions, 60_000).unref();
 
-async function readJsonBody(req) {
+async function readJsonBody(req, maxBytes = 256 * 1024) {
     const chunks = [];
     let total = 0;
     for await (const chunk of req) {
         total += chunk.length;
-        if (total > 256 * 1024) {
+        if (total > maxBytes) {
             throw Object.assign(new Error('Payload trop volumineux.'), { status: 413 });
         }
         chunks.push(chunk);
@@ -799,6 +799,163 @@ async function readJsonBody(req) {
         return JSON.parse(raw);
     } catch {
         throw Object.assign(new Error('JSON invalide.'), { status: 400 });
+    }
+}
+
+const APP_DIR = path.dirname(new URL(import.meta.url).pathname);
+const MERMAID_BUNDLE_CANDIDATES = [
+    path.resolve(APP_DIR, 'node_modules/mermaid/dist/mermaid.min.js'),
+    path.resolve(APP_DIR, 'vendor/mermaid.min.js'),
+];
+
+async function findMermaidBundle() {
+    for (const candidate of MERMAID_BUNDLE_CANDIDATES) {
+        try {
+            await fs.access(candidate);
+            return candidate;
+        } catch {
+            // Try next candidate
+        }
+    }
+    return null;
+}
+
+/**
+ * Renders self-contained editorial HTML (plus offline vector Mermaid SVGs) into a crisp PDF via headless Chromium.
+ * Network-isolated: all http(s) requests are aborted so untrusted document content cannot make outbound calls.
+ */
+async function renderPdfDocument(body = {}) {
+    const html = typeof body.html === 'string' ? body.html : '';
+    if (!html.trim()) {
+        throw Object.assign(new Error('HTML requis pour le rendu PDF.'), { status: 422 });
+    }
+    const accent = typeof body.accent === 'string' && /^#[0-9a-f]{6}$/i.test(body.accent) ? body.accent : '#fa5d19';
+    const format = typeof body.format === 'string' ? body.format : 'A4';
+    const landscape = Boolean(body.landscape);
+    const preferCSSPageSize = body.prefer_css_page_size !== false;
+    const displayHeaderFooter = Boolean(body.display_header_footer);
+    const headerTemplate = typeof body.header_template === 'string' ? body.header_template : '<span></span>';
+    const footerTemplate = typeof body.footer_template === 'string' ? body.footer_template : '<span></span>';
+    const margin = (body.margin && typeof body.margin === 'object') ? body.margin : undefined;
+
+    const browser = await getBrowser();
+    let context = null;
+    try {
+        context = await browser.newContext({
+            viewport: { width: 1200, height: 1697 },
+            deviceScaleFactor: 2,
+            javaScriptEnabled: true,
+        });
+        const page = await context.newPage();
+        // Air-gap the PDF renderer: zero external/internal network fetches; only inline HTML/data URIs allowed.
+        await page.route('**/*', (route) => {
+            const reqUrl = route.request().url();
+            if (reqUrl.startsWith('data:') || reqUrl.startsWith('blob:') || reqUrl === 'about:blank') {
+                return route.continue();
+            }
+            return route.abort('blockedbyclient');
+        });
+
+        await page.setContent(html, { waitUntil: 'load', timeout: 15_000 });
+
+        // Render any Mermaid flowchart/sequence/state blocks into crisp inline vector SVGs offline!
+        const mermaidCount = await page.locator('.mermaid-source').count();
+        if (mermaidCount > 0) {
+            const mermaidPath = await findMermaidBundle();
+            if (mermaidPath) {
+                await page.addScriptTag({ path: mermaidPath });
+                await page.evaluate(async (accentHex) => {
+                    const m = window.mermaid;
+                    if (!m) return;
+                    m.initialize({
+                        startOnLoad: false,
+                        securityLevel: 'strict',
+                        theme: 'base',
+                        flowchart: { htmlLabels: true, curve: 'basis', padding: 11, nodeSpacing: 32, rankSpacing: 34 },
+                        themeVariables: {
+                            fontFamily: 'Inter, "DejaVu Sans", system-ui, sans-serif',
+                            fontSize: '13.5px',
+                            background: '#ffffff',
+                            primaryColor: '#ffffff',
+                            primaryTextColor: '#111113',
+                            primaryBorderColor: '#cbd5e1',
+                            secondaryColor: '#f7f7f8',
+                            secondaryTextColor: '#111113',
+                            secondaryBorderColor: accentHex,
+                            tertiaryColor: '#f7f7f8',
+                            tertiaryTextColor: '#111113',
+                            tertiaryBorderColor: accentHex,
+                            lineColor: '#52525b',
+                            textColor: '#111113',
+                            edgeLabelBackground: '#f7f7f8',
+                            clusterBkg: '#f7f7f8',
+                            clusterBorder: '#e4e4e7',
+                        },
+                    });
+                    const nodes = Array.from(document.querySelectorAll('.mermaid-source'));
+                    for (let i = 0; i < nodes.length; i++) {
+                        const el = nodes[i];
+                        const src = (el.getAttribute('data-mermaid') || el.textContent || '').trim();
+                        if (!src) continue;
+                        try {
+                            const { svg } = await m.render(`pdf-mmd-${i}-${Date.now()}`, src);
+                            el.innerHTML = svg;
+                            const svgEl = el.querySelector('svg');
+                            if (svgEl) {
+                                const vb = (svgEl.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+                                if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) {
+                                    const maxW = 620;
+                                    const maxH = 470;
+                                    const scale = Math.min(1, maxW / vb[2], maxH / vb[3]);
+                                    const targetW = Math.max(120, Math.round(vb[2] * scale));
+                                    const targetH = Math.max(80, Math.round(vb[3] * scale));
+                                    svgEl.setAttribute('width', String(targetW));
+                                    svgEl.setAttribute('height', String(targetH));
+                                    svgEl.style.width = `${targetW}px`;
+                                    svgEl.style.height = `${targetH}px`;
+                                }
+                                svgEl.style.maxWidth = '100%';
+                                svgEl.style.display = 'block';
+                                svgEl.style.margin = '0 auto';
+                            }
+                            el.classList.add('mermaid-rendered');
+                        } catch {
+                            el.innerHTML = `<pre class="pdf-code"><code>${src.replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]))}</code></pre>`;
+                        }
+                    }
+                }, accent);
+            }
+        }
+
+        // Wait for self-hosted webfonts & base64 images to decode completely before printing
+        await page.evaluate(async () => {
+            if (document.fonts && document.fonts.ready) {
+                try { await document.fonts.ready; } catch {}
+            }
+            const imgs = Array.from(document.images || []);
+            await Promise.all(imgs.map((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; }))));
+        });
+
+        await page.emulateMedia({ media: 'print' });
+        const pdfOpts = {
+            printBackground: true,
+            preferCSSPageSize,
+            displayHeaderFooter,
+            headerTemplate,
+            footerTemplate,
+        };
+        if (!preferCSSPageSize) {
+            pdfOpts.format = format;
+            pdfOpts.landscape = landscape;
+        }
+        if (margin) {
+            pdfOpts.margin = margin;
+        }
+        return await page.pdf(pdfOpts);
+    } finally {
+        if (context) {
+            await context.close().catch(() => {});
+        }
     }
 }
 
@@ -1210,6 +1367,18 @@ const server = http.createServer(async (req, res) => {
             const body = await readJsonBody(req);
             const result = await captureClip(body);
             return sendJson(res, 200, result);
+        }
+
+        if (method === 'POST' && pathname === '/render/pdf') {
+            const body = await readJsonBody(req, 25 * 1024 * 1024);
+            const pdfBuf = await renderPdfDocument(body);
+            res.writeHead(200, {
+                'Content-Type': 'application/pdf',
+                'Cache-Control': 'no-store',
+                'Content-Length': pdfBuf.length,
+            });
+            res.end(pdfBuf);
+            return;
         }
 
         if (method === 'POST' && pathname === '/sessions') {

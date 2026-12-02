@@ -65,7 +65,43 @@ export function wordExtensions() {
     ];
 }
 
+/**
+ * Decodes stray HTML entities (`&amp;`, `&gt;`, `&lt;`, `&quot;`, `&#39;`, `&nbsp;`) outside fenced code blocks
+ * and inline code spans so `@tiptap/markdown` never writes HTML-escaped prose into Markdown drafts.
+ */
+export function decodeMarkdownEntities(raw) {
+    const str = String(raw ?? '');
+    if (!str || !str.includes('&')) {
+        return str;
+    }
+    const decodeChunk = (s) => {
+        let prev = s;
+        for (let pass = 0; pass < 3; pass += 1) {
+            const next = prev
+                .replace(/&amp;/gi, '&')
+                .replace(/&lt;/gi, '<')
+                .replace(/&gt;/gi, '>')
+                .replace(/&quot;/gi, '"')
+                .replace(/&#0*39;|&#x0*27;|&apos;/gi, "'")
+                .replace(/&nbsp;/gi, ' ');
+            if (next === prev) break;
+            prev = next;
+        }
+        return prev;
+    };
+    return str.split(/(```[\s\S]*?```)/g).map((part, idx) => {
+        if (idx % 2 === 1) {
+            return /^```mermaid\b/i.test(part) ? decodeChunk(part) : part;
+        }
+        return part.split(/(`[^`\n]+`)/g).map((seg, sIdx) => (sIdx % 2 === 1 ? seg : decodeChunk(seg))).join('');
+    }).join('');
+}
+
 /** Markdown in and out of the editor: a document of the canvas is Markdown. */
 export function markdown() {
-    return new MarkdownManager({ extensions: wordExtensions() });
+    const manager = new MarkdownManager({ extensions: wordExtensions() });
+    return {
+        parse: (raw) => manager.parse(decodeMarkdownEntities(raw)),
+        serialize: (doc) => decodeMarkdownEntities(manager.serialize(doc)),
+    };
 }

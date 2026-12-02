@@ -22,6 +22,8 @@ use Presentation\Security\CanonicalPublicUrl;
 use Ramsey\Uuid\Uuid;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\Notifications\Notifications;
+use Shared\Infrastructure\Pdf\PdfText;
+use Shared\Infrastructure\Pdf\StudioPdfRenderer;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Repositories\WorkspaceRepositoryInterface;
 
@@ -322,18 +324,21 @@ class Certificates
     public function html(WorkspaceEntity $workspace, array $certificate): string
     {
         $png = $this->logos->png($workspace);
+        $logoColors = $this->logos->colors($workspace);
+        $theme = GuideTheme::css(GuideTheme::of($workspace), $logoColors);
+        $theme['accent'] = StudioPdfRenderer::resolveBrandAccent($workspace, $logoColors);
         $code = (string) $certificate['code'];
 
         return GuidePages::template('certificate', ['doc' => [
             'template' => $certificate['template'],
             'kind' => $certificate['kind'],
-            'name' => $certificate['name'],
-            'title' => $certificate['title'],
+            'name' => PdfText::cleanPlain((string) $certificate['name']),
+            'title' => PdfText::cleanPlain((string) $certificate['title']),
             'date' => (new DateTimeImmutable((string) $certificate['completed_on']))->format('d/m/Y'),
             'code' => $code,
             'verify' => $this->urls->forPath('/verifier/' . $code),
             'logo' => $png === null ? null : 'data:image/png;base64,' . base64_encode($png),
-            'theme' => GuideTheme::css(GuideTheme::of($workspace), $this->logos->colors($workspace)),
+            'theme' => $theme,
         ]]);
     }
 

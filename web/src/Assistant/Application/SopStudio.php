@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Assistant\Application;
 
 use Agent\Infrastructure\ClaudeRelay;
+use Agent\Infrastructure\MediaStore;
 use Ai\Application\Agent\AgentContext;
 use Ai\Application\Agent\AgentRuntime;
 use Ai\Application\Agent\CapabilityProfile;
@@ -19,7 +20,8 @@ use Doctrine\DBAL\ParameterType;
 use Ramsey\Uuid\Uuid;
 use RuntimeException;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
-use Shared\Infrastructure\Pdf\GuidePdf;
+use Shared\Infrastructure\Pdf\PdfText;
+use Shared\Infrastructure\Pdf\StudioPdfRenderer;
 use Throwable;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -32,7 +34,7 @@ use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
  * - Guarantees RAG purity: ONLY the active published version is indexed section-by-section in Qdrant
  * - Powers both Hybrid Chat Interview (unified `AgentRuntime` + SSE streaming + cross-module tools)
  *   and Live Voice WebRTC tools (`LiveSessions`)
- * - Exports clean corporate PDFs (`GuidePdf`) with cover, TOC, metadata, and structured steps
+ * - Exports publication-ready editorial PDFs (`StudioPdfRenderer`) with Claude-like typography, Brand Kit styling, Mermaid vector diagrams, and clean UTF-8 encoding
  */
 final class SopStudio
 {
@@ -57,7 +59,8 @@ final class SopStudio
     public function __construct(
         private Connection $db,
         private WorkspaceKnowledge $knowledge,
-        private GuidePdf $pdf,
+        private StudioPdfRenderer $studioPdf,
+        private MediaStore $store,
         private OrganizationRoles $orgRoles,
         private LlmGateway $llm,
         private AgentRuntime $runtime,
@@ -515,8 +518,8 @@ MD,
         $iid = Uuid::fromString($itemId)->getBytes();
 
         $item = $this->knowledge->getItem($workspace, $itemId);
-        $draftMarkdown = (string) ($row['draft_text'] ?? $row['extracted_text'] ?? '');
-        $publishedMarkdown = (string) ($row['extracted_text'] ?? '');
+        $draftMarkdown = PdfText::decodeEntities((string) ($row['draft_text'] ?? $row['extracted_text'] ?? ''));
+        $publishedMarkdown = PdfText::decodeEntities((string) ($row['extracted_text'] ?? ''));
         $publishedVersion = (int) ($row['published_version'] ?? 0);
         $hasUnpublished = $publishedVersion === 0 || trim($draftMarkdown) !== trim($publishedMarkdown);
 
@@ -539,8 +542,8 @@ MD,
         return [
             'item' => $item,
             'id' => $itemId,
-            'title' => (string) $row['title'],
-            'description' => $row['description'] === null ? null : (string) $row['description'],
+            'title' => PdfText::cleanPlain((string) $row['title']),
+            'description' => $row['description'] === null ? null : PdfText::cleanPlain((string) $row['description']),
             'folder_id' => $row['folder_id'] === null ? null : Uuid::fromBytes($row['folder_id'])->toString(),
             'tags' => WorkspaceKnowledge::decodeJsonAssoc($row['tags'] ?? null),
             'sop_meta' => self::normalizeMeta(WorkspaceKnowledge::decodeJsonAssoc($row['sop_meta'] ?? null)),
@@ -560,8 +563,8 @@ MD,
                 'id' => Uuid::fromBytes($v['id'])->toString(),
                 'version_number' => (int) $v['version_number'],
                 'status' => (string) $v['status'],
-                'title' => (string) $v['title'],
-                'content_markdown' => (string) $v['content_markdown'],
+                'title' => PdfText::cleanPlain((string) $v['title']),
+                'content_markdown' => PdfText::decodeEntities((string) $v['content_markdown']),
                 'sop_meta' => self::normalizeMeta(WorkspaceKnowledge::decodeJsonAssoc($v['sop_meta'] ?? null)),
                 'changelog' => $v['changelog'] === null ? null : (string) $v['changelog'],
                 'source' => (string) $v['source'],
@@ -617,13 +620,13 @@ MD,
         $types = [];
 
         if (array_key_exists('title', $patch)) {
-            $title = mb_substr(trim((string) $patch['title']), 0, 255);
+            $title = mb_substr(PdfText::cleanPlain((string) $patch['title']), 0, 255);
             if ($title !== '') {
                 $updates['title'] = $title;
             }
         }
         if (array_key_exists('description', $patch)) {
-            $desc = trim((string) ($patch['description'] ?? ''));
+            $desc = PdfText::cleanPlain((string) ($patch['description'] ?? ''));
             $updates['description'] = $desc !== '' ? mb_substr($desc, 0, 2000) : null;
         }
         if (array_key_exists('folder_id', $patch)) {
@@ -653,7 +656,7 @@ MD,
             }
         }
         if (array_key_exists('draft_markdown', $patch) || array_key_exists('content_markdown', $patch)) {
-            $md = (string) ($patch['draft_markdown'] ?? $patch['content_markdown'] ?? '');
+            $md = PdfText::decodeEntities((string) ($patch['draft_markdown'] ?? $patch['content_markdown'] ?? ''));
             if (strlen($md) > self::MAX_CONTENT_BYTES) {
                 throw new RuntimeException('Le document SOP dépasse la limite de 512 Ko.');
             }
@@ -824,7 +827,7 @@ MD,
         $wid = $workspace->getId()->getValue()->getBytes();
         $iid = Uuid::fromString($itemId)->getBytes();
 
-        $draft = trim((string) ($row['draft_text'] ?? ''));
+        $draft = trim(PdfText::decodeEntities((string) ($row['draft_text'] ?? '')));
         if ($draft === '') {
             throw new RuntimeException('Le brouillon du SOP est vide : rédigez au moins une section avant de publier.');
         }
@@ -927,70 +930,95 @@ MD,
     }
 
     /**
-     * Renders a publication-ready corporate PDF of the SOP (working draft or a specific published version).
+     * Renders a publication-ready Claude-editorial PDF of the SOP (working draft or a specific published version)
+     * using the unified DemoBox Chromium Studio PDF engine (with real vector Mermaid diagrams & Brand Kit accent).
      *
      * @return array{filename: string, bytes: string}
      */
     public function exportPdf(WorkspaceEntity $workspace, string $itemId, ?int $versionNumber = null): array
     {
         $sop = $this->get($workspace, $itemId);
-        $title = (string) $sop['title'];
+        $title = PdfText::cleanPlain((string) $sop['title']);
         $markdown = (string) $sop['draft_markdown'];
         $meta = is_array($sop['sop_meta']) ? $sop['sop_meta'] : [];
-        $verLabel = $sop['published_version'] > 0 ? 'v' . $sop['published_version'] : 'Brouillon';
+        $tags = is_array($sop['tags'] ?? null) ? array_values(array_filter(array_map('strval', $sop['tags']))) : [];
+        $publishedVersion = (int) ($sop['published_version'] ?? 0);
+        $hasUnpublished = (bool) ($sop['has_unpublished_changes'] ?? true);
+        $verLabel = $publishedVersion > 0 ? 'v' . $publishedVersion : 'Brouillon';
+        $isPublished = $publishedVersion > 0 && !$hasUnpublished;
 
         if ($versionNumber !== null && $versionNumber > 0) {
             foreach ($sop['versions'] as $v) {
                 if ((int) $v['version_number'] === $versionNumber) {
-                    $title = (string) $v['title'];
+                    $title = PdfText::cleanPlain((string) $v['title']);
                     $markdown = (string) $v['content_markdown'];
                     $meta = is_array($v['sop_meta']) ? $v['sop_meta'] : $meta;
                     $verLabel = 'v' . $versionNumber;
+                    $isPublished = true;
                     break;
                 }
             }
         }
 
-        $introParts = array_filter([
-            "Version : {$verLabel}",
-            !empty($meta['owner']) ? 'Propriétaire : ' . $meta['owner'] : '',
-            !empty($meta['roles']) ? 'Rôles concernés : ' . $meta['roles'] : '',
-            !empty($meta['tools']) ? 'Outils : ' . $meta['tools'] : '',
-            !empty($meta['frequency']) ? 'Fréquence : ' . $meta['frequency'] : '',
-            !empty($meta['sla']) ? 'SLA / Délai : ' . $meta['sla'] : '',
-            !empty($meta['objective']) ? "\n" . $meta['objective'] : '',
-        ]);
-        $intro = implode('  ·  ', array_slice($introParts, 0, 5));
-        if (!empty($meta['objective'])) {
-            $intro .= "\n\n" . (string) $meta['objective'];
-        }
+        $workspaceId = (string) $workspace->getId();
+        $widBytes = $workspace->getId()->getValue()->getBytes();
+        $imageResolver = function (string $url) use ($workspaceId, $widBytes): ?string {
+            $path = parse_url($url, PHP_URL_PATH);
+            if (!is_string($path) || $path === '') {
+                return null;
+            }
+            // 1. Live SOP captures: /api/workspaces/{wid}/knowledge/captures/{safe}.png
+            if (preg_match('#^/api/workspaces/([^/]+)/knowledge/captures/([a-f0-9]{12}_cap_[a-z0-9_-]{1,64}\.png)$#i', $path, $m) === 1) {
+                if (strtolower($m[1]) !== strtolower($workspaceId)) {
+                    return null;
+                }
+                $key = sprintf('workspaces/%s/captures/%s', $workspaceId, strtolower($m[2]));
+                try {
+                    $bytes = $this->store->read($key);
+                    if ($bytes !== '') {
+                        return 'data:image/png;base64,' . base64_encode($bytes);
+                    }
+                } catch (Throwable) {
+                    return null;
+                }
+            }
+            // 2. Knowledge Base image assets: /api/workspaces/{wid}/knowledge/{kid}/file
+            if (preg_match('#^/api/workspaces/([^/]+)/knowledge/([0-9a-f-]{36})/file$#i', $path, $m) === 1) {
+                if (strtolower($m[1]) !== strtolower($workspaceId) || !Uuid::isValid($m[2])) {
+                    return null;
+                }
+                $row = $this->db->fetchAssociative(
+                    'SELECT storage_key, mime_type FROM kb_item WHERE id = ? AND workspace_id = ?',
+                    [Uuid::fromString($m[2])->getBytes(), $widBytes],
+                    [ParameterType::BINARY, ParameterType::BINARY],
+                );
+                if (is_array($row) && is_string($row['storage_key'] ?? null) && $row['storage_key'] !== '') {
+                    $mime = strtolower((string) ($row['mime_type'] ?? ''));
+                    if (in_array($mime, ['image/png', 'image/jpeg', 'image/webp', 'image/gif'], true)) {
+                        try {
+                            $bytes = $this->store->read($row['storage_key']);
+                            if ($bytes !== '') {
+                                return 'data:' . $mime . ';base64,' . base64_encode($bytes);
+                            }
+                        } catch (Throwable) {
+                            return null;
+                        }
+                    }
+                }
+            }
 
-        $sections = WorkspaceKnowledge::splitMarkdownSections($markdown);
-        $steps = [];
-        foreach ($sections as $sec) {
-            $bodyClean = preg_replace('/^#{1,3}\s+.+?\R+/', '', $sec['body']) ?? $sec['body'];
-            $bodyClean = preg_replace('/```mermaid[\s\S]*?```/i', '[Diagramme de flux inclus dans DemoBox]', $bodyClean) ?? $bodyClean;
-            $bodyClean = str_replace(['**', '__', '`'], '', $bodyClean);
-            $steps[] = [
-                'title' => $sec['heading'] !== '' ? $sec['heading'] : 'Procédure',
-                'comment' => trim($bodyClean),
-                'image' => null,
-            ];
-        }
-        if ($steps === []) {
-            $steps[] = ['title' => $title, 'comment' => trim($markdown), 'image' => null];
-        }
+            return null;
+        };
 
-        $company = trim($workspace->getName()->value) ?: 'DemoBox';
-        $date = (new DateTimeImmutable())->format('d/m/Y');
-        $bytes = $this->pdf->render(
-            $title . ' (' . $verLabel . ')',
-            $company,
-            $intro,
-            $steps,
-            'Document SOP géré dans la Base de connaissances DemoBox.',
-            null,
-            $date,
+        $bytes = $this->studioPdf->renderSop(
+            $workspace,
+            $title,
+            $markdown,
+            $meta,
+            $tags,
+            $verLabel,
+            $isPublished,
+            $imageResolver,
         );
 
         $slug = preg_replace('/[^a-z0-9]+/i', '-', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $title) ?: 'sop') ?: 'sop';

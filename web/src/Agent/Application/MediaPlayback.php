@@ -11,7 +11,8 @@ use Conversation\Domain\Entities\ConversationEntity;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Shared\Infrastructure\Crypto\EncrypterInterface;
-use Shared\Infrastructure\Pdf\GuidePdf;
+use Shared\Infrastructure\Pdf\PdfText;
+use Shared\Infrastructure\Pdf\StudioPdfRenderer;
 
 /**
  * What the player of a video reads: its chapters (the steps of the filmed
@@ -30,6 +31,8 @@ class MediaPlayback
         private EntityManagerInterface $em,
         private MediaStore $store,
         private EncrypterInterface $encrypter,
+        private StudioPdfRenderer $studioPdf,
+        private CompanyLogos $logos,
     ) {
     }
 
@@ -178,32 +181,82 @@ class MediaPlayback
     }
 
     /**
-     * The guide as a PDF: the logo, the title, the introduction, each step
-     * with its gesture, its comment and its image, then the conclusion.
+     * The guide as a PDF: rendered through the unified DemoBox Chromium Studio PDF Engine
+     * (`resources/guide/guide.php`, Source Serif 4 + Inter, Brand Kit accent, inline captures),
+     * falling back cleanly to pure-PHP `GuidePdf` if Chromium is unreachable.
      */
     public function guidePdf(MediaAssetEntity $asset, ?string $logo): string
     {
+        $workspace = $asset->getWorkspace();
         $scenario = $this->scenario($asset);
-        $steps = [];
+        $captured = $asset->getSteps() ?? [];
+        $output = $asset->getOutput();
+        $layouts = GuideLayouts::choose(
+            array_values(array_filter($scenario['etapes'] ?? [], 'is_array')),
+            $captured,
+            $asset->getPresentation()['chosen'] ?? [],
+        );
+
+        $toDataUri = function (?string $name) use ($asset): ?array {
+            if (!is_string($name) || preg_match(MediaJobs::FILE_NAME, $name) !== 1) {
+                return null;
+            }
+            $bytes = $this->store->read($asset->prefix() . 'hls/' . $name);
+            if ($bytes === '') {
+                return null;
+            }
+            $mime = str_starts_with($bytes, "\x89PNG") ? 'image/png' : 'image/jpeg';
+
+            return ['bytes' => $bytes, 'uri' => 'data:' . $mime . ';base64,' . base64_encode($bytes)];
+        };
+
+        $docSteps = [];
+        $fallbackSteps = [];
         foreach ($this->chapters($asset) as $c) {
-            $name = $asset->getOutput()['guide'][(string) $c['step']] ?? null;
-            $steps[] = [
-                // « ÉTAPE n » is printed above it: the title keeps only what is done.
-                'title' => (string) preg_replace('/^Étape \d+ · /u', '', $c['title']),
-                'comment' => $c['comment'],
-                'image' => is_string($name) && preg_match(MediaJobs::FILE_NAME, $name) === 1 ? $this->store->read($asset->prefix() . 'hls/' . $name) : null,
+            $key = (string) $c['step'];
+            $c2 = $captured[$key] ?? [];
+            $cleanTitle = PdfText::cleanPlain((string) preg_replace('/^Étape \d+ · /u', '', $c['title']));
+            $cleanComment = PdfText::cleanPlain((string) $c['comment']);
+
+            $beforeFile = $toDataUri(is_string($c2['before'] ?? null) ? $c2['before'] : null);
+            $afterFile = $toDataUri(is_string($c2['after'] ?? null) ? $c2['after'] : null);
+            $guideFile = $toDataUri(is_string($output['guide'][$key] ?? null) ? $output['guide'][$key] : null);
+            $mainFile = $beforeFile ?? $guideFile;
+
+            $docSteps[$c['step']] = [
+                'number' => $c['step'],
+                'title' => PdfText::frenchTypography($cleanTitle),
+                'comment' => $cleanComment,
+                'image' => $mainFile['uri'] ?? null,
+                'before' => $beforeFile['uri'] ?? null,
+                'after' => $afterFile['uri'] ?? null,
+                'point' => $c2['point'] ?? null,
+                'layout' => $layouts[$key] ?? ['kind' => 'full'],
+            ];
+
+            $fallbackSteps[] = [
+                'title' => $cleanTitle,
+                'comment' => $cleanComment,
+                'image' => ($guideFile ?? $beforeFile)['bytes'] ?? null,
             ];
         }
 
-        return (new GuidePdf())->render(
-            $this->tutorialTitle($asset),
-            $asset->getWorkspace()->getName()->value,
-            Narrations::said($asset, 'introduction', (string) ($scenario['introduction'] ?? '')),
-            $steps,
-            Narrations::said($asset, 'conclusion', (string) ($scenario['conclusion'] ?? '')),
-            $logo,
-            (new DateTimeImmutable())->format('d/m/Y'),
-        );
+        $logoColors = $this->logos->colors($workspace);
+        $theme = GuideTheme::css(GuideTheme::of($workspace), $logoColors);
+        $theme['accent'] = StudioPdfRenderer::resolveBrandAccent($workspace, $logoColors);
+
+        $doc = [
+            'title' => PdfText::frenchTypography(PdfText::cleanPlain($this->tutorialTitle($asset))),
+            'company' => PdfText::cleanPlain($workspace->getName()->value) ?: 'DemoBox',
+            'date' => (new DateTimeImmutable())->format('d/m/Y'),
+            'logo' => $this->studioPdf->logoDataUri($workspace),
+            'introduction' => PdfText::cleanPlain(Narrations::said($asset, 'introduction', (string) ($scenario['introduction'] ?? ''))),
+            'conclusion' => PdfText::cleanPlain(Narrations::said($asset, 'conclusion', (string) ($scenario['conclusion'] ?? ''))),
+            'theme' => $theme,
+            'steps' => $docSteps,
+        ];
+
+        return $this->studioPdf->renderGuide($doc, $fallbackSteps, $logo);
     }
 
     /** The title of the conversation of a request, or '' when it has none. */

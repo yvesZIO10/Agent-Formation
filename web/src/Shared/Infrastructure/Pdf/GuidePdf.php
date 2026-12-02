@@ -26,11 +26,11 @@ final class GuidePdf
     private const IMAGE_MAX_HEIGHT = 240.0; // two steps and their captures a page
     private const TOC_LINES = 30;
 
-    // docs/DESIGN.md: the green of Agent-Formation is the only accent.
-    private const GREEN = [0.114, 0.294, 0.243];
-    private const INK = [0.10, 0.10, 0.10];
-    private const GREY = [0.40, 0.40, 0.40];
-    private const LINE = [0.88, 0.88, 0.88];
+    // DemoBox Claude-editorial light palette: terracotta accent (#FA5D19), neutral ink (#111113), muted slate, hairline.
+    private const ACCENT = [0.980, 0.365, 0.098];
+    private const INK = [0.067, 0.067, 0.075];
+    private const GREY = [0.322, 0.322, 0.357];
+    private const LINE = [0.894, 0.894, 0.906];
 
     /** @var list<array{data:string,px:int,py:int,channels:int}> */
     private array $images = [];
@@ -48,7 +48,16 @@ final class GuidePdf
         string $date,
     ): string {
         $this->images = [];
-        $title = trim($title) !== '' ? trim($title) : 'Guide';
+        $title = PdfText::cleanPlain($title);
+        $title = $title !== '' ? $title : 'Guide';
+        $company = PdfText::cleanPlain($company);
+        $introduction = PdfText::decodeEntities($introduction);
+        $conclusion = PdfText::decodeEntities($conclusion);
+        $steps = array_map(static fn(array $s): array => [
+            'title' => PdfText::cleanPlain((string) ($s['title'] ?? '')),
+            'comment' => PdfText::decodeEntities((string) ($s['comment'] ?? '')),
+            'image' => $s['image'] ?? null,
+        ], $steps);
         $logoIndex = $logo === null ? null : $this->addImage($logo);
         $width = self::W - self::LEFT - self::RIGHT;
 
@@ -94,7 +103,7 @@ final class GuidePdf
             }
             $pageOf[$number] = $first + count($content) - 1;
             $page = array_key_last($content);
-            $content[$page][] = ['text', self::LEFT, $y - 9, 'F2', 9, self::GREEN, "ÉTAPE {$number}"];
+            $content[$page][] = ['text', self::LEFT, $y - 9, 'F2', 9, self::ACCENT, "ÉTAPE {$number}"];
             $y -= 16.0;
             foreach ($titleLines as $line) {
                 $content[$page][] = ['text', self::LEFT, $y - 14, 'F2', 14, self::INK, $line];
@@ -156,7 +165,7 @@ final class GuidePdf
             $items[] = ['image', self::LEFT, $y - $lh, $lw, $lh, $logo];
         }
         $y = self::H * 0.58;
-        $items[] = ['text', self::LEFT, $y, 'F2', 11, self::GREEN, 'GUIDE PAS À PAS'];
+        $items[] = ['text', self::LEFT, $y, 'F2', 11, self::ACCENT, 'GUIDE PAS À PAS'];
         $y -= 22.0;
         foreach ($this->wrap($title, 28, 'F2', $width) as $line) {
             $y -= 30.0;
@@ -208,7 +217,7 @@ final class GuidePdf
 
         return [
             ['text', self::LEFT, $top, 'F1', 9, self::GREY, $head],
-            ['text', self::W - self::RIGHT - $this->measure($company, 9, 'F2'), $top, 'F2', 9, self::GREEN, $company],
+            ['text', self::W - self::RIGHT - $this->measure($company, 9, 'F2'), $top, 'F2', 9, self::ACCENT, $company],
             ['rule', self::LEFT, $top - 8.0, $width],
             ['text', self::W - self::RIGHT - $this->measure($folio, 9, 'F1'), 34.0, 'F1', 9, self::GREY, $folio],
         ];
@@ -246,7 +255,7 @@ final class GuidePdf
             foreach ($page as $item) {
                 $stream[] = match ($item[0]) {
                     'text' => sprintf('BT %s rg /%s %d Tf %.2F %.2F Td (%s) Tj ET', $this->rgb($item[5]), $item[3], $item[4], $item[1], $item[2], $this->escape($item[6])),
-                    'band' => sprintf('%s rg %.2F %.2F %.2F %.2F re f', $this->rgb(self::GREEN), $item[1], $item[2], $item[3], $item[4]),
+                    'band' => sprintf('%s rg %.2F %.2F %.2F %.2F re f', $this->rgb(self::ACCENT), $item[1], $item[2], $item[3], $item[4]),
                     'rule' => sprintf('%s RG 0.6 w %.2F %.2F m %.2F %.2F l S', $this->rgb(self::LINE), $item[1], $item[2], $item[1] + $item[3], $item[2]),
                     'frame' => sprintf('%s RG 0.8 w %.2F %.2F %.2F %.2F re S', $this->rgb(self::LINE), $item[1], $item[2], $item[3], $item[4]),
                     'dots' => sprintf('%s RG 0.8 w [1 3] 0 d %.2F %.2F m %.2F %.2F l S [] 0 d', $this->rgb(self::LINE), $item[1], $item[2], $item[3], $item[2]),
@@ -328,22 +337,29 @@ final class GuidePdf
         return mb_strlen($text) * $size * ($font === 'F2' ? 0.58 : 0.53);
     }
 
-    /** @return list<string> */
+    /** @return list<string> Preserves explicit line breaks so lists and paragraphs never collapse onto one line. */
     private function wrap(string $text, int $size, string $font, float $width): array
     {
-        $words = preg_split('/\s+/u', trim($text)) ?: [];
+        $paragraphs = preg_split('/\R/u', trim($text)) ?: [];
         $lines = [];
-        $line = '';
-        foreach ($words as $word) {
-            $candidate = $line === '' ? $word : "{$line} {$word}";
-            if ($line !== '' && $this->measure($candidate, $size, $font) > $width) {
-                $lines[] = $line;
-                $candidate = $word;
+        foreach ($paragraphs as $para) {
+            $para = trim($para);
+            if ($para === '') {
+                continue;
             }
-            $line = $candidate;
-        }
-        if ($line !== '') {
-            $lines[] = $line;
+            $words = preg_split('/\s+/u', $para) ?: [];
+            $line = '';
+            foreach ($words as $word) {
+                $candidate = $line === '' ? $word : "{$line} {$word}";
+                if ($line !== '' && $this->measure($candidate, $size, $font) > $width) {
+                    $lines[] = $line;
+                    $candidate = $word;
+                }
+                $line = $candidate;
+            }
+            if ($line !== '') {
+                $lines[] = $line;
+            }
         }
 
         return $lines ?: [''];
