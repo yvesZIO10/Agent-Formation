@@ -67,8 +67,27 @@ class ConversationsRequestHandler extends ConversationApi implements RequestHand
             ]);
         }
 
-        $this->validator->validateRequest($request, ['title' => 'nullable|string|max:200']);
-        $conversation = new ConversationEntity($workspace, $user, (string) ($request->getParsedBody()->title ?? ''));
+        $this->validator->validateRequest($request, [
+            'title' => 'nullable|string|max:200',
+            'folder_id' => 'nullable|uuid',
+            'model' => 'nullable|string|max:120',
+            'effort' => 'nullable|string|max:20',
+            'creation_mode' => 'nullable|string|max:32',
+        ]);
+        $body = (array) ($request->getParsedBody() ?? []);
+        $conversation = new ConversationEntity($workspace, $user, is_string($body['title'] ?? null) ? $body['title'] : '');
+        if (is_string($body['folder_id'] ?? null) && trim($body['folder_id']) !== '') {
+            $conversation->moveTo($this->folder($this->em, $request, $workspace, trim($body['folder_id']), 'folder_id'));
+        }
+        if (is_string($body['model'] ?? null) && trim($body['model']) !== '') {
+            $conversation->useModel(trim($body['model']));
+        }
+        if (is_string($body['effort'] ?? null) && trim($body['effort']) !== '') {
+            $conversation->useEffort(trim($body['effort']));
+        }
+        if (is_string($body['creation_mode'] ?? null) && trim($body['creation_mode']) !== '') {
+            $conversation->useCreationMode(trim($body['creation_mode']));
+        }
         $this->em->persist($conversation);
 
         return new JsonResponse(ConversationResource::summary($conversation), StatusCode::CREATED);

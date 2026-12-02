@@ -40,6 +40,7 @@ import { CoursePreview } from './pages/course-preview';
 import { Catalogue, LearnCourse } from './pages/catalogue';
 import { MyCourses } from './pages/learning';
 import { Chat } from './pages/chat';
+import { FolderPage } from './pages/folder';
 import { Inspiration } from './pages/inspiration';
 import { AdminShell } from './admin/shell';
 import { Dashboard } from './admin/dashboard';
@@ -121,6 +122,7 @@ function App() {
                     <Route path="sales" element={<Sales />} />
                     <Route path="inspiration" element={<Inspiration />} />
                     <Route path="chat" element={<Chat />} />
+                    <Route path="chat/folders/:folderId" element={<FolderPage />} />
                     <Route path="chat/:id" element={<Chat />} />
                     <Route path="company" element={<Company />} />
                     <Route path="billing" element={<Billing />} />

@@ -49625,3 +49625,117 @@ msgstr "Votre confirmation est requise avant de lancer cette action."
 
 msgid "Resize the sidebar"
 msgstr "Ajuster la largeur du panneau"
+
+msgid "Collapse folder"
+msgstr "Replier le dossier"
+
+msgid "Expand folder"
+msgstr "Déplier le dossier"
+
+msgid "2D animated video"
+msgstr "Vidéo animée 2D"
+
+msgid "SOP procedure"
+msgstr "Procédure SOP"
+
+msgid "Live AI agent"
+msgstr "Agent IA Live"
+
+msgid "1 min ago"
+msgstr "Il y a 1 min"
+
+msgid "1 hr ago"
+msgstr "Il y a 1 h"
+
+msgid ":n hrs ago"
+msgstr "Il y a :n h"
+
+msgid "Yesterday"
+msgstr "Hier"
+
+msgid ":n days ago"
+msgstr "Il y a :n jours"
+
+msgid "Folder instructions saved."
+msgstr "Instructions du dossier enregistrées."
+
+msgid "Folder instructions"
+msgstr "Instructions du dossier"
+
+msgid "Ex. Onboarding sales team Q1 — CRM & scripts"
+msgstr "Ex. Onboarding équipe commerciale T1 — CRM & scripts"
+
+msgid "Custom instructions applied to every chat in this folder"
+msgstr "Instructions appliquées automatiquement à chaque conversation de ce dossier"
+
+msgid "Ex. Always speak to beginners, keep videos under 90s, cite our internal SOPs first…"
+msgstr "Ex. Toujours s'adresser à des débutants, garder des vidéos sous 90 s, citer nos SOP internes en priorité…"
+
+msgid "Folder context updated."
+msgstr "Contexte du dossier mis à jour."
+
+msgid "Attach Knowledge Base documents or SOPs: every conversation in this folder will automatically receive them as reference context."
+msgstr "Associez des documents ou SOP de la Base de connaissances : chaque conversation de ce dossier les recevra automatiquement en contexte."
+
+msgid "Filter documents and SOPs…"
+msgstr "Filtrer les documents et SOP…"
+
+msgid "No Knowledge Base document found."
+msgstr "Aucun document trouvé dans la Base de connaissances."
+
+msgid "SOP"
+msgstr "SOP"
+
+msgid "No document selected"
+msgstr "Aucun document sélectionné"
+
+msgid "1 document attached"
+msgstr "1 document associé"
+
+msgid ":n documents attached"
+msgstr ":n documents associés"
+
+msgid "Folder not found."
+msgstr "Dossier introuvable."
+
+msgid "Back to chat"
+msgstr "Retour au chat"
+
+msgid "Help me organize and produce the full training plan for \":name\": propose the right mix of tutorials, SOPs, 2D videos or courses, then let us execute step by step."
+msgstr "Aide-moi à organiser et produire le plan complet pour « :name » : propose la meilleure combinaison de tutos, SOP, vidéos 2D ou formations, puis avançons étape par étape."
+
+msgid "New session in :name"
+msgstr "Nouvelle session dans :name"
+
+msgid "Reset mode"
+msgstr "Réinitialiser le mode"
+
+msgid "Mode: :mode"
+msgstr "Mode : :mode"
+
+msgid "1 context doc"
+msgstr "1 document de contexte"
+
+msgid ":n context docs"
+msgstr ":n documents de contexte"
+
+msgid "Instructions active"
+msgstr "Instructions actives"
+
+msgid "No session in this folder yet."
+msgstr "Aucune session dans ce dossier pour l'instant."
+
+msgid "Write your request above to start a conversation directly in this folder."
+msgstr "Écrivez votre demande ci-dessus pour démarrer une conversation directement dans ce dossier."
+
+msgid "Orchestrate this folder"
+msgstr "Orchestrer ce dossier"
+
+msgid "Let the agent break your goal into tutorials, SOPs, 2D videos or courses inside this folder."
+msgstr "Laissez l'agent découper votre objectif en tutos, SOP, vidéos 2D ou formations directement dans ce dossier."
+
+msgid "Instructions"
+msgstr "Instructions"
+
+msgid "Delete this folder? Its conversations will be kept outside of it."
+msgstr "Supprimer ce dossier ? Ses conversations seront conservées en dehors."

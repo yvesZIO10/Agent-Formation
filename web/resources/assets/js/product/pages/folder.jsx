@@ -1,0 +1,795 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { toast } from 'sonner';
+import {
+    Brain,
+    Check,
+    ChevronDown,
+    Clapperboard,
+    ClipboardList,
+    FileText,
+    Files,
+    Folder,
+    FolderPlus,
+    GraduationCap,
+    Lock,
+    Monitor,
+    MoreHorizontal,
+    Pencil,
+    Pin,
+    PinOff,
+    Plus,
+    Radio,
+    Search,
+    Sparkles,
+    Trash2,
+    X,
+} from 'lucide-react';
+import { __ } from '../../base/translate';
+import { Loading } from '../common';
+import { api, cn, humanError, useResource } from '../lib';
+import { ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
+import { Button } from '../ui/button';
+import { ChatComposer, ChatDictation } from '../ui/chat-primitives';
+import { Dialog, DialogContent } from '../ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '../ui/dropdown-menu';
+import { IconButton } from '../ui/icon-button';
+import { Input, Textarea } from '../ui/input';
+
+const CREATION_MODES = [
+    { id: null, label: () => __('Auto'), icon: Sparkles },
+    { id: 'tutorial', label: () => __('Software tutorial'), icon: Monitor },
+    { id: 'video', label: () => __('2D animated video'), icon: Clapperboard },
+    { id: 'course', label: () => __('Full course'), icon: GraduationCap },
+    { id: 'sop', label: () => __('SOP procedure'), icon: ClipboardList },
+    { id: 'webinar', label: () => __('Live AI agent'), icon: Radio },
+];
+
+function formatRelativeDate(iso) {
+    if (!iso) {
+        return '';
+    }
+    const ts = new Date(iso).getTime();
+    if (!Number.isFinite(ts)) {
+        return '';
+    }
+    const diffMs = Date.now() - ts;
+    const mins = Math.max(1, Math.floor(diffMs / 60_000));
+    if (mins < 60) {
+        return mins === 1 ? __('1 min ago') : __(':n min ago', { n: mins });
+    }
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) {
+        return hours === 1 ? __('1 hr ago') : __(':n hrs ago', { n: hours });
+    }
+    const days = Math.floor(hours / 24);
+    if (days < 8) {
+        return days === 1 ? __('Yesterday') : __(':n days ago', { n: days });
+    }
+    const lang = document.documentElement.lang || 'fr';
+    return new Date(ts).toLocaleDateString(lang, { day: 'numeric', month: 'short' });
+}
+
+function InstructionsDialog({ open, onOpenChange, folder, workspaceId, onSaved }) {
+    const [instructions, setInstructions] = useState('');
+    const [description, setDescription] = useState('');
+    const [busy, setBusy] = useState(false);
+
+    useEffect(() => {
+        if (open && folder) {
+            setInstructions(folder.instructions || '');
+            setDescription(folder.description || '');
+        }
+    }, [open, folder]);
+
+    const save = async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        try {
+            await api('PATCH', `/api/workspaces/${workspaceId}/conversation-folders/${folder.id}`, {
+                description,
+                instructions,
+            });
+            await onSaved();
+            onOpenChange(false);
+            toast.success(__('Folder instructions saved.'));
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent title={__('Folder instructions')} className="max-w-xl">
+                <form className="grid gap-4" onSubmit={save}>
+                    <div className="grid gap-1.5">
+                        <label htmlFor="folder-desc" className="text-xs font-medium text-label-2">
+                            {__('Short description')}
+                        </label>
+                        <Input
+                            id="folder-desc"
+                            value={description}
+                            maxLength={500}
+                            onChange={(e) => setDescription(e.target.value)}
+                            placeholder={__('Ex. Onboarding sales team Q1 — CRM & scripts')}
+                        />
+                    </div>
+                    <div className="grid gap-1.5">
+                        <label htmlFor="folder-instructions" className="text-xs font-medium text-label-2">
+                            {__('Custom instructions applied to every chat in this folder')}
+                        </label>
+                        <Textarea
+                            id="folder-instructions"
+                            rows={7}
+                            value={instructions}
+                            maxLength={8000}
+                            onChange={(e) => setInstructions(e.target.value)}
+                            placeholder={__('Ex. Always speak to beginners, keep videos under 90s, cite our internal SOPs first…')}
+                        />
+                    </div>
+                    <div className="flex justify-end gap-2">
+                        <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={busy}>
+                            {__('Cancel')}
+                        </Button>
+                        <Button type="submit" size="sm" busy={busy}>
+                            {__('Save')}
+                        </Button>
+                    </div>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function ContextDialog({ open, onOpenChange, folder, workspaceId, kbItems, onSaved }) {
+    const [selected, setSelected] = useState([]);
+    const [query, setQuery] = useState('');
+    const [busy, setBusy] = useState(false);
+
+    useEffect(() => {
+        if (open && folder) {
+            setSelected(Array.isArray(folder.kb_item_ids) ? folder.kb_item_ids : []);
+            setQuery('');
+        }
+    }, [open, folder]);
+
+    const filtered = useMemo(() => {
+        const q = query.trim().toLowerCase();
+        if (!q) {
+            return kbItems;
+        }
+        return kbItems.filter((item) => (item.title || '').toLowerCase().includes(q));
+    }, [kbItems, query]);
+
+    const toggle = (id) => {
+        setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    };
+
+    const save = async () => {
+        setBusy(true);
+        try {
+            await api('PATCH', `/api/workspaces/${workspaceId}/conversation-folders/${folder.id}`, {
+                kb_item_ids: selected,
+            });
+            await onSaved();
+            onOpenChange(false);
+            toast.success(__('Folder context updated.'));
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent title={__('Folder context')} className="max-w-lg">
+                <div className="grid gap-3">
+                    <p className="text-xs text-label-2">
+                        {__('Attach Knowledge Base documents or SOPs: every conversation in this folder will automatically receive them as reference context.')}
+                    </p>
+                    <Input
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                        placeholder={__('Filter documents and SOPs…')}
+                        aria-label={__('Filter documents and SOPs…')}
+                    />
+                    <div className="chat-scroll max-h-72 divide-y divide-hairline overflow-y-auto rounded-xl border border-hairline">
+                        {filtered.length === 0 ? (
+                            <p className="px-3 py-6 text-center text-xs text-label-3">
+                                {__('No Knowledge Base document found.')}
+                            </p>
+                        ) : filtered.map((item) => {
+                            const checked = selected.includes(item.id);
+                            return (
+                                <button
+                                    key={item.id}
+                                    type="button"
+                                    onClick={() => toggle(item.id)}
+                                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-fill-1"
+                                >
+                                    <span
+                                        className={cn(
+                                            'grid size-4 shrink-0 place-items-center rounded border transition-colors',
+                                            checked ? 'border-primary bg-primary text-primary-foreground' : 'border-stroke bg-surface',
+                                        )}
+                                    >
+                                        {checked && <Check className="size-3" />}
+                                    </span>
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block truncate text-sm font-medium text-label-1">{item.title}</span>
+                                        <span className="block truncate text-xs text-label-3">
+                                            {item.kind === 'sop' ? __('SOP') : item.kind}
+                                        </span>
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                        <span className="text-xs text-label-3">
+                            {selected.length === 0
+                                ? __('No document selected')
+                                : selected.length === 1
+                                    ? __('1 document attached')
+                                    : __(':n documents attached', { n: selected.length })}
+                        </span>
+                        <div className="flex gap-2">
+                            <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={busy}>
+                                {__('Cancel')}
+                            </Button>
+                            <Button type="button" size="sm" busy={busy} onClick={save}>
+                                {__('Save')}
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+export function FolderPage() {
+    const { folderId } = useParams();
+    const navigate = useNavigate();
+    const { workspace } = useSession();
+    const { threads, folders, loaded, reload, openSearch, openMemory } = useConversations();
+
+    const [text, setText] = useState('');
+    const [creationMode, setCreationMode] = useState(null);
+    const [sending, setSending] = useState(false);
+    const [instructionsOpen, setInstructionsOpen] = useState(false);
+    const [contextOpen, setContextOpen] = useState(false);
+    const [renaming, setRenaming] = useState(false);
+    const [renameValue, setRenameValue] = useState('');
+    const [creatingFolder, setCreatingFolder] = useState(false);
+    const [newFolderName, setNewFolderName] = useState('');
+    const [deleting, setDeleting] = useState(false);
+    const [busyAction, setBusyAction] = useState(false);
+    const composerRef = useRef(null);
+
+    const kbResource = useResource(
+        () => api('GET', `/api/workspaces/${workspace.id}/knowledge`),
+        workspace.id,
+    );
+    const kbItems = Array.isArray(kbResource.data?.data?.items) ? kbResource.data.data.items : [];
+
+    const folder = useMemo(
+        () => folders.find((f) => f.id === folderId) || null,
+        [folders, folderId],
+    );
+
+    const folderThreads = useMemo(
+        () => threads
+            .filter((t) => t.folder_id === folderId)
+            .sort((a, b) => {
+                if (Boolean(a.pinned) !== Boolean(b.pinned)) {
+                    return a.pinned ? -1 : 1;
+                }
+                return new Date(b.updated_at || b.created_at || 0).getTime() - new Date(a.updated_at || a.created_at || 0).getTime();
+            }),
+        [threads, folderId],
+    );
+
+    const linkedKbItems = useMemo(() => {
+        const ids = Array.isArray(folder?.kb_item_ids) ? folder.kb_item_ids : [];
+        if (ids.length === 0) {
+            return [];
+        }
+        const byId = new Map(kbItems.map((i) => [i.id, i]));
+        return ids.map((id) => byId.get(id)).filter(Boolean);
+    }, [folder, kbItems]);
+
+    if (!loaded) {
+        return <div className="p-8"><Loading /></div>;
+    }
+
+    if (!folder) {
+        return (
+            <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
+                <Folder className="size-10 text-label-3" />
+                <p className="text-base font-medium text-label-1">{__('Folder not found.')}</p>
+                <Button variant="outline" size="sm" onClick={() => navigate('/app/chat')}>
+                    {__('Back to chat')}
+                </Button>
+            </div>
+        );
+    }
+
+    const activeModeObj = CREATION_MODES.find((m) => m.id === creationMode) || CREATION_MODES[0];
+
+    const startSessionInFolder = async () => {
+        const trimmed = text.trim();
+        if (!trimmed || sending) {
+            return;
+        }
+        setSending(true);
+        try {
+            const payload = { folder_id: folder.id };
+            if (creationMode) {
+                payload.creation_mode = creationMode;
+            }
+            const thread = await api('POST', `/api/workspaces/${workspace.id}/conversations`, payload);
+            await api('POST', `/api/workspaces/${workspace.id}/conversations/${thread.id}/messages`, {
+                text: trimmed,
+                ...(creationMode ? { creation_mode: creationMode } : {}),
+            });
+            setText('');
+            await reload();
+            navigate(`/app/chat/${thread.id}`);
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setSending(false);
+        }
+    };
+
+    const togglePin = async () => {
+        try {
+            await api('PATCH', `/api/workspaces/${workspace.id}/conversation-folders/${folder.id}`, {
+                pinned: !folder.pinned,
+            });
+            await reload();
+        } catch (err) {
+            toast.error(humanError(err));
+        }
+    };
+
+    const submitRename = async (e) => {
+        e.preventDefault();
+        if (!renameValue.trim()) {
+            return;
+        }
+        setBusyAction(true);
+        try {
+            await api('PATCH', `/api/workspaces/${workspace.id}/conversation-folders/${folder.id}`, {
+                name: renameValue.trim(),
+            });
+            await reload();
+            setRenaming(false);
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setBusyAction(false);
+        }
+    };
+
+    const submitNewFolder = async (e) => {
+        e.preventDefault();
+        if (!newFolderName.trim()) {
+            return;
+        }
+        setBusyAction(true);
+        try {
+            const created = await api('POST', `/api/workspaces/${workspace.id}/conversation-folders`, {
+                name: newFolderName.trim(),
+            });
+            await reload();
+            setCreatingFolder(false);
+            setNewFolderName('');
+            navigate(`/app/chat/folders/${created.id}`);
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setBusyAction(false);
+        }
+    };
+
+    const confirmDelete = async () => {
+        setBusyAction(true);
+        try {
+            await api('DELETE', `/api/workspaces/${workspace.id}/conversation-folders/${folder.id}`);
+            await reload();
+            setDeleting(false);
+            toast.success(__('Folder deleted: its conversations are kept.'));
+            navigate('/app/chat');
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setBusyAction(false);
+        }
+    };
+
+    const prefillOrchestrate = () => {
+        setText(__('Help me organize and produce the full training plan for ":name": propose the right mix of tutorials, SOPs, 2D videos or courses, then let us execute step by step.', { name: folder.name }));
+        window.requestAnimationFrame(() => composerRef.current?.focus());
+    };
+
+    return (
+        <div className="flex h-full min-h-0 flex-col bg-surface" data-testid="folder-workspace-page">
+            {/* Minimal top breadcrumb bar matching Claude Projects */}
+            <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-hairline px-3 sm:px-5">
+                <div className="flex min-w-0 items-center gap-1.5 text-sm">
+                    <UnfoldSidebar />
+                    <span className="text-label-3">{__('Folders')}</span>
+                    <span className="text-label-4">/</span>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger
+                            className="inline-flex h-8 max-w-[260px] items-center gap-1 rounded-lg px-2 font-medium text-label-1 transition-colors hover:bg-fill-1"
+                            data-testid="folder-switcher"
+                        >
+                            <span className="truncate">{folder.name}</span>
+                            <ChevronDown className="size-3.5 shrink-0 text-label-3" />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="w-60">
+                            <DropdownMenuLabel>{__('Folders')}</DropdownMenuLabel>
+                            {folders.map((f) => (
+                                <DropdownMenuItem key={f.id} onSelect={() => navigate(`/app/chat/folders/${f.id}`)}>
+                                    <Folder className="size-4 text-label-3" />
+                                    <span className="truncate">{f.name}</span>
+                                    {f.id === folder.id && <Check className="ml-auto size-3.5 text-primary" />}
+                                </DropdownMenuItem>
+                            ))}
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onSelect={() => { setNewFolderName(''); setCreatingFolder(true); }}>
+                                <FolderPlus />{__('New folder')}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => { setRenameValue(folder.name); setRenaming(true); }}>
+                                <Pencil />{__('Rename')}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem destructive onSelect={() => setDeleting(true)}>
+                                <Trash2 />{__('Delete the folder')}
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
+
+                <div className="flex items-center gap-1">
+                    <IconButton size="sm" label={__('Search')} onClick={openSearch}>
+                        <Search />
+                    </IconButton>
+                    <IconButton
+                        size="sm"
+                        label={folder.pinned ? __('Unpin') : __('Pin to the top')}
+                        onClick={togglePin}
+                        data-testid="folder-pin-btn"
+                    >
+                        {folder.pinned ? <PinOff className="text-primary" /> : <Pin />}
+                    </IconButton>
+                </div>
+            </header>
+
+            {/* 2-column Claude-inspired Folder Workspace */}
+            <div className="chat-scroll min-h-0 flex-1 overflow-y-auto">
+                <div className="mx-auto grid w-full max-w-[1060px] grid-cols-1 gap-10 px-5 py-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_300px] lg:py-12">
+                    {/* Main column: Title, Direct Composer, Recent threads */}
+                    <div className="min-w-0">
+                        <div className="mb-6">
+                            <h1
+                                style={{ fontFamily: 'var(--font-editorial)' }}
+                                className="text-[30px] font-normal leading-tight tracking-tight text-label-1 sm:text-[34px]"
+                                data-testid="folder-title"
+                            >
+                                {folder.name}
+                            </h1>
+                            {folder.description && (
+                                <p className="mt-1.5 text-sm text-label-2">{folder.description}</p>
+                            )}
+                        </div>
+
+                        <ChatComposer
+                            textareaRef={composerRef}
+                            text={text}
+                            setText={setText}
+                            onSend={startSessionInFolder}
+                            sending={sending}
+                            placeholder={__('New session in :name', { name: folder.name })}
+                            ariaLabel={__('New session in :name', { name: folder.name })}
+                            topTray={creationMode ? (
+                                <div className="flex items-center gap-2 px-3.5 pt-2.5">
+                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-fill-1 px-2.5 py-0.5 text-xs font-medium text-label-1">
+                                        <activeModeObj.icon className="size-3.5 text-primary" />
+                                        {activeModeObj.label()}
+                                        <button
+                                            type="button"
+                                            onClick={() => setCreationMode(null)}
+                                            aria-label={__('Reset mode')}
+                                            className="ml-0.5 rounded-full p-0.5 text-label-3 hover:bg-fill-2 hover:text-label-1"
+                                        >
+                                            <X className="size-3" />
+                                        </button>
+                                    </span>
+                                </div>
+                            ) : null}
+                            leftActions={(
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger
+                                        aria-label={__('Creation mode')}
+                                        className="grid size-8 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                    >
+                                        <Plus className="size-[18px]" />
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="start" className="w-56">
+                                        <DropdownMenuLabel>{__('Creation mode')}</DropdownMenuLabel>
+                                        {CREATION_MODES.map((m) => (
+                                            <DropdownMenuItem key={m.id ?? 'auto'} onSelect={() => setCreationMode(m.id)}>
+                                                <m.icon className="size-4 text-label-2" />
+                                                <span>{m.label()}</span>
+                                                {creationMode === m.id && <Check className="ml-auto size-3.5 text-primary" />}
+                                            </DropdownMenuItem>
+                                        ))}
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            )}
+                            rightActions={(
+                                <ChatDictation
+                                    workspaceId={workspace.id}
+                                    value={text}
+                                    onChange={setText}
+                                    disabled={sending}
+                                />
+                            )}
+                        />
+
+                        {/* Subtle mode strip beneath composer */}
+                        <div className="mt-2.5 flex items-center justify-end gap-3 px-1 text-xs text-label-3">
+                            <span>{__('Mode: :mode', { mode: activeModeObj.label() })}</span>
+                            {linkedKbItems.length > 0 && (
+                                <span>
+                                    · {linkedKbItems.length === 1
+                                        ? __('1 context doc')
+                                        : __(':n context docs', { n: linkedKbItems.length })}
+                                </span>
+                            )}
+                            {folder.instructions && <span>· {__('Instructions active')}</span>}
+                        </div>
+
+                        {/* Recent threads inside this folder */}
+                        <section className="mt-10" aria-label={__('Recent')}>
+                            <div className="mb-2 flex items-center justify-between">
+                                <h2 className="text-xs font-medium text-label-3">{__('Recent')}</h2>
+                                {folderThreads.length > 0 && (
+                                    <span className="text-xs tabular-nums text-label-3">{folderThreads.length}</span>
+                                )}
+                            </div>
+
+                            {folderThreads.length === 0 ? (
+                                <div className="rounded-xl border border-dashed border-hairline px-5 py-8 text-center">
+                                    <p className="text-sm text-label-2">
+                                        {__('No session in this folder yet.')}
+                                    </p>
+                                    <p className="mt-1 text-xs text-label-3">
+                                        {__('Write your request above to start a conversation directly in this folder.')}
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="divide-y divide-hairline border-t border-hairline" data-testid="folder-threads-list">
+                                    {folderThreads.map((thread) => (
+                                        <div key={thread.id} className="group/row relative flex items-center gap-3 py-3 transition-colors hover:bg-fill-1/50 -mx-2.5 rounded-lg px-2.5">
+                                            <Link
+                                                to={`/app/chat/${thread.id}`}
+                                                className="flex min-w-0 flex-1 items-center justify-between gap-4"
+                                            >
+                                                <span className="flex min-w-0 items-center gap-2">
+                                                    {thread.pinned && <Pin className="size-3.5 shrink-0 text-label-3" />}
+                                                    <span className="truncate text-[14.5px] font-medium text-label-1">
+                                                        {thread.title || __('New conversation')}
+                                                    </span>
+                                                </span>
+                                                <span className="shrink-0 text-xs text-label-3">
+                                                    {formatRelativeDate(thread.updated_at || thread.created_at)}
+                                                </span>
+                                            </Link>
+                                            <ThreadMenu
+                                                thread={thread}
+                                                align="end"
+                                                trigger={(
+                                                    <DropdownMenuTrigger
+                                                        aria-label={__('Conversation actions')}
+                                                        className="grid size-7 shrink-0 place-items-center rounded-md text-label-3 opacity-0 transition-opacity hover:bg-fill-2 hover:text-label-1 group-hover/row:opacity-100 data-[state=open]:opacity-100 [&_svg]:size-4"
+                                                    >
+                                                        <MoreHorizontal />
+                                                    </DropdownMenuTrigger>
+                                                )}
+                                            />
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </section>
+                    </div>
+
+                    {/* Right rail: Orchestrator card + Instructions / Context / Memory */}
+                    <aside className="flex flex-col gap-6 lg:pt-14">
+                        <div className="rounded-2xl border border-hairline bg-fill-1/70 p-5">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <h2 className="text-[14.5px] font-semibold leading-snug text-label-1">
+                                    {__('Orchestrate this folder')}
+                                </h2>
+                                <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] font-medium text-sky-700 dark:text-sky-300">
+                                    {__('New')}
+                                </span>
+                            </div>
+                            <p className="mt-2 text-[13px] leading-relaxed text-label-2">
+                                {__('Let the agent break your goal into tutorials, SOPs, 2D videos or courses inside this folder.')}
+                            </p>
+                            <Button
+                                type="button"
+                                size="sm"
+                                className="mt-4"
+                                onClick={prefillOrchestrate}
+                                data-testid="folder-orchestrate-btn"
+                            >
+                                {__('Start')}
+                            </Button>
+                        </div>
+
+                        <div className="divide-y divide-hairline border-b border-hairline">
+                            {/* Instructions row */}
+                            <div className="py-3.5">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="flex items-center gap-2.5 text-sm text-label-1">
+                                        <FileText className="size-4 text-label-3" />
+                                        <span>{__('Instructions')}</span>
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setInstructionsOpen(true)}
+                                        data-testid="folder-instructions-btn"
+                                        className="rounded-md px-2 py-1 text-xs font-medium text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                    >
+                                        {folder.instructions ? __('Edit') : __('Add')}
+                                    </button>
+                                </div>
+                                {folder.instructions && (
+                                    <p className="mt-1.5 line-clamp-2 pl-6 text-xs text-label-3">
+                                        {folder.instructions}
+                                    </p>
+                                )}
+                            </div>
+
+                            {/* Context row */}
+                            <div className="py-3.5">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="flex items-center gap-2.5 text-sm text-label-1">
+                                        <Files className="size-4 text-label-3" />
+                                        <span>{__('Context')}</span>
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setContextOpen(true)}
+                                        data-testid="folder-context-btn"
+                                        className="rounded-md px-2 py-1 text-xs font-medium text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                    >
+                                        {linkedKbItems.length > 0 ? __('Edit') : __('Add')}
+                                    </button>
+                                </div>
+                                {linkedKbItems.length > 0 && (
+                                    <div className="mt-2 flex flex-wrap gap-1.5 pl-6">
+                                        {linkedKbItems.slice(0, 4).map((item) => (
+                                            <span
+                                                key={item.id}
+                                                className="inline-flex max-w-full items-center rounded-md bg-fill-1 px-2 py-0.5 text-[11px] text-label-2"
+                                            >
+                                                <span className="truncate">{item.title}</span>
+                                            </span>
+                                        ))}
+                                        {linkedKbItems.length > 4 && (
+                                            <span className="text-[11px] text-label-3">+{linkedKbItems.length - 4}</span>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Memory row */}
+                            <div className="flex items-center justify-between gap-2 py-3.5">
+                                <span className="flex items-center gap-2.5 text-sm text-label-1">
+                                    <Brain className="size-4 text-label-3" />
+                                    <span>{__('Memory')}</span>
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={openMemory}
+                                    data-testid="folder-memory-btn"
+                                    className="rounded-md px-2 py-1 text-xs font-medium text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                >
+                                    {__('View')}
+                                </button>
+                            </div>
+                        </div>
+
+                        <p className="flex items-center gap-1.5 text-xs text-label-3">
+                            <Lock className="size-3.5" />
+                            <span>{__('Private')}</span>
+                        </p>
+                    </aside>
+                </div>
+            </div>
+
+            <InstructionsDialog
+                open={instructionsOpen}
+                onOpenChange={setInstructionsOpen}
+                folder={folder}
+                workspaceId={workspace.id}
+                onSaved={reload}
+            />
+            <ContextDialog
+                open={contextOpen}
+                onOpenChange={setContextOpen}
+                folder={folder}
+                workspaceId={workspace.id}
+                kbItems={kbItems}
+                onSaved={reload}
+            />
+
+            <Dialog open={renaming} onOpenChange={setRenaming}>
+                <DialogContent title={__('Rename the folder')}>
+                    <form className="grid gap-4" onSubmit={submitRename}>
+                        <Input
+                            autoFocus
+                            aria-label={__('Name of the folder')}
+                            value={renameValue}
+                            maxLength={100}
+                            onChange={(e) => setRenameValue(e.target.value)}
+                        />
+                        <Button type="submit" busy={busyAction} disabled={!renameValue.trim()} className="justify-self-end">
+                            {__('Rename')}
+                        </Button>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={creatingFolder} onOpenChange={setCreatingFolder}>
+                <DialogContent title={__('New folder')}>
+                    <form className="grid gap-4" onSubmit={submitNewFolder}>
+                        <Input
+                            autoFocus
+                            aria-label={__('Name of the folder')}
+                            value={newFolderName}
+                            maxLength={100}
+                            onChange={(e) => setNewFolderName(e.target.value)}
+                        />
+                        <Button type="submit" busy={busyAction} disabled={!newFolderName.trim()} className="justify-self-end">
+                            {__('Create')}
+                        </Button>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={deleting} onOpenChange={setDeleting}>
+                <DialogContent title={__('Delete the folder')}>
+                    <p className="text-sm text-label-2">
+                        {__('Delete this folder? Its conversations will be kept outside of it.')}
+                    </p>
+                    <div className="mt-4 flex justify-end gap-2">
+                        <Button variant="outline" size="sm" onClick={() => setDeleting(false)} disabled={busyAction}>
+                            {__('Cancel')}
+                        </Button>
+                        <Button variant="destructive" size="sm" busy={busyAction} onClick={confirmDelete}>
+                            {__('Delete')}
+                        </Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
+        </div>
+    );
+}

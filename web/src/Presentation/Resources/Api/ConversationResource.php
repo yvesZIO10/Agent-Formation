@@ -41,6 +41,10 @@ final class ConversationResource
         return [
             'id' => (string) $folder->getId(),
             'name' => $folder->getName(),
+            'description' => $folder->getDescription(),
+            'instructions' => $folder->getInstructions(),
+            'kb_item_ids' => $folder->getKbItemIds(),
+            'pinned' => $folder->getPinnedAt() !== null,
             'created_at' => $folder->getCreatedAt()->format(DateTimeInterface::ATOM),
         ];
     }

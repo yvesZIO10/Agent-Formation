@@ -529,12 +529,55 @@ class ConversationTurns
         $memorySummary = $this->memoryTool?->promptSummary($conversation->getWorkspace()) ?? '';
         $knowledgeSummary = $this->workspaceKnowledge?->promptSummary($conversation->getWorkspace()) ?? '';
         $modeNote = self::creationModeNote($conversation->getCreationMode());
+        $folderNote = $this->folderPromptNote($conversation);
 
         return (string) file_get_contents($this->root . '/resources/prompts/createur.md')
             . self::today()
             . $modeNote
+            . $folderNote
             . $memorySummary
             . $knowledgeSummary;
+    }
+
+    /** Injects custom folder/project instructions and linked Knowledge Base documents when the thread lives inside a folder. */
+    private function folderPromptNote(ConversationEntity $conversation): string
+    {
+        $folder = $conversation->getFolder();
+        if ($folder === null) {
+            return '';
+        }
+        $parts = ["\n\n<dossier_projet nom=\"" . str_replace('"', "'", $folder->getName()) . "\">"];
+        if ($folder->getDescription() !== null) {
+            $parts[] = 'Description du dossier : ' . $folder->getDescription();
+        }
+        if ($folder->getInstructions() !== null) {
+            $parts[] = "Instructions spécifiques à ce dossier (prioritaires pour cette session) :\n" . $folder->getInstructions();
+        }
+        $kbIds = $folder->getKbItemIds();
+        if ($kbIds !== [] && $this->workspaceKnowledge !== null) {
+            $linked = [];
+            foreach (array_slice($kbIds, 0, 10) as $kbId) {
+                try {
+                    $item = $this->workspaceKnowledge->getItem($conversation->getWorkspace(), $kbId);
+                    if ($item === null) {
+                        continue;
+                    }
+                    $excerpt = trim((string) ($item['summary'] ?? $item['content'] ?? ''));
+                    if (mb_strlen($excerpt) > 600) {
+                        $excerpt = mb_substr($excerpt, 0, 600) . '…';
+                    }
+                    $linked[] = sprintf('- **%s** (id: %s)%s', (string) $item['title'], $kbId, $excerpt !== '' ? " : {$excerpt}" : '');
+                } catch (Throwable) {
+                    continue;
+                }
+            }
+            if ($linked !== []) {
+                $parts[] = "Documents de référence attachés à ce dossier (utilise `search_company_knowledge` ou `use_knowledge_asset` pour consulter le détail complet si besoin) :\n" . implode("\n", $linked);
+            }
+        }
+        $parts[] = '</dossier_projet>';
+
+        return implode("\n\n", $parts);
     }
 
     /** @return array<string,mixed> */
