@@ -544,7 +544,10 @@ function useResizableRailWidth(containerRef) {
 
     const maxAllowed = useCallback(() => {
         const containerWidth = containerRef.current?.clientWidth || window.innerWidth;
-        return Math.min(RAIL_MAX_HARD, Math.max(500, Math.floor(containerWidth * 0.65)));
+        return Math.min(
+            RAIL_MAX_HARD,
+            Math.max(RAIL_MIN_WIDTH, Math.min(Math.floor(containerWidth * 0.55), containerWidth - 460)),
+        );
     }, [containerRef]);
 
     const persist = useCallback((next) => {

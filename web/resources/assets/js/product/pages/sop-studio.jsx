@@ -1787,22 +1787,53 @@ export function SopStudioPage() {
         navigate('/app/chat', { state: { draft: prompts[mode], creationMode: mode } });
     };
 
+    const clampSopDrawerWidth = useCallback((candidate, containerEl) => {
+        const containerW = containerEl?.clientWidth || editorPaneRef.current?.parentElement?.clientWidth || (window.innerWidth - 240);
+        const minDrawer = 320;
+        const minEditor = 460;
+        const maxDrawer = Math.min(680, Math.max(minDrawer, containerW - minEditor));
+        return Math.round(Math.max(minDrawer, Math.min(maxDrawer, candidate)));
+    }, []);
+
+    // Re-clamp right drawer automatically when the sidebar or browser window resizes.
+    useEffect(() => {
+        const container = editorPaneRef.current?.parentElement;
+        if (!container) {
+            return undefined;
+        }
+        const reclamp = () => setDrawerWidth((cur) => (cur === null ? null : clampSopDrawerWidth(cur, container)));
+        if (typeof ResizeObserver !== 'undefined') {
+            const ro = new ResizeObserver(reclamp);
+            ro.observe(container);
+            return () => ro.disconnect();
+        }
+        window.addEventListener('resize', reclamp);
+        return () => window.removeEventListener('resize', reclamp);
+    }, [clampSopDrawerWidth]);
+
     const startResize = (e) => {
         e.preventDefault();
         const startX = e.clientX;
         const aside = e.currentTarget.parentElement;
+        const container = aside?.parentElement || editorPaneRef.current?.parentElement;
         const startW = aside ? aside.getBoundingClientRect().width : 440;
+        const prevCursor = document.body.style.cursor;
+        const prevSelect = document.body.style.userSelect;
+        document.body.style.cursor = 'col-resize';
+        document.body.style.userSelect = 'none';
         const onMove = (ev) => {
-            const maxW = Math.max(360, window.innerWidth - 460);
-            const next = Math.max(320, Math.min(maxW, startW + (startX - ev.clientX)));
-            setDrawerWidth(next);
+            setDrawerWidth(clampSopDrawerWidth(startW + (startX - ev.clientX), container));
         };
         const onUp = () => {
+            document.body.style.cursor = prevCursor;
+            document.body.style.userSelect = prevSelect;
             window.removeEventListener('pointermove', onMove);
             window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('pointercancel', onUp);
         };
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
     };
 
     if (error) return error?.status === 403 ? <Forbidden /> : <LoadError error={error} retry={reload} />;
@@ -2899,7 +2930,7 @@ export function SopStudioPage() {
             {/* RIGHT PANE (optional): AI Live Interviewer — docked on the right like the document editor */}
             {showAiPanel && (
                 <aside
-                    className="relative flex min-h-0 w-full shrink-0 flex-col border-l border-hairline bg-surface md:w-[min(42vw,460px)]"
+                    className="relative flex min-h-0 w-full shrink-0 flex-col border-l border-hairline bg-surface md:w-[min(42vw,460px)] md:min-w-[320px] md:max-w-[calc(100%-460px)]"
                     style={drawerWidth ? { width: `${drawerWidth}px` } : undefined}
                     data-testid="sop-interview-pane"
                 >

@@ -879,14 +879,19 @@ function useThreads(session) {
 }
 
 const SIDEBAR_DEFAULT_WIDTH = 240;
-const SIDEBAR_MIN_WIDTH = 200;
-const SIDEBAR_MAX_WIDTH = 420;
+const SIDEBAR_MIN_WIDTH = 228;
+const SIDEBAR_MAX_HARD = 340;
+const maxSidebarWidth = () => {
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 1440;
+    // Never let the sidebar take more than 28% of the viewport or leave less than 720px for content.
+    return Math.max(SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_HARD, Math.floor(vw * 0.28), vw - 720));
+};
 const clampSidebarWidth = (value) => {
     const parsed = Number(value);
     if (!Number.isFinite(parsed)) {
         return SIDEBAR_DEFAULT_WIDTH;
     }
-    return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, Math.round(parsed)));
+    return Math.min(maxSidebarWidth(), Math.max(SIDEBAR_MIN_WIDTH, Math.round(parsed)));
 };
 
 /**
@@ -906,6 +911,13 @@ export function Frame({ sidebar, home, other, bare, wide, brand, children }) {
     useEffect(() => {
         document.getElementById('content')?.scrollTo(0, 0);
     }, [pathname]);
+
+    // Re-clamp sidebar width whenever the browser window narrows so views never break.
+    useEffect(() => {
+        const onWindowResize = () => setSidebarWidth((cur) => clampSidebarWidth(cur));
+        window.addEventListener('resize', onWindowResize);
+        return () => window.removeEventListener('resize', onWindowResize);
+    }, []);
 
     const persistWidth = useCallback((nextWidth) => {
         const clamped = clampSidebarWidth(nextWidth);
@@ -976,7 +988,7 @@ export function Frame({ sidebar, home, other, bare, wide, brand, children }) {
             persistWidth(SIDEBAR_MIN_WIDTH);
         } else if (event.key === 'End') {
             event.preventDefault();
-            persistWidth(SIDEBAR_MAX_WIDTH);
+            persistWidth(maxSidebarWidth());
         } else if (event.key === 'Enter' || event.key === '0') {
             event.preventDefault();
             persistWidth(SIDEBAR_DEFAULT_WIDTH);
@@ -1028,7 +1040,7 @@ export function Frame({ sidebar, home, other, bare, wide, brand, children }) {
                         aria-orientation="vertical"
                         aria-label={__('Resize the sidebar')}
                         aria-valuemin={SIDEBAR_MIN_WIDTH}
-                        aria-valuemax={SIDEBAR_MAX_WIDTH}
+                        aria-valuemax={maxSidebarWidth()}
                         aria-valuenow={sidebarWidth}
                         tabIndex={0}
                         data-testid="sidebar-resizer"
