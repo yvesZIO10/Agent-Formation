@@ -187,7 +187,7 @@ export function MarketHome() {
         <Frame>
             {/* Editorial storefront hero */}
             <section
-                className="mb-8 rounded-2xl border border-stroke bg-surface p-6 shadow-float sm:p-8"
+                className="mb-8 rounded-2xl border border-hairline bg-surface p-6 shadow-[0_2px_12px_-6px_rgba(17,17,19,0.06)] sm:p-8"
                 data-testid="market-hero"
             >
                 <div className="grid gap-5">
@@ -196,10 +196,10 @@ export function MarketHome() {
                             <BookOpen className="size-3.5" aria-hidden />
                             {__('Open e-learning')}
                         </span>
-                        <h1 className="max-w-3xl text-balance text-2xl font-semibold tracking-tight sm:text-4xl">
+                        <h1 className="max-w-3xl text-balance font-editorial text-3xl font-medium tracking-[-0.02em] sm:text-4xl">
                             {__('Learn on real business software.')}
                         </h1>
-                        <p className="max-w-2xl text-sm leading-6 text-label-2 sm:text-base">
+                        <p className="max-w-2xl font-sans text-sm leading-6 text-label-2 sm:text-base">
                             {__('Courses built by companies on their own tools. Try free preview lessons before buying, and earn a verifiable certificate.')}
                         </p>
                     </div>
@@ -594,8 +594,8 @@ export function MarketCourse() {
                         </header>
 
                         {course.objectives?.length > 0 && (
-                            <section className="rounded-2xl border border-stroke bg-surface p-6">
-                                <h2 className="mb-4 font-sans text-base font-semibold">{__('What you will learn')}</h2>
+                            <section className="rounded-2xl border border-hairline bg-surface p-6">
+                                <h2 className="mb-4 font-editorial text-xl font-medium tracking-[-0.015em] text-label-1">{__('What you will learn')}</h2>
                                 <ul className="grid gap-3 sm:grid-cols-2">
                                     {course.objectives.map((line) => (
                                         <li key={line} className="flex items-start gap-2.5 text-sm leading-6 text-label-1">
@@ -609,7 +609,7 @@ export function MarketCourse() {
 
                         {(course.pitch || course.description) && (
                             <section className="grid gap-3">
-                                <h2 className="font-sans text-base font-semibold">{__('About this course')}</h2>
+                                <h2 className="font-editorial text-xl font-medium tracking-[-0.015em] text-label-1">{__('About this course')}</h2>
                                 {course.pitch ? (
                                     <div
                                         className="prose-thread max-w-none text-sm"
@@ -625,7 +625,7 @@ export function MarketCourse() {
 
                         {course.requirements?.length > 0 && (
                             <section className="grid gap-2">
-                                <h2 className="font-sans text-base font-semibold">{__('Prerequisites')}</h2>
+                                <h2 className="font-editorial text-xl font-medium tracking-[-0.015em] text-label-1">{__('Prerequisites')}</h2>
                                 <ul className="list-disc space-y-1.5 pl-5 text-sm text-label-2">
                                     {course.requirements.map((line) => <li key={line}>{line}</li>)}
                                 </ul>
@@ -635,7 +635,7 @@ export function MarketCourse() {
                         <section id="programme" className="grid scroll-mt-20 gap-3">
                             <div className="flex flex-wrap items-baseline justify-between gap-2">
                                 <div>
-                                    <h2 className="font-sans text-base font-semibold">{__('Programme')}</h2>
+                                    <h2 className="font-editorial text-xl font-medium tracking-[-0.015em] text-label-1">{__('Programme')}</h2>
                                     <p className="text-xs text-label-3">
                                         {totalSections === 1 ? __('1 section') : __(':count sections', { count: totalSections })}
                                         {' · '}
@@ -648,7 +648,7 @@ export function MarketCourse() {
                                     </Button>
                                 )}
                             </div>
-                            <div className="overflow-hidden rounded-2xl border border-stroke bg-surface">
+                            <div className="overflow-hidden rounded-2xl border border-hairline bg-surface">
                                 <Sections course={course} lessons={lessons} current={null} onOpen={setOpenLessonId} progress={{}} />
                             </div>
                         </section>
@@ -682,9 +682,9 @@ export function MarketCourse() {
                                         type="button"
                                         onClick={() => setOpenLessonId(firstFree.id)}
                                         data-testid="market-cover-preview"
-                                        className="group absolute inset-0 flex items-center justify-center bg-black/5 transition-colors duration-200 hover:bg-black/20"
+                                        className="group absolute inset-0 flex items-end justify-start bg-gradient-to-t from-black/45 via-transparent to-transparent p-3 transition-opacity duration-200 hover:from-black/55"
                                     >
-                                        <span className="inline-flex items-center gap-2 rounded-full bg-surface/95 px-4 py-2 text-xs font-semibold text-label-1 shadow-float ring-1 ring-black/10 backdrop-blur-md transition-transform duration-200 group-hover:scale-105">
+                                        <span className="inline-flex items-center gap-2 rounded-full bg-surface/95 px-3.5 py-1.5 text-xs font-medium text-label-1 shadow-float ring-1 ring-black/10 backdrop-blur-md transition-transform duration-200 group-hover:scale-[1.03]">
                                             <Play className="size-3.5 fill-primary text-primary" aria-hidden />
                                             {__('Watch the free preview')}
                                         </span>
@@ -694,7 +694,7 @@ export function MarketCourse() {
 
                             <div className="grid gap-5 p-5">
                                 <div className="grid gap-0.5">
-                                    <span className="text-3xl font-semibold tracking-tight tabular-nums text-label-1" data-testid="market-price">
+                                    <span className="text-3xl font-semibold tracking-normal tabular-nums text-label-1" data-testid="market-price">
                                         {price(course.price)}
                                     </span>
                                     <span className="text-xs text-label-3">

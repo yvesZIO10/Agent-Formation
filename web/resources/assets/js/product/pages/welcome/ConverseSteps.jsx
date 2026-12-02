@@ -136,12 +136,12 @@ export function ConverseSteps() {
     const enter = 'transition-[opacity,transform] duration-700 ease-out motion-reduce:transition-none';
 
     return (
-        <section className="bg-ground text-label-1 dark:bg-ground dark:text-label-1" id="comment-ca-marche" data-testid="landing-steps">
-            <div className="mx-auto max-w-6xl border-x border-hairline px-4 py-16 sm:px-8 sm:py-24 dark:border-white/[0.08]">
+        <section className="bg-surface text-label-1" id="comment-ca-marche" data-testid="landing-steps">
+            <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-24">
                 <div className="mb-16 grid gap-8 lg:grid-cols-12 lg:items-end">
                     <div className="flex flex-col gap-5 lg:col-span-7">
                         <BracketBadge>{__('How it works')}</BracketBadge>
-                        <h2 className="text-3xl font-semibold leading-[1.08] tracking-[-0.035em] text-label-1 sm:text-5xl dark:text-label-1">
+                        <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
                             {__('You decide in the chat.')}{' '}
                             <span className="text-[#FA5D19]">{__('The agent does the rest.')}</span>
                         </h2>

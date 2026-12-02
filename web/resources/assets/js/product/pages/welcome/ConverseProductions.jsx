@@ -96,14 +96,14 @@ export function ConverseProductions() {
     return (
         <section
             ref={section}
-            className="bg-ground text-label-1 dark:bg-ground dark:text-label-1"
+            className="bg-surface text-label-1"
             id="productions" data-testid="landing-productions"
         >
-            <div className="mx-auto max-w-6xl border-x border-hairline px-4 py-16 sm:px-8 sm:py-24 dark:border-white/[0.08]">
+            <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-24">
                 <div className="mb-12 grid gap-8 lg:grid-cols-12 lg:items-end">
                     <div className="flex flex-col gap-5 lg:col-span-7">
                         <BracketBadge>{__('One prompt, four productions')}</BracketBadge>
-                        <h2 className="text-3xl font-semibold leading-[1.08] tracking-[-0.035em] text-label-1 sm:text-5xl dark:text-label-1">
+                        <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
                             {__('Say what you need,')}{' '}
                             <span className="text-[#FA5D19]">{__('it gets produced.')}</span>
                         </h2>

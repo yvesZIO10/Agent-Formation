@@ -10,15 +10,15 @@ import { BracketAction, BracketBadge, BracketIcon } from './ConversePrimitives';
 export function ConverseFeatures({ primaryCta }) {
     return (
         <section
-            className="bg-ground text-label-1 dark:bg-ground dark:text-label-1"
+            className="bg-surface text-label-1"
             data-testid="landing-features"
         >
-            <div className="mx-auto max-w-6xl border-x border-hairline px-4 py-16 sm:px-8 sm:py-24 dark:border-white/[0.08]">
+            <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-24">
                 {/* Exact Converse 2-column split header */}
                 <div className="mb-14 grid gap-8 lg:grid-cols-12 lg:items-end">
                     <div className="flex flex-col gap-5 lg:col-span-7">
                         <BracketBadge>{__('Our capabilities')}</BracketBadge>
-                        <h2 className="text-3xl font-semibold tracking-[-0.035em] leading-[1.08] text-label-1 sm:text-5xl dark:text-label-1">
+                        <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
                             {__('Everything you need to film, train and')}{' '}
                             <span className="text-[#FA5D19]">{__('certify')}</span>
                         </h2>
@@ -81,33 +81,32 @@ export function ConverseFeatures({ primaryCta }) {
                         </div>
                     </article>
 
-                    {/* Card 2 (span 1): Stark #111111 obsidian inversion (Hyper signature dark focal block!) */}
-                    <article className="flex flex-col justify-between gap-6 rounded-2xl border border-[#111111] bg-[#111111] p-6 text-white sm:p-8 dark:border-white/15 dark:bg-surface-2">
+                    {/* Card 2 (span 1): Clean Claude Pure White focal card */}
+                    <article className="flex flex-col justify-between gap-6 rounded-2xl border border-stroke bg-surface-2/60 p-6 shadow-[0_4px_20px_-10px_rgba(17,17,19,0.08)] sm:p-8">
                         <div className="flex flex-col items-start gap-5">
-                            <BracketIcon dark>
+                            <BracketIcon>
                                 <Radio className="size-5" aria-hidden />
                             </BracketIcon>
                             <div className="space-y-2.5">
-                                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#FA5D19]">
-                                    <span className="size-1.5 rounded-full bg-[#FA5D19]" aria-hidden="true" />
+                                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+                                    <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
                                     {__('1 shared live · N learners')}
                                 </span>
-                                <h3 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">
+                                <h3 className="text-xl font-semibold tracking-tight text-label-1 sm:text-2xl">
                                     {__('One live agent 24/7, raised-hand priority.')}
                                 </h3>
-                                <p className="text-sm leading-6 text-white/65">
+                                <p className="text-sm leading-6 text-label-2">
                                     {__('All learners hear the same live agent with priority raised-hand queue and strict guardrails.')}
                                 </p>
                             </div>
                         </div>
 
                         <div className="space-y-4">
-                            <div className="flex items-center justify-between rounded-lg border border-white/12 bg-white/[0.05] px-3 py-2 font-mono text-[11px] text-white/80">
+                            <div className="flex items-center justify-between rounded-xl border border-hairline bg-surface px-3 py-2 text-xs text-label-2">
                                 <span>✋ {__('Hand raised · Queue #1')}</span>
-                                <span className="text-[#FA5D19]">LIVE</span>
+                                <span className="font-semibold text-primary">LIVE</span>
                             </div>
                             <BracketAction
-                                dark
                                 to={primaryCta.spa ? primaryCta.href : undefined}
                                 href={!primaryCta.spa ? primaryCta.href : undefined}
                             >

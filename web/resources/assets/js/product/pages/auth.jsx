@@ -16,31 +16,30 @@ function safeRedirect(path) {
 
 function Page({ title, description, children, footer, audience = __('For companies and their teams.') }) {
     return (
-        <div className="grid min-h-dvh lg:grid-cols-[1fr_minmax(26rem,32rem)]">
-            <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-white/[0.08] bg-[#111111] p-12 text-[#F8F7F4] lg:flex">
-                <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#FA5D19]/70 to-transparent" />
-                <Logo className="text-xl text-white" />
+        <div className="grid min-h-dvh bg-surface lg:grid-cols-[1fr_minmax(26rem,32rem)]">
+            <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-hairline bg-ground p-12 text-label-1 lg:flex">
+                <Logo className="text-xl text-label-1" />
                 <div className="grid max-w-md gap-5">
-                    <span className="inline-flex w-fit items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-[#FA5D19]">
-                        <span className="size-1.5 bg-[#FA5D19]" aria-hidden="true" />
-                        AGENT-FORMATION
+                    <span className="inline-flex w-fit items-center gap-2 rounded-full border border-hairline bg-surface px-3 py-1 text-xs font-medium text-label-2 shadow-2xs">
+                        <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+                        DemoBox
                     </span>
-                    <p className="text-3xl font-semibold leading-snug tracking-[-0.03em] text-white">
+                    <p className="font-editorial text-3xl font-medium leading-[1.18] tracking-[-0.02em] text-label-1 sm:text-4xl">
                         {__('Train your teams on your own software, with tutorials that stay up to date.')}
                     </p>
                 </div>
-                <p className="font-mono text-xs uppercase tracking-[0.08em] text-white/55">{audience}</p>
+                <p className="text-xs text-label-3">{audience}</p>
             </aside>
-            <main className="flex flex-col px-4 py-6 sm:px-10">
+            <main className="flex flex-col bg-surface px-4 py-6 sm:px-10">
                 <div className="flex items-center justify-between">
                     <Logo className="lg:invisible" />
                     <ThemeToggle />
                 </div>
                 <div className="m-auto w-full max-w-sm py-8">
-                    <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
-                    {description && <p className="mt-2 text-sm text-muted-foreground">{description}</p>}
+                    <h1 className="font-editorial text-2xl font-medium tracking-[-0.02em] text-label-1 sm:text-3xl">{title}</h1>
+                    {description && <p className="mt-2 text-sm text-label-2">{description}</p>}
                     <div className="mt-6">{children}</div>
-                    {footer && <p className="mt-6 text-center text-sm text-muted-foreground">{footer}</p>}
+                    {footer && <p className="mt-6 text-center text-sm text-label-2">{footer}</p>}
                 </div>
             </main>
         </div>
