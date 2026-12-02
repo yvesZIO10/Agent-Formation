@@ -7,7 +7,7 @@ import { __ } from '../../base/translate';
 import { markdownToProductHtml } from '../../base/markdown';
 import { cn, api, humanError, upload } from '../lib';
 import { Button } from './button';
-import { createRealtimeBuffer, joinDictation, localeForSpeechRecognition, shortLanguageCode } from './dictation-helpers';
+import { createRealtimeBuffer, isRealtimeQuotaOrAuthError, joinDictation, localeForSpeechRecognition, shortLanguageCode } from './dictation-helpers';
 import { IconButton } from './icon-button';
 import { computePopdownPlacement } from './popdown';
 import { Tooltip } from './tooltip';
@@ -762,6 +762,8 @@ function waitIceGathered(pc, timeoutMs = 650) {
 }
 
 const WAVE_BARS = [0.45, 0.85, 1.0, 0.78, 0.5];
+/** Skip OpenAI Realtime for 10 min after a confirmed billing/quota/auth failure so subsequent clicks start Local Whisper immediately. */
+let realtimeCooldownUntil = 0;
 
 /** Compact 5-bar equalizer driven directly via refs at 60fps (zero React re-renders per audio frame). */
 function LiveWaveBars({ barsRef }) {
@@ -929,7 +931,7 @@ export function ChatDictation({
                     energy += data[i];
                 }
                 const norm = Math.min(1, energy / (15 * 145));
-                if (norm > 0.08) {
+                if (norm > 0.035) {
                     session.hadVoiceSinceSnapshot = true;
                     session.everHeardVoice = true;
                 }
@@ -971,8 +973,8 @@ export function ChatDictation({
         session.rafId = requestAnimationFrame(tick);
     };
 
-    /** Tier 3: Progressive Live Local Whisper (works in every browser & offline). */
-    const startLocalWhisper = (stream, session, lang) => {
+    /** Progressive Live Local Whisper (works in every browser, on-premise, zero external quota). */
+    const startLocalWhisper = (stream, session, lang, { initialChunks = null, initialMime = null } = {}) => {
         const preferred = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4']
             .find((m) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported?.(m));
         const media = preferred ? new MediaRecorder(stream, { mimeType: preferred }) : new MediaRecorder(stream);
@@ -982,15 +984,17 @@ export function ChatDictation({
         let inFlight = false;
         let lastUploadedChunks = 0;
         let snapshotAbort = null;
+        let initialTranscriptPromise = null;
 
         session.media = media;
         if (!session.analyser) {
             attachAudioMeter(stream, session);
         }
 
-        const uploadBlob = async (blob, signal) => {
+        const uploadBlob = async (blob, signal, blobMime = mime) => {
+            const blobExt = blobMime.includes('mp4') ? 'm4a' : blobMime.includes('ogg') ? 'ogg' : 'webm';
             const form = new FormData();
-            form.append('audio', blob, `dictee.${ext}`);
+            form.append('audio', blob, `dictee.${blobExt}`);
             form.append('language', lang);
             // Use fetch directly when aborting intermediate snapshots so stale chunks never overwrite newer ones.
             const csrf = document.cookie.match(/(?:^|;\s*)csrf=([^;]+)/)?.[1];
@@ -1015,13 +1019,40 @@ export function ChatDictation({
             return String(data.text || '').trim();
         };
 
+        // If escalated mid-session from Realtime WebRTC, recover everything already spoken immediately!
+        if (Array.isArray(initialChunks) && initialChunks.length > 0) {
+            const recoveredMime = initialMime || mime;
+            const recoveredBlob = new Blob(initialChunks, { type: recoveredMime });
+            if (recoveredBlob.size >= 400) {
+                inFlight = true;
+                initialTranscriptPromise = uploadBlob(recoveredBlob, undefined, recoveredMime)
+                    .then((clean) => {
+                        if (!session.disposed && !session.cancelled && clean) {
+                            prefixRef.current = joinDictation(prefixRef.current, clean);
+                            emitLive('');
+                            if (onChangeRef.current) {
+                                lastEmittedRef.current = prefixRef.current;
+                                onChangeRef.current(prefixRef.current);
+                            }
+                            lastDictatedRef.current = clean;
+                        }
+                    })
+                    .catch(() => {
+                        // Non-fatal: ongoing live recording continues cleanly.
+                    })
+                    .finally(() => {
+                        inFlight = false;
+                    });
+            }
+        }
+
         media.ondataavailable = (e) => {
             if (e.data && e.data.size > 0) {
                 chunks.push(e.data);
             }
         };
 
-        // Stream live progressive snapshots every 2.2 s whenever speech energy was detected.
+        // Stream live progressive snapshots every 1.8 s whenever speech energy was detected.
         session.snapshotTimer = setInterval(async () => {
             if (session.disposed || session.stopping || inFlight || chunks.length === lastUploadedChunks) {
                 return;
@@ -1030,7 +1061,7 @@ export function ChatDictation({
                 return;
             }
             const snap = new Blob(chunks, { type: mime });
-            if (snap.size < 1200) {
+            if (snap.size < 1000) {
                 return;
             }
             inFlight = true;
@@ -1043,16 +1074,23 @@ export function ChatDictation({
                     lastUploadedChunks = sentCount;
                     emitLive(clean);
                 }
-            } catch {
-                // Non-fatal intermediate snapshot error: final pass on stop will recover cleanly.
+            } catch (err) {
+                if (err?.code === 'transcription_unavailable' && !session.disposed && !session.stopping) {
+                    clearInterval(session.snapshotTimer);
+                    try { media.stop(); } catch { /* ignore */ }
+                    startBrowserSpeech(session, lang).catch(() => {});
+                }
             } finally {
                 inFlight = false;
             }
-        }, 2200);
+        }, 1800);
 
         session.finish = async () => {
             clearInterval(session.snapshotTimer);
             snapshotAbort?.abort();
+            if (initialTranscriptPromise) {
+                await initialTranscriptPromise;
+            }
 
             await new Promise((resolve) => {
                 if (media.state === 'inactive') {
@@ -1125,6 +1163,7 @@ export function ChatDictation({
         let committed = '';
         let interim = '';
         let recognition = null;
+        let emptyRestarts = 0;
 
         const publish = () => {
             const combined = [committed.trim(), interim.trim()].filter(Boolean).join(' ');
@@ -1150,10 +1189,11 @@ export function ChatDictation({
                     resolve();
                 }
             };
-            recognition.onspeechstart = () => { session.speaking = true; };
+            recognition.onspeechstart = () => { session.speaking = true; emptyRestarts = 0; };
             recognition.onspeechend = () => { session.speaking = false; };
             recognition.onresult = (event) => {
                 session.speaking = true;
+                emptyRestarts = 0;
                 let finalChunk = '';
                 let nextInterim = '';
                 for (let i = event.resultIndex; i < event.results.length; i += 1) {
@@ -1182,7 +1222,7 @@ export function ChatDictation({
                     return;
                 }
                 // Fatal mid-session service failure (e.g. Chromium webview / Brave blocking Google STT):
-                // escalate seamlessly to Tier 3 (Progressive Local Whisper) while keeping already-dictated words.
+                // escalate seamlessly to Local Whisper while keeping already-dictated words.
                 if (['network', 'service-not-allowed', 'language-not-supported', 'audio-capture'].includes(code) && !session.stopping) {
                     try { recognition.abort(); } catch { /* ignore */ }
                     prefixRef.current = lastEmittedRef.current || prefixRef.current;
@@ -1209,8 +1249,23 @@ export function ChatDictation({
                     publish();
                 }
                 if (settled && !session.disposed && !session.stopping) {
+                    emptyRestarts += 1;
+                    if (emptyRestarts >= 3 && !committed.trim()) {
+                        navigator.mediaDevices.getUserMedia({
+                            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+                        }).then((freshStream) => {
+                            if (session.disposed || session.stopping) {
+                                freshStream.getTracks().forEach((t) => t.stop());
+                                return;
+                            }
+                            session.stream = freshStream;
+                            cancelAnimationFrame(session.rafId);
+                            startLocalWhisper(freshStream, session, lang);
+                        }).catch(() => stopSession());
+                        return;
+                    }
                     // Chrome ends continuous recognition after quiet pauses: restart transparently.
-                    setTimeout(() => launch(), 120);
+                    setTimeout(() => launch(), 180);
                 }
             };
 
@@ -1245,9 +1300,9 @@ export function ChatDictation({
         }, 2500);
     });
 
-    /** Tier 1: OpenAI Realtime Transcription over WebRTC (`gpt-4o-mini-transcribe`). */
+    /** Tier 1: OpenAI Realtime Transcription over WebRTC (`gpt-4o-mini-transcribe`) with zero-loss Whisper backup. */
     const startRealtimeWebRTC = async (stream, session, lang) => {
-        if (!liveSessionEndpoint || typeof RTCPeerConnection === 'undefined') {
+        if (!liveSessionEndpoint || typeof RTCPeerConnection === 'undefined' || Date.now() < realtimeCooldownUntil) {
             throw new Error('realtime_disabled');
         }
 
@@ -1255,6 +1310,80 @@ export function ChatDictation({
         const buffer = createRealtimeBuffer();
         let resolveFinalCommit = null;
         let speechActive = false;
+        let everReceivedTranscript = false;
+        let escalated = false;
+        let stallTimer = null;
+
+        // Parallel lightweight MediaRecorder backup so if Realtime fails mid-sentence (e.g. quota exhausted /
+        // WebRTC drop), we escalate seamlessly to Local Whisper WITHOUT losing a single already-spoken word.
+        const backupChunks = [];
+        let backupRecorder = null;
+        let backupMime = 'audio/webm';
+        try {
+            if (typeof MediaRecorder !== 'undefined') {
+                const pref = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4']
+                    .find((m) => MediaRecorder.isTypeSupported?.(m));
+                backupRecorder = pref ? new MediaRecorder(stream, { mimeType: pref }) : new MediaRecorder(stream);
+                backupMime = backupRecorder.mimeType || pref || 'audio/webm';
+                backupRecorder.ondataavailable = (e) => {
+                    if (e.data && e.data.size > 0) {
+                        backupChunks.push(e.data);
+                    }
+                };
+                session.media = backupRecorder;
+            }
+        } catch {
+            backupRecorder = null;
+        }
+
+        const stopBackupAndCollect = () => new Promise((resolve) => {
+            if (!backupRecorder || backupRecorder.state === 'inactive') {
+                resolve(backupChunks.slice());
+                return;
+            }
+            const timer = setTimeout(() => resolve(backupChunks.slice()), 600);
+            backupRecorder.onstop = () => {
+                clearTimeout(timer);
+                resolve(backupChunks.slice());
+            };
+            try {
+                backupRecorder.stop();
+            } catch {
+                clearTimeout(timer);
+                resolve(backupChunks.slice());
+            }
+        });
+
+        const clearStallTimer = () => {
+            if (stallTimer) {
+                clearTimeout(stallTimer);
+                stallTimer = null;
+            }
+        };
+
+        const escalateToLocalWhisper = async (err) => {
+            if (escalated || session.disposed || session.stopping) {
+                return;
+            }
+            escalated = true;
+            clearStallTimer();
+            if (isRealtimeQuotaOrAuthError(err)) {
+                realtimeCooldownUntil = Date.now() + 10 * 60_000;
+            }
+            try { dc.onclose = null; dc.onmessage = null; dc.close(); } catch { /* ignore */ }
+            try { pc.onconnectionstatechange = null; pc.close(); } catch { /* ignore */ }
+            session.dc = null;
+            session.pc = null;
+
+            const captured = await stopBackupAndCollect();
+            if (session.disposed || session.stopping || !session.stream) {
+                return;
+            }
+            // Keep any already-transcribed Realtime words as prefix, recover untranscribed audio via Local Whisper.
+            prefixRef.current = lastEmittedRef.current || prefixRef.current;
+            const useBackup = !everReceivedTranscript ? captured : null;
+            startLocalWhisper(session.stream, session, lang, { initialChunks: useBackup, initialMime: backupMime });
+        };
 
         session.pc = pc;
         stream.getTracks().forEach((track) => pc.addTrack(track, stream));
@@ -1281,21 +1410,38 @@ export function ChatDictation({
         });
 
         dc.onmessage = (e) => {
-            if (session.disposed || session.cancelled) {
+            if (session.disposed || session.cancelled || escalated) {
                 return;
             }
             try {
                 const event = JSON.parse(e.data);
                 if (event.type === 'input_audio_buffer.speech_started') {
                     speechActive = true;
+                    session.everHeardVoice = true;
+                    session.hadVoiceSinceSnapshot = true;
+                    clearStallTimer();
                     return;
                 }
                 if (event.type === 'input_audio_buffer.speech_stopped') {
                     speechActive = false;
+                    // Watchdog: if OpenAI never transcribes a completed utterance within 3.5s, fall back seamlessly.
+                    if (!everReceivedTranscript && !stallTimer) {
+                        stallTimer = setTimeout(() => {
+                            if (!everReceivedTranscript && !session.disposed && !session.stopping) {
+                                escalateToLocalWhisper('realtime_transcript_timeout');
+                            }
+                        }, 3500);
+                    }
                     return;
                 }
                 const res = buffer.applyEvent(event);
+                if (res.failed) {
+                    escalateToLocalWhisper(res.error);
+                    return;
+                }
                 if (res.changed) {
+                    everReceivedTranscript = true;
+                    clearStallTimer();
                     emitLive(res.text);
                 }
                 if (res.completed && resolveFinalCommit && !buffer.hasPending()) {
@@ -1313,10 +1459,18 @@ export function ChatDictation({
             throw new Error('aborted');
         }
 
-        const answer = await api('POST', liveSessionEndpoint, {
-            sdp: pc.localDescription.sdp,
-            language: lang,
-        });
+        let answer;
+        try {
+            answer = await api('POST', liveSessionEndpoint, {
+                sdp: pc.localDescription.sdp,
+                language: lang,
+            });
+        } catch (err) {
+            if (isRealtimeQuotaOrAuthError(err) || err?.status === 503) {
+                realtimeCooldownUntil = Date.now() + 10 * 60_000;
+            }
+            throw err;
+        }
         if (session.disposed || session.stopping) {
             throw new Error('aborted');
         }
@@ -1327,23 +1481,28 @@ export function ChatDictation({
             throw new Error('aborted');
         }
 
-        // If the remote channel closes unexpectedly mid-session, release the mic cleanly and keep transcribed text.
+        // Start parallel zero-loss backup recorder once WebRTC is live.
+        try { backupRecorder?.start(250); } catch { /* ignore */ }
+
+        // Post-connect drop handlers: seamlessly escalate to Local Whisper instead of dropping dictation.
+        pc.onconnectionstatechange = () => {
+            if (!session.disposed && !session.stopping && !escalated && pc.connectionState === 'failed') {
+                escalateToLocalWhisper('realtime_ice_failed');
+            }
+        };
         dc.onclose = () => {
-            if (!session.disposed && !session.stopping) {
-                session.stopping = true;
-                session.dispose();
-                if (sessionRef.current === session) {
-                    sessionRef.current = null;
-                }
-                setState('idle');
+            if (!session.disposed && !session.stopping && !escalated) {
+                escalateToLocalWhisper('realtime_dc_closed');
             }
         };
 
         session.finish = async () => {
+            clearStallTimer();
+            const captured = await stopBackupAndCollect();
             // Commit any trailing speech still in the audio buffer so the last word is never clipped.
             if (dc.readyState === 'open' && (speechActive || buffer.hasPending() || session.hadVoiceSinceSnapshot)) {
                 setState('writing');
-                if (speechActive) {
+                if (speechActive || !everReceivedTranscript) {
                     try {
                         dc.send(JSON.stringify({ type: 'input_audio_buffer.commit' }));
                     } catch {
@@ -1351,12 +1510,33 @@ export function ChatDictation({
                     }
                 }
                 await new Promise((resolve) => {
-                    const timer = setTimeout(resolve, 900);
+                    const timer = setTimeout(resolve, 2200);
                     resolveFinalCommit = () => {
                         clearTimeout(timer);
                         resolve();
                     };
                 });
+            }
+
+            // Final zero-loss guarantee: if Realtime produced nothing despite detected speech, transcribe backup locally!
+            if (!session.cancelled && !lastDictatedRef.current && captured.length > 0 && (session.everHeardVoice || backupChunks.length >= 2)) {
+                const fallbackBlob = new Blob(captured, { type: backupMime });
+                if (fallbackBlob.size >= 400) {
+                    setState('writing');
+                    try {
+                        const fallbackExt = backupMime.includes('mp4') ? 'm4a' : backupMime.includes('ogg') ? 'ogg' : 'webm';
+                        const form = new FormData();
+                        form.append('audio', fallbackBlob, `dictee.${fallbackExt}`);
+                        form.append('language', lang);
+                        const { text } = await upload(endpoint, form);
+                        const clean = String(text || '').trim();
+                        if (clean) {
+                            emitLive(clean);
+                        }
+                    } catch {
+                        // Local Whisper unavailable; fall through cleanly.
+                    }
+                }
             }
         };
 
@@ -1427,7 +1607,7 @@ export function ChatDictation({
         setState('connecting');
         attachAudioMeter(stream, session);
 
-        // Tier 1: OpenAI Realtime WebRTC (`gpt-4o-mini-transcribe`)
+        // Tier 1: OpenAI Realtime WebRTC (`gpt-4o-mini-transcribe`) when configured & healthy
         try {
             await startRealtimeWebRTC(stream, session, lang);
             return;
@@ -1441,7 +1621,19 @@ export function ChatDictation({
             session.pc = null;
         }
 
-        // Tier 2: Browser native SpeechRecognition
+        // Tier 2: Progressive Live Local Whisper (100% on-premise, zero external quota, sub-second)
+        try {
+            if (typeof MediaRecorder !== 'undefined' && session.stream) {
+                startLocalWhisper(session.stream, session, lang);
+                return;
+            }
+        } catch {
+            if (session.disposed || session.stopping) {
+                return;
+            }
+        }
+
+        // Tier 3: Browser native SpeechRecognition fallback when MediaRecorder / Whisper is unavailable
         try {
             await startBrowserSpeech(session, lang);
             return;
@@ -1449,27 +1641,10 @@ export function ChatDictation({
             if (session.disposed || session.stopping) {
                 return;
             }
-        }
-
-        // Tier 3: Progressive Live Local Whisper (re-acquire stream if Tier 2 released it)
-        try {
-            let whisperStream = session.stream;
-            if (!whisperStream) {
-                whisperStream = await navigator.mediaDevices.getUserMedia({
-                    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
-                });
-                if (session.disposed || session.stopping) {
-                    whisperStream.getTracks().forEach((t) => t.stop());
-                    return;
-                }
-                session.stream = whisperStream;
-            }
-            startLocalWhisper(whisperStream, session, lang);
-        } catch {
             session.dispose();
             sessionRef.current = null;
             setState('idle');
-            toast.error(__('The microphone could not be opened. Check the permission of the browser.'));
+            toast.error(__('Dictation is not available on this server.'));
         }
     };
 
