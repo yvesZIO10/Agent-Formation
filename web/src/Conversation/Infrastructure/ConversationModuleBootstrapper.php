@@ -158,13 +158,14 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         }
 
         // Register strictly read-only Learner Assistant tools (excluded from creatorFull, allowed only in learnerSafe — Chantier 5).
-        foreach ([
+        $learnerToolClasses = [
             LearnerSearchKnowledgeTool::class,
             LearnerReadSectionTool::class,
             LearnerCheckProgressTool::class,
             LearnerFindOnboardingAgentTool::class,
             LearnerRecordGapTool::class,
-        ] as $learnerToolClass) {
+        ];
+        foreach ($learnerToolClasses as $learnerToolClass) {
             $registry->register($this->container->get($learnerToolClass));
         }
     }

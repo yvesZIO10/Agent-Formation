@@ -308,7 +308,10 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/workspaces/[uuid:id]/knowledge/sop/[uuid:kid]/versions/[i:ver]/restore',
         'GET /api/workspaces/[uuid:id]/knowledge/sop/[uuid:kid]/pdf',
         'POST /api/workspaces/[uuid:id]/knowledge/sop/[uuid:kid]/interview',
+        'POST /api/workspaces/[uuid:id]/knowledge/sop/[uuid:kid]/interview/stream',
+        'POST /api/workspaces/[uuid:id]/knowledge/sop/[uuid:kid]/confirm-action',
         'POST /api/workspaces/[uuid:id]/knowledge/sop/[uuid:kid]/assist',
+        'GET /api/workspaces/[uuid:id]/knowledge/captures/[*:capture]',
         'GET /api/workspaces/[uuid:id]/knowledge/sop/[uuid:kid]/comments',
         'POST /api/workspaces/[uuid:id]/knowledge/sop/[uuid:kid]/comments',
         'PATCH /api/workspaces/[uuid:id]/knowledge/sop/[uuid:kid]/comments/[uuid:cid]',
@@ -914,6 +917,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
             '[uuid:qid]' => (string) $this->b->team->getId(),
             '[:toolkit]' => 'gmail',
             '[*:asset]' => 'image.png',
+            '[*:capture]' => 'capture.png',
             '[key|subtitles|guide|slides|steps|clips|download:part]' => 'key',
             '[:fid]' => 'file_1',
             // An answer, a document, a registration, a version: none in company B either.

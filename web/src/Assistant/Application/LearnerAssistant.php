@@ -211,26 +211,29 @@ final class LearnerAssistant
             ],
         );
 
-        try {
-            [$text, $tokens, $model] = $this->runAgentTurn(
-                $context,
-                $profile,
-                $question,
-                $history,
-                $hits,
-                $readingContext,
-                $onText,
-            );
-            $allHits = $hitCollector->getArrayCopy();
-            $trimmed = ltrim($text);
-            $gapFlagged = $recordedGaps->count() > 0 && ($trimmed === '' || preg_match('/\bINCONNU\b/u', $trimmed) === 1);
-            if ($trimmed !== '' && !str_starts_with($trimmed, self::UNKNOWN) && !$gapFlagged) {
-                [$answer, $cited] = self::cite($text, $allHits);
-                $status = 'answered';
+        if ($courses !== [] || $allowedSops !== [] || self::asksAboutProgressOrOnboarding($question)) {
+            try {
+                [$text, $tokens, $model] = $this->runAgentTurn(
+                    $context,
+                    $profile,
+                    $complex,
+                    $question,
+                    $history,
+                    $hits,
+                    $readingContext,
+                    $onText,
+                );
+                $allHits = $hitCollector->getArrayCopy();
+                $trimmed = ltrim($text);
+                $gapFlagged = $recordedGaps->count() > 0 && ($trimmed === '' || preg_match('/\bINCONNU\b/u', $trimmed) === 1);
+                if ($trimmed !== '' && !str_starts_with($trimmed, self::UNKNOWN) && !$gapFlagged) {
+                    [$answer, $cited] = self::cite($text, $allHits);
+                    $status = 'answered';
+                }
+            } catch (Throwable $failed) {
+                $status = 'failed';
+                $error = $failed;
             }
-        } catch (Throwable $failed) {
-            $status = 'failed';
-            $error = $failed;
         }
 
         if ($status === 'unanswered' && $meaning === null) {
@@ -378,7 +381,9 @@ final class LearnerAssistant
 
         $allowedSops = $this->readableSopIds($workspace, $user);
         $wsRole = $this->memberships->roleOf($workspace, $user);
+        /** @var ArrayObject<int, array<string,mixed>> $hitCollector */
         $hitCollector = new ArrayObject();
+        /** @var ArrayObject<int, array<string,mixed>> $recordedGaps */
         $recordedGaps = new ArrayObject();
 
         $context = new AgentContext(
@@ -735,6 +740,11 @@ final class LearnerAssistant
         return "(La personne consulte actuellement la formation « {$courseTitle} ».)";
     }
 
+    private static function asksAboutProgressOrOnboarding(string $question): bool
+    {
+        return preg_match('/\b(progression|avancement|o[uù]\s+en\s+suis|termin[ée]e?s?|compl[eé]t[ée]e?s?|score|quiz|certificat|attestation|onboarding|agent\s+live|d[ée]mo\s+guid[ée]e?|instructeur)\b/iu', $question) === 1;
+    }
+
     /**
      * Executes one agentic turn via unified `AgentRuntime` (`CapabilityProfile::learnerSafe`),
      * streaming tokens live while holding back the first bytes until they cannot be `INCONNU`.
@@ -747,6 +757,7 @@ final class LearnerAssistant
     private function runAgentTurn(
         AgentContext $context,
         CapabilityProfile $profile,
+        bool $complex,
         string $question,
         array $history,
         array $hits,
@@ -782,12 +793,10 @@ final class LearnerAssistant
         $run = $this->runtime->run($context, $profile, $messages, [
             'system' => (string) file_get_contents($this->root . '/resources/prompts/assistant.md'),
             'max_tokens' => 1500,
-            'thinking' => ['type' => 'disabled'],
-            'on_tool_start' => static function () use (&$held, &$open, &$hadToolCall): void {
+            'thinking' => $complex ? ['type' => 'between_tools'] : ['type' => 'disabled'],
+            'on_tool_start' => static function () use (&$held, &$hadToolCall): void {
                 $hadToolCall = true;
-                if (!$open) {
-                    $held = '';
-                }
+                $held = '';
             },
             'on_text' => static function (string $delta) use (&$held, &$open, &$hadToolCall, $hits, $onText): void {
                 // Only live-stream directly when pre-loaded extracts exist and no tool round narration is expected;
@@ -811,12 +820,12 @@ final class LearnerAssistant
             },
         ]);
 
-        $finalText = trim((string) ($run['final_text'] ?? $run['text'] ?? ''));
+        $finalText = trim($run['final_text'] !== '' ? $run['final_text'] : $run['text']);
         if (!$open && $finalText !== '' && !str_starts_with(ltrim($finalText), self::UNKNOWN)) {
             $onText($finalText);
         }
 
-        return [$finalText, [(int) ($run['input_tokens'] ?? 0), (int) ($run['output_tokens'] ?? 0)], (string) ($run['model'] ?? '')];
+        return [$finalText, [$run['input_tokens'], $run['output_tokens']], $run['model']];
     }
 
     /**

@@ -88,10 +88,9 @@ final class WriteQuizTool extends TrainingTool implements ConfirmedWhen, AgentTo
 
     public function execute(AgentContext $context, array $input): array
     {
-        if ($context->user === null) {
-            throw new RuntimeException('Authentification requise pour modifier un quiz.');
+        if ($context->user === null || !$context->isCreator()) {
+            throw new RuntimeException('Seul un créateur peut modifier un quiz.');
         }
-        $this->checkCreator($context->workspace, $context->user);
 
         return $this->runForWorkspace($context->workspace, $input);
     }

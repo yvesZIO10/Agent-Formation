@@ -91,10 +91,9 @@ final class UseKnowledgeAssetTool extends TrainingTool implements AgentToolInter
 
     public function execute(AgentContext $context, array $input): array
     {
-        if ($context->user === null) {
-            throw new RuntimeException('Authentification requise pour accéder aux assets de la base de connaissances.');
+        if ($context->user === null || !$context->isCreator()) {
+            throw new RuntimeException('Seul un créateur peut accéder aux assets de la base de connaissances.');
         }
-        $this->checkCreator($context->workspace, $context->user);
 
         return $this->runInWorkspace($context->workspace, $context->user, $context->conversation, $input);
     }

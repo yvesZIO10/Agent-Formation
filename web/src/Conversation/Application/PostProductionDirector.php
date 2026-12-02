@@ -72,8 +72,8 @@ final class PostProductionDirector
         try {
             $context = new AgentContext(
                 workspace: $asset->getWorkspace(),
-                user: $thread->getUser(),
-                role: $this->memberships->roleOf($asset->getWorkspace(), $thread->getUser()),
+                user: $thread->getOwner(),
+                role: $this->memberships->roleOf($asset->getWorkspace(), $thread->getOwner()),
                 surface: AgentContext::SURFACE_POSTPROD,
                 subjectId: (string) $asset->getId(),
                 conversation: $thread,
@@ -108,7 +108,7 @@ final class PostProductionDirector
 
             $mountConfirmation = null;
             foreach ($result['pending_confirmations'] as $pending) {
-                if (($pending['name'] ?? '') === 'mount_video') {
+                if ($pending['name'] === 'mount_video') {
                     $mountConfirmation = $pending;
                     break;
                 }

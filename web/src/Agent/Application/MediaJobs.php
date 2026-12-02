@@ -526,7 +526,7 @@ class MediaJobs
      * Extracts ordered modular scenes (`[{step, html, transition, video_asset}]`) when built via `draft_2d_scene`.
      *
      * @param array<string,mixed> $comp
-     * @return list<array{step:int,html:string,transition:string,video_asset:?string}>
+     * @return list<array{step:int,html:string,transition:string,video_asset:?string,video_assets:list<string>}>
      */
     private function modularScenesPayload(array $comp): array
     {
