@@ -36,6 +36,7 @@ export function TemplateVideoCard({ template, onPreview, onUse, showMeta = false
 
     const durLabel = formatDur(template.durationS);
     const pill = `${template.aspectRatio} · ${durLabel}`;
+    const isVertical = template.aspectRatio === '9:16';
 
     return (
         <div
@@ -56,31 +57,33 @@ export function TemplateVideoCard({ template, onPreview, onUse, showMeta = false
                 bottomRightPill={pill}
                 metaParts={showMeta ? [template.software, template.tagline] : []}
                 artwork={(
-                    <div className="relative size-full overflow-hidden bg-fill-1">
-                        <img
-                            src={template.thumbnail}
-                            alt=""
-                            loading="lazy"
-                            decoding="async"
-                            className="size-full object-cover"
-                        />
-                        {active && template.videoUrl && (
-                            <video
-                                ref={videoRef}
-                                src={template.videoUrl}
-                                poster={template.thumbnail}
-                                muted
-                                loop
-                                playsInline
-                                autoPlay
-                                onCanPlay={() => setVideoReady(true)}
-                                data-testid={`video-template-hover-player-${template.id}`}
-                                className={cn(
-                                    'pointer-events-none absolute inset-0 size-full object-cover transition-opacity duration-200',
-                                    videoReady ? 'opacity-100' : 'opacity-0',
-                                )}
+                    <div className={cn('relative size-full overflow-hidden bg-fill-1', isVertical && 'grid place-items-center bg-fill-2/75 py-2')}>
+                        <div className={cn('relative overflow-hidden', isVertical ? 'aspect-[9/16] h-full rounded-lg shadow-sm ring-1 ring-black/10' : 'size-full')}>
+                            <img
+                                src={template.thumbnail}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                className="size-full object-cover"
                             />
-                        )}
+                            {active && template.videoUrl && (
+                                <video
+                                    ref={videoRef}
+                                    src={template.videoUrl}
+                                    poster={template.thumbnail}
+                                    muted
+                                    loop
+                                    playsInline
+                                    autoPlay
+                                    onCanPlay={() => setVideoReady(true)}
+                                    data-testid={`video-template-hover-player-${template.id}`}
+                                    className={cn(
+                                        'pointer-events-none absolute inset-0 size-full object-cover transition-opacity duration-200',
+                                        videoReady ? 'opacity-100' : 'opacity-0',
+                                    )}
+                                />
+                            )}
+                        </div>
                         {!active && (
                             <div
                                 aria-hidden="true"
@@ -119,17 +122,23 @@ export function TemplateVideoCard({ template, onPreview, onUse, showMeta = false
 export function TemplatePreviewDialog({ template, open, onOpenChange, onUse }) {
     if (!template) return null;
     const durLabel = formatDur(template.durationS);
+    const isVertical = template.aspectRatio === '9:16';
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
                 title={template.title}
                 description={template.tagline}
-                className="max-w-2xl"
+                className={isVertical ? 'max-w-lg' : 'max-w-2xl'}
                 data-testid="template-preview-dialog"
             >
                 <div className="grid gap-4">
-                    <div className="aspect-video w-full overflow-hidden rounded-xl border border-hairline bg-fill-1">
+                    <div
+                        className={cn(
+                            'w-full overflow-hidden rounded-xl border border-hairline bg-[#0B0D14]',
+                            isVertical ? 'mx-auto aspect-[9/16] max-h-[66vh] w-auto' : 'aspect-video',
+                        )}
+                    >
                         <video
                             key={template.id}
                             src={template.videoUrl}
@@ -139,7 +148,7 @@ export function TemplatePreviewDialog({ template, open, onOpenChange, onUse }) {
                             loop
                             playsInline
                             data-testid="template-preview-video"
-                            className="size-full object-cover"
+                            className={cn('size-full', isVertical ? 'object-contain' : 'object-cover')}
                         />
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-3">
