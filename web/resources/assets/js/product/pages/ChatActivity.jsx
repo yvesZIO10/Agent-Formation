@@ -79,12 +79,50 @@ function toolDetail(call) {
     }
 }
 
+/** Extracts an optional thumbnail URL from a tool call result (e.g. product capture or generated preview). */
+function toolThumbnail(call) {
+    const res = call?.result;
+    if (!res || typeof res !== 'object') {
+        return null;
+    }
+    if (typeof res.preview_url === 'string' && res.preview_url) {
+        return res.preview_url;
+    }
+    if (typeof res.url === 'string' && /\.(png|jpe?g|webp)(\?|$)/i.test(res.url)) {
+        return res.url;
+    }
+    if (Array.isArray(res.frames) && typeof res.frames[0] === 'string') {
+        return res.frames[0];
+    }
+    return null;
+}
+
+/** Compact JSON/text preview of a tool's input or result when a step row is expanded inline. */
+function formatStepPayload(obj) {
+    if (!obj || typeof obj !== 'object') {
+        return null;
+    }
+    const entries = Object.entries(obj).filter(([, v]) => v !== null && v !== undefined && v !== '');
+    if (entries.length === 0) {
+        return null;
+    }
+    try {
+        const str = JSON.stringify(Object.fromEntries(entries), null, 2);
+        return str.length > 1200 ? `${str.slice(0, 1200)}\n…` : str;
+    } catch {
+        return null;
+    }
+}
+
 /**
- * Antigravity-style live task progress + shimmering focus status + live timer + collapsible drawer
- * revealing Extended Thinking and detailed tool executions without cluttering the thread.
+ * Claude-style live task progress + natural summary accordion + inline-expandable steps
+ * (Thinking, tool executions, thumbnails, request/response details) matching claude.ai.
  */
 export function ActivityProgress({ message, toolLabel, pageTools, isRunning, hasPendingCard = false }) {
     const [open, setOpen] = useState(false);
+    const [thinkingOpen, setThinkingOpen] = useState(false);
+    const [expandedSteps, setExpandedSteps] = useState({});
+    const [tasksOpen, setTasksOpen] = useState(true);
     const [elapsed, setElapsed] = useState(0);
 
     const visibleCalls = (message.tool_calls || []).filter((c) => !c.confirm && c.name !== 'update_progress');
@@ -92,14 +130,12 @@ export function ActivityProgress({ message, toolLabel, pageTools, isRunning, has
     const rawSteps = Array.isArray(message.progress?.steps) ? message.progress.steps : [];
     const liveFocus = message.progress?.focus || '';
     const active = isRunning && (message.status === 'streaming' || visibleCalls.some((c) => c.status === 'running'));
-    // Once the whole turn has finished cleanly (no pending confirmation card and not failed), settle any leftover active/pending steps as done.
     const settled = !isRunning && !hasPendingCard && message.status !== 'failed';
     const steps = settled
         ? rawSteps.map((s) => (s.status === 'in_progress' || s.status === 'pending' ? { ...s, status: 'done' } : s))
         : rawSteps;
     const hasDetails = thinking !== '' || visibleCalls.length > 0;
 
-    // Tick elapsed timer smoothly while this turn is actively thinking or running tools.
     useEffect(() => {
         if (!active) {
             return undefined;
@@ -111,105 +147,126 @@ export function ActivityProgress({ message, toolLabel, pageTools, isRunning, has
         return () => clearInterval(id);
     }, [active, message._startedAt, message.created_at]);
 
-    if (steps.length === 0 && !hasDetails && !active) {
-        return null;
-    }
-    // Pure short text streaming with no thinking, no steps and no tools: let the standard 3 dots handle it.
     if (steps.length === 0 && !hasDetails) {
         return null;
     }
 
-    const doneCount = visibleCalls.filter((c) => c.status === 'done').length;
     const failedCount = visibleCalls.filter((c) => c.status === 'failed').length;
+    const stepThumbs = visibleCalls.map(toolThumbnail).filter(Boolean).slice(0, 3);
 
+    // Claude-style natural summary: "Mémoire lue, recherche web et 3 étapes supplémentaires"
     let focusLine = '';
     if (active) {
         if (liveFocus) {
             focusLine = liveFocus;
         } else if (visibleCalls.some((c) => c.status === 'running')) {
             const current = visibleCalls.findLast((c) => c.status === 'running');
-            focusLine = `${toolLabel(current.name)}…`;
+            const detail = toolDetail(current);
+            focusLine = detail ? `${toolLabel(current.name)} · ${detail}` : `${toolLabel(current.name)}…`;
         } else if (thinking !== '' && !(message.text || '').trim()) {
             focusLine = 'Réflexion en cours…';
         } else {
             focusLine = 'Rédaction de la réponse…';
         }
     } else {
-        const parts = [];
-        if (thinking !== '') {
-            parts.push('Réflexion');
-        }
-        if (visibleCalls.length === 1) {
-            parts.push(toolLabel(visibleCalls[0].name));
-        } else if (visibleCalls.length > 1) {
-            parts.push(`${doneCount} action${doneCount > 1 ? 's' : ''} effectuée${doneCount > 1 ? 's' : ''}`);
+        const totalUnits = visibleCalls.length + (thinking !== '' ? 1 : 0);
+        if (visibleCalls.length === 0 && thinking !== '') {
+            focusLine = 'Réflexion';
+        } else if (visibleCalls.length === 1 && thinking === '') {
+            const d = toolDetail(visibleCalls[0]);
+            focusLine = d ? `${toolLabel(visibleCalls[0].name)} · ${d}` : toolLabel(visibleCalls[0].name);
+        } else if (visibleCalls.length <= 2) {
+            const names = visibleCalls.map((c) => toolLabel(c.name));
+            if (thinking !== '') {
+                names.unshift('Réflexion');
+            }
+            focusLine = names.join(', ');
+        } else {
+            const firstTwo = visibleCalls.slice(0, 2).map((c) => toolLabel(c.name));
+            const rest = totalUnits - 2;
+            focusLine = `${firstTwo.join(', ')} et ${rest} étape${rest > 1 ? 's' : ''} supplémentaire${rest > 1 ? 's' : ''}`;
         }
         if (failedCount > 0) {
-            parts.push(`${failedCount} échec${failedCount > 1 ? 's' : ''}`);
+            focusLine += ` · ${failedCount} échec${failedCount > 1 ? 's' : ''}`;
         }
-        focusLine = parts.join(' · ') || 'Étapes terminées';
     }
 
-    // Surface any direct page links from completed read-only tools even when collapsed.
     const quickLinks = visibleCalls.filter((c) => pageTools[c.name] && c.status === 'done' && c.result?.url);
+    const doneTasksCount = steps.filter((s) => s.status === 'done').length;
+
+    const toggleStep = (id) => setExpandedSteps((prev) => ({ ...prev, [id]: !prev[id] }));
 
     return (
-        <div className="mb-2.5 grid gap-1.5 last:mb-0" data-testid="activity-progress">
+        <div className="mb-3 grid gap-2 last:mb-0" data-testid="activity-progress">
             {steps.length > 0 && (
-                <div className="rounded-xl border border-stroke bg-surface/80 px-3.5 py-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]" data-testid="progress-steps">
-                    <ul className="grid gap-1.5">
-                        {steps.map((step, i) => {
-                            const isDone = step.status === 'done';
-                            const isCurrent = step.status === 'in_progress';
-                            const isFailed = step.status === 'failed';
-                            const isSkipped = step.status === 'skipped';
-                            return (
-                                <li key={`${i}-${step.title}`} className="flex items-center gap-2.5 text-[13.5px] leading-5">
-                                    <span className="grid size-4 shrink-0 place-items-center" aria-hidden>
-                                        {isDone ? (
-                                            <CheckCircle2 className="size-4 text-label-3" />
-                                        ) : isCurrent ? (
-                                            <span className="step-dots"><span /><span /><span /><span /></span>
-                                        ) : isFailed ? (
-                                            <CircleAlert className="size-4 text-destructive" />
-                                        ) : (
-                                            <Circle className="size-3.5 text-label-4" />
-                                        )}
-                                    </span>
-                                    <span
-                                        className={cn(
-                                            'min-w-0 truncate',
-                                            isDone && 'text-label-3',
-                                            isCurrent && 'font-medium text-label-1',
-                                            isFailed && 'font-medium text-destructive',
-                                            isSkipped && 'text-label-4 line-through',
-                                            !isDone && !isCurrent && !isFailed && !isSkipped && 'text-label-2',
-                                        )}
-                                    >
-                                        {step.title}
-                                    </span>
-                                </li>
-                            );
-                        })}
-                    </ul>
+                <div className="overflow-hidden rounded-xl border border-hairline bg-surface" data-testid="progress-steps">
+                    <button
+                        type="button"
+                        onClick={() => setTasksOpen((v) => !v)}
+                        aria-expanded={tasksOpen}
+                        className="flex w-full items-center justify-between gap-2 px-3.5 py-2 text-left text-xs font-medium text-label-2 transition-colors hover:bg-fill-1/50"
+                    >
+                        <span className="flex items-center gap-2">
+                            <span>Liste des tâches</span>
+                            <span className="tabular-nums text-label-3">{doneTasksCount}/{steps.length}</span>
+                        </span>
+                        <ChevronRight className={cn('size-3.5 text-label-3 transition-transform duration-150', tasksOpen && 'rotate-90')} />
+                    </button>
+                    {tasksOpen && (
+                        <ul className="divide-y divide-hairline/70 border-t border-hairline">
+                            {steps.map((step, i) => {
+                                const isDone = step.status === 'done';
+                                const isCurrent = step.status === 'in_progress';
+                                const isFailed = step.status === 'failed';
+                                const isSkipped = step.status === 'skipped';
+                                return (
+                                    <li key={`${i}-${step.title}`} className="flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] leading-5">
+                                        <span className="grid size-4 shrink-0 place-items-center" aria-hidden>
+                                            {isDone ? (
+                                                <CheckCircle2 className="size-3.5 text-label-3" />
+                                            ) : isCurrent ? (
+                                                <span className="step-dots"><span /><span /><span /><span /></span>
+                                            ) : isFailed ? (
+                                                <CircleAlert className="size-3.5 text-destructive" />
+                                            ) : (
+                                                <Circle className="size-3.5 text-label-4" />
+                                            )}
+                                        </span>
+                                        <span
+                                            className={cn(
+                                                'min-w-0 truncate',
+                                                isDone && 'text-label-3',
+                                                isCurrent && 'font-medium text-label-1',
+                                                isFailed && 'font-medium text-destructive',
+                                                isSkipped && 'text-label-4 line-through',
+                                                !isDone && !isCurrent && !isFailed && !isSkipped && 'text-label-2',
+                                            )}
+                                        >
+                                            {step.title}
+                                        </span>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    )}
                 </div>
             )}
 
             {(hasDetails || active) && (
                 <div className="grid gap-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-2">
                         <button
                             type="button"
                             onClick={() => hasDetails && setOpen((v) => !v)}
                             disabled={!hasDetails}
                             className={cn(
-                                'group/focus inline-flex max-w-full items-center gap-2 rounded-lg py-0.5 text-left text-[13px] transition-colors',
+                                'group/focus inline-flex min-w-0 max-w-full items-center gap-1.5 py-0.5 text-left text-[13.5px] transition-colors',
                                 hasDetails ? 'cursor-pointer hover:text-label-1' : 'cursor-default',
                             )}
                             aria-expanded={open}
                             data-testid="activity-toggle"
                         >
-                            <span className={cn('truncate', active ? 'focus-shimmer font-medium' : 'text-label-3 group-hover/focus:text-label-2')}>
+                            <span className={cn('truncate', active ? 'focus-shimmer font-medium' : 'text-label-2 group-hover/focus:text-label-1')}>
                                 {focusLine}
                             </span>
                             {(active || elapsed > 0) && (
@@ -218,9 +275,16 @@ export function ActivityProgress({ message, toolLabel, pageTools, isRunning, has
                                 </span>
                             )}
                             {hasDetails && (
-                                <ChevronRight className={cn('size-3.5 shrink-0 text-label-4 transition-transform duration-150 group-hover/focus:text-label-2', open && 'rotate-90')} />
+                                <ChevronRight className={cn('size-3.5 shrink-0 text-label-3 transition-transform duration-150 group-hover/focus:text-label-1', open && 'rotate-90')} />
                             )}
                         </button>
+                        {!open && stepThumbs.length > 0 && (
+                            <span className="ml-auto flex shrink-0 items-center gap-1">
+                                {stepThumbs.map((src) => (
+                                    <img key={src} src={src} alt="" className="size-6 rounded border border-hairline object-cover" />
+                                ))}
+                            </span>
+                        )}
                         {quickLinks.map((c) => (
                             <Link key={c.tool_use_id} to={c.result.url} className={badgeLink}>
                                 {pageTools[c.name]()}<ArrowUpRight className="size-3" aria-hidden />
@@ -229,47 +293,94 @@ export function ActivityProgress({ message, toolLabel, pageTools, isRunning, has
                     </div>
 
                     {open && hasDetails && (
-                        <div className="motion-fade grid gap-2 rounded-xl border border-hairline bg-fill-1/60 p-3 text-xs" data-testid="activity-drawer">
+                        <div
+                            className="motion-fade divide-y divide-hairline overflow-hidden rounded-xl border border-hairline bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+                            data-testid="activity-drawer"
+                        >
                             {thinking !== '' && (
-                                <div className="grid gap-1">
-                                    <div className="flex items-center gap-1.5 font-medium text-label-2">
-                                        <Brain className="size-3.5 text-label-3" />
+                                <div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setThinkingOpen((v) => !v)}
+                                        aria-expanded={thinkingOpen}
+                                        className="flex w-full items-center gap-2 px-3.5 py-2.5 text-left text-[13.5px] text-label-2 transition-colors hover:bg-fill-1/50 hover:text-label-1"
+                                    >
+                                        <Brain className="size-3.5 shrink-0 text-label-3" />
                                         <span>Réflexion</span>
-                                    </div>
-                                    <p className="max-h-60 overflow-y-auto whitespace-pre-wrap rounded-lg bg-surface/70 px-3 py-2 text-xs leading-relaxed text-label-2">
-                                        {thinking}
-                                    </p>
+                                        <ChevronRight className={cn('size-3.5 shrink-0 text-label-3 transition-transform duration-150', thinkingOpen && 'rotate-90')} />
+                                    </button>
+                                    {thinkingOpen && (
+                                        <div className="px-3.5 pb-3 pt-0.5">
+                                            <p className="max-h-64 overflow-y-auto whitespace-pre-wrap text-[13px] leading-relaxed text-label-2">
+                                                {thinking}
+                                            </p>
+                                        </div>
+                                    )}
                                 </div>
                             )}
-                            {visibleCalls.length > 0 && (
-                                <ul className="grid gap-1.5">
-                                    {visibleCalls.map((call) => {
-                                        const detail = toolDetail(call);
-                                        const stdout = (call.name === 'code_execution' || call.name === 'bash_code_execution') ? call.result?.stdout : null;
-                                        return (
-                                            <li key={call.tool_use_id} className="grid gap-1">
-                                                <div className="flex items-center gap-2 text-label-2">
-                                                    {call.status === 'running' ? (
-                                                        <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
-                                                    ) : call.status === 'failed' ? (
-                                                        <CircleAlert className="size-3.5 shrink-0 text-destructive" />
-                                                    ) : (
-                                                        <CheckCircle2 className="size-3.5 shrink-0 text-success" />
-                                                    )}
-                                                    <span className="font-medium text-label-1">{toolLabel(call.name)}</span>
-                                                    {detail && <span className="min-w-0 truncate text-label-3">· {detail}</span>}
-                                                    {call.status === 'failed' && (
-                                                        <span className="truncate text-destructive">· {call.result?.shown || call.result?.error || 'échec'}</span>
-                                                    )}
-                                                </div>
-                                                {stdout && (
-                                                    <pre className="max-h-36 overflow-auto rounded-lg bg-surface px-2.5 py-1.5 font-mono text-[11px] text-label-2">{stdout}</pre>
+
+                            {visibleCalls.map((call) => {
+                                const detail = toolDetail(call);
+                                const thumb = toolThumbnail(call);
+                                const stdout = (call.name === 'code_execution' || call.name === 'bash_code_execution') ? call.result?.stdout : null;
+                                const reqPreview = formatStepPayload(call.input);
+                                const resPreview = stdout || formatStepPayload(call.result);
+                                const canInspect = Boolean(reqPreview || resPreview || call.status === 'failed');
+                                const isExpanded = Boolean(expandedSteps[call.tool_use_id]);
+
+                                return (
+                                    <div key={call.tool_use_id}>
+                                        <button
+                                            type="button"
+                                            disabled={!canInspect}
+                                            onClick={() => canInspect && toggleStep(call.tool_use_id)}
+                                            aria-expanded={canInspect ? isExpanded : undefined}
+                                            className={cn(
+                                                'flex w-full items-center gap-2 px-3.5 py-2.5 text-left text-[13.5px] transition-colors',
+                                                canInspect ? 'cursor-pointer hover:bg-fill-1/50' : 'cursor-default',
+                                            )}
+                                        >
+                                            {call.status === 'running' && (
+                                                <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
+                                            )}
+                                            {call.status === 'failed' && (
+                                                <CircleAlert className="size-3.5 shrink-0 text-destructive" />
+                                            )}
+                                            <span className="shrink-0 text-label-2">{toolLabel(call.name)}</span>
+                                            {detail && (
+                                                <span className="min-w-0 truncate font-medium text-label-1">{detail}</span>
+                                            )}
+                                            {canInspect && (
+                                                <ChevronRight className={cn('size-3.5 shrink-0 text-label-3 transition-transform duration-150', isExpanded && 'rotate-90')} />
+                                            )}
+                                            {thumb && (
+                                                <img src={thumb} alt="" className="ml-auto size-6 shrink-0 rounded border border-hairline object-cover" />
+                                            )}
+                                        </button>
+                                        {isExpanded && canInspect && (
+                                            <div className="grid gap-2 px-3.5 pb-3 pt-0.5 text-xs">
+                                                {call.status === 'failed' && (
+                                                    <p className="rounded-lg bg-destructive/10 px-3 py-2 text-destructive">
+                                                        {call.result?.shown || call.result?.error || 'Échec de l’exécution.'}
+                                                    </p>
                                                 )}
-                                            </li>
-                                        );
-                                    })}
-                                </ul>
-                            )}
+                                                {reqPreview && (
+                                                    <div className="grid gap-1">
+                                                        <span className="text-[11px] font-medium text-label-3">Requête</span>
+                                                        <pre className="chat-scroll max-h-40 overflow-auto rounded-lg bg-fill-1/70 px-3 py-2 font-mono text-[11.5px] text-label-2">{reqPreview}</pre>
+                                                    </div>
+                                                )}
+                                                {resPreview && (
+                                                    <div className="grid gap-1">
+                                                        <span className="text-[11px] font-medium text-label-3">Réponse</span>
+                                                        <pre className="chat-scroll max-h-48 overflow-auto rounded-lg bg-fill-1/70 px-3 py-2 font-mono text-[11.5px] text-label-2">{resPreview}</pre>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
                         </div>
                     )}
                 </div>

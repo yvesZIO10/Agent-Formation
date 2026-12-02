@@ -335,13 +335,15 @@ export function ChatAssistantTurn({
         <div className={cn('motion-message group/answer min-w-0', className)} data-testid={testId}>
             {leading}
             {text && (
-                <ChatMarkdown
-                    text={text}
-                    scope={scope}
-                    compact={compact}
-                    citations={citations}
-                    onCitationClick={onCitationClick}
-                />
+                <div data-assistant-prose="">
+                    <ChatMarkdown
+                        text={text}
+                        scope={scope}
+                        compact={compact}
+                        citations={citations}
+                        onCitationClick={onCitationClick}
+                    />
+                </div>
             )}
             {streaming && !text && !hasActivity && <ChatStreamingDots label={streamingLabel} />}
             {afterText}
@@ -371,6 +373,8 @@ export function ChatComposer({
     autoFocus = true,
     header = null,
     topTray = null,
+    quote = '',
+    onClearQuote = null,
     leftActions = null,
     rightActions = null,
     panel = null,
@@ -415,6 +419,28 @@ export function ChatComposer({
                     over ? 'border-primary' : 'border-stroke',
                 )}
             >
+                {quote && (
+                    <div
+                        className="flex items-center gap-2 rounded-t-2xl border-b border-hairline bg-fill-1/40 px-3.5 py-2 text-[13px] text-label-2"
+                        data-testid="composer-quote-strip"
+                    >
+                        <CornerDownRight className="size-3.5 shrink-0 text-label-3" aria-hidden />
+                        <blockquote className="min-w-0 flex-1 truncate text-label-2">
+                            « {quote} »
+                        </blockquote>
+                        {onClearQuote && (
+                            <button
+                                type="button"
+                                onClick={onClearQuote}
+                                aria-label={__('Remove quote')}
+                                data-testid="composer-quote-clear"
+                                className="grid size-6 shrink-0 place-items-center rounded-md text-label-3 transition-colors hover:bg-fill-2 hover:text-label-1"
+                            >
+                                <X className="size-3.5" />
+                            </button>
+                        )}
+                    </div>
+                )}
                 {topTray}
                 {header}
                 <textarea
@@ -490,6 +516,7 @@ export function ChatThreadViewport({
     compact = false,
     statusBanner = null,
     footerHint = null,
+    onQuote = null,
     testId = 'thread',
     viewportRef = null,
     className,
@@ -498,6 +525,7 @@ export function ChatThreadViewport({
     const bottom = useRef(null);
     const pinnedToBottom = useRef(true);
     const [showScrollDown, setShowScrollDown] = useState(false);
+    const [selectionPopover, setSelectionPopover] = useState(null);
 
     const scrollToBottom = useCallback((smooth = false) => {
         pinnedToBottom.current = true;
@@ -526,7 +554,59 @@ export function ChatThreadViewport({
         const near = distance < 140;
         pinnedToBottom.current = near;
         setShowScrollDown(!near);
+        setSelectionPopover(null);
     }, []);
+
+    // Claude-style floating "Répondre" popover when selecting text inside an assistant answer.
+    useEffect(() => {
+        if (!onQuote) {
+            return undefined;
+        }
+        const updateSelection = () => {
+            const sel = window.getSelection();
+            if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+                setSelectionPopover(null);
+                return;
+            }
+            const raw = sel.toString().replace(/\s+/g, ' ').trim();
+            if (raw.length < 3) {
+                setSelectionPopover(null);
+                return;
+            }
+            const range = sel.getRangeAt(0);
+            const common = range.commonAncestorContainer;
+            const el = common.nodeType === 1 ? common : common.parentElement;
+            if (!el || !scrollBox.current?.contains(el) || !el.closest?.('[data-assistant-prose]')) {
+                setSelectionPopover(null);
+                return;
+            }
+            const rect = range.getBoundingClientRect();
+            if (!rect || (rect.width === 0 && rect.height === 0)) {
+                setSelectionPopover(null);
+                return;
+            }
+            const x = Math.min(window.innerWidth - 72, Math.max(72, rect.left + rect.width / 2));
+            const y = Math.max(56, rect.top - 8);
+            setSelectionPopover({ text: raw.slice(0, 500), x, y });
+        };
+
+        const onMouseUp = () => window.requestAnimationFrame(updateSelection);
+        const onKeyUp = () => window.requestAnimationFrame(updateSelection);
+        const onSelectionChange = () => {
+            const sel = window.getSelection();
+            if (!sel || sel.isCollapsed) {
+                setSelectionPopover(null);
+            }
+        };
+        document.addEventListener('mouseup', onMouseUp);
+        document.addEventListener('keyup', onKeyUp);
+        document.addEventListener('selectionchange', onSelectionChange);
+        return () => {
+            document.removeEventListener('mouseup', onMouseUp);
+            document.removeEventListener('keyup', onKeyUp);
+            document.removeEventListener('selectionchange', onSelectionChange);
+        };
+    }, [onQuote]);
 
     useEffect(() => {
         if (pinnedToBottom.current) {
@@ -549,6 +629,31 @@ export function ChatThreadViewport({
                     <div ref={bottom} />
                 </div>
             </div>
+            {selectionPopover && onQuote && (
+                <div
+                    role="toolbar"
+                    aria-label={__('Selection actions')}
+                    data-testid="selection-reply-popover"
+                    style={{ left: `${selectionPopover.x}px`, top: `${selectionPopover.y}px` }}
+                    className="fixed z-50 -translate-x-1/2 -translate-y-full rounded-xl border border-hairline bg-surface p-1 shadow-float"
+                >
+                    <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                            const quoted = selectionPopover.text;
+                            setSelectionPopover(null);
+                            window.getSelection()?.removeAllRanges();
+                            onQuote(quoted);
+                        }}
+                        data-testid="selection-reply-btn"
+                        className="inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-label-1 transition-colors hover:bg-fill-1"
+                    >
+                        <CornerDownRight className="size-3.5 text-label-2" />
+                        <span>{__('Reply')}</span>
+                    </button>
+                </div>
+            )}
             <div
                 className={cn(
                     dockClass,
@@ -556,15 +661,15 @@ export function ChatThreadViewport({
                 )}
             >
                 {showScrollDown && (
-                    <div className="pointer-events-none absolute inset-x-0 -top-11 z-20 flex justify-center">
+                    <div className="pointer-events-none absolute inset-x-0 -top-12 z-20 flex justify-center">
                         <button
                             type="button"
                             onClick={() => scrollToBottom(true)}
-                            className="pointer-events-auto inline-flex h-8 items-center gap-1.5 rounded-full border border-primary bg-primary px-3 text-xs font-medium text-white shadow-float transition hover:bg-primary/90"
+                            aria-label={__('Scroll to bottom')}
+                            className="pointer-events-auto grid size-9 place-items-center rounded-full border border-hairline bg-surface/90 text-label-2 shadow-md backdrop-blur-xs transition hover:bg-fill-1 hover:text-label-1 hover:shadow-lg"
                             data-testid="scroll-to-bottom"
                         >
-                            <ArrowDown className="size-3.5" />
-                            {__('Scroll to bottom')}
+                            <ArrowDown className="size-4" />
                         </button>
                     </div>
                 )}

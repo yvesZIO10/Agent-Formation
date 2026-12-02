@@ -701,21 +701,23 @@ function DocumentCard({ call, onOpen }) {
             type="button"
             onClick={open}
             disabled={!done}
-            className="mt-2 flex w-full max-w-[380px] items-center gap-3 rounded-xl border border-stroke bg-surface px-3 py-2.5 text-left transition-colors duration-150 hover:bg-fill-1 disabled:cursor-default first:mt-0"
+            className="group/artifact mt-2.5 flex w-full max-w-[520px] items-center gap-3.5 rounded-xl border border-hairline bg-fill-1/35 px-3.5 py-2.5 text-left transition-all duration-150 hover:border-stroke hover:bg-fill-1/80 disabled:cursor-default first:mt-0"
             data-testid="document-card"
         >
-            {call.status === 'running' ? <Loader2 className="size-5 shrink-0 animate-spin text-label-3" /> : <FileText className="size-5 shrink-0 text-label-2" />}
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-hairline bg-surface text-label-2 transition-transform duration-150 group-hover/artifact:-translate-y-0.5">
+                {call.status === 'running' ? <Loader2 className="size-4 animate-spin text-primary" /> : <FileText className="size-4" />}
+            </span>
             <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-label-1">{title}</span>
-                <span className="block text-xs text-label-3">
+                <span className="block truncate text-[14px] font-medium text-label-1">{title}</span>
+                <span className="block truncate text-xs text-label-3">
                     {call.status === 'failed'
                         ? <span className="text-destructive">{call.result?.shown || call.result?.error || __('failed')}</span>
                         : call.status === 'running'
                             ? __('Being written…')
-                            : <>MARKDOWN{call.result?.version ? ` · ${__('Version :n', { n: call.result.version })}` : ''}{size ? ` · ${(size / 1000).toLocaleString(undefined, { maximumFractionDigits: 2 })} ko` : ''}</>}
+                            : <>Document · Markdown{call.result?.version ? ` · ${__('Version :n', { n: call.result.version })}` : ''}{size ? ` · ${(size / 1000).toLocaleString(undefined, { maximumFractionDigits: 2 })} ko` : ''}</>}
                 </span>
             </span>
-            {done && <PanelRight className="size-4 shrink-0 text-label-3" />}
+            {done && <PanelRight className="size-4 shrink-0 text-label-3 transition-colors group-hover/artifact:text-label-1" />}
         </button>
     );
 }
@@ -743,27 +745,27 @@ function VideoCard({ video, requestId, targetLesson, onOpen, onAddToCourse, onPl
     ].filter(Boolean).join(' · ');
 
     return (
-        <div className="mt-2.5 grid w-full max-w-[420px] gap-1.5">
+        <div className="mt-2.5 grid w-full max-w-[520px] gap-1.5">
             <button
                 type="button"
                 onClick={() => onOpen?.({ kind: 'video', mediaId: video.id })}
-                className="flex w-full items-center gap-3 rounded-xl border border-stroke bg-surface p-2.5 text-left transition-colors duration-150 hover:border-separator hover:bg-fill-1"
+                className="group/artifact flex w-full items-center gap-3.5 rounded-xl border border-hairline bg-fill-1/35 p-2.5 text-left transition-all duration-150 hover:border-stroke hover:bg-fill-1/80"
                 data-testid="video-card"
             >
-                <span className="relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-fill-2 text-label-2">
+                <span className="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-lg border border-hairline bg-surface text-label-2 transition-transform duration-150 group-hover/artifact:-translate-y-0.5">
                     {thumb ? (
                         <img src={thumb} alt="" className="size-full object-cover" />
                     ) : rendering ? (
-                        <Loader2 className="size-5 animate-spin text-primary" />
+                        <Loader2 className="size-4 animate-spin text-primary" />
                     ) : (
-                        <Film className="size-5" />
+                        <Film className="size-4" />
                     )}
                 </span>
                 <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-label-1">{video.title || 'Vidéo studio'}</span>
+                    <span className="block truncate text-[14px] font-medium text-label-1">{video.title || 'Vidéo studio'}</span>
                     <span className="block truncate text-xs text-label-3">{meta}</span>
                 </span>
-                <PanelRight className="mr-1 size-4 shrink-0 text-label-3" />
+                <PanelRight className="mr-1 size-4 shrink-0 text-label-3 transition-colors group-hover/artifact:text-label-1" />
             </button>
             {ready && requestId && (onAddToCourse || (targetLesson && onPlaceInTarget)) && (
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -1344,7 +1346,7 @@ const CREATION_MODES = () => [
     { key: 'course', label: __('Full course'), icon: GraduationCap, placeholder: __('Describe the full course you want to build (audience, goal, modules)…') },
 ];
 
-function Composer({ text, setText, onSend, onStop, running, sending, models, model, effort, setModel, creationMode, setCreationMode, workspace, files, onFiles, onRemoveFile, onZoomFile, onEditLast, queued, onRemoveQueued, folder, onVoice }) {
+function Composer({ text, setText, onSend, onStop, running, sending, models, model, effort, setModel, creationMode, setCreationMode, workspace, files, onFiles, onRemoveFile, onZoomFile, onEditLast, queued, onRemoveQueued, folder, onVoice, quote = '', onClearQuote = null }) {
     const area = useRef(null);
     const picker = useRef(null);
     const navigate = useNavigate();
@@ -1400,6 +1402,8 @@ function Composer({ text, setText, onSend, onStop, running, sending, models, mod
             running={running}
             sending={sending}
             canSend={ready}
+            quote={quote}
+            onClearQuote={onClearQuote}
             ariaLabel={__('Your message')}
             placeholder={running
                 ? __('Keep going: your messages are sent one after the other…')
@@ -1607,6 +1611,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     const [zoomFile, setZoomFile] = useState(null);
     // A template or a former request arrives written in the composer; otherwise restore persisted draft.
     const [text, setText] = useState(() => location.state?.draft || readDraft(id));
+    const [quote, setQuote] = useState('');
     const [sending, setSending] = useState(false);
     const models = useModels(workspace);
     const [model, setModel] = useState(DEFAULT_MODEL);
@@ -1828,9 +1833,13 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
 
     const send = (event) => {
         event?.preventDefault();
-        const value = text.trim();
-        if ((!value && files.length === 0) || sending || files.some((f) => f.uploading)) {
+        const rawValue = text.trim();
+        if ((!rawValue && files.length === 0) || sending || files.some((f) => f.uploading)) {
             return;
+        }
+        const value = quote ? `> ${quote}\n\n${rawValue}`.trim() : rawValue;
+        if (quote) {
+            setQuote('');
         }
         if (running) {
             setQueued((now) => [...now, { text: value, files }]);
@@ -2089,6 +2098,8 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                     return now.filter((f) => f.key !== key);
                 })}
                 onZoomFile={setZoomFile}
+                quote={quote}
+                onClearQuote={() => setQuote('')}
                 onEditLast={() => {
                     const lastUser = messages?.findLast((m) => m.role === 'user' && m.text);
                     if (lastUser) setEditingId(lastUser.id);
@@ -2105,6 +2116,8 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     return (
         <div className="flex min-h-0 flex-1 flex-col">
             <ChatHeader
+                compact
+                bordered={Boolean(canvas)}
                 left={(
                     <>
                         <UnfoldSidebar />
@@ -2180,6 +2193,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                     viewportRef={viewportRef}
                     scrollKey={messages}
                     composer={composer}
+                    onQuote={(quoted) => setQuote(quoted)}
                     statusBanner={(
                         <>
                             {reconnecting && (
