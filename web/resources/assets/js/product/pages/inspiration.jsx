@@ -299,15 +299,15 @@ export function Inspiration() {
 
             {tab === 'templates' && (
                 <div className="grid gap-5">
-                    <div className="flex flex-wrap items-center gap-1.5" data-testid="inspiration-use-case-filters">
+                    <div className="flex flex-wrap items-center gap-1" data-testid="inspiration-use-case-filters">
                         <button
                             type="button"
                             onClick={() => setUseCase('all')}
                             className={cn(
-                                'h-7 rounded-full border px-3 text-xs font-medium transition-colors',
+                                'h-7 rounded-md px-2.5 text-xs transition-colors duration-150',
                                 useCase === 'all'
-                                    ? 'border-label-1 bg-label-1 text-surface'
-                                    : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
+                                    ? 'bg-fill-2 font-medium text-label-1'
+                                    : 'text-label-3 hover:bg-fill-1 hover:text-label-1',
                             )}
                         >
                             Tous les usages ({allTemplates.length})
@@ -318,10 +318,10 @@ export function Inspiration() {
                                 type="button"
                                 onClick={() => setUseCase(uc.key)}
                                 className={cn(
-                                    'h-7 rounded-full border px-3 text-xs font-medium transition-colors',
+                                    'h-7 rounded-md px-2.5 text-xs transition-colors duration-150',
                                     useCase === uc.key
-                                        ? 'border-label-1 bg-label-1 text-surface'
-                                        : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
+                                        ? 'bg-fill-2 font-medium text-label-1'
+                                        : 'text-label-3 hover:bg-fill-1 hover:text-label-1',
                                 )}
                             >
                                 {uc.label}
@@ -332,9 +332,11 @@ export function Inspiration() {
                         {visibleTemplates.map((t) => (
                             <li key={t.id || t.title}>
                                 <ArtifactCard
-                                    variant="course"
+                                    variant="media"
                                     title={t.title}
-                                    onClick={() => create(t.prompt)}
+                                    posterUrl={t.thumbnail}
+                                    showPlayOnHover
+                                    onClick={() => create(t.prompt, { creationMode: t.creationMode })}
                                     bottomRightPill={`${t.aspectRatio} · ${t.durationS >= 60 ? `${Math.round(t.durationS / 60)}m` : `${t.durationS}s`}`}
                                     hoverBadge={(
                                         <>
@@ -344,14 +346,6 @@ export function Inspiration() {
                                     )}
                                     metaParts={[t.software, t.tagline]}
                                     titleClamp={2}
-                                    artwork={(
-                                        <PromptPaperArtwork
-                                            icon={icons[t.icon] || FileVideo}
-                                            title={t.title}
-                                            text={t.tagline || t.prompt}
-                                            wash="bg-surface-2/80 text-label-1"
-                                        />
-                                    )}
                                 />
                             </li>
                         ))}

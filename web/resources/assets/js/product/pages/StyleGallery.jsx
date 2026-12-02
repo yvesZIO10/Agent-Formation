@@ -1,17 +1,12 @@
 import { useMemo, useState } from 'react';
 import {
-    ArrowRight, BarChart3, BookOpen, Captions, Clapperboard, Film, Focus, Lightbulb, Megaphone, MousePointerClick, Music, Play, Rocket, Search, Send, Smartphone, Sparkles, Users, X, Zap,
+    ArrowRight, Film, Lightbulb, Music, Search, Send, Sparkles, X,
 } from 'lucide-react';
-import { __ } from '../../base/translate';
 import { EmptyState, LoadError, Loading } from '../common';
 import { api, cn, useResource } from '../lib';
 import { ArtifactCard } from '../ui/artifact-card';
 import { Button } from '../ui/button';
 import { ARCADE_USE_CASE_CATEGORIES, templates } from '../templates';
-
-const TEMPLATE_ICONS = {
-    Sparkles, Film, Clapperboard, Megaphone, Rocket, Focus, Users, BarChart3, Smartphone, Zap, Captions, Play, BookOpen, MousePointerClick,
-};
 
 export const MEDIUM_LABELS = {
     svg: 'Vectoriel',
@@ -69,45 +64,6 @@ export function StyleThumbnail({ style, banner = false, className }) {
                 decoding="async"
                 className={cn('size-full object-cover', className)}
             />
-        </div>
-    );
-}
-
-/** Arcade-style video use-case template miniature showing aspect ratio, duration, and motion preview. */
-function TemplateArtwork({ template }) {
-    const palette = Array.isArray(template.swatch) ? template.swatch : ['#F7F7F8', '#111113', '#FA5D19'];
-    const Icon = TEMPLATE_ICONS[template.icon] || Film;
-    const durLabel = template.durationS >= 60 ? `${Math.round(template.durationS / 60)} min` : `${template.durationS}s`;
-
-    return (
-        <div
-            className="relative flex aspect-[4/3] w-full flex-col justify-between overflow-hidden p-5"
-            style={{ backgroundColor: palette[0] }}
-        >
-            <div className="flex items-center justify-between gap-2">
-                <span
-                    className="grid size-9 place-items-center rounded-xl text-white shadow-xs"
-                    style={{ backgroundColor: palette[1] }}
-                >
-                    <Icon className="size-4" />
-                </span>
-                <div className="flex items-center gap-1.5">
-                    <span className="rounded-full bg-white/90 px-2 py-0.5 text-[10.5px] font-medium text-neutral-800 shadow-2xs">
-                        {template.aspectRatio}
-                    </span>
-                    <span className="rounded-full bg-white/90 px-2 py-0.5 text-[10.5px] font-medium text-neutral-600 shadow-2xs">
-                        {durLabel}
-                    </span>
-                </div>
-            </div>
-            <div className="grid gap-1.5 rounded-xl border border-black/[0.06] bg-white/95 p-3 shadow-xs">
-                <div className="flex items-center justify-between gap-2">
-                    <span className="h-2 w-24 rounded-full" style={{ backgroundColor: palette[1], opacity: 0.85 }} />
-                    <span className="size-2 rounded-full" style={{ backgroundColor: palette[2] }} />
-                </div>
-                <span className="h-1.5 w-36 rounded-full bg-neutral-200" />
-                <span className="h-1.5 w-28 rounded-full" style={{ backgroundColor: palette[2], opacity: 0.45 }} />
-            </div>
         </div>
     );
 }
@@ -261,16 +217,16 @@ export function InspirationMasonry({
             {/* Unified 3-column Claude Artifacts gallery */}
             {category === 'templates' ? (
                 <div className="grid gap-5">
-                    {/* Arcade official 6 use-case sub-filter pills */}
-                    <div className="flex flex-wrap items-center gap-1.5" data-testid="arcade-use-case-filters">
+                    {/* Arcade official 6 use-case sub-filter chips in DemoBox semantic tokens */}
+                    <div className="flex flex-wrap items-center gap-1" data-testid="arcade-use-case-filters">
                         <button
                             type="button"
                             onClick={() => setUseCaseFilter('all')}
                             className={cn(
-                                'h-7 rounded-full border px-3 text-xs font-medium transition-colors',
+                                'h-7 rounded-md px-2.5 text-xs transition-colors duration-150',
                                 useCaseFilter === 'all'
-                                    ? 'border-label-1 bg-label-1 text-surface'
-                                    : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
+                                    ? 'bg-fill-2 font-medium text-label-1'
+                                    : 'text-label-3 hover:bg-fill-1 hover:text-label-1',
                             )}
                         >
                             Tous les usages ({videoTemplates.length})
@@ -282,10 +238,10 @@ export function InspirationMasonry({
                                 onClick={() => setUseCaseFilter(uc.key)}
                                 data-testid={`arcade-uc-${uc.key}`}
                                 className={cn(
-                                    'h-7 rounded-full border px-3 text-xs font-medium transition-colors',
+                                    'h-7 rounded-md px-2.5 text-xs transition-colors duration-150',
                                     useCaseFilter === uc.key
-                                        ? 'border-label-1 bg-label-1 text-surface'
-                                        : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
+                                        ? 'bg-fill-2 font-medium text-label-1'
+                                        : 'text-label-3 hover:bg-fill-1 hover:text-label-1',
                                 )}
                             >
                                 {uc.label}
@@ -301,18 +257,26 @@ export function InspirationMasonry({
                             {filteredTemplates.map((t) => (
                                 <li key={t.id}>
                                     <ArtifactCard
-                                        variant="course"
+                                        variant="media"
                                         title={t.title}
+                                        posterUrl={t.thumbnail}
+                                        showPlayOnHover
                                         testId={`video-template-${t.id}`}
                                         onClick={() => onApplyPrompt?.(t.prompt, {
                                             sendImmediately: false,
                                             aspectRatio: t.aspectRatio,
                                             durationS: t.durationS,
                                             creationMode: t.creationMode,
+                                            template: t,
                                         })}
                                         bottomRightPill={`${t.aspectRatio} · ${t.durationS >= 60 ? `${Math.round(t.durationS / 60)}m` : `${t.durationS}s`}`}
+                                        hoverBadge={(
+                                            <span className="inline-flex items-center gap-1">
+                                                <span>Utiliser ce modèle</span>
+                                                <ArrowRight className="size-3" />
+                                            </span>
+                                        )}
                                         metaParts={[t.software, t.tagline]}
-                                        artwork={<TemplateArtwork template={t} />}
                                     />
                                 </li>
                             ))}

@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowUpRight, AudioLines, BookOpen, Brain, Building2, Captions, Check, Clapperboard, Clock, Download, Film, GraduationCap, ListOrdered, Palette, Play, RectangleHorizontal, RectangleVertical, Square, Upload, ChevronDown, CircleAlert, CircleCheck, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, MonitorSmartphone, PanelRight, Paperclip, Plus, Radio, RotateCcw, Sparkles, WifiOff, X } from 'lucide-react';
+import { ArrowUpRight, AudioLines, BookOpen, Box, Brain, Building2, Captions, Check, Clapperboard, Clock, Download, Film, GraduationCap, Layers, ListOrdered, Palette, Play, RectangleHorizontal, RectangleVertical, Square, Upload, ChevronDown, CircleAlert, CircleCheck, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, MonitorSmartphone, PanelRight, Paperclip, Plus, Radio, RotateCcw, Sparkles, WifiOff, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -8,11 +8,12 @@ import { ActivityProgress, CitationsBar, CompactionDivider, GeneratedMediaGaller
 import { AddToCourseDialog } from './AddToCourseDialog';
 import { QuestionCard } from './QuestionCard';
 import { Forbidden, LoadError, Loading } from '../common';
-import { api, cn, humanError, upload } from '../lib';
+import { api, cn, humanError, upload, useResource } from '../lib';
 import { ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Input } from '../ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import {
     CHAT_COLUMN, ChatAssistantTurn, ChatComposer, ChatComposerPanel, ChatDictation, ChatFollowUps, ChatHeader, ChatMessageActions, ChatNoteCard, ChatQueuedPills, ChatThreadViewport, ChatUserActions, ChatUserBubble, ChatUserEditBox, exportChatMarkdown, formatChatModel,
 } from '../ui/chat-primitives';
@@ -1729,24 +1730,115 @@ function formatDurationPill(seconds) {
     return `${seconds}s`;
 }
 
-/** Arcade-style Aspect Ratio picker pill (16:9, 1:1, 9:16, Auto). */
+const COMPOSER_TRIGGER = 'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-fill-2 data-[state=open]:text-label-1';
+
+/** Arcade-style circular Brand Kit color dot in the composer bar, styled with DemoBox Popover & tokens. */
+function BrandKitDotPicker({ workspace }) {
+    const navigate = useNavigate();
+    const { data } = useResource(
+        () => (workspace?.id ? api('GET', `/api/workspaces/${workspace.id}/brand-kit`) : Promise.resolve({ data: null })),
+        workspace?.id ? `brand-kit-${workspace.id}` : null,
+    );
+    const kit = data?.data || null;
+    const colors = Array.isArray(kit?.colors) ? kit.colors : [];
+    const fonts = Array.isArray(kit?.fonts) ? kit.fonts : [];
+    const configured = colors.length > 0 || fonts.length > 0 || Boolean(kit?.messaging?.voice) || (kit?.sources?.links?.length || 0) > 0 || (kit?.sources?.files?.length || 0) > 0;
+    const primaryHex = colors[0]?.hex || null;
+
+    return (
+        <Popover>
+            <Tooltip label={configured ? 'Brand Kit actif' : 'Configurer le Brand Kit'} side="top">
+                <PopoverTrigger
+                    type="button"
+                    aria-label="Brand Kit"
+                    data-testid="composer-brand-kit"
+                    className="grid size-8 shrink-0 place-items-center rounded-md transition-colors duration-150 hover:bg-fill-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-fill-2"
+                >
+                    <span
+                        className={cn(
+                            'size-5 rounded-full ring-1 ring-inset ring-black/15 transition-transform duration-150 dark:ring-white/20',
+                            !primaryHex && 'bg-label-1',
+                        )}
+                        style={primaryHex ? { backgroundColor: primaryHex } : undefined}
+                        aria-hidden
+                    />
+                </PopoverTrigger>
+            </Tooltip>
+            <PopoverContent align="start" side="top" className="w-72 p-4" data-testid="composer-brand-kit-popover">
+                <div className="grid gap-3">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-1.5 text-sm font-medium text-label-1">
+                            <Palette className="size-4 text-label-2" aria-hidden />
+                            Brand Kit
+                        </span>
+                        <Badge variant={configured ? 'success' : 'outline'}>
+                            {configured ? 'Actif' : 'Non configuré'}
+                        </Badge>
+                    </div>
+                    {configured ? (
+                        <div className="grid gap-2.5">
+                            {colors.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5">
+                                    {colors.slice(0, 6).map((c) => (
+                                        <span
+                                            key={c.id || c.hex}
+                                            title={`${c.name || c.hex} (${c.hex})`}
+                                            className="size-6 rounded-sm ring-1 ring-inset ring-black/10"
+                                            style={{ backgroundColor: c.hex }}
+                                        />
+                                    ))}
+                                </div>
+                            )}
+                            {fonts.length > 0 && (
+                                <p className="truncate text-xs text-label-2">
+                                    Polices : {fonts.slice(0, 2).map((f) => f.family).join(', ')}
+                                </p>
+                            )}
+                            {kit?.messaging?.voice && (
+                                <p className="line-clamp-2 text-xs leading-5 text-label-3">
+                                    {kit.messaging.voice}
+                                </p>
+                            )}
+                        </div>
+                    ) : (
+                        <p className="text-xs leading-5 text-label-2">
+                            Extrayez vos couleurs, typographies et voix éditoriale depuis votre site web ou votre charte graphique PDF.
+                        </p>
+                    )}
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="w-full"
+                        onClick={() => navigate('/app/brand-kit')}
+                        data-testid="composer-brand-kit-open"
+                    >
+                        <Palette className="size-3.5" aria-hidden />
+                        {configured ? 'Modifier le Brand Kit' : 'Configurer le Brand Kit'}
+                    </Button>
+                </div>
+            </PopoverContent>
+        </Popover>
+    );
+}
+
+/** Arcade-style Aspect Ratio inline ghost trigger (16:9, 1:1, 9:16, Auto). */
 function AspectRatioPicker({ value, onChange }) {
     const current = ASPECT_RATIOS.find((r) => r.key === value) || null;
     const Icon = current?.icon || RectangleHorizontal;
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger
-                className={cn(
-                    'inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors',
-                    current ? 'bg-fill-2 text-label-1 ring-1 ring-hairline' : 'bg-fill-1 text-label-2 hover:bg-fill-2 hover:text-label-1',
-                )}
-                aria-label="Format vidéo"
-                data-testid="composer-aspect-ratio"
-            >
-                <Icon className="size-3.5" aria-hidden />
-                <span>{current ? current.label : '16:9'}</span>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" side="top" className="w-52" data-testid="composer-aspect-ratio-menu">
+            <Tooltip label="Format vidéo" side="top">
+                <DropdownMenuTrigger
+                    className={cn(COMPOSER_TRIGGER, current && 'text-label-1')}
+                    aria-label="Format vidéo"
+                    data-testid="composer-aspect-ratio"
+                >
+                    <Icon className="size-4 text-label-2" aria-hidden />
+                    <span className="tabular-nums">{current ? current.label : '16:9'}</span>
+                </DropdownMenuTrigger>
+            </Tooltip>
+            <DropdownMenuContent align="start" side="top" className="w-52" data-testid="composer-aspect-ratio-menu">
                 {ASPECT_RATIOS.map((r) => {
                     const RIcon = r.icon;
                     const active = value === r.key;
@@ -1771,7 +1863,7 @@ function AspectRatioPicker({ value, onChange }) {
     );
 }
 
-/** Arcade-style Duration picker pill (Auto, 15s, 30s, 1m, 2m, 3m, Personnalisé). */
+/** Arcade-style Duration inline ghost trigger (Auto, 15s, 30s, 1m, 2m, 3m, Personnalisé). */
 function DurationPicker({ value, onChange }) {
     const [customOpen, setCustomOpen] = useState(false);
     const [customVal, setCustomVal] = useState('');
@@ -1792,18 +1884,17 @@ function DurationPicker({ value, onChange }) {
 
     return (
         <DropdownMenu onOpenChange={(o) => !o && setCustomOpen(false)}>
-            <DropdownMenuTrigger
-                className={cn(
-                    'inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors',
-                    pillLabel ? 'bg-fill-2 text-label-1 ring-1 ring-hairline' : 'bg-fill-1 text-label-2 hover:bg-fill-2 hover:text-label-1',
-                )}
-                aria-label="Durée cible de la vidéo"
-                data-testid="composer-duration"
-            >
-                <Clock className="size-3.5" aria-hidden />
-                <span className="tabular-nums">{pillLabel || 'Durée'}</span>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" side="top" className="w-48" data-testid="composer-duration-menu">
+            <Tooltip label="Durée cible" side="top">
+                <DropdownMenuTrigger
+                    className={cn(COMPOSER_TRIGGER, pillLabel && 'text-label-1')}
+                    aria-label="Durée cible de la vidéo"
+                    data-testid="composer-duration"
+                >
+                    <Clock className="size-4 text-label-2" aria-hidden />
+                    <span className="tabular-nums">{pillLabel || 'Durée'}</span>
+                </DropdownMenuTrigger>
+            </Tooltip>
+            <DropdownMenuContent align="start" side="top" className="w-48" data-testid="composer-duration-menu">
                 <DropdownMenuItem onSelect={() => onChange?.(null)} data-testid="duration-auto">
                     <span className="flex-1">Automatique</span>
                     {!value && <Check className="size-4 text-primary" />}
@@ -1853,7 +1944,47 @@ function DurationPicker({ value, onChange }) {
     );
 }
 
-export function Composer({ text, setText, onSend, onStop, running = false, sending = false, models, model, effort, setModel, creationMode, setCreationMode, aspectRatio = null, setAspectRatio = null, targetDurationS = null, setTargetDurationS = null, workspace, files = [], onFiles, onRemoveFile, onZoomFile, onEditLast, queued = [], onRemoveQueued, folder = null, onVoice, quote = '', onClearQuote = null, placeholderOverride = null, textareaRef = null }) {
+/** Compact inline Creation Mode dropdown keeping all 4 DemoBox modes accessible without crowding the composer. */
+function CreationModePicker({ value, onChange }) {
+    const modes = CREATION_MODES();
+    const current = modes.find((m) => m.key === value) || null;
+    const Icon = current?.icon || Layers;
+    return (
+        <DropdownMenu>
+            <Tooltip label={__('Creation mode')} side="top">
+                <DropdownMenuTrigger
+                    className={cn(COMPOSER_TRIGGER, current && 'text-label-1')}
+                    aria-label={__('Creation mode')}
+                    data-testid="creation-mode-switcher"
+                >
+                    <Icon className="size-4 text-label-2" aria-hidden />
+                    <span className="hidden max-w-28 truncate sm:inline">{current ? current.label : 'Mode'}</span>
+                </DropdownMenuTrigger>
+            </Tooltip>
+            <DropdownMenuContent align="start" side="top" className="w-56">
+                <DropdownMenuItem onSelect={() => onChange?.(null)}>
+                    <Layers className="size-4 text-label-2" />
+                    <span className="flex-1">Automatique</span>
+                    {!value && <Check className="size-4 text-primary" />}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                {modes.map((m) => {
+                    const MIcon = m.icon;
+                    const active = value === m.key;
+                    return (
+                        <DropdownMenuItem key={m.key} onSelect={() => onChange?.(active ? null : m.key)}>
+                            <MIcon className="size-4 text-label-2" />
+                            <span className="flex-1">{m.label}</span>
+                            {active && <Check className="size-4 text-primary" />}
+                        </DropdownMenuItem>
+                    );
+                })}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+export function Composer({ text, setText, onSend, onStop, running = false, sending = false, models, model, effort, setModel, creationMode, setCreationMode, aspectRatio = null, setAspectRatio = null, targetDurationS = null, setTargetDurationS = null, selectedTemplate = null, onSelectTemplate = null, workspace, files = [], onFiles, onRemoveFile, onZoomFile, onEditLast, queued = [], onRemoveQueued, folder = null, onVoice, quote = '', onClearQuote = null, placeholderOverride = null, textareaRef = null }) {
     const innerArea = useRef(null);
     const area = textareaRef || innerArea;
     const picker = useRef(null);
@@ -1861,6 +1992,9 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
     const [plus, setPlus] = useState(false);
     const [kbOpen, setKbOpen] = useState(false);
     const [active, setActive] = useState(-1);
+    const [localTemplate, setLocalTemplate] = useState(null);
+    const activeTemplate = onSelectTemplate ? selectedTemplate : localTemplate;
+    const setActiveTemplate = onSelectTemplate || setLocalTemplate;
 
     // A "/" at the start lists the Arcade video templates that match what follows it, without blocking paths like /memories.
     const slash = text.startsWith('/') && !text.includes('\n') ? text.slice(1).toLowerCase() : null;
@@ -1873,6 +2007,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
         aspectRatio: t.aspectRatio || null,
         durationS: t.durationS || null,
         creationMode: t.creationMode || null,
+        template: t,
     }));
     const slashMatches = slash !== null
         ? templateItems(templates().filter((t) => `${t.software} ${t.title} ${t.originalName || ''} ${t.tagline || ''} ${t.prompt}`.toLowerCase().includes(slash)))
@@ -1908,6 +2043,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
             navigate('/app/inspiration');
         } else if (item.prompt) {
             setText(item.prompt);
+            if (item.template) setActiveTemplate(item.template);
             if (item.aspectRatio && setAspectRatio) setAspectRatio(item.aspectRatio);
             if (item.durationS && setTargetDurationS) setTargetDurationS(item.durationS);
             if (item.creationMode && setCreationMode) setCreationMode(item.creationMode);
@@ -1918,6 +2054,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
     const uploading = files.some((f) => f.uploading);
     const hasContent = text.trim() !== '' || files.length > 0;
     const ready = hasContent && !sending && !uploading;
+    const hasTopTray = Boolean(activeTemplate) || files.length > 0 || queued.length > 0;
 
     return (
         <>
@@ -1935,7 +2072,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
             ariaLabel={__('Your message')}
             placeholder={running
                 ? __('Keep going: your messages are sent one after the other…')
-                : (CREATION_MODES().find((m) => m.key === creationMode)?.placeholder || placeholderOverride || __('Ask for a tutorial, or type / for a template…'))}
+                : (CREATION_MODES().find((m) => m.key === creationMode)?.placeholder || placeholderOverride || 'Décrivez votre vidéo ou utilisez un modèle…')}
             onBlur={() => setTimeout(() => setPlus(false), 150)}
             onDropFiles={onFiles}
             onPaste={(e) => {
@@ -1972,8 +2109,46 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                 }
                 return false;
             }}
-            topTray={(files.length > 0 || queued.length > 0) ? (
-                <div className={cn('grid gap-2 px-3.5 pt-3.5', files.length > 0 ? 'border-b border-hairline/70 pb-3' : 'pb-1')} data-testid="composer-files-tray">
+            topTray={hasTopTray ? (
+                <div className={cn('grid gap-2.5 px-3.5 pt-3', (activeTemplate || files.length > 0) ? 'pb-1' : 'pb-1')} data-testid="composer-files-tray">
+                    {activeTemplate && (
+                        <div className="flex flex-wrap items-center gap-2" data-testid="composer-template-bar">
+                            <div
+                                className="inline-flex h-10 max-w-[260px] items-center gap-2 rounded-lg border border-hairline bg-fill-1 pl-1.5 pr-1 text-xs font-medium text-label-1"
+                                data-testid="composer-selected-template"
+                            >
+                                {activeTemplate.thumbnail && (
+                                    <img
+                                        src={activeTemplate.thumbnail}
+                                        alt=""
+                                        className="size-7 shrink-0 rounded-md object-cover ring-1 ring-inset ring-black/10"
+                                    />
+                                )}
+                                <span className="truncate">{activeTemplate.title || activeTemplate.label}</span>
+                                <span className="h-4 w-px shrink-0 bg-hairline" aria-hidden />
+                                <Box className="size-3.5 shrink-0 text-label-3" aria-hidden />
+                                <button
+                                    type="button"
+                                    aria-label="Retirer ce modèle"
+                                    onClick={() => setActiveTemplate(null)}
+                                    data-testid="composer-clear-template"
+                                    className="grid size-6 shrink-0 place-items-center rounded-md text-label-3 transition-colors hover:bg-fill-2 hover:text-label-1"
+                                >
+                                    <X className="size-3.5" />
+                                </button>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => picker.current?.click()}
+                                data-testid="composer-add-recording"
+                                className="inline-flex h-10 items-center gap-2 rounded-lg border border-dashed border-stroke bg-surface px-3 text-xs font-medium text-label-2 transition-colors hover:border-separator hover:bg-fill-1 hover:text-label-1"
+                            >
+                                <span>Ajouter un média</span>
+                                <span className="h-4 w-px bg-hairline" aria-hidden />
+                                <Plus className="size-3.5" aria-hidden />
+                            </button>
+                        </div>
+                    )}
                     {files.length > 0 && (
                         <div className="flex flex-wrap items-stretch gap-2.5">
                             {files.map((f) => <FileChip key={f.key} file={f} onRemove={() => onRemoveFile(f.key)} onZoom={onZoomFile} />)}
@@ -1986,35 +2161,6 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                     )}
                 </div>
             ) : null}
-            header={(
-                <div className="flex flex-wrap items-center gap-1 border-b border-hairline px-3 py-2" role="group" aria-label={__('Creation mode')} data-testid="creation-mode-switcher">
-                    {CREATION_MODES().map((m) => {
-                        const Icon = m.icon;
-                        const selected = creationMode === m.key;
-                        return (
-                            <button
-                                key={m.key}
-                                type="button"
-                                aria-pressed={selected}
-                                onClick={() => setCreationMode(selected ? null : m.key)}
-                                className={cn(
-                                    'inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors',
-                                    selected ? 'bg-primary text-primary-foreground' : 'bg-fill-1 text-label-2 hover:bg-fill-2 hover:text-label-1',
-                                )}
-                            >
-                                <Icon className="size-3.5" />
-                                {m.label}
-                            </button>
-                        );
-                    })}
-                    {(setAspectRatio || setTargetDurationS) && (
-                        <div className="ml-auto flex items-center gap-1">
-                            {setAspectRatio && <AspectRatioPicker value={aspectRatio} onChange={setAspectRatio} />}
-                            {setTargetDurationS && <DurationPicker value={targetDurationS} onChange={setTargetDurationS} />}
-                        </div>
-                    )}
-                </div>
-            )}
             leftActions={(
                 <>
                     <input ref={picker} type="file" multiple hidden onChange={(e) => { onFiles([...e.target.files]); e.target.value = ''; }} />
@@ -2026,6 +2172,10 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                     >
                         <Plus className={cn('transition-transform duration-150', plus && 'rotate-45')} />
                     </IconButton>
+                    {workspace?.id && <BrandKitDotPicker workspace={workspace} />}
+                    {setAspectRatio && <AspectRatioPicker value={aspectRatio} onChange={setAspectRatio} />}
+                    {setTargetDurationS && <DurationPicker value={targetDurationS} onChange={setTargetDurationS} />}
+                    {setCreationMode && <CreationModePicker value={creationMode} onChange={setCreationMode} />}
                     {folder}
                 </>
             )}
@@ -2170,6 +2320,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     const [creationMode, setCreationMode] = useState(() => location.state?.creationMode || user?.preferences?.default_creation_mode || null);
     const [aspectRatio, setAspectRatio] = useState(() => location.state?.aspectRatio || null);
     const [targetDurationS, setTargetDurationS] = useState(() => location.state?.durationS || null);
+    const [selectedTemplate, setSelectedTemplate] = useState(() => location.state?.template || null);
     const [targetLesson, setTargetLesson] = useState(() => location.state?.targetLesson || readTargetLesson(id));
     const [placingTarget, setPlacingTarget] = useState(false);
     const [files, setFiles] = useState([]);
@@ -2377,6 +2528,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 setText('');
                 saveDraft(id, '');
                 setFiles([]);
+                setSelectedTemplate(null);
             }
             viewportRef.current?.pin();
             setRunning(true);
@@ -2655,6 +2807,8 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 setAspectRatio={setAspectRatio}
                 targetDurationS={targetDurationS}
                 setTargetDurationS={setTargetDurationS}
+                selectedTemplate={selectedTemplate}
+                onSelectTemplate={setSelectedTemplate}
                 workspace={workspace}
                 files={files}
                 onFiles={addFiles}
@@ -2735,8 +2889,9 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                                 includeTemplates
                                 allowDirectSend
                                 actionLabel="Injecter dans le chat"
-                                bottomPaddingClass="pb-52"
+                                bottomPaddingClass="pb-56"
                                 onApplyPrompt={(prompt, opts) => {
+                                    if (opts?.template) setSelectedTemplate(opts.template);
                                     if (opts?.aspectRatio) setAspectRatio(opts.aspectRatio);
                                     if (opts?.durationS) setTargetDurationS(opts.durationS);
                                     if (opts?.creationMode) setCreationMode(opts.creationMode);
@@ -2749,8 +2904,11 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                             />
                         </div>
                     </div>
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-surface via-surface/95 to-transparent pt-10 pb-4">
-                        <div className={cn(COLUMN, 'pointer-events-auto grid gap-2.5')}>
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-surface via-surface/95 to-transparent pt-12 pb-4">
+                        <div className={cn(COLUMN, 'pointer-events-auto grid gap-3')}>
+                            <div>
+                                {composer}
+                            </div>
                             <div className="flex flex-wrap items-center justify-center gap-1.5" data-testid="arcade-quick-pills">
                                 {ARCADE_USE_CASE_PILLS().map((pill) => (
                                     <button
@@ -2759,18 +2917,20 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                                         data-testid={`arcade-pill-${pill.id}`}
                                         onClick={() => {
                                             setText(pill.prompt);
+                                            setSelectedTemplate({
+                                                id: pill.templateId || pill.id,
+                                                title: pill.label,
+                                                thumbnail: pill.thumbnail,
+                                            });
                                             setAspectRatio(pill.aspectRatio);
                                             setTargetDurationS(pill.durationS);
                                             setCreationMode(pill.creationMode);
                                         }}
-                                        className="inline-flex h-7 items-center rounded-full border border-hairline bg-surface/95 px-3 text-xs font-medium text-label-2 shadow-[0_1px_2px_rgba(17,17,19,0.04)] backdrop-blur-xs transition-colors hover:border-stroke hover:bg-surface-2 hover:text-label-1"
+                                        className="inline-flex h-7 items-center rounded-full border border-stroke bg-surface px-3 text-xs font-medium text-label-2 transition-colors duration-150 hover:border-separator hover:bg-fill-1 hover:text-label-1"
                                     >
                                         {pill.label}
                                     </button>
                                 ))}
-                            </div>
-                            <div className="rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.12)]">
-                                {composer}
                             </div>
                         </div>
                     </div>
