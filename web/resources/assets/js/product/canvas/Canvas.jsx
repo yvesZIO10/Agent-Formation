@@ -51,14 +51,14 @@ function VersionPicker({ versions, shown, onShow }) {
     return (
         <DropdownMenu modal={false}>
             <DropdownMenuTrigger
-                className="inline-flex h-8 items-center gap-2 rounded-full border border-stroke px-3 text-xs font-medium text-label-1 transition-colors duration-150 hover:bg-fill-1 data-[state=open]:bg-fill-1"
+                className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium text-label-1 shadow-[0_1px_1px_rgba(17,17,19,0.03)] transition-colors duration-150 hover:border-stroke hover:bg-fill-1 data-[state=open]:bg-fill-1"
                 data-testid="canvas-version"
                 aria-label={__('Version')}
             >
-                {current.state && <span className={cn('size-2 rounded-full', STATE_DOT[current.state])} />}
-                {__('Version :n', { n: current.number })}
-                {current.stateLabel && <span className="font-normal text-label-3">{current.stateLabel}</span>}
-                <ChevronDown className="-mr-1 size-3.5 text-label-3" />
+                {current.state && <span className={cn('size-1.5 rounded-full', STATE_DOT[current.state])} />}
+                <span className="whitespace-nowrap">{__('Version :n', { n: current.number })}</span>
+                {current.stateLabel && <span className="whitespace-nowrap font-normal text-label-3">{current.stateLabel}</span>}
+                <ChevronDown className="-mr-0.5 size-3.5 text-label-3" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-72">
                 <DropdownMenuLabel>{__('Versions')}</DropdownMenuLabel>
@@ -68,7 +68,7 @@ function VersionPicker({ versions, shown, onShow }) {
                         <span className="min-w-0 flex-1">
                             <span className="flex items-center gap-2 text-label-1">
                                 {__('Version :n', { n: v.number })}
-                                {v.current && <span className="rounded-full bg-fill-2 px-1.5 text-[11px] text-label-2">{__('Current')}</span>}
+                                {v.current && <span className="rounded-md bg-fill-2 px-1.5 py-0.5 text-[11px] font-medium text-label-2">{__('Current')}</span>}
                             </span>
                             <span className="block text-xs text-label-3">{[v.source, v.stateLabel].filter(Boolean).join(' · ')}</span>
                         </span>
@@ -241,7 +241,7 @@ export function DocumentEditor({
     return (
         <>
             {!hideTopBar && (
-                <div className="shrink-0 border-b border-hairline">
+                <div className="shrink-0 border-b border-hairline bg-surface-2/35">
                     <div className={cn('flex h-10 items-center gap-1 px-4', pageClassName && cn(pageClassName, 'px-8'))}>
                         <IconButton size="sm" label={__('Undo')} disabled={!history.undo} onClick={() => editor.chain().focus().undo().run()}><Undo2 /></IconButton>
                         <IconButton size="sm" label={__('Redo')} disabled={!history.redo} onClick={() => editor.chain().focus().redo().run()}><Redo2 /></IconButton>
@@ -770,20 +770,31 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                 {activeExports && !editing && (
                     <DropdownMenu modal={false}>
                         <DropdownMenuTrigger
-                            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 data-[state=open]:text-label-1 [&_svg]:size-3.5"
+                            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium text-label-2 transition-colors duration-150 hover:border-stroke hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 data-[state=open]:text-label-1 [&_svg]:size-3.5"
                             data-testid="canvas-export"
                         >
                             <Download />{__('Export')}<ChevronDown className="-mr-0.5 text-label-3" />
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-64">
+                        <DropdownMenuContent align="end" className="w-auto min-w-[296px]" data-testid="canvas-export-menu">
                             {[
                                 ['guide', __('Written guide (PDF, A4)')],
                                 ['slides', __('Slides (PDF, 16:9)')],
                                 ['steps', __('Captures (PNG, zip)')],
                                 ['clips', __('Animations (MP4, zip)')],
                             ].map(([key, label]) => (activeExports[key]
-                                ? <DropdownMenuItem key={key} asChild><a href={activeExports[key]} download>{label}</a></DropdownMenuItem>
-                                : <DropdownMenuItem key={key} disabled>{label}<span className="ml-auto text-[11px] text-label-3">{__('Being prepared')}</span></DropdownMenuItem>))}
+                                ? (
+                                    <DropdownMenuItem key={key} asChild className="whitespace-nowrap">
+                                        <a href={activeExports[key]} download>{label}</a>
+                                    </DropdownMenuItem>
+                                )
+                                : (
+                                    <DropdownMenuItem key={key} disabled className="gap-3 whitespace-nowrap">
+                                        <span>{label}</span>
+                                        <span className="ml-auto shrink-0 whitespace-nowrap rounded-md bg-fill-1 px-1.5 py-0.5 text-[11px] font-medium text-label-3">
+                                            {__('Being prepared')}
+                                        </span>
+                                    </DropdownMenuItem>
+                                )))}
                         </DropdownMenuContent>
                     </DropdownMenu>
                 )}
@@ -798,34 +809,39 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                     </IconButton>
                 )}
                 {!isVideo && view && !writing && (
-                    <DropdownMenu modal={false}>
-                        <DropdownMenuTrigger
-                            aria-label={__('More actions')}
-                            className="grid size-8 place-items-center rounded-lg text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 [&_svg]:size-4"
-                        >
-                            <MoreHorizontal />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-56">
-                            <DropdownMenuItem onSelect={copy}><Copy />{__('Copy the text')}</DropdownMenuItem>
-                            <DropdownMenuItem onSelect={download}><Download />{__('Download (.md)')}</DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem onSelect={() => setWide((w) => !w)} className="hidden md:flex">
-                                {wide ? <Minimize2 /> : <Maximize2 />}{wide ? __('Narrow the canvas') : __('Widen the canvas')}
-                            </DropdownMenuItem>
-                            {!scenario && target?.id && (
-                                <>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem
-                                        className="text-destructive focus:text-destructive"
-                                        onSelect={() => setDeleteDocOpen(true)}
-                                        data-testid="canvas-delete-doc"
-                                    >
-                                        <Trash2 />{__('Delete document')}
-                                    </DropdownMenuItem>
-                                </>
-                            )}
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                    <>
+                        <IconButton size="sm" label={__('Copy the text')} onClick={copy} data-testid="canvas-copy-btn">
+                            <Copy />
+                        </IconButton>
+                        <DropdownMenu modal={false}>
+                            <DropdownMenuTrigger
+                                aria-label={__('More actions')}
+                                className="grid size-8 place-items-center rounded-lg text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 [&_svg]:size-4"
+                            >
+                                <MoreHorizontal />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-56">
+                                <DropdownMenuItem onSelect={copy}><Copy />{__('Copy the text')}</DropdownMenuItem>
+                                <DropdownMenuItem onSelect={download}><Download />{__('Download (.md)')}</DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onSelect={() => setWide((w) => !w)} className="hidden md:flex">
+                                    {wide ? <Minimize2 /> : <Maximize2 />}{wide ? __('Narrow the canvas') : __('Widen the canvas')}
+                                </DropdownMenuItem>
+                                {!scenario && target?.id && (
+                                    <>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem
+                                            className="text-destructive focus:text-destructive"
+                                            onSelect={() => setDeleteDocOpen(true)}
+                                            data-testid="canvas-delete-doc"
+                                        >
+                                            <Trash2 />{__('Delete document')}
+                                        </DropdownMenuItem>
+                                    </>
+                                )}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </>
                 )}
                 <IconButton size="sm" label={__('Close the canvas')} onClick={onClose}><X /></IconButton>
             </div>
@@ -846,15 +862,15 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                 <>
                     {/* What is shown, and what is done with it: read the version, or modify it. */}
                     {!writing && view && (
-                        <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-2 border-b border-hairline px-3.5 py-1.5">
+                        <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-2 border-b border-hairline px-3.5 py-1.5" data-testid="canvas-doc-toolbar">
                             {video && !editing && (
-                                <div className="inline-flex items-center gap-0.5 text-xs font-medium" role="group" aria-label={__('View')}>
+                                <div className="inline-flex h-7 items-center gap-0.5 rounded-lg bg-fill-1/80 p-0.5 text-xs font-medium" role="group" aria-label={__('View')}>
                                     {onSwitchTarget && (
                                         <button
                                             type="button"
                                             onClick={() => onSwitchTarget({ kind: 'video', mediaId: video.id, stamp: Date.now() })}
                                             data-testid="canvas-pane-open-video"
-                                            className="inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 [&_svg]:size-3.5"
+                                            className="inline-flex h-6 items-center gap-1.5 rounded-md px-2.5 text-label-2 transition-colors duration-150 hover:text-label-1 [&_svg]:size-3.5"
                                         >
                                             <Film />Vidéo
                                         </button>
@@ -867,8 +883,8 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                                             onClick={() => setPane(key)}
                                             data-testid={`canvas-pane-${key}`}
                                             className={cn(
-                                                'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 transition-colors duration-150 [&_svg]:size-3.5',
-                                                pane === key ? 'bg-fill-2 text-label-1' : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
+                                                'inline-flex h-6 items-center gap-1.5 rounded-md px-2.5 transition-colors duration-150 [&_svg]:size-3.5',
+                                                pane === key ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(17,17,19,0.06)] ring-1 ring-hairline/70' : 'text-label-2 hover:text-label-1',
                                             )}
                                         >
                                             <Icon />{label}
@@ -877,7 +893,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                                 </div>
                             )}
                             {!editing && !showVideo && <VersionPicker versions={view.versions} shown={view.number} onShow={setShown} />}
-                            {!showVideo && <div className="inline-flex items-center gap-0.5 rounded-lg bg-fill-1/80 p-0.5 text-xs font-medium" role="group" aria-label={__('Display')}>
+                            {!showVideo && <div className="inline-flex h-7 items-center gap-0.5 rounded-lg bg-fill-1/80 p-0.5 text-xs font-medium" role="group" aria-label={__('Display')}>
                                 {[['read', BookOpen, __('Reading')], ['edit', Pencil, __('Modify')]].map(([key, Icon, label]) => {
                                     const locked = key === 'edit' && !view.editable;
                                     return (
@@ -890,7 +906,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                                                 data-testid={key === 'edit' ? 'canvas-edit' : 'canvas-read'}
                                                 className={cn(
                                                     'inline-flex h-6 items-center gap-1.5 rounded-md px-2.5 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-3.5',
-                                                    mode === key ? 'bg-surface text-label-1 ring-1 ring-hairline/70' : 'text-label-2 enabled:hover:text-label-1',
+                                                    mode === key ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(17,17,19,0.06)] ring-1 ring-hairline/70' : 'text-label-2 enabled:hover:text-label-1',
                                                 )}
                                             >
                                                 <Icon />{label}
@@ -907,15 +923,26 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
 
                     {writing ? (
                         <>
-                            <p className="mx-4 mt-3 flex items-center gap-2 rounded-lg bg-fill-1 px-3 py-2 text-sm text-label-2" role="status" data-testid="canvas-writing">
-                                <Loader2 className="size-4 animate-spin" />
+                            <p className="mx-4 mt-3 flex items-center gap-2 rounded-xl border border-hairline bg-surface-2/60 px-3.5 py-2 text-xs font-medium text-label-2" role="status" data-testid="canvas-writing">
+                                <Loader2 className="size-3.5 animate-spin text-primary" />
                                 {__('The assistant is writing…')}
                             </p>
                             <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden"><Page content={writing.content} /></div>
                         </>
                     ) : !view ? (
-                        <div className="flex flex-1 items-center justify-center p-6 text-center text-sm text-label-3">
-                            {data === null && (scenario || target?.id) ? <Loader2 className="size-5 animate-spin" /> : __('The documents the assistant writes show here.')}
+                        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center" data-testid="canvas-empty">
+                            {data === null && (scenario || target?.id) ? (
+                                <Loader2 className="size-5 animate-spin text-label-3" />
+                            ) : (
+                                <>
+                                    <span className="grid size-11 place-items-center rounded-2xl border border-hairline bg-surface-2/70 text-label-3">
+                                        <FileText className="size-5" aria-hidden />
+                                    </span>
+                                    <p className="max-w-xs text-sm text-label-2">
+                                        {__('The documents the assistant writes show here.')}
+                                    </p>
+                                </>
+                            )}
                         </div>
                     ) : showVideo ? (
                         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4" data-testid="canvas-video">
@@ -928,7 +955,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                     ) : (
                         <>
                             {!view.latest && (
-                                <div className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-hairline bg-fill-1/60 px-3.5 py-2.5 text-sm text-label-2">
+                                <div className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-hairline bg-surface-2/60 px-3.5 py-2.5 text-xs text-label-2">
                                     <History className="size-4 shrink-0 text-label-3" />
                                     <span className="flex-1">{__('You are reading version :n, an earlier one: it cannot be changed.', { n: view.number })}</span>
                                     <Button size="sm" variant="outline" disabled={saving || (scenario && !(request && CORRECTABLE.includes(request.status)))} onClick={() => save(view.content)}>

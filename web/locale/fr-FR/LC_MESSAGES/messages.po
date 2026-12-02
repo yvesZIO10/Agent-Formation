@@ -49772,3 +49772,9 @@ msgstr "L'assistant est encore en train de répondre. Attendez la fin de la rép
 
 msgid "The assistant is answering. You can close this page: the answer goes on."
 msgstr "L'assistant répond. Vous pouvez fermer cette page : la réponse continue."
+
+msgid "Add from Knowledge Base"
+msgstr "Ajouter depuis la base de connaissances"
+
+msgid "SOPs, internal documents, files…"
+msgstr "SOP, documents internes, fichiers…"

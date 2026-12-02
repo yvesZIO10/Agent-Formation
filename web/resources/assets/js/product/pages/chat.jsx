@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowUpRight, AudioLines, Brain, Building2, Captions, Check, Clapperboard, Download, Film, GraduationCap, ListOrdered, Play, Upload, ChevronDown, CircleAlert, CircleCheck, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, MonitorSmartphone, PanelRight, Paperclip, Plus, Radio, RotateCcw, Sparkles, WifiOff, X } from 'lucide-react';
+import { ArrowUpRight, AudioLines, BookOpen, Brain, Building2, Captions, Check, Clapperboard, Download, Film, GraduationCap, ListOrdered, Play, Upload, ChevronDown, CircleAlert, CircleCheck, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, MonitorSmartphone, PanelRight, Paperclip, Plus, Radio, RotateCcw, Sparkles, WifiOff, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -11,6 +11,8 @@ import { Forbidden, LoadError, Loading } from '../common';
 import { api, cn, humanError, upload } from '../lib';
 import { ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
 import { Button } from '../ui/button';
+import { Dialog, DialogContent } from '../ui/dialog';
+import { Input } from '../ui/input';
 import {
     CHAT_COLUMN, ChatAssistantTurn, ChatComposer, ChatComposerPanel, ChatDictation, ChatFollowUps, ChatHeader, ChatMessageActions, ChatNoteCard, ChatQueuedPills, ChatThreadViewport, ChatUserActions, ChatUserBubble, ChatUserEditBox, exportChatMarkdown, formatChatModel,
 } from '../ui/chat-primitives';
@@ -1532,12 +1534,188 @@ const CREATION_MODES = () => [
     { key: 'course', label: __('Full course'), icon: GraduationCap, placeholder: __('Describe the full course you want to build (audience, goal, modules)…') },
 ];
 
+function KnowledgeBasePickerDialog({ open, onOpenChange, workspace, onAttachFiles }) {
+    const [items, setItems] = useState([]);
+    const [loading, setLoading] = useState(false);
+    const [query, setQuery] = useState('');
+    const [selected, setSelected] = useState([]);
+    const [attaching, setAttaching] = useState(false);
+
+    useEffect(() => {
+        if (!open || !workspace?.id) return;
+        let alive = true;
+        setQuery('');
+        setSelected([]);
+        setLoading(true);
+        api('GET', `/api/workspaces/${workspace.id}/knowledge`)
+            .then((res) => {
+                if (!alive) return;
+                const list = Array.isArray(res?.data?.items)
+                    ? res.data.items
+                    : Array.isArray(res?.items)
+                        ? res.items
+                        : Array.isArray(res?.data)
+                            ? res.data
+                            : [];
+                setItems(list);
+            })
+            .catch(() => alive && setItems([]))
+            .finally(() => alive && setLoading(false));
+        return () => { alive = false; };
+    }, [open, workspace?.id]);
+
+    const filtered = items.filter((item) => {
+        const q = query.trim().toLowerCase();
+        if (!q) return true;
+        const hay = `${item.title || ''} ${item.original_name || ''} ${item.kind || ''}`.toLowerCase();
+        return hay.includes(q);
+    });
+
+    const toggle = (id) => {
+        setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    };
+
+    const attach = async () => {
+        if (selected.length === 0 || attaching) return;
+        setAttaching(true);
+        try {
+            const chosen = items.filter((it) => selected.includes(it.id));
+            const built = [];
+            for (const item of chosen) {
+                const isBinaryKind = ['document', 'image', 'audio', 'video', 'file'].includes(item.kind) || Boolean(item.file_url || item.original_name);
+                let fileObj = null;
+                if (isBinaryKind) {
+                    try {
+                        const res = await fetch(`/api/workspaces/${workspace.id}/knowledge/items/${item.id}/file`, { credentials: 'same-origin' });
+                        if (res.ok) {
+                            const blob = await res.blob();
+                            const fname = item.original_name || item.title || 'fichier';
+                            fileObj = new globalThis.File([blob], fname, { type: blob.type || item.mime_type || 'application/octet-stream' });
+                        }
+                    } catch {
+                        // Fall through to text/markdown export below.
+                    }
+                }
+                if (!fileObj) {
+                    let body = '';
+                    try {
+                        const detail = await api('GET', `/api/workspaces/${workspace.id}/knowledge/items/${item.id}`);
+                        const d = detail?.data || detail || {};
+                        body = d.content || d.body_markdown || d.text || d.extracted_text || (d.source_url ? `Source : ${d.source_url}` : '');
+                    } catch {
+                        body = item.source_url ? `Source : ${item.source_url}` : '';
+                    }
+                    const title = item.title || 'Document';
+                    const mdBody = body ? `# ${title}\n\n${body}` : `# ${title}\n`;
+                    const safeName = title.replace(/[\\/:*?"<>|]+/g, '-').slice(0, 80) || 'document';
+                    const fname = safeName.toLowerCase().endsWith('.md') ? safeName : `${safeName}.md`;
+                    fileObj = new globalThis.File([mdBody], fname, { type: 'text/markdown' });
+                }
+                if (fileObj) built.push(fileObj);
+            }
+            if (built.length > 0) {
+                onAttachFiles?.(built);
+            }
+            onOpenChange(false);
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setAttaching(false);
+        }
+    };
+
+    const kindLabel = (kind) => ({
+        sop: 'Process SOP',
+        document: 'Document',
+        image: 'Image',
+        audio: 'Audio',
+        video: 'Vidéo',
+        url: 'Lien web',
+        text: 'Note texte',
+    }[kind] || kind || 'Document');
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent title={__('Add from Knowledge Base')} className="max-w-lg" data-testid="kb-picker-dialog">
+                <div className="grid gap-3">
+                    <Input
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                        placeholder={__('Filter documents and SOPs…')}
+                        aria-label={__('Filter documents and SOPs…')}
+                        data-testid="kb-picker-search"
+                    />
+                    <div className="chat-scroll max-h-72 divide-y divide-hairline overflow-y-auto rounded-xl border border-hairline bg-surface">
+                        {loading ? (
+                            <div className="grid place-items-center py-8 text-label-3">
+                                <Loader2 className="size-4 animate-spin" />
+                            </div>
+                        ) : filtered.length === 0 ? (
+                            <p className="px-3 py-8 text-center text-xs text-label-3">
+                                {__('No Knowledge Base document found.')}
+                            </p>
+                        ) : filtered.map((item) => {
+                            const checked = selected.includes(item.id);
+                            const Icon = fileIcons[inferFileKind({ name: item.original_name || item.title, type: item.mime_type })] || FileText;
+                            return (
+                                <button
+                                    key={item.id}
+                                    type="button"
+                                    onClick={() => toggle(item.id)}
+                                    data-testid={`kb-picker-item-${item.id}`}
+                                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-fill-1"
+                                >
+                                    <span
+                                        className={cn(
+                                            'grid size-4 shrink-0 place-items-center rounded border transition-colors',
+                                            checked ? 'border-primary bg-primary text-primary-foreground' : 'border-stroke bg-surface',
+                                        )}
+                                    >
+                                        {checked && <Check className="size-3" />}
+                                    </span>
+                                    <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-hairline bg-surface-2/80 text-label-2">
+                                        <Icon className="size-4" />
+                                    </span>
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block truncate text-sm font-medium text-label-1">{item.title || item.original_name}</span>
+                                        <span className="block truncate text-xs text-label-3">
+                                            {[kindLabel(item.kind), item.size > 0 ? formatBytes(item.size) : null].filter(Boolean).join(' · ')}
+                                        </span>
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                        <span className="text-xs text-label-3">
+                            {selected.length === 0
+                                ? __('No document selected')
+                                : selected.length === 1
+                                    ? __('1 document attached')
+                                    : __(':n documents attached', { n: selected.length })}
+                        </span>
+                        <div className="flex gap-2">
+                            <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={attaching}>
+                                {__('Cancel')}
+                            </Button>
+                            <Button type="button" size="sm" busy={attaching} disabled={selected.length === 0} onClick={attach} data-testid="kb-picker-confirm">
+                                {__('Add')}
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 export function Composer({ text, setText, onSend, onStop, running = false, sending = false, models, model, effort, setModel, creationMode, setCreationMode, workspace, files = [], onFiles, onRemoveFile, onZoomFile, onEditLast, queued = [], onRemoveQueued, folder = null, onVoice, quote = '', onClearQuote = null, placeholderOverride = null, textareaRef = null }) {
     const innerArea = useRef(null);
     const area = textareaRef || innerArea;
     const picker = useRef(null);
     const navigate = useNavigate();
     const [plus, setPlus] = useState(false);
+    const [kbOpen, setKbOpen] = useState(false);
     const [active, setActive] = useState(-1);
 
     // A "/" at the start lists the templates that match what follows it, without blocking paths like /memories.
@@ -1551,6 +1729,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
         : plus
             ? [
                 { key: 'files', label: __('Add files and images'), hint: __('PDF, Office, images, audio, video…'), icon: Paperclip, action: 'files' },
+                ...(workspace?.id ? [{ key: 'knowledge', label: __('Add from Knowledge Base'), hint: __('SOPs, internal documents, files…'), icon: BookOpen, action: 'knowledge' }] : []),
                 { key: 'inspiration', label: __('Explore inspiration'), hint: __('Templates, your tutorials, examples'), icon: Lightbulb, action: 'inspiration' },
                 { section: __('Request templates') },
                 ...templateItems(templates().slice(0, 5)),
@@ -1567,6 +1746,8 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
         setPlus(false);
         if (item.action === 'files') {
             picker.current?.click();
+        } else if (item.action === 'knowledge') {
+            setKbOpen(true);
         } else if (item.action === 'inspiration') {
             navigate('/app/inspiration');
         } else if (item.prompt) {
@@ -1580,6 +1761,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
     const ready = hasContent && !sending && !uploading;
 
     return (
+        <>
         <ChatComposer
             textareaRef={area}
             text={text}
@@ -1696,6 +1878,15 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
             )}
             panel={open ? <ChatComposerPanel items={items} active={active} onChoose={choose} onHover={setActive} /> : null}
         />
+        {workspace?.id && (
+            <KnowledgeBasePickerDialog
+                open={kbOpen}
+                onOpenChange={setKbOpen}
+                workspace={workspace}
+                onAttachFiles={(list) => onFiles?.(list)}
+            />
+        )}
+        </>
     );
 }
 
