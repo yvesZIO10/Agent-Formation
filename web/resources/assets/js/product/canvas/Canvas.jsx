@@ -722,28 +722,36 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
             aria-label={__('Canvas')}
             data-testid="canvas"
         >
-            <div role="separator" aria-orientation="vertical" aria-label={__('Resize the canvas')} onPointerDown={resize} className="absolute inset-y-0 -left-1 z-10 hidden w-2 cursor-col-resize md:block" />
+            <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label={__('Resize the canvas')}
+                onPointerDown={resize}
+                className="group absolute inset-y-0 -left-1 z-10 hidden w-2 cursor-col-resize touch-none select-none items-center justify-center focus-visible:outline-none md:flex"
+            >
+                <span className="h-full w-0.5 rounded-full bg-transparent transition-colors duration-150 group-hover:bg-stroke group-active:bg-primary/60" />
+            </div>
 
-            <div className="flex h-[52px] shrink-0 items-center gap-2 px-4">
-                <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-fill-1 text-label-2">
-                    {isVideo ? <Film className="size-4" /> : <FileText className="size-4" />}
-                </span>
+            <div className="flex h-12 shrink-0 items-center gap-2 border-b border-hairline px-3.5">
+                {isVideo
+                    ? <Film className="size-4 shrink-0 text-label-2" aria-hidden />
+                    : <FileText className="size-4 shrink-0 text-label-2" aria-hidden />}
                 <Tooltip label={title} side="bottom">
-                    <p className="min-w-0 flex-1 truncate text-[15px] font-semibold text-label-1">{title}</p>
+                    <p className="min-w-0 flex-1 truncate text-sm font-semibold text-label-1">{title}</p>
                 </Tooltip>
                 {videoBadge && (
-                    <span className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full bg-fill-1 px-2.5 text-[11px] font-medium text-label-2">
+                    <span className="inline-flex shrink-0 items-center gap-1.5 px-1 text-xs text-label-3">
                         {videoBadge.spin
                             ? <Loader2 className="size-3 animate-spin text-primary" />
                             : <span className={cn('size-1.5 rounded-full', videoBadge.dot)} />}
-                        {videoBadge.label}
+                        <span>{videoBadge.label}</span>
                     </span>
                 )}
                 {isVideo && request?.id && (videoMeta?.downloadUrl || request?.video?.status === 'ready') && onAddToCourse && (
                     <button
                         type="button"
                         onClick={() => onAddToCourse({ requestId: request.id, title: request.video?.title || title })}
-                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 text-xs font-medium text-primary transition-colors duration-150 hover:bg-primary/15 [&_svg]:size-3.5"
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium text-label-1 transition-colors duration-150 hover:bg-fill-1 [&_svg]:size-3.5 [&_svg]:text-label-2"
                         data-testid="canvas-add-to-course-btn"
                     >
                         <GraduationCap />{__('Add to a course')}
@@ -753,7 +761,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                     <a
                         href={videoMeta.downloadUrl}
                         download
-                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-stroke px-3 text-xs font-medium text-label-1 transition-colors duration-150 hover:bg-fill-1 [&_svg]:size-3.5"
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 [&_svg]:size-3.5"
                         data-testid="canvas-download-mp4"
                     >
                         <Download />MP4
@@ -762,10 +770,10 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                 {activeExports && !editing && (
                     <DropdownMenu modal={false}>
                         <DropdownMenuTrigger
-                            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-stroke px-3 text-xs font-medium text-label-1 transition-colors duration-150 hover:bg-fill-1 data-[state=open]:bg-fill-1 [&_svg]:size-3.5"
+                            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 data-[state=open]:text-label-1 [&_svg]:size-3.5"
                             data-testid="canvas-export"
                         >
-                            <Download />{__('Export')}<ChevronDown className="-mr-1 text-label-3" />
+                            <Download />{__('Export')}<ChevronDown className="-mr-0.5 text-label-3" />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-64">
                             {[
@@ -793,7 +801,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                     <DropdownMenu modal={false}>
                         <DropdownMenuTrigger
                             aria-label={__('More actions')}
-                            className="grid size-8 place-items-center rounded-full text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 [&_svg]:size-4"
+                            className="grid size-8 place-items-center rounded-lg text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 [&_svg]:size-4"
                         >
                             <MoreHorizontal />
                         </DropdownMenuTrigger>
@@ -838,15 +846,15 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                 <>
                     {/* What is shown, and what is done with it: read the version, or modify it. */}
                     {!writing && view && (
-                        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-hairline px-4 pb-3">
+                        <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-2 border-b border-hairline px-3.5 py-1.5">
                             {video && !editing && (
-                                <div className="inline-flex h-8 items-center rounded-full bg-fill-1 p-0.5 text-xs font-medium" role="group" aria-label={__('View')}>
+                                <div className="inline-flex items-center gap-0.5 text-xs font-medium" role="group" aria-label={__('View')}>
                                     {onSwitchTarget && (
                                         <button
                                             type="button"
                                             onClick={() => onSwitchTarget({ kind: 'video', mediaId: video.id, stamp: Date.now() })}
                                             data-testid="canvas-pane-open-video"
-                                            className="inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-150 hover:text-label-1 [&_svg]:size-3.5"
+                                            className="inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 [&_svg]:size-3.5"
                                         >
                                             <Film />Vidéo
                                         </button>
@@ -859,8 +867,8 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                                             onClick={() => setPane(key)}
                                             data-testid={`canvas-pane-${key}`}
                                             className={cn(
-                                                'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-150 [&_svg]:size-3.5',
-                                                pane === key ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'hover:text-label-1',
+                                                'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 transition-colors duration-150 [&_svg]:size-3.5',
+                                                pane === key ? 'bg-fill-2 text-label-1' : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
                                             )}
                                         >
                                             <Icon />{label}
@@ -869,7 +877,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                                 </div>
                             )}
                             {!editing && !showVideo && <VersionPicker versions={view.versions} shown={view.number} onShow={setShown} />}
-                            {!showVideo && <div className="inline-flex h-8 items-center rounded-full bg-fill-1 p-0.5 text-xs font-medium" role="group" aria-label={__('Display')}>
+                            {!showVideo && <div className="inline-flex items-center gap-0.5 rounded-lg bg-fill-1/80 p-0.5 text-xs font-medium" role="group" aria-label={__('Display')}>
                                 {[['read', BookOpen, __('Reading')], ['edit', Pencil, __('Modify')]].map(([key, Icon, label]) => {
                                     const locked = key === 'edit' && !view.editable;
                                     return (
@@ -881,8 +889,8 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                                                 onClick={() => (key === 'edit' ? setMode('edit') : leave())}
                                                 data-testid={key === 'edit' ? 'canvas-edit' : 'canvas-read'}
                                                 className={cn(
-                                                    'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label-2 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-3.5',
-                                                    mode === key ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'enabled:hover:text-label-1',
+                                                    'inline-flex h-6 items-center gap-1.5 rounded-md px-2.5 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-3.5',
+                                                    mode === key ? 'bg-surface text-label-1 ring-1 ring-hairline/70' : 'text-label-2 enabled:hover:text-label-1',
                                                 )}
                                             >
                                                 <Icon />{label}
