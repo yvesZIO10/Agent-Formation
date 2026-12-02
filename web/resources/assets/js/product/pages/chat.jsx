@@ -1004,13 +1004,14 @@ function Actions({ message, last, models, onRegenerate, onRate, onOpenAnswer }) 
                 <RotateCcw className="size-3.5" />
                 <ChevronDown className="size-3 text-label-3" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-60">
-                <DropdownMenuItem onSelect={() => onRegenerate()}>
-                    <RotateCcw />Réessayer avec le même modèle
+            <DropdownMenuContent align="start" className="w-max min-w-64 max-w-[min(24rem,calc(100vw-2rem))]">
+                <DropdownMenuItem onSelect={() => onRegenerate()} className="whitespace-nowrap">
+                    <RotateCcw />
+                    <span>Réessayer avec le même modèle</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 {models.slice(0, 6).map((m) => (
-                    <DropdownMenuItem key={m.key} onSelect={() => onRegenerate(m.key, m.default_effort)}>
+                    <DropdownMenuItem key={m.key} onSelect={() => onRegenerate(m.key, m.default_effort)} className="whitespace-nowrap">
                         <Sparkles className="text-label-3" />
                         <span className="truncate">Réessayer avec {m.name}</span>
                     </DropdownMenuItem>
