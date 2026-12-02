@@ -33,7 +33,7 @@ function sourceLabel(source) {
     return {
         agent: __('by the agent'),
         conversation: __('from the conversation'),
-        assistant: __('by Claude'),
+        assistant: __('by the assistant'),
         editor: __('edited by hand'),
     }[source] || source;
 }
@@ -909,13 +909,13 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                         <>
                             <p className="mx-4 mt-3 flex items-center gap-2 rounded-lg bg-fill-1 px-3 py-2 text-sm text-label-2" role="status" data-testid="canvas-writing">
                                 <Loader2 className="size-4 animate-spin" />
-                                {__('Claude is writing…')}
+                                {__('The assistant is writing…')}
                             </p>
                             <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden"><Page content={writing.content} /></div>
                         </>
                     ) : !view ? (
                         <div className="flex flex-1 items-center justify-center p-6 text-center text-sm text-label-3">
-                            {data === null && (scenario || target?.id) ? <Loader2 className="size-5 animate-spin" /> : __('The documents Claude writes show here.')}
+                            {data === null && (scenario || target?.id) ? <Loader2 className="size-5 animate-spin" /> : __('The documents the assistant writes show here.')}
                         </div>
                     ) : showVideo ? (
                         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4" data-testid="canvas-video">
