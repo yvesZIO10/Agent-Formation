@@ -1,4 +1,5 @@
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Extension } from '@tiptap/core';
 import { ReactRenderer } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
@@ -366,7 +367,7 @@ function AiPanel({ editor, ai, setAi, assist }) {
 
     const item = 'flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-label-1 hover:bg-fill-1 [&_svg]:size-4 [&_svg]:text-label-2';
     return (
-        <div className="w-[min(420px,80vw)] rounded-2xl border border-hairline bg-surface p-1.5 shadow-float" data-testid="ai-panel">
+        <div className="chat-scroll max-h-[min(420px,calc(100vh-24px))] w-[min(420px,calc(100vw-24px))] overflow-y-auto rounded-2xl border border-hairline bg-surface p-1.5 shadow-float" data-testid="ai-panel">
             {ai.phase === 'menu' ? (
                 <>
                     <form
@@ -423,31 +424,86 @@ function AiPanel({ editor, ai, setAi, assist }) {
     );
 }
 
+const TURN_MENU_WIDTH = 224;
+const TURN_MENU_MAX_H = 380;
+
 /** On a selection: « Ask the AI », the marks and « Turn into », as Avatawork's bubble toolbar. */
-export function BubbleBar({ editor, assist, onComment = null }) {
+export function BubbleBar({ editor, assist, onComment = null, scrollTarget = null }) {
     const [ai, setAi] = useState(null);
     const [turning, setTurning] = useState(false);
-    const [turnPlace, setTurnPlace] = useState({ above: false, maxHeight: 320 });
+    const [turnPlace, setTurnPlace] = useState(null);
+    const [portalHost, setPortalHost] = useState(null);
+    const portalHostRef = useRef(null);
     const open = useRef(false);
     const box = useRef(null);
     const barRef = useRef(null);
+    const turnTriggerRef = useRef(null);
+    const turnMenuRef = useRef(null);
     // While the panel of the AI is open the editor has lost the focus: the bar stays where it is.
     open.current = ai !== null;
 
+    // Dedicated body-level portal host so neither BubbleBar nor its popdowns are clipped by
+    // the document scroll container or sticky top bar, while preserving TipTap blur isolation.
+    useLayoutEffect(() => {
+        const el = document.createElement('div');
+        el.dataset.bubbleBarHost = '';
+        document.body.appendChild(el);
+        portalHostRef.current = el;
+        setPortalHost(el);
+        return () => {
+            portalHostRef.current = null;
+            el.remove();
+            setPortalHost(null);
+        };
+    }, []);
+
+    const bubbleOptions = useMemo(() => ({
+        strategy: 'fixed',
+        placement: 'top',
+        offset: 8,
+        flip: { padding: 12 },
+        shift: { padding: 12 },
+        ...(scrollTarget ? { scrollTarget } : {}),
+    }), [scrollTarget]);
+
     useLayoutEffect(() => {
         if (!turning) {
+            setTurnPlace(null);
             return undefined;
         }
         const measure = () => {
-            const rect = barRef.current?.getBoundingClientRect();
-            if (!rect) return;
-            const pos = computePopdownPlacement(rect, { width: 224, height: BLOCKS().length * 36 + 8, maxHeight: 320, preferredSide: 'bottom' });
-            setTurnPlace({ above: pos.side === 'top', maxHeight: pos.maxHeight });
+            const triggerRect = turnTriggerRef.current?.getBoundingClientRect();
+            const barRect = barRef.current?.getBoundingClientRect() || triggerRect;
+            if (!triggerRect || (triggerRect.width === 0 && triggerRect.height === 0)) {
+                return;
+            }
+            const naturalH = BLOCKS().length * 36 + 10;
+            const pos = computePopdownPlacement(barRect, {
+                width: TURN_MENU_WIDTH,
+                height: naturalH,
+                maxHeight: TURN_MENU_MAX_H,
+                preferredSide: 'bottom',
+                gap: 6,
+                margin: 10,
+            });
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+            const left = Math.round(Math.max(10, Math.min(triggerRect.right - TURN_MENU_WIDTH, vw - TURN_MENU_WIDTH - 10)));
+            const above = pos.side === 'top';
+            setTurnPlace({
+                top: above ? undefined : Math.round(barRect.bottom + 6),
+                bottom: above ? Math.round(vh - (barRect.top - 6)) : undefined,
+                left,
+                maxHeight: pos.maxHeight,
+                origin: above ? 'bottom right' : 'top right',
+            });
         };
         measure();
+        const raf = requestAnimationFrame(measure);
         window.addEventListener('scroll', measure, true);
         window.addEventListener('resize', measure);
         return () => {
+            cancelAnimationFrame(raf);
             window.removeEventListener('scroll', measure, true);
             window.removeEventListener('resize', measure);
         };
@@ -472,17 +528,33 @@ export function BubbleBar({ editor, assist, onComment = null }) {
         };
     }, [ai !== null]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    // A click elsewhere moves the selection: the list of blocks closes with it.
+    // Selection change, editor blur, Escape, or outside click closes the Turn-into menu.
     useEffect(() => {
         if (!turning) {
             return undefined;
         }
         const close = () => setTurning(false);
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                setTurning(false);
+            }
+        };
+        const onMouseDown = (e) => {
+            if (turnMenuRef.current?.contains(e.target) || turnTriggerRef.current?.contains(e.target)) {
+                return;
+            }
+            setTurning(false);
+        };
         editor.on('selectionUpdate', close);
         editor.on('blur', close);
+        document.addEventListener('keydown', onKeyDown);
+        document.addEventListener('mousedown', onMouseDown);
         return () => {
             editor.off('selectionUpdate', close);
             editor.off('blur', close);
+            document.removeEventListener('keydown', onKeyDown);
+            document.removeEventListener('mousedown', onMouseDown);
         };
     }, [turning, editor]);
 
@@ -505,25 +577,30 @@ export function BubbleBar({ editor, assist, onComment = null }) {
         { mark: 'link', icon: Link, label: __('Link'), run: link },
     ];
     const askAi = () => {
+        setTurning(false);
         const { from, to } = editor.state.selection;
         setAi({ phase: 'menu', range: { from, to }, text: editor.state.doc.textBetween(from, to, '\n\n'), result: '' });
     };
 
+    const appendTo = useCallback(() => portalHostRef.current || document.body, []);
+    const shouldShow = useCallback(({ editor: e, state, view }) => open.current
+        || (e.isEditable && view.hasFocus() && state.selection instanceof TextSelection && !state.selection.empty && !e.isActive('codeBlock')), []);
+
     return (
-        <BubbleMenu
-            editor={editor}
-            className="z-30"
-            options={{ placement: 'top', offset: 8, flip: true, shift: { padding: 16 } }}
-            shouldShow={({ editor: e, state, view }) => open.current
-                || (e.isEditable && view.hasFocus() && state.selection instanceof TextSelection && !state.selection.empty && !e.isActive('codeBlock'))}
-            data-testid="bubble-bar"
-        >
-            {!ai && (
-                <div ref={barRef} className="relative">
-                    <div className="flex items-center gap-0.5 rounded-xl border border-hairline bg-surface p-1 shadow-float">
+        <>
+            <BubbleMenu
+                editor={editor}
+                className="z-50"
+                appendTo={appendTo}
+                options={bubbleOptions}
+                shouldShow={shouldShow}
+                data-testid="bubble-bar"
+            >
+                {!ai && (
+                    <div ref={barRef} className="flex max-w-[calc(100vw-24px)] flex-wrap items-center gap-0.5 rounded-xl border border-hairline bg-surface p-1 shadow-float">
                         {assist && (
                             <>
-                                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={askAi} className="flex h-8 items-center gap-1.5 rounded-md px-2 text-sm text-label-1 hover:bg-fill-1" data-testid="ask-ai">
+                                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={askAi} className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-sm text-label-1 hover:bg-fill-1" data-testid="ask-ai">
                                     <Sparkles className="size-4 text-primary" />{__('Ask the AI')}
                                 </button>
                                 <span className="mx-0.5 h-5 w-px bg-hairline" />
@@ -532,11 +609,13 @@ export function BubbleBar({ editor, assist, onComment = null }) {
                         {marks.map((m) => <MarkButton key={m.mark} editor={editor} mark={m.mark} icon={m.icon} label={m.label} onClick={m.run} />)}
                         <span className="mx-0.5 h-5 w-px bg-hairline" />
                         <button
+                            ref={turnTriggerRef}
                             type="button"
                             aria-expanded={turning}
+                            data-testid="bubble-turn-into"
                             onMouseDown={(e) => e.preventDefault()}
                             onClick={() => setTurning((t) => !t)}
-                            className={cn('flex h-8 items-center gap-1 rounded-md px-2 text-sm text-label-2 hover:bg-fill-1 hover:text-label-1', turning && 'bg-fill-1 text-label-1')}
+                            className={cn('flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-sm text-label-2 hover:bg-fill-1 hover:text-label-1', turning && 'bg-fill-1 text-label-1')}
                         >
                             {__('Turn into')}<ChevronDown className="size-3.5" />
                         </button>
@@ -550,6 +629,7 @@ export function BubbleBar({ editor, assist, onComment = null }) {
                                         data-testid="bubble-comment"
                                         onMouseDown={(e) => e.preventDefault()}
                                         onClick={() => {
+                                            setTurning(false);
                                             const { from, to } = editor.state.selection;
                                             const quote = editor.state.doc.textBetween(from, to, ' ').trim();
                                             let top = null;
@@ -571,38 +651,44 @@ export function BubbleBar({ editor, assist, onComment = null }) {
                             </>
                         )}
                     </div>
-                    {/* Adaptive above/below popdown inside the bar so the editor keeps focus. */}
-                    {turning && (
-                        <div
-                            className={cn(
-                                'motion-menu chat-scroll absolute right-0 z-20 w-56 overflow-y-auto overscroll-contain rounded-xl border border-stroke bg-surface p-1 shadow-float',
-                                turnPlace.above ? 'bottom-full mb-1.5 origin-bottom-right' : 'top-full mt-1.5 origin-top-right',
-                            )}
-                            style={{ maxHeight: turnPlace.maxHeight }}
-                            data-state="open"
-                            role="menu"
+                )}
+                {ai && <div ref={box}><AiPanel editor={editor} ai={ai} setAi={setAi} assist={assist} /></div>}
+            </BubbleMenu>
+            {turning && turnPlace && portalHost && createPortal(
+                <div
+                    ref={turnMenuRef}
+                    className="motion-menu chat-scroll fixed z-[60] w-56 overflow-y-auto overscroll-contain rounded-xl border border-stroke bg-surface p-1 shadow-float"
+                    style={{
+                        ...(turnPlace.top !== undefined ? { top: `${turnPlace.top}px` } : {}),
+                        ...(turnPlace.bottom !== undefined ? { bottom: `${turnPlace.bottom}px` } : {}),
+                        left: `${turnPlace.left}px`,
+                        maxHeight: `${turnPlace.maxHeight}px`,
+                        transformOrigin: turnPlace.origin,
+                    }}
+                    data-state="open"
+                    data-testid="turn-into-menu"
+                    role="menu"
+                >
+                    {BLOCKS().map((b) => (
+                        <button
+                            key={b.key}
+                            type="button"
+                            role="menuitem"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => {
+                                b.apply(editor.chain().focus()).run();
+                                setTurning(false);
+                            }}
+                            className="flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-label-1 hover:bg-fill-1"
                         >
-                            {BLOCKS().map((b) => (
-                                <button
-                                    key={b.key}
-                                    type="button"
-                                    role="menuitem"
-                                    onMouseDown={(e) => e.preventDefault()}
-                                    onClick={() => {
-                                        b.apply(editor.chain().focus()).run();
-                                        setTurning(false);
-                                    }}
-                                    className="flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-label-1 hover:bg-fill-1"
-                                >
-                                    <b.icon className="size-4 text-label-2" />{b.label}
-                                </button>
-                            ))}
-                        </div>
-                    )}
-                </div>
+                            <b.icon className="size-4 shrink-0 text-label-2" />
+                            <span className="truncate">{b.label}</span>
+                        </button>
+                    ))}
+                </div>,
+                portalHost,
             )}
-            {ai && <div ref={box}><AiPanel editor={editor} ai={ai} setAi={setAi} assist={assist} /></div>}
-        </BubbleMenu>
+        </>
     );
 }
 
