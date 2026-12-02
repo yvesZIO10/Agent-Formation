@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowUpRight, AudioLines, Brain, Building2, Captions, Check, Clapperboard, Download, Film, GraduationCap, ListOrdered, Upload, ChevronDown, CircleAlert, CircleCheck, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, MonitorSmartphone, PanelRight, Paperclip, Plus, Radio, RotateCcw, Sparkles, WifiOff, X } from 'lucide-react';
+import { ArrowUpRight, AudioLines, Brain, Building2, Captions, Check, Clapperboard, Download, Film, GraduationCap, ListOrdered, Play, Upload, ChevronDown, CircleAlert, CircleCheck, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, MonitorSmartphone, PanelRight, Paperclip, Plus, Radio, RotateCcw, Sparkles, WifiOff, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -820,6 +820,8 @@ const CANVAS_TOOLS = ['write_document', 'update_scenario'];
 function DocumentCard({ call, onOpen }) {
     const scenario = call.name === 'update_scenario';
     const done = call.status === 'done';
+    const running = call.status === 'running';
+    const failed = call.status === 'failed';
     const title = scenario ? __('Scenario of the tutorial') : (call.result?.title || call.input?.title || __('Document'));
     const size = call.result?.size;
     const open = () => {
@@ -829,28 +831,57 @@ function DocumentCard({ call, onOpen }) {
             onOpen?.({ kind: 'document', id: call.result.id });
         }
     };
+    const meta = failed
+        ? (call.result?.shown || call.result?.error || __('failed'))
+        : running
+            ? __('Being written…')
+            : [
+                scenario ? 'Scénario' : 'Document',
+                !scenario ? 'Markdown' : null,
+                call.result?.version ? __('Version :n', { n: call.result.version }) : null,
+                size ? `${(size / 1000).toLocaleString(undefined, { maximumFractionDigits: 2 })} ko` : null,
+            ].filter(Boolean).join(' · ');
+
     return (
         <button
             type="button"
             onClick={open}
             disabled={!done}
-            className="group/artifact mt-2.5 flex w-full max-w-[520px] items-center gap-3.5 rounded-xl border border-hairline bg-fill-1/35 px-3.5 py-2.5 text-left transition-all duration-150 hover:border-stroke hover:bg-fill-1/80 disabled:cursor-default first:mt-0"
+            className="group/artifact mt-3 flex w-full max-w-[500px] items-center gap-3.5 rounded-2xl border border-hairline bg-surface p-2.5 pr-3.5 text-left shadow-[0_1px_2px_rgba(17,17,19,0.04)] transition-[border-color,box-shadow,background-color] duration-150 hover:border-stroke hover:shadow-[0_4px_14px_-6px_rgba(17,17,19,0.10)] disabled:cursor-default first:mt-0"
             data-testid="document-card"
         >
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-hairline bg-surface text-label-2 transition-transform duration-150 group-hover/artifact:-translate-y-0.5">
-                {call.status === 'running' ? <Loader2 className="size-4 animate-spin text-primary" /> : <FileText className="size-4" />}
+            <span className="relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-hairline bg-surface-2/85 text-label-2">
+                {running ? (
+                    <Loader2 className="size-4 animate-spin text-primary" />
+                ) : (
+                    <>
+                        <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-x-2 top-2.5 bottom-[-4px] origin-bottom-left rotate-[-3deg] rounded-t-sm border border-black/[0.06] bg-surface/75 dark:border-white/[0.07]"
+                        />
+                        <span
+                            aria-hidden="true"
+                            className="relative mt-1.5 flex h-9 w-8 flex-col gap-1 rounded-t-sm border border-black/[0.08] bg-surface px-1.5 pt-1.5 shadow-2xs transition-transform duration-150 group-hover/artifact:-translate-y-0.5 dark:border-white/[0.09]"
+                        >
+                            <span className="h-[2.5px] w-4 rounded-full bg-label-1/75" />
+                            <span className="h-[2px] w-full rounded-full bg-fill-3" />
+                            <span className="h-[2px] w-4/5 rounded-full bg-fill-3/80" />
+                            <span className="h-[2px] w-3/5 rounded-full bg-fill-3/60" />
+                        </span>
+                    </>
+                )}
             </span>
             <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14px] font-medium text-label-1">{title}</span>
-                <span className="block truncate text-xs text-label-3">
-                    {call.status === 'failed'
-                        ? <span className="text-destructive">{call.result?.shown || call.result?.error || __('failed')}</span>
-                        : call.status === 'running'
-                            ? __('Being written…')
-                            : <>Document · Markdown{call.result?.version ? ` · ${__('Version :n', { n: call.result.version })}` : ''}{size ? ` · ${(size / 1000).toLocaleString(undefined, { maximumFractionDigits: 2 })} ko` : ''}</>}
+                <span className="block truncate text-[14.5px] font-medium leading-snug text-label-1">{title}</span>
+                <span className={cn('mt-0.5 block truncate text-[12.5px] leading-snug', failed ? 'text-destructive' : 'text-label-3')}>
+                    {meta}
                 </span>
             </span>
-            {done && <PanelRight className="size-4 shrink-0 text-label-3 transition-colors group-hover/artifact:text-label-1" />}
+            {done && (
+                <span className="inline-flex h-8 shrink-0 items-center rounded-lg border border-hairline bg-surface px-3 text-[13px] font-medium text-label-1 shadow-[0_1px_1px_rgba(17,17,19,0.03)] transition-colors group-hover/artifact:border-stroke group-hover/artifact:bg-surface-2">
+                    Ouvrir
+                </span>
+            )}
         </button>
     );
 }
@@ -863,7 +894,7 @@ function formatDurationShort(ms) {
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** Clickable artifact card in the thread that opens or focuses the video in the Canvas panel. */
+/** Clickable Claude-style artifact card in the thread that opens or focuses the video in the Canvas panel. */
 function VideoCard({ video, requestId, targetLesson, onOpen, onAddToCourse, onPlaceInTarget, placingTarget }) {
     if (!video?.id) {
         return null;
@@ -871,34 +902,56 @@ function VideoCard({ video, requestId, targetLesson, onOpen, onAddToCourse, onPl
     const thumb = video.poster_url || video.preview_url || null;
     const ready = video.status === 'ready' && video.montage !== 'pending';
     const rendering = video.status === 'processing' || video.montage === 'pending';
-    const meta = [
+    const dimsAndDuration = [
         video.width && video.height ? `${video.width}×${video.height}` : null,
         formatDurationShort(video.duration_ms),
-        ready ? 'Prête' : rendering ? 'Rendu en cours…' : (video.preview_count > 0 ? `${video.preview_count} aperçus` : 'En préparation'),
     ].filter(Boolean).join(' · ');
+    const statusLabel = ready
+        ? 'Prête'
+        : rendering
+            ? 'Rendu en cours…'
+            : (video.preview_count > 0 ? `${video.preview_count} aperçus` : 'En préparation');
 
     return (
-        <div className="mt-2.5 grid w-full max-w-[520px] gap-1.5">
+        <div className="mt-3 grid w-full max-w-[500px] gap-2">
             <button
                 type="button"
                 onClick={() => onOpen?.({ kind: 'video', mediaId: video.id })}
-                className="group/artifact flex w-full items-center gap-3.5 rounded-xl border border-hairline bg-fill-1/35 p-2.5 text-left transition-all duration-150 hover:border-stroke hover:bg-fill-1/80"
+                className="group/artifact flex w-full items-center gap-3.5 rounded-2xl border border-hairline bg-surface p-2.5 pr-3.5 text-left shadow-[0_1px_2px_rgba(17,17,19,0.04)] transition-[border-color,box-shadow,background-color] duration-150 hover:border-stroke hover:shadow-[0_4px_14px_-6px_rgba(17,17,19,0.10)]"
                 data-testid="video-card"
             >
-                <span className="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-lg border border-hairline bg-surface text-label-2 transition-transform duration-150 group-hover/artifact:-translate-y-0.5">
+                <span className="relative grid h-12 w-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-hairline bg-surface-2 text-label-2">
                     {thumb ? (
-                        <img src={thumb} alt="" className="size-full object-cover" />
+                        <>
+                            <img src={thumb} alt="" className="size-full object-cover transition-transform duration-200 group-hover/artifact:scale-[1.04]" />
+                            {ready && (
+                                <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/15 transition-colors group-hover/artifact:bg-black/25">
+                                    <span className="grid size-6 place-items-center rounded-full bg-black/60 text-white backdrop-blur-xs">
+                                        <Play className="ml-0.5 size-3 fill-current" />
+                                    </span>
+                                </span>
+                            )}
+                        </>
                     ) : rendering ? (
                         <Loader2 className="size-4 animate-spin text-primary" />
                     ) : (
-                        <Film className="size-4" />
+                        <Film className="size-4 text-label-3" />
                     )}
                 </span>
                 <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14px] font-medium text-label-1">{video.title || 'Vidéo studio'}</span>
-                    <span className="block truncate text-xs text-label-3">{meta}</span>
+                    <span className="block truncate text-[14.5px] font-medium leading-snug text-label-1">{video.title || 'Vidéo studio'}</span>
+                    <span className="mt-0.5 flex items-center gap-1.5 truncate text-[12.5px] leading-snug text-label-3">
+                        <span>Vidéo{dimsAndDuration ? ` · ${dimsAndDuration}` : ''}</span>
+                        <span aria-hidden>·</span>
+                        <span className={cn('inline-flex items-center gap-1', ready && 'text-label-2')}>
+                            {ready && <span className="size-1.5 rounded-full bg-success" aria-hidden />}
+                            {statusLabel}
+                        </span>
+                    </span>
                 </span>
-                <PanelRight className="mr-1 size-4 shrink-0 text-label-3 transition-colors group-hover/artifact:text-label-1" />
+                <span className="inline-flex h-8 shrink-0 items-center rounded-lg border border-hairline bg-surface px-3 text-[13px] font-medium text-label-1 shadow-[0_1px_1px_rgba(17,17,19,0.03)] transition-colors group-hover/artifact:border-stroke group-hover/artifact:bg-surface-2">
+                    {ready ? 'Ouvrir' : 'Aperçu'}
+                </span>
             </button>
             {ready && requestId && (onAddToCourse || (targetLesson && onPlaceInTarget)) && (
                 <div className="flex flex-wrap items-center gap-1.5">
