@@ -662,13 +662,28 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     };
 
-    // The panel is as wide as the creator drags it, the thread keeps room to read.
+    // The panel is as wide as the creator drags it, while the thread always keeps room to read.
     const resize = (event) => {
         event.preventDefault();
-        const move = (e) => setWidth(Math.max(MIN_WIDTH, Math.min(window.innerWidth - MIN_CHAT, window.innerWidth - e.clientX)));
+        const aside = event.currentTarget.parentElement;
+        const container = aside?.parentElement;
+        const startX = event.clientX;
+        const startW = aside ? aside.getBoundingClientRect().width : width;
+        const prevCursor = document.body.style.cursor;
+        const prevSelect = document.body.style.userSelect;
+        document.body.style.cursor = 'col-resize';
+        document.body.style.userSelect = 'none';
+        const move = (e) => {
+            const containerW = container ? container.clientWidth : (window.innerWidth - 240);
+            const maxW = Math.min(960, Math.max(MIN_WIDTH, containerW - Math.max(MIN_CHAT, 400)));
+            setWidth(Math.round(Math.max(MIN_WIDTH, Math.min(maxW, startW + (startX - e.clientX)))));
+        };
         const up = () => {
+            document.body.style.cursor = prevCursor;
+            document.body.style.userSelect = prevSelect;
             window.removeEventListener('pointermove', move);
             window.removeEventListener('pointerup', up);
+            window.removeEventListener('pointercancel', up);
             setWidth((w) => {
                 try {
                     localStorage.setItem(WIDTH_KEY, String(w));
@@ -680,6 +695,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
         };
         window.addEventListener('pointermove', move);
         window.addEventListener('pointerup', up);
+        window.addEventListener('pointercancel', up);
     };
 
     const editing = !isVideo && mode === 'edit' && view;
