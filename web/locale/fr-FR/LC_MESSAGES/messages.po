@@ -49622,3 +49622,6 @@ msgstr "Action annulée."
 
 msgid "Confirmation required before launching this action."
 msgstr "Votre confirmation est requise avant de lancer cette action."
+
+msgid "Resize the sidebar"
+msgstr "Ajuster la largeur du panneau"
