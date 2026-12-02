@@ -49748,3 +49748,9 @@ msgstr "Actions sur la sélection"
 
 msgid "Reply"
 msgstr "Répondre"
+
+msgid "Conversation moved to \":name\"."
+msgstr "Conversation déplacée dans « :name »."
+
+msgid "Conversation removed from folder."
+msgstr "Conversation retirée du dossier."

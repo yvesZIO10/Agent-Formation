@@ -7836,5 +7836,7 @@
   "Delete this folder? Its conversations will be kept outside of it.": "Supprimer ce dossier ? Ses conversations seront conservées en dehors.",
   "Remove quote": "Retirer la citation",
   "Selection actions": "Actions sur la sélection",
-  "Reply": "Répondre"
+  "Reply": "Répondre",
+  "Conversation moved to \":name\".": "Conversation déplacée dans « :name ».",
+  "Conversation removed from folder.": "Conversation retirée du dossier."
 }
