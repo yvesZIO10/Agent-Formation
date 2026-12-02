@@ -2183,8 +2183,6 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                 ...(workspace?.id ? [{ key: 'brand-kit', label: 'Brand Kit', hint: 'Charte graphique, couleurs, polices, voix', icon: Palette, action: 'brand-kit' }] : []),
                 { key: 'inspiration', label: __('Explore inspiration'), hint: __('Templates, your tutorials, examples'), icon: Lightbulb, action: 'inspiration' },
                 ...(modeItems.length > 0 ? [{ section: __('Creation mode') }, ...modeItems] : []),
-                { section: __('Request templates') },
-                ...templateItems(templates().slice(0, 6)),
             ]
             : [];
     const choosable = items.map((item, index) => (item.section ? -1 : index)).filter((i) => i >= 0);
