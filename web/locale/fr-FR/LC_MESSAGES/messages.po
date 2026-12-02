@@ -49754,3 +49754,21 @@ msgstr "Conversation déplacée dans « :name »."
 
 msgid "Conversation removed from folder."
 msgstr "Conversation retirée du dossier."
+
+msgid "by the assistant"
+msgstr "par l'assistant"
+
+msgid "The assistant is writing…"
+msgstr "L'assistant écrit…"
+
+msgid "The documents the assistant writes show here."
+msgstr "Les documents créés par l'assistant s'affichent ici."
+
+msgid "The assistant is answering"
+msgstr "L'assistant répond"
+
+msgid "The assistant is still answering. Wait for the end of the answer."
+msgstr "L'assistant est encore en train de répondre. Attendez la fin de la réponse."
+
+msgid "The assistant is answering. You can close this page: the answer goes on."
+msgstr "L'assistant répond. Vous pouvez fermer cette page : la réponse continue."

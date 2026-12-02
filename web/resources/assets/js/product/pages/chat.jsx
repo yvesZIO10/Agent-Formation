@@ -1158,7 +1158,7 @@ function Message({ message, className, onDecide, last, running, models, hasPendi
             text={message.text}
             scope={message.id}
             streaming={message.status === 'streaming'}
-            streamingLabel={__('Claude is answering')}
+            streamingLabel={__('The assistant is answering')}
             hasActivity={hasActivity}
             afterText={(
                 <>
@@ -2020,7 +2020,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             setRunning(true);
             listen();
         } catch (e) {
-            toast.error(e.code === 'turn_running' ? __('Claude is still answering. Wait for the end of the answer.') : humanError(e));
+            toast.error(e.code === 'turn_running' ? __('The assistant is still answering. Wait for the end of the answer.') : humanError(e));
         } finally {
             setSending(false);
         }
@@ -2090,7 +2090,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             setRunning(true);
             listen();
         } catch (e) {
-            toast.error(e.code === 'turn_running' ? __('Claude is still answering. Wait for the end of the answer.') : humanError(e));
+            toast.error(e.code === 'turn_running' ? __('The assistant is still answering. Wait for the end of the answer.') : humanError(e));
         }
     };
 
@@ -2103,7 +2103,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             setRunning(true);
             listen();
         } catch (e) {
-            toast.error(e.code === 'turn_running' ? __('Claude is still answering. Wait for the end of the answer.') : humanError(e));
+            toast.error(e.code === 'turn_running' ? __('The assistant is still answering. Wait for the end of the answer.') : humanError(e));
         }
     };
 
@@ -2409,7 +2409,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                         </>
                     )}
                     footerHint={!voiceHere
-                        ? (running ? __('Claude is answering. You can close this page: the answer goes on.') : __('Enter sends, Shift+Enter goes to a new line, / opens the templates.'))
+                        ? (running ? __('The assistant is answering. You can close this page: the answer goes on.') : __('Enter sends, Shift+Enter goes to a new line, / opens the templates.'))
                         : null}
                 >
                     {(() => {
