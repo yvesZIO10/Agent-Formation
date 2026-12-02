@@ -403,7 +403,7 @@ export function ChatComposer({
     const ready = canSend !== null ? canSend : (text.trim() !== '' && !sending && !disabled);
 
     return (
-        <div className="relative">
+        <div className="relative @container">
             <form
                 onSubmit={(e) => {
                     e.preventDefault();
@@ -471,33 +471,45 @@ export function ChatComposer({
                         }
                     }}
                 />
-                <div className={cn('flex items-center justify-end gap-1', compact ? 'px-2.5 pb-2.5 pt-1' : 'px-3 pb-3')}>
-                    {leftActions && <div className="mr-auto flex min-w-0 items-center gap-1">{leftActions}</div>}
-                    {rightActions}
-                    {running && onStop ? (
-                        <IconButton
-                            label={__('Stop the answer')}
-                            tooltip="top"
-                            size={compact ? 'sm' : 'md'}
-                            onClick={onStop}
-                            className="rounded-full bg-label-1 text-surface hover:bg-label-1 hover:text-surface"
-                        >
-                            <Square className="!size-3.5 fill-current" />
-                        </IconButton>
-                    ) : (
-                        <button
-                            type="submit"
-                            aria-label={__('Send')}
-                            disabled={!ready}
-                            className={cn(
-                                'grid shrink-0 place-items-center rounded-full transition-colors duration-150',
-                                compact ? 'size-8 [&_svg]:size-4' : 'size-9 [&_svg]:size-[18px]',
-                                ready ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-fill-3 text-white',
-                            )}
-                        >
-                            {sending ? <Loader2 className="animate-spin" /> : <ArrowUp />}
-                        </button>
+                <div
+                    className={cn(
+                        'flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5',
+                        compact ? 'px-2.5 pb-2.5 pt-1' : 'px-3 pb-3',
                     )}
+                    data-testid="composer-toolbar"
+                >
+                    {leftActions && (
+                        <div className="flex max-w-full shrink-0 items-center gap-0.5 @[520px]:gap-1" data-testid="composer-left-actions">
+                            {leftActions}
+                        </div>
+                    )}
+                    <div className="ml-auto flex max-w-full shrink-0 items-center gap-0.5 @[520px]:gap-1" data-testid="composer-right-actions">
+                        {rightActions}
+                        {running && onStop ? (
+                            <IconButton
+                                label={__('Stop the answer')}
+                                tooltip="top"
+                                size={compact ? 'sm' : 'md'}
+                                onClick={onStop}
+                                className="rounded-full bg-label-1 text-surface hover:bg-label-1 hover:text-surface"
+                            >
+                                <Square className="!size-3.5 fill-current" />
+                            </IconButton>
+                        ) : (
+                            <button
+                                type="submit"
+                                aria-label={__('Send')}
+                                disabled={!ready}
+                                className={cn(
+                                    'grid shrink-0 place-items-center rounded-full transition-colors duration-150',
+                                    compact ? 'size-8 [&_svg]:size-4' : 'size-9 [&_svg]:size-[18px]',
+                                    ready ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-fill-3 text-white',
+                                )}
+                            >
+                                {sending ? <Loader2 className="animate-spin" /> : <ArrowUp />}
+                            </button>
+                        )}
+                    </div>
                 </div>
             </form>
             {panel}
@@ -1474,7 +1486,7 @@ export function ChatDictation({
                     )}
                 >
                     <Loader2 className="size-3.5 animate-spin" aria-hidden />
-                    <span className="hidden sm:inline">{__('Live…')}</span>
+                    <span className="hidden @[480px]:inline">{__('Live…')}</span>
                 </button>
             </Tooltip>
         );
@@ -1590,7 +1602,7 @@ export function ChatComposerPanel({ items, active, onChoose, onHover }) {
                 >
                     {item.icon && <item.icon className="text-label-2" />}
                     <span className="min-w-0 flex-1 truncate text-label-1">{item.label}</span>
-                    {item.hint && <span className="max-w-[40%] shrink-0 truncate text-xs text-label-3">{item.hint}</span>}
+                    {item.hint && <span className="hidden max-w-[42%] shrink-0 truncate text-xs text-label-3 @[420px]:inline">{item.hint}</span>}
                 </button>
             )))}
         </div>
