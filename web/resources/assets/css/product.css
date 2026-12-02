@@ -349,8 +349,8 @@ html.theme-switching *::after {
 .canvas-doc h3 { font-size: 19px; line-height: 28px; margin: 20px 0 8px; }
 .canvas-doc hr { border: 0; border-top: 1px solid var(--hairline, var(--separator)); margin: 24px 0; }
 .canvas-doc img { max-width: 100%; border-radius: 10px; border: 1px solid var(--separator); margin: 8px 0 12px; cursor: zoom-in; }
-.canvas-doc ul[data-type=taskList] { list-style: none; padding-left: 0.25em; }
-.canvas-doc ul[data-type=taskList] li { display: flex; gap: 8px; }
+.canvas-doc ul[data-type=taskList] { list-style: none; padding-left: 0.125rem; margin: 0.5rem 0; }
+.canvas-doc ul[data-type=taskList] li { display: flex; align-items: flex-start; gap: 0.55rem; margin: 0.25rem 0; }
 .canvas-doc .ProseMirror-selectednode { outline: 2px solid var(--accent); }
 .canvas-doc { overflow-wrap: anywhere; }
 /* What to write, while the page is empty. */
@@ -360,8 +360,26 @@ html.theme-switching *::after {
 .canvas-doc table { border-collapse: collapse; font-size: 14px; line-height: 22px; overflow-wrap: normal; }
 .canvas-doc .tableWrapper table { margin: 0; }
 .canvas-doc pre { max-width: 100%; }
-.canvas-doc ul[data-type=taskList] li > label { margin-top: 3px; }
+.canvas-doc ul[data-type=taskList] li > label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: 1.6em;
+  margin: 0;
+  user-select: none;
+  cursor: pointer;
+}
+.canvas-doc ul[data-type=taskList] li > label input[type="checkbox"] {
+  margin: 0;
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
 .canvas-doc ul[data-type=taskList] li > div { flex: 1; min-width: 0; }
+.canvas-doc ul[data-type=taskList] li > div > p { margin-top: 0; margin-bottom: 0; line-height: 1.6; }
+.canvas-doc ul[data-type=taskList] li[data-checked="true"] > div > p { color: var(--label-3); text-decoration: line-through; }
 .canvas-doc th, .canvas-doc td { border: 1px solid var(--separator); padding: 6px 10px; text-align: left; vertical-align: top; min-width: 60px; }
 .canvas-doc th { background: var(--fill-1); font-weight: 600; }
 .canvas-doc th p, .canvas-doc td p { margin: 0; }

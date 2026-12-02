@@ -2469,7 +2469,7 @@ export function SopStudioPage() {
                         <nav
                             aria-label={__('Document outline')}
                             data-testid="sop-outline-panel"
-                            className="chat-scroll hidden w-60 shrink-0 overflow-y-auto border-r border-hairline bg-surface px-3 py-3.5 sm:flex sm:flex-col"
+                            className="chat-scroll hidden w-60 shrink-0 overflow-x-hidden overflow-y-auto border-r border-hairline bg-surface px-3 py-3.5 sm:flex sm:flex-col"
                         >
                             <div className="mb-2 flex items-center justify-between px-2">
                                 <span className="inline-flex items-center gap-1.5 text-xs font-medium text-label-2">
@@ -2490,14 +2490,15 @@ export function SopStudioPage() {
                                     {__('Add headings to generate an outline.')}
                                 </p>
                             ) : (
-                                <ul className="grid gap-0.5">
+                                <ul className="grid min-w-0 grid-cols-1 gap-0.5">
                                     {headings.map((h, idx) => (
-                                        <li key={`${idx}-${h.text}`}>
+                                        <li key={`${idx}-${h.text}`} className="min-w-0">
                                             <button
                                                 type="button"
+                                                title={h.text}
                                                 onClick={() => scrollToHeading(h.text, idx)}
                                                 className={cn(
-                                                    'w-full truncate rounded-md px-2 py-1.5 text-left text-[13px] text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1',
+                                                    'block w-full min-w-0 truncate rounded-md px-2 py-1.5 text-left text-[13px] text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1',
                                                     h.level === 1 && 'font-medium text-label-1',
                                                     h.level === 2 && 'pl-3',
                                                     h.level >= 3 && 'pl-5 text-xs text-label-3',
