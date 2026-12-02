@@ -229,6 +229,76 @@ function FolderPicker({ workspace, thread }) {
 
 const fileIcons = { image: FileImage, pdf: FileText, text: FileText, office: FileText, audio: FileAudio, video: FileVideo, other: File };
 
+const TEXT_PREVIEW_EXTS = new Set(['md', 'markdown', 'txt', 'csv', 'tsv', 'json', 'yml', 'yaml', 'xml', 'html', 'htm', 'css', 'js', 'jsx', 'ts', 'tsx', 'py', 'php', 'sql', 'log', 'ini', 'env']);
+
+export function inferFileKind(file) {
+    const type = (file?.type || '').toLowerCase();
+    const ext = fileExtensionRaw(file?.name);
+    if (type.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'bmp', 'avif'].includes(ext)) return 'image';
+    if (type === 'application/pdf' || ext === 'pdf') return 'pdf';
+    if (type.startsWith('audio/') || ['mp3', 'wav', 'm4a', 'ogg', 'flac', 'aac'].includes(ext)) return 'audio';
+    if (type.startsWith('video/') || ['mp4', 'mov', 'webm', 'mkv', 'avi'].includes(ext)) return 'video';
+    if (['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp', 'rtf'].includes(ext)) return 'office';
+    if (type.startsWith('text/') || TEXT_PREVIEW_EXTS.has(ext)) return 'text';
+    return 'other';
+}
+
+export async function readFilePreviewLines(rawFile) {
+    if (!rawFile || typeof rawFile.slice !== 'function') return [];
+    const ext = fileExtensionRaw(rawFile.name);
+    const type = (rawFile.type || '').toLowerCase();
+    if (!type.startsWith('text/') && !TEXT_PREVIEW_EXTS.has(ext)) return [];
+    try {
+        const chunk = await rawFile.slice(0, 1200).text();
+        return chunk
+            .replace(/\r\n?/g, '\n')
+            .split('\n')
+            .map((line) => line.replace(/^[#>*\-\s]+/, '').trim())
+            .filter((line) => line.length > 0)
+            .slice(0, 4)
+            .map((line) => (line.length > 64 ? `${line.slice(0, 64)}…` : line));
+    } catch {
+        return [];
+    }
+}
+
+function fileExtensionRaw(name) {
+    if (!name || typeof name !== 'string') return '';
+    const dot = name.lastIndexOf('.');
+    if (dot <= 0 || dot === name.length - 1) return '';
+    return name.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6);
+}
+
+function fileExtensionLabel(file) {
+    const ext = fileExtensionRaw(file?.name);
+    if (ext) return ext.toUpperCase();
+    return { image: 'IMG', pdf: 'PDF', office: 'DOC', text: 'TXT', audio: 'AUDIO', video: 'VIDÉO', other: 'FICHIER' }[file?.kind] || 'FICHIER';
+}
+
+function fileDisplayStem(name) {
+    if (!name || typeof name !== 'string') return 'Document';
+    const dot = name.lastIndexOf('.');
+    if (dot <= 0 || dot === name.length - 1) return name;
+    return name.slice(0, dot);
+}
+
+function fileStageTone(kind) {
+    switch (kind) {
+        case 'pdf':
+            return { stage: 'bg-orange-100/55 dark:bg-orange-950/25', badge: 'bg-orange-500/12 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300' };
+        case 'office':
+            return { stage: 'bg-sky-100/60 dark:bg-sky-950/25', badge: 'bg-sky-500/12 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300' };
+        case 'audio':
+            return { stage: 'bg-rose-100/55 dark:bg-rose-950/25', badge: 'bg-rose-500/12 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300' };
+        case 'video':
+            return { stage: 'bg-teal-100/55 dark:bg-teal-950/25', badge: 'bg-teal-500/12 text-teal-700 dark:bg-teal-500/20 dark:text-teal-300' };
+        case 'text':
+            return { stage: 'bg-fill-1/90 dark:bg-fill-2/45', badge: 'bg-fill-2/90 text-label-2' };
+        default:
+            return { stage: 'bg-fill-1/85 dark:bg-fill-2/45', badge: 'bg-fill-2/90 text-label-2' };
+    }
+}
+
 function formatBytes(bytes) {
     if (!bytes) return '';
     if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
@@ -236,61 +306,124 @@ function formatBytes(bytes) {
     return `${bytes} o`;
 }
 
-/** A file shown in a message or waiting in the composer (with image thumbnails, size, zoom & download). */
+/** Artifact-like file card shown in a message or waiting in the composer (uniform height for images & documents). */
 function FileChip({ file, onRemove, onZoom }) {
-    const Icon = fileIcons[file.kind] || File;
-    const thumb = file.kind === 'image' ? (file.preview || file.url) : null;
-    if (thumb) {
-        return (
-            <span className="group/img relative inline-flex overflow-hidden rounded-xl border border-stroke bg-surface shadow-xs" data-testid="file-thumb">
-                <Tooltip label={file.name} side="top">
-                    <button
-                        type="button"
-                        onClick={() => onZoom?.({ url: thumb, name: file.name })}
-                        className="block focus:outline-none"
-                    >
-                        <img src={thumb} alt={file.name} className={cn('h-16 w-24 object-cover transition', file.uploading && 'opacity-60')} />
-                    </button>
-                </Tooltip>
-                {file.uploading && (
-                    <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/25">
-                        <Loader2 className="size-4 animate-spin text-white" />
-                    </span>
-                )}
-                {onRemove && (
-                    <button
-                        type="button"
-                        onClick={onRemove}
-                        aria-label={__('Remove the file')}
-                        className="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-black/60 text-white hover:bg-black/80"
-                    >
-                        <X className="size-3" />
-                    </button>
-                )}
-            </span>
-        );
-    }
+    const kind = file.kind && file.kind !== 'other' ? file.kind : inferFileKind({ name: file.name, type: file.mime_type || file.type });
+    const Icon = fileIcons[kind] || File;
+    const thumb = kind === 'image' ? (file.preview || file.url) : null;
+    const ext = fileExtensionLabel({ ...file, kind });
+    const stem = fileDisplayStem(file.name);
+    const meta = [ext, file.size > 0 ? formatBytes(file.size) : null].filter(Boolean).join(' · ');
+    const tone = fileStageTone(kind);
+    const lines = Array.isArray(file.previewLines) ? file.previewLines : [];
+
     return (
-        <span className="inline-flex h-8 max-w-64 items-center gap-1.5 rounded-md border border-stroke bg-surface px-2 text-xs text-label-2">
-            {file.uploading ? <Loader2 className="size-4 shrink-0 animate-spin" /> : <Icon className="size-4 shrink-0" />}
-            <span className="truncate text-label-1">{file.name}</span>
-            {file.size > 0 && <span className="shrink-0 text-[11px] text-label-4">{formatBytes(file.size)}</span>}
+        <div
+            className="group/file relative flex w-[138px] shrink-0 flex-col overflow-hidden rounded-xl border border-hairline bg-surface text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[border-color,box-shadow] duration-150 hover:border-stroke hover:shadow-xs"
+            data-testid={thumb ? 'file-thumb' : 'file-artifact-card'}
+        >
+            {/* Top visual stage: identical height (66px) for images and paper-miniature documents */}
+            {thumb ? (
+                <button
+                    type="button"
+                    onClick={() => onZoom?.({ url: thumb, name: file.name })}
+                    className="relative block h-[66px] w-full overflow-hidden bg-fill-1/70 focus:outline-none"
+                    aria-label={file.name}
+                >
+                    <img
+                        src={thumb}
+                        alt={file.name}
+                        className={cn('size-full object-cover transition-transform duration-200 group-hover/file:scale-[1.03]', file.uploading && 'opacity-60')}
+                    />
+                    <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-black/55 px-1.5 py-[1px] text-[9px] font-semibold tracking-wide text-white uppercase backdrop-blur-xs">
+                        {ext}
+                    </span>
+                </button>
+            ) : (
+                <div className={cn('relative h-[66px] w-full overflow-hidden', tone.stage)}>
+                    {/* Back tilted ghost sheet for stacked-artifact depth */}
+                    <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-3.5 top-2.5 bottom-[-10px] origin-bottom-left rotate-[-2.5deg] rounded-t-md border border-black/[0.05] bg-surface/70 shadow-2xs dark:border-white/[0.06] dark:bg-surface/45"
+                    />
+                    {/* Front miniature paper sheet */}
+                    <div className="relative mx-2.5 mt-2 flex h-[calc(100%-6px)] flex-col overflow-hidden rounded-t-md border border-black/[0.07] bg-surface px-2 pt-1.5 shadow-[0_4px_12px_-6px_rgba(15,23,42,0.16)] transition-transform duration-200 group-hover/file:-translate-y-0.5 dark:border-white/[0.08]">
+                        <p
+                            style={{ fontFamily: 'var(--font-editorial)' }}
+                            className="mb-1 truncate text-[9.5px] font-semibold leading-tight text-label-1"
+                        >
+                            {stem}
+                        </p>
+                        {lines.length > 0 ? (
+                            <div className="grid gap-[2px] overflow-hidden">
+                                {lines.slice(0, 3).map((ln, idx) => (
+                                    <p key={idx} className="truncate text-[7.5px] leading-[1.35] text-label-2/90">
+                                        {ln}
+                                    </p>
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="mt-0.5 grid gap-1">
+                                <span className="flex items-center gap-1 text-[8px] text-label-3">
+                                    <Icon className="size-2.5 shrink-0" aria-hidden />
+                                    <span className="h-[3px] w-3/4 rounded-full bg-fill-2" />
+                                </span>
+                                <span className="h-[3px] w-4/5 rounded-full bg-fill-2/85" />
+                                <span className="h-[3px] w-3/5 rounded-full bg-fill-2/65" />
+                            </div>
+                        )}
+                        <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-surface via-surface/85 to-transparent"
+                        />
+                    </div>
+                    <span className={cn('pointer-events-none absolute bottom-1.5 left-1.5 rounded px-1.5 py-[1px] text-[9px] font-semibold tracking-wide uppercase backdrop-blur-xs', tone.badge)}>
+                        {ext}
+                    </span>
+                </div>
+            )}
+
+            {/* Uploading overlay */}
+            {file.uploading && (
+                <span className="pointer-events-none absolute inset-x-0 top-0 grid h-[66px] place-items-center bg-surface/65 backdrop-blur-[1px]">
+                    <Loader2 className="size-4 animate-spin text-primary" />
+                </span>
+            )}
+
+            {/* Top-right remove or download action */}
+            {onRemove && (
+                <button
+                    type="button"
+                    onClick={onRemove}
+                    aria-label={__('Remove the file')}
+                    className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full border border-hairline bg-surface/95 text-label-2 shadow-xs transition-colors hover:border-label-1 hover:bg-label-1 hover:text-surface"
+                >
+                    <X className="size-3" />
+                </button>
+            )}
             {!onRemove && file.url && (
                 <a
                     href={`${file.url}?download=1`}
                     download={file.name}
                     aria-label={`Télécharger ${file.name}`}
-                    className="grid size-5 shrink-0 place-items-center rounded-sm text-label-3 hover:bg-fill-1 hover:text-label-1"
+                    className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full border border-hairline bg-surface/95 text-label-2 opacity-0 shadow-xs transition-all group-hover/file:opacity-100 focus-visible:opacity-100 hover:border-label-1 hover:bg-label-1 hover:text-surface [@media(hover:none)]:opacity-100"
                 >
-                    <Download className="size-3.5" />
+                    <Download className="size-3" />
                 </a>
             )}
-            {onRemove && (
-                <button type="button" onClick={onRemove} aria-label={__('Remove the file')} className="grid size-5 shrink-0 place-items-center rounded-sm hover:bg-fill-1">
-                    <X className="size-3.5" />
-                </button>
-            )}
-        </span>
+
+            {/* Crisp bottom metadata footer */}
+            <Tooltip label={file.name} side="top">
+                <div className="flex flex-col justify-center gap-0.5 border-t border-hairline bg-surface px-2.5 py-2">
+                    <span className="block truncate text-[12px] font-medium leading-tight text-label-1">
+                        {stem}
+                    </span>
+                    <span className="block truncate text-[10.5px] leading-tight text-label-3">
+                        {meta}
+                    </span>
+                </div>
+            </Tooltip>
+        </div>
     );
 }
 
@@ -1446,9 +1579,17 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                 return false;
             }}
             topTray={(files.length > 0 || queued.length > 0) ? (
-                <div className="flex flex-wrap items-center gap-1.5 px-3 pt-3">
-                    {files.map((f) => <FileChip key={f.key} file={f} onRemove={() => onRemoveFile(f.key)} onZoom={onZoomFile} />)}
-                    <ChatQueuedPills queued={queued} onRemove={onRemoveQueued} />
+                <div className={cn('grid gap-2 px-3.5 pt-3.5', files.length > 0 ? 'border-b border-hairline/70 pb-3' : 'pb-1')} data-testid="composer-files-tray">
+                    {files.length > 0 && (
+                        <div className="flex flex-wrap items-stretch gap-2.5">
+                            {files.map((f) => <FileChip key={f.key} file={f} onRemove={() => onRemoveFile(f.key)} onZoom={onZoomFile} />)}
+                        </div>
+                    )}
+                    {queued.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            <ChatQueuedPills queued={queued} onRemove={onRemoveQueued} />
+                        </div>
+                    )}
                 </div>
             ) : null}
             header={(
@@ -1935,7 +2076,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         }
     };
 
-    /** Each file goes up at once with an instant local thumbnail for images. 95 MB at most each. */
+    /** Each file goes up at once with an instant local thumbnail for images and text preview lines. 95 MB at most each. */
     const addFiles = (list) => {
         for (const file of list.slice(0, 10)) {
             const key = `${file.name}-${file.size}-${Math.random()}`;
@@ -1943,13 +2084,18 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 toast.error(__(':name is too large: 95 MB at most.', { name: file.name }));
                 continue;
             }
-            const isImg = file.type?.startsWith('image/');
-            const preview = isImg ? URL.createObjectURL(file) : null;
-            setFiles((now) => [...now, { key, name: file.name, kind: isImg ? 'image' : 'other', size: file.size, preview, uploading: true }]);
+            const kind = inferFileKind(file);
+            const preview = kind === 'image' ? URL.createObjectURL(file) : null;
+            setFiles((now) => [...now, { key, name: file.name, kind, mime_type: file.type, size: file.size, preview, previewLines: [], uploading: true }]);
+            readFilePreviewLines(file).then((lines) => {
+                if (lines.length > 0) {
+                    setFiles((now) => now.map((f) => (f.key === key ? { ...f, previewLines: lines } : f)));
+                }
+            });
             const form = new FormData();
             form.append('file', file, file.name);
             upload(`${path}/files`, form)
-                .then((stored) => setFiles((now) => now.map((f) => (f.key === key ? { ...stored, key, preview } : f))))
+                .then((stored) => setFiles((now) => now.map((f) => (f.key === key ? { ...stored, key, preview, previewLines: f.previewLines } : f))))
                 .catch((e) => {
                     if (preview) URL.revokeObjectURL(preview);
                     setFiles((now) => now.filter((f) => f.key !== key));

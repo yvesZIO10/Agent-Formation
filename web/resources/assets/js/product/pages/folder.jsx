@@ -33,7 +33,7 @@ import {
 } from '../ui/dropdown-menu';
 import { IconButton } from '../ui/icon-button';
 import { Input, Textarea } from '../ui/input';
-import { Composer, useModels } from './chat';
+import { Composer, inferFileKind, readFilePreviewLines, useModels } from './chat';
 import { useVoice } from './VoiceMode.jsx';
 
 function formatRelativeDate(iso) {
@@ -330,9 +330,14 @@ export function FolderPage() {
                 continue;
             }
             const key = `${file.name}-${file.size}-${Math.random()}`;
-            const isImg = file.type?.startsWith('image/');
-            const preview = isImg ? URL.createObjectURL(file) : null;
-            setFiles((now) => [...now, { key, rawFile: file, name: file.name, kind: isImg ? 'image' : 'other', size: file.size, preview, uploading: false }]);
+            const kind = inferFileKind(file);
+            const preview = kind === 'image' ? URL.createObjectURL(file) : null;
+            setFiles((now) => [...now, { key, rawFile: file, name: file.name, kind, mime_type: file.type, size: file.size, preview, previewLines: [], uploading: false }]);
+            readFilePreviewLines(file).then((lines) => {
+                if (lines.length > 0) {
+                    setFiles((now) => now.map((f) => (f.key === key ? { ...f, previewLines: lines } : f)));
+                }
+            });
         }
     };
 
