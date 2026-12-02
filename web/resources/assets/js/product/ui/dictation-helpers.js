@@ -56,6 +56,17 @@ export function shortLanguageCode(docLang = 'fr') {
     return /^[a-z]{2}$/.test(short) ? short : 'fr';
 }
 
+/** Detects non-transient billing, quota, or authentication failures from Realtime STT / Live APIs. */
+export function isRealtimeQuotaOrAuthError(err) {
+    if (!err) {
+        return false;
+    }
+    const hay = typeof err === 'string'
+        ? err
+        : `${err.type || ''} ${err.code || ''} ${err.message || ''} ${err.status || ''}`;
+    return /insufficient_quota|credit_balance_exhausted|no credits|billing|rate_limit|invalid_api_key|authentication|\b401\b|\b402\b|\b429\b/i.test(hay);
+}
+
 /**
  * Chronological transcript buffer for OpenAI Realtime WebRTC transcription events.
  * Preserves exact speech order even when `item_2` emits deltas before `item_1` finalizes.
@@ -93,30 +104,30 @@ export function createRealtimeBuffer() {
 
     const applyEvent = (event) => {
         if (!event || typeof event !== 'object') {
-            return { changed: false, completed: false, text: text() };
+            return { changed: false, completed: false, failed: false, error: null, text: text() };
         }
         switch (event.type) {
             case 'input_audio_buffer.committed':
                 register(event.item_id, event.previous_item_id || null);
-                return { changed: false, completed: false, text: text() };
+                return { changed: false, completed: false, failed: false, error: null, text: text() };
 
             case 'conversation.item.input_audio_transcription.delta': {
                 const entry = register(event.item_id);
                 if (!entry || typeof event.delta !== 'string' || !event.delta) {
-                    return { changed: false, completed: false, text: text() };
+                    return { changed: false, completed: false, failed: false, error: null, text: text() };
                 }
                 entry.delta += event.delta;
-                return { changed: true, completed: false, text: text() };
+                return { changed: true, completed: false, failed: false, error: null, text: text() };
             }
 
             case 'conversation.item.input_audio_transcription.completed': {
                 const entry = register(event.item_id);
                 if (!entry) {
-                    return { changed: false, completed: true, text: text() };
+                    return { changed: false, completed: true, failed: false, error: null, text: text() };
                 }
                 entry.final = cleanDictatedText(event.transcript);
                 entry.done = true;
-                return { changed: true, completed: true, text: text() };
+                return { changed: true, completed: true, failed: false, error: null, text: text() };
             }
 
             case 'conversation.item.input_audio_transcription.failed': {
@@ -124,11 +135,14 @@ export function createRealtimeBuffer() {
                 if (entry) {
                     entry.done = true;
                 }
-                return { changed: false, completed: true, text: text() };
+                return { changed: false, completed: true, failed: true, error: event.error || { message: 'transcription_failed' }, text: text() };
             }
 
+            case 'error':
+                return { changed: false, completed: false, failed: true, error: event.error || { message: 'realtime_error' }, text: text() };
+
             default:
-                return { changed: false, completed: false, text: text() };
+                return { changed: false, completed: false, failed: false, error: null, text: text() };
         }
     };
 

@@ -121,6 +121,26 @@ const PAGE_LABELS = [
 
 const FILLER_NOISE = /^(mhm+|hm+|hmm+|euh+|ah+|oh+)[.!?…,\s]*$/i;
 
+function classifyVoiceError(rawMessage, errObj = null) {
+    const hay = `${rawMessage || ''} ${errObj?.type || ''} ${errObj?.code || ''}`;
+    if (/insufficient_quota|credit_balance_exhausted|no credits remaining|billing/i.test(hay)) {
+        return {
+            fatal: true,
+            message: 'Crédits OpenAI épuisés : rechargez votre compte OpenAI pour utiliser le mode vocal en direct.',
+        };
+    }
+    if (/invalid_api_key|incorrect api key|authentication/i.test(hay)) {
+        return {
+            fatal: true,
+            message: 'Clé API OpenAI invalide : vérifiez la configuration dans les réglages.',
+        };
+    }
+    return {
+        fatal: false,
+        message: rawMessage || __('The voice mode could not start.'),
+    };
+}
+
 function pageLabelFor(pathname) {
     for (const [prefix, label] of PAGE_LABELS) {
         if (pathname === prefix || pathname.startsWith(`${prefix}/`)) {
@@ -367,6 +387,7 @@ export function VoiceProvider({ children }) {
         if (!run) return;
         run.disposed = true;
         clearTimeout(run.quiet);
+        clearTimeout(run.connectTimeout);
         clearTimeout(run.reconnectTimer);
         clearTimeout(run.pause.user);
         clearTimeout(run.pause.assistant);
@@ -413,6 +434,7 @@ export function VoiceProvider({ children }) {
             saidAnalyser: null,
             samples: new Uint8Array(256),
             quiet: null,
+            connectTimeout: null,
             heartbeat: null,
             reconnectTimer: null,
             reconnectAttempt: attempt,
@@ -681,8 +703,14 @@ export function VoiceProvider({ children }) {
                     run.calls = [];
                     if (calls.length > 0) {
                         executeCalls(calls);
-                    } else if (event.type === 'response.failed' && event.response?.status_details?.error?.message) {
-                        setErrorMessage(event.response.status_details.error.message);
+                    } else if (event.type === 'response.failed') {
+                        const errObj = event.response?.status_details?.error || null;
+                        const classified = classifyVoiceError(errObj?.message, errObj);
+                        if (classified.fatal) {
+                            teardownTransport(false);
+                        }
+                        setState('error');
+                        setErrorMessage(classified.message);
                     }
                     break;
                 }
@@ -694,6 +722,8 @@ export function VoiceProvider({ children }) {
             if (run.disposed) return;
             switch (event.type) {
                 case 'session.started':
+                    clearTimeout(run.connectTimeout);
+                    run.connectTimeout = null;
                     run.wasConnected = true;
                     run.reconnectAttempt = 0;
                     setErrorMessage(null);
@@ -733,11 +763,16 @@ export function VoiceProvider({ children }) {
                     }
                     break;
                 case 'error': {
-                    const msg = event.error?.message || __('The voice mode could not start.');
-                    if (event.error?.type === 'session_expired' || /expired|closed|disconnected/i.test(msg)) {
-                        scheduleReconnect(msg);
+                    const classified = classifyVoiceError(event.error?.message, event.error);
+                    if (classified.fatal) {
+                        teardownTransport(false);
+                        setState('error');
+                        setErrorMessage(classified.message);
+                    } else if (event.error?.type === 'session_expired' || /expired|closed|disconnected/i.test(classified.message)) {
+                        scheduleReconnect(classified.message);
                     } else {
-                        setErrorMessage(msg);
+                        setState('error');
+                        setErrorMessage(classified.message);
                     }
                     break;
                 }
@@ -773,8 +808,14 @@ export function VoiceProvider({ children }) {
             run.audio.playsInline = true;
             run.pc.ontrack = (e) => {
                 if (run.disposed) return;
-                run.audio.srcObject = e.streams[0];
-                run.saidAnalyser = createAnalyser(e.streams[0]);
+                const remoteStream = e.streams?.[0] || (e.track ? new MediaStream([e.track]) : null);
+                if (!remoteStream) return;
+                run.audio.srcObject = remoteStream;
+                run.audio.play().catch(() => {});
+                if (run.context?.state === 'suspended') {
+                    run.context.resume().catch(() => {});
+                }
+                run.saidAnalyser = createAnalyser(remoteStream);
             };
             run.pc.onconnectionstatechange = () => {
                 if (run.disposed || !activeRef.current) return;
@@ -821,17 +862,23 @@ export function VoiceProvider({ children }) {
             });
             if (run.disposed) return;
             await run.pc.setRemoteDescription({ type: 'answer', sdp: session.sdp });
+            run.connectTimeout = setTimeout(() => {
+                if (!run.disposed && !run.wasConnected && activeRef.current) {
+                    scheduleReconnect('Délai de connexion vocale dépassé.');
+                }
+            }, 12000);
         } catch (e) {
             if (run.disposed) return;
-            const message = e.code === 'voice_unavailable'
+            const rawMsg = e.code === 'voice_unavailable'
                 ? e.message
                 : e.name === 'NotAllowedError'
                     ? __('The microphone could not be opened. Check the permission of the browser.')
                     : e.status
                         ? humanError(e)
                         : (e.message || __('The voice mode could not start.'));
+            const classified = classifyVoiceError(rawMsg, e);
             setState('error');
-            setErrorMessage(message);
+            setErrorMessage(classified.message);
         }
     }, [navigate, publishSubtitle, teardownTransport]);
 
