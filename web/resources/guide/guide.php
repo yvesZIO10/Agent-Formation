@@ -1,7 +1,6 @@
 <?php
 /**
- * The A4 guide (retours d'essai du 10/11): a cover with the logo and the last screen in perspective, the contents,
- * the introduction, two staged steps a page (never cut), the conclusion. Numbered pages, the title above.
+ * Swiss / Anthropic Modern Editorial A4 Guide Template.
  *
  * @var array<string,mixed> $doc
  * @var callable $e
@@ -22,59 +21,74 @@ $count = count($doc['steps']);
 <style>
     @page {
         size: A4;
-        margin: 22mm 16mm 20mm;
-        @top-left { content: <?= $css($doc['title']) ?>; font: 500 8pt Inter, "DejaVu Sans", sans-serif; color: #71717a; border-bottom: 0.5pt solid #e4e4e7; padding-bottom: 5pt; margin-bottom: 9pt; vertical-align: bottom; }
-        @top-center { content: ""; border-bottom: 0.5pt solid #e4e4e7; padding-bottom: 5pt; margin-bottom: 9pt; vertical-align: bottom; }
-        @top-right { content: <?= $css($doc['company']) ?>; font: 600 8pt Inter, "DejaVu Sans", sans-serif; color: <?= $e($accentHex) ?>; border-bottom: 0.5pt solid #e4e4e7; padding-bottom: 5pt; margin-bottom: 9pt; vertical-align: bottom; }
-        @bottom-left { content: <?= $css($doc['company'] . ' · DemoBox') ?>; font: 400 7.8pt Inter, "DejaVu Sans", sans-serif; color: #71717a; border-top: 0.5pt solid #e4e4e7; padding-top: 5pt; margin-top: 6pt; vertical-align: top; }
-        @bottom-center { content: ""; border-top: 0.5pt solid #e4e4e7; padding-top: 5pt; margin-top: 6pt; vertical-align: top; }
-        @bottom-right { content: "Page " counter(page) " / " counter(pages); font: 500 7.8pt Inter, "DejaVu Sans", sans-serif; color: #71717a; border-top: 0.5pt solid #e4e4e7; padding-top: 5pt; margin-top: 6pt; vertical-align: top; }
+        margin: 22mm 18mm 19mm;
+        @top-left { content: <?= $css($doc['title']) ?>; font: 400 7.6pt Inter, "DejaVu Sans", sans-serif; color: #73726c; border-bottom: 0.45pt solid #e6e3dc; padding-bottom: 5pt; margin-bottom: 9pt; vertical-align: bottom; }
+        @top-center { content: ""; border-bottom: 0.45pt solid #e6e3dc; padding-bottom: 5pt; margin-bottom: 9pt; vertical-align: bottom; }
+        @top-right { content: <?= $css(mb_strtoupper((string) $doc['company'], 'UTF-8')) ?>; font: 600 7pt Inter, "DejaVu Sans", sans-serif; letter-spacing: 0.08em; color: <?= $e($accentHex) ?>; border-bottom: 0.45pt solid #e6e3dc; padding-bottom: 5pt; margin-bottom: 9pt; vertical-align: bottom; }
+        @bottom-left { content: <?= $css($doc['company'] . '  ·  DemoBox') ?>; font: 400 7.4pt Inter, "DejaVu Sans", sans-serif; color: #73726c; border-top: 0.45pt solid #e6e3dc; padding-top: 5pt; margin-top: 6pt; vertical-align: top; }
+        @bottom-center { content: ""; border-top: 0.45pt solid #e6e3dc; padding-top: 5pt; margin-top: 6pt; vertical-align: top; }
+        @bottom-right { content: counter(page, decimal-leading-zero) " / " counter(pages, decimal-leading-zero); font: 500 7.6pt Inter, "DejaVu Sans", sans-serif; font-variant-numeric: tabular-nums; color: #3d3d3a; border-top: 0.45pt solid #e6e3dc; padding-top: 5pt; margin-top: 6pt; vertical-align: top; }
     }
     @page cover { margin: 0; @top-left { content: none; border-bottom: none; } @top-center { content: none; border-bottom: none; } @top-right { content: none; border-bottom: none; } @bottom-left { content: none; border-top: none; } @bottom-center { content: none; border-top: none; } @bottom-right { content: none; border-top: none; } }
-    body { font-size: 10pt; line-height: 1.58; color: var(--ink-1); }
-    .cover { page: cover; position: relative; height: 297mm; width: 210mm; overflow: hidden; color: #111113; background: #faf9f6; break-after: page; }
-    .cover::before { content: ""; position: absolute; left: 0; top: 0; right: 0; height: 4mm; background: var(--accent); }
-    .cover .head { position: absolute; left: 18mm; top: 18mm; display: flex; align-items: center; gap: 4mm; }
-    .cover .logo { height: 13mm; background: #fff; border: 0.75pt solid #e4e4e7; border-radius: 3mm; padding: 2mm 3.5mm; }
-    .cover .kicker { font: 700 8.5pt var(--font-sans); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
-    .cover .titles { position: absolute; left: 18mm; right: 18mm; top: 46mm; display: grid; gap: 4mm; }
-    .cover h1 { margin: 0; font-family: var(--font-serif); font-weight: 600; font-size: 31pt; line-height: 1.12; letter-spacing: -0.02em; color: #111113; }
-    .cover .count { display: inline-flex; width: fit-content; padding: 2mm 4.5mm; border-radius: 999pt; background: var(--accent-soft); border: 0.75pt solid var(--accent-border); color: var(--accent); font-size: 9.5pt; font-weight: 600; }
-    .cover .hero { position: absolute; left: 18mm; right: 18mm; bottom: 32mm; display: flex; justify-content: center; }
-    .cover .hero .tilt { border-radius: 4mm; overflow: hidden; border: 0.75pt solid #e4e4e7; box-shadow: 0 22px 48px -18px rgba(17,17,19,.18); zoom: .34; }
-    .cover .foot { position: absolute; left: 18mm; right: 18mm; bottom: 14mm; display: flex; justify-content: space-between; font-size: 9pt; color: #71717a; border-top: 0.75pt solid #e4e4e7; padding-top: 4mm; }
-    .cover .foot strong { color: #111113; font-weight: 600; }
-    h2 { font-family: var(--font-serif); font-weight: 600; font-size: 16pt; line-height: 1.2; letter-spacing: -0.015em; margin: 0 0 4.5mm; color: var(--ink-1); }
-    .contents { margin: 0 0 7mm; padding: 4.5mm 5.5mm; background: var(--ground); border: 0.75pt solid var(--hairline); border-radius: 3mm; break-inside: avoid; <?= $count > 12 ? 'break-after: page;' : '' ?> }
-    .contents h2 { font-family: var(--font-sans); font-size: 8pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-3); margin: 0 0 3mm; }
-    .contents ol { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(<?= $count >= 4 ? 2 : 1 ?>, minmax(0, 1fr)); gap: 1.8mm 8mm; }
-    .contents li { break-inside: avoid; padding: 1mm 0; }
-    .contents a { color: inherit; text-decoration: none; display: flex; align-items: baseline; gap: 2.8mm; font-size: 9pt; }
-    .contents .n { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; min-width: 6mm; font-size: 8.2pt; }
-    .intro { margin-bottom: 7mm; padding: 4mm 5mm; background: var(--ground); border: 0.75pt solid var(--hairline); border-left: 2.5pt solid var(--accent); border-radius: 0 3mm 3mm 0; color: var(--ink-2); break-inside: avoid; }
-    .intro h2 { font-size: 12.5pt; margin-bottom: 2mm; }
-    .intro p { margin: 0; }
-    .step { display: block; width: 100%; break-inside: avoid; margin: 0 0 7mm; padding-bottom: 5mm; border-bottom: 0.6pt solid var(--hairline); }
-    .step:last-of-type { border-bottom: none; }
-    .step .label { display: inline-block; padding: 0.8mm 2.5mm; border-radius: 2mm; background: var(--accent-soft); border: 0.6pt solid var(--accent-border); font: 700 7.5pt var(--font-sans); letter-spacing: 0.06em; color: var(--accent); margin-bottom: 2mm; }
-    .step h3 { font-family: var(--font-serif); font-weight: 600; font-size: 14pt; line-height: 1.26; margin: 0 0 2mm; color: var(--ink-1); }
-    .step p { margin: 0 0 3.5mm; color: var(--ink-2); }
-    .step .staged { width: 154mm; height: 96.25mm; margin: 0 auto; border-radius: 3mm; border: 0.75pt solid var(--hairline); overflow: hidden; line-height: 0; }
-    .step .staged .scene { transform: scale(0.3638); transform-origin: top left; }
-    .end { break-before: avoid; margin-top: 4mm; padding: 4mm 5mm; background: var(--ground); border: 0.75pt solid var(--hairline); border-radius: 3mm; color: var(--ink-2); }
-    .end h2 { font-size: 13pt; margin-bottom: 2mm; }
-    .end p { margin: 0; }
+
+    body { font-size: 9.5pt; line-height: 1.64; color: var(--ink-1); }
+
+    /* Architectural Editorial Cover */
+    .cover { page: cover; position: relative; height: 297mm; width: 210mm; overflow: hidden; color: var(--ink-1); background: var(--warm); break-after: page; }
+    .cover::before { content: ""; position: absolute; left: 0; top: 0; right: 0; height: 2.5mm; background: var(--accent); }
+    .cover .head { position: absolute; left: 18mm; right: 18mm; top: 18mm; display: flex; align-items: center; justify-content: space-between; }
+    .cover .brand { display: flex; align-items: center; gap: 3.5mm; }
+    .cover .logo { max-height: 11mm; max-width: 38mm; width: auto; height: auto; object-fit: contain; }
+    .cover .company-top { font: 600 9.5pt var(--font-sans); color: var(--ink-1); }
+    .cover .doc-tag { font: 600 7.5pt var(--font-sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3); }
+    .cover .titles { position: absolute; left: 18mm; right: 18mm; top: 48mm; display: grid; gap: 4.5mm; }
+    .cover .kicker { font: 600 8pt var(--font-sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+    .cover h1 { margin: 0; font-family: var(--font-serif); font-weight: 400; font-size: 34pt; line-height: 1.08; letter-spacing: -0.028em; color: var(--ink-1); max-width: 165mm; }
+    .cover .lead { margin: 0; max-width: 145mm; font-size: 10.5pt; line-height: 1.58; color: var(--ink-2); }
+    .cover .hero { position: absolute; left: 18mm; right: 18mm; bottom: 30mm; display: flex; justify-content: center; }
+    .cover .hero .tilt { border-radius: 3mm; overflow: hidden; border: 0.6pt solid var(--hairline); box-shadow: 0 24px 54px -20px rgba(20,20,19,.16); zoom: .34; }
+    .cover .foot { position: absolute; left: 18mm; right: 18mm; bottom: 13mm; display: flex; justify-content: space-between; font-size: 8.4pt; color: var(--ink-3); border-top: 0.5pt solid var(--stroke); padding-top: 4mm; }
+    .cover .foot strong { color: var(--ink-1); font-weight: 600; }
+
+    /* Minimalist Hairline Sommaire */
+    .contents { margin: 0 0 10mm; padding: 0 0 6mm; border-bottom: 0.6pt solid var(--hairline); break-inside: avoid; <?= $count > 12 ? 'break-after: page;' : '' ?> }
+    .contents h2 { font-family: var(--font-sans); font-size: 7.2pt; font-weight: 600; text-transform: uppercase; letter-spacing: 0.14em; color: var(--ink-3); margin: 0 0 4mm; }
+    .contents ol { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(<?= $count >= 4 ? 2 : 1 ?>, minmax(0, 1fr)); gap: 2mm 10mm; }
+    .contents li { break-inside: avoid; }
+    .contents a { color: var(--ink-1); text-decoration: none; display: flex; align-items: baseline; gap: 3mm; font-size: 9pt; }
+    .contents .n { font-family: var(--font-serif); color: var(--accent); font-weight: 500; font-variant-numeric: tabular-nums; min-width: 6mm; font-size: 9.2pt; }
+
+    /* Asymmetric Editorial Steps */
+    .step { display: grid; grid-template-columns: 16mm minmax(0, 1fr); gap: 0 7mm; break-inside: avoid; margin: 0 0 8mm; padding-top: 6mm; border-top: 0.5pt solid var(--hairline); }
+    .step:first-of-type { border-top: none; padding-top: 0; }
+    .step .rail { padding-top: 0.5mm; }
+    .step .num { display: block; font-family: var(--font-serif); font-size: 18pt; font-weight: 400; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+    .step .content { min-width: 0; }
+    .step h3 { font-family: var(--font-serif); font-weight: 500; font-size: 14.5pt; line-height: 1.2; letter-spacing: -0.015em; margin: 0 0 2.5mm; color: var(--ink-1); }
+    .step p { margin: 0 0 4.5mm; color: var(--ink-2); }
+    .step .staged { width: 148mm; height: 92.5mm; border-radius: 2.5mm; border: 0.6pt solid var(--hairline); overflow: hidden; line-height: 0; }
+    .step .staged .scene { transform: scale(0.3496); transform-origin: top left; }
+
+    .end { break-inside: avoid; margin-top: 8mm; padding-top: 6mm; border-top: 0.6pt solid var(--stroke); display: grid; grid-template-columns: 16mm minmax(0, 1fr); gap: 0 7mm; }
+    .end .rail { font: 600 7pt var(--font-sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); padding-top: 2pt; }
+    .end p { margin: 0; font-family: var(--font-serif); font-size: 11pt; line-height: 1.55; color: var(--ink-1); }
 </style>
 </head>
 <body>
 <section class="cover">
     <div class="head">
-        <?php if ($doc['logo'] !== null): ?><img class="logo" src="<?= $e($doc['logo']) ?>" alt=""><?php endif; ?>
+        <div class="brand">
+            <?php if ($doc['logo'] !== null): ?><img class="logo" src="<?= $e($doc['logo']) ?>" alt=""><?php endif; ?>
+            <span class="company-top"><?= $e($doc['company']) ?></span>
+        </div>
+        <span class="doc-tag"><?= sprintf('%02d', $count) ?> étape<?= $count > 1 ? 's' : '' ?></span>
     </div>
     <div class="titles">
         <span class="kicker">Guide pas à pas</span>
         <h1><?= $e($doc['title']) ?></h1>
-        <div class="count"><?= $count ?> étape<?= $count > 1 ? 's' : '' ?></div>
+        <?php if (trim((string) $doc['introduction']) !== ''): ?>
+            <p class="lead"><?= $e($doc['introduction']) ?></p>
+        <?php endif; ?>
     </div>
     <?php if ($last !== null && $last['image'] !== null): $s = $last; $s['layout'] = ['kind' => 'full']; $empty = false; ?>
         <div class="hero"><div class="tilt"><?php include __DIR__ . '/scene.php'; ?></div></div>
@@ -93,26 +107,29 @@ $count = count($doc['steps']);
 </section>
 <?php endif; ?>
 
-<?php if (trim((string) $doc['introduction']) !== ''): ?>
-    <section class="intro"><h2>Introduction</h2><p><?= $e($doc['introduction']) ?></p></section>
-<?php endif; ?>
-
 <?php foreach ($shown as $s): $empty = false;
     $group = $s['layout']['group'] ?? [$s['number']]; ?>
     <article class="step" id="step-<?= (int) $s['number'] ?>">
-        <?php foreach ($group as $n): $m = $doc['steps'][$n] ?? null; if ($m === null) { continue; } ?>
-            <span class="label">ÉTAPE <?= (int) $n ?></span>
-            <h3><?= $e($m['title']) ?></h3>
-            <?php if (trim((string) $m['comment']) !== ''): ?><p><?= $e($m['comment']) ?></p><?php endif; ?>
-        <?php endforeach; ?>
-        <?php if ($s['image'] !== null || ($s['before'] ?? null) !== null): ?>
-            <div class="staged"><?php include __DIR__ . '/scene.php'; ?></div>
-        <?php endif; ?>
+        <div class="rail">
+            <span class="num"><?= sprintf('%02d', (int) $s['number']) ?></span>
+        </div>
+        <div class="content">
+            <?php foreach ($group as $n): $m = $doc['steps'][$n] ?? null; if ($m === null) { continue; } ?>
+                <h3><?= $e($m['title']) ?></h3>
+                <?php if (trim((string) $m['comment']) !== ''): ?><p><?= $e($m['comment']) ?></p><?php endif; ?>
+            <?php endforeach; ?>
+            <?php if ($s['image'] !== null || ($s['before'] ?? null) !== null): ?>
+                <div class="staged"><?php include __DIR__ . '/scene.php'; ?></div>
+            <?php endif; ?>
+        </div>
     </article>
 <?php endforeach; ?>
 
 <?php if (trim((string) $doc['conclusion']) !== ''): ?>
-    <section class="end"><h2>Pour conclure</h2><p><?= $e($doc['conclusion']) ?></p></section>
+    <section class="end">
+        <div class="rail">Fin</div>
+        <p><?= $e($doc['conclusion']) ?></p>
+    </section>
 <?php endif; ?>
 </body>
 </html>
