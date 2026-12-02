@@ -151,11 +151,12 @@ function ModelPicker({ models, value, effort, onChange }) {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger
-                className="flex h-9 min-w-0 items-center gap-1 rounded-md px-2 text-sm transition-colors duration-150 hover:bg-fill-1"
+                title={`${current.name}${chosenEffort ? ` · ${effortLabels()[chosenEffort] || chosenEffort}` : ''}`}
+                className="flex h-8 min-w-0 max-w-[120px] items-center gap-1 rounded-md px-1.5 text-[13px] transition-colors duration-150 hover:bg-fill-1 @[460px]:max-w-[168px] @[520px]:h-9 @[520px]:px-2 @[520px]:text-sm @[580px]:max-w-none"
                 aria-label={__('Choose the model')}
             >
-                <span className="truncate text-label-1">{current.name}</span>
-                {chosenEffort && <span className="text-label-3">{effortLabels()[chosenEffort] || chosenEffort}</span>}
+                <span className="min-w-0 truncate text-label-1">{current.name}</span>
+                {chosenEffort && <span className="hidden shrink-0 text-label-3 @[580px]:inline">{effortLabels()[chosenEffort] || chosenEffort}</span>}
                 <ChevronDown className="size-4 shrink-0 text-label-3" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" side="top" className="w-72">
@@ -203,12 +204,14 @@ function FolderPicker({ workspace, thread }) {
     };
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger
-                className="flex h-9 min-w-0 max-w-44 items-center gap-1.5 rounded-lg px-2 text-sm text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 [&_svg]:size-4 [&_svg]:shrink-0"
-                aria-label={__('Choose a folder')}
-            >
-                <Folder /><span className="truncate">{current ? current.name : __('Folder')}</span>
-            </DropdownMenuTrigger>
+            <Tooltip label={current ? current.name : __('Folder')} side="top">
+                <DropdownMenuTrigger
+                    className="flex h-8 min-w-0 max-w-32 shrink-0 items-center gap-1.5 rounded-lg px-1.5 text-xs text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 [&_svg]:size-4 [&_svg]:shrink-0 @[520px]:h-9 @[520px]:px-2 @[520px]:text-sm @[560px]:max-w-44"
+                    aria-label={__('Choose a folder')}
+                >
+                    <Folder /><span className="hidden truncate @[560px]:inline">{current ? current.name : __('Folder')}</span>
+                </DropdownMenuTrigger>
+            </Tooltip>
             <DropdownMenuContent align="start" className="w-60">
                 {folders.map((f) => (
                     <DropdownMenuItem key={f.id} onSelect={() => move(f.id)}>
@@ -735,8 +738,8 @@ function ConfirmationCard({ call, onDecide, onOpen, workspace, video }) {
         const done = call.status === 'done';
         const opened = done && call.result?.url;
         return (
-            // One line that shrinks with the column: the title gives way, never the width of the thread.
-            <div className="mt-2 flex min-h-10 min-w-0 items-center gap-2 rounded-xl bg-fill-1/60 px-3 py-1.5 text-sm first:mt-0" data-testid="confirmation">
+            // Wraps gracefully in narrow split-pane view while staying one crisp line at normal width.
+            <div className="mt-2 flex min-h-10 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-fill-1/60 px-3 py-1.5 text-sm first:mt-0" data-testid="confirmation">
                 {done ? <CircleCheck className="size-4 shrink-0 text-success" /> : <X className="size-4 shrink-0 text-label-3" />}
                 <span className="shrink-0 whitespace-nowrap font-medium text-label-1">{toolLabel(call.name)}</span>
                 {call.input?.version && <span className="shrink-0 whitespace-nowrap text-label-3">· {__('Version :n', { n: call.input.version })}</span>}
@@ -943,10 +946,10 @@ function VideoCard({ video, requestId, targetLesson, onOpen, onAddToCourse, onPl
                 </span>
                 <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14.5px] font-medium leading-snug text-label-1">{video.title || 'Vidéo studio'}</span>
-                    <span className="mt-0.5 flex items-center gap-1.5 truncate text-[12.5px] leading-snug text-label-3">
-                        <span>Vidéo{dimsAndDuration ? ` · ${dimsAndDuration}` : ''}</span>
-                        <span aria-hidden>·</span>
-                        <span className={cn('inline-flex items-center gap-1', ready && 'text-label-2')}>
+                    <span className="mt-0.5 flex min-w-0 items-center gap-1.5 overflow-hidden text-[12.5px] leading-snug text-label-3">
+                        <span className="min-w-0 truncate">Vidéo{dimsAndDuration ? ` · ${dimsAndDuration}` : ''}</span>
+                        <span className="shrink-0" aria-hidden>·</span>
+                        <span className={cn('inline-flex shrink-0 items-center gap-1', ready && 'text-label-2')}>
                             {ready && <span className="size-1.5 rounded-full bg-success" aria-hidden />}
                             {statusLabel}
                         </span>
@@ -1731,7 +1734,7 @@ function formatDurationPill(seconds) {
     return `${seconds}s`;
 }
 
-const COMPOSER_TRIGGER = 'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-fill-2 data-[state=open]:text-label-1';
+const COMPOSER_TRIGGER = 'inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs font-medium text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-fill-2 data-[state=open]:text-label-1 @[520px]:gap-1.5 @[520px]:px-2';
 
 /** Arcade-style circular Brand Kit color dot in the composer bar, styled with DemoBox Popover & tokens. */
 function BrandKitDotPicker({ workspace }) {
@@ -1829,14 +1832,14 @@ function AspectRatioPicker({ value, onChange }) {
     const Icon = current?.icon || RectangleHorizontal;
     return (
         <DropdownMenu>
-            <Tooltip label="Format vidéo" side="top">
+            <Tooltip label={current ? `Format vidéo (${current.label})` : 'Format vidéo (16:9)'} side="top">
                 <DropdownMenuTrigger
                     className={cn(COMPOSER_TRIGGER, current && 'text-label-1')}
                     aria-label="Format vidéo"
                     data-testid="composer-aspect-ratio"
                 >
                     <Icon className="size-4 text-label-2" aria-hidden />
-                    <span className="tabular-nums">{current ? current.label : '16:9'}</span>
+                    <span className={cn('tabular-nums', !current && 'hidden @[440px]:inline')}>{current ? current.label : '16:9'}</span>
                 </DropdownMenuTrigger>
             </Tooltip>
             <DropdownMenuContent align="start" side="top" className="w-52" data-testid="composer-aspect-ratio-menu">
@@ -1885,14 +1888,14 @@ function DurationPicker({ value, onChange }) {
 
     return (
         <DropdownMenu onOpenChange={(o) => !o && setCustomOpen(false)}>
-            <Tooltip label="Durée cible" side="top">
+            <Tooltip label={pillLabel ? `Durée cible (${pillLabel})` : 'Durée cible'} side="top">
                 <DropdownMenuTrigger
                     className={cn(COMPOSER_TRIGGER, pillLabel && 'text-label-1')}
                     aria-label="Durée cible de la vidéo"
                     data-testid="composer-duration"
                 >
                     <Clock className="size-4 text-label-2" aria-hidden />
-                    <span className="tabular-nums">{pillLabel || 'Durée'}</span>
+                    <span className={cn('tabular-nums', !pillLabel && 'hidden @[540px]:inline')}>{pillLabel || 'Durée'}</span>
                 </DropdownMenuTrigger>
             </Tooltip>
             <DropdownMenuContent align="start" side="top" className="w-48" data-testid="composer-duration-menu">
@@ -2011,26 +2014,26 @@ function ArcadeChatHome({ user, workspace, currentThreadId, composer, onPickTemp
     return (
         <div
             ref={scrollRef}
-            className="chat-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-surface"
+            className="@container chat-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-surface"
             data-testid="chat-home-arcade"
         >
             {/* Centered Hero: Claude editorial greeting + clean composer + 6 quick-start pills */}
-            <section className="mx-auto w-full max-w-[720px] px-4 pt-7 pb-8 sm:pt-10 sm:pb-10">
+            <section className="mx-auto w-full max-w-[720px] px-4 pt-7 pb-8 @[640px]:pt-10 @[640px]:pb-10">
                 <div className="mb-6 text-center">
                     <h1
-                        className="font-serif text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1 sm:text-[32px]"
+                        className="font-serif text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1 @[640px]:text-[32px]"
                         data-testid="chat-home-greeting"
                     >
                         {firstName ? `Bonjour ${firstName},` : 'Bonjour,'}
                     </h1>
-                    <p className="mt-1 font-serif text-[20px] font-normal leading-snug tracking-[-0.015em] text-label-3 sm:text-[24px]">
+                    <p className="mt-1 font-serif text-[20px] font-normal leading-snug tracking-[-0.015em] text-label-3 @[640px]:text-[24px]">
                         Que créons-nous aujourd&apos;hui ?
                     </p>
                 </div>
 
                 <div>{composer}</div>
 
-                <div className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5 sm:-mx-10" data-testid="arcade-quick-pills">
+                <div className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5 @[780px]:-mx-10" data-testid="arcade-quick-pills">
                     {quickPills.map((pill) => (
                         <button
                             key={pill.id}
@@ -2045,8 +2048,8 @@ function ArcadeChatHome({ user, workspace, currentThreadId, composer, onPickTemp
                 </div>
             </section>
 
-            {/* Below-Hero Gallery: strictly 2 calm Claude tabs (Récents | Modèles) + 3-column grid */}
-            <section className="mx-auto w-full max-w-[1040px] px-5 pb-16 sm:px-8">
+            {/* Below-Hero Gallery: strictly 2 calm Claude tabs (Récents | Modèles) + responsive container grid */}
+            <section className="mx-auto w-full max-w-[1040px] px-4 pb-16 @[640px]:px-8">
                 <div className="mb-5 flex items-center gap-1" role="tablist" aria-label="Créations et modèles">
                     <button
                         type="button"
@@ -2081,7 +2084,7 @@ function ArcadeChatHome({ user, workspace, currentThreadId, composer, onPickTemp
                 </div>
 
                 {tab === 'templates' ? (
-                    <ul className="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2 lg:grid-cols-3" data-testid="chat-home-templates-grid">
+                    <ul className="grid grid-cols-1 gap-x-5 gap-y-6 @[520px]:grid-cols-2 @[820px]:grid-cols-3" data-testid="chat-home-templates-grid">
                         <li>
                             <article className="group flex min-w-0 flex-col gap-2.5">
                                 <button
@@ -2116,7 +2119,7 @@ function ArcadeChatHome({ user, workspace, currentThreadId, composer, onPickTemp
                         Choisissez un modèle ou décrivez votre première vidéo ci-dessus pour démarrer.
                     </EmptyState>
                 ) : (
-                    <ul className="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2 lg:grid-cols-3" data-testid="chat-home-recents-grid">
+                    <ul className="grid grid-cols-1 gap-x-5 gap-y-6 @[520px]:grid-cols-2 @[820px]:grid-cols-3" data-testid="chat-home-recents-grid">
                         {recentItems.map((item) => (
                             <li key={item.key}>
                                 <ArtifactCard
@@ -2351,6 +2354,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                 <>
                     <input ref={picker} type="file" multiple hidden onChange={(e) => { onFiles([...e.target.files]); e.target.value = ''; }} />
                     <IconButton
+                        size="sm"
                         label={plus ? __('Close') : __('Add')}
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => { setPlus((now) => !now); area.current?.focus(); }}
@@ -2368,12 +2372,20 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                 <>
                     <ModelPicker models={models} value={model} effort={effort} onChange={setModel} />
                     <ChatDictation
+                        size="sm"
                         endpoint={`/api/workspaces/${workspace.id}/conversations/transcriptions`}
                         liveSessionEndpoint={`/api/workspaces/${workspace.id}/dictation/session`}
                         value={text}
                         onChange={setText}
                     />
-                    <IconButton label={__('Talk')} onClick={onVoice} disabled={running}><AudioLines /></IconButton>
+                    <IconButton
+                        size="sm"
+                        label={__('Talk')}
+                        onClick={onVoice}
+                        disabled={running}
+                    >
+                        <AudioLines />
+                    </IconButton>
                 </>
             )}
             panel={open ? <ChatComposerPanel items={items} active={active} onChoose={choose} onHover={setActive} /> : null}

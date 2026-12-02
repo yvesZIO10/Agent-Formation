@@ -715,7 +715,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
     return (
         <aside
             className={cn(
-                'fixed inset-0 z-40 flex w-full flex-col bg-surface md:relative md:inset-auto md:z-auto md:border-l md:border-hairline',
+                'fixed inset-0 z-40 flex w-full flex-col bg-surface md:relative md:inset-auto md:z-auto md:max-w-[calc(100%-360px)] md:border-l md:border-hairline',
                 wide ? 'md:w-[min(72vw,1200px)]' : 'md:w-[var(--canvas-width)]',
             )}
             style={{ '--canvas-width': `${width}px` }}
