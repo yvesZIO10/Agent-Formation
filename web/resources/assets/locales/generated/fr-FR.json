@@ -7794,5 +7794,6 @@
   "Used when an AI surface escalates multi-source or deep synthesis tasks.": "Utilisé lorsqu'un module IA escalade une synthèse complexe ou multi-sources.",
   "Action executed.": "Action exécutée.",
   "Action cancelled.": "Action annulée.",
-  "Confirmation required before launching this action.": "Votre confirmation est requise avant de lancer cette action."
+  "Confirmation required before launching this action.": "Votre confirmation est requise avant de lancer cette action.",
+  "Resize the sidebar": "Ajuster la largeur du panneau"
 }

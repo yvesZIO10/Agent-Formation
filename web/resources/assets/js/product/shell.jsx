@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -840,6 +840,17 @@ function useThreads(session) {
     };
 }
 
+const SIDEBAR_DEFAULT_WIDTH = 240;
+const SIDEBAR_MIN_WIDTH = 200;
+const SIDEBAR_MAX_WIDTH = 420;
+const clampSidebarWidth = (value) => {
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed)) {
+        return SIDEBAR_DEFAULT_WIDTH;
+    }
+    return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, Math.round(parsed)));
+};
+
 /**
  * The frame of every signed-in screen: the sidebar, folded with Ctrl+B and in a
  * sheet on a phone, and the white sheet of content. `sidebar` draws the
@@ -849,11 +860,90 @@ export function Frame({ sidebar, home, other, bare, wide, brand, children }) {
     const navigate = useNavigate();
     const [menu, setMenu] = useState(false);
     const [collapsed, setCollapsed] = useState(() => remembered('sidebar_collapsed', '0') === '1');
+    const [sidebarWidth, setSidebarWidth] = useState(() => clampSidebarWidth(remembered('sidebar_width', String(SIDEBAR_DEFAULT_WIDTH))));
+    const [resizing, setResizing] = useState(false);
+    const dragRef = useRef(null);
     const { pathname } = useLocation();
 
     useEffect(() => {
         document.getElementById('content')?.scrollTo(0, 0);
     }, [pathname]);
+
+    const persistWidth = useCallback((nextWidth) => {
+        const clamped = clampSidebarWidth(nextWidth);
+        setSidebarWidth(clamped);
+        try {
+            localStorage.setItem('sidebar_width', String(clamped));
+        } catch {
+            // Remembered for this page only.
+        }
+    }, []);
+
+    useEffect(() => {
+        if (!resizing) {
+            return undefined;
+        }
+        const prevCursor = document.body.style.cursor;
+        const prevUserSelect = document.body.style.userSelect;
+        document.body.style.cursor = 'col-resize';
+        document.body.style.userSelect = 'none';
+
+        const onPointerMove = (event) => {
+            if (!dragRef.current) {
+                return;
+            }
+            const next = clampSidebarWidth(dragRef.current.startWidth + (event.clientX - dragRef.current.startX));
+            dragRef.current.currentWidth = next;
+            setSidebarWidth(next);
+        };
+        const stopResize = () => {
+            const finalWidth = dragRef.current?.currentWidth;
+            dragRef.current = null;
+            setResizing(false);
+            if (typeof finalWidth === 'number') {
+                persistWidth(finalWidth);
+            }
+        };
+
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', stopResize);
+        window.addEventListener('pointercancel', stopResize);
+        return () => {
+            document.body.style.cursor = prevCursor;
+            document.body.style.userSelect = prevUserSelect;
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('pointerup', stopResize);
+            window.removeEventListener('pointercancel', stopResize);
+        };
+    }, [resizing, persistWidth]);
+
+    const startResize = (event) => {
+        if (event.button !== 0 && event.pointerType === 'mouse') {
+            return;
+        }
+        event.preventDefault();
+        dragRef.current = { startX: event.clientX, startWidth: sidebarWidth, currentWidth: sidebarWidth };
+        setResizing(true);
+    };
+
+    const onResizeKeyDown = (event) => {
+        if (event.key === 'ArrowLeft') {
+            event.preventDefault();
+            persistWidth(sidebarWidth - 16);
+        } else if (event.key === 'ArrowRight') {
+            event.preventDefault();
+            persistWidth(sidebarWidth + 16);
+        } else if (event.key === 'Home') {
+            event.preventDefault();
+            persistWidth(SIDEBAR_MIN_WIDTH);
+        } else if (event.key === 'End') {
+            event.preventDefault();
+            persistWidth(SIDEBAR_MAX_WIDTH);
+        } else if (event.key === 'Enter' || event.key === '0') {
+            event.preventDefault();
+            persistWidth(SIDEBAR_DEFAULT_WIDTH);
+        }
+    };
 
     const toggle = () => setCollapsed((now) => {
         try {
@@ -885,14 +975,40 @@ export function Frame({ sidebar, home, other, bare, wide, brand, children }) {
         <Sidebar.Provider value={{ collapsed, toggle }}>
             <div className="flex h-dvh bg-ground">
                 <aside
+                    style={{ width: collapsed ? '0px' : `${sidebarWidth}px` }}
                     className={cn(
-                        'hidden shrink-0 overflow-hidden transition-[width] duration-300 ease-in-out lg:block',
-                        collapsed ? 'w-0' : 'w-60',
+                        'hidden shrink-0 overflow-hidden lg:block',
+                        !resizing && 'transition-[width] duration-300 ease-in-out',
                     )}
                     aria-hidden={collapsed}
                 >
-                    <div className="h-full w-60">{sidebar({ onCollapse: toggle })}</div>
+                    <div className="h-full" style={{ width: `${sidebarWidth}px` }}>{sidebar({ onCollapse: toggle })}</div>
                 </aside>
+                {!collapsed && (
+                    <div
+                        role="separator"
+                        aria-orientation="vertical"
+                        aria-label={__('Resize the sidebar')}
+                        aria-valuemin={SIDEBAR_MIN_WIDTH}
+                        aria-valuemax={SIDEBAR_MAX_WIDTH}
+                        aria-valuenow={sidebarWidth}
+                        tabIndex={0}
+                        data-testid="sidebar-resizer"
+                        onPointerDown={startResize}
+                        onDoubleClick={() => persistWidth(SIDEBAR_DEFAULT_WIDTH)}
+                        onKeyDown={onResizeKeyDown}
+                        className="group relative z-20 -mx-1 hidden w-2 shrink-0 cursor-col-resize touch-none select-none items-center justify-center focus-visible:outline-none lg:flex"
+                    >
+                        <span
+                            className={cn(
+                                'h-full w-0.5 rounded-full transition-colors duration-150',
+                                resizing
+                                    ? 'bg-primary/60'
+                                    : 'bg-transparent group-hover:bg-stroke group-focus-visible:bg-primary/60',
+                            )}
+                        />
+                    </div>
+                )}
                 <div className={cn('flex min-w-0 flex-1 flex-col lg:py-1.5 lg:pr-1.5', collapsed && 'lg:pl-1.5')}>
                     <div className="flex h-14 shrink-0 items-center gap-2 px-2 lg:hidden">
                         <Dialog open={menu} onOpenChange={setMenu}>
