@@ -126,6 +126,19 @@ final class ConversationNotes
         $this->write($request, "La voix off n'a pas pu être ajoutée : " . rtrim($reason, '.') . '. La vidéo reste lisible sans voix.');
     }
 
+    /** The scenario of a film is written: its creator reads it in the canvas, and a click starts the film. */
+    public function filmPlanned(TrainingRequestEntity $request, bool $again = false): void
+    {
+        $this->write($request, ($again ? 'Le scénario du film est corrigé' : 'Le scénario du film est prêt')
+            . ' : relisez-le dans le canevas. Validez-le pour lancer la fabrication, ou dites ici ce qu’il faut changer.');
+    }
+
+    /** The film studio gave up after its last try. */
+    public function filmFailed(TrainingRequestEntity $request, string $reason): void
+    {
+        $this->write($request, "Le film n'a pas pu être fabriqué : " . rtrim($reason, '.') . '. Redemandez-le pour le refaire.');
+    }
+
     public function videoFailed(TrainingRequestEntity $request, string $reason): void
     {
         $this->write($request, "La vidéo n'a pas pu être préparée : " . rtrim($reason, '.') . ". Relancez l'enregistrement pour la refaire.");

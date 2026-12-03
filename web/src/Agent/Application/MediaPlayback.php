@@ -53,8 +53,8 @@ class MediaPlayback
         $output = $asset->getOutput();
         $comp = is_array($asset->getNarration()['composition'] ?? null) ? $asset->getNarration()['composition'] : [];
         $topRendition = is_array($output['renditions'][0] ?? null) ? $output['renditions'][0] : [];
-        $width = (int) ($comp['width'] ?? ($topRendition['width'] ?? 1920));
-        $height = (int) ($comp['height'] ?? ($topRendition['height'] ?? 1080));
+        $width = (int) ($comp['width'] ?? ($topRendition['width'] ?? self::filmSize($asset)[0]));
+        $height = (int) ($comp['height'] ?? ($topRendition['height'] ?? self::filmSize($asset)[1]));
         $rawFrames = $asset->getNarration()['preview']['images']['frames'] ?? [];
         $frames = is_array($rawFrames) ? array_values(array_filter($rawFrames, 'is_string')) : [];
         $posterName = $ready && is_string($output['poster'] ?? null) ? $output['poster'] : null;
@@ -67,6 +67,9 @@ class MediaPlayback
             'software_version' => $asset->getSoftwareVersion(),
             'review_status' => $asset->getReviewStatus(),
             'is_2d' => $asset->is2d(),
+            'is_film' => $asset->isFilm(),
+            // Where a film not finished is: its scenario being written, waiting for its creator, or being made.
+            'film_stage' => $asset->getStatus() === MediaAssetEntity::UPLOADING ? FilmJobs::stage($asset) : null,
             'width' => $width > 0 ? $width : 1920,
             'height' => $height > 0 ? $height : 1080,
             'duration_ms' => $asset->getDurationMs(),
@@ -91,8 +94,8 @@ class MediaPlayback
 
         $comp = is_array($asset->getNarration()['composition'] ?? null) ? $asset->getNarration()['composition'] : [];
         $topRendition = is_array($output['renditions'][0] ?? null) ? $output['renditions'][0] : [];
-        $width = (int) ($comp['width'] ?? ($topRendition['width'] ?? 1920));
-        $height = (int) ($comp['height'] ?? ($topRendition['height'] ?? 1080));
+        $width = (int) ($comp['width'] ?? ($topRendition['width'] ?? self::filmSize($asset)[0]));
+        $height = (int) ($comp['height'] ?? ($topRendition['height'] ?? self::filmSize($asset)[1]));
         $fps = (int) ($comp['fps'] ?? ($asset->getNarration()['render_qa']['video']['fps'] ?? 0));
         $rawMusic = is_array($asset->getNarration()['music'] ?? null) ? $asset->getNarration()['music'] : null;
         $music = $rawMusic === null ? null : [
@@ -109,6 +112,10 @@ class MediaPlayback
             'software_version' => $asset->getSoftwareVersion(),
             'review_status' => $asset->getReviewStatus(),
             'is_2d' => $asset->is2d(),
+            'is_film' => $asset->isFilm(),
+            'film' => $this->film($asset),
+            // The style this film was the demo of, once made: its creator keeps it, or not.
+            'film_style' => $this->madeStyle($asset),
             'width' => $width > 0 ? $width : 1920,
             'height' => $height > 0 ? $height : 1080,
             'fps' => $fps > 0 ? $fps : null,
@@ -158,6 +165,71 @@ class MediaPlayback
                     'clips' => ($asset->getPresentation()['documents']['clips_mp4'] ?? []) !== [] ? "{$base}/clips" : null,
                 ],
                 'preview' => "{$base}/preview",
+            ],
+        ];
+    }
+
+    /** @return array{slug:string,name:string,kept:bool}|null */
+    private function madeStyle(MediaAssetEntity $asset): ?array
+    {
+        $slug = $asset->getNarration()['film']['made_style'] ?? null;
+        $style = is_string($slug) ? ($asset->getWorkspace()->getFilmStyles()[$slug] ?? null) : null;
+
+        return is_array($style) && ($style['deleted'] ?? false) !== true && $asset->getStatus() === MediaAssetEntity::READY
+            ? ['slug' => $slug, 'name' => (string) ($style['name'] ?? $slug), 'kept' => ($style['kept'] ?? false) === true]
+            : null;
+    }
+
+    /**
+     * The size a film was asked in (`1080×1920`), before it has renditions to say it; 1920×1080 otherwise.
+     *
+     * @return array{0:int,1:int}
+     */
+    private static function filmSize(MediaAssetEntity $asset): array
+    {
+        $format = $asset->getNarration()['film']['format'] ?? null;
+
+        return is_string($format) && preg_match('/\A(\d{3,4})×(\d{3,4})\z/u', $format, $m) === 1 ? [(int) $m[1], (int) $m[2]] : [1920, 1080];
+    }
+
+    /**
+     * A film of the studio not finished yet, for its creator: its stage, its place in the queue, what the studio
+     * says it is doing, and its scenario once written.
+     *
+     * @return array<string,mixed>|null
+     */
+    private function film(MediaAssetEntity $asset): ?array
+    {
+        $stage = FilmJobs::stage($asset);
+        if ($stage === null || $asset->getStatus() !== MediaAssetEntity::UPLOADING) {
+            return null;
+        }
+        $film = $asset->getNarration()['film'];
+        $working = $stage !== FilmJobs::REVIEW && $asset->getAttempts() > 0;
+        // Those the studio takes before this one: the film it holds, the scenarios, then the films asked earlier.
+        $ahead = $stage === FilmJobs::REVIEW || $working ? 0 : (int) $this->em->getConnection()->fetchOne(
+            'SELECT COUNT(*) FROM media_asset WHERE ' . FilmJobs::WAITING . ' AND id <> ? AND (attempts > 0 OR updated_at < ?'
+            . ($stage === FilmJobs::MAKE ? " OR JSON_UNQUOTE(JSON_EXTRACT(narration, '$.film.stage')) = 'plan'" : '') . ')',
+            [MediaAssetEntity::UPLOADING, $asset->getId()->getValue()->getBytes(), $asset->getUpdatedAt()->format('Y-m-d H:i:s')],
+        );
+        $plan = is_array($film['plan'] ?? null) ? $film['plan'] : null;
+
+        return [
+            'stage' => $stage,
+            // A style of its own the company is making: the scenario shows the style, the film is its demo.
+            'new_style' => is_string($film['new_style'] ?? null) ? $film['new_style'] : null,
+            'working' => $working,
+            'ahead' => $ahead,
+            'started_at' => $working && is_int($film['started_at'] ?? null) ? $film['started_at'] : null,
+            'progress' => $working && is_array($film['progress'] ?? null) ? $film['progress'] : null,
+            'steps' => FilmJobs::STEPS,
+            'plan' => $plan === null ? null : [
+                'version' => (int) ($plan['version'] ?? 1),
+                'text' => (string) ($plan['text'] ?? ''),
+                'images' => array_map(
+                    fn(string $name): string => $this->store->getUrl($asset->prefix() . 'hls/' . $name, self::LINK_SECONDS),
+                    array_values(array_filter(is_array($plan['images'] ?? null) ? $plan['images'] : [], 'is_string')),
+                ),
             ],
         ];
     }
@@ -293,7 +365,7 @@ class MediaPlayback
                 $scene = $scenes[$c['step']] ?? [];
                 $title = is_string($scene['title'] ?? null) && trim($scene['title']) !== ''
                     ? trim($scene['title'])
-                    : "Scène {$c['step']}";
+                    : ($asset->isFilm() ? 'Le film' : "Scène {$c['step']}");
 
                 return $c + ['title' => $title, 'comment' => Narrations::said($asset, "step:{$c['step']}", (string) ($scene['voice_text'] ?? ''))];
             }, $asset->getChapters());
@@ -359,7 +431,8 @@ class MediaPlayback
     public function subtitles(MediaAssetEntity $asset): string
     {
         $spans = $this->spoken($asset);
-        if ($spans === []) {
+        // A film of the studio has one chapter and no step to read: its subtitles are its own, or none.
+        if ($spans === [] && !$asset->isFilm()) {
             foreach ($this->chapters($asset) as $c) {
                 $spans[] = [$c['start_ms'], $c['end_ms'], $c['comment'] !== '' ? $c['comment'] : $c['title']];
             }
@@ -390,6 +463,9 @@ class MediaPlayback
     private function spoken(MediaAssetEntity $asset): array
     {
         $narration = $asset->getNarration() ?? [];
+        if ($asset->isFilm()) {
+            return is_array($narration['film']['cues'] ?? null) ? $narration['film']['cues'] : [];
+        }
         $texts = [];
         foreach ($narration['tracks'] ?? [] as $t) {
             $texts[$t['part'] . ':' . ($t['step'] ?? '')] = (string) $t['text'];

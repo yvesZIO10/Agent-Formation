@@ -9,6 +9,7 @@ import { AppShell } from './shell';
 import { Button } from './ui/button';
 import { TooltipHost } from './ui/tooltip';
 import { Invitation, Login, Recovery, Reset, Signup } from './pages/auth';
+import { ConfigurationLayout } from './pages/configuration';
 import { Home } from './pages/home';
 import { Account } from './pages/account';
 import { Company } from './pages/company';
@@ -87,11 +88,6 @@ function App() {
                 <Route path="/w/:slug/live" element={<WebinarLiveRoom />} />
                 <Route path="/app" element={<AppShell />}>
                     <Route index element={<Home />} />
-                    <Route path="members" element={<PeopleHub activeTab="members" />} />
-                    <Route path="invitations" element={<PeopleHub activeTab="invitations" />} />
-                    <Route path="teams" element={<PeopleHub activeTab="teams" />} />
-                    <Route path="roles" element={<PeopleHub activeTab="roles" />} />
-                    <Route path="workstations" element={<Workstations />} />
                     <Route path="training" element={<Navigate to="/app/chat" replace />} />
                     <Route path="knowledge" element={<KnowledgeBase />} />
                     <Route path="brand-kit" element={<BrandKitPage />} />
@@ -110,28 +106,36 @@ function App() {
                     <Route path="demos/:id/rehearsal" element={<WebinarLiveRoom dryRun />} />
                     <Route path="paths" element={<Paths />} />
                     <Route path="paths/:id" element={<PathBuilder />} />
-                    <Route path="assignments" element={<FollowHub activeTab="assignments" />} />
-                    <Route path="tracking" element={<FollowHub activeTab="tracking" />} />
-                    <Route path="questions" element={<FollowHub activeTab="questions" />} />
-                    <Route path="moderation" element={<FollowHub activeTab="moderation" />} />
                     <Route path="catalogue" element={<Catalogue />} />
                     <Route path="learn/paths/:id" element={<LearnPath />} />
                     <Route path="learn/:id" element={<LearnCourse />} />
                     <Route path="my-courses" element={<MyCourses />} />
                     <Route path="assistant" element={<Assistant />} />
                     <Route path="certificates" element={<MyCertificates />} />
-                    <Route path="certificates/company" element={<FollowHub activeTab="certificates" />} />
-                    <Route path="sales" element={<Sales />} />
                     <Route path="inspiration" element={<Inspiration />} />
                     <Route path="chat" element={<Chat />} />
                     <Route path="chat/folders/:folderId" element={<FolderPage />} />
                     <Route path="chat/:id" element={<Chat />} />
-                    <Route path="company" element={<Company />} />
-                    <Route path="billing" element={<Billing />} />
-                    <Route path="billing/plans" element={<Plans />} />
                     <Route path="billing/orders/:id/receipt" element={<Receipt />} />
                     <Route path="billing/orders/:id" element={<Navigate to="receipt" replace />} />
-                    <Route path="account/*" element={<Account />} />
+                    {/* Configuration (the founder, 03/12): one page, a tab for each of these. */}
+                    <Route element={<ConfigurationLayout />}>
+                        <Route path="members" element={<PeopleHub activeTab="members" />} />
+                        <Route path="invitations" element={<PeopleHub activeTab="invitations" />} />
+                        <Route path="teams" element={<PeopleHub activeTab="teams" />} />
+                        <Route path="roles" element={<PeopleHub activeTab="roles" />} />
+                        <Route path="workstations" element={<Workstations />} />
+                        <Route path="assignments" element={<FollowHub activeTab="assignments" />} />
+                        <Route path="tracking" element={<FollowHub activeTab="tracking" />} />
+                        <Route path="questions" element={<FollowHub activeTab="questions" />} />
+                        <Route path="moderation" element={<FollowHub activeTab="moderation" />} />
+                        <Route path="certificates/company" element={<FollowHub activeTab="certificates" />} />
+                        <Route path="sales" element={<Sales />} />
+                        <Route path="company" element={<Company />} />
+                        <Route path="billing" element={<Billing />} />
+                        <Route path="billing/plans" element={<Plans />} />
+                        <Route path="account/*" element={<Account />} />
+                    </Route>
                     <Route path="*" element={<NotFound />} />
                 </Route>
                 <Route path="/admin" element={<AdminShell />}>

@@ -1,19 +1,23 @@
-import { Fragment, useState } from 'react';
+import { Fragment, Suspense, lazy, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Archive, Clock, CornerDownRight, FileVideo, FolderCog, GitCompare, GraduationCap, Pencil, Plus, RefreshCw, RotateCcw, Layers, Sparkles, Trash2 } from 'lucide-react';
+import { Archive, Clock, CornerDownRight, FileVideo, Play, FolderCog, GitCompare, GraduationCap, MoreHorizontal, PanelRight, Pencil, Plus, RefreshCw, RotateCcw, Layers, Sparkles, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
+import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader, useListTools } from '../common';
 import { api, canSeeTeams, cn, humanError, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { ArtifactCard, ArtifactSubToolbar } from '../ui/artifact-card';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, SheetContent } from '../ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import { IconButton } from '../ui/icon-button';
 import { Input, Label, Textarea } from '../ui/input';
 import { Badge } from '../ui/misc';
 import { Select } from '../ui/select';
 import { AddToCourseDialog } from './AddToCourseDialog';
 import { ReplayCompareDialog } from './ReplayCompareDialog';
+
+const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.Player })));
 
 /** No software: Radix refuses an empty value. */
 const NONE = 'none';
@@ -41,6 +45,35 @@ const freshnessBadge = (freshness) => {
 export function duration(ms) {
     const seconds = Math.round((ms || 0) / 1000);
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/**
+ * The video of a tutorial, in its sheet: its poster with a play button, then the player itself on a click, so that
+ * opening a sheet loads no video nobody asked to watch.
+ */
+function Watch({ item }) {
+    const { workspace } = useSession();
+    const [playing, setPlaying] = useState(false);
+    if (!item.video_id) {
+        return <Poster item={item} />;
+    }
+    if (playing) {
+        return (
+            <Suspense fallback={<Poster item={item} />}>
+                <Player workspace={workspace} mediaId={item.video_id} layout="studio" />
+            </Suspense>
+        );
+    }
+    return (
+        <button type="button" onClick={() => setPlaying(true)} aria-label="Lire la vidéo" data-testid="library-play" className="group relative block w-full text-left">
+            <Poster item={item} />
+            <span className="absolute inset-0 grid place-items-center">
+                <span className="grid size-12 place-items-center rounded-full bg-black/60 text-white transition group-hover:scale-105 group-hover:bg-black/75">
+                    <Play className="size-5 translate-x-px fill-current" aria-hidden />
+                </span>
+            </span>
+        </button>
+    );
 }
 
 function Poster({ item, className }) {
@@ -267,6 +300,8 @@ function Categories({ base, categories, reload }) {
 /** The sheet of one tutorial: its words, its software, chapter-level maintenance, archived or not. */
 function TutorialPanel({ item, base, software, reload, onCompare, onAddToCourse, onBuildAiCourse, onDeleted }) {
     const [chosen, setChosen] = useState(item.software?.id ?? NONE);
+    // A film films no software: it has no chapters to refilm when one changes, and no software to be filed under.
+    const filmed = item.software_kind !== 'animation_2d';
     const [replayBusy, setReplayBusy] = useState(false);
     const path = `${base}/library/${item.request_id}`;
     const save = useSubmit(async ({ title, description }) => {
@@ -274,7 +309,7 @@ function TutorialPanel({ item, base, software, reload, onCompare, onAddToCourse,
             title,
             description,
             // A tutorial not yet filed takes its software at the first save: none is sent only once it is filed.
-            ...(item.tutorial_id || chosen !== NONE ? { software_id: chosen === NONE ? null : chosen } : {}),
+            ...(filmed && (item.tutorial_id || chosen !== NONE) ? { software_id: chosen === NONE ? null : chosen } : {}),
         });
         await reload();
         toast.success(__('Tutorial saved.'));
@@ -320,61 +355,63 @@ function TutorialPanel({ item, base, software, reload, onCompare, onAddToCourse,
 
     return (
         <div className="grid gap-6 p-6 pt-10" data-testid="tutorial-panel">
-            <Poster item={item} />
+            <Watch item={item} />
             {item.archived && <Badge variant="outline" className="justify-self-start">{__('Archived tutorial')}</Badge>}
 
-            <section className="grid gap-2.5 rounded-lg border border-border bg-fill-1/40 p-3.5">
-                <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-label-2">{__('Automatic update')}</span>
-                    {item.software_version && <Badge variant="outline">v{item.software_version}</Badge>}
-                </div>
-                {!active && (
-                    <>
-                        <p className="text-xs text-label-2">
-                            {item.freshness === 'outdated'
-                                ? __('The software moved to a newer version. Check which chapters changed before re-recording.')
-                                : __('Verify whether the software interface changed since this tutorial was filmed.')}
-                        </p>
-                        <Button size="sm" variant="outline" busy={replayBusy} className="justify-self-start" onClick={launchCheck}>
-                            <RefreshCw className="size-3.5" aria-hidden />
-                            {__('Check chapters')}
-                        </Button>
-                    </>
-                )}
-                {active && active.status === 'diff_ready' && (
-                    <>
-                        <p className="text-xs text-label-2">
-                            {__('Modified chapters detected: :steps', { steps: active.changed_steps.join(', ') })}
-                        </p>
-                        <div className="flex flex-wrap gap-2">
-                            <Button size="sm" busy={replayBusy} onClick={launchSelectiveRecord}>
+            {filmed && (
+                <section className="grid gap-2.5 rounded-lg border border-border bg-fill-1/40 p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold uppercase tracking-wide text-label-2">{__('Automatic update')}</span>
+                        {item.software_version && <Badge variant="outline">v{item.software_version}</Badge>}
+                    </div>
+                    {!active && (
+                        <>
+                            <p className="text-xs text-label-2">
+                                {item.freshness === 'outdated'
+                                    ? __('The software moved to a newer version. Check which chapters changed before re-recording.')
+                                    : __('Verify whether the software interface changed since this tutorial was filmed.')}
+                            </p>
+                            <Button size="sm" variant="outline" busy={replayBusy} className="justify-self-start" onClick={launchCheck}>
                                 <RefreshCw className="size-3.5" aria-hidden />
-                                {__('Re-record modified chapters')}
+                                {__('Check chapters')}
                             </Button>
-                            <Button size="sm" variant="outline" onClick={() => onCompare(active.id)}>
+                        </>
+                    )}
+                    {active && active.status === 'diff_ready' && (
+                        <>
+                            <p className="text-xs text-label-2">
+                                {__('Modified chapters detected: :steps', { steps: active.changed_steps.join(', ') })}
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                                <Button size="sm" busy={replayBusy} onClick={launchSelectiveRecord}>
+                                    <RefreshCw className="size-3.5" aria-hidden />
+                                    {__('Re-record modified chapters')}
+                                </Button>
+                                <Button size="sm" variant="outline" onClick={() => onCompare(active.id)}>
+                                    <GitCompare className="size-3.5" aria-hidden />
+                                    {__('View diff')}
+                                </Button>
+                            </div>
+                        </>
+                    )}
+                    {active && active.status === 'ready_for_validation' && (
+                        <>
+                            <p className="text-xs text-emerald-700 dark:text-emerald-300">
+                                {__('The updated version is assembled and ready for your validation. Published courses keep the previous video until you validate.')}
+                            </p>
+                            <Button size="sm" className="justify-self-start" onClick={() => onCompare(active.id)}>
                                 <GitCompare className="size-3.5" aria-hidden />
-                                {__('View diff')}
+                                {__('Compare and validate')}
                             </Button>
-                        </div>
-                    </>
-                )}
-                {active && active.status === 'ready_for_validation' && (
-                    <>
-                        <p className="text-xs text-emerald-700 dark:text-emerald-300">
-                            {__('The updated version is assembled and ready for your validation. Published courses keep the previous video until you validate.')}
+                        </>
+                    )}
+                    {active && !['diff_ready', 'ready_for_validation'].includes(active.status) && (
+                        <p className="text-xs text-label-2">
+                            {__('Update in progress on workstation or media worker.')}
                         </p>
-                        <Button size="sm" className="justify-self-start" onClick={() => onCompare(active.id)}>
-                            <GitCompare className="size-3.5" aria-hidden />
-                            {__('Compare and validate')}
-                        </Button>
-                    </>
-                )}
-                {active && !['diff_ready', 'ready_for_validation'].includes(active.status) && (
-                    <p className="text-xs text-label-2">
-                        {__('Update in progress on workstation or media worker.')}
-                    </p>
-                )}
-            </section>
+                    )}
+                </section>
+            )}
 
             <form className="grid gap-4" onSubmit={save.submit}>
                 <FormError submission={save} fields={['title']} />
@@ -383,18 +420,20 @@ function TutorialPanel({ item, base, software, reload, onCompare, onAddToCourse,
                     <Label htmlFor="description">{__('Description')}</Label>
                     <Textarea id="description" name="description" rows={4} maxLength={4000} defaultValue={item.description ?? ''} placeholder={__('What the person will learn, in a sentence or two.')} />
                 </div>
-                <div className="grid gap-1.5">
-                    <Label htmlFor="tutorial-software">{__('Software')}</Label>
-                    <Select
-                        id="tutorial-software"
-                        value={chosen}
-                        onValueChange={setChosen}
-                        options={[
-                            { value: NONE, label: item.tutorial_id ? __('No software') : __(':name (by default)', { name: kindLabels()[item.software_kind] }) },
-                            ...software.map((one) => ({ value: one.id, label: one.version ? `${one.name} (v${one.version})` : one.name })),
-                        ]}
-                    />
-                </div>
+                {filmed && (
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="tutorial-software">{__('Software')}</Label>
+                        <Select
+                            id="tutorial-software"
+                            value={chosen}
+                            onValueChange={setChosen}
+                            options={[
+                                { value: NONE, label: item.tutorial_id ? __('No software') : __(':name (by default)', { name: kindLabels()[item.software_kind] }) },
+                                ...software.map((one) => ({ value: one.id, label: one.version ? `${one.name} (v${one.version})` : one.name })),
+                            ]}
+                        />
+                    </div>
+                )}
                 <Button type="submit" variant="outline" busy={save.busy} className="justify-self-start">{__('Save')}</Button>
             </form>
 
@@ -404,50 +443,59 @@ function TutorialPanel({ item, base, software, reload, onCompare, onAddToCourse,
                         ? __('Archived: it is no longer offered when you build a course.')
                         : __('A tutorial enters a course as a lesson. The course is what you publish.')}
                 </p>
-                {!item.archived && (
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                            type="button"
-                            size="sm"
-                            onClick={() => onAddToCourse?.(item)}
-                            data-testid="library-add-to-course-btn"
-                        >
+                {/* One action in view, the one a tutorial is for; the rest behind a quiet menu, the irreversible one last. */}
+                <div className="flex items-center gap-2">
+                    {item.archived ? (
+                        <Button type="button" size="sm" variant="outline" onClick={() => archive(false)}>
+                            <RotateCcw className="size-3.5" aria-hidden />
+                            {__('Restore')}
+                        </Button>
+                    ) : (
+                        <Button type="button" size="sm" onClick={() => onAddToCourse?.(item)} data-testid="library-add-to-course-btn">
                             <GraduationCap className="size-3.5" aria-hidden />
                             {__('Add to a course')}
                         </Button>
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => onBuildAiCourse?.(item)}
-                            data-testid="library-build-ai-course-btn"
-                        >
-                            <Sparkles className="size-3.5" aria-hidden />
-                            {__('Build full course with AI')}
-                        </Button>
-                    </div>
-                )}
-                <div className="flex flex-wrap items-center gap-2">
-                    <Button variant="outline" onClick={() => archive(!item.archived)}>
-                        {item.archived ? __('Restore') : __('Archive')}
-                    </Button>
-                    <ConfirmDialog
-                        trigger={(
-                            <Button variant="outline" className="text-destructive" data-testid="library-delete-tutorial-btn">
-                                <Trash2 />
-                                {__('Delete permanently')}
+                    )}
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button type="button" size="sm" variant="ghost" aria-label="Autres actions" data-testid="library-more-actions" className="px-2">
+                                <MoreHorizontal className="size-4" aria-hidden />
                             </Button>
-                        )}
-                        title={__('Delete « :name »?', { name: item.title })}
-                        description={__('This permanently deletes this tutorial and its video files. Tutorials used in a course must be removed from the course first.')}
-                        confirm={__('Delete')}
-                        onConfirm={async () => {
-                            await api('DELETE', path);
-                            toast.success(__('Tutorial deleted.'));
-                            onDeleted?.();
-                            await reload();
-                        }}
-                    />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="min-w-56">
+                            {!item.archived && (
+                                <>
+                                    <DropdownMenuItem onSelect={() => onBuildAiCourse?.(item)} data-testid="library-build-ai-course-btn">
+                                        <Sparkles className="size-4" aria-hidden />
+                                        {__('Build full course with AI')}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem onSelect={() => archive(true)}>
+                                        <Archive className="size-4" aria-hidden />
+                                        {__('Archive')}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                </>
+                            )}
+                            <ConfirmDialog
+                                trigger={(
+                                    // The menu stays open under the question: closing it would take the question away with it.
+                                    <DropdownMenuItem destructive onSelect={(e) => e.preventDefault()} data-testid="library-delete-tutorial-btn">
+                                        <Trash2 className="size-4" aria-hidden />
+                                        {__('Delete permanently')}
+                                    </DropdownMenuItem>
+                                )}
+                                title={__('Delete « :name »?', { name: item.title })}
+                                description={__('This permanently deletes this tutorial and its video files. Tutorials used in a course must be removed from the course first.')}
+                                confirm={__('Delete')}
+                                onConfirm={async () => {
+                                    await api('DELETE', path);
+                                    toast.success(__('Tutorial deleted.'));
+                                    onDeleted?.();
+                                    await reload();
+                                }}
+                            />
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 </div>
             </section>
         </div>
@@ -458,9 +506,12 @@ export function Library() {
     const { role, workspace } = useSession();
     const navigate = useNavigate();
     const [selected, setSelected] = useState(null);
+    // A click on a card plays its video; its sheet (title, software, course, archive) opens apart, from the card or the player.
+    const [watching, setWatching] = useState(null);
     const [courseTarget, setCourseTarget] = useState(null);
     const [compareId, setCompareId] = useState(null);
     const [shown, setShown] = useState('active');
+    const list = useListTools({ text: (one) => `${one.title} ${one.software?.name ?? ''} ${one.category?.name ?? ''}`, placeholder: 'Rechercher un tuto ou un film', testId: 'library-tools' });
     const allowed = canSeeTeams(role);
     const base = `/api/workspaces/${workspace.id}`;
     const { data, error, loading, reload } = useResource(async () => {
@@ -486,6 +537,7 @@ export function Library() {
     }
 
     const item = data?.items.find((one) => one.request_id === selected);
+    const watched = data?.items.find((one) => one.request_id === watching);
     const activeItems = (data?.items ?? []).filter((one) => !one.archived);
     const archivedItems = (data?.items ?? []).filter((one) => one.archived);
     const updateItems = activeItems.filter((one) => one.freshness && one.freshness !== 'up_to_date');
@@ -496,7 +548,7 @@ export function Library() {
         { key: 'updates', label: __('Updates'), count: updateItems.length, tone: updateItems.length > 0 ? 'accent' : 'neutral' },
         { key: 'archived', label: __('Archived tutorials'), count: archivedItems.length },
     ];
-    const items = shown === 'archived' ? archivedItems : shown === 'updates' ? updateItems : activeItems;
+    const items = list.apply(shown === 'archived' ? archivedItems : shown === 'updates' ? updateItems : activeItems);
     const labels = kindLabels();
 
     return (
@@ -524,6 +576,7 @@ export function Library() {
                         ariaLabel={__('State')}
                     />
                 )}
+                {list.tools(data?.items.length ?? 0)}
             </div>
 
             {loading && !data && <Loading />}
@@ -537,7 +590,7 @@ export function Library() {
                 <>
                     {items.length === 0 ? (
                         <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">
-                            {shown === 'updates' ? __('All tutorials are up to date.') : __('No tutorial in this state.')}
+                            {list.searching ? 'Aucun résultat pour cette recherche.' : shown === 'updates' ? __('All tutorials are up to date.') : __('No tutorial in this state.')}
                         </div>
                     ) : (
                         <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3" data-testid="library">
@@ -558,8 +611,19 @@ export function Library() {
                                             title={one.title}
                                             posterUrl={one.poster_url}
                                             fallbackIcon={FileVideo}
-                                            onClick={() => setSelected(one.request_id)}
+                                            onClick={() => (one.video_id ? setWatching(one.request_id) : setSelected(one.request_id))}
                                             showPlayOnHover
+                                            actions={(
+                                                <IconButton
+                                                    size="xs"
+                                                    label="Détails"
+                                                    data-testid={`library-details-${one.request_id}`}
+                                                    onClick={() => setSelected(one.request_id)}
+                                                    className="bg-surface/90 shadow-xs backdrop-blur-sm hover:bg-surface"
+                                                >
+                                                    <PanelRight />
+                                                </IconButton>
+                                            )}
                                             bottomRightPill={duration(one.duration_ms)}
                                             topLeftBadge={badge ? (
                                                 <span className={cn('rounded-full border px-2 py-0.5 text-[11px] font-medium backdrop-blur-sm', badge.className)}>
@@ -612,6 +676,46 @@ export function Library() {
                     )}
                 </>
             )}
+            <Dialog open={Boolean(watched)} onOpenChange={(open) => !open && setWatching(null)}>
+                {watched && (
+                    <DialogContent flush title={watched.title} className="max-w-4xl" data-testid="library-viewer">
+                        <div className="px-5 pt-2">
+                            <Suspense fallback={<Poster item={watched} />}>
+                                <Player workspace={workspace} mediaId={watched.video_id} layout="studio" />
+                            </Suspense>
+                        </div>
+                        <div className="flex items-center justify-end gap-2 px-5 py-3">
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                data-testid="library-viewer-details"
+                                onClick={() => {
+                                    setWatching(null);
+                                    setSelected(watched.request_id);
+                                }}
+                            >
+                                <PanelRight className="size-3.5" aria-hidden />
+                                Détails
+                            </Button>
+                            {!watched.archived && (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => {
+                                        setWatching(null);
+                                        setCourseTarget(watched);
+                                    }}
+                                >
+                                    <GraduationCap className="size-3.5" aria-hidden />
+                                    {__('Add to a course')}
+                                </Button>
+                            )}
+                        </div>
+                    </DialogContent>
+                )}
+            </Dialog>
             <Dialog open={Boolean(item)} onOpenChange={(open) => !open && setSelected(null)}>
                 {item && (
                     <SheetContent side="right" title={item.title}>

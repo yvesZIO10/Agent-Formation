@@ -36,10 +36,11 @@ class ConversationFolderEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::STRING, length: 100)]
     private string $name;
 
-    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    // 65535: the TEXT of the migration (Version20261202100000); without a length, Doctrine expects LONGTEXT.
+    #[ORM\Column(type: Types::TEXT, length: 65535, nullable: true)]
     private ?string $description = null;
 
-    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    #[ORM\Column(type: Types::TEXT, length: 65535, nullable: true)]
     private ?string $instructions = null;
 
     /** @var list<string>|null */
@@ -123,7 +124,7 @@ class ConversationFolderEntity implements WorkspaceScoped
     public function setKbItemIds(array $ids): void
     {
         $clean = array_values(array_unique(array_filter(
-            array_map(static fn(mixed $v): string => is_string($v) ? trim($v) : '', $ids),
+            array_map(trim(...), $ids),
             static fn(string $v): bool => $v !== '',
         )));
         $this->kbItemIds = $clean === [] ? null : array_slice($clean, 0, 50);

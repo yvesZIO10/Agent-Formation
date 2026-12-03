@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, GraduationCap, Lock, MoreHorizontal, Pencil, Play, Plus, Route as PathIcon, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
+import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader, useListTools } from '../common';
 import { api, canSeeTeams, cn, humanError, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { ArtifactCard, ArtifactSubToolbar } from '../ui/artifact-card';
@@ -63,6 +63,7 @@ export function Paths() {
     const [shown, setShown] = useState('all');
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
+    const list = useListTools({ placeholder: 'Rechercher un parcours', testId: 'paths-tools' });
     const allowed = canSeeTeams(role);
     const base = `/api/workspaces/${workspace.id}`;
     const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/paths`) : null), workspace.id);
@@ -93,7 +94,7 @@ export function Paths() {
         { key: 'published', label: __('Published'), count: allPaths.filter((p) => p.status === 'published').length },
         { key: 'archived', label: __('Archived'), count: allPaths.filter((p) => p.status === 'archived').length },
     ];
-    const paths = allPaths.filter((p) => shown === 'all' || p.status === shown);
+    const paths = list.apply(allPaths.filter((p) => shown === 'all' || p.status === shown));
 
     return (
         <div className="mx-auto grid w-full max-w-[1000px] min-w-0 gap-6 pb-10">
@@ -111,6 +112,7 @@ export function Paths() {
                     ariaLabel={__('Paths')}
                     right={<CreatePath base={base} />}
                 />
+                {list.tools(allPaths.length)}
             </div>
 
             {loading && !data && <Loading />}
@@ -123,7 +125,7 @@ export function Paths() {
             {allPaths.length > 0 && (
                 paths.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">
-                        {__('No path yet')}
+                        {list.searching ? 'Aucun résultat pour cette recherche.' : __('No path yet')}
                     </div>
                 ) : (
                     <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3" data-testid="paths">

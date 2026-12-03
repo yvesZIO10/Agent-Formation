@@ -13,7 +13,7 @@ import { useSession } from '../shell';
 import { Button, buttonVariants } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
-import { Label, Textarea } from '../ui/input';
+import { Label, SearchField, Textarea } from '../ui/input';
 import { Badge, badgeLink } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Switch } from '../ui/switch';
@@ -247,18 +247,13 @@ function TutorialPicker({ tutorials, chosen, multiple, onChange }) {
 
     return (
         <div className="grid gap-2" data-testid="tutorial-picker">
-            <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-label-3" aria-hidden />
-                <input
-                    type="search"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder={__('Search a tutorial by its title or its software')}
-                    aria-label={__('Search a tutorial')}
-                    autoFocus
-                    className="h-9 w-full rounded-md border border-separator bg-surface pl-9 pr-3 text-sm focus:outline-none focus-visible:border-label-3"
-                />
-            </div>
+            <SearchField
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={__('Search a tutorial by its title or its software')}
+                aria-label={__('Search a tutorial')}
+                autoFocus
+            />
             <p className="flex items-center justify-between text-xs text-label-2" aria-live="polite">
                 <span>
                     {found.length === tutorials.length

@@ -88,7 +88,8 @@ class MediaJobs
             if (self::isPreviewing($asset)) {
                 return $asset->is2d() ? $this->preview2d($asset) : $this->previewing($asset);
             }
-            if ($asset->is2d()) {
+            // A film of the studio is already rendered: it is prepared from its MP4, like a filmed video.
+            if ($asset->is2d() && !$asset->isFilm()) {
                 return $this->render2d($asset);
             }
             if ($asset->getStatus() === MediaAssetEntity::READY) {
@@ -816,6 +817,10 @@ class MediaJobs
         $duration = is_int($made['duration_ms'] ?? null) && $made['duration_ms'] > 0 ? $made['duration_ms'] : $asset->getDurationMs();
         $encrypted = $this->encrypter->encrypt($key, self::keyContext($asset));
 
+        // A film of the studio is prepared from its MP4, which the studio also left as the file to download.
+        if ($asset->isFilm() && $output['mp4'] === null && $this->store->size($asset->prefix() . 'hls/' . FilmJobs::DOWNLOAD) !== null) {
+            $output['mp4'] = FilmJobs::DOWNLOAD;
+        }
         if ($asset->is2d()) {
             $this->complete2d($asset, $made, $output, $encrypted, $duration);
 
