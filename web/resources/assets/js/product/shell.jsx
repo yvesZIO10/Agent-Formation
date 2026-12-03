@@ -136,7 +136,7 @@ const VIEW_KEY = 'demobox.view';
 export function viewsOf(user, role, leads) {
     return [
         user?.role === 'admin' && { key: 'platform', label: 'Back office', hint: 'La plateforme : abonnements, entreprises, marché', icon: ShieldCheck, to: '/admin' },
-        canFollow(role, leads) && { key: 'company', label: 'Espace entreprise', hint: 'Créer, suivre, gérer', icon: Building2, to: '/app' },
+        canSeeTeams(role) && !user?.workspace?.is_personal && { key: 'company', label: 'Espace entreprise', hint: 'Créer, suivre, gérer', icon: Building2, to: '/app' },
         { key: 'learner', label: 'Espace apprenant', hint: 'Apprendre', icon: BookOpen, to: '/app' },
     ].filter(Boolean);
 }
@@ -157,9 +157,15 @@ function navigation(role, leads, view) {
             { to: '/app/certificates', label: __('My certificates'), icon: Award, end: true },
             // What one bought on the market place, outside the company (lot 6, palier 6, PR 3).
             { to: '/formations/mes-achats', label: __('My purchases'), icon: ShoppingBag },
+            // A learner who leads a team follows it from here (lot 6, palier 7, PR 4).
+            !canSeeTeams(role) && canFollow(role, leads) && {
+                to: '/app/tracking',
+                label: 'Suivi de mon équipe',
+                icon: ChartNoAxesColumn,
+                match: ['/app/tracking', '/app/assignments'],
+            },
         ] },
     ] : [
-        home,
         { title: __('Create'), entries: [
             canSeeTeams(role) && { to: '/app/courses', label: __('Courses'), icon: GraduationCap },
             canSeeTeams(role) && { to: '/app/webinars', label: __('Live agents'), icon: Radio, match: ['/app/webinars', '/app/demos'] },
@@ -958,7 +964,7 @@ export function UnfoldSidebar({ className }) {
 }
 
 function useThreads(session) {
-    const allowed = Boolean(session) && canSeeTeams(session.role);
+    const allowed = Boolean(session) && canSeeTeams(session.role) && !session.workspace?.is_personal;
     const base = session ? `/api/workspaces/${session.workspace.id}/conversations` : '';
     const { data, reload: reloadThreads } = useResource(() => (allowed ? api('GET', `${base}?limit=60`) : null), base);
     const folders = useResource(() => (allowed ? api('GET', `/api/workspaces/${session.workspace.id}/conversation-folders`) : null), base);

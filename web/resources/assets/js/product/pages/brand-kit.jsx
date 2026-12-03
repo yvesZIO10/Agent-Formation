@@ -4,9 +4,9 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-    ActionMenuButton, EmptyState, LoadError, Loading, PageHeader, SideSubMenuLayout,
+    ActionMenuButton, EmptyState, Forbidden, LoadError, Loading, PageHeader, SideSubMenuLayout,
 } from '../common';
-import { api, cn, humanError, upload, useResource } from '../lib';
+import { api, canSeeTeams, cn, humanError, upload, useResource } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { ColorPicker } from '../ui/color-picker';
@@ -321,9 +321,10 @@ function BrandSetupModal({ open, onOpenChange, workspaceId, initialTab = 'websit
  * SideSubMenuLayout, Card, Badge, ColorPicker, Select, IconButton, and semantic tokens.
  */
 export function BrandKitPage() {
-    const { workspace } = useSession();
+    const { workspace, role } = useSession();
+    const allowed = canSeeTeams(role);
     const { data, error, loading, reload } = useResource(
-        () => api('GET', `/api/workspaces/${workspace.id}/brand-kit`),
+        () => (allowed ? api('GET', `/api/workspaces/${workspace.id}/brand-kit`) : null),
         `brand-kit-${workspace.id}`,
     );
     const [kit, setKit] = useState(null);
@@ -344,6 +345,10 @@ export function BrandKitPage() {
             setKit(data.data);
         }
     }, [data]);
+
+    if (!allowed) {
+        return <><PageHeader title="Brand Kit" /><Forbidden /></>;
+    }
 
     const persist = async (nextKit, successMessage = 'Brand Kit enregistré.') => {
         setKit(nextKit);

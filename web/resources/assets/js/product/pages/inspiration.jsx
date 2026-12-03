@@ -3,8 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { ArrowRight, Database, FileText, FileVideo, Globe, Lightbulb, MessageCircleQuestion, Presentation, Sheet, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { EmptyState, LoadError, Loading } from '../common';
-import { api, cn, dateOf, dateTimeOf, humanError, useResource } from '../lib';
+import { EmptyState, Forbidden, LoadError, Loading, PageHeader } from '../common';
+import { api, canSeeTeams, cn, dateOf, dateTimeOf, humanError, useResource } from '../lib';
 import { useConversations, useSession } from '../shell';
 import { ArtifactCard, ArtifactSubToolbar } from '../ui/artifact-card';
 import { Button } from '../ui/button';
@@ -201,7 +201,7 @@ function Asked({ workspace, create }) {
 
 /** The tutorials of the company already made: one click asks for a new one from the same request. */
 export function Inspiration() {
-    const { workspace } = useSession();
+    const { workspace, role } = useSession();
     const { create } = useConversations();
     const [search] = useSearchParams();
     const initialTab = search.get('tab');
@@ -216,6 +216,9 @@ export function Inspiration() {
         { key: 'asked', label: __('Asked by your employees'), testId: 'inspiration-tab-asked' },
     ];
 
+    if (!canSeeTeams(role)) {
+        return <><PageHeader title={__('Inspiration')} /><Forbidden /></>;
+    }
 
     return (
         <div className="mx-auto grid w-full max-w-[1000px] min-w-0 gap-6 pb-10">
