@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowUp, Clapperboard, Film, GraduationCap, Radio } from 'lucide-react';
 import { __ } from '../../../base/translate';
 import { boot, cn } from '../../lib';
-import { AscendParticlesCanvas } from './AscendParticlesCanvas';
+import { storyText, useScrollStory } from './story/useScrollStory';
 
 const promptModes = () => [
     {
@@ -37,9 +37,12 @@ const promptModes = () => [
 ];
 
 /**
- * Section 1 — Ultra-focused prompt-first Hero powered by an interactive WebGL
- * optical glass refraction shader over MotionSites' Ascend (`Amber Glass Coil`):
- * cursor liquid-glass lens + RGB chromatic dispersion + click shockwave ripples.
+ * Section 1 — the hero tells the product as you scroll (story/hero.js, Dark Tech Keynote grammar).
+ * The section is nine screens tall; its stage stays pinned while the scroll drives the story, with holds
+ * on each key moment (story/useScrollStory.js, PLAN):
+ * you ask → the agent works on your computer → it records and explains → you get four
+ * productions → your teams learn. The title and the prompt form are the real ones, usable
+ * before scrolling; the canvas draws the rest.
  */
 export function ConverseHero() {
     const navigate = useNavigate();
@@ -47,9 +50,14 @@ export function ConverseHero() {
     const [modeId, setModeId] = useState('course');
     const [message, setMessage] = useState('');
     const [focused, setFocused] = useState(false);
-    const [typingPulse, setTypingPulse] = useState(0);
+    const refs = {
+        section: useRef(null), stage: useRef(null), canvas: useRef(null), head: useRef(null), textarea: useRef(null),
+        submit: useRef(null), label: useRef(null), rail: useRef(null), end: useRef(null), hint: useRef(null),
+    };
 
     const activeMode = modes.find((m) => m.id === modeId) ?? modes[0];
+    const text = storyText();
+    useScrollStory(refs, { placeholder: activeMode.placeholder, typing: !message && !focused });
 
     const handleSubmit = (e) => {
         e.preventDefault();
@@ -79,21 +87,30 @@ export function ConverseHero() {
     };
 
     return (
-        <section
-            className="relative flex min-h-[calc(100svh-3.5rem)] w-full items-center justify-center overflow-hidden bg-ground pb-20 pt-10 text-label-1 sm:pb-24 sm:pt-12 dark:bg-ground dark:text-label-1"
-            data-testid="landing-hero"
-        >
-            {/* Pure procedural 22,000-particle 3D Ascend ribbed crystal & amber coil with scroll parallax */}
-            <AscendParticlesCanvas typingPulse={typingPulse} focused={focused} />
+        <section ref={refs.section} className="relative h-[900svh] w-full bg-ground text-label-1" data-testid="landing-hero">
+          <div ref={refs.stage} className="sticky top-16 flex h-[calc(100svh-4rem)] w-full items-center justify-center overflow-hidden">
+            <canvas ref={refs.canvas} role="img" aria-label={text.alt} className="absolute inset-0 size-full" />
 
-            {/* Seamless ease-out dissolve at bottom into exact #F8F7F4 / #0A0A0B before HatchDivider */}
-            <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-20 bg-linear-to-b from-transparent via-ground/85 to-ground sm:h-24"
-            />
+            {/* Chapter label and five-stop rail: HTML, so they stay readable on a phone */}
+            <div ref={refs.label} aria-hidden="true" className="pointer-events-none absolute left-4 top-4 z-10 flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.1em] text-label-2 sm:left-8 sm:top-6">
+                <span className="text-[#FA5D19]">01</span>
+                <span className="h-px w-6 bg-label-4" />
+                <span>{text.chapters[0]}</span>
+            </div>
+            <div ref={refs.rail} aria-hidden="true" className="pointer-events-none absolute right-6 top-1/2 z-10 hidden -translate-y-1/2 flex-col items-center gap-6 sm:flex">
+                <span className="absolute inset-y-1 left-1/2 w-px -translate-x-1/2 bg-hairline" />
+                {text.chapters.map((c) => <span key={c} className="relative size-2 rounded-full border border-label-4 bg-ground transition-colors" />)}
+            </div>
+            <p ref={refs.end} aria-hidden="true" className="pointer-events-none absolute inset-x-4 top-[8%] z-10 text-center font-editorial text-2xl leading-tight text-label-1 opacity-0 sm:text-4xl xl:text-5xl">
+                {text.end[0]} <span className="italic dark:text-[#FCE5CC]">{text.end[1]}</span>
+            </p>
+            <div ref={refs.hint} aria-hidden="true" className="pointer-events-none absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-label-3">
+                <span>{text.scroll}</span>
+                <span className="h-8 w-px bg-label-4" />
+            </div>
 
-            {/* Centered Hero Focal Stage: ONLY short Rare Gallery editorial hook + floating glass chat bar */}
-            <div className="relative z-10 mx-auto flex w-full max-w-4xl flex-col items-center gap-6 px-4 text-center sm:gap-7 sm:px-6">
+            {/* Chapter 1 is the real hero: title and prompt form, usable before scrolling */}
+            <div ref={refs.head} className="relative z-10 mx-auto flex w-full max-w-4xl flex-col items-center gap-6 px-4 text-center sm:gap-7 sm:px-6">
                 <h1 className="max-w-3xl font-editorial text-4xl font-normal tracking-[-0.015em] leading-[1.04] text-label-1 sm:text-5xl lg:text-[62px] dark:text-label-1">
                     <span className="block">{__('Train your teams')}</span>
                     <span className="block italic text-label-1 dark:text-[#FCE5CC]">
@@ -120,15 +137,13 @@ export function ConverseHero() {
                     />
 
                     <textarea
+                        ref={refs.textarea}
                         rows={2}
                         value={message}
                         onFocus={() => setFocused(true)}
                         onBlur={() => setFocused(false)}
                         onKeyDown={handleKeyDown}
-                        onChange={(e) => {
-                            setMessage(e.target.value);
-                            setTypingPulse((n) => n + 1);
-                        }}
+                        onChange={(e) => setMessage(e.target.value)}
                         aria-label={__('Describe a course to create')}
                         placeholder={activeMode.placeholder}
                         className="subtle-scroll w-full resize-none border-0 bg-transparent px-1.5 py-1 text-[15px] leading-relaxed text-label-1 placeholder:text-label-2 focus:outline-none focus:ring-0 sm:text-base dark:text-label-1 dark:placeholder:text-white/45"
@@ -158,6 +173,7 @@ export function ConverseHero() {
                         </div>
 
                         <button
+                            ref={refs.submit}
                             type="submit"
                             aria-label={__('Launch in studio')}
                             data-testid="landing-prompt-submit"
@@ -169,6 +185,7 @@ export function ConverseHero() {
                     </div>
                 </form>
             </div>
+          </div>
         </section>
     );
 }

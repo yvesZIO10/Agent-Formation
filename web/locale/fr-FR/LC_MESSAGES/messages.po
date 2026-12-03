@@ -49781,3 +49781,57 @@ msgstr "SOP, documents internes, fichiers…"
 
 msgid "Brand Kit"
 msgstr "Brand Kit"
+
+msgid "The agent works on your computer"
+msgstr "L’agent travaille sur votre poste"
+
+msgid "It records and explains"
+msgstr "Il enregistre et explique"
+
+msgid "Your teams learn"
+msgstr "Vos équipes apprennent"
+
+msgid "Record a 2-minute tutorial: create a credit note in our ERP, with voice-over."
+msgstr "Enregistre un tutoriel de 2 minutes : créer un avoir dans notre ERP, avec voix off."
+
+msgid "ERP — Credit notes"
+msgstr "ERP — Avoirs"
+
+msgid "Create a credit note"
+msgstr "Créer un avoir"
+
+msgid "Open the Sales menu"
+msgstr "Ouvrez le menu Ventes"
+
+msgid "Choose the invoice"
+msgstr "Choisissez la facture"
+
+msgid "Click “Create a credit note”"
+msgstr "Cliquez sur « Créer un avoir »"
+
+msgid "Confirm the amount"
+msgstr "Validez le montant"
+
+msgid "Tutorial video"
+msgstr "Vidéo tutorielle"
+
+msgid "Course with quiz"
+msgstr "Cours avec quiz"
+
+msgid "Animated capsule"
+msgstr "Capsule animée"
+
+msgid "Create a credit note in the ERP"
+msgstr "Créer un avoir dans l’ERP"
+
+msgid "4 formats · 6 min"
+msgstr "4 formats · 6 min"
+
+msgid "One request."
+msgstr "Une demande."
+
+msgid "A complete course."
+msgstr "Une formation complète."
+
+msgid "A typed request becomes a tutorial video, a PDF guide, a course with quiz and an animated capsule, then a trained team."
+msgstr "Une demande écrite devient une vidéo tutorielle, un guide PDF, un cours avec quiz et une capsule animée, puis une équipe formée."
