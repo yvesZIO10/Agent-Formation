@@ -4,7 +4,7 @@ import { Building2, CircleCheck, Copy, Database, KeyRound, Mail, Shield, Sliders
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, ErrorAlert, Field, FormError, PageHeader, SideSubMenuLayout } from '../common';
-import { api, boot, canSeeTeams, humanError, useSubmit } from '../lib';
+import { api, boot, humanError, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Input, Label } from '../ui/input';
@@ -60,7 +60,7 @@ function Profile() {
 }
 
 function InterfacePreferences() {
-    const { user, role, reload } = useSession();
+    const { user, reload } = useSession();
     const prefs = user.preferences && typeof user.preferences === 'object' ? user.preferences : {};
     const initialTheme = (() => {
         try {
@@ -70,7 +70,6 @@ function InterfacePreferences() {
         }
     })();
     const [theme, setTheme] = useState(initialTheme);
-    const [defaultMode, setDefaultMode] = useState(prefs.default_creation_mode || 'auto');
     const [busy, setBusy] = useState(false);
 
     const applyTheme = (mode) => {
@@ -94,11 +93,8 @@ function InterfacePreferences() {
         e.preventDefault();
         setBusy(true);
         try {
-            const nextPrefs = {
-                ...prefs,
-                theme,
-                default_creation_mode: defaultMode === 'auto' ? null : defaultMode,
-            };
+            const { default_creation_mode: _gone, ...kept } = prefs;
+            const nextPrefs = { ...kept, theme };
             await api('PUT', '/api/account', { preferences: nextPrefs });
             await reload();
             toast.success(__('Preferences saved.'));
@@ -111,8 +107,8 @@ function InterfacePreferences() {
 
     return (
         <Section
-            title={__('Interface & creation preferences')}
-            description={__('Customize display theme and your default studio creation mode.')}
+            title="Préférences d'interface"
+            description="Le thème d'affichage de l'application."
         >
             <form className="grid gap-4 sm:max-w-md" onSubmit={save}>
                 <div className="grid gap-1.5">
@@ -128,25 +124,6 @@ function InterfacePreferences() {
                         ]}
                     />
                 </div>
-                {canSeeTeams(role) && (
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="pref-creation-mode">{__('Default creation mode in chat')}</Label>
-                        <Select
-                            id="pref-creation-mode"
-                            value={defaultMode}
-                            onValueChange={setDefaultMode}
-                            options={[
-                                { value: 'auto', label: __('Ask each time (automatic)') },
-                                { value: 'tutorial', label: __('Software tutorial') },
-                                { value: 'capsule', label: __('Video capsule / Documentary') },
-                                { value: 'webinar', label: __('Live webinar') },
-                            ]}
-                        />
-                        <p className="text-xs text-muted-foreground">
-                            {__('Pre-selected automatically whenever you open a new chat with the agent.')}
-                        </p>
-                    </div>
-                )}
                 <Button type="submit" busy={busy} className="justify-self-start">{__('Save preferences')}</Button>
             </form>
         </Section>
