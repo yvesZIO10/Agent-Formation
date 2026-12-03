@@ -4,7 +4,7 @@ import { Check, ChevronDown, ChevronUp, CreditCard, Mail, UsersRound } from 'luc
 import { __ } from '../../base/translate';
 import { Field, FormError, LoadError, Loading, PageHeader } from '../common';
 import { api, canManage, cn, dateOf, roleLabels, useResource, useSubmit } from '../lib';
-import { useSession } from '../shell';
+import { useSession, useView } from '../shell';
 import { Button } from '../ui/button';
 import { Badge, Card } from '../ui/misc';
 import { LearningHome } from './learning';
@@ -126,7 +126,9 @@ function CreateCompany() {
 }
 
 export function Home() {
-    const { user, role, workspace } = useSession();
+    const { user, role, leads, workspace } = useSession();
+    // The company's setup in its own view only: the learner's view is the learner's home (the founder, 03/12).
+    const [view] = useView(user, role, leads);
 
     return (
         <>
@@ -144,7 +146,7 @@ export function Home() {
             )}
             {workspace.is_personal
                 ? <CreateCompany />
-                : canManage(role)
+                : canManage(role) && view === 'company'
                     ? (
                         <div className="grid gap-8">
                             <Setup workspace={workspace} role={role} />
