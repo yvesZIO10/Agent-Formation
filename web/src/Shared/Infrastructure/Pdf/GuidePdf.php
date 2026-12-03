@@ -54,8 +54,8 @@ final class GuidePdf
         $introduction = PdfText::decodeEntities($introduction);
         $conclusion = PdfText::decodeEntities($conclusion);
         $steps = array_map(static fn(array $s): array => [
-            'title' => PdfText::cleanPlain((string) ($s['title'] ?? '')),
-            'comment' => PdfText::decodeEntities((string) ($s['comment'] ?? '')),
+            'title' => PdfText::cleanPlain($s['title']),
+            'comment' => PdfText::decodeEntities($s['comment']),
             'image' => $s['image'] ?? null,
         ], $steps);
         $logoIndex = $logo === null ? null : $this->addImage($logo);

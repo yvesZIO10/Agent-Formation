@@ -14,7 +14,7 @@ import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 import { IconButton } from '../ui/icon-button';
-import { Input, Label, Textarea } from '../ui/input';
+import { Input, Label, SearchField, Textarea } from '../ui/input';
 import { Badge } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Switch } from '../ui/switch';
@@ -596,13 +596,11 @@ function RagPlaygroundDialog({ open, onOpenChange, base, onOpenItem }) {
             >
                 <form className="flex gap-2" onSubmit={run}>
                     <div className="relative flex-1">
-                        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-label-3" aria-hidden />
-                        <Input
+                        <SearchField
                             autoFocus
                             value={q}
                             onChange={(e) => setQ(e.target.value)}
                             placeholder={__('Ex.: What are our brand colors and logo rules?')}
-                            className="pl-9"
                         />
                     </div>
                     <Button type="submit" busy={busy} disabled={!q.trim()}><Sparkles />{__('Search')}</Button>
@@ -1389,28 +1387,27 @@ export function KnowledgeBase() {
                     <div className="flex shrink-0 items-center gap-1">
                         {/* Expandable inline Search */}
                         {searchOpen ? (
-                            <div className="relative flex items-center">
-                                <Search className="pointer-events-none absolute left-2.5 size-3.5 text-label-3" aria-hidden />
-                                <input
-                                    ref={searchInputRef}
-                                    type="search"
-                                    value={query}
-                                    onChange={(e) => setQuery(e.target.value)}
-                                    onKeyDown={(e) => {
-                                        if (e.key === 'Escape') {
-                                            setQuery('');
-                                            setSearchOpen(false);
-                                        }
-                                    }}
-                                    placeholder={__('Search Knowledge Base…')}
-                                    aria-label={__('Search Knowledge Base…')}
-                                    data-testid="kb-search-input"
-                                    className="h-7 w-44 rounded-lg border border-stroke bg-surface pl-8 pr-7 text-xs text-label-1 placeholder:text-label-3 focus:border-primary focus:outline-none sm:w-56"
-                                />
+                            <SearchField
+                                ref={searchInputRef}
+                                size="sm"
+                                className="w-48 sm:w-60"
+                                inputClassName="pr-8"
+                                value={query}
+                                onChange={(e) => setQuery(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Escape') {
+                                        setQuery('');
+                                        setSearchOpen(false);
+                                    }
+                                }}
+                                placeholder={__('Search Knowledge Base…')}
+                                aria-label={__('Search Knowledge Base…')}
+                                data-testid="kb-search-input"
+                            >
                                 <IconButton
                                     size="xs"
                                     label={__('Clear')}
-                                    className="absolute right-0.5"
+                                    className="absolute top-1/2 right-0.5 -translate-y-1/2"
                                     onClick={() => {
                                         if (query) {
                                             setQuery('');
@@ -1422,7 +1419,7 @@ export function KnowledgeBase() {
                                 >
                                     <X />
                                 </IconButton>
-                            </div>
+                            </SearchField>
                         ) : (
                             <IconButton
                                 size="xs"

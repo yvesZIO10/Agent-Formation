@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { GraduationCap, MessageCircle, MoreHorizontal, Pencil, Plus, Settings, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
+import { EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader, useListTools } from '../common';
 import { api, canSeeTeams, humanError, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { ArtifactCard, ArtifactSubToolbar } from '../ui/artifact-card';
@@ -52,6 +52,7 @@ export function Courses() {
     const [createOpen, setCreateOpen] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
+    const list = useListTools({ placeholder: 'Rechercher une formation', testId: 'courses-tools' });
     const allowed = canSeeTeams(role);
     const base = `/api/workspaces/${workspace.id}`;
     const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/courses`) : null), workspace.id);
@@ -82,7 +83,7 @@ export function Courses() {
         { key: 'published', label: __('Published courses'), count: all.filter((one) => one.status === 'published').length },
         { key: 'archived', label: __('Archived courses'), count: all.filter((one) => one.status === 'archived').length },
     ];
-    const courses = all.filter((one) => shown === 'all' || one.status === shown);
+    const courses = list.apply(all.filter((one) => shown === 'all' || one.status === shown));
     const labels = courseStatusLabels();
 
     return (
@@ -132,6 +133,7 @@ export function Courses() {
                         </DropdownMenu>
                     )}
                 />
+                {list.tools(all.length)}
             </div>
 
             <CreateCourse base={base} open={createOpen} onOpenChange={setCreateOpen} />
@@ -145,7 +147,7 @@ export function Courses() {
             {all.length > 0 && (
                 courses.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">
-                        {__('No course in this state.')}
+                        {list.searching ? 'Aucun résultat pour cette recherche.' : __('No course in this state.')}
                     </div>
                 ) : (
                     <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3" data-testid="courses">

@@ -54,7 +54,8 @@ class TrainingRequestsRequestHandler extends WorkspaceApi implements
             $list = new ListResource();
             $requests = $this->em->getRepository(TrainingRequestEntity::class)->findBy([], ['createdAt' => 'DESC'], 50);
             foreach ($requests as $training) {
-                $list->pushData(new TrainingRequestResource($training, $this->playback->ofRequest($training)));
+                $video = $this->playback->ofRequest($training);
+                $list->pushData(new TrainingRequestResource($training, $video, $video === null ? null : $this->playback->summary($video)['poster_url']));
             }
 
             return new JsonResponse($list);

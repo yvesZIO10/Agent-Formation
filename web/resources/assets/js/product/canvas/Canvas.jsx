@@ -709,6 +709,11 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
     const videoBadge = isVideo && videoMeta?.status ? {
         ready: { dot: 'bg-success', label: 'Prête' },
         rendering: { spin: true, label: 'Rendu…' },
+        // A film of the film studio, before it can be played.
+        queued: { dot: 'bg-label-3', label: "En file d'attente" },
+        scenario: { spin: true, label: 'Scénario…' },
+        review: { dot: 'bg-primary', label: 'Scénario à valider' },
+        making: { spin: true, label: 'Fabrication…' },
         drafting: { spin: true, label: 'Création…' },
         preview: { dot: 'bg-primary', label: 'Aperçus' },
         failed: { dot: 'bg-destructive', label: 'Échec' },
@@ -734,7 +739,8 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                 <span className="h-full w-0.5 rounded-full bg-transparent transition-colors duration-150 group-hover:bg-stroke group-active:bg-primary/60" />
             </div>
 
-            <div className="flex h-12 shrink-0 items-center gap-2 border-b border-hairline px-3.5">
+            {/* Its own container: what fits is shown, what does not folds under « … », so every action stays within reach at any width. */}
+            <div className="@container flex h-12 shrink-0 items-center gap-2 border-b border-hairline px-3.5">
                 {isVideo
                     ? <Film className="size-4 shrink-0 text-label-2" aria-hidden />
                     : <FileText className="size-4 shrink-0 text-label-2" aria-hidden />}
@@ -746,14 +752,14 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                         {videoBadge.spin
                             ? <Loader2 className="size-3 animate-spin text-primary" />
                             : <span className={cn('size-1.5 rounded-full', videoBadge.dot)} />}
-                        <span>{videoBadge.label}</span>
+                        <span className="hidden @[380px]:inline">{videoBadge.label}</span>
                     </span>
                 )}
                 {isVideo && request?.id && (videoMeta?.downloadUrl || request?.video?.status === 'ready') && onAddToCourse && (
                     <button
                         type="button"
                         onClick={() => onAddToCourse({ requestId: request.id, title: request.video?.title || title })}
-                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium text-label-1 transition-colors duration-150 hover:bg-fill-1 [&_svg]:size-3.5 [&_svg]:text-label-2"
+                        className="hidden h-8 shrink-0 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium text-label-1 transition-colors duration-150 hover:bg-fill-1 @[640px]:inline-flex [&_svg]:size-3.5 [&_svg]:text-label-2"
                         data-testid="canvas-add-to-course-btn"
                     >
                         <GraduationCap />{__('Add to a course')}
@@ -763,7 +769,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                     <a
                         href={videoMeta.downloadUrl}
                         download
-                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 [&_svg]:size-3.5"
+                        className="hidden h-8 shrink-0 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 @[640px]:inline-flex [&_svg]:size-3.5"
                         data-testid="canvas-download-mp4"
                     >
                         <Download />MP4
@@ -772,7 +778,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                 {activeExports && !editing && (
                     <DropdownMenu modal={false}>
                         <DropdownMenuTrigger
-                            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium text-label-2 transition-colors duration-150 hover:border-stroke hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 data-[state=open]:text-label-1 [&_svg]:size-3.5"
+                            className={cn('h-8 shrink-0 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium text-label-2 transition-colors duration-150 hover:border-stroke hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 data-[state=open]:text-label-1 [&_svg]:size-3.5', isVideo ? 'hidden @[640px]:inline-flex' : 'inline-flex')}
                             data-testid="canvas-export"
                         >
                             <Download />{__('Export')}<ChevronDown className="-mr-0.5 text-label-3" />
@@ -797,6 +803,39 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                                         </span>
                                     </DropdownMenuItem>
                                 )))}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                )}
+                {isVideo && (videoMeta?.downloadUrl || activeExports || (request?.id && request?.video?.status === 'ready' && onAddToCourse)) && (
+                    <DropdownMenu modal={false}>
+                        <DropdownMenuTrigger
+                            aria-label={__('More actions')}
+                            data-testid="canvas-more"
+                            className="grid size-8 shrink-0 place-items-center rounded-lg text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 @[640px]:hidden [&_svg]:size-4"
+                        >
+                            <MoreHorizontal />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-auto min-w-56" data-testid="canvas-more-menu">
+                            {request?.id && (videoMeta?.downloadUrl || request?.video?.status === 'ready') && onAddToCourse && (
+                                <DropdownMenuItem onSelect={() => onAddToCourse({ requestId: request.id, title: request.video?.title || title })}>
+                                    <GraduationCap />{__('Add to a course')}
+                                </DropdownMenuItem>
+                            )}
+                            {videoMeta?.downloadUrl && (
+                                <DropdownMenuItem asChild>
+                                    <a href={videoMeta.downloadUrl} download><Download />Télécharger le MP4</a>
+                                </DropdownMenuItem>
+                            )}
+                            {activeExports && !editing && [
+                                ['guide', __('Written guide (PDF, A4)')],
+                                ['slides', __('Slides (PDF, 16:9)')],
+                                ['steps', __('Captures (PNG, zip)')],
+                                ['clips', __('Animations (MP4, zip)')],
+                            ].filter(([key]) => activeExports[key]).map(([key, label]) => (
+                                <DropdownMenuItem key={key} asChild className="whitespace-nowrap">
+                                    <a href={activeExports[key]} download>{label}</a>
+                                </DropdownMenuItem>
+                            ))}
                         </DropdownMenuContent>
                     </DropdownMenu>
                 )}

@@ -79,6 +79,16 @@ if [ ! -f .env.media ]; then
     log "Clés du stockage des vidéos générées dans .env.media."
 fi
 
+# The token of the film studio, in a file of its own: the studio never reads the keys of the storage.
+# Its ANTHROPIC_API_KEY (a key of its own, with a spending limit) is added by hand.
+if [ ! -f .env.film ]; then
+    umask 077
+    printf 'FILM_STUDIO_TOKEN=%s
+' "$(od -An -tx1 -N32 /dev/urandom | tr -d ' 
+')" > .env.film
+    log "Jeton de l'atelier de films généré dans .env.film (ajoutez-y ANTHROPIC_API_KEY)."
+fi
+
 # The key of the search index of the assistant (lot 7), shared by the index and the application only.
 if [ ! -f .env.qdrant ]; then
     umask 077

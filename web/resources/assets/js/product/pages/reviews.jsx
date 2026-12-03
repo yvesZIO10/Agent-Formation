@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { MessageSquareReply, Star } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ConfirmDialog, LoadError, Loading } from '../common';
+import { ConfirmDialog, LoadError, Loading, useListTools } from '../common';
 import { api, cn, humanError, useResource } from '../lib';
 import { Button } from '../ui/button';
 import { Label, Textarea } from '../ui/input';
@@ -240,6 +240,7 @@ export function CourseReviewsEditor({ coursePath }) {
     const { data, error, loading, reload } = useResource(() => api('GET', path), path);
     const [fresh, setFresh] = useState(null);
     const state = fresh ?? data?.data;
+    const list = useListTools({ text: (r) => `${r.author ?? ''} ${r.body ?? ''}`, title: (r) => r.author, placeholder: 'Rechercher un avis : auteur ou texte', testId: 'reviews-tools' });
     return (
         <div className="grid max-w-3xl gap-5" data-testid="reviews-editor">
             <p className="text-sm text-label-2">{__('The learners give their review once a lesson is finished. You answer once under each; its author is told.')}</p>
@@ -249,8 +250,10 @@ export function CourseReviewsEditor({ coursePath }) {
             {state && state.count > 0 && (
                 <>
                     <Summary data={state} />
+                    {list.tools(state.reviews.length)}
+                    {list.apply(state.reviews).length === 0 && <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">Aucun résultat pour cette recherche.</div>}
                     <ul className="grid divide-y divide-hairline">
-                        {state.reviews.map((r) => (
+                        {list.apply(state.reviews).map((r) => (
                             <Review key={r.id} review={{ ...r, mine: false }}>
                                 <ReplyForm key={r.reply?.at ?? 0} review={r} path={path} onSaved={setFresh} />
                             </Review>

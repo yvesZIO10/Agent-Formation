@@ -25,6 +25,9 @@
   <testsuites>
     <testsuite name="Unit">
       <directory>./tests/Unit</directory>
+      <!-- Written since lot 5 beside the suite and never run until 03/12/2026. -->
+      <directory>./tests/Agent</directory>
+      <directory>./tests/Conversation</directory>
     </testsuite>
     <testsuite name="MySQL integration">
       <directory>./tests/Integration/MySql</directory>

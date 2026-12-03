@@ -8,6 +8,7 @@ import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Input, Label } from '../ui/input';
 import { Badge } from '../ui/misc';
+import { SearchWithSuggestions } from '../ui/search-input';
 import { Select } from '../ui/select';
 
 const NEW_SECTION = '__new__';
@@ -25,7 +26,11 @@ export function AddToCourseDialog({ open, onOpenChange, workspaceId, requestId, 
 
     const [mode, setMode] = useState('existing'); // 'existing' | 'new'
     const [loadingCourses, setLoadingCourses] = useState(false);
+    // The courses are never all loaded: a few recent ones at first, then those found by what is typed. A company may have thousands.
     const [courses, setCourses] = useState([]);
+    const [total, setTotal] = useState(0);
+    const [courseQuery, setCourseQuery] = useState('');
+    const [chosen, setChosen] = useState(null);
     const [courseId, setCourseId] = useState('');
     const [courseDetail, setCourseDetail] = useState(null);
     const [loadingDetail, setLoadingDetail] = useState(false);
@@ -45,21 +50,26 @@ export function AddToCourseDialog({ open, onOpenChange, workspaceId, requestId, 
         setNewSectionTitle(__('Module 1'));
         setLoadingCourses(true);
 
-        api('GET', `${base}/courses`)
-            .then(({ data }) => {
+        api('GET', `${base}/courses?limit=8`)
+            .then(({ data, total: count }) => {
                 if (!alive) return;
-                const active = (data || []).filter((c) => c.status !== 'archived');
-                setCourses(active);
-                if (active.length === 0) {
+                const recent = data || [];
+                setCourses(recent);
+                setTotal(count || 0);
+                if (recent.length === 0) {
                     setMode('new');
                     setCourseId('');
+                    setChosen(null);
+                    setCourseQuery('');
                 } else {
                     setMode('existing');
                     // Prefer a draft course that already has « À produire » slots.
-                    const preferred = active.find((c) => c.planned_count > 0 && c.status === 'draft')
-                        || active.find((c) => c.status === 'draft')
-                        || active[0];
+                    const preferred = recent.find((c) => c.planned_count > 0 && c.status === 'draft')
+                        || recent.find((c) => c.status === 'draft')
+                        || recent[0];
                     setCourseId(preferred.id);
+                    setChosen(preferred);
+                    setCourseQuery(preferred.title);
                 }
             })
             .catch((err) => {
@@ -71,6 +81,23 @@ export function AddToCourseDialog({ open, onOpenChange, workspaceId, requestId, 
 
         return () => { alive = false; };
     }, [open, workspaceId, base, title]);
+
+    // What is typed is looked up on the server, a moment after the last key: the list under the field is always short.
+    useEffect(() => {
+        if (!open || !workspaceId) return undefined;
+        const typed = courseQuery.trim();
+        if (chosen && typed === chosen.title) return undefined;
+        let alive = true;
+        const timer = setTimeout(() => {
+            api('GET', `${base}/courses?limit=${typed ? 20 : 8}&q=${encodeURIComponent(typed)}`)
+                .then(({ data }) => { if (alive) setCourses(data || []); })
+                .catch(() => {});
+        }, 200);
+        return () => {
+            alive = false;
+            clearTimeout(timer);
+        };
+    }, [open, workspaceId, base, courseQuery, chosen]);
 
     useEffect(() => {
         if (!open || mode !== 'existing' || !courseId) {
@@ -216,7 +243,7 @@ export function AddToCourseDialog({ open, onOpenChange, workspaceId, requestId, 
                             type="button"
                             role="tab"
                             aria-selected={mode === 'existing'}
-                            disabled={courses.length === 0}
+                            disabled={total === 0}
                             onClick={() => setMode('existing')}
                             data-testid="add-course-tab-existing"
                             className={cn(
@@ -224,7 +251,7 @@ export function AddToCourseDialog({ open, onOpenChange, workspaceId, requestId, 
                                 mode === 'existing' ? 'bg-surface text-label-1 shadow-xs' : 'text-label-2 hover:text-label-1',
                             )}
                         >
-                            {__('Existing course')} {courses.length > 0 ? `(${courses.length})` : ''}
+                            {__('Existing course')} {total > 0 ? `(${total.toLocaleString('fr-FR')})` : ''}
                         </button>
                         <button
                             type="button"
@@ -249,15 +276,34 @@ export function AddToCourseDialog({ open, onOpenChange, workspaceId, requestId, 
                         <div className="grid gap-3">
                             <div className="grid gap-1.5">
                                 <Label htmlFor="atc-course">{__('Course')}</Label>
-                                <Select
-                                    id="atc-course"
-                                    value={courseId}
-                                    onValueChange={setCourseId}
-                                    options={courses.map((c) => ({
-                                        value: c.id,
-                                        label: `${c.title}${c.planned_count > 0 ? ` (${__(':n to produce', { n: c.planned_count })})` : ''}`,
+                                <SearchWithSuggestions
+                                    value={courseQuery}
+                                    onChange={setCourseQuery}
+                                    onSelect={(item) => {
+                                        setChosen(item.course);
+                                        setCourseId(item.course.id);
+                                        setCourseQuery(item.course.title);
+                                    }}
+                                    suggestions={courses.map((c) => ({
+                                        id: c.id,
+                                        group: courseQuery.trim() && courseQuery.trim() !== chosen?.title ? 'Formations trouvées' : 'Modifiées récemment',
+                                        label: c.title,
+                                        sublabel: c.planned_count > 0 ? __(':n to produce', { n: c.planned_count }) : undefined,
+                                        badge: c.status === 'published' ? 'Publiée' : 'Brouillon',
+                                        value: c.title,
+                                        course: c,
                                     }))}
+                                    placeholder="Rechercher une formation par son titre…"
+                                    ariaLabel={__('Course')}
+                                    emptyText="Aucune formation ne porte ce titre."
+                                    testId="atc-course-search"
                                 />
+                                <p className="text-xs text-label-3" data-testid="atc-course-chosen">
+                                    {chosen
+                                        ? <>Formation choisie : <span className="font-medium text-label-1">{chosen.title}</span></>
+                                        : 'Choisissez une formation dans la liste.'}
+                                    {total > 8 && ` · ${total.toLocaleString('fr-FR')} formations, tapez pour chercher.`}
+                                </p>
                             </div>
 
                             {loadingDetail ? (

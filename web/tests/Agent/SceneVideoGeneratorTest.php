@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Tests\Agent;
 
 use Agent\Infrastructure\SceneVideoGenerator;
-use Nyholm\Psr7\Factory\Psr17Factory;
-use Nyholm\Psr7\Response;
+use Laminas\Diactoros\RequestFactory;
+use Laminas\Diactoros\Response;
+use Laminas\Diactoros\StreamFactory;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -64,14 +65,14 @@ final class SceneVideoGeneratorTest extends TestCase
                     'body' => (string) $request->getBody(),
                 ];
                 if ($request->getMethod() === 'POST' && str_ends_with($uri, '/v1/videos')) {
-                    return new Response(202, ['Content-Type' => 'application/json'], json_encode([
+                    return self::reply(202, ['Content-Type' => 'application/json'], (string) json_encode([
                         'id' => 'vid-job-123',
                         'polling_url' => '/api/v1/videos/vid-job-123',
                         'status' => 'processing',
                     ], JSON_THROW_ON_ERROR));
                 }
                 if ($request->getMethod() === 'GET' && str_ends_with($uri, '/v1/videos/vid-job-123')) {
-                    return new Response(200, ['Content-Type' => 'application/json'], json_encode([
+                    return self::reply(200, ['Content-Type' => 'application/json'], (string) json_encode([
                         'id' => 'vid-job-123',
                         'status' => 'completed',
                         'unsigned_urls' => ['/api/v1/videos/vid-job-123/content'],
@@ -79,15 +80,20 @@ final class SceneVideoGeneratorTest extends TestCase
                     ], JSON_THROW_ON_ERROR));
                 }
                 if ($request->getMethod() === 'GET' && str_ends_with($uri, '/v1/videos/vid-job-123/content')) {
-                    return new Response(200, ['Content-Type' => 'video/mp4'], $this->mp4);
+                    return self::reply(200, ['Content-Type' => 'video/mp4'], $this->mp4);
                 }
 
-                return new Response(404, [], 'not found');
+                return self::reply(404, [], 'not found');
+            }
+
+            /** @param array<string,string> $headers */
+            private static function reply(int $status, array $headers, string $body): ResponseInterface
+            {
+                return new Response((new StreamFactory())->createStream($body), $status, $headers);
             }
         };
 
-        $factory = new Psr17Factory();
-        $gen = new SceneVideoGenerator($http, $factory, $factory, 'sk-or-test-key', null);
+        $gen = new SceneVideoGenerator($http, new RequestFactory(), new StreamFactory(), 'sk-or-test-key', null);
         self::assertTrue($gen->isConfigured());
         self::assertSame('bytedance/seedance-2.5', $gen->configuredModel());
 

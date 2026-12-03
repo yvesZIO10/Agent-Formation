@@ -74,6 +74,16 @@ class WorkspaceEntity
     #[ORM\Column(name: 'brand_kit', type: Types::JSON, nullable: true)]
     private ?array $brandKit = null;
 
+    /**
+     * The film styles this company made with the film studio (film-studio/), by slug: `name`, `base` (the library
+     * style it came from, or none), `asset` (its demo film), `poster` (a storage key), and `kept` once its creator
+     * kept it: only a kept style is offered in the gallery and to the chat.
+     *
+     * @var array<string,array<string,mixed>>|null
+     */
+    #[ORM\Column(name: 'film_styles', type: Types::JSON, nullable: true)]
+    private ?array $filmStyles = null;
+
     /** Whether its creators see who asked the questions the assistant could not answer (lot 7, PR 3). */
     #[ORM\Column(name: 'assistant_show_names', type: Types::BOOLEAN, options: ['default' => false])]
     private bool $assistantShowNames = false;
@@ -261,6 +271,18 @@ class WorkspaceEntity
     public function setBrandKit(?array $kit): void
     {
         $this->brandKit = $kit;
+    }
+
+    /** @return array<string,array<string,mixed>> */
+    public function getFilmStyles(): array
+    {
+        return $this->filmStyles ?? [];
+    }
+
+    /** @param array<string,array<string,mixed>> $styles */
+    public function setFilmStyles(array $styles): void
+    {
+        $this->filmStyles = $styles === [] ? null : $styles;
     }
 
     /**

@@ -412,7 +412,7 @@ export function MediaControls({
                             </div>
                         </div>
 
-                        <span className="select-none px-1.5 text-xs font-medium tabular-nums text-white/95">
+                        <span className="shrink-0 select-none whitespace-nowrap px-1.5 text-xs font-medium tabular-nums text-white/95">
                             {clock(time)}
                             <span className="text-white/50"> / {clock(duration)}</span>
                         </span>

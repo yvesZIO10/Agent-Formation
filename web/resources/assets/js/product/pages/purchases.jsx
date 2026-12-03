@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Award, CheckCircle2, Clock, Download, GraduationCap, RotateCcw, ShoppingBag, XCircle } from 'lucide-react';
 import { __ } from '../../base/translate';
-import { EmptyState, ErrorAlert, Field, FormError, LoadError, Loading } from '../common';
+import { EmptyState, ErrorAlert, Field, FormError, LoadError, Loading, useListTools } from '../common';
 import { api, boot, dateOf, humanError, useResource, useSubmit } from '../lib';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Label, Textarea } from '../ui/input';
@@ -164,7 +164,9 @@ export function MyPurchases() {
     const [params] = useSearchParams();
     const { data, error, loading, reload } = useResource(() => (signedIn ? api('GET', '/api/market/purchases') : null), 'purchases');
     const [fresh, setFresh] = useState(null);
-    const items = fresh ?? data?.data ?? [];
+    const all = fresh ?? data?.data ?? [];
+    const list = useListTools({ text: (item) => `${item.title} ${item.company ?? ''}`, placeholder: 'Rechercher un achat', testId: 'purchases-tools' });
+    const items = list.apply(all);
     const refunded = (item) => ['sent', 'processed'].includes(item.refund?.status);
 
     return (
@@ -176,7 +178,9 @@ export function MyPurchases() {
             <PaymentNote status={params.get('payment')} />
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
-            {data && items.length === 0 && (
+            <div className="pb-4 empty:hidden">{list.tools(all.length)}</div>
+            {all.length > 0 && items.length === 0 && <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">Aucun résultat pour cette recherche.</div>}
+            {data && all.length === 0 && (
                 <EmptyState icon={ShoppingBag} title={__('No purchase yet')} action={<Button asChild><Link to="/formations">{__('See the courses on sale')}</Link></Button>}>
                     {__('The courses you buy come here.')}
                 </EmptyState>

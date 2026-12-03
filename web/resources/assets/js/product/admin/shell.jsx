@@ -1,11 +1,11 @@
 import { Link, NavLink, Outlet, useOutletContext } from 'react-router-dom';
 import {
-    Activity, ArrowLeft, Building2, LayoutDashboard, MonitorSmartphone, Package, PanelLeft, Receipt, Repeat, ScrollText, Settings, ShieldCheck, Sparkles, Store, TicketPercent, Users,
+    Activity, Building2, LayoutDashboard, MonitorSmartphone, Package, PanelLeft, Receipt, Repeat, ScrollText, Settings, ShieldCheck, Sparkles, Store, TicketPercent, Users,
 } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';
 import { api, useResource } from '../lib';
-import { Frame, Logo, ThemeToggle, UserMenu, entry } from '../shell';
+import { Frame, Logo, ThemeToggle, UserMenu, ViewSwitcher, entry, useView } from '../shell';
 import { IconButton } from '../ui/icon-button';
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -49,12 +49,14 @@ const sections = () => [
 ];
 
 function AdminSidebar({ user, onNavigate, onCollapse }) {
+    const [, choose] = useView(user, user.workspace_role, user.team_leads ?? []);
     return (
         <div className="flex h-full flex-col gap-3 px-2 py-3">
             <div className="flex h-9 items-center justify-between pl-2">
                 <Link to="/admin" onClick={onNavigate}><Logo className="text-base" /></Link>
                 {onCollapse && <IconButton label={__('Fold the sidebar')} tooltip="right" shortcut={[isMac ? '⌘' : 'Ctrl', 'B']} onClick={onCollapse}><PanelLeft /></IconButton>}
             </div>
+            <ViewSwitcher user={user} role={user.workspace_role} leads={user.team_leads ?? []} view="platform" choose={choose} onNavigate={onNavigate} />
             <nav className="-mx-2 grid min-h-0 flex-1 grid-cols-1 content-start gap-4 overflow-y-auto px-2" aria-label={__('Administration menu')}>
                 {sections().map((section, index) => (
                     <div key={index} className="grid grid-cols-1 gap-px">
@@ -69,7 +71,6 @@ function AdminSidebar({ user, onNavigate, onCollapse }) {
                 ))}
             </nav>
             <div className="grid gap-1">
-                <Link to="/app" onClick={onNavigate} className={entry(false)}><ArrowLeft aria-hidden /><span className="truncate">{__('Back to the application')}</span></Link>
                 <div className="flex items-center gap-1">
                     <UserMenu user={user} />
                     <ThemeToggle />
