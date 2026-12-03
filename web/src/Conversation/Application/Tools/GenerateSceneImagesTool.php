@@ -20,7 +20,7 @@ use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 /**
  * Generates high-craft raster AI images (studio photography, editorial artwork, 3D visuals,
  * realistic scenes) via OpenRouter's top image models and stores them privately in MinIO under
- * `assets/<name>.png` (or `.jpg`/`.webp`) so `draft_2d_scene` can embed and animate them cleanly
+ * `assets/<name>.png` (or `.jpg`/`.webp`) so `make_film` can embed and animate them cleanly
  * (Ken Burns motion, framed split-screen cards, parallax layers, crisp typography overlays).
  */
 final class GenerateSceneImagesTool extends TrainingTool
@@ -48,7 +48,7 @@ final class GenerateSceneImagesTool extends TrainingTool
     {
         return [
             'name' => $this->name(),
-            'description' => "Génère jusqu'à 4 images haute qualité sur mesure (photographie studio, illustration éditoriale, décor 3D réaliste, visuel produit ou scène métier) et les enregistre localement sous `assets/<nom>.png` (ou `.jpg`) pour les intégrer et animer dans `draft_2d_scene` (parallaxe 2.5D, léger zoom Ken Burns dans une carte arrondie ou écran partagé, ou fond stylisé sous un voile sombre + typographie cinétique). "
+            'description' => "Génère jusqu'à 4 images haute qualité sur mesure (photographie studio, illustration éditoriale, décor 3D réaliste, visuel produit ou scène métier) et les enregistre localement sous `assets/<nom>.png` (ou `.jpg`) pour les intégrer et animer dans `make_film` (parallaxe 2.5D, léger zoom Ken Burns dans une carte arrondie ou écran partagé, ou fond stylisé sous un voile sombre + typographie cinétique). "
                 . "UTILISE CET OUTIL en Directeur Artistique dès qu'un visuel photographique, un portrait métier, un décor ou une illustration éditoriale enrichit l'objectif du créateur (même s'il n'a pas explicitement demandé une image), sans jamais tomber dans le diaporama de photos fixes. "
                 . "RÈGLE ANTI-DIAPORAMA : n'enchaîne jamais 5 photos fixes plein écran à la suite ; combine tes images IA avec de vraies animations 2D/3D fluides, des cartes UI interactives, des compteurs et des transitions cinéma. "
                 . "CONSEIL DE QUALITÉ : écris le `prompt` en ANGLAIS descriptif précis (éclairage, cadrage, palette harmonisée avec les scènes, zéro texte dans l'image). "
@@ -159,7 +159,7 @@ final class GenerateSceneImagesTool extends TrainingTool
         return [
             'generated' => $generated,
             'available_images' => $availableImages,
-            'next' => 'Tes images IA haute qualité sont prêtes dans `assets/`. Affiche-les dans `draft_2d_scene` avec `<img src="assets/nom.png" style="width:100%;height:100%;object-fit:cover;">` à l\'intérieur d\'un cadre arrondi, d\'un écran partagé ou en fond animé (léger zoom Ken Burns `scale(1 → 1.08)` dans `seek(sec)` + voile dégradé + typographie et éléments UI nets par-dessus).',
+            'next' => "Ces médias sont réunis pour le film : l'atelier les recevra tous avec `make_film` et les montrera tels quels. Dis dans son `brief` où chacun doit servir, en le nommant par son fichier.",
         ];
     }
 }

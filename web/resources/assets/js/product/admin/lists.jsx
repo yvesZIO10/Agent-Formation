@@ -6,7 +6,7 @@ import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, LoadError, Loading, PageHeader } from '../common';
 import { dateOf, humanError, useResource } from '../lib';
 import { Button } from '../ui/button';
-import { Input } from '../ui/input';
+import { SearchField } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Switch } from '../ui/switch';
@@ -54,8 +54,7 @@ function Toolbar({ filters, sorts, params, setParams }) {
     return (
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <div className="relative sm:min-w-56 sm:flex-1">
-                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-label-3" aria-hidden />
-                <Input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder={__('Search')} aria-label={__('Search')} className="pl-9" />
+                <SearchField value={text} onChange={(e) => setText(e.target.value)} placeholder={__('Search')} aria-label={__('Search')} />
             </div>
             {filters.map((filter) => (
                 <Select

@@ -289,7 +289,7 @@ final class CaptureProductVisualTool implements ConversationTool, AgentToolInter
             'url' => $publicUrl,
             'preview_keys' => $posterKey !== null ? [['scene' => 1, 'key' => $posterKey]] : [],
             'next' => $media instanceof MediaAssetEntity
-                ? "Clip produit H.264 réel prêt dans `assets/{$fileName}` : passe `video_assets: [\"assets/{$fileName}\"]` (ou `video_asset`) à `draft_2d_scene` et place `<div data-ai-video=\"assets/{$fileName}\"></div>` à l'emplacement voulu !"
+                ? "Clip réel du produit prêt (`assets/{$fileName}`). " . "Ces médias sont réunis pour le film : l'atelier les recevra tous avec `make_film` et les montrera tels quels. Dis dans son `brief` où chacun doit servir, en le nommant par son fichier."
                 : "Clip produit H.264 enregistré (`storage_key`: {$s3Key}).",
         ];
     }

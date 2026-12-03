@@ -18,7 +18,7 @@ use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 
 /**
  * Fetches up to 48 real royalty-free curated photographs (Unsplash/Lorem Picsum editorial IDs) in parallel
- * and/or imports conversation-uploaded images into `assets/` so `draft_2d_video` can use real photography
+ * and/or imports conversation-uploaded images into `assets/` so `make_film` can use real photography
  * offline inside Chromium (collages, 16th-note photo flashes, 3x3 moodboards, 120-image logo bursts).
  */
 final class FetchStockMediaTool extends TrainingTool
@@ -54,7 +54,7 @@ final class FetchStockMediaTool extends TrainingTool
     {
         return [
             'name' => $this->name(),
-            'description' => 'Télécharge en parallèle jusqu\'à 48 vraies photographies éditoriales libres de droits haute résolution (`assets/photo_01.jpg` … `assets/photo_48.jpg`) et les stocke localement pour les utiliser hors ligne dans `draft_2d_video` (collages, rafales en doubles-croches, moodboards 3×3, nuages de 120 images, washes floutés derrière du verre liquide). '
+            'description' => 'Télécharge en parallèle jusqu\'à 48 vraies photographies éditoriales libres de droits haute résolution (`assets/photo_01.jpg` … `assets/photo_48.jpg`) et les stocke localement pour les utiliser hors ligne dans `make_film` (collages, rafales en doubles-croches, moodboards 3×3, nuages de 120 images, washes floutés derrière du verre liquide). '
                 . 'Utilise cet outil dès qu\'un brief demande une banque de photos réelles (10 à 48+ images) au lieu de répéter seulement 4 ou 8 visuels.',
             'input_schema' => $this->schema([
                 'title' => ['type' => 'string', 'description' => 'Titre du film (si pas encore créé).'],
@@ -179,11 +179,7 @@ final class FetchStockMediaTool extends TrainingTool
             'size' => "{$w}x{$h}",
             'sample_url' => $assetUrlBase . 'photo_01.jpg',
             'assets' => $ready,
-            'next' => sprintf(
-                '%d vraies photographies sont prêtes dans `assets/photo_01.jpg` … `assets/photo_%02d.jpg`. Charge-les dans `draft_2d_video` avec `new Image()` en attendant `window.READY`, et pré-calcule tes miniatures arrondies / washes floutés UNE SEULE FOIS au démarrage (dans `window.READY`) pour un rendu 60 i/s ultra-rapide.',
-                count($ready),
-                count($ready),
-            ),
+            'next' => count($ready) . ' photographies réelles sont prêtes. ' . "Ces médias sont réunis pour le film : l'atelier les recevra tous avec `make_film` et les montrera tels quels. Dis dans son `brief` où chacun doit servir, en le nommant par son fichier.",
         ];
     }
 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ChevronRight, Shield, Trash2, UsersRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ConfirmDialog, EmptyState, Field, FormError } from '../common';
+import { ConfirmDialog, EmptyState, Field, FormError, useListTools } from '../common';
 import { api, humanError, useSubmit } from '../lib';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, SheetContent } from '../ui/dialog';
@@ -154,6 +154,8 @@ function TeamPanel({ team, people, editable, workspace, reload, close }) {
 /** Teams list and detail sheet, embedded inside the unified Members & teams hub. */
 export function TeamsPanel({ teams, people, editable, workspace, reload, initialTeamId = null, onInitialTeamConsumed }) {
     const [selected, setSelected] = useState(initialTeamId);
+    const list = useListTools({ text: (t) => `${t.name} ${t.members.map((m) => m.name).join(' ')}`, placeholder: 'Rechercher une équipe ou une personne', testId: 'teams-tools' });
+    const found = list.apply(teams);
 
     useEffect(() => {
         if (initialTeamId) {
@@ -173,9 +175,12 @@ export function TeamsPanel({ teams, people, editable, workspace, reload, initial
                         : __('The teams of your company will appear here.')}
                 </EmptyState>
             ) : (
-                <Card>
+                <div className="grid gap-3">
+                {list.tools(teams.length)}
+                {found.length === 0 && <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">Aucun résultat pour cette recherche.</div>}
+                <Card className={found.length === 0 ? 'hidden' : undefined}>
                     <ul className="divide-y divide-border" data-testid="teams">
-                        {teams.map((item) => {
+                        {found.map((item) => {
                             const leads = item.members.filter((m) => (item.leads ?? []).includes(m.id));
                             return (
                                 <li key={item.id}>
@@ -203,6 +208,7 @@ export function TeamsPanel({ teams, people, editable, workspace, reload, initial
                         })}
                     </ul>
                 </Card>
+                </div>
             )}
             <Dialog open={Boolean(team)} onOpenChange={(open) => !open && setSelected(null)}>
                 {team && (

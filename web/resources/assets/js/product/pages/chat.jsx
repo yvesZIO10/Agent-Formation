@@ -20,17 +20,17 @@ import {
 } from '../ui/chat-primitives';
 import { IconButton } from '../ui/icon-button';
 import { Badge, badgeLink } from '../ui/misc';
-import { ARCADE_USE_CASE_PILLS, templates } from '../templates';
-import { TemplatePreviewDialog, TemplateVideoCard } from './TemplateVideoCard';
+import { ARCADE_USE_CASE_PILLS } from '../templates';
 import { parsePartial } from '../canvas/scenario-doc.js';
 import { VoiceConsole, useVoice } from './VoiceMode.jsx';
 // The editor of the canvas is loaded when the canvas opens, not with the thread.
 const Canvas = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.Canvas })));
 const VIDEO_READY = 'La vidéo est prête';
 /** Video production tools whose draft, preview, and final playback live in the Canvas panel. */
-const VIDEO_TOOLS = ['prepare_voiceover', 'generate_music', 'fetch_stock_media', 'capture_product_visual', 'import_media_to_project', 'generate_scene_images', 'generate_scene_videos', 'draft_2d_scene', 'draft_2d_video', 'render_2d_video', 'inspect_recorded_video', 'edit_video', 'mount_video'];
+const VIDEO_TOOLS = ['prepare_voiceover', 'generate_music', 'fetch_stock_media', 'capture_product_visual', 'import_media_to_project', 'generate_scene_images', 'generate_scene_videos', 'draft_2d_scene', 'draft_2d_video', 'render_2d_video', 'make_film', 'inspect_recorded_video', 'edit_video', 'mount_video'];
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { Tooltip } from '../ui/tooltip';
+import { HomeFilmStyles } from './StyleGallery';
 
 /**
  * The thread of the creator. Design and interactions: docs/DESIGN.md. The page
@@ -79,6 +79,7 @@ const toolLabels = () => ({
     generate_scene_videos: 'Plans vidéo générés',
     generate_scene_images: 'Visuels studio générés',
     render_2d_video: 'Rendre la vidéo finale',
+    make_film: "Film d'atelier",
     memory: 'Mémoire de l\'entreprise',
     web_search: 'Recherche web',
     web_fetch: 'Lecture de page web',
@@ -610,6 +611,38 @@ function QuizOfCard({ input }) {
  * What the montage will look like (23/11): the preview the worker makes in a few seconds, read again until it is
  * there, and what changes.
  */
+/** What the click on « Confirmer » orders from the film studio: the whole brief can be read before, never cut for good. */
+function FilmOrderOfCard({ input }) {
+    const [whole, setWhole] = useState(false);
+    const brief = String(input?.brief || '');
+    const long = brief.length > 420 || brief.split('\n').length > 6;
+    return (
+        <div className="grid gap-1.5 text-sm" data-testid="film-order">
+            <p className="font-medium text-label-1">{input?.title}</p>
+            <p className={cn('whitespace-pre-line text-label-2', long && !whole && 'line-clamp-6')} data-testid="film-order-brief">{brief}</p>
+            {long && (
+                <button
+                    type="button"
+                    onClick={() => setWhole((now) => !now)}
+                    aria-expanded={whole}
+                    data-testid="film-order-toggle"
+                    className={cn(badgeLink, 'w-fit')}
+                >
+                    {whole ? 'Réduire le brief' : 'Lire tout le brief'}
+                </button>
+            )}
+            <p className="text-label-2">
+                {input?.retouch ? 'Retouche du dernier film de ce fil.' : input?.style ? `Style : ${input.style}.` : "Style choisi par l'atelier."}
+                {' '}Format : {input?.aspect_ratio || '16:9'}.
+            </p>
+            <p className="rounded-lg bg-fill-1 px-3 py-2 text-label-1" data-testid="film-order-warning">
+                En confirmant, vous lancez la retouche : l&apos;atelier refait le film avec ce changement, ce qui dure de quelques dizaines de minutes
+                à plusieurs heures. Vous pourrez l&apos;annuler depuis le canevas. Un message dira ici quand le film sera prêt.
+            </p>
+        </div>
+    );
+}
+
 function MountOfCard({ call, video, workspace, onOpen }) {
     const [media, setMedia] = useState(null);
     useEffect(() => {
@@ -783,6 +816,7 @@ function ConfirmationCard({ call, onDecide, onOpen, workspace, video }) {
                     {call.name === 'assign_course' && <AssignOfCard input={call.input} workspace={workspace} />}
                     {call.name === 'post_announcement' && <AnnouncementOfCard input={call.input} workspace={workspace} />}
                     {(call.name === 'mount_video' || call.name === 'render_2d_video') && <MountOfCard call={call} video={video} workspace={workspace} onOpen={onOpen} />}
+                    {call.name === 'make_film' && <FilmOrderOfCard input={call.input} />}
                     {call.name === 'call_app_api' && <AppApiOfCard call={call} />}
                     <p className="text-sm text-label-2">{__('Nothing happens until you confirm. Typing yes is not enough: use the buttons.')}</p>
                     <div className="flex justify-end gap-2">
@@ -853,7 +887,7 @@ function DocumentCard({ call, onOpen }) {
             type="button"
             onClick={open}
             disabled={!done}
-            className="group/artifact mt-3 flex w-full max-w-[500px] items-center gap-3.5 rounded-2xl border border-hairline bg-surface p-2.5 pr-3.5 text-left shadow-[0_1px_2px_rgba(17,17,19,0.04)] transition-[border-color,box-shadow,background-color] duration-150 hover:border-stroke hover:shadow-[0_4px_14px_-6px_rgba(17,17,19,0.10)] disabled:cursor-default first:mt-0"
+            className="group/artifact mt-3 flex w-full min-w-0 max-w-[500px] items-center gap-3.5 rounded-2xl border border-hairline bg-surface p-2.5 pr-3.5 text-left shadow-[0_1px_2px_rgba(17,17,19,0.04)] transition-[border-color,box-shadow,background-color] duration-150 hover:border-stroke hover:shadow-[0_4px_14px_-6px_rgba(17,17,19,0.10)] disabled:cursor-default first:mt-0"
             data-testid="document-card"
         >
             <span className="relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-hairline bg-surface-2/85 text-label-2">
@@ -919,11 +953,12 @@ function VideoCard({ video, requestId, targetLesson, onOpen, onAddToCourse, onPl
             : (video.preview_count > 0 ? `${video.preview_count} aperçus` : 'En préparation');
 
     return (
-        <div className="mt-3 grid w-full max-w-[500px] gap-2">
+        // One column that may shrink: a grid track is as wide as its content unless told otherwise, and the card then leaves the thread.
+        <div className="mt-3 grid w-full min-w-0 max-w-[500px] grid-cols-[minmax(0,1fr)] gap-2">
             <button
                 type="button"
                 onClick={() => onOpen?.({ kind: 'video', mediaId: video.id })}
-                className="group/artifact flex w-full items-center gap-3.5 rounded-2xl border border-hairline bg-surface p-2.5 pr-3.5 text-left shadow-[0_1px_2px_rgba(17,17,19,0.04)] transition-[border-color,box-shadow,background-color] duration-150 hover:border-stroke hover:shadow-[0_4px_14px_-6px_rgba(17,17,19,0.10)]"
+                className="group/artifact flex w-full min-w-0 items-center gap-3.5 rounded-2xl border border-hairline bg-surface p-2.5 pr-3.5 text-left shadow-[0_1px_2px_rgba(17,17,19,0.04)] transition-[border-color,box-shadow,background-color] duration-150 hover:border-stroke hover:shadow-[0_4px_14px_-6px_rgba(17,17,19,0.10)]"
                 data-testid="video-card"
             >
                 <span className="relative grid h-12 w-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-hairline bg-surface-2 text-label-2">
@@ -1315,6 +1350,8 @@ function requestLine(request) {
         if (vStatus === 'ready') return 'La vidéo studio est prête.';
         if (vStatus === 'processing') return 'Rendu de la vidéo studio en cours…';
         if (vStatus === 'failed') return 'La génération vidéo a échoué.';
+        const film = { plan: "L'atelier écrit le scénario du film…", review: 'Le scénario du film attend votre validation.', make: "L'atelier fabrique le film…" }[request.video?.film_stage];
+        if (film) return film;
         return 'Vidéo studio en préparation…';
     }
     const run = request.run && request.run.status === 'running' ? request.run : null;
@@ -1972,14 +2009,12 @@ function ArcadeChatHome({ user, workspace, currentThreadId, composer, onPickTemp
     const { threads } = useConversations();
     const scrollRef = useRef(null);
     const [tab, setTab] = useState('templates');
-    const [previewTemplate, setPreviewTemplate] = useState(null);
     const { data: reqData } = useResource(
         () => (workspace?.id ? api('GET', `/api/workspaces/${workspace.id}/training-requests`) : Promise.resolve({ data: [] })),
         workspace?.id ? `home-recents-${workspace.id}` : null,
     );
 
     const firstName = user?.first_name || (user?.name ? String(user.name).split(' ')[0] : '');
-    const allTemplates = templates();
     const quickPills = ARCADE_USE_CASE_PILLS();
 
     // Recent finished videos first, supplemented by recent named conversations so Récents is immediately useful.
@@ -2083,44 +2118,26 @@ function ArcadeChatHome({ user, workspace, currentThreadId, composer, onPickTemp
                                 : 'text-label-3 hover:bg-fill-1 hover:text-label-1',
                         )}
                     >
-                        Modèles
+                        Styles de film
                     </button>
                 </div>
 
                 {tab === 'templates' ? (
-                    <ul className="grid grid-cols-1 gap-x-5 gap-y-6 @[520px]:grid-cols-2 @[820px]:grid-cols-3" data-testid="chat-home-templates-grid">
-                        <li>
-                            <article className="group flex min-w-0 flex-col gap-2.5">
-                                <button
-                                    type="button"
-                                    onClick={() => navigate('/app/inspiration')}
-                                    data-testid="chat-home-add-template"
-                                    className="grid aspect-[16/10] w-full place-items-center rounded-2xl border border-hairline bg-surface text-label-2 transition-colors duration-150 hover:border-stroke hover:bg-fill-1 hover:text-label-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                >
-                                    <Plus className="size-5" aria-hidden />
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => navigate('/app/inspiration')}
-                                    className="block truncate px-0.5 text-left text-[14px] font-medium leading-snug text-label-1 transition-colors group-hover:text-primary"
-                                >
-                                    Explorer les styles
-                                </button>
-                            </article>
-                        </li>
-                        {allTemplates.map((t) => (
-                            <li key={t.id}>
-                                <TemplateVideoCard
-                                    template={t}
-                                    onPreview={setPreviewTemplate}
-                                    onUse={pickTemplate}
-                                />
-                            </li>
-                        ))}
-                    </ul>
+                    <div className="grid gap-4" data-testid="chat-home-templates-grid">
+                        <HomeFilmStyles
+                            workspace={workspace}
+                            onPick={(prompt, style) => pickTemplate({
+                                id: style?.slug || 'new-style',
+                                title: style?.name || 'Créer mon style',
+                                thumbnail: style?.poster || null,
+                                prompt,
+                                creationMode: 'capsule',
+                            })}
+                        />
+                    </div>
                 ) : recentItems.length === 0 ? (
                     <EmptyState icon={Film} title="Aucune création récente">
-                        Choisissez un modèle ou décrivez votre première vidéo ci-dessus pour démarrer.
+                        Choisissez un style de film ou décrivez votre première vidéo ci-dessus pour démarrer.
                     </EmptyState>
                 ) : (
                     <ul className="grid grid-cols-1 gap-x-5 gap-y-6 @[520px]:grid-cols-2 @[820px]:grid-cols-3" data-testid="chat-home-recents-grid">
@@ -2139,12 +2156,6 @@ function ArcadeChatHome({ user, workspace, currentThreadId, composer, onPickTemp
                     </ul>
                 )}
             </section>
-            <TemplatePreviewDialog
-                template={previewTemplate}
-                open={Boolean(previewTemplate)}
-                onOpenChange={(open) => !open && setPreviewTemplate(null)}
-                onUse={pickTemplate}
-            />
         </div>
     );
 }
@@ -2175,9 +2186,8 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
         creationMode: t.creationMode || null,
         template: t,
     }));
-    const slashMatches = slash !== null
-        ? templateItems(templates().filter((t) => `${t.software} ${t.title} ${t.originalName || ''} ${t.tagline || ''} ${t.prompt}`.toLowerCase().includes(slash)))
-        : [];
+    // The slash menu listed the 14 templates of the old engine: a film now starts from a style, on the home.
+    const slashMatches = [];
     const modeItems = setCreationMode ? CREATION_MODES().map((m) => ({
         key: `mode-${m.key}`,
         label: m.label,
@@ -2249,7 +2259,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
             ariaLabel={__('Your message')}
             placeholder={running
                 ? __('Keep going: your messages are sent one after the other…')
-                : (activeModeObj?.placeholder || placeholderOverride || 'Décrivez votre vidéo ou utilisez un modèle…')}
+                : (activeModeObj?.placeholder || placeholderOverride || 'Décrivez votre vidéo ou choisissez un style…')}
             onBlur={() => setTimeout(() => setPlus(false), 150)}
             onDropFiles={onFiles}
             onPaste={(e) => {

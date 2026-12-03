@@ -20,7 +20,7 @@ use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 /**
  * Generates high-craft AI video clips (MP4 via OpenRouter's advanced video models like Google Veo 3.1
  * or ByteDance Seedance 2.5) and stores them privately in MinIO under `assets/<name>.mp4` so
- * `draft_2d_scene` can embed them either full-bleed behind crisp animated typography/HUD overlays
+ * `make_film` can embed them either full-bleed behind crisp animated typography/HUD overlays
  * or framed inside a sleek rounded PiP / split-screen card.
  */
 final class GenerateSceneVideosTool extends TrainingTool
@@ -48,7 +48,7 @@ final class GenerateSceneVideosTool extends TrainingTool
     {
         return [
             'name' => $this->name(),
-            'description' => "Génère jusqu'à 3 plans vidéo cinéma générés par IA (1080p MP4, lancés en parallèle) et les enregistre localement sous `assets/<nom>.mp4` pour les incruster ensuite dans tes scènes `draft_2d_scene` (soit en arrière-plan cinéma plein écran sous une typographie cinétique / des cartes animées, soit dans un cadre arrondi / écran partagé). "
+            'description' => "Génère jusqu'à 3 plans vidéo cinéma générés par IA (1080p MP4, lancés en parallèle) et les enregistre localement sous `assets/<nom>.mp4` pour les incruster ensuite dans tes scènes `make_film` (soit en arrière-plan cinéma plein écran sous une typographie cinétique / des cartes animées, soit dans un cadre arrondi / écran partagé). "
                 . "UTILISE CET OUTIL en tant que Directeur Artistique dès que la présence humaine, un décor réel, une gestuelle métier ou une ambiance cinéma renforcent l'objectif du créateur (onboarding, sécurité terrain/atelier, relation client, management, santé, RSE, film de marque ou mix vidéo réaliste + motion design), même si le créateur n'a pas mentionné explicitement « vidéo IA ». "
                 . "CONSEILS DE QUALITÉ CINÉMA : écris le `prompt` en ANGLAIS descriptif de chef opérateur (sujet précis, éclairage, mouvement de caméra lent et fluide, profondeur de champ, palette chromatique harmonisée avec les scènes 2D, ZÉRO texte à l'écran). Privilégie 1 à 3 plans forts (ouverture cinéma, plan métier au milieu, conclusion) plutôt que de surcharger chaque scène. "
                 . "Ne mentionne jamais les noms techniques des modèles ni des fournisseurs au créateur.",
@@ -204,9 +204,7 @@ final class GenerateSceneVideosTool extends TrainingTool
         return [
             'generated' => $generated,
             'available_videos' => $availableVideos,
-            'next' => "Tes plans vidéo IA sont prêts dans `assets/`. Utilise-les maintenant dans `draft_2d_scene` :\n"
-                . "- **Plein écran cinéma + surimpression 2D** : passe `video_asset: \"assets/nom.mp4\"`, mets `html, body { background: transparent; }` dans le HTML de la scène, ajoute un léger voile dégradé sombre (`linear-gradient`) pour un contraste parfait et anime ta typographie cinétique / cartes / badges par-dessus.\n"
-                . "- **Incrustation dans une carte / écran partagé / cadre arrondi** : passe `video_asset: \"assets/nom.mp4\"` ET place `<div data-ai-video=\"assets/nom.mp4\" style=\"position:absolute; left:920px; top:140px; width:880px; height:640px; border-radius:28px;\"></div>` dans le HTML (la plateforme cale automatiquement la vidéo dans ce cadre précis à 60 ips, avec flou et transitions cinéma synchronisés !).",
+            'next' => "Ces médias sont réunis pour le film : l'atelier les recevra tous avec `make_film` et les montrera tels quels. Dis dans son `brief` où chacun doit servir, en le nommant par son fichier.",
         ];
     }
 }

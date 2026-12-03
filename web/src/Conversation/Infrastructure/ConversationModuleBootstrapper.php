@@ -45,6 +45,7 @@ use Conversation\Application\Tools\FetchStockMediaTool;
 use Conversation\Application\Tools\GenerateMusicTool;
 use Conversation\Application\Tools\GenerateSceneImagesTool;
 use Conversation\Application\Tools\GenerateSceneVideosTool;
+use Conversation\Application\Tools\MakeFilmTool;
 use Conversation\Application\Tools\ManageCourseLessonsTool;
 use Conversation\Application\Tools\MemoryTool;
 use Conversation\Application\Tools\MountVideoTool;
@@ -70,9 +71,13 @@ use Shared\Infrastructure\BootstrapperInterface;
 /** The tools Claude has in the thread of a creator (brief, lot 3). Which ones wait for a click: ConversationToolbox::CONFIRMED. */
 class ConversationModuleBootstrapper implements BootstrapperInterface
 {
+    /**
+     * Since 03/12/2026 a film that does not film a software is made by the film studio (`make_film`), and by it alone:
+     * the server 2D engine (draft_2d_video, draft_2d_scene, render_2d_video, prepare_voiceover, search_style_references)
+     * is no longer given to the agent. Its code and its videos stay; putting the classes back here brings it back.
+     */
     public const TOOLS = [
         AskQuestionsTool::class,
-        SearchStyleReferencesTool::class,
         CreateTrainingRequestTool::class,
         GetJobStatusTool::class,
         UpdateScenarioTool::class,
@@ -85,15 +90,12 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         EditVideoTool::class,
         MountVideoTool::class,
         RetouchInOpenScreenTool::class,
-        Draft2dSceneTool::class,
-        Draft2dVideoTool::class,
         FetchStockMediaTool::class,
-        PrepareVoiceoverTool::class,
         GenerateMusicTool::class,
         GenerateSceneImagesTool::class,
         GenerateSceneVideosTool::class,
         MemoryTool::class,
-        Render2dVideoTool::class,
+        MakeFilmTool::class,
         FindTutorialsTool::class,
         BuildCourseTool::class,
         ManageCourseLessonsTool::class,

@@ -1,0 +1,296 @@
+// Le facteur de l'atelier : il prend le prochain film commandé à la plateforme, lance le réalisateur (produire.mjs),
+// puis envoie le film au stockage et le dit à la plateforme. Un film à la fois.
+//
+// Le facteur tourne en root, le réalisateur sous le compte `studio`, avec un environnement réduit : l'agent, qui a
+// tous les droits dans son dossier, ne voit ni le jeton de la plateforme, ni les projets et les styles des autres
+// entreprises (fermés à `studio` hors de leur propre film).
+// ponytail: le conteneur garde le réseau de la plateforme ; un réseau à part avec un relais de sortie quand on passe en production.
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawn, spawnSync, execFileSync } from 'node:child_process';
+
+const PLATEFORME = process.env.PLATFORM_URL;
+const JETON = process.env.FILM_STUDIO_TOKEN;
+const DONNEES = process.env.FILM_DATA_DIR || '/data';
+const MES_STYLES = '/home/studio/lemo-my-styles';
+const TAILLE_MAX = 2 * 1024 ** 3;
+const PORT_IMAGES = 8090;
+const UUID = /^[0-9a-f-]{36}$/i;
+const EN_COURS = path.join(DONNEES, 'en-cours.json');
+const SOUS_STUDIO = ['--reuid=studio', '--regid=studio', '--init-groups'];
+if (!PLATEFORME || !JETON || !process.env.ANTHROPIC_API_KEY) {
+  console.error('✗ PLATFORM_URL, FILM_STUDIO_TOKEN et ANTHROPIC_API_KEY sont attendus');
+  process.exit(2);
+}
+
+const attendre = (s) => new Promise((r) => setTimeout(r, s * 1000));
+const appel = (chemin, corps = {}) => fetch(`${PLATEFORME}/api/film-studio${chemin}`, {
+  method: 'POST',
+  headers: { Authorization: `Bearer ${JETON}`, 'Content-Type': 'application/json' },
+  body: JSON.stringify(corps),
+});
+
+/** Un fichier que l'agent nomme : seulement dans le dossier de son film, jamais ailleurs (pas même par un lien). */
+export function dansLeDossier(dossier, chemin) {
+  if (typeof chemin !== 'string' || chemin === '') return null;
+  let vrai;
+  try { vrai = fs.realpathSync(path.resolve(dossier, chemin)); } catch { return null; }
+  return vrai.startsWith(fs.realpathSync(dossier) + path.sep) && fs.statSync(vrai).isFile() ? vrai : null;
+}
+
+/**
+ * Le relais des images : le réalisateur n'a pas le jeton de la plateforme, donc son script (gen_image.py) demande ici,
+ * sur la machine même, et le facteur demande à la plateforme pour le film en cours, et pour lui seul.
+ */
+function relaisImages(film) {
+  return http.createServer((demande, reponse) => {
+    const morceaux = [];
+    demande.on('data', (m) => morceaux.push(m)).on('end', async () => {
+      const repondre = (statut, corps) => reponse.writeHead(statut, { 'Content-Type': 'application/json' }).end(JSON.stringify(corps));
+      if (demande.url === '/check') return repondre(200, {});
+      if (demande.url !== '/image' || demande.method !== 'POST') return repondre(404, {});
+      try {
+        const recu = await fetch(`${PLATEFORME}/api/film-studio/jobs/${film}/image`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${JETON}`, 'Content-Type': 'application/json' },
+          body: Buffer.concat(morceaux),
+        });
+        repondre(recu.status, await recu.json().catch(() => ({})));
+      } catch (e) {
+        repondre(502, { message: e.message });
+      }
+    });
+  }).listen(PORT_IMAGES, '127.0.0.1');
+}
+
+async function fabriquer(tache) {
+  if (!UUID.test(tache.job) || !UUID.test(tache.workspace)) throw new Error('tâche mal formée');
+  const scenario = tache.stage === 'plan';
+  const dossier = path.join(DONNEES, 'jobs', tache.job);
+  const styles = path.join(DONNEES, 'styles', tache.workspace);
+  fs.mkdirSync(dossier, { recursive: true });
+  fs.mkdirSync(styles, { recursive: true });
+  for (const reste of ['livraison.json', 'plan.json', 'avancement.json']) fs.rmSync(path.join(dossier, reste), { force: true });
+  fs.writeFileSync(path.join(dossier, 'brief.md'), String(tache.brief || ''));
+  if (tache.logo_url) {
+    const logo = await fetch(tache.logo_url).catch(() => null);
+    if (logo?.ok) fs.writeFileSync(path.join(dossier, 'logo.png'), Buffer.from(await logo.arrayBuffer()));
+  }
+  // Un film hybride : ce que le créateur a réuni pour ce film (captures de son produit, photos, plans), à montrer tel quel.
+  const medias = path.join(dossier, 'medias');
+  fs.rmSync(medias, { recursive: true, force: true });
+  const recus = [];
+  for (const media of Array.isArray(tache.media) ? tache.media : []) {
+    if (typeof media?.name !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,80}$/.test(media.name)) continue;
+    const reponse = await fetch(media.url).catch(() => null);
+    if (!reponse?.ok || Number(reponse.headers.get('content-length') || 0) > 400 * 1024 ** 2) {
+      console.error(`média ${media.name} non reçu (${reponse?.status ?? 'injoignable'})`);
+      continue;
+    }
+    fs.mkdirSync(medias, { recursive: true });
+    fs.writeFileSync(path.join(medias, media.name), Buffer.from(await reponse.arrayBuffer()));
+    recus.push(`- \`${media.name}\` : ${media.kind === 'video' ? 'vidéo' : 'image'}`);
+  }
+  if (recus.length) {
+    fs.writeFileSync(path.join(medias, 'LISEZ-MOI.md'), `Médias fournis par le créateur pour ce film : de vraies captures de son produit, des photos ou des plans.\nMontre-les tels qu'ils sont (cadrés, zoomés, annotés, animés), sans les redessiner.\n\n${recus.join('\n')}\n`);
+  }
+  // Un style que l'entreprise a supprimé : ses fichiers partent ici, avec sa ligne dans la liste que la bibliothèque lit.
+  for (const supprime of Array.isArray(tache.deleted_styles) ? tache.deleted_styles : []) {
+    if (typeof supprime !== 'string' || !/^[a-z0-9][a-z0-9-]{1,40}$/.test(supprime) || !fs.existsSync(path.join(styles, supprime))) continue;
+    fs.rmSync(path.join(styles, supprime), { recursive: true, force: true });
+    const liste = path.join(styles, 'README.md');
+    if (fs.existsSync(liste)) {
+      fs.writeFileSync(liste, fs.readFileSync(liste, 'utf8').split('\n').filter((ligne) => !new RegExp(`(^|[^a-z0-9-])${supprime}([^a-z0-9-]|$)`).test(ligne)).join('\n'));
+    }
+    console.log(`style ${supprime} supprimé pour cette entreprise`);
+  }
+  // Les styles déjà là avant ce film : celui qui apparaît pendant un travail de création de style est le style créé.
+  const dossiersDeStyle = () => fs.readdirSync(styles, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+  const stylesAvant = dossiersDeStyle();
+  // Les styles gardés par cette entreprise, là où la bibliothèque les cherche.
+  fs.rmSync(MES_STYLES, { force: true });
+  fs.symlinkSync(styles, MES_STYLES);
+  // Un essai de cette même étape qui n'a pas abouti (atelier redémarré, panne, échec) a laissé sa marque et sa session :
+  // l'essai suivant la continue, il ne refait pas ce qui est déjà payé.
+  const marque = path.join(dossier, '.essai');
+  const cetEssai = `${tache.id}:${tache.stage}:${tache.mode}`;
+  let coupee = '';
+  let dernier = '';
+  try { coupee = fs.readFileSync(path.join(dossier, '.session'), 'utf8').trim(); } catch {}
+  try { dernier = fs.readFileSync(marque, 'utf8').trim(); } catch {}
+  const continuer = dernier === cetEssai && UUID.test(coupee);
+  fs.writeFileSync(marque, cetEssai);
+  execFileSync('chown', ['-R', 'studio:studio', dossier, styles]);
+  const images = relaisImages(tache.id);
+  fs.writeFileSync(EN_COURS, JSON.stringify({ id: tache.id }));
+  const lire = (nom) => { try { return JSON.parse(fs.readFileSync(path.join(dossier, nom), 'utf8')); } catch { return null; } };
+  let annule = false;
+  let battement = null;
+
+  try {
+    const code = await new Promise((fini) => {
+      // Dans son propre groupe : une annulation l'arrête avec tout ce qu'il a lancé.
+      const enfant = spawn('setpriv', [...SOUS_STUDIO, 'node', '/opt/film-studio/produire.mjs'], {
+        cwd: dossier,
+        stdio: 'inherit',
+        detached: true,
+        env: {
+          PATH: process.env.PATH, HOME: '/home/studio', LANG: 'C.UTF-8',
+          ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
+          LEMO_OPUSCAR_HOME: process.env.LEMO_OPUSCAR_HOME,
+          FILM_JOB_DIR: dossier, CLAUDE_CONFIG_DIR: path.join(dossier, '.claude'),
+          FILM_STAGE: scenario ? 'plan' : 'make', FILM_MODE: String(tache.mode || 'first'),
+          FILM_NEW_STYLE: typeof tache.new_style === 'string' ? tache.new_style.slice(0, 60) : '',
+          FILM_RESUME: continuer ? coupee : (tache.resume || ''),
+          FILM_CONTINUE: continuer ? '1' : '',
+          FILM_MODEL: process.env.FILM_MODEL || '', FILM_EFFORT: process.env.FILM_EFFORT || '',
+          FILM_BUDGET_USD: process.env.FILM_BUDGET_USD || '15',
+          FILM_MAX_WORKERS: process.env.FILM_MAX_WORKERS || '2',
+          FILM_IMAGE_RELAY: `http://127.0.0.1:${PORT_IMAGES}`,
+          DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+          BASH_DEFAULT_TIMEOUT_MS: '1800000', BASH_MAX_TIMEOUT_MS: '3600000', CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: '0',
+        },
+      }).on('exit', fini).on('error', () => fini(1));
+      // Toutes les 20 secondes : où en est le réalisateur (avancement.json), dit à la plateforme pour le créateur.
+      // C'est aussi le signe de vie de l'essai ; et un 404 veut dire que le créateur a annulé son film : on arrête.
+      let dit = '';
+      battement = setInterval(async () => {
+        const ou = lire('avancement.json');
+        const corps = ou && typeof ou.etape === 'string' ? { step: ou.etape, detail: String(ou.detail || '').slice(0, 160) } : {};
+        const reponse = await appel(`/jobs/${tache.id}/progress`, corps).catch(() => null);
+        if (reponse?.status === 404 && !annule) {
+          annule = true;
+          try { process.kill(-enfant.pid, 'SIGTERM'); } catch {}
+        } else if (corps.step && JSON.stringify(corps) !== dit) {
+          dit = JSON.stringify(corps);
+          console.log(`  · ${corps.step} : ${corps.detail}`);
+        }
+      }, 20_000);
+    });
+    clearInterval(battement);
+    if (annule) {
+      console.log(`film ${tache.id} annulé par son créateur : arrêté`);
+      return;
+    }
+
+    if (scenario) {
+      const plan = lire('plan.json');
+      const traitement = dansLeDossier(dossier, plan?.traitement);
+      if (code !== 0 || !traitement) throw new Error("l'atelier n'a pas écrit de scénario");
+      const envoyees = [];
+      const noms = Object.keys(tache.plan_upload_urls || {});
+      for (const image of (Array.isArray(plan.images) ? plan.images : []).map((i) => dansLeDossier(dossier, i)).filter(Boolean).slice(0, noms.length)) {
+        // Toujours un PNG de 1920 de large au plus, quoi que le réalisateur ait rendu.
+        const png = path.join('/tmp', `plan-${envoyees.length}.png`);
+        try {
+          execFileSync('setpriv', [...SOUS_STUDIO, 'ffmpeg', '-loglevel', 'error', '-y', '-i', image, '-vf', "scale='min(1920,iw)':-2", '-frames:v', '1', png]);
+          const nom = noms[envoyees.length];
+          const envoi = await fetch(tache.plan_upload_urls[nom], { method: 'PUT', headers: { 'Content-Type': 'image/png' }, body: fs.readFileSync(png) });
+          if (envoi.ok) envoyees.push(nom);
+        } catch (e) {
+          console.error(`image du scénario non envoyée : ${e.message.split('\n')[0]}`);
+        }
+      }
+      const ecrit = { treatment: fs.readFileSync(traitement, 'utf8').slice(0, 39_000), images: envoyees, bilan: lire('bilan.json') || {} };
+      // Comme pour un film : une plateforme qui redémarre à cet instant ne doit pas faire perdre le scénario.
+      let recu = null;
+      for (let essai = 1; essai <= 10 && !recu?.ok; essai++) {
+        recu = await appel(`/jobs/${tache.id}/plan`, ecrit).catch(() => null);
+        if (recu && recu.status >= 400 && recu.status < 500) break;
+        if (!recu?.ok) await attendre(30);
+      }
+      if (!recu?.ok) throw new Error(`la plateforme a refusé le scénario (${recu?.status ?? 'injoignable'})`);
+      fs.rmSync(marque, { force: true });
+      console.log(`✓ scénario du film ${tache.id} écrit (${envoyees.length} image${envoyees.length > 1 ? 's' : ''})`);
+      return;
+    }
+
+    const livraison = lire('livraison.json');
+    const film = dansLeDossier(dossier, livraison?.film);
+    if (code !== 0 || !film) throw new Error(String(livraison?.echec || "l'atelier n'a pas livré de film").slice(0, 280));
+    const octets = fs.statSync(film).size;
+    if (octets > TAILLE_MAX) throw new Error('le film dépasse 2 Go');
+    const duree = Number(execFileSync('setpriv', [...SOUS_STUDIO, 'ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', film], { encoding: 'utf8' }));
+    const contenu = fs.readFileSync(film);
+    const envoi = await fetch(tache.upload_url, { method: 'PUT', headers: { 'Content-Type': 'video/mp4' }, body: contenu });
+    if (!envoi.ok) throw new Error(`le stockage a refusé le film (${envoi.status})`);
+    // Le même fichier, à télécharger tel quel (bouton Exporter, paquet SCORM). Sans lui le film se lit quand même.
+    if (tache.download_upload_url) {
+      const copie = await fetch(tache.download_upload_url, { method: 'PUT', headers: { 'Content-Type': 'video/mp4' }, body: contenu }).catch(() => null);
+      if (!copie?.ok) console.error(`le fichier à télécharger n'a pas été envoyé (${copie?.status ?? 'injoignable'})`);
+    }
+    const srt = dansLeDossier(dossier, livraison.sous_titres);
+    // Le style gardé par ce travail : le dossier apparu chez l'entreprise, que le réalisateur l'ait signalé ou non.
+    const apparus = dossiersDeStyle().filter((nom) => !stylesAvant.includes(nom));
+    const annonce = typeof livraison.style?.slug === 'string' ? livraison.style.slug : '';
+    const styleCree = !tache.new_style ? null : apparus.includes(annonce) ? annonce : apparus.length === 1 ? apparus[0] : null;
+    if (tache.new_style && !styleCree) console.error(`style « ${tache.new_style} » : aucun dossier de style n'est apparu (${apparus.length} nouveaux)`);
+    const livre = {
+      size: octets,
+      sha256: crypto.createHash('sha256').update(contenu).digest('hex'),
+      duration_ms: Math.round(duree * 1000),
+      subtitles: srt && fs.statSync(srt).size <= 200_000 ? fs.readFileSync(srt, 'utf8') : '',
+      bilan: lire('bilan.json') || {},
+      // Le style que ce film a servi à créer, gardé du côté de l'atelier : la plateforme le propose à son créateur.
+      style: styleCree ? { slug: styleCree } : null,
+    };
+    // Des heures de travail tiennent à cet appel : une plateforme qui redémarre à cet instant ne doit pas les perdre.
+    let recu = null;
+    for (let essai = 1; essai <= 10 && !recu?.ok; essai++) {
+      recu = await appel(`/jobs/${tache.id}/complete`, livre).catch(() => null);
+      if (recu && recu.status >= 400 && recu.status < 500) break;
+      if (!recu?.ok) await attendre(30);
+    }
+    if (!recu?.ok) throw new Error(`la plateforme a refusé le film (${recu?.status ?? 'injoignable'})`);
+    fs.rmSync(marque, { force: true });
+    console.log(`✓ film ${tache.id} livré (${Math.round(octets / 1e6)} Mo, ${Math.round(duree)} s)`);
+  } finally {
+    clearInterval(battement);
+    images.close();
+    fs.rmSync(EN_COURS, { force: true });
+    // Rien du réalisateur ne survit à son film : ni rendu en arrière-plan, ni navigateur oublié.
+    spawnSync('setpriv', [...SOUS_STUDIO, 'sh', '-c', 'kill -KILL -1'], { stdio: 'ignore' });
+    // Fermé jusqu'au prochain film de cette entreprise : l'agent d'une autre ne peut rien y lire.
+    execFileSync('chown', ['-R', 'root:root', dossier, styles]);
+    execFileSync('chmod', ['700', dossier, styles]);
+    spawn('find', ['/tmp', '-mindepth', '1', '-user', 'studio', '-delete'], { stdio: 'ignore' });
+  }
+}
+
+if (process.argv[1] === new URL(import.meta.url).pathname) {
+  console.log(`atelier de films : à l'écoute de ${PLATEFORME}`);
+  // Un film était en cours quand l'atelier s'est arrêté (redémarrage, panne) : il est rendu à la plateforme sans compter
+  // d'essai, et repris aussitôt dans sa session. Sans cela, il attendrait trois heures avant d'être repris.
+  for (let essai = 0; fs.existsSync(EN_COURS) && essai < 40; essai++) {
+    try {
+      const { id } = JSON.parse(fs.readFileSync(EN_COURS, 'utf8'));
+      const rendu = UUID.test(id) ? await appel(`/jobs/${id}/fail`, { reason: 'atelier redémarré', interrupted: true }) : null;
+      if (!rendu || rendu.ok || rendu.status === 404) {
+        fs.rmSync(EN_COURS, { force: true });
+        if (rendu?.ok) console.log(`film ${id} interrompu : rendu à la plateforme pour être repris`);
+      }
+    } catch {
+      await attendre(15);
+    }
+  }
+  for (;;) {
+    let tache = null;
+    try {
+      const reponse = await appel('/jobs/next');
+      if (reponse.status === 200) tache = await reponse.json();
+      else if (reponse.status !== 204) console.error(`la plateforme répond ${reponse.status}`);
+    } catch (e) {
+      console.error(`plateforme injoignable : ${e.message}`);
+    }
+    if (!tache) { await attendre(15); continue; }
+    console.log(`→ film ${tache.id} (essai ${tache.attempt}, ${{ plan: 'scénario', make: 'fabrication' }[tache.stage] || tache.stage}${tache.mode && tache.mode !== 'first' ? ` · ${tache.mode}` : ''})`);
+    try {
+      await fabriquer(tache);
+    } catch (e) {
+      console.error(`✗ film ${tache.id} : ${e.message}`);
+      await appel(`/jobs/${tache.id}/fail`, { reason: e.message }).catch(() => {});
+    }
+  }
+}

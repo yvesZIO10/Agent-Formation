@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Cpu, HardDrive, MonitorSmartphone, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
+import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader, useListTools } from '../common';
 import { api, boot, canManage, canSeeTeams, cn, dateTimeOf, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
@@ -225,6 +225,7 @@ export function Workstations() {
     const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', path) : null), workspace.id);
 
     // Live refresh every 15 seconds while viewing the supervision page.
+    const list = useListTools({ text: (w) => `${w.name} ${w.user?.name ?? ''} ${w.owner?.name ?? ''}`, placeholder: 'Rechercher un poste', testId: 'workstations-tools' });
     useEffect(() => {
         if (!allowed) return undefined;
         const timer = setInterval(() => reload(), 15000);
@@ -254,10 +255,12 @@ export function Workstations() {
                     {boot.agent?.store || boot.agent?.installer ? __('Once the agent is installed, pair your PC.') : __('Install the app on your PC, then pair it.')}
                 </EmptyState>
             )}
-            {data && data.data.length > 0 && (
+            <div className="pb-3 empty:hidden">{list.tools(data?.data.length ?? 0)}</div>
+            {data && data.data.length > 0 && list.apply(data.data).length === 0 && <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">Aucun résultat pour cette recherche.</div>}
+            {data && list.apply(data.data).length > 0 && (
                 <Card>
                     <ul className="divide-y divide-border" data-testid="workstations">
-                        {data.data.map((item) => {
+                        {list.apply(data.data).map((item) => {
                             const meta = liveMeta(item.live_status ?? (item.status === 'active' ? 'offline' : 'revoked'));
                             const Icon = meta.icon;
                             const disk = fmtDisk(item.disk_free_mb);

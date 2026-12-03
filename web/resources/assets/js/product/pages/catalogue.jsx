@@ -8,7 +8,7 @@ import { api, humanError, useResource } from '../lib';
 import { useSession } from '../shell';
 import { ArtifactCard } from '../ui/artifact-card';
 import { Button } from '../ui/button';
-import { Input } from '../ui/input';
+import { SearchField } from '../ui/input';
 import { Card } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Tooltip } from '../ui/tooltip';
@@ -255,8 +255,7 @@ export function Catalogue() {
                 <section className="grid gap-4">
                     <div className="flex flex-wrap items-center gap-2">
                         <div className="relative min-w-56 flex-1">
-                            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-label-3" aria-hidden />
-                            <Input type="search" value={query} onChange={(e) => setParam('q', e.target.value)} placeholder={__('Search a course')} aria-label={__('Search a course')} className="pl-9" />
+                            <SearchField value={query} onChange={(e) => setParam('q', e.target.value)} placeholder={__('Search a course')} aria-label={__('Search a course')} />
                         </div>
                         {software.length > 0 && (
                             <Select className="w-full sm:w-44" aria-label={__('Software')} value={filters.software} onValueChange={set('software')} options={[{ value: ALL, label: __('All software') }, ...software]} />

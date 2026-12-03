@@ -94,7 +94,7 @@ final class SearchKnowledgeBaseTool implements ConversationTool, AgentToolInterf
             'chunks' => $res['chunks'],
             'assets' => $res['assets'],
             'hint' => count($res['assets']) > 0
-                ? 'Des assets de l\'entreprise correspondent : utilise `use_knowledge_asset` avec `action: "import_to_video"` et leurs `id` pour les intégrer directement dans `draft_2d_video` / `draft_2d_scene`.'
+                ? 'Des assets de l\'entreprise correspondent : utilise `use_knowledge_asset` avec `action: "import_to_video"` et leurs `id` pour les intégrer directement dans `make_film`.'
                 : 'Utilise `use_knowledge_asset` avec `action: "read"` et un `item_id` si tu as besoin du texte complet d\'un document.',
         ];
     }

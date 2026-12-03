@@ -160,6 +160,9 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/media/[uuid:mid]/hls/[:name]',
         'GET /api/workspaces/[uuid:id]/media/[uuid:mid]/preview/[:page]',
         'PUT /api/workspaces/[uuid:id]/media/[uuid:mid]/layouts',
+        // A film of the film studio: its creator validates its scenario or gives it up (FilmStudioTest).
+        'POST /api/workspaces/[uuid:id]/media/[uuid:mid]/film/[validate|cancel|keep-style|drop-style:decision]',
+        'DELETE /api/workspaces/[uuid:id]/film-styles/[:slug]',
         'GET /api/workspaces/[uuid:id]/guide-theme',
         'PUT /api/workspaces/[uuid:id]/guide-theme',
         'PUT /api/workspaces/[uuid:id]/appearance',
@@ -173,6 +176,12 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/logo',
         'POST /api/workspaces/[uuid:id]/logo',
         'DELETE /api/workspaces/[uuid:id]/logo',
+        // The Brand Kit of a company (PR 246): its colours, fonts and logos, the charter it is read from, its images.
+        'GET /api/workspaces/[uuid:id]/brand-kit',
+        'PATCH /api/workspaces/[uuid:id]/brand-kit',
+        'POST /api/workspaces/[uuid:id]/brand-kit/extract',
+        'POST /api/workspaces/[uuid:id]/brand-kit/assets',
+        'GET /api/workspaces/[uuid:id]/brand-kit/assets/[*:key]',
         'GET /api/workspaces/[uuid:id]/training-requests/[uuid:rid]/journal',
         'GET /api/workspaces/[uuid:id]/training-requests/[uuid:rid]/previews/[i:version]/[i:step]',
         'GET /api/workspaces/[uuid:id]/forbidden-actions',
@@ -422,6 +431,11 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/media-worker/jobs/next',
         'POST /api/media-worker/jobs/[uuid:id]/uploads',
         'POST /api/media-worker/jobs/[uuid:id]/[complete|fail:result]',
+        // The film studio of the platform: its own token, 404 for anyone else (FilmStudioTest).
+        'POST /api/film-studio/jobs/next',
+        'POST /api/film-studio/jobs/[uuid:id]/[complete|fail:result]',
+        'POST /api/film-studio/jobs/[uuid:id]/image',
+        'POST /api/film-studio/jobs/[uuid:id]/[plan|progress:what]',
         // A page of a guide for the worker's Chromium: only by its signed link, 404 otherwise (GuideRenderTest).
         'GET /render/[uuid:id]/[:page]',
         // The public check of a certificate: valid or revoked, the name, the course, the date (CertificatesTest).

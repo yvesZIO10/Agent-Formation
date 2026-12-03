@@ -6,7 +6,7 @@ import { ConfirmDialog, EmptyState, LoadError, Loading, PageHeader } from '../co
 import { cn, dateTimeOf, humanError, useResource } from '../lib';
 import { Button } from '../ui/button';
 import { Dialog, DialogClose, DialogContent } from '../ui/dialog';
-import { Input, Label, NumberInput, Textarea } from '../ui/input';
+import { Input, Label, NumberInput, SearchField, Textarea } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Checkbox, Switch } from '../ui/switch';
@@ -278,8 +278,7 @@ function Catalog({ reload }) {
         <div className="grid gap-4">
             <form className="flex flex-col gap-2 sm:flex-row" onSubmit={submit}>
                 <div className="relative flex-1">
-                    <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-label-3" aria-hidden />
-                    <Input type="search" className="pl-9" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={__('Search: gpt, gemini, mistral, image, embedding…')} aria-label={__('Search')} />
+                    <SearchField value={query} onChange={(e) => setQuery(e.target.value)} placeholder={__('Search: gpt, gemini, mistral, image, embedding…')} aria-label={__('Search')} />
                 </div>
                 <Select
                     aria-label={__('Type')}

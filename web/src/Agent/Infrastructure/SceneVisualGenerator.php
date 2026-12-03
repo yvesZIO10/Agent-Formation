@@ -30,6 +30,10 @@ class SceneVisualGenerator
         'qwen/qwen-image-2.1-pro' => 'Qwen Image 2.1 Pro',
     ];
 
+    public const MAX_REFERENCES = 6;
+    /** What every image model draws: used when the list of a model cannot be read. */
+    private const COMMON_ASPECTS = ['16:9', '1:1', '3:4', '4:3', '9:16'];
+    private const ASPECT = '/\A(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)\z/';
     private const MAX_SECONDS = 120.0;
     private const MAX_BYTES = 24 * 1024 * 1024;
     private const NO_TEXT_SUFFIX = ' High-craft studio lighting, crisp composition, strictly NO text, NO letters, NO words, NO numbers, NO captions, NO watermarks anywhere in the image.';
@@ -51,6 +55,9 @@ class SceneVisualGenerator
     ) {
     }
 
+    /** @var array<string,list<string>> the formats of each OpenRouter model, once read */
+    private array $aspects = [];
+
     public function isConfigured(): bool
     {
         return trim((string) $this->openRouterKey) !== '' || trim((string) $this->openAiKey) !== '';
@@ -69,14 +76,25 @@ class SceneVisualGenerator
     /**
      * Generates a single high-craft raster image (PNG/JPEG/WebP).
      *
+     * `$references` are images the new one must match (a character sheet, a prop): the film studio sends them so a
+     * character stays the same from one drawing to the next. `$raw` sends the prompt as written, for a caller whose
+     * prompt already says the whole look (the film library): no studio-lighting, no-text suffix.
+     *
+     * @param list<array{bytes:string,mime:string}> $references
      * @return array{bytes:string,mime:string,ext:string,provider:string,model:string}
      */
     public function generate(
         string $prompt,
         string $aspect = '16:9',
         ?string $model = null,
+        array $references = [],
+        bool $raw = false,
     ): array {
-        $cleanPrompt = trim($prompt) . self::NO_TEXT_SUFFIX;
+        $cleanPrompt = trim($prompt) . ($raw ? '' : self::NO_TEXT_SUFFIX);
+        $references = array_map(
+            static fn(array $r): string => 'data:' . $r['mime'] . ';base64,' . base64_encode($r['bytes']),
+            array_slice($references, 0, self::MAX_REFERENCES),
+        );
         $hasOr = trim((string) $this->openRouterKey) !== '';
         $hasOai = trim((string) $this->openAiKey) !== '';
         if (!$hasOr && !$hasOai) {
@@ -86,7 +104,7 @@ class SceneVisualGenerator
         if ($hasOr) {
             $orModel = trim((string) $model) ?: $this->configuredModel();
             try {
-                return $this->viaOpenRouterImages($cleanPrompt, $aspect, $orModel);
+                return $this->viaOpenRouterImages($cleanPrompt, $aspect, $orModel, $references);
             } catch (Throwable $e) {
                 if (!$hasOai) {
                     throw $e;
@@ -94,22 +112,25 @@ class SceneVisualGenerator
             }
         }
 
-        return $this->viaOpenAi($cleanPrompt, $aspect);
+        return $this->viaOpenAi($cleanPrompt, $aspect, $references);
     }
 
     /**
      * Calls OpenRouter's dedicated `/api/v1/images` endpoint.
      *
+     * @param list<string> $references data URIs
      * @return array{bytes:string,mime:string,ext:string,provider:string,model:string}
      */
-    private function viaOpenRouterImages(string $prompt, string $aspect, string $modelKey): array
+    private function viaOpenRouterImages(string $prompt, string $aspect, string $modelKey, array $references = []): array
     {
-        $ratio = in_array($aspect, ['16:9', '1:1', '3:4', '4:3', '9:16'], true) ? $aspect : '16:9';
+        $ratio = self::nearestAspect($aspect, $this->supportedAspects($modelKey));
         $payload = json_encode([
             'model' => $modelKey,
             'prompt' => $prompt,
             'aspect_ratio' => $ratio,
-        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        ] + ($references === [] ? [] : [
+            'input_references' => array_map(static fn(string $uri): array => ['type' => 'image_url', 'image_url' => ['url' => $uri]], $references),
+        ]), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
 
         $request = $this->requests->createRequest('POST', $this->openRouterUrl . '/v1/images')
             ->withHeader('Authorization', 'Bearer ' . trim((string) $this->openRouterKey))
@@ -155,14 +176,19 @@ class SceneVisualGenerator
         return ['bytes' => $bytes, 'mime' => $mime, 'ext' => $ext, 'provider' => 'openrouter', 'model' => $modelKey];
     }
 
-    /** @return array{bytes:string,mime:string,ext:string,provider:string,model:string} */
-    private function viaOpenAi(string $prompt, string $aspect): array
+    /**
+     * @param list<string> $references data URIs; with them, the edits endpoint, which draws from input images
+     * @return array{bytes:string,mime:string,ext:string,provider:string,model:string}
+     */
+    private function viaOpenAi(string $prompt, string $aspect, array $references = []): array
     {
         $modelKey = trim((string) $this->openAiImageModel) ?: self::OPENAI_DEFAULT_MODEL;
-        $size = match ($aspect) {
-            '1:1' => '1024x1024',
-            '3:4', '9:16' => '1024x1536',
-            default => '1536x1024',
+        $size = match (true) {
+            $aspect === '1:1' => '1024x1024',
+            in_array($aspect, ['3:4', '9:16'], true) => '1024x1536',
+            in_array($aspect, ['16:9', '4:3'], true) || self::ratio($aspect) === null => '1536x1024',
+            // Any other format (21:9, 2.35:1, 3:2…): its exact size, as the model accepts it.
+            default => self::exactSize((float) self::ratio($aspect)),
         };
 
         $payload = json_encode([
@@ -172,9 +198,11 @@ class SceneVisualGenerator
             'quality' => 'medium',
             'output_format' => 'png',
             'background' => 'opaque',
-        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        ] + ($references === [] ? [] : [
+            'images' => array_map(static fn(string $uri): array => ['image_url' => $uri], $references),
+        ]), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
 
-        $request = $this->requests->createRequest('POST', $this->openAiUrl . '/v1/images/generations')
+        $request = $this->requests->createRequest('POST', $this->openAiUrl . ($references === [] ? '/v1/images/generations' : '/v1/images/edits'))
             ->withHeader('Authorization', 'Bearer ' . trim((string) $this->openAiKey))
             ->withHeader('Content-Type', 'application/json')
             ->withBody($this->streams->createStream($payload));
@@ -198,6 +226,68 @@ class SceneVisualGenerator
         [$mime, $ext] = self::detectImageFormat($bytes);
 
         return ['bytes' => $bytes, 'mime' => $mime, 'ext' => $ext, 'provider' => 'openai', 'model' => $modelKey];
+    }
+
+    /** `21:9` or `2.35:1` as a number; null for anything else. */
+    private static function ratio(string $aspect): ?float
+    {
+        return preg_match(self::ASPECT, $aspect, $m) === 1 && (float) $m[1] > 0 && (float) $m[2] > 0 ? (float) $m[1] / (float) $m[2] : null;
+    }
+
+    /**
+     * The format a model draws that is nearest to the one asked: the one asked when the model has it.
+     *
+     * @param list<string> $known
+     */
+    public static function nearestAspect(string $asked, array $known): string
+    {
+        $wanted = self::ratio($asked) ?? 16 / 9;
+        $best = '16:9';
+        $gap = INF;
+        foreach ($known as $name) {
+            $ratio = self::ratio($name);
+            if ($ratio !== null && abs(log($ratio / $wanted)) < $gap) {
+                [$best, $gap] = [$name, abs(log($ratio / $wanted))];
+            }
+        }
+
+        return $best;
+    }
+
+    /** About 1.5 megapixels at this ratio, each side a multiple of 16, between 1:3 and 3:1 (what OpenAI accepts). */
+    public static function exactSize(float $ratio): string
+    {
+        $ratio = max(1 / 3, min(3.0, $ratio));
+        $height = max(16, (int) round(sqrt(1_500_000 / $ratio) / 16) * 16);
+
+        return ((int) round($height * $ratio / 16) * 16) . 'x' . $height;
+    }
+
+    /**
+     * The formats the OpenRouter model draws, read once from its public list of image models.
+     *
+     * @return list<string>
+     */
+    private function supportedAspects(string $modelKey): array
+    {
+        if (isset($this->aspects[$modelKey])) {
+            return $this->aspects[$modelKey];
+        }
+        $found = [];
+        try {
+            $url = $this->openRouterUrl . '/v1/images/models';
+            $listed = json_decode((string) $this->client($url)->sendRequest($this->requests->createRequest('GET', $url))->getBody(), true);
+            foreach (is_array($listed['data'] ?? null) ? $listed['data'] : [] as $model) {
+                if (is_array($model) && ($model['id'] ?? null) === $modelKey) {
+                    $values = $model['supported_parameters']['aspect_ratio']['values'] ?? [];
+                    $found = array_values(array_filter(is_array($values) ? $values : [], static fn(mixed $v): bool => is_string($v) && self::ratio($v) !== null));
+                }
+            }
+        } catch (Throwable) {
+            // The list is a comfort: without it, the common formats.
+        }
+
+        return $this->aspects[$modelKey] = $found !== [] ? $found : self::COMMON_ASPECTS;
     }
 
     /** @return array{0:string,1:string} */

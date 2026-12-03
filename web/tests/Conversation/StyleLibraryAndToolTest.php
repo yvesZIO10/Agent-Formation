@@ -39,7 +39,8 @@ final class StyleLibraryAndToolTest extends TestCase
         $lib = new StyleLibrary($root);
         $tool = new SearchStyleReferencesTool($lib);
 
-        self::assertContains(SearchStyleReferencesTool::class, ConversationModuleBootstrapper::TOOLS);
+        // The library of video directions served the server 2D engine: it left the agent with it (03/12/2026).
+        self::assertNotContains(SearchStyleReferencesTool::class, ConversationModuleBootstrapper::TOOLS);
 
         $conv = $this->createStub(ConversationEntity::class);
         $user = $this->createStub(UserEntity::class);

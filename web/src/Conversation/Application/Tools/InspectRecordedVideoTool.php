@@ -211,6 +211,14 @@ final class InspectRecordedVideoTool implements ConversationTool, AgentToolInter
                     return $asset;
                 }
             }
+            // `find_tutorials` names a tutorial by the id of its request: found by that id too.
+            $asked = $this->em->find(\Agent\Domain\Entities\TrainingRequestEntity::class, new Id($tutorialId));
+            if ($asked instanceof \Agent\Domain\Entities\TrainingRequestEntity && $asked->getWorkspace()->getId()->equals($workspace->getId())) {
+                $asset = $this->playback->ofRequest($asked);
+                if ($asset instanceof MediaAssetEntity) {
+                    return $asset;
+                }
+            }
             throw new RuntimeException('Tutoriel ou vidéo associée introuvable dans cet espace.');
         }
 
