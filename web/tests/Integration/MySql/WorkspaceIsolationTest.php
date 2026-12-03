@@ -307,6 +307,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/workspaces/[uuid:id]/knowledge/sop/[uuid:kid]/publish',
         'POST /api/workspaces/[uuid:id]/knowledge/sop/[uuid:kid]/versions/[i:ver]/restore',
         'GET /api/workspaces/[uuid:id]/knowledge/sop/[uuid:kid]/pdf',
+        'POST /api/workspaces/[uuid:id]/knowledge/sop/[uuid:kid]/import',
         'POST /api/workspaces/[uuid:id]/knowledge/sop/[uuid:kid]/interview',
         'POST /api/workspaces/[uuid:id]/knowledge/sop/[uuid:kid]/interview/stream',
         'POST /api/workspaces/[uuid:id]/knowledge/sop/[uuid:kid]/confirm-action',

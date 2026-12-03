@@ -12,11 +12,16 @@ use Ai\Application\Agent\CapabilityProfile;
 use Ai\Application\Agent\CapabilityRegistry;
 use Ai\Application\InlineAssistService;
 use Ai\Application\LlmGateway;
+use Assistant\Infrastructure\DocumentMarkdown;
+use Assistant\Infrastructure\DocumentRefused;
 use Closure;
 use Conversation\Application\Tools\MemoryTool;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
+use Laminas\Diactoros\Stream;
+use Laminas\Diactoros\UploadedFile;
+use Psr\Http\Message\UploadedFileInterface;
 use Ramsey\Uuid\Uuid;
 use RuntimeException;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
@@ -41,6 +46,8 @@ final class SopStudio
     public const CHAT_MODEL = 'claude-sonnet-5-5';
     private const MAX_CONTENT_BYTES = 512 * 1024;
     private const MAX_HISTORY = 24;
+    /** The pictures of an imported document kept: each one becomes a file of the knowledge base. */
+    private const MAX_IMPORT_IMAGES = 30;
     private const MUTATING_TOOLS = [
         'update_sop_meta',
         'upsert_sop_section',
@@ -69,6 +76,7 @@ final class SopStudio
         private MemoryTool $memory,
         private WorkspaceMembershipRepositoryInterface $memberships,
         private SecurityAuditTrail $audit,
+        private DocumentMarkdown $documents,
     ) {
     }
 
@@ -504,6 +512,72 @@ MD,
         $this->appendMessage($workspace, $id->toString(), 'assistant', $greeting, null, null);
 
         return $this->get($workspace, $id->toString());
+    }
+
+    /**
+     * A Word file or a PDF read as the Markdown of this SOP, its pictures stored in the knowledge base. Nothing is
+     * written in the SOP: the editor places what comes back, as it does for a Markdown file. A scan, a PDF kept by
+     * a password, a file too heavy or of another format is refused (`DocumentRefused`), and nothing is stored.
+     *
+     * @return array{markdown: string, title: string, images: int, images_dropped: int}
+     */
+    public function importDocument(WorkspaceEntity $workspace, UserEntity $user, string $itemId, UploadedFileInterface $file): array
+    {
+        $this->requireSopRow($workspace, $itemId);
+        if ($file->getError() !== UPLOAD_ERR_OK) {
+            throw new RuntimeException("Le fichier n'a pas pu être envoyé.");
+        }
+        if ((int) $file->getSize() > WorkspaceKnowledge::MAX_FILE_BYTES) {
+            throw DocumentRefused::tooLarge();
+        }
+        $name = trim((string) ($file->getClientFilename() ?: 'document'));
+        $title = trim(pathinfo($name, PATHINFO_FILENAME)) ?: 'Document';
+        $tmp = (string) tempnam(sys_get_temp_dir(), 'sop_doc_');
+        try {
+            $file->moveTo($tmp);
+            if (filesize($tmp) > WorkspaceKnowledge::MAX_FILE_BYTES) {
+                throw DocumentRefused::tooLarge();
+            }
+            // The file is what its first bytes say, whatever its name.
+            $head = (string) file_get_contents($tmp, false, null, 0, 1024);
+            $read = match (true) {
+                str_starts_with($head, "PK\x03\x04") => $this->documents->docx($tmp),
+                str_contains($head, '%PDF-') => $this->documents->pdf($tmp),
+                $head === '' => throw DocumentRefused::unreadable(),
+                default => throw DocumentRefused::format(),
+            };
+        } finally {
+            @unlink($tmp);
+        }
+        if (strlen($read['markdown']) > self::MAX_CONTENT_BYTES) {
+            throw DocumentRefused::tooLong();
+        }
+
+        $urls = [];
+        foreach (array_slice($read['images'], 0, self::MAX_IMPORT_IMAGES) as $n => $image) {
+            $stream = new Stream('php://temp', 'wb+');
+            $stream->write($image['bytes']);
+            $stream->rewind();
+            try {
+                $stored = $this->knowledge->uploadFile($workspace, $user, new UploadedFile($stream, strlen($image['bytes']), UPLOAD_ERR_OK, $image['name']), null, sprintf('%s — image %d', $title, $n + 1));
+                $urls[$n] = (string) ($stored['file_url'] ?? '');
+            } catch (RuntimeException) {
+                // A picture of a kind the knowledge base does not keep (EMF, TIFF…): the text comes without it.
+            }
+        }
+        $urls = array_filter($urls);
+        $markdown = (string) preg_replace_callback(
+            '/!\[([^\]]*)\]\(sop-image:(\d+)\)/',
+            static fn(array $m): string => isset($urls[(int) $m[2]]) ? "![{$m[1]}]({$urls[(int) $m[2]]})" : '',
+            $read['markdown'],
+        );
+
+        return [
+            'markdown' => trim((string) preg_replace("/\n{3,}/", "\n\n", $markdown)),
+            'title' => $title,
+            'images' => count($urls),
+            'images_dropped' => count($read['images']) - count($urls),
+        ];
     }
 
     /**
