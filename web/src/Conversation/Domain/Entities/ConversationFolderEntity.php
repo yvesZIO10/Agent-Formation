@@ -124,7 +124,7 @@ class ConversationFolderEntity implements WorkspaceScoped
     public function setKbItemIds(array $ids): void
     {
         $clean = array_values(array_unique(array_filter(
-            array_map(static fn(mixed $v): string => is_string($v) ? trim($v) : '', $ids),
+            array_map(trim(...), $ids),
             static fn(string $v): bool => $v !== '',
         )));
         $this->kbItemIds = $clean === [] ? null : array_slice($clean, 0, 50);

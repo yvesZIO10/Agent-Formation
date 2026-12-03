@@ -234,8 +234,10 @@ class FilmJobs
         $version = (int) ($narration['film']['plan']['version'] ?? 0) + 1;
         $pictures = [];
         foreach (is_array($made['images'] ?? null) ? $made['images'] : [] as $name) {
-            if (is_string($name) && preg_match('/\Aplan' . $version . '_[1-' . self::PLAN_IMAGES . ']\.png\z/', $name) === 1
-                && $this->store->size($asset->prefix() . 'hls/' . $name) !== null) {
+            if (
+                is_string($name) && preg_match('/\Aplan' . $version . '_[1-' . self::PLAN_IMAGES . ']\.png\z/', $name) === 1
+                && $this->store->size($asset->prefix() . 'hls/' . $name) !== null
+            ) {
                 $pictures[] = $name;
             }
         }
@@ -380,8 +382,10 @@ class FilmJobs
         $size = $made['size'] ?? null;
         $sha = $made['sha256'] ?? null;
         $duration = $made['duration_ms'] ?? null;
-        if (!is_int($size) || $size < 1 || !is_string($sha) || preg_match('/\A[0-9a-f]{64}\z/i', $sha) !== 1
-            || !is_int($duration) || $duration < 1000 || $duration > self::MAX_DURATION_MS) {
+        if (
+            !is_int($size) || $size < 1 || !is_string($sha) || preg_match('/\A[0-9a-f]{64}\z/i', $sha) !== 1
+            || !is_int($duration) || $duration < 1000 || $duration > self::MAX_DURATION_MS
+        ) {
             throw new InvalidArgumentException('A film says its size, its SHA-256 and its length.');
         }
         if (self::stage($asset) !== self::MAKE) {

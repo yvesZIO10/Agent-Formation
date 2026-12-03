@@ -300,7 +300,7 @@ final class StudioPdfRenderer
     private static function isTooLight(string $hex): bool
     {
         $rgb = sscanf($hex, '#%02x%02x%02x');
-        if (!is_array($rgb) || count($rgb) !== 3) {
+        if (!is_array($rgb) || in_array(null, $rgb, true)) {
             return false;
         }
         $luma = (0.299 * (int) $rgb[0] + 0.587 * (int) $rgb[1] + 0.114 * (int) $rgb[2]) / 255.0;
