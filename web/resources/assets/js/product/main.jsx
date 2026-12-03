@@ -116,8 +116,6 @@ function App() {
                     <Route path="chat" element={<Chat />} />
                     <Route path="chat/folders/:folderId" element={<FolderPage />} />
                     <Route path="chat/:id" element={<Chat />} />
-                    <Route path="billing/orders/:id/receipt" element={<Receipt />} />
-                    <Route path="billing/orders/:id" element={<Navigate to="receipt" replace />} />
                     {/* Configuration (the founder, 03/12): one page, a tab for each of these. */}
                     <Route element={<ConfigurationLayout />}>
                         <Route path="members" element={<PeopleHub activeTab="members" />} />
@@ -134,6 +132,8 @@ function App() {
                         <Route path="company" element={<Company />} />
                         <Route path="billing" element={<Billing />} />
                         <Route path="billing/plans" element={<Plans />} />
+                        <Route path="billing/orders/:id/receipt" element={<Receipt />} />
+                        <Route path="billing/orders/:id" element={<Navigate to="receipt" replace />} />
                         <Route path="account/*" element={<Account />} />
                     </Route>
                     <Route path="*" element={<NotFound />} />
