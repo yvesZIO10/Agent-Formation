@@ -56,6 +56,14 @@ class CoursesRequestHandler extends WorkspaceApi implements
 
         try {
             if ($request->getAttribute('kid') === null) {
+                // `?q=` or `?limit=`: a few courses found by their title, for a picker that must hold thousands.
+                $asked = $request->getQueryParams();
+                if ($method === RequestMethod::GET->value && (isset($asked['q']) || isset($asked['limit']))) {
+                    return new JsonResponse(['object' => 'list'] + $this->courses->search(
+                        is_string($asked['q'] ?? null) ? $asked['q'] : '',
+                        is_numeric($asked['limit'] ?? null) ? (int) $asked['limit'] : 20,
+                    ));
+                }
                 return $method === RequestMethod::GET->value
                     ? new JsonResponse(['object' => 'list', 'data' => $this->courses->all()])
                     : new JsonResponse(

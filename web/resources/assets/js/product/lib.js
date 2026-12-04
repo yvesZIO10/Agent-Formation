@@ -105,6 +105,12 @@ export function humanError(error) {
         subscription_required: __('This company has no active subscription.'),
         index_unavailable: __('The search index cannot be reached right now. Try again in a moment.'),
         payment_gateway_error: __('The payment could not be started. No money was taken: try again in a moment.'),
+        sop_import_scanned: __('This document is a scan: its text cannot be brought in faithfully. Import the original file (exported PDF or Word).'),
+        sop_import_protected: __('This PDF is protected by a password. Remove the protection, then import it again.'),
+        sop_import_too_large: __('This file is over 25 MB. Make it lighter, or import it in several parts.'),
+        sop_import_too_long: __('This document is too long for a single SOP. Import it in several parts.'),
+        sop_import_format: __('This format is not supported. Save the document as Word (.docx) or PDF, then import it.'),
+        sop_import_unreadable: __('This file could not be read: it is empty or damaged.'),
         unexpected_error: __('Something went wrong on our side. Try again in a moment.'),
     };
 

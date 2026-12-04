@@ -8,7 +8,7 @@ import { api, canManage, cn, humanError, instantOf, upload, useResource, useSubm
 import { logout, useSession } from '../shell';
 import { Button } from '../ui/button';
 import { ColorPicker } from '../ui/color-picker';
-import { Input, Label, Textarea } from '../ui/input';
+import { Input, Label, SearchField, Textarea } from '../ui/input';
 import { Badge, Card, badgeLink } from '../ui/misc';
 import { timezoneOptions, webinarDurationOptions } from '../ui/schedule-options';
 import { Select } from '../ui/select';
@@ -917,9 +917,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
                         </div>
 
                         <div className="relative">
-                            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-label-3" aria-hidden />
-                            <Input
-                                type="search"
+                            <SearchField
                                 value={query}
                                 onChange={(e) => {
                                     setQuery(e.target.value);
@@ -928,7 +926,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
                                     }
                                 }}
                                 placeholder={__('Search an app (HubSpot, Salesforce, Slack, Google Calendar, Pipedrive…)')}
-                                className="pl-9 pr-9"
+                                inputClassName="pr-9"
                                 data-testid="composio-catalog-search"
                             />
                             {query && (

@@ -15,6 +15,8 @@ class TrainingRequestResource implements JsonSerializable
         private TrainingRequestEntity $request,
         /** For the people of the company only: a workstation is never told about the video. */
         private ?MediaAssetEntity $video = null,
+        /** A short link to the poster of its video, for the cards of the recent creations. */
+        private ?string $posterUrl = null,
     ) {
     }
 
@@ -35,6 +37,9 @@ class TrainingRequestResource implements JsonSerializable
             'fichier' => ($sample = $this->request->getSample()) === null ? null : ['nom' => $sample->getName(), 'taille' => $sample->getSize()],
             'is_rehearsed' => $this->request->isRehearsed(),
             'created_at' => new DateTimeResource($this->request->getCreatedAt()),
-        ] + ($this->video === null ? [] : ['video' => ['id' => (string) $this->video->getId(), 'status' => $this->video->getStatus()]]);
+        ] + ($this->video === null ? [] : [
+            'video' => ['id' => (string) $this->video->getId(), 'status' => $this->video->getStatus()],
+            'poster_url' => $this->posterUrl,
+        ]);
     }
 }

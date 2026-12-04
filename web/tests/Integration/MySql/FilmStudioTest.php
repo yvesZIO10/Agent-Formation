@@ -1,0 +1,307 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration\MySql;
+
+use Agent\Application\FilmJobs;
+use Agent\Application\MediaJobs;
+use Agent\Application\MediaPlayback;
+use Agent\Domain\Entities\MediaAssetEntity;
+use Agent\Infrastructure\MediaStore;
+use Conversation\Application\ConversationToolbox;
+use Conversation\Application\Tools\MakeFilmTool;
+use Conversation\Application\Tools\Studio2dProjects;
+use Conversation\Domain\Entities\ConversationEntity;
+use Doctrine\ORM\EntityManagerInterface;
+use GuzzleHttp\Client;
+use Psr\Http\Message\ResponseInterface;
+use Ramsey\Uuid\Uuid;
+use RuntimeException;
+use Shared\Domain\ValueObjects\Id;
+use User\Domain\Entities\UserEntity;
+
+/**
+ * The film studio (film-studio/). A film is made in two times, like a filmed tutorial: the studio writes its
+ * scenario, the creator reads it, has it corrected, then validates it by a button; only then is the film made,
+ * sent to the storage, prepared by the media worker like any video, and played with its own subtitles.
+ * The studio says where it is, a creator can give a film up, and a retouch reopens the same project.
+ */
+final class FilmStudioTest extends AgentTestCase
+{
+    private const SESSION = '11111111-2222-3333-4444-555555555555';
+    private string $token;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->token = $_ENV['FILM_STUDIO_TOKEN'] = str_repeat('f', 40);
+    }
+
+    public function testAFilmIsPlannedValidatedMadePreparedThenRetouched(): void
+    {
+        $em = $this->service(EntityManagerInterface::class);
+        $conversation = new ConversationEntity($this->c->workspace, $this->c->owner, 'Film sécurité');
+        $em->persist($conversation);
+        $em->flush();
+        /** @var MakeFilmTool $tool */
+        $tool = $this->service(MakeFilmTool::class);
+        $order = ['title' => 'Les trois réflexes', 'brief' => 'Un film de 45 secondes sur la sécurité en entrepôt.', 'style' => 'instruction-manual'];
+        // A scenario is only written: no click. Making a film again is on a click.
+        self::assertNotContains('make_film', ConversationToolbox::CONFIRMED);
+        self::assertFalse($tool->needsConfirmation($conversation, $order));
+        self::assertTrue($tool->needsConfirmation($conversation, ['retouch' => true] + $order));
+        self::assertTrue($tool->call($conversation, $this->c->owner, $order)['planning']);
+
+        /** @var MediaJobs $media */
+        $media = $this->service(MediaJobs::class);
+        self::assertNull($media->next(), 'the media worker has nothing to do with a film not made yet');
+
+        self::assertSame(404, $this->studio('/jobs/next', [], str_repeat('e', 40))->getStatusCode());
+        $job = $this->json($this->studio('/jobs/next'));
+        $id = $job['id'];
+        self::assertSame([1, 'plan', 'first', $id, null], [$job['attempt'], $job['stage'], $job['mode'], $job['job'], $job['resume']]);
+        self::assertStringContainsString('sécurité en entrepôt', $job['brief']);
+        self::assertStringContainsString('Instruction Manual Art (dossier `instruction-manual`)', $job['brief']);
+        self::assertStringContainsString('1920×1080', $job['brief']);
+        self::assertSame(['plan1_1.png', 'plan1_2.png', 'plan1_3.png'], array_keys($job['plan_upload_urls']));
+        self::assertSame(204, $this->studio('/jobs/next')->getStatusCode(), 'taken: another studio gets nothing');
+
+        // The studio says where it is; a step it does not have is refused; saying nothing is still a sign of life.
+        self::assertSame(200, $this->studio("/jobs/$id/progress", ['step' => 'dessin', 'detail' => 'Je dessine les <b>personnages</b>.'])->getStatusCode());
+        self::assertSame(422, $this->studio("/jobs/$id/progress", ['step' => 'sieste'])->getStatusCode());
+        self::assertSame(200, $this->studio("/jobs/$id/progress")->getStatusCode());
+        $seen = $this->seen($id);
+        self::assertSame(['plan', true, 0, 'dessin', 'Je dessine les personnages.'], [$seen['stage'], $seen['working'], $seen['ahead'], $seen['progress']['step'], $seen['progress']['detail']]);
+
+        // A drawing is asked for the film being made, and only for it: never without a prompt, never for a film not taken.
+        self::assertSame(422, $this->studio("/jobs/$id/image", ['prompt' => ''])->getStatusCode());
+        self::assertSame(404, $this->studio('/jobs/' . self::SESSION . '/image', ['prompt' => 'A panel.'])->getStatusCode());
+        self::assertSame(404, $this->studio("/jobs/$id/image", ['prompt' => 'A panel.'], str_repeat('e', 40))->getStatusCode());
+
+        // No film without a validated scenario, and no validation of a scenario not written.
+        $film = 'un film de test';
+        $made = [
+            'size' => strlen($film), 'sha256' => hash('sha256', $film), 'duration_ms' => 45_000,
+            'subtitles' => "1\n00:00:01,000 --> 00:00:04,000\nBienvenue à l'entrepôt.\n",
+            'bilan' => ['session' => self::SESSION, 'cout_usd_estime' => 5.139, 'tours' => 82, 'duree_ms' => 3_100_000],
+        ];
+        (new Client())->put($job['upload_url'], ['body' => $film]);
+        self::assertSame(422, $this->studio("/jobs/$id/complete", $made)->getStatusCode(), 'the scenario is not validated');
+        self::assertSame(409, $this->decide($id, 'validate')->getStatusCode(), 'nothing to validate yet');
+
+        // The scenario, with the pictures of this version only, then waits for its creator: the studio takes nothing.
+        (new Client())->put($job['plan_upload_urls']['plan1_1.png'], ['body' => 'une image']);
+        self::assertSame(422, $this->studio("/jobs/$id/plan", ['treatment' => ''])->getStatusCode());
+        $plan = ['treatment' => "# Les trois réflexes\n\n1. Les allées.", 'images' => ['plan1_1.png', 'plan1_2.png', '../source.mp4'], 'bilan' => ['session' => self::SESSION]];
+        self::assertSame('review', $this->json($this->studio("/jobs/$id/plan", $plan))['stage']);
+        self::assertSame(204, $this->studio('/jobs/next')->getStatusCode(), 'the scenario waits for its creator');
+        self::assertSame(404, $this->studio("/jobs/$id/progress")->getStatusCode(), 'the studio no longer holds it');
+        $seen = $this->seen($id);
+        self::assertSame(['review', false, 1, "# Les trois réflexes\n\n1. Les allées."], [$seen['stage'], $seen['working'], $seen['plan']['version'], $seen['plan']['text']]);
+        self::assertCount(1, $seen['plan']['images'], 'only a picture of this version that is in the storage');
+
+        // The creator asks for a change, in the thread: the same conversation of the studio writes it again.
+        [$conversation, $owner] = $this->again($conversation);
+        self::assertTrue($tool->call($conversation, $owner, ['title' => 'Les trois réflexes', 'brief' => 'Ajoute le gilet.', 'revise_plan' => true])['planning']);
+        $revise = $this->json($this->studio('/jobs/next'));
+        self::assertSame([$id, 1, 'plan', 'revise', self::SESSION, 'Ajoute le gilet.'], [$revise['id'], $revise['attempt'], $revise['stage'], $revise['mode'], $revise['resume'], $revise['brief']]);
+        self::assertSame(['plan2_1.png', 'plan2_2.png', 'plan2_3.png'], array_keys($revise['plan_upload_urls']));
+        self::assertSame('review', $this->json($this->studio("/jobs/$id/plan", ['treatment' => '# Avec le gilet'] + $plan))['stage']);
+
+        // A click of the creator, and only then, starts the film.
+        self::assertSame(200, $this->decide($id, 'validate')->getStatusCode());
+        self::assertSame(409, $this->decide($id, 'validate')->getStatusCode(), 'validated once');
+        $make = $this->json($this->studio('/jobs/next'));
+        self::assertSame([$id, 1, 'make', 'produce', self::SESSION, ''], [$make['id'], $make['attempt'], $make['stage'], $make['mode'], $make['resume'], $make['brief']]);
+        (new Client())->put($make['upload_url'], ['body' => $film]);
+        (new Client())->put($make['download_upload_url'], ['body' => $film]);
+        self::assertSame(422, $this->studio("/jobs/$id/complete", ['size' => 3] + $made)->getStatusCode(), 'the film must be whole in the storage');
+        self::assertSame('processing', $this->json($this->studio("/jobs/$id/complete", $made))['status']);
+        self::assertSame(404, $this->studio("/jobs/$id/complete", $made)->getStatusCode(), 'sent once');
+
+        // The media worker prepares it from its MP4, like a filmed video: never as a 2D lesson to render.
+        $prepare = $media->next();
+        self::assertSame($id, $prepare['id'] ?? null);
+        self::assertArrayNotHasKey('kind', $prepare);
+        self::assertSame($film, (string) (new Client())->get($prepare['source_url'])->getBody());
+        $asset = $media->find($id);
+        (new Client())->put($media->uploads($asset, ['720p.m3u8'])['720p.m3u8'], ['body' => "#EXTM3U\n#EXT-X-ENDLIST\n"]);
+        $media->complete($asset, ['duration_ms' => 45_000, 'key' => base64_encode(random_bytes(16)),
+            'renditions' => [['playlist' => '720p.m3u8', 'height' => 720, 'width' => 1280, 'bandwidth' => 900_000]]]);
+        self::assertSame(MediaAssetEntity::READY, $asset->getStatus());
+
+        /** @var MediaPlayback $playback */
+        $playback = $this->service(MediaPlayback::class);
+        $view = $playback->view($asset, '/x');
+        self::assertSame([true, null, '/x/download'], [$view['is_film'], $view['film'], $view['download_url']], 'finished: it plays and can be exported');
+        self::assertStringContainsString("00:00:01.000 --> 00:00:04.000\nBienvenue à l'entrepôt.", $playback->subtitles($asset));
+        self::assertSame(5.14, $asset->getNarration()['film']['cost_usd']);
+
+        // A retouch goes straight to the making, in the same project and the same conversation of the studio.
+        [$conversation, $owner] = $this->again($conversation);
+        self::assertTrue($tool->call($conversation, $owner, ['title' => 'Les trois réflexes', 'brief' => 'Ralentis la fin.', 'retouch' => true])['making']);
+        $retouch = $this->json($this->studio('/jobs/next'));
+        self::assertNotSame($id, $retouch['id'], 'the film before stays until the new one is ready');
+        self::assertSame([$id, self::SESSION, 'make', 'retouch', 'Ralentis la fin.'], [$retouch['job'], $retouch['resume'], $retouch['stage'], $retouch['mode'], $retouch['brief']]);
+        // The studio was restarted in the middle: the try is given back uncounted, and taken again at once.
+        self::assertSame('uploading', $this->json($this->studio("/jobs/{$retouch['id']}/fail", ['reason' => 'atelier redémarré', 'interrupted' => true]))['status']);
+        self::assertSame(1, $this->json($this->studio('/jobs/next'))['attempt'], 'an interrupted try is not counted');
+        self::assertSame('uploading', $this->json($this->studio("/jobs/{$retouch['id']}/fail", ['reason' => 'essai']))['status'], 'a second try comes');
+        self::assertSame(2, $this->json($this->studio('/jobs/next'))['attempt']);
+        self::assertSame('failed', $this->json($this->studio("/jobs/{$retouch['id']}/fail", ['reason' => 'essai']))['status'], 'two tries, not more');
+    }
+
+    public function testFilmsWaitInAQueueAndACreatorGivesOneUp(): void
+    {
+        $em = $this->service(EntityManagerInterface::class);
+        /** @var MakeFilmTool $tool */
+        $tool = $this->service(MakeFilmTool::class);
+        $ask = function (string $title) use ($em, $tool): void {
+            $conversation = new ConversationEntity($this->c->workspace, $this->c->owner, $title);
+            $em->persist($conversation);
+            $em->flush();
+            $tool->call($conversation, $this->c->owner, ['title' => $title, 'brief' => "Un film sur $title."]);
+        };
+        // Several films of a company wait in line; beyond three unfinished, the next is refused.
+        $ask('un');
+        $ask('deux');
+        $ask('trois');
+        try {
+            $ask('quatre');
+            self::fail('three unfinished films at most for a company');
+        } catch (RuntimeException $full) {
+            self::assertStringContainsString('3 films', $full->getMessage());
+        }
+        $first = $this->json($this->studio('/jobs/next'));
+        $waiting = $em->getConnection()->fetchFirstColumn('SELECT id FROM media_asset WHERE attempts = 0');
+        self::assertCount(2, $waiting);
+        foreach ($waiting as $bytes) {
+            self::assertGreaterThanOrEqual(1, $this->seen(Uuid::fromBytes((string) $bytes)->toString())['ahead'], 'the film the studio holds is ahead of those that wait');
+        }
+
+        // The creator gives up the film the studio holds: the studio learns it at its next sign of life, and stops.
+        self::assertSame(200, $this->decide($first['id'], 'cancel')->getStatusCode());
+        self::assertSame(404, $this->studio("/jobs/{$first['id']}/progress")->getStatusCode());
+        self::assertSame(409, $this->decide($first['id'], 'cancel')->getStatusCode(), 'given up once');
+        self::assertSame('failed', $em->getConnection()->fetchOne('SELECT status FROM media_asset WHERE attempts = 1'));
+        $workspace = $em->find($this->c->workspace::class, $this->c->workspace->getId());
+        self::assertSame(2, $this->service(FilmJobs::class)->active($workspace), 'its place is free again');
+    }
+
+    public function testAHybridFilmCarriesItsMediaAndACompanyKeepsTheStyleItMade(): void
+    {
+        $em = $this->service(EntityManagerInterface::class);
+        /** @var MediaPlayback $playback */
+        $playback = $this->service(MediaPlayback::class);
+        $conversation = new ConversationEntity($this->c->workspace, $this->c->owner, 'Style maison');
+        $em->persist($conversation);
+        $em->flush();
+        // What the capture, stock and import tools leave in the thread: a real capture of the product.
+        $gathered = Studio2dProjects::ensure($em, $playback, $this->c->workspace, $this->c->owner, $conversation, 'Style maison')['asset'];
+        $key = $gathered->prefix() . 'assets/capture_accueil.png';
+        $this->service(MediaStore::class)->put($key, 'une capture', 'image/png');
+        $gathered->narrate(['assets' => ['capture_accueil.png' => ['key' => $key, 'kind' => 'image'], '../intrus' => ['key' => $key]]]);
+        $em->flush();
+
+        /** @var MakeFilmTool $tool */
+        $tool = $this->service(MakeFilmTool::class);
+        $order = ['title' => 'Style maison', 'brief' => 'Un style sobre, encre bleue. Montre la capture de la page d’accueil.', 'style' => 'whiteboard', 'new_style_name' => 'Maison'];
+        self::assertTrue($tool->call($conversation, $this->c->owner, $order)['planning']);
+
+        $job = $this->json($this->studio('/jobs/next'));
+        $id = $job['id'];
+        self::assertSame((string) $gathered->getId(), $id, 'the media gathered in the thread go with the film');
+        self::assertSame('Maison', $job['new_style']);
+        self::assertSame(['capture_accueil.png'], array_column($job['media'], 'name'), 'only well named media');
+        self::assertSame('une capture', (string) (new Client())->get($job['media'][0]['url'])->getBody());
+        self::assertStringContainsString('crée un style propre à l\'entreprise, nommé « Maison » : pars du style Whiteboard Explainer', $job['brief']);
+        self::assertStringContainsString('Médias fournis par le créateur, dans `medias/` : `capture_accueil.png`', $job['brief']);
+
+        (new Client())->put($job['plan_upload_urls']['plan1_1.png'], ['body' => 'image du style']);
+        $this->studio("/jobs/$id/plan", ['treatment' => '# Le style Maison', 'images' => ['plan1_1.png'], 'bilan' => ['session' => self::SESSION]]);
+        self::assertSame('Maison', $this->seen($id)['new_style']);
+        self::assertSame(200, $this->decide($id, 'validate')->getStatusCode());
+        $make = $this->json($this->studio('/jobs/next'));
+        self::assertSame(['make', 'Maison', ['capture_accueil.png']], [$make['stage'], $make['new_style'], array_column($make['media'], 'name')]);
+
+        // The studio made the demo film and kept the files of the style on its side; a slug of the library is never taken.
+        $film = 'un film de démonstration';
+        (new Client())->put($make['upload_url'], ['body' => $film]);
+        $made = ['size' => strlen($film), 'sha256' => hash('sha256', $film), 'duration_ms' => 15_000, 'style' => ['slug' => 'maison']];
+        self::assertSame('processing', $this->json($this->studio("/jobs/$id/complete", $made))['status']);
+        /** @var MediaJobs $media */
+        $media = $this->service(MediaJobs::class);
+        $media->next();
+        $asset = $media->find($id);
+        (new Client())->put($media->uploads($asset, ['720p.m3u8'])['720p.m3u8'], ['body' => "#EXTM3U\n#EXT-X-ENDLIST\n"]);
+        $media->complete($asset, ['duration_ms' => 15_000, 'key' => base64_encode(random_bytes(16)),
+            'renditions' => [['playlist' => '720p.m3u8', 'height' => 720, 'width' => 1280, 'bandwidth' => 900_000]]]);
+
+        // Its creator, who has now seen the film, keeps the style: only then is it the company's, in the gallery and for the chat.
+        $list = fn(): array => $this->json($this->request('GET', "/api/workspaces/{$this->c->id()}/style-references", $this->c->owner))['company_film_styles'];
+        self::assertSame(['slug' => 'maison', 'name' => 'Maison', 'kept' => false], $this->json($this->request('GET', "/api/workspaces/{$this->c->id()}/media/$id", $this->c->owner))['data']['film_style']);
+        self::assertSame([], $list(), 'not offered before it is kept');
+        self::assertSame(200, $this->decide($id, 'keep-style')->getStatusCode());
+        $kept = $list();
+        self::assertSame(['maison', 'Maison', 'whiteboard'], [$kept[0]['slug'], $kept[0]['name'], $kept[0]['base']]);
+        self::assertStringContainsString('plan1_1.png', (string) $kept[0]['poster_url'], 'its poster is the picture its creator validated');
+
+        // A film is then asked in this style, named like one of the library.
+        [$conversation, $owner] = $this->again($conversation);
+        $other = new ConversationEntity($conversation->getWorkspace(), $owner, 'Un film maison');
+        $em->persist($other);
+        $em->flush();
+        self::assertTrue($tool->call($other, $owner, ['title' => 'Un film maison', 'brief' => 'Nos trois valeurs.', 'style' => 'maison'])['planning']);
+        $inStyle = $this->json($this->studio('/jobs/next'));
+        self::assertStringContainsString('le style de l\'entreprise « Maison » (dossier `~/lemo-my-styles/maison/`)', $inStyle['brief']);
+        self::assertSame([], $inStyle['deleted_styles']);
+        self::assertSame(200, $this->decide($id, 'drop-style')->getStatusCode());
+        self::assertSame([], $list());
+
+        // Deleted for good: the studio is told which styles the company still has, and removes the files of the others.
+        $path = "/api/workspaces/{$this->c->id()}/film-styles";
+        self::assertSame(204, $this->request('DELETE', "$path/maison", $this->c->owner)->getStatusCode());
+        self::assertSame(404, $this->request('DELETE', "$path/maison", $this->c->owner)->getStatusCode());
+        self::assertNull($this->json($this->request('GET', "/api/workspaces/{$this->c->id()}/media/$id", $this->c->owner))['data']['film_style']);
+        self::assertSame(409, $this->decide($id, 'keep-style')->getStatusCode(), 'a deleted style is not kept again');
+        $this->studio("/jobs/{$inStyle['id']}/fail", ['reason' => 'atelier redémarré', 'interrupted' => true]);
+        self::assertSame(['maison'], $this->json($this->studio('/jobs/next'))['deleted_styles'], 'the studio removes its files, and nothing else');
+    }
+
+    /**
+     * What the creator sees of a film not finished, as the canvas reads it.
+     *
+     * @return array<string,mixed>
+     */
+    private function seen(string $id): array
+    {
+        $em = $this->service(EntityManagerInterface::class);
+        $em->clear();
+
+        return $this->service(MediaPlayback::class)->view($em->find(MediaAssetEntity::class, new Id($id)), '/x')['film'];
+    }
+
+    /**
+     * The calls of the studio emptied the unit of work: the thread and its creator are read again, as a new request would.
+     *
+     * @return array{0:ConversationEntity,1:UserEntity}
+     */
+    private function again(ConversationEntity $conversation): array
+    {
+        $em = $this->service(EntityManagerInterface::class);
+
+        return [$em->find(ConversationEntity::class, $conversation->getId()), $em->find(UserEntity::class, $this->c->owner->getId())];
+    }
+
+    private function decide(string $id, string $decision): ResponseInterface
+    {
+        return $this->request('POST', "/api/workspaces/{$this->c->id()}/media/$id/film/$decision", $this->c->owner, '{}');
+    }
+
+    /** @param array<string,mixed> $body */
+    private function studio(string $path, array $body = [], ?string $token = null): ResponseInterface
+    {
+        return $this->request('POST', "/api/film-studio$path", null, $body === [] ? '{}' : $body, ['Authorization' => 'Bearer ' . ($token ?? $this->token)]);
+    }
+}

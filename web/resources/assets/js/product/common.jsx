@@ -6,9 +6,46 @@ import { Button } from './ui/button';
 import { DatePicker, DateTimePicker } from './ui/date-picker';
 import { Dialog, DialogClose, DialogContent } from './ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
-import { Input, Label, NumberInput } from './ui/input';
+import { Input, Label, NumberInput, SearchField } from './ui/input';
+import { Select } from './ui/select';
 import { Alert, Card, Skeleton } from './ui/misc';
 import { Tooltip } from './ui/tooltip';
+
+const folded = (text) => (text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/**
+ * The search and the sort of a list that may grow long (courses, tutorials, people…): one grammar for all of them.
+ * `apply(items)` keeps those that say every word typed, in the order chosen; `tools(count)` is the bar, shown only
+ * once the list is long enough to need it. `text` is what an item says, `title` what it is sorted by.
+ * ponytail: filters what the page already loaded; a list that outgrows one answer needs `?q=` on its API, as the course picker has.
+ */
+export function useListTools({ text, title = (item) => item.title ?? item.name ?? '', placeholder = 'Rechercher…', testId = 'list-tools' } = {}) {
+    const [query, setQuery] = useState('');
+    const [sort, setSort] = useState('usual');
+    const words = folded(query).split(/\s+/).filter(Boolean);
+    const apply = (items) => {
+        const found = words.length === 0 ? items : items.filter((item) => {
+            const said = folded((text ?? title)(item));
+            return words.every((word) => said.includes(word));
+        });
+        if (sort === 'usual') return found;
+        const way = sort === 'za' ? -1 : 1;
+        return [...found].sort((a, b) => way * String(title(a) ?? '').localeCompare(String(title(b) ?? ''), 'fr', { sensitivity: 'base', numeric: true }));
+    };
+    const tools = (count) => (count > 6 || words.length > 0) && (
+        <div className="flex flex-wrap items-center gap-2" data-testid={testId}>
+            <SearchField className="min-w-0 flex-1 sm:max-w-sm" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={placeholder} aria-label={placeholder} data-testid={`${testId}-search`} />
+            <Select
+                className="w-full sm:w-44"
+                aria-label="Trier"
+                value={sort}
+                onValueChange={setSort}
+                options={[{ value: 'usual', label: 'Tri habituel' }, { value: 'az', label: 'De A à Z' }, { value: 'za', label: 'De Z à A' }]}
+            />
+        </div>
+    );
+    return { apply, tools, searching: words.length > 0 };
+}
 
 export function PageHeader({ title, description, actions, children }) {
     const slot = children ?? actions;

@@ -28,6 +28,9 @@ services:
       # runs without a key, reachable from the compose network only.
       - path: .env.qdrant
         required: false
+      # The token of the film studio (film-studio/), made by scripts/first-start.sh.
+      - path: .env.film
+        required: false
     environment:
       ENVIRONMENT: "${ENVIRONMENT:-prod}"
       DEBUG: "false"
@@ -137,6 +140,36 @@ services:
     shm_size: 1gb
     tmpfs:
       - /work:size=${MEDIA_WORKER_WORK_TMPFS:-2g},mode=1777
+    depends_on:
+      app:
+        condition: service_healthy
+
+  # The film studio (film-studio/): a director agent and the whole film library, one film at a time, 30 to 60
+  # minutes each. It talks to the platform with its own token (.env.film) and writes the film by a signed link.
+  # Started on demand: docker compose --profile films up -d film-studio
+  film-studio:
+    profiles: ["films"]
+    build:
+      context: ../film-studio
+    image: demobox-film-studio:proto
+    container_name: agent_formation_film_studio
+    restart: unless-stopped
+    # Sized for a 6 GB Docker machine beside the rest of the stack: on 03/12 an 8 GB limit and 16 CPUs let the
+    # renders take all the memory and froze Docker. Raise both together on a real server, with FILM_MAX_WORKERS.
+    cpus: "${FILM_STUDIO_CPUS:-4}"
+    cpu_shares: 256
+    mem_limit: "${FILM_STUDIO_MEM_LIMIT:-3g}"
+    memswap_limit: "${FILM_STUDIO_MEMSWAP_LIMIT:-4g}"
+    oom_score_adj: 500
+    env_file:
+      - .env.film
+    environment:
+      PLATFORM_URL: "http://app:8080"
+      FILM_MAX_WORKERS: "${FILM_MAX_WORKERS:-2}"
+    shm_size: 1gb
+    volumes:
+      # The project of each film (a retouch reopens it) and the styles each company keeps.
+      - film_studio_data:/data
     depends_on:
       app:
         condition: service_healthy
@@ -317,3 +350,4 @@ volumes:
   mysql_data:
   storage_data:
   qdrant_data:
+  film_studio_data:

@@ -3,7 +3,7 @@ import { Megaphone, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
-import { ConfirmDialog, EmptyState, LoadError, Loading } from '../common';
+import { ConfirmDialog, EmptyState, LoadError, Loading, useListTools } from '../common';
 import { api, cn, humanError, useResource } from '../lib';
 import { Button } from '../ui/button';
 import { IconButton } from '../ui/icon-button';
@@ -94,7 +94,9 @@ export function CourseAnnouncementsEditor({ coursePath, published }) {
     const [writing, setWriting] = useState(false);
     const [editing, setEditing] = useState(null);
     const [busy, setBusy] = useState(false);
-    const items = data?.data ?? [];
+    const all = data?.data ?? [];
+    const list = useListTools({ text: (a) => `${a.title} ${a.body ?? ''}`, placeholder: 'Rechercher une annonce', testId: 'announcements-tools' });
+    const items = list.apply(all);
 
     const post = async (input) => {
         setBusy(true);
@@ -137,7 +139,9 @@ export function CourseAnnouncementsEditor({ coursePath, published }) {
             {writing && <AnnouncementForm busy={busy} submitLabel={__('Publish the announcement')} onSubmit={post} onCancel={() => setWriting(false)} />}
             {loading && !data && <Loading rows={2} />}
             {error && <LoadError error={error} retry={reload} />}
-            {data && items.length === 0 && !writing && (
+            {list.tools(all.length)}
+            {all.length > 0 && items.length === 0 && <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">Aucun résultat pour cette recherche.</div>}
+            {data && all.length === 0 && !writing && (
                 <EmptyState icon={Megaphone} title={__('No announcement yet')}>{__('A new lesson, a change, a reminder: tell the learners of this course.')}</EmptyState>
             )}
             {items.map((item) => (editing === item.id

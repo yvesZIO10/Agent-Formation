@@ -8,7 +8,7 @@ import { ConfirmDialog, EmptyState, Forbidden, LoadError, Loading, PageHeader } 
 import { api, canSeeTeams, cn, humanError, useResource } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
-import { Input, Label } from '../ui/input';
+import { Input, Label, SearchField } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 import { Editor } from './lesson-notes';
 import { HiddenNote, ReportButton } from './moderation';
@@ -300,12 +300,7 @@ export function LessonQuestions({ path, lesson, playing, now, onJump, initial = 
                         </button>
                     ))}
                 </div>
-                <div className="relative min-w-40 flex-1">
-                    {loading && data
-                        ? <Loader2 className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 animate-spin text-label-3" aria-hidden />
-                        : <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-label-3" aria-hidden />}
-                    <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={__('Search the questions')} aria-label={__('Search the questions')} className="h-8 pl-8" />
-                </div>
+                <SearchField size="sm" busy={Boolean(loading && data)} className="min-w-40 flex-1" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={__('Search the questions')} aria-label={__('Search the questions')} />
                 {asking ? (
                     <Button size="sm" variant="outline" onClick={() => setAsking(false)}>
                         <X />{__('Close')}

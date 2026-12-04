@@ -7,7 +7,7 @@ import { Loading } from '../common';
 import { api, cn, humanError } from '../lib';
 import { Button } from '../ui/button';
 import { IconButton } from '../ui/icon-button';
-import { Input } from '../ui/input';
+import { SearchField } from '../ui/input';
 
 // The editor of the documents and of the text lessons, in Markdown: it comes with the first note written.
 const DocumentEditor = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.DocumentEditor })));
@@ -206,13 +206,12 @@ export function LessonNotes({ path, lesson, lessons, playing, now, onJump, bare 
                     ))}
                 </div>
                 <div className="relative min-w-40 flex-1">
-                    <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-label-3" aria-hidden />
-                    <Input
+                    <SearchField
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         placeholder={__('Search my notes')}
                         aria-label={__('Search my notes')}
-                        className="h-8 pl-8"
+                        size="sm"
                     />
                 </div>
                 {composing ? (

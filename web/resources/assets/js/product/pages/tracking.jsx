@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ChartNoAxesColumn, Download, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { EmptyState, Forbidden, LoadError, Loading, PageHeader } from '../common';
+import { EmptyState, Forbidden, LoadError, Loading, PageHeader, useListTools } from '../common';
 import { api, canFollow, cn, dateOf, humanError, useResource } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
@@ -169,6 +169,7 @@ export function TrackingReport({ report, base = null, reload = () => {} }) {
     const [team, setTeam] = useState(ALL);
     const [tab, setTab] = useState('people');
     const [open, setOpen] = useState(null);
+    const list = useListTools({ text: (p) => `${p.name ?? p.title} ${p.email ?? ''}`, placeholder: 'Rechercher une personne, une formation, un parcours', testId: 'tracking-tools' });
     const teams = Object.fromEntries(report.teams.map((t) => [t.id, t.name]));
     const people = report.people.filter((p) => team === ALL || p.teams.includes(team));
     const byId = Object.fromEntries(people.map((p) => [p.id, p]));
@@ -203,6 +204,7 @@ export function TrackingReport({ report, base = null, reload = () => {} }) {
                         onValueChange={setTeam}
                         options={[{ value: ALL, label: __('Every team') }, ...report.teams.map((t) => ({ value: t.id, label: t.name }))]}
                     />
+                    {tab !== 'reminders' && list.tools(tab === 'people' ? people.length : items.filter((i) => i.kind === tab).length)}
                 </div>
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                     {tiles.map(([label, n, alarm]) => (
@@ -239,7 +241,7 @@ export function TrackingReport({ report, base = null, reload = () => {} }) {
                         : (
                             <Card>
                                 <ul className="divide-y divide-border" data-testid="tracking-people">
-                                    {people.map((person) => {
+                                    {list.apply(people).map((person) => {
                                         const mine = rows.filter((r) => r.user === person.id);
                                         return (
                                             <li key={person.id}>
@@ -282,7 +284,7 @@ export function TrackingReport({ report, base = null, reload = () => {} }) {
                         : (
                             <Card>
                                 <ul className="divide-y divide-border" data-testid="tracking-items">
-                                    {items.filter((i) => i.kind === tab).map((item) => (
+                                    {list.apply(items.filter((i) => i.kind === tab)).map((item) => (
                                         <li key={item.key}>
                                             <button type="button" onClick={() => setOpen({ item })} className="flex w-full flex-col gap-2 p-4 text-left transition-colors duration-150 hover:bg-fill-1 sm:flex-row sm:items-center">
                                                 <span className="grid min-w-0 flex-1 gap-0.5">

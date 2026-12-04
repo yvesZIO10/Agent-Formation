@@ -1,6 +1,6 @@
 import { forwardRef, useState } from 'react';
 import * as LabelPrimitive from '@radix-ui/react-label';
-import { Minus, Plus } from 'lucide-react';
+import { Loader2, Minus, Plus, Search } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
 
@@ -10,6 +10,26 @@ export const Input = forwardRef(({ className, ...props }, ref) => (
     <input ref={ref} className={cn(field, 'h-9 px-3', className)} {...props} />
 ));
 Input.displayName = 'Input';
+
+/**
+ * The search field of the product, one grammar everywhere: the magnifier inside a field of the same height, corners
+ * and border as any other (`Input`), and as the search with suggestions (ui/search-input.jsx). `size="sm"` in a dense
+ * toolbar; `busy` turns the magnifier into a spinner; children sit inside the field, on the right (a clear button).
+ */
+export const SearchField = forwardRef(({ className, inputClassName, size = 'default', busy = false, children, ...props }, ref) => {
+    const Icon = busy ? Loader2 : Search;
+    return (
+        <div className={cn('relative w-full', className)}>
+            <Icon
+                className={cn('pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 text-label-3', size === 'sm' ? 'left-2.5' : 'left-3', busy && 'animate-spin')}
+                aria-hidden
+            />
+            <Input ref={ref} type="search" className={cn(size === 'sm' ? 'h-8 pl-8' : 'pl-9', inputClassName)} {...props} />
+            {children}
+        </div>
+    );
+});
+SearchField.displayName = 'SearchField';
 
 /** A text area scrolls inside rounded corners: its line is a ring, and its scrollbar keeps clear of the corners (scroll-rounded). */
 const area = 'w-full min-h-32 rounded-md bg-surface px-3 py-0.5 text-sm text-label-1 ring-1 ring-separator transition-shadow duration-150 placeholder:text-label-4 hover:ring-fill-4 focus-visible:ring-label-3 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:ring-destructive subtle-scroll scroll-rounded [--scroll-corner:0.375rem]';

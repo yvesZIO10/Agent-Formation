@@ -3,6 +3,7 @@ import { AudioLines, Captions, ChevronLeft, ChevronRight, Clapperboard, FileText
 import { __ } from '../../base/translate';
 import { api, cn } from '../lib';
 import { Tooltip } from '../ui/tooltip';
+import { FilmMaking, FilmStyleOffer } from './FilmMaking';
 
 const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.Player })));
 const VideoSteps = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.VideoSteps })));
@@ -134,6 +135,7 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
     const [lit, setLit] = useState(0);
     const [seekMs, setSeekMs] = useState(0);
     const wasReady = useRef(false);
+    const filmStage = useRef(undefined);
 
     const activeId = mediaId || request?.video?.id || null;
 
@@ -158,6 +160,12 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
                     return;
                 }
                 setMedia(data);
+                // A film changed stage (its scenario arrived, its making started): the platform wrote it in the thread, which reads it again.
+                const stageNow = data.film?.stage ?? null;
+                if (filmStage.current !== undefined && filmStage.current !== stageNow) {
+                    onVideoReady?.(data);
+                }
+                filmStage.current = stageNow;
                 const isReadyNow = data.status === 'ready' && data.retouch?.montage !== 'pending';
                 if (isReadyNow && !wasReady.current) {
                     wasReady.current = true;
@@ -167,7 +175,7 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
                 }
                 const busy = Boolean(draftingTool)
                     || data.status === 'processing'
-                    || (data.status === 'uploading' && !data.is_2d)
+                    || (data.status === 'uploading' && (!data.is_2d || data.is_film))
                     || data.retouch?.status === 'pending'
                     || data.retouch?.montage === 'pending';
                 if (busy) {
@@ -192,21 +200,23 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
 
     const status = media?.status || request?.video?.status || null;
     const is2d = Boolean(media?.is_2d || request?.video?.is_2d || request?.software === 'animation_2d');
+    // A film of the film studio: asked, it waits as `uploading` while the studio makes it (one to several hours).
+    const isFilm = Boolean(media?.is_film || request?.video?.is_film);
     const montage = media?.retouch?.montage ?? request?.video?.montage ?? null;
     const retouchStatus = media?.retouch?.status ?? request?.video?.retouch ?? null;
 
     const isRendering = status === 'processing'
         || montage === 'pending'
-        || (status === 'uploading' && !is2d);
+        || (status === 'uploading' && (!is2d || isFilm));
     const isReady = status === 'ready' && !isRendering;
     const isFailed = status === 'failed';
-    const isDrafting = Boolean(draftingTool) || retouchStatus === 'pending' || (is2d && status === 'uploading' && frames.length === 0);
+    const isDrafting = Boolean(draftingTool) || retouchStatus === 'pending' || (is2d && !isFilm && status === 'uploading' && frames.length === 0);
 
     // Keep header metadata in Canvas.jsx in sync with live video state.
     useEffect(() => {
         onMeta?.({
             title: media?.title || request?.video?.title || request?.prompt || 'Vidéo studio',
-            status: isFailed ? 'failed' : isRendering ? 'rendering' : isDrafting ? 'drafting' : isReady ? 'ready' : frames.length > 0 ? 'preview' : 'drafting',
+            status: isFailed ? 'failed' : media?.film ? (media.film.stage === 'review' ? 'review' : !media.film.working ? 'queued' : media.film.stage === 'plan' ? 'scenario' : 'making') : isRendering ? 'rendering' : isDrafting ? 'drafting' : isReady ? 'ready' : frames.length > 0 ? 'preview' : 'drafting',
             downloadUrl: isReady ? (media?.download_url || null) : null,
             exports: isReady ? (media?.presentation?.exports || null) : null,
             width: media?.width || request?.video?.width || null,
@@ -257,7 +267,8 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
     const hasFramesTab = isReady && frames.length > 0;
     const hasScenarioTab = Boolean(request?.version);
     const showTabs = hasStepsTab || hasFramesTab || hasScenarioTab;
-    const stepsList = is2d ? RENDER_STEPS : WORKSTATION_STEPS;
+    // A film the studio is still making goes through none of these steps: it shows none, rather than false ones.
+    const stepsList = isFilm && status === 'uploading' ? [] : is2d ? RENDER_STEPS : WORKSTATION_STEPS;
 
     return (
         <div className="flex min-h-0 flex-1 flex-col" data-testid="canvas-video">
@@ -339,9 +350,14 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
                         footer="Cliquez sur une image pour l'agrandir."
                     />
                 ) : isReady && activeId ? (
-                    <Suspense fallback={<div className="grid h-64 place-items-center rounded-xl bg-fill-1"><Loader2 className="size-5 animate-spin text-label-3" /></div>}>
-                        <Player workspace={workspace} mediaId={activeId} layout="studio" startAt={seekMs} />
-                    </Suspense>
+                    <>
+                        {media?.film_style && <FilmStyleOffer style={media.film_style} workspace={workspace} mediaId={activeId} onChanged={setMedia} />}
+                        <Suspense fallback={<div className="grid h-64 place-items-center rounded-xl bg-fill-1"><Loader2 className="size-5 animate-spin text-label-3" /></div>}>
+                            <Player workspace={workspace} mediaId={activeId} layout="studio" startAt={seekMs} />
+                        </Suspense>
+                    </>
+                ) : media?.film && activeId ? (
+                    <FilmMaking film={media.film} workspace={workspace} mediaId={activeId} onChanged={setMedia} />
                 ) : isFailed ? (
                     <div className="grid place-items-center gap-3 rounded-2xl border border-destructive/20 bg-destructive/5 p-8 text-center" data-testid="canvas-video-failed">
                         <TriangleAlert className="size-8 text-destructive" />
@@ -367,14 +383,18 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
                                 </span>
                                 <div className="grid gap-1">
                                     <p className="text-[15px] font-medium text-label-1">
-                                        {status === 'uploading' && !is2d
+                                        {status === 'uploading' && isFilm
+                                            ? "L'atelier fabrique le film : comptez de une à plusieurs heures."
+                                            : status === 'uploading' && !is2d
                                             ? __('The workstation sends the video.')
                                             : is2d
                                                 ? 'Rendu de la vidéo finale en cours…'
                                                 : __('The video is being prepared for playback.')}
                                     </p>
                                     <p className="text-xs text-label-3">
-                                        La vidéo apparaîtra automatiquement ici dès que le rendu est prêt.
+                                        {isFilm && status === 'uploading'
+                                            ? 'Vous pouvez fermer cette page : le film apparaîtra ici, et un message vous préviendra dans le fil.'
+                                            : 'La vidéo apparaîtra automatiquement ici dès que le rendu est prêt.'}
                                     </p>
                                 </div>
                                 <ul className="mt-1 flex flex-wrap justify-center gap-1.5" aria-hidden>

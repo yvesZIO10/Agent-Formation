@@ -428,7 +428,7 @@ final class ImportMediaToProjectTool implements ConversationTool, AgentToolInter
             'music_wired' => $musicWired,
             'assets' => $imported,
             'preview_keys' => $previewKeys,
-            'next' => 'Ces médias réels sont prêts dans `assets/...` du projet vidéo 2D/3D : référence leur `asset_path` dans `draft_2d_video` ou `draft_2d_scene` (`<img src="assets/...">` ou `<div data-ai-video="assets/...">` + `video_assets`).',
+            'next' => "Ces médias sont réunis pour le film : l'atelier les recevra tous avec `make_film` et les montrera tels quels. Dis dans son `brief` où chacun doit servir, en le nommant par son fichier.",
         ];
     }
 
@@ -454,6 +454,14 @@ final class ImportMediaToProjectTool implements ConversationTool, AgentToolInter
             $tutorial = $this->em->find(TutorialEntity::class, new Id($tutorialId));
             if ($tutorial instanceof TutorialEntity && $tutorial->getWorkspace()->getId()->equals($workspace->getId())) {
                 $asset = $this->playback->ofRequest($tutorial->getTrainingRequest());
+                if ($asset instanceof MediaAssetEntity) {
+                    return $asset;
+                }
+            }
+            // `find_tutorials` names a tutorial by the id of its request: found by that id too.
+            $asked = $this->em->find(\Agent\Domain\Entities\TrainingRequestEntity::class, new Id($tutorialId));
+            if ($asked instanceof \Agent\Domain\Entities\TrainingRequestEntity && $asked->getWorkspace()->getId()->equals($workspace->getId())) {
+                $asset = $this->playback->ofRequest($asked);
                 if ($asset instanceof MediaAssetEntity) {
                     return $asset;
                 }
