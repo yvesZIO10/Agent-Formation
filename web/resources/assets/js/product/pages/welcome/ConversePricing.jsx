@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Check } from 'lucide-react';
 import { __ } from '../../../base/translate';
-import { money } from '../../lib';
+import { boot, money } from '../../lib';
 import { NumberInput } from '../../ui/input';
 import { BracketBadge } from './ConversePrimitives';
 
@@ -35,7 +35,7 @@ export function ConversePricing({ primaryCta }) {
     const items = seats();
     const number = (key) => Math.max(0, Number(count[key]) || 0);
     const total = items.reduce((sum, { key }) => sum + number(key) * PRICES[key], 0);
-    const cta = 'inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-label-1 px-6 text-sm font-medium text-surface transition-opacity hover:opacity-90';
+    const cta = 'inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#FA5D19] px-6 text-sm font-medium text-white transition-colors hover:bg-[#E54E0D]';
     const label = <><span>{primaryCta.label}</span><ArrowUpRight className="size-4" aria-hidden /></>;
 
     return (
@@ -108,11 +108,18 @@ export function ConversePricing({ primaryCta }) {
                                 ))}
                             </dl>
                             <p className="text-sm leading-6 text-label-2">{__('Paid with Paystack. You add or remove seats whenever you want.')}</p>
+                            {!boot.signed_in && (
+                                <p className="text-sm leading-6 text-label-2">{__('Next: you see the agent live, you register your company, and we film your first tutorial together.')}</p>
+                            )}
                         </div>
                         <div>
                             {primaryCta.spa
                                 ? <Link to={primaryCta.href} className={cta}>{label}</Link>
                                 : <a href={primaryCta.href} className={cta}>{label}</a>}
+                            {/* the live demo leads; registering stays one quiet click away */}
+                            {!boot.signed_in && boot.demo_url && boot.signup && (
+                                <a href="/signup" className="mt-3 block text-center text-xs font-medium text-label-2 underline-offset-2 hover:text-label-1 hover:underline">{__('Register your company')}</a>
+                            )}
                         </div>
                     </article>
                 </div>

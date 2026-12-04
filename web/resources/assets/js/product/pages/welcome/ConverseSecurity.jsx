@@ -18,14 +18,14 @@ const guarantees = () => [
     {
         icon: Ban,
         title: __('Forbidden actions, software by software'),
-        text: __('You list what the agent must never do: validate a payment, delete, send. Every action it takes is written in a signed log.'),
+        text: __('You list what the agent must never do: validate a payment, delete, send. Every action it takes is written in a log that cannot be altered.'),
         proof: [__('Validate a payment'), __('Forbidden')],
     },
     {
         icon: Lock,
         title: __('Each company apart'),
         text: __('The videos are streamed encrypted, by signed links. A company only ever sees its own courses and its own people.'),
-        proof: [__('Encrypted streaming'), 'AES-128'],
+        proof: [__('Videos'), __('Encrypted')],
     },
 ];
 

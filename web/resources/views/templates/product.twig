@@ -21,6 +21,7 @@
     locale: locale.code|default('fr-FR'),
     locales: locales|default([])|map(l => {code: l.code, label: l.label}),
     signup: option.site.user_signup_enabled ?? true,
+    demo_url: option.site.landing_demo_url|default(null) ?: null,
     signed_in: signed_in|default(false),
     buyer_only: buyer_only|default(false),
     currency: option.billing.currency|default('XOF'),

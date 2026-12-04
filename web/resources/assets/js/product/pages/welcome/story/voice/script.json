@@ -1,0 +1,473 @@
+{
+  "about": "Voice-over of the scroll hero (hero.js), written in hero-defilement/TREATMENT.md: the story from its beginning (what it is about and why it hurts, acted by a team and its manager before the title and the request appear), the turn, then one short line per action, an ending that echoes the opening. Each line owns a beat of story time [t0, t1] (the opening is before 0) and only the scroll starts it; each key ties a word (its n-th occurrence, from 1) to the story time of the action it names. 'keep': never skipped. Voices: Lemo-Opuscar core/tts/tts_zh.py (edge-tts). Rebuild: see scripts/landing_voice.py.",
+  "voices": {
+    "fr": "fr-FR-YvesNeural",
+    "en": "en-US-AndrewMultilingualNeural"
+  },
+  "lines": [
+    {
+      "id": "l01",
+      "t0": -2,
+      "t1": -1,
+      "fr": {
+        "text": "Former vos équipes à un nouveau logiciel prend des semaines.",
+        "keys": [
+          [
+            "équipes",
+            1,
+            -1.85
+          ],
+          [
+            "logiciel",
+            1,
+            -1.55
+          ],
+          [
+            "semaines",
+            1,
+            -1.2
+          ]
+        ]
+      },
+      "en": {
+        "text": "Training your team on new software takes weeks.",
+        "keys": [
+          [
+            "team",
+            1,
+            -1.85
+          ],
+          [
+            "software",
+            1,
+            -1.55
+          ],
+          [
+            "weeks",
+            1,
+            -1.2
+          ]
+        ]
+      },
+      "keep": true
+    },
+    {
+      "id": "l02",
+      "t0": -1,
+      "t1": 0,
+      "fr": {
+        "text": "Il faut tout filmer, tout monter, tout rédiger.",
+        "keys": [
+          [
+            "filmer",
+            1,
+            -0.85
+          ],
+          [
+            "monter",
+            1,
+            -0.6
+          ],
+          [
+            "rédiger",
+            1,
+            -0.35
+          ]
+        ]
+      },
+      "en": {
+        "text": "You have to film it, edit it, write it all up.",
+        "keys": [
+          [
+            "film",
+            1,
+            -0.85
+          ],
+          [
+            "edit",
+            1,
+            -0.6
+          ],
+          [
+            "write",
+            1,
+            -0.35
+          ]
+        ]
+      },
+      "keep": true
+    },
+    {
+      "id": "l03",
+      "t0": 0,
+      "t1": 1.55,
+      "fr": {
+        "text": "Avec DemoBox… une seule phrase suffit.",
+        "keys": [
+          [
+            "phrase",
+            1,
+            1.35
+          ]
+        ]
+      },
+      "en": {
+        "text": "With DemoBox… one sentence is enough.",
+        "keys": [
+          [
+            "sentence",
+            1,
+            1.35
+          ]
+        ]
+      },
+      "keep": true
+    },
+    {
+      "id": "l04",
+      "t0": 1.55,
+      "t1": 2.2,
+      "fr": {
+        "text": "Envoyez-la.",
+        "keys": [
+          [
+            "envoyez",
+            1,
+            1.62
+          ]
+        ]
+      },
+      "en": {
+        "text": "Send it.",
+        "keys": [
+          [
+            "send",
+            1,
+            1.62
+          ]
+        ]
+      }
+    },
+    {
+      "id": "l05",
+      "t0": 2.2,
+      "t1": 2.85,
+      "fr": {
+        "text": "Un agent ouvre votre logiciel…",
+        "keys": [
+          [
+            "logiciel",
+            1,
+            2.6
+          ]
+        ]
+      },
+      "en": {
+        "text": "An agent opens your software…",
+        "keys": [
+          [
+            "software",
+            1,
+            2.6
+          ]
+        ]
+      }
+    },
+    {
+      "id": "l06",
+      "t0": 2.85,
+      "t1": 3.7,
+      "fr": {
+        "text": "et fait le travail, comme vous.",
+        "keys": [
+          [
+            "travail",
+            1,
+            3.0
+          ],
+          [
+            "comme",
+            1,
+            3.3
+          ]
+        ]
+      },
+      "en": {
+        "text": "and does the task, just like you.",
+        "keys": [
+          [
+            "task",
+            1,
+            3.0
+          ],
+          [
+            "like",
+            1,
+            3.3
+          ]
+        ]
+      }
+    },
+    {
+      "id": "l07",
+      "t0": 3.7,
+      "t1": 4.55,
+      "fr": {
+        "text": "Chaque clic devient une étape.",
+        "keys": [
+          [
+            "clic",
+            1,
+            3.8
+          ],
+          [
+            "étape",
+            1,
+            4.35
+          ]
+        ]
+      },
+      "en": {
+        "text": "Every click becomes a step.",
+        "keys": [
+          [
+            "click",
+            1,
+            3.8
+          ],
+          [
+            "step",
+            1,
+            4.35
+          ]
+        ]
+      }
+    },
+    {
+      "id": "l08",
+      "t0": 4.55,
+      "t1": 5.2,
+      "fr": {
+        "text": "Tout est filmé…",
+        "keys": [
+          [
+            "filmé",
+            1,
+            4.9
+          ]
+        ]
+      },
+      "en": {
+        "text": "Everything is filmed…",
+        "keys": [
+          [
+            "filmed",
+            1,
+            4.9
+          ]
+        ]
+      }
+    },
+    {
+      "id": "l09",
+      "t0": 5.2,
+      "t1": 6.5,
+      "fr": {
+        "text": "découpé, expliqué, sous-titré.",
+        "asr": "découpez expliquez sous-titrez",
+        "keys": [
+          [
+            "découpé",
+            1,
+            5.3
+          ],
+          [
+            "expliqué",
+            1,
+            5.75
+          ],
+          [
+            "sous",
+            1,
+            6.15
+          ]
+        ]
+      },
+      "en": {
+        "text": "cut, explained, subtitled.",
+        "keys": [
+          [
+            "cut",
+            1,
+            5.3
+          ],
+          [
+            "explained",
+            1,
+            5.75
+          ],
+          [
+            "subtitled",
+            1,
+            6.15
+          ]
+        ]
+      }
+    },
+    {
+      "id": "l10",
+      "t0": 6.5,
+      "t1": 7.0,
+      "fr": {
+        "text": "Et vous recevez…",
+        "keys": [
+          [
+            "recevez",
+            1,
+            6.85
+          ]
+        ]
+      },
+      "en": {
+        "text": "And you get…",
+        "keys": [
+          [
+            "get",
+            1,
+            6.85
+          ]
+        ]
+      }
+    },
+    {
+      "id": "l11",
+      "t0": 7.0,
+      "t1": 7.75,
+      "fr": {
+        "text": "la vidéo, le guide, le cours, la capsule.",
+        "keys": [
+          [
+            "vidéo",
+            1,
+            7.05
+          ],
+          [
+            "guide",
+            1,
+            7.25
+          ],
+          [
+            "cours",
+            1,
+            7.45
+          ],
+          [
+            "capsule",
+            1,
+            7.65
+          ]
+        ]
+      },
+      "en": {
+        "text": "the video, the guide, the course, the capsule.",
+        "keys": [
+          [
+            "video",
+            1,
+            7.05
+          ],
+          [
+            "guide",
+            1,
+            7.25
+          ],
+          [
+            "course",
+            1,
+            7.45
+          ],
+          [
+            "capsule",
+            1,
+            7.65
+          ]
+        ]
+      }
+    },
+    {
+      "id": "l12",
+      "t0": 8.45,
+      "t1": 9.3,
+      "fr": {
+        "text": "Vos équipes apprennent.",
+        "keys": [
+          [
+            "apprennent",
+            1,
+            9.0
+          ]
+        ]
+      },
+      "en": {
+        "text": "Your teams learn.",
+        "keys": [
+          [
+            "learn",
+            1,
+            9.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "l13",
+      "t0": 9.3,
+      "t1": 9.5,
+      "fr": {
+        "text": "Et c'est certifié.",
+        "keys": [
+          [
+            "certifié",
+            1,
+            9.45
+          ]
+        ]
+      },
+      "en": {
+        "text": "And it's certified.",
+        "keys": [
+          [
+            "certified",
+            1,
+            9.45
+          ]
+        ]
+      }
+    },
+    {
+      "id": "l14",
+      "t0": 9.6,
+      "t1": 10,
+      "fr": {
+        "text": "Une phrase. Une équipe formée.",
+        "keys": [
+          [
+            "formée",
+            1,
+            9.9
+          ]
+        ]
+      },
+      "en": {
+        "text": "One sentence. A trained team.",
+        "keys": [
+          [
+            "team",
+            1,
+            9.9
+          ]
+        ]
+      }
+    }
+  ]
+}

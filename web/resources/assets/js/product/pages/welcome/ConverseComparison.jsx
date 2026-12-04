@@ -1,129 +1,102 @@
 import { __ } from '../../../base/translate';
+import { BracketBadge } from './ConversePrimitives';
 
+// What a team does today to teach a software, column by column, and what DemoBox does instead.
+// No figure we cannot prove: each cell says who does the work, not how many days it takes.
 const rows = () => [
     {
-        label: __('Films directly on your real software'),
-        pdf: '—',
-        video: __('Manual'),
-        trainer: __('Manual'),
-        af: true,
+        label: __('Who does the task on screen?'),
+        pdf: __('An expert, screenshot by screenshot'),
+        video: __('An expert, in front of a camera'),
+        trainer: __('The trainer, at every session'),
+        af: __('The agent'),
     },
     {
-        label: __('Updates in minutes when your UI changes'),
-        pdf: __('Rewritten'),
-        video: __('Re-filmed'),
-        trainer: '—',
-        af: true,
+        label: __('After a software update'),
+        pdf: __('Everything to rewrite'),
+        video: __('Everything to film again'),
+        trainer: __('Materials to redo'),
+        af: __('Only the chapters it touched, filmed again'),
     },
     {
-        label: __('Builds video, PDF guide & validation quiz together'),
-        pdf: __('Text only'),
-        video: __('Video only'),
-        trainer: __('Separate'),
-        af: true,
+        label: __('Video, guide and quiz'),
+        pdf: __('The guide only'),
+        video: __('The video only'),
+        trainer: __('Prepared separately'),
+        af: __('Together, from one request'),
     },
     {
-        label: __('Answers learners live by voice 24/7'),
+        label: __('When your teams have a question'),
+        pdf: __('They search'),
+        video: __('They watch it again'),
+        trainer: __('At the next session'),
+        af: __('The assistant answers, at any hour'),
+    },
+    {
+        label: __('Proof that they were trained'),
         pdf: '—',
         video: '—',
-        trainer: __('Booked slots'),
-        af: true,
-    },
-    {
-        label: __('Publicly verifiable certificate on /verifier'),
-        pdf: '—',
-        video: '—',
-        trainer: __('Manual'),
-        af: true,
+        trainer: __('An attendance sheet'),
+        af: __('A certificate anyone can check'),
     },
 ];
 
+const cell = (v) => (v === '—'
+    ? <span className="text-label-4">—</span>
+    : <span className="text-xs leading-5 text-label-2">{v}</span>);
+
 /**
- * Section 3 — Signature gethyper.ai Architectural Comparison Matrix:
- * 1px hairline grid on warm off-white stone paper with stark #111111 inverted
- * Agent-Formation focal column and surgical #FA5D19 flame-orange check squares.
+ * What you do today, and what it costs: the alternatives a company already pays for (a written guide, a video
+ * made in-house or by an agency, a trainer), set against DemoBox row by row. The trainer is not the enemy:
+ * they keep the content, the agent takes the filming, the editing and the updates.
  */
 export function ConverseComparison() {
     const items = rows();
 
     return (
-        <section
-            className="bg-surface text-label-1"
-            data-testid="landing-comparison"
-        >
+        <section className="bg-surface text-label-1" data-testid="landing-comparison">
             <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-20">
+                <div className="mb-8 flex max-w-2xl flex-col gap-4">
+                    <BracketBadge>{__('Today')}</BracketBadge>
+                    <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
+                        {__('What you do today,')}{' '}
+                        <span className="text-[#FA5D19]">{__('and what it costs.')}</span>
+                    </h2>
+                </div>
                 <div className="overflow-hidden rounded-2xl border border-hairline bg-surface shadow-[0_1px_3px_rgba(17,17,19,0.03)]">
-                <div className="overflow-x-auto no-scrollbar">
-                    <table className="w-full min-w-[680px] border-collapse text-left">
-                        <thead>
-                            <tr className="border-b border-hairline">
-                                <th className="w-[40%] px-6 py-5 text-xs font-medium text-label-3">
-                                    {__('Why teams switch')}
-                                </th>
-                                <th className="w-[15%] border-l border-hairline px-4 py-5 text-center">
-                                    <span className="block text-[11px] text-label-3">{__('Static')}</span>
-                                    <span className="mt-0.5 block text-sm font-semibold text-label-1">{__('PDF / Wiki')}</span>
-                                </th>
-                                <th className="w-[15%] border-l border-hairline px-4 py-5 text-center">
-                                    <span className="block text-[11px] text-label-3">{__('Recorded')}</span>
-                                    <span className="mt-0.5 block text-sm font-semibold text-label-1">{__('Classic video')}</span>
-                                </th>
-                                <th className="w-[15%] border-l border-hairline px-4 py-5 text-center">
-                                    <span className="block text-[11px] text-label-3">{__('Human')}</span>
-                                    <span className="mt-0.5 block text-sm font-semibold text-label-1">{__('Live trainer')}</span>
-                                </th>
-                                <th className="w-[15%] border-l border-primary/20 bg-primary/[0.05] px-4 py-5 text-center">
-                                    <span className="block text-[11px] font-medium text-primary">{__('Unified AI')}</span>
-                                    <span className="mt-0.5 block text-sm font-semibold text-label-1">DemoBox</span>
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {items.map((row) => (
-                                <tr key={row.label} className="border-b border-hairline last:border-b-0">
-                                    <td className="px-6 py-4 text-sm font-medium text-label-1">
-                                        {row.label}
-                                    </td>
-                                    <td className="border-l border-hairline px-4 py-4 text-center text-xs text-label-2">
-                                        {row.pdf === '—' ? (
-                                            <span className="text-label-4">—</span>
-                                        ) : (
-                                            <span className="inline-block rounded-md border border-hairline bg-surface-2/70 px-2 py-0.5 text-[11px]">
-                                                {row.pdf}
-                                            </span>
-                                        )}
-                                    </td>
-                                    <td className="border-l border-hairline px-4 py-4 text-center text-xs text-label-2">
-                                        {row.video === '—' ? (
-                                            <span className="text-label-4">—</span>
-                                        ) : (
-                                            <span className="inline-block rounded-md border border-hairline bg-surface-2/70 px-2 py-0.5 text-[11px]">
-                                                {row.video}
-                                            </span>
-                                        )}
-                                    </td>
-                                    <td className="border-l border-hairline px-4 py-4 text-center text-xs text-label-2">
-                                        {row.trainer === '—' ? (
-                                            <span className="text-label-4">—</span>
-                                        ) : (
-                                            <span className="inline-block rounded-md border border-hairline bg-surface-2/70 px-2 py-0.5 text-[11px]">
-                                                {row.trainer}
-                                            </span>
-                                        )}
-                                    </td>
-                                    <td className="border-l border-primary/20 bg-primary/[0.04] px-4 py-4 text-center">
-                                        <span className="inline-block size-2.5 rounded-full bg-primary" aria-label={__('Included')} />
-                                    </td>
+                    <div className="no-scrollbar overflow-x-auto">
+                        <table className="w-full min-w-[760px] border-collapse text-left">
+                            <thead>
+                                <tr className="border-b border-hairline">
+                                    <th className="w-[24%] px-6 py-5" />
+                                    {[__('Written guide'), __('Video, in-house or by an agency'), __('Trainer')].map((h) => (
+                                        <th key={h} className="w-[19%] border-l border-hairline px-4 py-5 text-sm font-semibold text-label-1">{h}</th>
+                                    ))}
+                                    <th className="w-[19%] border-l border-primary/20 bg-primary/[0.05] px-4 py-5 text-sm font-semibold text-label-1">DemoBox</th>
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-
-                <div className="flex items-center gap-2 border-t border-hairline bg-surface-2/45 px-6 py-3 text-xs text-label-2">
-                    <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
-                    <span>{__('Same accuracy in every session. Zero scheduling bottleneck.')}</span>
-                </div>
+                            </thead>
+                            <tbody>
+                                {items.map((row) => (
+                                    <tr key={row.label} className="border-b border-hairline last:border-b-0">
+                                        <td className="px-6 py-4 text-sm font-medium text-label-1">{row.label}</td>
+                                        <td className="border-l border-hairline px-4 py-4">{cell(row.pdf)}</td>
+                                        <td className="border-l border-hairline px-4 py-4">{cell(row.video)}</td>
+                                        <td className="border-l border-hairline px-4 py-4">{cell(row.trainer)}</td>
+                                        <td className="border-l border-primary/20 bg-primary/[0.04] px-4 py-4">
+                                            <span className="inline-flex items-start gap-2 text-xs font-medium leading-5 text-label-1">
+                                                <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+                                                {row.af}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div className="flex items-center gap-2 border-t border-hairline bg-surface-2/45 px-6 py-3 text-xs text-label-2">
+                        <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+                        <span>{__('Your trainers keep the content: the agent takes the filming, the editing and the updates.')}</span>
+                    </div>
                 </div>
             </div>
         </section>

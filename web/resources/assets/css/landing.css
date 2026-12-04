@@ -49,7 +49,10 @@
 .mini-paused, .mini-paused * { animation-play-state: paused !important; }
 
 /* The time left before the next production shows by itself. */
-.landing-tab-timer { animation: mini-progress linear both; }
+/* the tab's timer fills along its edge: the bottom of a tab in a row, its left side once the tabs stand in a column (lg) */
+/* --p (0 → 1) is the episode's progress, set by useEpisode as it plays (voice included) */
+.landing-tab-timer { transform: scaleX(var(--p, 0)); transform-origin: left; }
+@media (min-width: 1024px) { .landing-tab-timer { transform: scaleY(var(--p, 0)); transform-origin: top; } }
 
 /* A 1px ring that follows the pointer around the stage. */
 .landing-spot { position: relative; }
@@ -94,7 +97,7 @@ html:has([data-testid="landing-footer"]) { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) {
   html:has([data-testid="landing-footer"]) { scroll-behavior: auto; }
   .landing-dotband { animation: none; }
-  .mini-in, .mini-turn3, .mini-cursor, .mini-click, .mini-type, .mini-progress, .mini-wave, .mini-pulse, .mini-ring, .mini-scan, .mini-late, .landing-tab-timer { animation: none; }
+  .mini-in, .mini-turn3, .mini-cursor, .mini-click, .mini-type, .mini-progress, .mini-wave, .mini-pulse, .mini-ring, .mini-scan, .mini-late { animation: none; }
   .mini-turn-first { opacity: 1; }
   .mini-click, .mini-ring, .mini-scan { opacity: 0; }
   .landing-marquee-row { transform: none; }

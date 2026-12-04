@@ -35,8 +35,8 @@ export function ConverseUpdate() {
                 <div className="flex flex-col gap-5">
                     <BracketBadge>{__('Always up to date')}</BracketBadge>
                     <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
-                        {__('Your software changes.')}{' '}
-                        <span className="text-[#FA5D19]">{__('Only the chapters it touched are filmed again.')}</span>
+                        {__('Your software changes?')}{' '}
+                        <span className="text-[#FA5D19]">{__('Your tutorials follow, on their own.')}</span>
                     </h2>
                     <p className="max-w-xl text-sm leading-7 text-label-2 sm:text-base dark:text-label-2">
                         {__('At each new version, the agent replays your scenarios, finds the chapters whose screen changed and films only those again. Your teams keep the previous video until you validate.')}
