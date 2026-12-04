@@ -15,7 +15,7 @@ Dernière mise à jour : 03/12/2026, avec l'atelier de films branché sur la pla
 - **CI au vert** : fusionnée le 01/12 (PR 218). La suite PHP repasse (2023 tests), avec le style et l'analyse statique. Trois régressions corrigées au passage : la voix par défaut qui faisait échouer le montage, l'effacement des données d'une personne qui refusait de tourner (13 tables non classées), et une erreur de l'agent dès qu'il modifiait une formation existante. 110 routes nouvelles sont maintenant testées contre un accès d'une autre entreprise. **À revoir** : les routes publiques des webinaires en direct, ouvertes sans compte, ne sont couvertes par aucun test d'isolation.
 - **Prochaine étape** : la PR 6 de mise en ligne part dès que tes comptes sont créés (Cloudflare, Hetzner, Brevo, Better Stack, Microsoft Partner Center ; essai MSIX sur ton PC en mode développeur).
 - **En parallèle** : ton test du lot 7 et du palier 7, en une séance (section 3).
-- **Ce qui t'attend** : 9 choses à faire, 2 décisions, 5 tests à jouer (section 3).
+- **Ce qui t'attend** : 9 choses à faire, 2 décisions, 6 tests à jouer (section 3).
 
 ## 2. Maintenant : la mise en service pilote
 
@@ -73,6 +73,7 @@ Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos
 | ☐ | Lot 6, palier 2 : apprendre | Un salarié suit la formation jusqu'au bout |
 | ☐ | Lot 6, palier 6 : place de marché | Mise en vente, achat, coupon, remboursement, reversement |
 | ☐ | Lot 6, palier 7 | Le tableau de bord montre ton entreprise ; tu masques un avis signalé ; tu changes l'attestation par défaut ; un responsable ne voit que son équipe ; un salarié voit ton logo et ton mot d'accueil ; tu ouvres ton entreprise en lecture seule et tu vois la consultation dans « Entreprise » |
+| ☐ | SOP : importer un Word ou un PDF (branche `feat/sop-import-pdf-word`) | Dans un SOP, tu tapes « / » puis « Importer un fichier » et tu choisis un Word (.docx) ou un PDF exporté : les titres, les listes, les tableaux, le gras, les liens et les images arrivent dans le même ordre que dans le document. Un PDF scanné est refusé avec « Ce document est un scan… » et rien n'est inséré ; un PDF protégé par mot de passe aussi. Non repris : la mise en page en colonnes, les en-têtes et pieds de page, les polices et les couleurs, les cases de tableau fusionnées ; une case sur plusieurs lignes tient sur une seule |
 | ⏸ | Lot 5 : le test client des 10 tutos, et la reprise du guide PDF | Mis de côté par toi le 11/11 ; quand tu le décides |
 
 ## 4. La feuille de route
