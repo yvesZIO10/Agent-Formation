@@ -11,6 +11,7 @@ import { ConverseFinalCta } from '../welcome/ConverseFinalCta';
 import { EpisodeSoundToggle } from '../welcome/EpisodeSound';
 import { LandingFooter } from '../welcome/LandingFooter';
 import { useEpisode } from '../welcome/story/useEpisode';
+import { AgentsLivePage } from './AgentsLivePage';
 import { findModulePage, modulePages, modulePath } from './content';
 
 const REPLAY_MS = 2600; // the result stays on screen, then the episode plays again
@@ -70,6 +71,7 @@ export function ModulePage({ notFound }) {
     }, [page]);
     useEffect(() => { window.scrollTo(0, 0); }, [slug]);
     if (!page) return notFound;
+    if (page.slug === 'agents-live') return <AgentsLivePage page={page} cta={cta} />; // told by its film
     const others = modulePages().filter((p) => p.slug !== page.slug);
 
     return (

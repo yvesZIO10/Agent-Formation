@@ -13,8 +13,8 @@ export const modulePages = () => [
         menu: __('Live sessions hosted by an agent, and a demo agent'),
         episode: 'webinar',
         work: __('The agent speaks'),
-        title: [__('Live sessions,'), __('hosted by an agent, day and night.')],
-        sub: __('One agent presents your software or your topic live, answers by voice and gives the floor in turn, at the hour that suits each person. In demo mode, it presents your product to your prospects.'),
+        title: [__('Your live sessions,'), __('hosted day and night.')],
+        sub: __('An agent hosts by voice, gives the floor in turn and demos your product.'),
         problem: [
             __('A trainer can only be in one session at a time.'),
             __('Those who join later wait for the next date.'),

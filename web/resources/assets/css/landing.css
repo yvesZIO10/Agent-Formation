@@ -106,3 +106,18 @@ html:has([data-testid="landing-footer"]) { scroll-behavior: smooth; }
   .mini-click, .mini-ring, .mini-scan { opacity: 0; }
   .landing-marquee-row { transform: none; }
 }
+
+/* Agents Live page (pages/modules/AgentsLiveScenes.jsx) */
+@keyframes al-bar { 0%, 100% { transform: scaleY(0.45); } 50% { transform: scaleY(1); } }
+@keyframes al-bob { 0%, 100% { transform: translateY(0); opacity: .55; } 50% { transform: translateY(-6px); opacity: 1; } }
+@keyframes al-flip { from { transform: translateY(40%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes al-pop { from { transform: translateY(6px) scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes al-wave { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(14deg); } }
+@keyframes al-fly { 0% { transform: translate(-230%, -40%); opacity: 0; } 20% { opacity: 1; } 75% { transform: translate(-20%, -60%) scale(.8); opacity: 1; } 100% { transform: translate(-20%, -60%) scale(.4); opacity: 0; } }
+.al-bar { animation: al-bar .9s ease-in-out infinite; transform-origin: bottom; }
+.al-bob { animation: al-bob 1.6s ease-in-out infinite; display: inline-block; }
+.al-flip { animation: al-flip .45s cubic-bezier(.2,.7,.2,1) both; }
+.al-pop { animation: al-pop .45s cubic-bezier(.2,.7,.2,1) both; }
+.al-wave { animation: al-wave .5s ease-in-out infinite; transform-origin: bottom left; }
+.al-fly { animation: al-fly .9s cubic-bezier(.3,.7,.2,1) both; }
+@media (prefers-reduced-motion: reduce) { .al-bar, .al-bob, .al-flip, .al-pop, .al-wave, .al-fly { animation: none; } }

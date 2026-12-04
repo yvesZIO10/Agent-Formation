@@ -31,6 +31,14 @@ Dernière mise à jour : 04/12/2026, avec la landing qui vend (voix, épisodes, 
   - **Navigation** : un menu « Produit » et une colonne « Produit » en pied de page.
   - **Référencement** : titre et description par page ; un réglage d'administration « Moteurs de recherche » lèvera le `noindex` à la mise en ligne.
   - **Livrées dans la PR 267** : les cinq pages (Agents Live, SOP Studio, Capsules, Formations, Apprenants), avec deux nouveaux épisodes et leurs voix (SOP Studio, Apprenants) ; SOP Studio rejoint les onglets « Et aussi ».
+  - **Agents Live refaite (04/12)**, à la demande du fondateur, qui a jugé la première version « très mauvaise ». Les autres pages seront refaites une par une de la même façon.
+    - **Un vrai film animé** de 49 s, fait avec Lemo-Opuscar dans l'identité de la landing, en clair et en sombre. Voix Andrew Multilingual : « Agents Live » est dit en anglais. Sous-titres incrustés, bruitages sans musique. Ses sources sont dans `agents-live-film/`, non suivi.
+    - **Le haut de page est le film** : la promesse est posée sur le film, qui tourne en fond sans son. « Voir le film » le déplie sur place avec le son ; les chapitres sont cliquables.
+    - **Des sections jouables** :
+      - le bouton « Sans agent / Avec Agents Live » ;
+      - une session racontée au défilement, en quatre scènes (inscription, main levée, replay, mode démo) ;
+      - un cadran de 24 h.
+    - **Uniquement les primitives du produit** (`Button`, `Switch`, `Input`, `Badge`).
 - **CI au vert** : fusionnée le 01/12 (PR 218). La suite PHP repasse (2023 tests), avec le style et l'analyse statique. Trois régressions corrigées au passage : la voix par défaut qui faisait échouer le montage, l'effacement des données d'une personne qui refusait de tourner (13 tables non classées), et une erreur de l'agent dès qu'il modifiait une formation existante. 110 routes nouvelles sont maintenant testées contre un accès d'une autre entreprise. **À revoir** : les routes publiques des webinaires en direct, ouvertes sans compte, ne sont couvertes par aucun test d'isolation.
 - **Prochaine étape** : la PR 6 de mise en ligne part dès que tes comptes sont créés (Cloudflare, Hetzner, Brevo, Better Stack, Microsoft Partner Center ; essai MSIX sur ton PC en mode développeur).
 - **En parallèle** : ton test du lot 7 et du palier 7, en une séance (section 3).
