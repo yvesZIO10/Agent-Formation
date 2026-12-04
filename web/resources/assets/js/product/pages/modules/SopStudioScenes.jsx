@@ -76,11 +76,13 @@ export function VersionsSwitch({ page, onSeek }) {
                     <div className={cn('grid gap-3 sm:grid-cols-2 lg:grid-cols-4 transition-all duration-700 ease-[cubic-bezier(.2,.7,.2,1)]', on ? 'pointer-events-none scale-95 opacity-0 blur-sm' : 'scale-100 opacity-100')}>
                         {files.map((f, i) => (
                             <Reveal key={f.name} delay={i * 90}>
-                                <Button variant="outline" onClick={() => { touched.current = true; setPicked(i); }} className={cn('h-auto w-full flex-col items-start gap-3 whitespace-normal p-4 text-left', picked === i && 'border-[#FA5D19]/60')} style={{ rotate: `${[-1.5, 1, -0.5, 1.8][i]}deg` }}>
-                                    <span className="flex w-full items-center gap-2"><FileText className="text-label-3" aria-hidden /><span className="truncate font-mono text-xs">{f.name}</span></span>
-                                    <span className="grid w-full gap-1.5">{[90, 75, 85, 55].map((w, k) => <span key={k} className="h-1.5 rounded-full bg-label-1/10" style={{ width: `${w}%` }} />)}</span>
-                                    <span className={cn('min-h-10 text-xs leading-5', picked === i ? 'al-pop text-[#FA5D19]' : 'text-label-3')}>{picked === i ? f.flaw : __('Open it?')}</span>
-                                </Button>
+                                <div className={cn(card, 'flex flex-col gap-3 p-4 transition-colors', picked === i && 'border-[#FA5D19]/60 dark:border-[#FA5D19]/60')} style={{ rotate: `${[-1.5, 1, -0.5, 1.8][i]}deg` }}>
+                                    <span className="flex items-center gap-2"><FileText className="size-4 text-label-3" aria-hidden /><span className="truncate font-mono text-xs">{f.name}</span></span>
+                                    <span className="grid gap-1.5">{[90, 75, 85, 55].map((w, k) => <span key={k} className="h-1.5 rounded-full bg-label-1/10" style={{ width: `${w}%` }} />)}</span>
+                                    {picked === i
+                                        ? <span className="al-pop min-h-7 text-xs leading-5 text-[#FA5D19]">{f.flaw}</span>
+                                        : <Button variant="ghost" size="xs" className="self-start" onClick={() => { touched.current = true; setPicked(i); }}>{__('Open it?')}</Button>}
+                                </div>
                             </Reveal>
                         ))}
                     </div>
@@ -368,8 +370,12 @@ export function AskTheProcedure({ page, onSeek }) {
                                 </div>
                             </div>
                         )}
-                        <div className="mt-auto flex flex-wrap gap-2">
-                            {qs.map((x, i) => <Button key={x.q} variant={i === cur ? 'secondary' : 'outline'} size="sm" className="h-auto whitespace-normal py-1.5 text-left" disabled={phase === 'thinking' || phase === 'answering'} onClick={() => ask(i)}>{x.q}</Button>)}
+                        <div className="mt-auto grid gap-2">
+                            {qs.map((x, i) => (
+                                <Button key={x.q} variant={i === cur ? 'secondary' : 'outline'} size="sm" className="justify-start" disabled={phase === 'thinking' || phase === 'answering'} onClick={() => ask(i)}>
+                                    <span className="truncate">{x.q}</span>
+                                </Button>
+                            ))}
                         </div>
                     </div>
                 </Reveal>
