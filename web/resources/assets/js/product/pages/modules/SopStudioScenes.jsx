@@ -336,7 +336,7 @@ export function AskTheProcedure({ page, onSeek }) {
 
     return (
         <section ref={ref} className="bg-surface text-label-1">
-            <div className={cn(wrap, 'grid items-center gap-12 lg:grid-cols-2')}>
+            <div className={cn(wrap, 'grid grid-cols-1 items-center gap-12 lg:grid-cols-2')}>
                 <Reveal className="flex flex-col gap-5">
                     <BracketBadge>{__('The assistant')}</BracketBadge>
                     <h2 className={h2}>{__('A question?')} <span className="text-[#FA5D19]">{__('The answer, with the exact step.')}</span></h2>
@@ -370,7 +370,7 @@ export function AskTheProcedure({ page, onSeek }) {
                                 </div>
                             </div>
                         )}
-                        <div className="mt-auto grid gap-2">
+                        <div className="mt-auto grid grid-cols-1 gap-2">
                             {qs.map((x, i) => (
                                 <Button key={x.q} variant={i === cur ? 'secondary' : 'outline'} size="sm" className="justify-start" disabled={phase === 'thinking' || phase === 'answering'} onClick={() => ask(i)}>
                                     <span className="truncate">{x.q}</span>

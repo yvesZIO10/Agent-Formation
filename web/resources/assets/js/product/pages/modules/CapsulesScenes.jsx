@@ -121,7 +121,7 @@ export function StylePicker({ page, onSeek }) {
     const st = styles[k];
     return (
         <section ref={ref} className="bg-surface text-label-1">
-            <div className={cn(wrap, 'grid items-center gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]')}>
+            <div className={cn(wrap, 'grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]')}>
                 <Reveal className="flex flex-col gap-5">
                     <BracketBadge>{__('Your style')}</BracketBadge>
                     <h2 className={h2}>{__('One style,')} <span className="text-[#FA5D19]">{__('every film keeps it.')}</span></h2>

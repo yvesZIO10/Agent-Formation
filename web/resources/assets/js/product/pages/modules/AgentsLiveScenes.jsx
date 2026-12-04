@@ -344,7 +344,7 @@ export function DayDial({ page, onSeek }) {
 
     return (
         <section ref={ref} className="bg-surface text-label-1">
-            <div className={cn(wrap, 'grid items-center gap-12 lg:grid-cols-2')}>
+            <div className={cn(wrap, 'grid grid-cols-1 items-center gap-12 lg:grid-cols-2')}>
                 <Reveal className="flex flex-col gap-5">
                     <BracketBadge>{__('Day and night')}</BracketBadge>
                     <h2 className={h2}>{__('Morning, noon or midnight.')} <span className="text-[#FA5D19]">{__('Every session has its host.')}</span></h2>

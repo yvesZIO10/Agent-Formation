@@ -51275,3 +51275,120 @@ msgstr "que n’importe qui peut vérifier."
 
 msgid "always up to date."
 msgstr "toujours à jour."
+
+msgid "A few seconds later"
+msgstr "Quelques secondes plus tard"
+
+msgid "A learner, from the question to the certificate."
+msgstr "Une apprenante, de la question à l’attestation."
+
+msgid "A question,"
+msgstr "Une question,"
+
+msgid "An assistant that answers from your courses and opens the video at the right moment. On a computer or a phone."
+msgstr "Un assistant qui répond à partir de vos formations et ouvre la vidéo au bon moment. Sur ordinateur ou téléphone."
+
+msgid "Asking around"
+msgstr "En demandant autour"
+
+msgid "Checkable online"
+msgstr "Vérifiable en ligne"
+
+msgid "Create a credit note from the paid invoice, then match it with the payment."
+msgstr "Créez un avoir depuis la facture payée, puis rapprochez-le du règlement."
+
+msgid "Do you know how to make a credit note on a paid invoice?"
+msgstr "Tu sais faire un avoir sur une facture déjà payée ?"
+
+msgid "How do I export to our payroll software?"
+msgstr "Comment exporter vers notre logiciel de paie ?"
+
+msgid "How do I make a credit note on a paid invoice?"
+msgstr "Comment faire un avoir sur une facture déjà payée ?"
+
+msgid "I cannot find this in your courses. I have sent your question to your creators."
+msgstr "Je ne trouve pas cela dans vos formations. J’ai transmis votre question à vos créateurs."
+
+msgid "In Inspiration, « Asked by your employees »: your creators can turn it into a tutorial."
+msgstr "Dans Inspiration, « Demandé par vos salariés » : vos créateurs peuvent en faire un tuto."
+
+msgid "In her own words: no keyword to guess, no folder to search."
+msgstr "Avec ses mots : aucun mot-clé à deviner, aucun dossier à fouiller."
+
+msgid "In the header of the invoice, in the « Order » field, as shown in lesson 1."
+msgstr "Dans l’en-tête de la facture, champ « Commande », comme le montre la leçon 1."
+
+msgid "Learners, the film"
+msgstr "Apprenants, le film"
+
+msgid "Monthly closing"
+msgstr "Clôture mensuelle"
+
+msgid "My team · manager"
+msgstr "Mon équipe · responsable"
+
+msgid "No idea, ask Paul."
+msgstr "Aucune idée, demande à Paul."
+
+msgid "Nobody finds it in time."
+msgstr "Personne ne la trouve à temps."
+
+msgid "Nothing to install"
+msgstr "Rien à installer"
+
+msgid "Nothing to install."
+msgstr "Rien à installer."
+
+msgid "On a computer or a phone."
+msgstr "Sur ordinateur ou téléphone."
+
+msgid "Paul is on leave until Monday."
+msgstr "Paul est en congé jusqu’à lundi."
+
+msgid "Paul, are you there?"
+msgstr "Paul, tu es là ?"
+
+msgid "Quotes and orders"
+msgstr "Devis et commandes"
+
+msgid "Still waiting, 2 days later"
+msgstr "Toujours sans réponse, 2 jours après"
+
+msgid "Supplier invoices · lesson 1"
+msgstr "Factures fournisseurs · leçon 1"
+
+msgid "Supplier invoices · lesson 3"
+msgstr "Factures fournisseurs · leçon 3"
+
+msgid "The 3 safety reflexes"
+msgstr "Les 3 réflexes sécurité"
+
+msgid "The answer"
+msgstr "La réponse"
+
+msgid "The answer exists."
+msgstr "La réponse existe."
+
+msgid "Their courses, the catalogue of the company and their certificates, in the browser."
+msgstr "Leurs formations, le catalogue de l’entreprise et leurs attestations, dans le navigateur."
+
+msgid "Their space"
+msgstr "Leur espace"
+
+msgid "Try the assistant"
+msgstr "Essayez l’assistant"
+
+msgid "When it does not know"
+msgstr "Quand il ne sait pas"
+
+msgid "Where do I enter the order number?"
+msgstr "Où saisir le numéro de commande ?"
+
+msgid "With the assistant"
+msgstr "Avec l’assistant"
+
+msgid "answers from your courses"
+msgstr "répond à partir de vos formations"
+
+msgid "the answer and the moment of the video."
+msgstr "la réponse et le moment de la vidéo."

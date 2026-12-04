@@ -73,6 +73,21 @@ Dernière mise à jour : 04/12/2026, avec la landing qui vend (voix, épisodes, 
       - « Simuler une nouvelle version » : deux chapitres sur cinq refilmés, puis validés ;
       - la vérification d'une attestation par son code ;
       - la grille des huit fonctionnalités.
+  - **Apprenants refaite (04/12)**, de la même façon ; « Côté apprenants » se dit en français. Les cinq pages produit ont maintenant leur film.
+    - **Un film de 33 s** (`apprenants-film/`, non suivi). Il raconte :
+      - Awa bloquée sur une facture à 15 h ;
+      - sa question, avec ses mots ;
+      - la réponse de l'assistant, avec sa source et la vidéo ouverte à 01:24 ;
+      - une question sans réponse, qui part aux créateurs (« Demandé par vos salariés ») ;
+      - sa formation sur téléphone ;
+      - le quiz, l'attestation, et sa responsable qui le voit dans le suivi d'équipe.
+    - **Des sections jouables** :
+      - la bascule « En demandant autour / Avec l'assistant » ;
+      - « Essayez l'assistant », avec trois questions dont une sans réponse ;
+      - une apprenante racontée au défilement ;
+      - un téléphone avec ses onglets (formations, catalogue filtrable, attestations) ;
+      - la grille des huit fonctionnalités.
+    - **Au passage**, sur téléphone, une colonne pouvait s'élargir à la taille d'un bouton et faire déborder la page. C'est corrigé sur les cinq pages, désormais vérifiées à 375 px.
 - **CI au vert** : fusionnée le 01/12 (PR 218). La suite PHP repasse (2023 tests), avec le style et l'analyse statique. Trois régressions corrigées au passage : la voix par défaut qui faisait échouer le montage, l'effacement des données d'une personne qui refusait de tourner (13 tables non classées), et une erreur de l'agent dès qu'il modifiait une formation existante. 110 routes nouvelles sont maintenant testées contre un accès d'une autre entreprise. **À revoir** : les routes publiques des webinaires en direct, ouvertes sans compte, ne sont couvertes par aucun test d'isolation.
 - **Prochaine étape** : la PR 6 de mise en ligne part dès que tes comptes sont créés (Cloudflare, Hetzner, Brevo, Better Stack, Microsoft Partner Center ; essai MSIX sur ton PC en mode développeur).
 - **En parallèle** : ton test du lot 7 et du palier 7, en une séance (section 3).
