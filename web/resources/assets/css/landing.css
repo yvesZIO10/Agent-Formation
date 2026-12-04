@@ -51,6 +51,10 @@
 /* The time left before the next production shows by itself. */
 /* the tab's timer fills along its edge: the bottom of a tab in a row, its left side once the tabs stand in a column (lg) */
 /* --p (0 → 1) is the episode's progress, set by useEpisode as it plays (voice included) */
+/* « Turn on sound »: the sound button calls for attention until the visitor's first gesture lets the voice speak */
+@keyframes sound-call { 0%, 100% { box-shadow: 0 0 0 0 rgba(250, 93, 25, 0.45); opacity: 1; } 50% { box-shadow: 0 0 0 9px rgba(250, 93, 25, 0); opacity: 0.72; } }
+.sound-call { animation: sound-call 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .sound-call { animation: none; } }
 .landing-tab-timer { transform: scaleX(var(--p, 0)); transform-origin: left; }
 @media (min-width: 1024px) { .landing-tab-timer { transform: scaleY(var(--p, 0)); transform-origin: top; } }
 
