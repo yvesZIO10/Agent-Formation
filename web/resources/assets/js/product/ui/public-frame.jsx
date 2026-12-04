@@ -46,6 +46,7 @@ export function PublicFrame({
     cta = null,
 }) {
     const [menuOpen, setMenuOpen] = useState(false);
+    // the landing's header carries anchors and the call to action: it keeps the compact menu up to lg, never wraps
     const loginHref = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
 
     return (
@@ -75,7 +76,7 @@ export function PublicFrame({
             )}
 
             <header className="sticky top-0 z-30 border-b border-hairline bg-ground/92 backdrop-blur-md dark:border-white/[0.08] dark:bg-ground/90">
-                <div className="mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto] items-center gap-3 border-x border-hairline px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr] dark:border-white/[0.08]">
+                <div className={cn('mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto] items-center gap-3 border-x border-hairline px-4 sm:px-6 dark:border-white/[0.08]', links ? 'lg:grid-cols-[1fr_auto_1fr]' : 'md:grid-cols-[1fr_auto_1fr]')}>
                     {/* Left: Brand logo */}
                     <div className="flex min-w-0 items-center justify-self-start">
                         <Link to="/" aria-label={__('Home')} className="flex shrink-0 items-center">
@@ -84,7 +85,7 @@ export function PublicFrame({
                     </div>
 
                     {/* Center: Clean Firecrawl-style navigation links */}
-                    <nav className="hidden items-center justify-center gap-7 md:flex" aria-label={__('Main menu')}>
+                    <nav className={cn('hidden items-center justify-center gap-7', links ? 'lg:flex' : 'md:flex')} aria-label={__('Main menu')}>
                         {links ? links.map((l) => <a key={l.href} href={l.href} className={navLink(false)}>{l.label}</a>) : <>
                         <NavLink to="/formations" end className={({ isActive }) => navLink(isActive)}>
                             {__('Courses')}
@@ -101,7 +102,7 @@ export function PublicFrame({
                     </nav>
 
                     {/* Right: Utility icons + Firecrawl soft-stone CTA pill */}
-                    <div className="hidden shrink-0 items-center justify-end gap-2 md:flex">
+                    <div className={cn('hidden shrink-0 items-center justify-end gap-2', links ? 'lg:flex' : 'md:flex')}>
                         <ThemeToggle />
                         {(showBasket || basketCount > 0) && (
                             <Button asChild variant="ghost" size="sm">
@@ -129,11 +130,11 @@ export function PublicFrame({
                             </>
                         ) : (
                             <>
-                                <a href={loginHref} className={navLink(false)}>
+                                <a href={loginHref} className={cn(navLink(false), 'whitespace-nowrap')}>
                                     {__('Sign in')}
                                 </a>
                                 {cta ? (
-                                    <a href={cta.href} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#FA5D19] px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-[#E54E0D]">
+                                    <a href={cta.href} className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#FA5D19] px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-[#E54E0D]">
                                         {cta.label}
                                     </a>
                                 ) : boot.signup && (
@@ -146,7 +147,7 @@ export function PublicFrame({
                     </div>
 
                     {/* Mobile actions: never truncate the brand logo */}
-                    <div className="flex shrink-0 items-center gap-1 md:hidden">
+                    <div className={cn('flex shrink-0 items-center gap-1', links ? 'lg:hidden' : 'md:hidden')}>
                         {(showBasket || basketCount > 0) && (
                             <Button asChild variant="ghost" size="sm" className="px-2">
                                 <Link to="/formations/panier" aria-label={__('Basket')} data-testid="basket-link-mobile">
@@ -215,7 +216,7 @@ export function PublicFrame({
                                                         <a href={cta.href}>{cta.label}</a>
                                                     </Button>
                                                 )}
-                                                {boot.signup && (
+                                                {boot.signup && cta?.href !== '/signup' && (
                                                     <Button asChild variant={cta ? 'outline' : undefined} className="w-full">
                                                         <a href="/signup">{__('Register your company')}</a>
                                                     </Button>
