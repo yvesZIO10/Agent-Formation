@@ -59,6 +59,20 @@ Dernière mise à jour : 04/12/2026, avec la landing qui vend (voix, épisodes, 
       - la bascule « La chaîne habituelle / Avec Capsules » ;
       - le choix d'un style, que suivent les quatre scènes ;
       - une capsule racontée au défilement (la demande, avec la question de l'agent sur le public ; le scénario à valider ; les étapes ; la retouche).
+  - **Formations refaite (04/12)**, de la même façon ; « Formations » se dit en français, ce n'est pas un module.
+    - **Un film de 37 s** (`formations-film/`, non suivi). Il raconte :
+      - les tutos éparpillés (qui a été formé ?) ;
+      - la formation (modules, leçons, quiz) ;
+      - l'assignation à une équipe, avec échéance et relances ;
+      - le suivi (terminé, en cours, en retard) ;
+      - l'attestation vérifiable en ligne ;
+      - la mise à jour par chapitre, qui attend votre accord.
+    - **Des sections jouables** :
+      - la bascule « Dans des dossiers / En formation » ;
+      - une formation racontée au défilement (la demande, le plan à corriger et valider, la fabrication, le suivi filtrable) ;
+      - « Simuler une nouvelle version » : deux chapitres sur cinq refilmés, puis validés ;
+      - la vérification d'une attestation par son code ;
+      - la grille des huit fonctionnalités.
 - **CI au vert** : fusionnée le 01/12 (PR 218). La suite PHP repasse (2023 tests), avec le style et l'analyse statique. Trois régressions corrigées au passage : la voix par défaut qui faisait échouer le montage, l'effacement des données d'une personne qui refusait de tourner (13 tables non classées), et une erreur de l'agent dès qu'il modifiait une formation existante. 110 routes nouvelles sont maintenant testées contre un accès d'une autre entreprise. **À revoir** : les routes publiques des webinaires en direct, ouvertes sans compte, ne sont couvertes par aucun test d'isolation.
 - **Prochaine étape** : la PR 6 de mise en ligne part dès que tes comptes sont créés (Cloudflare, Hetzner, Brevo, Better Stack, Microsoft Partner Center ; essai MSIX sur ton PC en mode développeur).
 - **En parallèle** : ton test du lot 7 et du palier 7, en une séance (section 3).

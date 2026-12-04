@@ -51107,3 +51107,171 @@ msgstr "chaque film le garde."
 
 msgid "one person"
 msgstr "une personne"
+
+msgid "A certificate,"
+msgstr "Une attestation,"
+
+msgid "A course on entering supplier invoices in our ERP, for the accounting team."
+msgstr "Une formation sur la saisie des factures fournisseurs dans notre ERP, pour l’équipe comptable."
+
+msgid "A course, from the request to the tracking."
+msgstr "Une formation, de la demande au suivi."
+
+msgid "Accounting · 6 people"
+msgstr "Comptabilité · 6 personnes"
+
+msgid "Add: how to cancel an invoice"
+msgstr "Ajouter : annuler une facture"
+
+msgid "All of them"
+msgstr "Tous"
+
+msgid "Approve the invoice"
+msgstr "Valider la facture"
+
+msgid "Approve the payment"
+msgstr "Valider le paiement"
+
+msgid "As a course"
+msgstr "En formation"
+
+msgid "Cancel a wrong invoice"
+msgstr "Annuler une facture erronée"
+
+msgid "Certificate code"
+msgstr "Code de l’attestation"
+
+msgid "Courses, the film"
+msgstr "Formations, le film"
+
+msgid "Due date · Friday 18 December"
+msgstr "Échéance · vendredi 18 décembre"
+
+msgid "Enter an invoice"
+msgstr "Saisir une facture"
+
+msgid "Enter the header"
+msgstr "Saisir l’en-tête"
+
+msgid "Enter the lines"
+msgstr "Saisir les lignes"
+
+msgid "Filmed"
+msgstr "Filmée"
+
+msgid "Filmed again…"
+msgstr "Filmé à nouveau…"
+
+msgid "Final quiz"
+msgstr "Quiz final"
+
+msgid "Final quiz · pass at 80 %"
+msgstr "Quiz final · réussite à 80 %"
+
+msgid "In folders"
+msgstr "Dans des dossiers"
+
+msgid "Match the order"
+msgstr "Rapprocher la commande"
+
+msgid "Module 1 · Entering"
+msgstr "Module 1 · La saisie"
+
+msgid "Module 2 · Checking"
+msgstr "Module 2 · Le contrôle"
+
+msgid "Modules, quizzes and certificates around your videos. You assign, you follow, and what your software changes is filmed again."
+msgstr "Modules, quiz et attestations autour de vos vidéos. Vous assignez, vous suivez, et ce que votre logiciel change est filmé à nouveau."
+
+msgid "No certificate has this code."
+msgstr "Aucune attestation ne porte ce code."
+
+msgid "Only what changed is filmed again."
+msgstr "Seul ce qui a changé est filmé à nouveau."
+
+msgid "Open the purchasing module"
+msgstr "Ouvrir le module achats"
+
+msgid "Outline to validate"
+msgstr "Plan à valider"
+
+msgid "Outline validated"
+msgstr "Plan validé"
+
+msgid "Reminders go out on their own before the due date, at the rhythm you set."
+msgstr "Les relances partent seules avant l’échéance, au rythme que vous choisissez."
+
+msgid "Replaying…"
+msgstr "Rejoué…"
+
+msgid "Simulate a new version"
+msgstr "Simuler une nouvelle version"
+
+msgid "Supplier invoices"
+msgstr "Factures fournisseurs"
+
+msgid "Supplier invoices · 5 chapters"
+msgstr "Factures fournisseurs · 5 chapitres"
+
+msgid "The accounts to use"
+msgstr "Les comptes à utiliser"
+
+msgid "The agent builds the course, module by module."
+msgstr "L’agent construit la formation, module par module."
+
+msgid "The agent reads the procedure and proposes an outline."
+msgstr "L’agent lit la procédure et propose un plan."
+
+msgid "The certificate"
+msgstr "L’attestation"
+
+msgid "The course"
+msgstr "La formation"
+
+msgid "The course is ready to publish."
+msgstr "La formation est prête à publier."
+
+msgid "The quiz is passed, the certificate is delivered with its code. Your client, an auditor or a recruiter checks it online."
+msgstr "Le quiz est réussi, l’attestation est délivrée avec son code. Votre client, un auditeur ou un recruteur la vérifie en ligne."
+
+msgid "The update"
+msgstr "La mise à jour"
+
+msgid "Valid certificate · Awa Diallo · Supplier invoices"
+msgstr "Attestation valide · Awa Diallo · Factures fournisseurs"
+
+msgid "Validate 2 chapters"
+msgstr "Valider 2 chapitres"
+
+msgid "Validated"
+msgstr "Validé"
+
+msgid "Waits for your approval"
+msgstr "Attend votre accord"
+
+msgid "Watched by…?"
+msgstr "Vu par… ?"
+
+msgid "Who has really been trained?"
+msgstr "Qui a vraiment été formé ?"
+
+msgid "Written"
+msgstr "Rédigée"
+
+msgid "Your teams keep the previous video until you validate."
+msgstr "Vos équipes gardent l’ancienne vidéo jusqu’à votre accord."
+
+msgid "Your teams now see the new video."
+msgstr "Vos équipes voient maintenant la nouvelle vidéo."
+
+msgid "Your tutorials exist."
+msgstr "Vos tutos existent."
+
+msgid "has followed and passed"
+msgstr "a suivi et réussi"
+
+msgid "that anyone can check."
+msgstr "que n’importe qui peut vérifier."
+
+msgid "always up to date."
+msgstr "toujours à jour."
