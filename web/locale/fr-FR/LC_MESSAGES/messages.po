@@ -50789,3 +50789,165 @@ msgstr "animées jour et nuit."
 
 msgid "An agent hosts by voice, gives the floor in turn and demos your product."
 msgstr "Un agent anime à la voix, donne la parole à tour de rôle et fait la démo de votre produit."
+
+msgid "1 open comment"
+msgstr "1 commentaire ouvert"
+
+msgid "5 steps"
+msgstr "5 étapes"
+
+msgid "@Manager"
+msgstr "@Responsable"
+
+msgid "@Sales"
+msgstr "@Commercial"
+
+msgid "A Word or PDF document keeps its titles and its lists."
+msgstr "Un document Word ou PDF garde ses titres et ses listes."
+
+msgid "A procedure, from the file to the teams."
+msgstr "Une procédure, du fichier aux équipes."
+
+msgid "A question?"
+msgstr "Une question ?"
+
+msgid "Answer source"
+msgstr "Source"
+
+msgid "Approve the credit note"
+msgstr "Valider l’avoir"
+
+msgid "Back to the teams"
+msgstr "Revenir aux équipes"
+
+msgid "Check the invoice"
+msgstr "Vérifier la facture"
+
+msgid "Comment resolved"
+msgstr "Commentaire résolu"
+
+msgid "Correct and resolve"
+msgstr "Corriger et résoudre"
+
+msgid "Course and quiz"
+msgstr "Formation et quiz"
+
+msgid "Customer credit notes"
+msgstr "Avoirs clients"
+
+msgid "Customer credit notes · draft"
+msgstr "Avoirs clients · brouillon"
+
+msgid "Drop a document: the agent draws out the steps and who does them. You publish, everyone follows the same."
+msgstr "Déposez un document : l’agent en tire les étapes et qui les fait. Vous publiez, tout le monde suit la même."
+
+msgid "Enter the credit note"
+msgstr "Saisir l’avoir"
+
+msgid "Four versions."
+msgstr "Quatre versions."
+
+msgid "Its approval, by the manager: step 4."
+msgstr "Sa validation, par le responsable : étape 4."
+
+msgid "Management"
+msgstr "Direction"
+
+msgid "Module 1 · The request"
+msgstr "Module 1 · La demande"
+
+msgid "Module 2 · Entering and approving"
+msgstr "Module 2 · Saisir et valider"
+
+msgid "Module 3 · Notifying the customer"
+msgstr "Module 3 · Prévenir le client"
+
+msgid "Notify the customer"
+msgstr "Prévenir le client"
+
+msgid "Once published, the procedure is read by your employees' assistant: it answers from it, and shows the step it comes from."
+msgstr "Une fois publiée, la procédure est lue par l’assistant de vos salariés : il répond à partir d’elle, et montre l’étape d’où vient sa réponse."
+
+msgid "Open it?"
+msgstr "L’ouvrir ?"
+
+msgid "Receive the request"
+msgstr "Recevoir la demande"
+
+msgid "SOP Studio, the film"
+msgstr "SOP Studio, le film"
+
+msgid "Sales team"
+msgstr "Ventes"
+
+msgid "Scattered files"
+msgstr "Fichiers éparpillés"
+
+msgid "See what changed"
+msgstr "Voir ce qui a changé"
+
+msgid "Sent by e-mail, read by a few."
+msgstr "Envoyée par e-mail, lue par quelques-uns."
+
+msgid "Steps and roles"
+msgstr "Étapes et rôles"
+
+msgid "The answer, with the exact step."
+msgstr "La réponse, avec l’étape exacte."
+
+msgid "The approval threshold is missing."
+msgstr "Le seuil de validation manque."
+
+msgid "The approval threshold is missing?"
+msgstr "Il manque le seuil de validation ?"
+
+msgid "The document"
+msgstr "Le document"
+
+msgid "The manager, at step 4 of the procedure."
+msgstr "Le responsable, à l’étape 4 de la procédure."
+
+msgid "The sales person, at step 5, once the credit note is approved."
+msgstr "Le commercial, à l’étape 5, une fois l’avoir validé."
+
+msgid "Together"
+msgstr "À plusieurs"
+
+msgid "What comes after entering the credit note?"
+msgstr "Que faire après avoir saisi l’avoir ?"
+
+msgid "Which one is right?"
+msgstr "Laquelle est la bonne ?"
+
+msgid "Who approved it? Nobody knows."
+msgstr "Qui l’a validée ? Personne ne sait."
+
+msgid "Who approves a credit note above 500,000 FCFA?"
+msgstr "Qui valide un avoir au-delà de 500 000 FCFA ?"
+
+msgid "Who tells the customer?"
+msgstr "Qui prévient le client ?"
+
+msgid "With SOP Studio"
+msgstr "Avec SOP Studio"
+
+msgid "Written in 2021, never updated."
+msgstr "Écrite en 2021, jamais mise à jour."
+
+msgid "above 500,000 FCFA"
+msgstr "au-delà de 500 000 FCFA"
+
+msgid "answers from your procedures"
+msgstr "répond à partir de vos procédures"
+
+msgid "pass at 80 %"
+msgstr "réussi à 80 %"
+
+msgid "read the same version"
+msgstr "lisent la même version"
+
+msgid "v2 · Published"
+msgstr "v2 · Publiée"
+
+msgid "Steps flowchart"
+msgstr "Logigramme"
