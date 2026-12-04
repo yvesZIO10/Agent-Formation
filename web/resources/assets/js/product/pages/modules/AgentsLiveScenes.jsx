@@ -7,61 +7,11 @@ import { Input } from '../../ui/input';
 import { Badge } from '../../ui/misc';
 import { Switch } from '../../ui/switch';
 import { BracketBadge } from '../welcome/ConversePrimitives';
+import { Orb, Reveal, ScrollStory, SeeInFilm, card, h2, mono, still, useSeen, wrap } from './FilmPage';
 
 // The interactive scenes of the Agents Live page. Each one is the film's moment, drawn by the page in the same
 // language (the orange orb is the agent, the rest is quiet), and each one can take the visitor back to the film.
 const FILM = { problem: 0, register: 15.4, live: 20.0, hand: 24.6, replay: 31.4, demo: 35.4, day: 39.7 };
-const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-const wrap = 'mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-24';
-const h2 = 'font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl';
-const card = 'rounded-2xl border border-hairline bg-surface dark:border-white/[0.1]';
-const mono = 'font-mono text-[10px] uppercase tracking-[0.1em]';
-
-/** true once the element has been seen (and, with `live`, while it is on screen) */
-function useSeen(ref, { live = false, threshold = 0.3 } = {}) {
-    const [seen, setSeen] = useState(false);
-    useEffect(() => {
-        const io = new IntersectionObserver(([e]) => {
-            if (e.isIntersecting) { setSeen(true); if (!live) io.disconnect(); } else if (live) setSeen(false);
-        }, { threshold });
-        io.observe(ref.current);
-        return () => io.disconnect();
-    }, [live, threshold]);
-    return seen;
-}
-
-/** rises into place the first time it is seen */
-export function Reveal({ children, delay = 0, className }) {
-    const ref = useRef(null), seen = useSeen(ref, { threshold: 0.15 });
-    return (
-        <div ref={ref} className={cn('transition-all duration-700 ease-[cubic-bezier(.2,.7,.2,1)] motion-reduce:transition-none', seen ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0 motion-reduce:translate-y-0 motion-reduce:opacity-100', className)} style={{ transitionDelay: `${delay}ms` }}>
-            {children}
-        </div>
-    );
-}
-
-function SeeInFilm({ at, onSeek, label }) {
-    return (
-        <Button variant="ghost" size="sm" onClick={() => onSeek(at)} className="-ml-3 self-start">
-            <Play className="fill-current text-[#FA5D19]" aria-hidden />{label ?? __('See this moment in the film')}
-        </Button>
-    );
-}
-
-/** the agent: an orange orb that breathes while it speaks */
-function Orb({ size = 64, speaking = true, dim = false }) {
-    return (
-        <span className={cn('relative inline-flex shrink-0 items-center justify-center rounded-full bg-[#FA5D19] transition-opacity duration-500', dim && 'opacity-40')} style={{ width: size, height: size }}>
-            {speaking && <span className="absolute inset-0 animate-ping rounded-full bg-[#FA5D19]/30 motion-reduce:hidden" aria-hidden />}
-            <span className="flex items-end gap-[3px]" aria-hidden>
-                {[0, 1, 2, 3, 4].map((i) => (
-                    <span key={i} className={cn('w-[3px] rounded-full bg-white', speaking && 'al-bar')} style={{ height: speaking ? size * (0.14 + (i % 3) * 0.08) : 3, animationDelay: `${i * 0.11}s` }} />
-                ))}
-            </span>
-        </span>
-    );
-}
-
 // ───────────────────────── 1. the problem, and the switch ─────────────────────────
 
 /**
@@ -350,8 +300,7 @@ function DemoScene({ active }) {
 }
 
 /**
- * One session, from the invitation to the replay, told as the visitor scrolls: the words on the left, the scene on
- * the right, pinned, changing with the step being read. On a phone, each scene sits under its words.
+ * One session, from the invitation to the replay, told as the visitor scrolls (ScrollStory).
  */
 export function SessionStory({ page, onSeek }) {
     const steps = [
@@ -360,52 +309,7 @@ export function SessionStory({ page, onSeek }) {
         { at: FILM.replay, title: page.steps[4].title, text: page.steps[4].text, Scene: ReplayScene },
         { at: FILM.demo, title: __('Demo mode'), text: __('The agent shows your product on screen while it talks, and answers your prospects.'), Scene: DemoScene },
     ];
-    const [active, setActive] = useState(0);
-    const refs = useRef([]);
-    useEffect(() => {
-        const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) setActive(Number(e.target.dataset.step)); }), { rootMargin: '-45% 0px -45% 0px' });
-        refs.current.forEach((el) => el && io.observe(el));
-        return () => io.disconnect();
-    }, []);
-    const wide = typeof window !== 'undefined' && window.matchMedia?.('(min-width: 1024px)').matches;
-
-    return (
-        <section className="bg-surface text-label-1">
-            <div className={cn(wrap, 'flex flex-col gap-6')}>
-                <Reveal className="flex max-w-2xl flex-col gap-4">
-                    <BracketBadge>{__('How it works')}</BracketBadge>
-                    <h2 className={h2}>{__('A session, from the invitation to the replay.')}</h2>
-                    <p className="text-sm leading-7 text-label-2 sm:text-base">{__('Before it, you describe the session and approve the plan the agent proposes. Then:')}</p>
-                </Reveal>
-                <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-                    <ol className="flex flex-col">
-                        {steps.map(({ at, title, text, Scene }, i) => (
-                            <li key={title} ref={(el) => { refs.current[i] = el; }} data-step={i} className="flex flex-col gap-4 py-8 lg:min-h-[62vh] lg:justify-center lg:py-0">
-                                <div className={cn('flex flex-col gap-3 transition-opacity duration-500 lg:border-l-2 lg:pl-6', active === i ? 'lg:border-[#FA5D19] lg:opacity-100' : 'lg:border-hairline lg:opacity-40')}>
-                                    <span className="font-mono text-sm text-[#FA5D19]">0{i + 1}</span>
-                                    <h3 className="font-editorial text-2xl sm:text-3xl">{title}</h3>
-                                    <p className="max-w-md text-sm leading-7 text-label-2 sm:text-base">{text}</p>
-                                    <SeeInFilm at={at} onSeek={onSeek} />
-                                </div>
-                                {!wide && <div className="min-h-[300px] lg:hidden"><Scene active={active === i} /></div>}
-                            </li>
-                        ))}
-                    </ol>
-                    {wide && (
-                        <div className="hidden lg:block">
-                            <div className="sticky top-28 h-[min(520px,64vh)]">
-                                {steps.map(({ title, Scene }, i) => (
-                                    <div key={title} className={cn('absolute inset-0 flex items-center transition-all duration-700 ease-[cubic-bezier(.2,.7,.2,1)]', active === i ? 'translate-y-0 scale-100 opacity-100' : i < active ? 'pointer-events-none -translate-y-6 scale-[0.97] opacity-0' : 'pointer-events-none translate-y-6 scale-[0.97] opacity-0')} aria-hidden={active !== i}>
-                                        <Scene active={active === i} />
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    )}
-                </div>
-            </div>
-        </section>
-    );
+    return <ScrollStory badge={__('How it works')} title={__('A session, from the invitation to the replay.')} lead={__('Before it, you describe the session and approve the plan the agent proposes. Then:')} steps={steps} onSeek={onSeek} />;
 }
 
 // ───────────────────────── 3. day and night ─────────────────────────

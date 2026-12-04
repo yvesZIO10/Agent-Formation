@@ -24,7 +24,7 @@ Dernière mise à jour : 04/12/2026, avec la landing qui vend (voix, épisodes, 
     - la bannière et le menu ne mènent plus au catalogue ;
     - un bouton unique « Voir la démo en direct », vers une salle de démo existante, dont le lien se règle dans l'administration (`site.landing_demo_url`). Sans lien, le bouton propose « Inscrivez votre entreprise ».
   - **Reste à fournir par le fondateur** : la salle de démo DemoBox en production et son lien, le nombre de places du pilote, le contact direct, les noms de logiciels testés et les premiers témoignages.
-- **Pages produit** : PR 266 (le son) et 267 (les pages), ouvertes le 04/12.
+- **Pages produit** : PR 266 (le son) et 267 (les pages), fusionnées le 04/12.
   - **Le son** : il n'est plus mémorisé comme « coupé » ; tant que la voix ne peut pas parler, le bouton clignote avec « Activer le son ».
   - **Cinq pages prévues** (`/produit/…`), décidées par le fondateur : trois modules (Agents Live, SOP Studio, Capsules) et deux pages qui rangent les fonctionnalités (Formations, Apprenants).
   - **Un gabarit commun** (`pages/modules/`) : la promesse et l'épisode du module joué avec sa voix, le problème, comment ça marche, ce que vous recevez, les fonctionnalités, les autres pages, la FAQ et le bouton unique.
@@ -39,6 +39,14 @@ Dernière mise à jour : 04/12/2026, avec la landing qui vend (voix, épisodes, 
       - une session racontée au défilement, en quatre scènes (inscription, main levée, replay, mode démo) ;
       - un cadran de 24 h.
     - **Uniquement les primitives du produit** (`Button`, `Switch`, `Input`, `Badge`).
+  - **SOP Studio refaite (04/12)**, de la même façon.
+    - **Un film de 38 s** (`sop-studio-film/`, non suivi), dans le même style et avec la même voix ; « SOP Studio » est dit en anglais. Il raconte : quatre versions, le document déposé, les étapes et les rôles, la correction à plusieurs, la publication (v2), les productions (guide PDF, logigramme, tuto filmé), puis l'assistant qui répond avec l'étape exacte.
+    - **Des sections jouables** :
+      - les quatre fichiers éparpillés, puis le bouton « Avec SOP Studio » ;
+      - une procédure racontée au défilement, en quatre scènes (import, correction à plusieurs, publication avec ce qui a changé, productions) ;
+      - l'assistant, à qui l'on pose une question.
+    - **Le héros-film et le récit au défilement sont devenus communs** (`pages/modules/FilmPage.jsx`) : les pages suivantes s'en servent.
+  - **La voix des deux films, vérifiée phrase par phrase (04/12)**. La voix Andrew devine la langue sur le début de chaque phrase, et une phrase coupée en morceaux courts pouvait partir en anglais (« 40 pages » l'était). Ces phrases sont réécrites d'un seul tenant : « Quarante pages, trois versions… » pour SOP Studio, « À neuf heures, à quatorze heures… » et « Le matin, à midi ou à minuit… » pour Agents Live. Whisper vérifie désormais la langue du début de chaque phrase ; seuls les noms des modules restent en anglais.
 - **CI au vert** : fusionnée le 01/12 (PR 218). La suite PHP repasse (2023 tests), avec le style et l'analyse statique. Trois régressions corrigées au passage : la voix par défaut qui faisait échouer le montage, l'effacement des données d'une personne qui refusait de tourner (13 tables non classées), et une erreur de l'agent dès qu'il modifiait une formation existante. 110 routes nouvelles sont maintenant testées contre un accès d'une autre entreprise. **À revoir** : les routes publiques des webinaires en direct, ouvertes sans compte, ne sont couvertes par aucun test d'isolation.
 - **Prochaine étape** : la PR 6 de mise en ligne part dès que tes comptes sont créés (Cloudflare, Hetzner, Brevo, Better Stack, Microsoft Partner Center ; essai MSIX sur ton PC en mode développeur).
 - **En parallèle** : ton test du lot 7 et du palier 7, en une séance (section 3).

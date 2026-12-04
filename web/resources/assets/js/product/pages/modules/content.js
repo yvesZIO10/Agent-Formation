@@ -42,7 +42,7 @@ export const modulePages = () => [
         episode: 'sop',
         work: __('The agent structures'),
         title: [__('Your procedures,'), __('written once, followed by all.')],
-        sub: __('Drop a Word or PDF document, or describe the procedure: the agent draws out the steps and the roles, you correct it together and publish it. Your teams read it, and their assistant answers about it.'),
+        sub: __('Drop a document: the agent draws out the steps and who does them. You publish, everyone follows the same.'),
         problem: [
             __('Procedures sleep in documents nobody opens.'),
             __('Each team keeps its own version.'),
