@@ -249,7 +249,7 @@ export function ScrollStory({ badge, title, lead, steps, onSeek }) {
                     <h2 className={h2}>{title}</h2>
                     {lead && <p className="text-sm leading-7 text-label-2 sm:text-base">{lead}</p>}
                 </Reveal>
-                <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+                <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
                     <ol className="flex flex-col">
                         {steps.map(({ at, title: name, text, Scene }, i) => (
                             <li key={name} ref={(el) => { refs.current[i] = el; }} data-step={i} className="flex flex-col gap-4 py-8 lg:min-h-[62vh] lg:justify-center lg:py-0">

@@ -15,6 +15,7 @@ import { AgentsLivePage } from './AgentsLivePage';
 import { SopStudioPage } from './SopStudioPage';
 import { CapsulesPage } from './CapsulesPage';
 import { FormationsPage } from './FormationsPage';
+import { ApprenantsPage } from './ApprenantsPage';
 import { findModulePage, modulePages, modulePath } from './content';
 
 const REPLAY_MS = 2600; // the result stays on screen, then the episode plays again
@@ -78,6 +79,7 @@ export function ModulePage({ notFound }) {
     if (page.slug === 'sop-studio') return <SopStudioPage page={page} cta={cta} />;
     if (page.slug === 'capsules') return <CapsulesPage page={page} cta={cta} />;
     if (page.slug === 'formations') return <FormationsPage page={page} cta={cta} />;
+    if (page.slug === 'apprenants') return <ApprenantsPage page={page} cta={cta} />;
     const others = modulePages().filter((p) => p.slug !== page.slug);
 
     return (

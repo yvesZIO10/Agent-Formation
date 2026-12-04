@@ -224,7 +224,7 @@ export function UpdateByChapter({ page, onSeek }) {
     const lead = page.features.find((f) => f.lead);
     return (
         <section className="bg-surface text-label-1">
-            <div className={cn(wrap, 'grid items-center gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]')}>
+            <div className={cn(wrap, 'grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]')}>
                 <Reveal className="flex flex-col gap-5">
                     <BracketBadge>{__('Updated by chapter')}</BracketBadge>
                     <h2 className={h2}>{__('Your software changes.')} <span className="text-[#FA5D19]">{__('Only what changed is filmed again.')}</span></h2>
@@ -271,7 +271,7 @@ export function CheckCertificate({ onSeek }) {
     const check = (e) => { e.preventDefault(); setRes(code.trim().toUpperCase() === CODE ? 'ok' : 'unknown'); };
     return (
         <section className="bg-surface text-label-1">
-            <div className={cn(wrap, 'grid items-center gap-12 lg:grid-cols-2')}>
+            <div className={cn(wrap, 'grid grid-cols-1 items-center gap-12 lg:grid-cols-2')}>
                 <Reveal delay={150} className="order-2 lg:order-1">
                     <div className={cn(card, 'relative flex flex-col items-center gap-2 overflow-hidden p-8 text-center')}>
                         <span className="pointer-events-none absolute inset-3 rounded-xl border border-[#FA5D19]/40" />
@@ -303,7 +303,7 @@ export function CheckCertificate({ onSeek }) {
 // ───────────────────────── 5. everything else it does ─────────────────────────
 
 const ICONS = [RefreshCw, Layers, Timer, Award, Users, ShoppingBag, GitBranch, MonitorPlay];
-export function FeatureGrid({ page }) {
+export function FeatureGrid({ page, icons = ICONS }) {
     return (
         <section className="bg-surface text-label-1">
             <div className={cn(wrap, 'flex flex-col gap-10')}>
@@ -313,7 +313,7 @@ export function FeatureGrid({ page }) {
                 </Reveal>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {page.features.map(({ title, text, lead }, i) => {
-                        const Icon = ICONS[i % ICONS.length];
+                        const Icon = icons[i % icons.length];
                         return (
                             <Reveal key={title} delay={(i % 3) * 80} className={cn(lead && 'sm:col-span-2')}>
                                 <article className={cn('group flex h-full flex-col gap-3 rounded-2xl border p-5 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_50px_-30px_rgba(17,17,17,0.45)]', lead ? 'border-[#FA5D19]/40 bg-[#FA5D19]/[0.05]' : 'border-hairline bg-surface dark:border-white/[0.1]')}>

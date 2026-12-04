@@ -133,7 +133,7 @@ export const modulePages = () => [
         episode: 'learners',
         work: __('The assistant answers'),
         title: [__('Your teams learn'), __('when they need it.')],
-        sub: __('An assistant that answers from your courses and procedures and opens the video at the right moment, a catalogue that is easy to search, and a certificate at the end of each course: on a computer or a phone.'),
+        sub: __('An assistant that answers from your courses and opens the video at the right moment. On a computer or a phone.'),
         problem: [
             __('The answer exists, but nobody finds it in time.'),
             __('The same questions reach the same experts.'),
