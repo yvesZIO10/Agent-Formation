@@ -137,6 +137,25 @@ final class CoursesTest extends AgentTestCase
         self::assertSame(0, (int) $this->connection()->fetchOne('SELECT COUNT(*) FROM lesson'), 'its programme went with it');
     }
 
+    public function testCoursesAreFoundByTheWordsOfTheirTitle(): void
+    {
+        foreach (['Excel avancé', 'Word pour débuter', 'Word 100%', 'Sécurité'] as $title) {
+            $this->request('POST', "$this->base/courses", $this->c->creator, ['title' => $title]);
+        }
+        $find = fn(string $query, $who = null): array => $this->json($this->request('GET', "$this->base/courses?$query", $who ?? $this->c->creator));
+        $titles = static fn(array $found): array => array_column($found['data'], 'title');
+
+        $recent = $find('limit=2');
+        self::assertSame([4, 2], [$recent['total'], count($recent['data'])], 'a few lines, and how many there are in all');
+        $word = $find('q=' . rawurlencode('débuter word'));
+        self::assertSame([1, ['Word pour débuter']], [$word['total'], $titles($word)], 'every word, in any order');
+        self::assertSame(['Word 100%'], $titles($find('q=' . rawurlencode('100%'))), 'a % is a character, not a joker');
+        self::assertSame([], $titles($find('q=rien')));
+
+        $other = $this->company('autre');
+        self::assertSame(0, $this->json($this->request('GET', "/api/workspaces/{$other->id()}/courses?q=word", $other->creator))['total'], 'another company finds nothing of ours');
+    }
+
     public function testWhatIsWrongIsRefused(): void
     {
         $course = $this->json($this->request('POST', "$this->base/courses", $this->c->creator, ['title' => 'Refus']))['data'];

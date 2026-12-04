@@ -9,7 +9,7 @@ import { LoadError, Loading } from '../common';
 import { api, cn, humanError, upload, useResource } from '../lib';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
-import { Input, Label, Textarea } from '../ui/input';
+import { Input, Label, SearchField, Textarea } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 import { Select } from '../ui/select';
 
@@ -666,12 +666,11 @@ export function DemoKnowledgePanel({ workspace, webinar, meta, savedMeta, setMet
                             <div className="flex flex-wrap items-center gap-2">
                                 {allItems.length > 4 && (
                                     <div className="relative w-48">
-                                        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-label-3" />
-                                        <Input
+                                        <SearchField
                                             value={filterText}
                                             onChange={(e) => setFilterText(e.target.value)}
                                             placeholder={__('Filter sources…')}
-                                            className="h-8 pl-8 text-xs"
+                                            size="sm" inputClassName="text-xs"
                                         />
                                     </div>
                                 )}
@@ -810,12 +809,10 @@ export function DemoKnowledgePanel({ workspace, webinar, meta, savedMeta, setMet
 
                 <form className="flex items-center gap-2" onSubmit={runTestSearch}>
                     <div className="relative flex-1">
-                        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-label-3" aria-hidden />
-                        <Input
+                        <SearchField
                             value={testQuery}
                             onChange={(e) => setTestQuery(e.target.value)}
                             placeholder={__('e.g. What are your plans, pricing or integrations?')}
-                            className="pl-9"
                             data-testid="demo-kb-test-input"
                         />
                     </div>

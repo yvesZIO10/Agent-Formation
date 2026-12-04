@@ -3,14 +3,13 @@ import { useSearchParams } from 'react-router-dom';
 import { ArrowRight, Database, FileText, FileVideo, Globe, Lightbulb, MessageCircleQuestion, Presentation, Sheet, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { EmptyState, LoadError, Loading } from '../common';
-import { api, cn, dateOf, dateTimeOf, humanError, useResource } from '../lib';
+import { EmptyState, Forbidden, LoadError, Loading, PageHeader } from '../common';
+import { api, canSeeTeams, cn, dateOf, dateTimeOf, humanError, useResource } from '../lib';
 import { useConversations, useSession } from '../shell';
 import { ArtifactCard, ArtifactSubToolbar } from '../ui/artifact-card';
 import { Button } from '../ui/button';
-import { ARCADE_USE_CASE_CATEGORIES, examples, templates } from '../templates';
-import { InspirationMasonry } from './StyleGallery';
-import { TemplatePreviewDialog, TemplateVideoCard } from './TemplateVideoCard';
+import { examples } from '../templates';
+import { FilmStyleGallery } from './StyleGallery';
 
 const icons = { FileText, Sheet, Presentation, Database, Globe };
 
@@ -69,19 +68,6 @@ function tutorialTitle(request) {
         return explicit;
     }
     return String(request?.prompt || '').split(/\r?\n/)[0].trim();
-}
-
-function StyleDnaGallery({ workspace, create }) {
-    return (
-        <InspirationMasonry
-            workspace={workspace}
-            showHeader={false}
-            showSearch
-            includeTemplates={false}
-            actionLabel="Créer dans ce style"
-            onApplyPrompt={(prompt) => create(prompt)}
-        />
-    );
 }
 
 /** What the creator asks the agent, written for them: they read it, then send it. */
@@ -214,71 +200,25 @@ function Asked({ workspace, create }) {
 }
 
 /** The tutorials of the company already made: one click asks for a new one from the same request. */
-function Made({ workspace, onUse }) {
-    const { data, error, loading, reload } = useResource(
-        () => api('GET', `/api/workspaces/${workspace.id}/training-requests`),
-        workspace.id,
-    );
-    if (loading && !data) {
-        return <Loading />;
-    }
-    if (error) {
-        return <LoadError error={error} retry={reload} />;
-    }
-    const made = data.data.filter((r) => r.status === 'completed');
-    if (made.length === 0) {
-        return (
-            <EmptyState icon={FileVideo} title={__('No tutorial yet')}>
-                {__('Your finished tutorials will show here, to watch again or to start a new request from them.')}
-            </EmptyState>
-        );
-    }
-    return (
-        <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
-            {made.map((r) => (
-                <li key={r.id}>
-                    <ArtifactCard
-                        variant="media"
-                        title={tutorialTitle(r)}
-                        posterUrl={r.poster_url || null}
-                        fallbackIcon={FileVideo}
-                        onClick={() => onUse(r.prompt)}
-                        hoverBadge={(
-                            <>
-                                {__('Start a request from it')}
-                                <ArrowRight className="size-3" aria-hidden />
-                            </>
-                        )}
-                        metaParts={[dateTimeOf(r.created_at)]}
-                        titleClamp={2}
-                    />
-                </li>
-            ))}
-        </ul>
-    );
-}
-
 export function Inspiration() {
-    const { workspace } = useSession();
+    const { workspace, role } = useSession();
     const { create } = useConversations();
     const [search] = useSearchParams();
     const initialTab = search.get('tab');
     const [tab, setTab] = useState(
-        ['styles', 'templates', 'made', 'examples', 'asked'].includes(initialTab) ? initialTab : 'templates',
+        // Where a creation starts: the styles of film, examples, what the employees asked. What was made lives in the Library.
+        ['films', 'examples', 'asked'].includes(initialTab) ? initialTab : 'films',
     );
-    const [useCase, setUseCase] = useState('all');
-    const [previewTemplate, setPreviewTemplate] = useState(null);
 
     const tabs = [
-        { key: 'templates', label: __('Templates'), testId: 'inspiration-tab-templates' },
-        { key: 'styles', label: 'Directions vidéo', testId: 'inspiration-tab-styles' },
-        { key: 'made', label: __('Your tutorials'), testId: 'inspiration-tab-made' },
+        { key: 'films', label: 'Styles de film', testId: 'inspiration-tab-films' },
         { key: 'examples', label: __('Examples'), testId: 'inspiration-tab-examples' },
         { key: 'asked', label: __('Asked by your employees'), testId: 'inspiration-tab-asked' },
     ];
 
-    const allTemplates = templates();
-    const visibleTemplates = useCase === 'all' ? allTemplates : allTemplates.filter((t) => t.category === useCase);
+    if (!canSeeTeams(role)) {
+        return <><PageHeader title={__('Inspiration')} /><Forbidden /></>;
+    }
 
     return (
         <div className="mx-auto grid w-full max-w-[1000px] min-w-0 gap-6 pb-10">
@@ -297,61 +237,8 @@ export function Inspiration() {
                 />
             </div>
 
-            {tab === 'styles' && <StyleDnaGallery workspace={workspace} create={create} />}
+            {tab === 'films' && <FilmStyleGallery workspace={workspace} onApplyPrompt={(prompt) => create(prompt, { creationMode: 'capsule' })} />}
 
-            {tab === 'templates' && (
-                <div className="grid gap-5">
-                    <div className="flex flex-wrap items-center gap-1" data-testid="inspiration-use-case-filters">
-                        <button
-                            type="button"
-                            onClick={() => setUseCase('all')}
-                            className={cn(
-                                'h-7 rounded-md px-2.5 text-xs transition-colors duration-150',
-                                useCase === 'all'
-                                    ? 'bg-fill-2 font-medium text-label-1'
-                                    : 'text-label-3 hover:bg-fill-1 hover:text-label-1',
-                            )}
-                        >
-                            Tous les usages ({allTemplates.length})
-                        </button>
-                        {ARCADE_USE_CASE_CATEGORIES().map((uc) => (
-                            <button
-                                key={uc.key}
-                                type="button"
-                                onClick={() => setUseCase(uc.key)}
-                                className={cn(
-                                    'h-7 rounded-md px-2.5 text-xs transition-colors duration-150',
-                                    useCase === uc.key
-                                        ? 'bg-fill-2 font-medium text-label-1'
-                                        : 'text-label-3 hover:bg-fill-1 hover:text-label-1',
-                                )}
-                            >
-                                {uc.label}
-                            </button>
-                        ))}
-                    </div>
-                    <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
-                        {visibleTemplates.map((t) => (
-                            <li key={t.id || t.title}>
-                                <TemplateVideoCard
-                                    template={t}
-                                    showMeta
-                                    onPreview={setPreviewTemplate}
-                                    onUse={(tpl) => create(tpl.prompt, { creationMode: tpl.creationMode })}
-                                />
-                            </li>
-                        ))}
-                    </ul>
-                    <TemplatePreviewDialog
-                        template={previewTemplate}
-                        open={Boolean(previewTemplate)}
-                        onOpenChange={(open) => !open && setPreviewTemplate(null)}
-                        onUse={(tpl) => create(tpl.prompt, { creationMode: tpl.creationMode })}
-                    />
-                </div>
-            )}
-
-            {tab === 'made' && <Made workspace={workspace} onUse={(prompt) => create(prompt)} />}
             {tab === 'asked' && <Asked workspace={workspace} create={create} />}
 
             {tab === 'examples' && (

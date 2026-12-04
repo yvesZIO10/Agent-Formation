@@ -4,7 +4,7 @@ import { ArrowDown, ArrowRight, ArrowUp, AudioLines, Building2, CircleCheck, Cre
 import { __ } from '../../base/translate';
 import { PageHeader } from '../common';
 import { cn, dateOf, useResource } from '../lib';
-import { Input } from '../ui/input';
+import { SearchField } from '../ui/input';
 import { Button } from '../ui/button';
 import { Badge, Card, Skeleton, badgeLink } from '../ui/misc';
 import { adminApi, orderStatusLabels, price, statusVariant, subscriptionStatusLabels } from './lib';
@@ -137,8 +137,7 @@ function Learning() {
                 <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 pb-2">
                     <h3 className="font-semibold">{__('Companies')}</h3>
                     <div className="relative w-full max-w-64">
-                        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-label-3" aria-hidden />
-                        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={__('Search a company')} aria-label={__('Search a company')} className="pl-8" />
+                        <SearchField value={search} onChange={(e) => setSearch(e.target.value)} placeholder={__('Search a company')} aria-label={__('Search a company')} />
                     </div>
                 </div>
                 <div className="overflow-x-auto">

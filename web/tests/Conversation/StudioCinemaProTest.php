@@ -52,14 +52,19 @@ final class StudioCinemaProTest extends TestCase
         };
         $r0 = $rms($decoded['samples'], (int) ($s0['start_ms'] * $sr / 1000), (int) ($s0['end_ms'] * $sr / 1000));
         $r1 = $rms($decoded['samples'], (int) ($s1['start_ms'] * $sr / 1000), (int) ($s1['end_ms'] * $sr / 1000));
-        self::assertGreaterThan(0.5, $r0 / max($r1, 1e-6), '85% phrase leveling must bring quiet phrase close to loud phrase');
+        // From 0.24 before: the quiet phrase is doubled, never more (+6 dB), so that its noise is not amplified with it.
+        self::assertGreaterThan(0.45, $r0 / max($r1, 1e-6), 'phrase leveling must bring the quiet phrase to twice its level');
+        self::assertLessThan(0.5, $r0 / max($r1, 1e-6), 'never beyond the +6 dB cap');
     }
 
     public function testNewStudioToolsAreRegisteredInBootstrapper(): void
     {
         self::assertContains(FetchStockMediaTool::class, ConversationModuleBootstrapper::TOOLS);
-        self::assertContains(PrepareVoiceoverTool::class, ConversationModuleBootstrapper::TOOLS);
-        self::assertContains(Draft2dVideoTool::class, ConversationModuleBootstrapper::TOOLS);
+        // Since 03/12/2026 a film is made by the film studio alone: the server 2D engine is no longer given to the agent,
+        // and the tools that gather real media stay, for a hybrid film.
+        self::assertContains(\Conversation\Application\Tools\MakeFilmTool::class, ConversationModuleBootstrapper::TOOLS);
+        self::assertNotContains(PrepareVoiceoverTool::class, ConversationModuleBootstrapper::TOOLS);
+        self::assertNotContains(Draft2dVideoTool::class, ConversationModuleBootstrapper::TOOLS);
     }
 
     public function testDraft2dVideoSchemaExposesMultiFormatAnd8Subframes(): void
@@ -67,7 +72,7 @@ final class StudioCinemaProTest extends TestCase
         $ref = new \ReflectionClass(Draft2dVideoTool::class);
         $tool = $ref->newInstanceWithoutConstructor();
         $def = $tool->definition();
-        $props = $def['input_schema']['properties'] ?? [];
+        $props = (array) ($def['input_schema']['properties'] ?? []);
 
         self::assertArrayHasKey('aspect_ratio', $props);
         self::assertSame(['16:9', '1:1', '9:16', '4:5'], $props['aspect_ratio']['enum']);

@@ -71,6 +71,45 @@ class Courses
         return array_map(fn(CourseEntity $c): array => $this->summary($c, $lessons[(string) $c->getId()] ?? []), $courses);
     }
 
+    /**
+     * The courses a video can be added to, found by the words of their title: a few lines, the latest changed first,
+     * and how many there are in all. Made for a company with thousands of courses: nothing but these lines is read.
+     *
+     * @return array{data:list<array{id:string,title:string,status:string,planned_count:int}>,total:int}
+     */
+    public function search(string $query, int $limit = 20): array
+    {
+        $found = $this->em->createQueryBuilder()->from(CourseEntity::class, 'c')
+            ->where('c.status <> :archived')->setParameter('archived', CourseEntity::ARCHIVED);
+        foreach (array_slice(preg_split('/\s+/u', trim($query), -1, PREG_SPLIT_NO_EMPTY) ?: [], 0, 6) as $i => $word) {
+            $found->andWhere("c.title LIKE :w{$i}")->setParameter("w{$i}", '%' . addcslashes(mb_substr($word, 0, 60), '%_\\') . '%');
+        }
+        $total = (int) (clone $found)->select('COUNT(c.title)')->getQuery()->getSingleScalarResult();
+        /** @var list<CourseEntity> $courses */
+        $courses = $found->select('c')->orderBy('c.updatedAt', 'DESC')->setMaxResults(max(1, min(50, $limit)))->getQuery()->getResult();
+        $planned = [];
+        if ($courses !== []) {
+            $rows = $this->em->createQueryBuilder()->select('IDENTITY(s.course) AS course, COUNT(l.title) AS n')
+                ->from(LessonEntity::class, 'l')->join('l.section', 's')
+                ->where('s.course IN (:courses)')->andWhere('l.type = :planned')
+                ->setParameter('courses', $courses)->setParameter('planned', LessonEntity::PLANNED)
+                ->groupBy('s.course')->getQuery()->getArrayResult();
+            foreach ($rows as $row) {
+                $planned[bin2hex((string) $row['course'])] = (int) $row['n'];
+            }
+        }
+
+        return [
+            'data' => array_map(static fn(CourseEntity $c): array => [
+                'id' => (string) $c->getId(),
+                'title' => $c->getTitle(),
+                'status' => $c->getStatus(),
+                'planned_count' => $planned[bin2hex($c->getId()->getValue()->getBytes())] ?? 0,
+            ], $courses),
+            'total' => $total,
+        ];
+    }
+
     /** @return array<string,mixed> */
     public function create(WorkspaceEntity $workspace, UserEntity $by, string $title): array
     {

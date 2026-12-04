@@ -3,7 +3,7 @@ import { EyeOff, Flag, ShieldCheck, Star } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
-import { EmptyState, Forbidden, LoadError, Loading, PageHeader } from '../common';
+import { EmptyState, Forbidden, LoadError, Loading, PageHeader, useListTools } from '../common';
 import { api, canSeeTeams, cn, humanError, useResource } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
@@ -191,6 +191,7 @@ export function HideButton({ onHide }) {
 export function ModerationPanel({ data, error, loading, reload, path, onQueueChange = null }) {
     const [fresh, setFresh] = useState(null);
     const [tab, setTab] = useState('reported');
+    const list = useListTools({ text: (i) => `${i.title ?? ''} ${i.body ?? ''} ${i.author ?? ''} ${i.course?.title ?? ''} ${i.company ?? ''}`, title: (i) => i.title ?? i.body, placeholder: 'Rechercher un message', testId: 'moderation-tools' });
 
     useEffect(() => {
         setFresh(null);
@@ -210,7 +211,8 @@ export function ModerationPanel({ data, error, loading, reload, path, onQueueCha
         }
     };
     const tabs = [['reported', __('Reported messages'), queue?.reported.length], ['hidden', __('Hidden messages'), queue?.hidden.length]];
-    const items = queue?.[tab] ?? [];
+    const all = queue?.[tab] ?? [];
+    const items = list.apply(all);
     return (
         <>
             {loading && !data && <Loading />}
@@ -231,7 +233,9 @@ export function ModerationPanel({ data, error, loading, reload, path, onQueueCha
                             </button>
                         ))}
                     </div>
-                    {items.length === 0 && (
+                    {list.tools(all.length)}
+                    {all.length > 0 && items.length === 0 && <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">Aucun résultat pour cette recherche.</div>}
+                    {all.length === 0 && (
                         <EmptyState icon={ShieldCheck} title={tab === 'reported' ? __('Nothing to moderate') : __('Nothing hidden')}>
                             {tab === 'reported' ? __('No message is waiting for your decision.') : __('The messages you hide come here, to be restored if needed.')}
                         </EmptyState>

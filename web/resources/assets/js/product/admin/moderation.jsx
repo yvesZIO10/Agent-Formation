@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { EmptyState, LoadError, Loading, PageHeader } from '../common';
+import { EmptyState, LoadError, Loading, PageHeader, useListTools } from '../common';
 import { cn, humanError, useResource } from '../lib';
 import { Button } from '../ui/button';
 import { Card, badgeLink } from '../ui/misc';
@@ -43,6 +43,7 @@ export function PlatformModeration() {
     const { data, error, loading, reload } = useResource(() => adminApi('GET', '/moderation'), 'platform-moderation');
     const [fresh, setFresh] = useState(null);
     const [tab, setTab] = useState('reported');
+    const list = useListTools({ text: (i) => `${i.title ?? ''} ${i.body ?? ''} ${i.author ?? ''} ${i.course?.title ?? ''} ${i.company ?? ''}`, title: (i) => i.title ?? i.body, placeholder: 'Rechercher un message', testId: 'moderation-tools' });
     const queue = fresh ?? data?.data;
     const act = async (path, action, reason, done) => {
         try {
@@ -94,8 +95,10 @@ export function PlatformModeration() {
                         ))}
                     </div>
                     {tab === 'journal' && <Journal rows={queue.journal} />}
+                    {tab !== 'journal' && list.tools(items.length)}
                     {empty && items.length === 0 && <EmptyState icon={ShieldCheck} title={empty[0]}>{empty[1]}</EmptyState>}
-                    {items.map((item) => (
+                    {items.length > 0 && list.apply(items).length === 0 && <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">Aucun résultat pour cette recherche.</div>}
+                    {list.apply(items).map((item) => (
                         <Item
                             key={`${item.kind}:${item.id}`}
                             item={item}

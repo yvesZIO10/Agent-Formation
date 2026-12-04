@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CalendarClock, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ConfirmDialog, DateField, EmptyState, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
+import { ConfirmDialog, DateField, EmptyState, Forbidden, FormError, LoadError, Loading, PageHeader, useListTools } from '../common';
 import { api, canFollow, canSeeTeams, humanError, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
@@ -164,13 +164,17 @@ const targetOf = (a) => (a.target === 'company'
     : a.target === 'team' ? __('Team :name', { name: a.team?.name ?? '' }) : a.user?.name ?? '—');
 
 export function AssignmentsPanel({ data, error, loading, reload, base }) {
-    const assignments = data?.data ?? [];
+    const all = data?.data ?? [];
+    const list = useListTools({ text: (a) => `${a.item.title} ${targetOf(a)}`, title: (a) => a.item.title, placeholder: 'Rechercher une formation, une personne, une équipe', testId: 'assignments-tools' });
+    const assignments = list.apply(all);
 
     return (
         <>
+            {list.tools(all.length)}
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
-            {data && assignments.length === 0 && (
+            {all.length > 0 && assignments.length === 0 && <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">Aucun résultat pour cette recherche.</div>}
+            {data && all.length === 0 && (
                 <EmptyState icon={CalendarClock} title={__('Nothing assigned yet')}>
                     {__('Give a published course or path to a person, a team or the whole company: it appears in their « To do ».')}
                 </EmptyState>

@@ -179,6 +179,34 @@ class MediaAssetEntity implements WorkspaceScoped
             || $this->trainingRequest->getSoftware() === TrainingSoftware::ANIMATION_2D;
     }
 
+    /**
+     * A film made by the film studio (film-studio/): it waits as `uploading` until the studio sends its MP4,
+     * then is prepared like any video. What was asked and what the studio said live in `narration.film`.
+     */
+    public function isFilm(): bool
+    {
+        return is_array($this->narration['film'] ?? null);
+    }
+
+    /** A new stage of a film (its scenario to write, then the film to make): its own tries, counted from zero. */
+    public function resetTries(): void
+    {
+        $this->attempts = 0;
+        $this->touch();
+    }
+
+    /** The studio sent the film to `sourceKey()`: the media worker takes it from here, with its own tries. */
+    public function filmDelivered(int $size, string $sha256, int $durationMs): void
+    {
+        $this->size = (string) $size;
+        $this->sha256 = strtolower($sha256);
+        $this->durationMs = $durationMs;
+        $this->chapters = [['step' => 1, 'start_ms' => 0, 'end_ms' => $durationMs]];
+        $this->status = self::PROCESSING;
+        $this->attempts = 0;
+        $this->touch();
+    }
+
     /** @param list<array{step:int,start_ms:int,end_ms:int}> $chapters */
     public function update2dPlan(int $durationMs, array $chapters): void
     {
@@ -474,6 +502,11 @@ class MediaAssetEntity implements WorkspaceScoped
     public function getCreatedAt(): DateTimeInterface
     {
         return $this->createdAt;
+    }
+
+    public function getUpdatedAt(): DateTimeInterface
+    {
+        return $this->updatedAt;
     }
 
     public function getReadyAt(): ?DateTimeInterface

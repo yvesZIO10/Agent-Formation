@@ -7,7 +7,6 @@ namespace Tests\Conversation;
 use Conversation\Application\AppApiPolicy;
 use Conversation\Domain\Entities\ConversationEntity;
 use Learning\Domain\Entities\CourseEntity;
-use Learning\Domain\Entities\CourseStatus;
 use Learning\Domain\Entities\LearningPathEntity;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
@@ -148,10 +147,10 @@ final class AppApiToolTest extends TestCase
 
     public function testReversibleInternalWritesRunWithoutConfirmation(): void
     {
-        $draftCourse = $this->courseWithStatus(CourseStatus::DRAFT);
-        $publishedCourse = $this->courseWithStatus(CourseStatus::PUBLISHED);
-        $draftPath = $this->pathWithStatus(CourseStatus::DRAFT);
-        $publishedPath = $this->pathWithStatus(CourseStatus::PUBLISHED);
+        $draftCourse = $this->courseWithStatus(CourseEntity::DRAFT);
+        $publishedCourse = $this->courseWithStatus(CourseEntity::PUBLISHED);
+        $draftPath = $this->pathWithStatus(LearningPathEntity::DRAFT);
+        $publishedPath = $this->pathWithStatus(LearningPathEntity::PUBLISHED);
 
         foreach ([
             ['POST', '/api/workspaces/' . self::WS . '/teams'],
@@ -220,7 +219,7 @@ final class AppApiToolTest extends TestCase
         self::assertSame('Supprimer l\'équipe Logistique', $desc['summary']);
     }
 
-    private function courseWithStatus(CourseStatus $status): CourseEntity
+    private function courseWithStatus(string $status): CourseEntity
     {
         $course = (new \ReflectionClass(CourseEntity::class))->newInstanceWithoutConstructor();
         (new ReflectionProperty(CourseEntity::class, 'status'))->setValue($course, $status);
@@ -228,7 +227,7 @@ final class AppApiToolTest extends TestCase
         return $course;
     }
 
-    private function pathWithStatus(CourseStatus $status): LearningPathEntity
+    private function pathWithStatus(string $status): LearningPathEntity
     {
         $lp = (new \ReflectionClass(LearningPathEntity::class))->newInstanceWithoutConstructor();
         (new ReflectionProperty(LearningPathEntity::class, 'status'))->setValue($lp, $status);

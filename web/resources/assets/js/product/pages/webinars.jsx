@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ActionMenuButton, ConfirmDialog, EmptyState, Forbidden, LoadError, Loading, PageHeader, SideSubMenuLayout } from '../common';
+import { ActionMenuButton, ConfirmDialog, EmptyState, Forbidden, LoadError, Loading, PageHeader, SideSubMenuLayout, useListTools } from '../common';
 import { api, canSeeTeams, cn, dateTimeOf, humanError, useResource } from '../lib';
 import { useSession } from '../shell';
 import { ArtifactCard, ArtifactSubToolbar } from '../ui/artifact-card';
@@ -334,6 +334,7 @@ export function Webinars() {
     const [modeFilter, setModeFilter] = useState('all');
     const [createOpen, setCreateOpen] = useState(false);
     const [viewMode, setViewMode] = useState('grid');
+    const tools = useListTools({ placeholder: 'Rechercher un agent', testId: 'webinars-tools' });
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
     const { data, error, loading, reload } = useResource(
@@ -363,9 +364,9 @@ export function Webinars() {
     const list = data?.data ?? [];
     const statuses = STATUS_META();
     const modes = AGENT_MODE_META();
-    const filteredList = modeFilter === 'all'
+    const filteredList = tools.apply(modeFilter === 'all'
         ? list
-        : list.filter((w) => (w.agent_mode || 'sales') === modeFilter);
+        : list.filter((w) => (w.agent_mode || 'sales') === modeFilter));
 
     const activeCount = list.filter((w) => w.status === 'live' || w.status === 'scheduled').length;
     const totalDemos = list.reduce((s, w) => s + (Number(w.attendees_count) || 0), 0);
@@ -566,9 +567,10 @@ export function Webinars() {
                         </div>
                     </div>
 
+                    {tools.tools(list.length)}
                     {filteredList.length === 0 && (
                         <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center">
-                            <p className="text-sm font-medium text-label-1">{__('No agent in this mode yet')}</p>
+                            <p className="text-sm font-medium text-label-1">{tools.searching ? 'Aucun résultat pour cette recherche.' : __('No agent in this mode yet')}</p>
                             <p className="mt-1 text-xs text-label-3">
                                 {__('Create your first live AI agent: sales demo, employee/SaaS onboarding or automated webinar.')}
                             </p>

@@ -1718,8 +1718,22 @@ export function SopStudioPage() {
             await handleInsertImage({ target: { files: [file], value: '' } });
             return;
         }
+        // A Word file or a PDF is read by the platform, which gives back its structure; a scan is refused there.
+        const isDocument = /\.(pdf|docx?)$/i.test(file.name) || file.type === 'application/pdf';
+        const reading = isDocument ? toast.loading(__('Reading the document…')) : null;
         try {
-            const text = (await file.text()).trim();
+            let text;
+            if (isDocument) {
+                const form = new FormData();
+                form.append('file', file, file.name);
+                const imported = (await upload(`${base}/sop/${sopId}/import`, form)).data;
+                text = imported.markdown.trim();
+                if (imported.images_dropped > 0) {
+                    toast.message(__(':count image(s) of the document could not be brought in.', { count: imported.images_dropped }));
+                }
+            } else {
+                text = (await file.text()).trim();
+            }
             if (!text) {
                 toast.error(__('The selected file is empty.'));
                 return;
@@ -1733,6 +1747,10 @@ export function SopStudioPage() {
             toast.success(__('File imported into SOP.'));
         } catch (err) {
             toast.error(humanError(err));
+        } finally {
+            if (reading !== null) {
+                toast.dismiss(reading);
+            }
         }
     };
 
@@ -2270,7 +2288,7 @@ export function SopStudioPage() {
                             <input
                                 ref={fileImportRef}
                                 type="file"
-                                accept=".md,.markdown,.txt,text/plain,text/markdown,image/png,image/jpeg,image/webp"
+                                accept=".pdf,.docx,.md,.markdown,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,image/png,image/jpeg,image/webp"
                                 onChange={handleImportFile}
                                 className="hidden"
                             />
@@ -2423,8 +2441,8 @@ export function SopStudioPage() {
                             group: __('Quick actions'),
                             icon: FileUp,
                             label: __('Import a file'),
-                            description: __('Markdown, plain text or screenshot to pre-fill this SOP.'),
-                            keywords: 'importer fichier upload md markdown texte image capture',
+                            description: __('PDF, Word, Markdown, plain text or screenshot to pre-fill this SOP.'),
+                            keywords: 'importer fichier upload pdf word docx document md markdown texte image capture',
                             testId: 'sop-slash-import',
                             run: (editor, range) => {
                                 editor.chain().focus().deleteRange(range).run();

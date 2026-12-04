@@ -1121,7 +1121,7 @@ class WorkspaceKnowledge
                     $folders !== [] ? ' ; dossiers : ' . implode(', ', $folders) : '',
                 ),
                 "- Utilise `search_knowledge_base` avant de répondre à une question métier ou de concevoir un cours, un tuto filmé, une démo live, un quiz ou une vidéo 2D : appuie-toi sur les SOP et procédures internes pour respecter les étapes réelles, rôles, seuils et outils de l'entreprise.",
-                "- Utilise `use_knowledge_asset` pour lire un SOP ou document complet ou importer directement les vrais logos, photos et captures de l'entreprise dans `draft_2d_video` / `draft_2d_scene`.",
+                "- Utilise `use_knowledge_asset` pour lire un SOP ou document complet ou importer directement les vrais logos, photos et captures de l'entreprise dans `make_film`.",
             ];
 
             // Surface published SOPs, pinned docs, and visual assets directly.

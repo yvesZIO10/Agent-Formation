@@ -2,12 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-    Award, Banknote, Bell, BookMarked, BookOpen, BookOpenText, Building2, ChartNoAxesColumn, ChevronRight, ChevronsUpDown, ClipboardList, CreditCard, Equal, Folder, FolderPlus, GraduationCap, House, LibraryBig, Lightbulb, LogOut, Mail, MonitorSmartphone, Moon, MoreHorizontal, Palette, PanelLeft, Pencil, Pin, PinOff, Plus, Radio, Route as RouteIcon, Search, ShieldCheck, ShoppingBag, Sparkles, Sun, Trash2, UserRound, Users, UsersRound, X,
+    Award, Banknote, Bell, BookMarked, BookOpen, BookOpenText, Building2, ChartNoAxesColumn, Check, ChevronRight, ChevronsUpDown, ClipboardList, CreditCard, Equal, Folder, FolderPlus, GraduationCap, House, LibraryBig, Lightbulb, LogOut, Mail, MonitorSmartphone, Moon, MoreHorizontal, Palette, PanelLeft, Pencil, Pin, PinOff, Plus, Radio, Route as RouteIcon, Search, Settings, ShieldCheck, ShoppingBag, Sparkles, Sun, Trash2, UserRound, Users, UsersRound, X,
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
 import { api, boot, canFollow, canManage, canSeeTeams, cn, humanError, roleLabels, useResource } from './lib';
 import { MemoryDialog, SearchPalette } from './pages/ChatModals';
+import { configurationTabs } from './pages/configuration';
 import { VoiceProvider } from './pages/VoiceMode.jsx';
 import { Dialog, DialogContent, SheetContent } from './ui/dialog';
 import { Button } from './ui/button';
@@ -125,22 +126,46 @@ export function ThemeToggle() {
     );
 }
 
-/** The menu in groups, as the super-admin's: learn, create, follow, the company. A learner sees one, with no title. */
-function navigation(role, leads) {
+/**
+ * The views of the menu (the founder, 03/12): the platform (its back office, the super-admin only), the company
+ * (what it creates, follows and runs) and the learner (what one follows). Each shows only its own entries; a person
+ * switches between those open to them at the top of the menu. The platform is the administration, under /admin.
+ */
+const VIEW_KEY = 'demobox.view';
+
+export function viewsOf(user, role, leads) {
     return [
+        user?.role === 'admin' && { key: 'platform', label: 'Back office', hint: 'La plateforme : abonnements, entreprises, marché', icon: ShieldCheck, to: '/admin' },
+        canSeeTeams(role) && !user?.workspace?.is_personal && { key: 'company', label: 'Espace entreprise', hint: 'Créer, suivre, gérer', icon: Building2, to: '/app' },
+        { key: 'learner', label: 'Espace apprenant', hint: 'Apprendre', icon: BookOpen, to: '/app' },
+    ].filter(Boolean);
+}
+
+/** The menu of a view, in groups. Home and My account are in both. */
+function navigation(role, leads, view) {
+    const home = { entries: [{ to: '/app', label: __('Home'), icon: House, end: true }] };
+    const groups = view === 'learner' ? [
         { entries: [
-            { to: '/app', label: __('Home'), icon: House, end: true },
+            ...home.entries,
             // The assistant of the learners, for every member (lot 7, PR 2).
             { to: '/app/assistant', label: __('Assistant'), icon: Sparkles },
         ] },
-        { title: __('Learn'), entries: [
+        { entries: [
             { to: '/app/catalogue', label: __('Catalogue'), icon: BookOpen },
             { to: '/app/my-courses', label: __('My courses'), icon: BookMarked },
             { to: '/app/sops', label: __('Internal processes (SOP)'), icon: ClipboardList },
             { to: '/app/certificates', label: __('My certificates'), icon: Award, end: true },
             // What one bought on the market place, outside the company (lot 6, palier 6, PR 3).
             { to: '/formations/mes-achats', label: __('My purchases'), icon: ShoppingBag },
+            // A learner who leads a team follows it from here (lot 6, palier 7, PR 4).
+            !canSeeTeams(role) && canFollow(role, leads) && {
+                to: '/app/tracking',
+                label: 'Suivi de mon équipe',
+                icon: ChartNoAxesColumn,
+                match: ['/app/tracking', '/app/assignments'],
+            },
         ] },
+    ] : [
         { title: __('Create'), entries: [
             canSeeTeams(role) && { to: '/app/courses', label: __('Courses'), icon: GraduationCap },
             canSeeTeams(role) && { to: '/app/webinars', label: __('Live agents'), icon: Radio, match: ['/app/webinars', '/app/demos'] },
@@ -149,26 +174,97 @@ function navigation(role, leads) {
             canSeeTeams(role) && { to: '/app/brand-kit', label: __('Brand Kit'), icon: Palette },
             canSeeTeams(role) && { to: '/app/library', label: __('Library'), icon: LibraryBig },
             canSeeTeams(role) && { to: '/app/inspiration', label: __('Inspiration'), icon: Lightbulb },
-            canSeeTeams(role) && { to: '/app/workstations', label: __('Workstations'), icon: MonitorSmartphone },
         ] },
-        { title: __('Follow'), entries: [
-            canFollow(role, leads) && {
-                to: '/app/tracking',
-                label: __('Tracking & operations'),
-                icon: ChartNoAxesColumn,
-                match: ['/app/tracking', '/app/assignments', '/app/questions', '/app/moderation', '/app/certificates/company'],
-            },
-        ] },
-        { title: __('Company'), entries: [
-            canManage(role) && { to: '/app/members', label: __('Members & teams'), icon: Users, match: ['/app/members', '/app/invitations', '/app/teams'] },
-            !canManage(role) && canSeeTeams(role) && { to: '/app/teams', label: __('Teams'), icon: UsersRound },
-            canManage(role) && { to: '/app/company', label: __('Settings'), icon: Building2 },
-            // What the market place brings the company (lot 6, palier 6, PR 5).
-            canManage(role) && { to: '/app/sales', label: __('Market sales'), icon: Banknote },
-            role === 'owner' && { to: '/app/billing', label: __('Subscription'), icon: CreditCard },
-        ] },
-        { entries: [{ to: '/app/account', label: __('My account'), icon: UserRound }] },
-    ].map((group) => ({ ...group, entries: group.entries.filter(Boolean) })).filter((group) => group.entries.length > 0);
+        // Who runs the company, its people and one's account: one page, Configuration (the founder, 03/12).
+        { entries: [(() => {
+            const tabs = configurationTabs(role, leads);
+            return { to: tabs[0].key, label: 'Configuration', icon: Settings, match: tabs.flatMap((t) => t.match) };
+        })()] },
+    ];
+    return groups.map((group) => ({ ...group, entries: group.entries.filter(Boolean) })).filter((group) => group.entries.length > 0);
+}
+
+/** Where a page lives: the company's pages first, so « /app/certificates/company » is not taken for the learner's. */
+const ROUTED = {
+    company: ['/app/chat', '/app/roles'],
+    learner: ['/app/learn'],
+};
+
+function routedView(pathname, role, leads, keys) {
+    const under = (m) => pathname === m || pathname.startsWith(`${m}/`);
+    return ['company', 'learner'].filter((key) => keys.includes(key)).find((key) => [
+        ...ROUTED[key],
+        ...navigation(role, leads, key).flatMap((g) => g.entries)
+            .flatMap((e) => [e.to, ...(e.match ?? [])])
+            .filter((path) => path !== '/app' && path !== '/app/account'),
+    ].some(under)) ?? null;
+}
+
+/** The view shown: the one of the page open, else the last one chosen, else the company's for whoever has it. */
+export function useView(user, role, leads) {
+    const { pathname } = useLocation();
+    const keys = viewsOf(user, role, leads).map((v) => v.key);
+    const [chosen, setChosen] = useState(() => localStorage.getItem(VIEW_KEY));
+    const routed = pathname.startsWith('/admin') ? 'platform' : routedView(pathname, role, leads, keys);
+    const view = routed ?? (keys.includes(chosen) && chosen !== 'platform' ? chosen : keys.find((k) => k !== 'platform'));
+    useEffect(() => {
+        const heard = () => setChosen(localStorage.getItem(VIEW_KEY));
+        window.addEventListener(VIEW_KEY, heard);
+        return () => window.removeEventListener(VIEW_KEY, heard);
+    }, []);
+    const choose = useCallback((key) => {
+        if (key !== 'platform') {
+            localStorage.setItem(VIEW_KEY, key);
+            window.dispatchEvent(new Event(VIEW_KEY));
+        }
+    }, []);
+    useEffect(() => {
+        if (routed && routed !== 'platform' && routed !== chosen) {
+            choose(routed);
+        }
+    }, [routed, chosen, choose]);
+    return [view, choose];
+}
+
+/** At the top of the menu: the view shown, and the others open to this person. Nothing when there is only one. */
+export function ViewSwitcher({ user, role, leads, view, choose, onNavigate }) {
+    const navigate = useNavigate();
+    const views = viewsOf(user, role, leads);
+    const current = views.find((v) => v.key === view) ?? views[0];
+    if (views.length < 2) {
+        return null;
+    }
+    const Icon = current.icon;
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger className={cn(entry(false), 'h-9 w-full justify-between border border-hairline bg-surface')} data-testid="view-switcher">
+                <span className="flex min-w-0 items-center gap-2.5"><Icon aria-hidden /><span className="truncate font-medium">{current.label}</span></span>
+                <ChevronsUpDown className="text-label-3" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-60">
+                <DropdownMenuLabel>Vue</DropdownMenuLabel>
+                {views.map(({ key, label, hint, icon: ViewIcon, to }) => (
+                    <DropdownMenuItem
+                        key={key}
+                        data-testid={`view-${key}`}
+                        onSelect={() => {
+                            choose(key);
+                            if (key !== view) navigate(to);
+                            onNavigate?.();
+                        }}
+                        className="h-auto items-start py-1.5"
+                    >
+                        <ViewIcon className="mt-0.5" />
+                        <span className="grid min-w-0 flex-1">
+                            <span className="truncate">{label}</span>
+                            <span className="truncate text-xs text-label-3">{hint}</span>
+                        </span>
+                        {key === view && <Check className="mt-0.5 text-label-2" aria-label="Vue actuelle" />}
+                    </DropdownMenuItem>
+                ))}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
 }
 
 /** An entry of the sidebar: 32 px (Claude compact rhythm), fill-1 on hover, fill-2 when active. */
@@ -177,11 +273,11 @@ export const entry = (active) => cn(
     active ? 'bg-fill-2 font-medium [&_svg]:text-label-1' : 'hover:bg-fill-1',
 );
 
-function Navigation({ role, leads, onNavigate }) {
+function Navigation({ role, leads, view, onNavigate }) {
     const { pathname } = useLocation();
     return (
         <nav className="grid grid-cols-1 gap-3" aria-label={__('Main menu')}>
-            {navigation(role, leads).map((group, index, groups) => {
+            {navigation(role, leads, view).map((group, index, groups) => {
                 // A title only where there are several groups to tell apart.
                 const titled = group.title && groups.filter((g) => g.title).length > 1;
                 return (
@@ -827,17 +923,20 @@ function Notifications({ workspace, onNavigate }) {
 
 function SidebarContent({ session, onNavigate, onCollapse }) {
     const { user, role, leads, reload } = session;
+    const [view, choose] = useView(user, role, leads);
+    const company = view === 'company';
     return (
         <div className="flex h-full flex-col gap-3 px-2 py-3">
             <div className="flex h-9 items-center justify-between pl-2">
                 <Link to="/app" onClick={onNavigate}><Brand workspace={session.workspace} /></Link>
                 {onCollapse && <IconButton label={__('Fold the sidebar')} tooltip="right" shortcut={[isMac ? '⌘' : 'Ctrl', 'B']} onClick={onCollapse}><PanelLeft /></IconButton>}
             </div>
-            {canSeeTeams(role) && <NewConversation onNavigate={onNavigate} />}
+            <ViewSwitcher user={user} role={role} leads={leads} view={view} choose={choose} onNavigate={onNavigate} />
+            {company && canSeeTeams(role) && <NewConversation onNavigate={onNavigate} />}
             <div className="chat-scroll -mx-2 grid min-h-0 flex-1 grid-cols-1 content-start gap-4 overflow-x-hidden overflow-y-auto px-2">
-                <Navigation role={role} leads={leads} onNavigate={onNavigate} />
+                <Navigation role={role} leads={leads} view={view} onNavigate={onNavigate} />
                 {/* The conversations and their folders, for whoever may hold one: not a learner. */}
-                {canSeeTeams(role) && <Threads onNavigate={onNavigate} />}
+                {company && canSeeTeams(role) && <Threads onNavigate={onNavigate} />}
             </div>
             <div className="grid gap-1">
                 <CompanySwitcher user={user} reload={reload} />
@@ -865,7 +964,7 @@ export function UnfoldSidebar({ className }) {
 }
 
 function useThreads(session) {
-    const allowed = Boolean(session) && canSeeTeams(session.role);
+    const allowed = Boolean(session) && canSeeTeams(session.role) && !session.workspace?.is_personal;
     const base = session ? `/api/workspaces/${session.workspace.id}/conversations` : '';
     const { data, reload: reloadThreads } = useResource(() => (allowed ? api('GET', `${base}?limit=60`) : null), base);
     const folders = useResource(() => (allowed ? api('GET', `/api/workspaces/${session.workspace.id}/conversation-folders`) : null), base);
@@ -1189,7 +1288,7 @@ export function AppShell() {
         || pathname.startsWith('/app/knowledge/sop/')
         || pathname.startsWith('/app/sops/')
         || courseSplit;
-    const wide = /^\/app\/(catalogue|my-courses|learn\/paths|inspiration|webinars|demos|company|account|members|invitations|teams|roles|tracking|assignments|questions|moderation|certificates\/company|courses|library|knowledge|brand-kit|sops)/.test(pathname);
+    const wide = /^\/app\/(catalogue|my-courses|learn\/paths|inspiration|webinars|demos|company|account|members|invitations|teams|roles|tracking|assignments|questions|moderation|certificates\/company|courses|library|knowledge|brand-kit|sops|workstations|sales|billing)/.test(pathname);
     // Apply the account-persisted display theme when the browser has no explicit local override.
     const accountTheme = user?.preferences?.theme;
     useEffect(() => {

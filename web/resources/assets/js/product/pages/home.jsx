@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Check, ChevronDown, ChevronUp, CreditCard, Mail, UsersRound } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { Field, FormError, LoadError, Loading, PageHeader } from '../common';
 import { api, canManage, cn, dateOf, roleLabels, useResource, useSubmit } from '../lib';
-import { useSession } from '../shell';
+import { useSession, useView } from '../shell';
 import { Button } from '../ui/button';
 import { Badge, Card } from '../ui/misc';
 import { LearningHome } from './learning';
@@ -24,7 +24,7 @@ function Step({ done, title, children, to, action, icon: Icon, disabled }) {
     );
 }
 
-function Setup({ workspace, role }) {
+function Setup({ workspace, role, whenDone = null }) {
     const [expanded, setExpanded] = useState(false);
     const { data, error, loading, reload } = useResource(() => Promise.all([
         api('GET', `/api/workspaces/${workspace.id}`),
@@ -43,6 +43,9 @@ function Setup({ workspace, role }) {
     const people = company.users.length + company.invitations.length;
     const allDone = Boolean(subscription?.is_entitled && teams.data.length > 0 && people > 0);
 
+    if (allDone && whenDone) {
+        return whenDone;
+    }
     if (allDone && !expanded) {
         return (
             <Card className="flex flex-wrap items-center justify-between gap-3 px-4 py-3" data-testid="setup-complete-bar">
@@ -126,7 +129,21 @@ function CreateCompany() {
 }
 
 export function Home() {
-    const { user, role, workspace } = useSession();
+    const { user, role, leads, workspace } = useSession();
+    // The company's setup in its own view only: the learner's view is the learner's home (the founder, 03/12).
+    const [view] = useView(user, role, leads);
+
+    // The company's view starts in the chat; its setup comes first while it is not done (the founder, 03/12).
+    if (!workspace.is_personal && view === 'company') {
+        return canManage(role)
+            ? (
+                <>
+                    <PageHeader title={__('Hello :name', { name: user.first_name })} description={workspace.name} />
+                    <Setup workspace={workspace} role={role} whenDone={<Navigate to="/app/chat" replace />} />
+                </>
+            )
+            : <Navigate to="/app/chat" replace />;
+    }
 
     return (
         <>
@@ -144,14 +161,7 @@ export function Home() {
             )}
             {workspace.is_personal
                 ? <CreateCompany />
-                : canManage(role)
-                    ? (
-                        <div className="grid gap-8">
-                            <Setup workspace={workspace} role={role} />
-                            <LearningHome quiet />
-                        </div>
-                    )
-                    : <LearningHome />}
+                : <LearningHome />}
         </>
     );
 }

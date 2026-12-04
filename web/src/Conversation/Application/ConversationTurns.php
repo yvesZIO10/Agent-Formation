@@ -530,6 +530,7 @@ class ConversationTurns
         $knowledgeSummary = $this->workspaceKnowledge?->promptSummary($conversation->getWorkspace()) ?? '';
         $modeNote = self::creationModeNote($conversation->getCreationMode());
         $formatNote = self::videoFormatNote($conversation);
+        $stylesNote = self::companyFilmStylesNote($conversation);
         $brandKitNote = \Workspace\Application\BrandKitExtractor::promptSummary($conversation->getWorkspace());
         $folderNote = $this->folderPromptNote($conversation);
 
@@ -537,10 +538,24 @@ class ConversationTurns
             . self::today()
             . $modeNote
             . $formatNote
+            . $stylesNote
             . $brandKitNote
             . $folderNote
             . $memorySummary
             . $knowledgeSummary;
+    }
+
+    /** The film styles this company made with the film studio and kept: chosen by `style` in `make_film`, like those of the library. */
+    private static function companyFilmStylesNote(ConversationEntity $conversation): string
+    {
+        $lines = [];
+        foreach ($conversation->getWorkspace()->getFilmStyles() as $slug => $style) {
+            if (($style['kept'] ?? false) === true && is_string($style['name'] ?? null)) {
+                $lines[] = "- `{$slug}` = {$style['name']}";
+            }
+        }
+
+        return $lines === [] ? '' : "\n\n<styles_de_film_de_l_entreprise>\n" . implode("\n", $lines) . "\n</styles_de_film_de_l_entreprise>";
     }
 
     /** Injects the user's explicit aspect ratio and target duration chosen in the chat composer. */
@@ -558,13 +573,13 @@ class ConversationTurns
                 '9:16' => '1080×1920 (vertical Reels / Shorts / TikTok)',
                 default => '1920×1080 (paysage YouTube / Web / formation)',
             };
-            $lines[] = sprintf('- Format choisi par le créateur : %s — %s. Respecte impérativement ce ratio dans tous les outils de génération vidéo (`draft_2d_video`, `draft_2d_scene`, `render_2d_video`).', $ratio, $dims);
+            $lines[] = sprintf('- Format choisi par le créateur : %s — %s. Respecte impérativement ce ratio : passe-le en `aspect_ratio` à `make_film` et écris-le dans son brief.', $ratio, $dims);
         }
         if ($duration !== null) {
             $label = $duration >= 60 && $duration % 60 === 0
                 ? ($duration / 60) . ' min (' . $duration . ' s)'
                 : $duration . ' s';
-            $lines[] = sprintf('- Durée cible choisie par le créateur : %s. Adapte la longueur du script voix off et le découpage des scènes à cette durée.', $label);
+            $lines[] = sprintf('- Durée cible choisie par le créateur : %s. Écris cette durée dans le brief de `make_film`, et ne redemande pas ce que le créateur a déjà choisi ici.', $label);
         }
 
         return "\n\n<format_video>\n" . implode("\n", $lines) . "\n</format_video>";
@@ -1623,7 +1638,7 @@ class ConversationTurns
     {
         return match ($mode) {
             'tutorial' => "\n\n# Point de départ choisi : Tuto logiciel (orchestration libre)\n\nLe créateur démarre avec l'objectif d'un tuto logiciel (`create_training_request`, scénario, répétition, enregistrement). Tu restes libre de combiner toutes les capacités utiles de la plateforme : inspecter la vidéo enregistrée (`inspect_recorded_video`) pour y ajouter des effets pédagogiques (flèches, encarts, zooms, flous, ondes de clic, SFX) via `edit_video` → `mount_video`, consulter la base de connaissances/SOP (`search_knowledge_base`), ou intégrer le tuto dans une formation.",
-            'capsule' => "\n\n# Point de départ choisi : Capsule vidéo / Film animé (orchestration libre)\n\nLe créateur démarre en mode Capsule vidéo / Film animé (`search_style_references`, `draft_2d_video`, `draft_2d_scene`, `generate_scene_images`, `generate_scene_videos`, `prepare_voiceover`, `generate_music`, `render_2d_video`). Si montrer le vrai produit renforce le film, propose ou capture directement de vrais écrans/clips web (`capture_product_visual`), importe des captures/tutos déjà tournés ou des logos/assets d'entreprise (`import_media_to_project`, `use_knowledge_asset`) et incruste-les dans tes scènes animées.",
+            'capsule' => "\n\n# Point de départ choisi : Film (orchestration libre)\n\nLe créateur démarre sur un film : une vidéo animée qui ne filme pas un logiciel, faite par l'atelier de films (`make_film`), scénario d'abord, puis fabrication à son clic. Si montrer le vrai produit renforce le film, réunis d'abord de vrais écrans ou clips (`capture_product_visual`), des tutos déjà tournés, des pièces jointes ou les logos et visuels de l'entreprise (`import_media_to_project`, `use_knowledge_asset`), des photos (`fetch_stock_media`) ou des visuels et plans générés (`generate_scene_images`, `generate_scene_videos`) : l'atelier les reçoit tous et les incruste dans le film.",
             'webinar' => "\n\n# Point de départ choisi : Agent Live / Webinaire (orchestration libre)\n\nLe créateur démarre sur un Agent Live ou Webinaire (`draft_webinar` : titre, promesse, conducteur, consignes et page /w/slug, puis `navigate_app(page=\"webinars\", item_id=...)`). Appuie-toi librement sur la base de connaissances/SOP (`search_knowledge_base`), les tutos existants (`find_tutorials`), les retours des sessions précédentes (`synthesize_webinar_insights`) ou une capture produit live (`capture_product_visual`) pour enrichir la démo.",
             'course' => "\n\n# Point de départ choisi : Formation complète E-Learning (orchestration libre)\n\nLe créateur veut bâtir ou compléter une formation E-Learning entière : commence par `find_tutorials` (tutos/vidéos prêts, Agents Live/Onboarding, formations existantes), `search_knowledge_base` (SOP/docs) et si pertinent `learner_questions` / `synthesize_webinar_insights`. Propose un programme structuré mélangeant vidéos prêtes (`tutorial`), fiches écrites (`text`), quiz (`quiz`), Agents Live/Onboarding (`webinar`) et emplacements « à produire » (`planned` avec `brief`), puis crée le brouillon avec `build_course` (ou mets à jour via `manage_course_lessons`). Si le créateur arrive depuis une leçon « à produire » ciblée (`course_id` + `lesson_id`), produis le contenu (tuto filmé, vidéo 2D avec vraies captures produit, ou fiche) puis remplis directement cette leçon avec `manage_course_lessons(action=\"fill_lesson\")`.",
             default => '',

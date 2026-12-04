@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Banknote, Pencil, ShoppingBag, Smartphone } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { EmptyState, Forbidden, LoadError, Loading, PageHeader } from '../common';
+import { EmptyState, Forbidden, LoadError, Loading, PageHeader, useListTools } from '../common';
 import { api, canManage, dateOf, humanError, useResource } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
@@ -123,6 +123,7 @@ export function Sales() {
     const path = `/api/workspaces/${workspace.id}`;
     const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${path}/sales`) : null), `${workspace.id}:sales`);
     const [account, setAccount] = useState(undefined);
+    const list = useListTools({ text: (sale) => `${sale.title} ${sale.buyer ?? ''}`, placeholder: 'Rechercher une vente : formation ou acheteur', testId: 'sales-tools' });
 
     if (!allowed) {
         return <Forbidden />;
@@ -175,6 +176,8 @@ export function Sales() {
                 {sales.sales.length === 0
                     ? <EmptyState icon={ShoppingBag} title={__('No sale yet')}>{__('The courses you put on sale are sold from the shop window of the market place.')}</EmptyState>
                     : (
+                        <div className="grid gap-3">
+                        {list.tools(sales.sales.length)}
                         <Card className="overflow-hidden">
                             {/* On a narrow screen only, the table scrolls sideways inside its card. */}
                             <div className="overflow-x-auto">
@@ -191,7 +194,7 @@ export function Sales() {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-hairline">
-                                    {sales.sales.map((sale, n) => {
+                                    {list.apply(sales.sales).map((sale, n) => {
                                         const [label, variant] = states()[sale.state];
                                         return (
                                             // eslint-disable-next-line react/no-array-index-key -- a sale has no id of its own here
@@ -210,6 +213,7 @@ export function Sales() {
                             </table>
                             </div>
                         </Card>
+                        </div>
                     )}
             </div>
         </>

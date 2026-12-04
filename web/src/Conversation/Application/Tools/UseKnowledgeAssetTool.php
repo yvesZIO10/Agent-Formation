@@ -52,7 +52,7 @@ final class UseKnowledgeAssetTool extends TrainingTool implements AgentToolInter
             'description' => "Exploite les documents et assets visuels/médias de la Base de connaissances de l'entreprise dans tes créations : "
                 . "(1) `list_assets` pour lister les logos, captures produit, photos et médias disponibles ; "
                 . "(2) `read` pour lire le texte complet d'un document, d'une note ou d'une URL indexée ; "
-                . "(3) `import_to_video` pour copier 1 à 24 vrais assets visuels/audio/vidéo de l'entreprise directement dans le dossier `assets/` du projet vidéo en cours (`draft_2d_video` / `draft_2d_scene`).",
+                . "(3) `import_to_video` pour copier 1 à 24 vrais assets visuels/audio/vidéo de l'entreprise directement dans le dossier `assets/` du projet vidéo en cours (`make_film`).",
             'input_schema' => $this->schema([
                 'action' => [
                     'type' => 'string',
@@ -254,7 +254,7 @@ final class UseKnowledgeAssetTool extends TrainingTool implements AgentToolInter
                 'imported_count' => count($imported),
                 'assets' => $imported,
                 'preview_keys' => $previewKeys,
-                'next' => 'Ces vrais assets de l\'entreprise sont prêts dans `assets/...` : utilise directement leur `asset_path` (ex. `<img src="assets/kb_logo.png">` ou `new Image()`) dans `draft_2d_video` ou `draft_2d_scene`.',
+                'next' => "Ces médias sont réunis pour le film : l'atelier les recevra tous avec `make_film` et les montrera tels quels. Dis dans son `brief` où chacun doit servir, en le nommant par son fichier.",
             ];
         }
 

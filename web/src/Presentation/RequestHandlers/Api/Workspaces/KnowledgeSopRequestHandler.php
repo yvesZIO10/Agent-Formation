@@ -6,6 +6,7 @@ namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Agent\Infrastructure\MediaStore;
 use Assistant\Application\SopStudio;
+use Assistant\Infrastructure\DocumentRefused;
 use Conversation\Infrastructure\LiveSessions;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
@@ -20,6 +21,7 @@ use Presentation\Response\JsonResponse;
 use Presentation\Response\Response;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\UploadedFileInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Ramsey\Uuid\Uuid;
 use RuntimeException;
@@ -40,6 +42,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * - POST /[uuid:id]/knowledge/sop/[uuid:kid]/publish
  * - POST /[uuid:id]/knowledge/sop/[uuid:kid]/versions/[i:ver]/restore
  * - GET  /[uuid:id]/knowledge/sop/[uuid:kid]/pdf
+ * - POST /[uuid:id]/knowledge/sop/[uuid:kid]/import
  * - POST /[uuid:id]/knowledge/sop/[uuid:kid]/interview
  * - POST /[uuid:id]/knowledge/sop/[uuid:kid]/interview/stream
  * - POST /[uuid:id]/knowledge/sop/[uuid:kid]/confirm-action
@@ -60,6 +63,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[Route(path: '/[uuid:id]/knowledge/sop/[uuid:kid]/publish', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/knowledge/sop/[uuid:kid]/versions/[i:ver]/restore', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/knowledge/sop/[uuid:kid]/pdf', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/knowledge/sop/[uuid:kid]/import', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/knowledge/sop/[uuid:kid]/interview', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/knowledge/sop/[uuid:kid]/interview/stream', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/knowledge/sop/[uuid:kid]/confirm-action', method: RequestMethod::POST)]
@@ -177,6 +181,19 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
                     'Cache-Control' => 'no-store, private',
                     'X-Content-Type-Options' => 'nosniff',
                 ]);
+            }
+
+            if ($method === RequestMethod::POST->value && str_ends_with($path, '/import')) {
+                $requireEdit();
+                $file = $request->getUploadedFiles()['file'] ?? null;
+                if (!$file instanceof UploadedFileInterface) {
+                    throw new RuntimeException('Aucun fichier reçu.');
+                }
+                try {
+                    return new JsonResponse(['data' => $this->sop->importDocument($workspace, $user, $kid, $file)]);
+                } catch (DocumentRefused $e) {
+                    throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: $e->reason);
+                }
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/publish')) {

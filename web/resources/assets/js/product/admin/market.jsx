@@ -3,7 +3,7 @@ import { Banknote, Check, Eye, FolderTree, Pencil, Play, Plus, RotateCcw, Store,
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
-import { ConfirmDialog, EmptyState, LoadError, Loading, PageHeader } from '../common';
+import { ConfirmDialog, EmptyState, LoadError, Loading, PageHeader, useListTools } from '../common';
 import { cn, humanError, useResource } from '../lib';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
@@ -180,6 +180,7 @@ function Payouts() {
     const { data, error, loading, reload } = useResource(() => adminApi('GET', '/market/payouts'), 'market-payouts');
     const [fresh, setFresh] = useState(null);
     const items = fresh ?? data?.data;
+    const list = useListTools({ text: (i) => `${i.company ?? ''} ${i.recipient ?? ''} ${i.status ?? ''}`, title: (i) => i.company, placeholder: 'Rechercher un reversement : entreprise ou bénéficiaire', testId: 'payouts-tools' });
     const call = async (path, done) => {
         try {
             setFresh((await adminApi('POST', path, {})).data);
@@ -214,10 +215,11 @@ function Payouts() {
                 />
             </div>
             {items.length === 0 && <EmptyState icon={Banknote} title={__('No payout yet')}>{__('The payouts to the companies come here.')}</EmptyState>}
+            {list.tools(items.length)}
             {items.length > 0 && (
                 <Card className="p-2">
                     <ul className="grid divide-y divide-hairline">
-                        {items.map((item) => {
+                        {list.apply(items).map((item) => {
                             const [label, variant] = states()[item.status] ?? [item.status, 'default'];
                             return (
                                 <li key={item.id} className="grid gap-1 px-2 py-2 text-sm">
@@ -322,6 +324,7 @@ export function MarketAdmin() {
     const { data, error, loading, reload } = useResource(() => adminApi('GET', '/market/listings'), 'market-listings');
     const [fresh, setFresh] = useState(null);
     const [tab, setTab] = useState('submitted');
+    const list = useListTools({ text: (i) => `${i.title} ${i.company ?? ''} ${i.category?.name ?? ''}`, placeholder: 'Rechercher une formation ou une entreprise', testId: 'market-tools' });
     const queue = fresh ?? data?.data;
     const decide = async (item, decision, reason = null) => {
         try {
@@ -361,12 +364,14 @@ export function MarketAdmin() {
                 {tab === 'payouts' && <Payouts />}
                 {sheets && loading && !data && <Loading />}
                 {sheets && error && <LoadError error={error} retry={reload} />}
+                {sheets && list.tools(items.length)}
+                {items.length > 0 && list.apply(items).length === 0 && <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">Aucun résultat pour cette recherche.</div>}
                 {sheets && queue && items.length === 0 && (
                     <EmptyState icon={Store} title={tab === 'submitted' ? __('Nothing to check') : __('Nothing on sale yet')}>
                         {tab === 'submitted' ? __('A course a company submits comes here.') : __('The courses you put online come here.')}
                     </EmptyState>
                 )}
-                {items.map((item) => (
+                {list.apply(items).map((item) => (
                     <Sheet
                         key={item.id}
                         item={item}
