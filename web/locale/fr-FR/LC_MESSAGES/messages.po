@@ -50399,3 +50399,216 @@ msgstr "Des sessions en direct animées par un agent, des capsules animées : vo
 
 msgid "Courses"
 msgstr "Formations"
+
+msgid "SOP Studio"
+msgstr "SOP Studio"
+
+msgid "Your internal procedures, clear, shared and up to date"
+msgstr "Vos procédures internes, claires, partagées et à jour"
+
+msgid "The agent structures"
+msgstr "L'agent structure"
+
+msgid "Your procedures,"
+msgstr "Vos procédures,"
+
+msgid "written once, followed by all."
+msgstr "écrites une fois, suivies par tous."
+
+msgid "Drop a Word or PDF document, or describe the procedure: the agent draws out the steps and the roles, you correct it together and publish it. Your teams read it, and their assistant answers about it."
+msgstr "Déposez un document Word ou PDF, ou décrivez la procédure : l'agent en tire les étapes et les rôles, vous la corrigez ensemble et vous la publiez. Vos équipes la lisent, et leur assistant y répond."
+
+msgid "Procedures sleep in documents nobody opens."
+msgstr "Les procédures dorment dans des documents que personne n'ouvre."
+
+msgid "Each team keeps its own version."
+msgstr "Chaque équipe garde sa propre version."
+
+msgid "Newcomers ask the same questions again and again."
+msgstr "Les nouveaux posent sans cesse les mêmes questions."
+
+msgid "Import or describe"
+msgstr "Importez ou décrivez"
+
+msgid "A Word or PDF file keeps its structure; or the agent writes a first draft as you describe."
+msgstr "Un fichier Word ou PDF garde sa structure ; ou l'agent écrit un premier jet pendant que vous décrivez."
+
+msgid "Correct it together"
+msgstr "Corrigez-la ensemble"
+
+msgid "Live editing, comments and roles: each step says who does it."
+msgstr "Édition à plusieurs en direct, commentaires et rôles : chaque étape dit qui la fait."
+
+msgid "Every publication is a version, with its history; your teams read the new one."
+msgstr "Chaque publication est une version, avec son historique ; vos équipes lisent la nouvelle."
+
+msgid "Produce from it"
+msgstr "Produisez à partir d'elle"
+
+msgid "A PDF guide, a diagram of the steps, or a filmed tutorial made from the procedure."
+msgstr "Un guide PDF, un schéma des étapes, ou un tuto filmé tiré de la procédure."
+
+msgid "The procedure, step by step"
+msgstr "La procédure, étape par étape"
+
+msgid "Diagram"
+msgstr "Schéma"
+
+msgid "Version history"
+msgstr "Historique des versions"
+
+msgid "Read by the assistant"
+msgstr "Lue par l'assistant"
+
+msgid "Can we import our existing procedures?"
+msgstr "Peut-on importer nos procédures existantes ?"
+
+msgid "Yes: a Word or PDF document keeps its titles and its lists. A scanned page is refused, because its text cannot be read."
+msgstr "Oui : un document Word ou PDF garde ses titres et ses listes. Une page scannée est refusée, car son texte ne peut pas être lu."
+
+msgid "Who can read or edit a procedure?"
+msgstr "Qui peut lire ou modifier une procédure ?"
+
+msgid "You choose: the whole company, teams, roles or people, each with reading, editing or publishing rights."
+msgstr "Vous choisissez : toute l'entreprise, des équipes, des rôles ou des personnes, chacun avec des droits de lecture, de modification ou de publication."
+
+msgid "Do employees find the answer without reading everything?"
+msgstr "Les salariés trouvent-ils la réponse sans tout lire ?"
+
+msgid "Yes: once published, the procedure is read by their assistant, which answers their questions from it."
+msgstr "Oui : une fois publiée, la procédure est lue par leur assistant, qui répond à leurs questions à partir d'elle."
+
+msgid "The assistant, the catalogue, certificates and team tracking"
+msgstr "L'assistant, le catalogue, les attestations et le suivi d'équipe"
+
+msgid "The assistant answers"
+msgstr "L'assistant répond"
+
+msgid "when they need it."
+msgstr "au moment où elles en ont besoin."
+
+msgid "An assistant that answers from your courses and procedures and opens the video at the right moment, a catalogue that is easy to search, and a certificate at the end of each course: on a computer or a phone."
+msgstr "Un assistant qui répond à partir de vos formations et de vos procédures et ouvre la vidéo au bon moment, un catalogue facile à fouiller, et une attestation au bout de chaque formation : sur ordinateur ou sur téléphone."
+
+msgid "The answer exists, but nobody finds it in time."
+msgstr "La réponse existe, mais personne ne la trouve à temps."
+
+msgid "The same questions reach the same experts."
+msgstr "Les mêmes questions arrivent aux mêmes experts."
+
+msgid "Training ends without proof."
+msgstr "La formation se termine sans preuve."
+
+msgid "In their own words, about the software or a course."
+msgstr "Avec leurs mots, sur le logiciel ou sur une formation."
+
+msgid "Get the answer"
+msgstr "Recevez la réponse"
+
+msgid "With its source: the course, the procedure and the moment of the video."
+msgstr "Avec sa source : la formation, la procédure et le moment de la vidéo."
+
+msgid "Follow the course"
+msgstr "Suivez la formation"
+
+msgid "Lessons, quizzes and reminders until the end."
+msgstr "Leçons, quiz et relances jusqu'au bout."
+
+msgid "Receive the certificate"
+msgstr "Recevez l'attestation"
+
+msgid "Delivered on its own, and checkable by anyone."
+msgstr "Délivrée toute seule, et vérifiable par tous."
+
+msgid "Answers with their source"
+msgstr "Des réponses avec leur source"
+
+msgid "Video at the right moment"
+msgstr "La vidéo au bon moment"
+
+msgid "On a computer or a phone"
+msgstr "Sur ordinateur ou téléphone"
+
+msgid "The assistant"
+msgstr "L'assistant"
+
+msgid "It answers only from the published courses and procedures of your company, and says so when it does not know."
+msgstr "Il ne répond qu'à partir des formations et des procédures publiées de votre entreprise, et le dit quand il ne sait pas."
+
+msgid "Questions that become tutorials"
+msgstr "Des questions qui deviennent des tutos"
+
+msgid "A question nothing answers yet reaches your creators, who can turn it into a tutorial."
+msgstr "Une question à laquelle rien ne répond encore arrive à vos créateurs, qui peuvent en faire un tuto."
+
+msgid "The catalogue"
+msgstr "Le catalogue"
+
+msgid "All the courses of the company, by category, software, length and level."
+msgstr "Toutes les formations de l'entreprise, par catégorie, logiciel, durée et niveau."
+
+msgid "Quizzes and reminders"
+msgstr "Quiz et relances"
+
+msgid "A quiz to validate each course, and reminders before the due date."
+msgstr "Un quiz pour valider chaque formation, et des relances avant l'échéance."
+
+msgid "Notes, announcements, reviews and a forum on each course, with moderation."
+msgstr "Notes, annonces, avis et forum sur chaque formation, avec modération."
+
+msgid "Team tracking"
+msgstr "Suivi d'équipe"
+
+msgid "A team leader sees the progress of their team, and only theirs."
+msgstr "Un responsable voit l'avancement de son équipe, et seulement la sienne."
+
+msgid "Delivered at the end of a course or a path, each with its public check link."
+msgstr "Délivrées au bout d'une formation ou d'un parcours, chacune avec son lien de vérification public."
+
+msgid "On a phone"
+msgstr "Sur téléphone"
+
+msgid "Learners install nothing: they follow their courses in the browser, on a computer or a phone."
+msgstr "Les apprenants n'installent rien : ils suivent leurs formations dans le navigateur, sur ordinateur ou sur téléphone."
+
+msgid "Does the assistant make answers up?"
+msgstr "L'assistant invente-t-il des réponses ?"
+
+msgid "No: it answers only from your published courses and procedures, and says so when it does not find the answer."
+msgstr "Non : il ne répond qu'à partir de vos formations et procédures publiées, et le dit quand il ne trouve pas la réponse."
+
+msgid "Do learners need to install anything?"
+msgstr "Les apprenants doivent-ils installer quelque chose ?"
+
+msgid "No: they follow their courses in the browser, on a computer or a phone."
+msgstr "Non : ils suivent leurs formations dans le navigateur, sur ordinateur ou sur téléphone."
+
+msgid "Can a manager follow their team?"
+msgstr "Un responsable peut-il suivre son équipe ?"
+
+msgid "Yes: a team leader sees who started, who finished and who is late in their own team."
+msgstr "Oui : un responsable voit qui a commencé, qui a fini et qui est en retard dans sa propre équipe."
+
+msgid "Your procedures, drawn out step by step, published to your teams and read by their assistant."
+msgstr "Vos procédures, tirées étape par étape, publiées à vos équipes et lues par leur assistant."
+
+msgid "Procedure"
+msgstr "Procédure"
+
+msgid "Live sessions hosted by an agent, internal procedures, animated capsules: you describe them the same way, you validate them the same way."
+msgstr "Des sessions en direct animées par un agent, des procédures internes, des capsules animées : vous les décrivez de la même façon, vous les validez de la même façon."
+
+msgid "Our procedure for validating a purchase order."
+msgstr "Notre procédure de validation d'un bon de commande."
+
+msgid "@Accountant"
+msgstr "@Comptable"
+
+msgid "Create a credit note · 01:24"
+msgstr "Créer un avoir · 01:24"
+
+msgid "Learners"
+msgstr "Apprenants"
+
+msgid "Everything they find there."
+msgstr "Tout ce qu'ils y trouvent."

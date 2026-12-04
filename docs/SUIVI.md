@@ -30,7 +30,7 @@ Dernière mise à jour : 04/12/2026, avec la landing qui vend (voix, épisodes, 
   - **Un gabarit commun** (`pages/modules/`) : la promesse et l'épisode du module joué avec sa voix, le problème, comment ça marche, ce que vous recevez, les fonctionnalités, les autres pages, la FAQ et le bouton unique.
   - **Navigation** : un menu « Produit » et une colonne « Produit » en pied de page.
   - **Référencement** : titre et description par page ; un réglage d'administration « Moteurs de recherche » lèvera le `noindex` à la mise en ligne.
-  - **Livrées dans la PR 267** : Agents Live, Capsules et Formations. **À suivre** : SOP Studio et Apprenants, avec leurs épisodes.
+  - **Livrées dans la PR 267** : les cinq pages (Agents Live, SOP Studio, Capsules, Formations, Apprenants), avec deux nouveaux épisodes et leurs voix (SOP Studio, Apprenants) ; SOP Studio rejoint les onglets « Et aussi ».
 - **CI au vert** : fusionnée le 01/12 (PR 218). La suite PHP repasse (2023 tests), avec le style et l'analyse statique. Trois régressions corrigées au passage : la voix par défaut qui faisait échouer le montage, l'effacement des données d'une personne qui refusait de tourner (13 tables non classées), et une erreur de l'agent dès qu'il modifiait une formation existante. 110 routes nouvelles sont maintenant testées contre un accès d'une autre entreprise. **À revoir** : les routes publiques des webinaires en direct, ouvertes sans compte, ne sont couvertes par aucun test d'isolation.
 - **Prochaine étape** : la PR 6 de mise en ligne part dès que tes comptes sont créés (Cloudflare, Hetzner, Brevo, Better Stack, Microsoft Partner Center ; essai MSIX sur ton PC en mode développeur).
 - **En parallèle** : ton test du lot 7 et du palier 7, en une séance (section 3).

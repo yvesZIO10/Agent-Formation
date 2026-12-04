@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Film, Radio } from 'lucide-react';
+import { ArrowRight, FileText, Film, Radio } from 'lucide-react';
 import { __ } from '../../../base/translate';
 import { cn } from '../../lib';
 import { BracketBadge } from './ConversePrimitives';
@@ -19,6 +19,15 @@ const productions = () => [
         text: __('One live agent presents, answers by voice and gives the floor in turn.'),
         gives: [__('Registration page'), __('Calendar invite'), __('Reminders'), __('Raised-hand queue')],
         work: __('The agent speaks'),
+    },
+    {
+        id: 'sop',
+        page: 'sop-studio',
+        icon: FileText,
+        label: __('SOP Studio'),
+        text: __('Your procedures, drawn out step by step, published to your teams and read by their assistant.'),
+        gives: [__('Procedure'), __('PDF guide'), __('Diagram')],
+        work: __('The agent structures'),
     },
     {
         id: 'capsule',
@@ -112,13 +121,13 @@ export function ConverseProductions() {
                     </div>
                     <div className="lg:col-span-5 lg:text-right">
                         <p className="text-sm leading-7 text-label-2 sm:text-base dark:text-label-2">
-                            {__('Live sessions hosted by an agent, animated capsules: you describe them the same way, you validate them the same way.')}
+                            {__('Live sessions hosted by an agent, internal procedures, animated capsules: you describe them the same way, you validate them the same way.')}
                         </p>
                     </div>
                 </div>
 
                 <div className="lg:grid lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] lg:items-start lg:gap-4">
-                <div role="tablist" aria-label={__('The other productions')} className="grid grid-cols-1 gap-px overflow-hidden rounded-t-2xl border border-b-0 border-hairline bg-hairline sm:grid-cols-2 lg:grid-cols-1 lg:rounded-2xl lg:border-b dark:border-white/[0.1] dark:bg-white/[0.1]">
+                <div role="tablist" aria-label={__('The other productions')} className="grid grid-cols-1 gap-px overflow-hidden rounded-t-2xl border border-b-0 border-hairline bg-hairline sm:grid-cols-3 lg:grid-cols-1 lg:rounded-2xl lg:border-b dark:border-white/[0.1] dark:bg-white/[0.1]">
                     {items.map(({ id, icon: Icon, label, text }, i) => {
                         const selected = i === index;
                         return (

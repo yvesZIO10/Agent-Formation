@@ -443,7 +443,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /verifier',
         'GET /verifier/[*:code]',
         // The product pages of the public site: no data, the page drawn by React (ProductPageRequestHandler).
-        'GET /[locale:locale]?/produit/[agents-live|capsules|formations:slug]',
+        'GET /[locale:locale]?/produit/[agents-live|sop-studio|capsules|formations|apprenants:slug]',
         // The public shop window: only the courses put online, their lessons open to all (MarketTest).
         'GET /[locale:locale]?/formations',
         'GET /[locale:locale]?/formations/[uuid:id]',
