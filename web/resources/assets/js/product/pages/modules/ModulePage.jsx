@@ -13,6 +13,7 @@ import { LandingFooter } from '../welcome/LandingFooter';
 import { useEpisode } from '../welcome/story/useEpisode';
 import { AgentsLivePage } from './AgentsLivePage';
 import { SopStudioPage } from './SopStudioPage';
+import { CapsulesPage } from './CapsulesPage';
 import { findModulePage, modulePages, modulePath } from './content';
 
 const REPLAY_MS = 2600; // the result stays on screen, then the episode plays again
@@ -74,6 +75,7 @@ export function ModulePage({ notFound }) {
     if (!page) return notFound;
     if (page.slug === 'agents-live') return <AgentsLivePage page={page} cta={cta} />; // told by its film
     if (page.slug === 'sop-studio') return <SopStudioPage page={page} cta={cta} />;
+    if (page.slug === 'capsules') return <CapsulesPage page={page} cta={cta} />;
     const others = modulePages().filter((p) => p.slug !== page.slug);
 
     return (

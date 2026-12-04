@@ -47,6 +47,18 @@ Dernière mise à jour : 04/12/2026, avec la landing qui vend (voix, épisodes, 
       - l'assistant, à qui l'on pose une question.
     - **Le héros-film et le récit au défilement sont devenus communs** (`pages/modules/FilmPage.jsx`) : les pages suivantes s'en servent.
   - **La voix des deux films, vérifiée phrase par phrase (04/12)**. La voix Andrew devine la langue sur le début de chaque phrase, et une phrase coupée en morceaux courts pouvait partir en anglais (« 40 pages » l'était). Ces phrases sont réécrites d'un seul tenant : « Quarante pages, trois versions… » pour SOP Studio, « À neuf heures, à quatorze heures… » et « Le matin, à midi ou à minuit… » pour Agents Live. Whisper vérifie désormais la langue du début de chaque phrase ; seuls les noms des modules restent en anglais.
+  - **Capsules refaite (04/12)**, de la même façon.
+    - **Un film de 36 s** (`capsules-film/`, non suivi). Il raconte :
+      - une vidéo sécurité pour lundi, puis la chaîne habituelle (script, illustrateur, voix, monteur, trois semaines) ;
+      - la demande décrite et le style choisi ;
+      - le scénario en quatre scènes à valider ;
+      - chaque étape de fabrication ;
+      - les écrans filmés mêlés à l'animation ;
+      - une retouche qui ne refait qu'une scène sur cinq.
+    - **Des sections jouables** :
+      - la bascule « La chaîne habituelle / Avec Capsules » ;
+      - le choix d'un style, que suivent les quatre scènes ;
+      - une capsule racontée au défilement (la demande, avec la question de l'agent sur le public ; le scénario à valider ; les étapes ; la retouche).
 - **CI au vert** : fusionnée le 01/12 (PR 218). La suite PHP repasse (2023 tests), avec le style et l'analyse statique. Trois régressions corrigées au passage : la voix par défaut qui faisait échouer le montage, l'effacement des données d'une personne qui refusait de tourner (13 tables non classées), et une erreur de l'agent dès qu'il modifiait une formation existante. 110 routes nouvelles sont maintenant testées contre un accès d'une autre entreprise. **À revoir** : les routes publiques des webinaires en direct, ouvertes sans compte, ne sont couvertes par aucun test d'isolation.
 - **Prochaine étape** : la PR 6 de mise en ligne part dès que tes comptes sont créés (Cloudflare, Hetzner, Brevo, Better Stack, Microsoft Partner Center ; essai MSIX sur ton PC en mode développeur).
 - **En parallèle** : ton test du lot 7 et du palier 7, en une séance (section 3).

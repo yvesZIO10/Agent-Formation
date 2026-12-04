@@ -126,3 +126,7 @@ html:has([data-testid="landing-footer"]) { scroll-behavior: smooth; }
 .al-grow { animation: al-grow 1.1s cubic-bezier(.3,.7,.2,1) both; }
 .al-tour { animation: al-tour 2.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .al-grow, .al-tour { animation: none; } }
+@keyframes al-sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.al-grow-slow { animation: al-grow 3.2s cubic-bezier(.3,.7,.2,1) both; }
+.al-sweep { animation: al-sweep 0.8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .al-grow-slow, .al-sweep { animation: none; } }

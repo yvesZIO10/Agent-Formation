@@ -69,7 +69,7 @@ export const modulePages = () => [
         episode: 'capsule',
         work: __('The agent edits'),
         title: [__('Animated capsules,'), __('without a studio.')],
-        sub: __('Describe the message: the agent writes the script, you approve it, then it animates, voices and edits the film in the style of your company.'),
+        sub: __('Describe the message and approve the script: the agent animates, voices and edits the film, in your style.'),
         problem: [
             __('An animated film takes a script, a designer, a voice and an editor.'),
             __('Each new message starts the whole chain again.'),
