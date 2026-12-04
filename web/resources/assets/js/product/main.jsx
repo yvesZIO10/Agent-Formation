@@ -35,6 +35,7 @@ import { BoughtCourse, BuyerSignup, MyPurchases } from './pages/purchases';
 import { BasketPage } from './pages/basket';
 import { Policy } from './pages/policy';
 import { Welcome } from './pages/welcome';
+import { ModulePage } from './pages/modules/ModulePage';
 import { Sales } from './pages/sales';
 import { MyCertificates } from './pages/certificates';
 import { Course } from './pages/course';
@@ -84,6 +85,7 @@ function App() {
                 <Route path="/formations/panier" element={<BasketPage />} />
                 <Route path="/formations/mes-achats" element={<MyPurchases />} />
                 <Route path="/formations/mes-achats/:workspace/:id" element={<BoughtCourse />} />
+                <Route path="/produit/:slug" element={<ModulePage notFound={<NotFound />} />} />
                 <Route path="/w/:slug" element={<PublicWebinarPage />} />
                 <Route path="/w/:slug/live" element={<WebinarLiveRoom />} />
                 <Route path="/app" element={<AppShell />}>

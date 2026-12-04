@@ -1,4 +1,4 @@
-// episodes.js — the four productions of the landing, one short episode each, in the hero's grammar.
+// episodes.js — the productions and the product pages, one short episode each, in the hero's grammar.
 // Each episode has three beats: you ask (0–2.5 s) → the agent works (2.5–7.5 s) → you get (7.5–12 s),
 // then a hold until EP_DUR so the result can be read. Composed in a 1200×750 box, centred in whatever
 // logical size the canvas has (E.W × E.H). render(g, id, t) is deterministic.
@@ -299,7 +299,128 @@ function course(g, t, T) {
     }
 }
 
-const DRAW = { tutorial, capsule, webinar, course };
+// ───────── SOP Studio: a document dropped, the procedure drawn out step by step with its roles, published ─────────
+function sopDoc(g, x, y, w, h, t, T, stepsUntil = 99) {
+    E.panel(g, x, y, w, h, { r: 14, fill: PAL.surf, cheap: true });
+    label(g, T.procedure, x + 24, y + 30, PAL.dim);
+    bar(g, x + 24, y + 54, w * 0.55, 14, `rgba(${PAL.ink},.45)`);
+    for (let i = 0; i < 4; i++) {
+        const a = eo(seg(t, 3.2 + i * 0.45, 3.5 + i * 0.45)); if (a <= 0 || i >= stepsUntil) continue;
+        const yy = y + 100 + i * 58;
+        g.save(); g.globalAlpha *= a; g.translate((1 - a) * 18, 0);
+        g.fillStyle = PAL.bg0; g.strokeStyle = PAL.accent; g.lineWidth = 2; g.beginPath(); g.arc(x + 40, yy, 16, 0, TAU); g.fill(); g.stroke();
+        g.font = font(16, 600, 'mono'); g.fillStyle = PAL.accent; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), x + 40, yy + 1); g.textAlign = 'left';
+        bar(g, x + 70, yy - 6, w * (0.42 - i * 0.04), 11);
+        if (i === 1) { // the role of the step
+            const r = pop(t, 4.25, 0.25); if (r > 0) {
+                g.globalAlpha *= clamp(r * 2); const tw = 150;
+                g.fillStyle = `rgba(250,93,25,.12)`; rr(g, x + w - tw - 24, yy - 16, tw, 32, 16); g.fill();
+                mono(g, T.role, x + w - tw / 2 - 24, yy + 1, 14, PAL.accent, 'center');
+            }
+        }
+        g.restore();
+    }
+}
+function sop(g, t, T) {
+    if (t < 7.5) {
+        const fold = eio(seg(t, 7.0, 7.5));
+        g.save(); g.globalAlpha *= 1 - fold;
+        // the document dropped from the PC: Word or PDF, its structure read
+        const d = back(seg(t, 2.6, 3.0), 1.3), fx = lerp(60, 120, eo(seg(t, 2.6, 3.0)));
+        if (d > 0 && card(g, fx, 170, 220, 280, d)) {
+            g.fillStyle = PAL.surf2; rr(g, fx + 24, 196, 172, 200, 8); g.fill();
+            for (let i = 0; i < 7; i++) bar(g, fx + 42, 220 + i * 24, 120 - (i % 3) * 22, 8);
+            mono(g, 'PROCEDURE.DOCX', fx + 110, 425, 14, PAL.dim, 'center');
+            done(g);
+        }
+        // the read: a line runs from the file to the procedure
+        const run = seg(t, 2.9, 3.3);
+        if (run > 0) { g.strokeStyle = PAL.accent; g.lineWidth = 2; g.setLineDash([6, 8]); g.beginPath(); g.moveTo(360, 310); g.lineTo(lerp(360, 440, run), 310); g.stroke(); g.setLineDash([]); }
+        if (t > 3.0) sopDoc(g, 450, 130, 680, 360, t, T);
+        // published: version 1, read by the teams and by their assistant
+        const pub = pop(t, 6.2, 0.3);
+        if (pub > 0) {
+            const press = Math.exp(-(((t - 6.2) / 0.07) ** 2));
+            g.save(); g.globalAlpha *= clamp(pub * 2);
+            g.fillStyle = PAL.accent; rr(g, 900, 520, 230, 54, 14); g.fill();
+            g.font = font(22, 600); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(`${T.published} · v1`, 1015, 548 + press * 2); g.textAlign = 'left';
+            g.restore();
+            const px = lerp(1180, 1010, eo(seg(t, 5.7, 6.15))), py = lerp(700, 550, eo(seg(t, 5.7, 6.15)));
+            if (t < 6.9) { pointer(g, px, py, 1.3, press); ripple(g, px, py, t, 6.2); }
+        }
+        g.restore();
+        return;
+    }
+    // you get: the procedure, its PDF guide, its diagram, and a tutorial made from it
+    const C = [
+        [T.procedure, (x, y) => { for (let i = 0; i < 4; i++) { g.strokeStyle = PAL.accent; g.lineWidth = 2; g.beginPath(); g.arc(x + 12, y + 12 + i * 30, 9, 0, TAU); g.stroke(); bar(g, x + 32, y + 7 + i * 30, 120 - i * 14, 9); } }],
+        [T.pdf, (x, y) => { g.fillStyle = PAL.surf2; rr(g, x + 30, y - 6, 130, 150, 6); g.fill(); g.fillStyle = PAL.accent; g.fillRect(x + 30, y - 6, 130, 30); for (let i = 0; i < 4; i++) bar(g, x + 46, y + 44 + i * 20, 90, 8); }],
+        [T.diagram, (x, y) => { const B = [[x + 50, y], [x + 50, y + 56], [x + 50, y + 112]]; g.strokeStyle = PAL.line; g.lineWidth = 2; g.beginPath(); g.moveTo(x + 95, y + 34); g.lineTo(x + 95, y + 56); g.moveTo(x + 95, y + 90); g.lineTo(x + 95, y + 112); g.stroke(); B.forEach(([bx, by], i) => { g.fillStyle = i === 1 ? `rgba(250,93,25,.16)` : PAL.surf2; rr(g, bx, by, 90, 34, 8); g.fill(); }); }],
+        [T.video, (x, y) => { g.fillStyle = PAL.surf2; rr(g, x, y, 190, 110, 8); g.fill(); play(g, x + 95, y + 55, 22); }],
+    ];
+    C.forEach(([l, draw], k) => {
+        const x = 45 + k * 285;
+        if (!card(g, x, 150, 255, 290, pop(t, 7.7 + k * 0.25))) return;
+        draw(x + 32, 190); label(g, l, x, 476);
+        done(g);
+    });
+}
+
+// ───────── learners: a question to the assistant, the answer with its source and the video at the right moment ─────────
+function learners(g, t, T) {
+    if (t < 7.5) {
+        const fold = eio(seg(t, 7.0, 7.5));
+        g.save(); g.globalAlpha *= 1 - fold;
+        if (card(g, 60, 130, 560, 440, pop(t, 2.6))) {
+            g.fillStyle = PAL.accent; g.beginPath(); g.arc(98, 170, 14, 0, TAU); g.fill();
+            label(g, T.assistant, 124, 171, PAL.dim);
+            for (let i = 0; i < 5; i++) { const a = seg(t, 3.0 + i * 0.22, 3.3 + i * 0.22); bar(g, 90, 220 + i * 34, (440 - (i % 3) * 70) * eo(a), 11); }
+            // the source: the course and the moment of the video
+            const src = pop(t, 4.5, 0.3);
+            if (src > 0) {
+                g.save(); g.globalAlpha *= clamp(src * 2);
+                g.strokeStyle = PAL.accent; g.lineWidth = 2; rr(g, 90, 410, 440, 64, 14); g.stroke();
+                play(g, 124, 442, 16); mono(g, T.source, 150, 443, 15, PAL.text);
+                g.restore();
+            }
+            done(g);
+        }
+        // the video opens at that moment
+        const v = eo(seg(t, 5.1, 5.6));
+        if (v > 0 && card(g, 660, 150, 480, 300, v)) {
+            const [src, sg] = erpBuf(); drawERP(sg, lerp(3.2, 4.4, seg(t, 5.4, 6.9)), 0);
+            g.drawImage(src, 676, 166, 448, 254);
+            g.fillStyle = PAL.line; g.fillRect(676, 432, 448, 3);
+            const p = lerp(0.42, 0.58, seg(t, 5.4, 6.9)); g.fillStyle = PAL.accent; g.fillRect(676, 432, 448 * p, 3);
+            g.beginPath(); g.arc(676 + 448 * p, 433.5, 7, 0, TAU); g.fill();
+            done(g);
+        }
+        const px = lerp(1150, 400, eo(seg(t, 4.4, 4.95))), py = lerp(680, 442, eo(seg(t, 4.4, 4.95)));
+        if (t > 4.3 && t < 6.0) { pointer(g, px, py, 1.3, Math.exp(-(((t - 5.0) / 0.07) ** 2))); ripple(g, px, py, t, 5.0); }
+        g.restore();
+        return;
+    }
+    // you get: the course finished, the quiz passed, the certificate delivered
+    if (card(g, 90, 150, 520, 360, pop(t, 7.6))) {
+        g.font = serif(36); g.fillStyle = PAL.text; g.textBaseline = 'alphabetic'; g.fillText(T.courseName, 120, 220);
+        g.fillStyle = PAL.line; rr(g, 120, 260, 450, 12, 6); g.fill();
+        g.fillStyle = PAL.accent; rr(g, 120, 260, 450 * eo(seg(t, 7.8, 8.7)), 12, 6); g.fill();
+        for (let m = 0; m < 3; m++) { const y = 320 + m * 56; check(g, 140, y, 16, t > 8.1 + m * 0.25 ? PAL.text : PAL.faint); bar(g, 176, y - 6, 220 - m * 30, 11, `rgba(${PAL.ink},.3)`); }
+        mono(g, `${T.quiz} ✓`, 120, 480, 16, t > 8.9 ? PAL.accent : PAL.faint);
+        done(g);
+    }
+    const ca = pop(t, 9.3, 0.35);
+    if (card(g, 680, 200, 420, 260, ca, { fill: PAL.surf2, stroke: PAL.accent })) {
+        E.glow(g, 890, 330, 300, PAL.accent, 0.14);
+        g.font = serif(46, true); g.fillStyle = PAL.text; g.textBaseline = 'alphabetic'; g.fillText(T.certificate, 716, 280);
+        bar(g, 716, 318, 200, 12, `rgba(${PAL.ink},.3)`); bar(g, 716, 344, 140, 12);
+        mono(g, `${T.verified} ✓`, 716, 412, 18, PAL.accent);
+        E.litShape(g, E.sparklePath(1050, 410, 34, 0.22), { accent: true, glowR: 22, bbox: [1016, 376, 68, 68] });
+        done(g);
+    }
+}
+
+const DRAW = { tutorial, capsule, webinar, course, sop, learners };
 
 // the stage never moves: draw it once per size and theme, then copy it
 let stageKey = '';

@@ -26,6 +26,12 @@ class IndexRequestHandler extends AbstractRequestHandler implements
     public function handle(
         ServerRequestInterface $request
     ): ResponseInterface {
-        return new ViewResponse('/templates/product.twig');
+        // the landing page: search engines may see it once the administration allows it (site.search_engines)
+        return new ViewResponse('/templates/product.twig', [
+            'page' => [
+                'description' => __('Software tutorials filmed by an AI and kept up to date, for companies.'),
+                'indexable' => true,
+            ],
+        ]);
     }
 }

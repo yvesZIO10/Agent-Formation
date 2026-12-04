@@ -1,5 +1,5 @@
 {
-  "about": "Voice-over of the « and also » episodes (capsule, webinar, course) (episodes.js): one line per beat (you ask · the agent works · you get); the line starts when its episode reaches t0, then the voice is the clock of the episode and each key ties a word to the story time of its action (useEpisode.js). Voices: Lemo-Opuscar core/tts/tts_zh.py (edge-tts). Rebuild: scripts/landing_voice.py --script episodes.json --sub ep --index episodes.voice.json.",
+  "about": "Voice-over of the episodes of the landing (« and also ») and of the product pages (capsule, webinar, course, sop, learners) (episodes.js): one line per beat (you ask · the agent works · you get); the line starts when its episode reaches t0, then the voice is the clock of the episode and each key ties a word to the story time of its action (useEpisode.js). Voices: Lemo-Opuscar core/tts/tts_zh.py (edge-tts). Rebuild: scripts/landing_voice.py --script episodes.json --sub ep --index episodes.voice.json.",
   "voices": {
     "fr": "fr-FR-YvesNeural",
     "en": "en-US-AndrewMultilingualNeural"
@@ -365,6 +365,252 @@
             "certificate",
             1,
             9.4
+          ]
+        ]
+      }
+    },
+    {
+      "id": "sop-a",
+      "episode": "sop",
+      "t0": 0,
+      "t1": 2.2,
+      "fr": {
+        "text": "Une procédure interne à partager ?",
+        "keys": [
+          [
+            "partager",
+            1,
+            1.5
+          ]
+        ]
+      },
+      "en": {
+        "text": "An internal procedure to share?",
+        "keys": [
+          [
+            "share",
+            1,
+            1.5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "sop-b",
+      "episode": "sop",
+      "t0": 2.5,
+      "t1": 7.0,
+      "fr": {
+        "text": "Déposez votre document : l'agent en tire les étapes, les rôles, et vous publiez.",
+        "keys": [
+          [
+            "déposez",
+            1,
+            2.6
+          ],
+          [
+            "étapes",
+            1,
+            3.3
+          ],
+          [
+            "rôles",
+            1,
+            4.25
+          ],
+          [
+            "publiez",
+            1,
+            6.2
+          ]
+        ]
+      },
+      "en": {
+        "text": "Drop your document: the agent draws out the steps, the roles, and you publish.",
+        "keys": [
+          [
+            "drop",
+            1,
+            2.6
+          ],
+          [
+            "steps",
+            1,
+            3.3
+          ],
+          [
+            "roles",
+            1,
+            4.25
+          ],
+          [
+            "publish",
+            1,
+            6.2
+          ]
+        ]
+      }
+    },
+    {
+      "id": "sop-c",
+      "episode": "sop",
+      "t0": 7.5,
+      "t1": 9.0,
+      "fr": {
+        "text": "Vos équipes reçoivent la procédure, son guide PDF et son schéma.",
+        "keys": [
+          [
+            "procédure",
+            1,
+            7.7
+          ],
+          [
+            "guide",
+            1,
+            7.95
+          ],
+          [
+            "schéma",
+            1,
+            8.2
+          ]
+        ]
+      },
+      "en": {
+        "text": "Your teams get the procedure, its PDF guide and its diagram.",
+        "keys": [
+          [
+            "procedure",
+            1,
+            7.7
+          ],
+          [
+            "guide",
+            1,
+            7.95
+          ],
+          [
+            "diagram",
+            1,
+            8.2
+          ]
+        ]
+      }
+    },
+    {
+      "id": "learners-a",
+      "episode": "learners",
+      "t0": 0,
+      "t1": 2.2,
+      "fr": {
+        "text": "Une question sur le logiciel ?",
+        "keys": [
+          [
+            "logiciel",
+            1,
+            1.5
+          ]
+        ]
+      },
+      "en": {
+        "text": "A question about the software?",
+        "keys": [
+          [
+            "software",
+            1,
+            1.5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "learners-b",
+      "episode": "learners",
+      "t0": 2.5,
+      "t1": 7.0,
+      "fr": {
+        "text": "L'assistant répond avec sa source, et ouvre la vidéo au bon moment.",
+        "keys": [
+          [
+            "répond",
+            1,
+            3.0
+          ],
+          [
+            "source",
+            1,
+            4.5
+          ],
+          [
+            "vidéo",
+            1,
+            5.2
+          ],
+          [
+            "moment",
+            1,
+            6.0
+          ]
+        ]
+      },
+      "en": {
+        "text": "The assistant answers with its source, and opens the video at the right moment.",
+        "keys": [
+          [
+            "answers",
+            1,
+            3.0
+          ],
+          [
+            "source",
+            1,
+            4.5
+          ],
+          [
+            "video",
+            1,
+            5.2
+          ],
+          [
+            "moment",
+            1,
+            6.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "learners-c",
+      "episode": "learners",
+      "t0": 7.5,
+      "t1": 9.8,
+      "fr": {
+        "text": "Le salarié termine sa formation, et reçoit son attestation.",
+        "keys": [
+          [
+            "termine",
+            1,
+            7.8
+          ],
+          [
+            "attestation",
+            1,
+            9.3
+          ]
+        ]
+      },
+      "en": {
+        "text": "Your employee finishes the course, and gets the certificate.",
+        "keys": [
+          [
+            "finishes",
+            1,
+            7.8
+          ],
+          [
+            "certificate",
+            1,
+            9.3
           ]
         ]
       }

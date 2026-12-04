@@ -1,37 +1,42 @@
 import { useEffect, useRef, useState } from 'react';
-import { Film, GraduationCap, Radio, Volume2, VolumeX } from 'lucide-react';
+import { ArrowRight, FileText, Film, Radio } from 'lucide-react';
 import { __ } from '../../../base/translate';
 import { cn } from '../../lib';
 import { BracketBadge } from './ConversePrimitives';
 import { useEpisode } from './story/useEpisode';
-import { SOUND_EVENT, pageActivated, soundOn, write as writeSound } from './story/sound';
+import { EpisodeSoundToggle } from './EpisodeSound';
+import { modulePath } from '../modules/content';
 
 const HOLD_MS = 1400; // the result stays on screen this long after the episode (and its voice) ends, then the tabs turn
 
+// the modules (decided on 04/12/2026), each with its own page (pages/modules); the full course moved to the Courses page
 const productions = () => [
     {
-        id: 'capsule',
-        icon: Film,
-        label: __('Video capsule'),
-        text: __('An animated capsule, written, voiced and edited from your brief.'),
-        gives: [__('Animated scenes'), __('Voice-over'), __('Music'), __('16:9, 1:1 and 9:16')],
-        work: __('The agent edits'),
-    },
-    {
         id: 'webinar',
+        page: 'agents-live',
         icon: Radio,
-        label: __('Live webinar'),
+        label: __('Agents Live'),
         text: __('One live agent presents, answers by voice and gives the floor in turn.'),
         gives: [__('Registration page'), __('Calendar invite'), __('Reminders'), __('Raised-hand queue')],
         work: __('The agent speaks'),
     },
     {
-        id: 'course',
-        icon: GraduationCap,
-        label: __('Full course'),
-        text: __('The whole programme: modules, lessons, quizzes and the certificate.'),
-        gives: [__('Modules and lessons'), __('Quizzes'), __('Certificate'), __('SCORM export')],
-        work: __('The agent builds'),
+        id: 'sop',
+        page: 'sop-studio',
+        icon: FileText,
+        label: __('SOP Studio'),
+        text: __('Your procedures, drawn out step by step, published to your teams and read by their assistant.'),
+        gives: [__('Procedure'), __('PDF guide'), __('Diagram')],
+        work: __('The agent structures'),
+    },
+    {
+        id: 'capsule',
+        page: 'capsules',
+        icon: Film,
+        label: __('Capsules'),
+        text: __('An animated capsule, written, voiced and edited from your brief.'),
+        gives: [__('Animated scenes'), __('Voice-over'), __('Subtitles')],
+        work: __('The agent edits'),
     },
 ];
 
@@ -52,18 +57,6 @@ export function ConverseProductions() {
     const [beat, setBeat] = useState(0);
     const [ended, setEnded] = useState(false);
     const timer = useRef(null); // the selected tab's timer, filled as the episode plays
-    const [sound, setSound] = useState(soundOn);
-    const [active, setActive] = useState(pageActivated);
-    useEffect(() => {
-        const sync = () => { setSound(soundOn()); setActive(pageActivated()); };
-        window.addEventListener(SOUND_EVENT, sync);
-        ['pointerdown', 'keydown', 'touchend'].forEach((e) => window.addEventListener(e, sync, { passive: true }));
-        return () => {
-            window.removeEventListener(SOUND_EVENT, sync);
-            ['pointerdown', 'keydown', 'touchend'].forEach((e) => window.removeEventListener(e, sync));
-        };
-    }, []);
-    const speaking = sound && active; // the voice can speak: before a first gesture, or turned off, the button calls
 
     useEffect(() => {
         // on screen = a third of the episode visible, whatever the height of the window
@@ -128,7 +121,7 @@ export function ConverseProductions() {
                     </div>
                     <div className="lg:col-span-5 lg:text-right">
                         <p className="text-sm leading-7 text-label-2 sm:text-base dark:text-label-2">
-                            {__('A video capsule, a live webinar or a whole course: you describe it the same way, you validate it the same way.')}
+                            {__('Live sessions hosted by an agent, internal procedures, animated capsules: you describe them the same way, you validate them the same way.')}
                         </p>
                     </div>
                 </div>
@@ -189,23 +182,7 @@ export function ConverseProductions() {
                             ))}
                         </ol>
                         {/* the voice-over, the same choice as the hero's */}
-                        <button
-                            type="button"
-                            onClick={() => writeSound(speaking ? 'off' : null)}
-                            aria-pressed={speaking}
-                            aria-label={speaking ? __('Mute') : __('Turn on sound')}
-                            title={speaking ? __('Mute') : __('Turn on sound')}
-                            className={cn(
-                                'flex items-center justify-center rounded-full transition-colors',
-                                speaking
-                                    ? 'size-7 text-[#FA5D19] hover:bg-surface'
-                                    : 'sound-call h-7 gap-1.5 border border-[#FA5D19]/60 bg-surface px-2.5 text-[11px] font-medium text-label-1',
-                            )}
-                        >
-                            {speaking
-                                ? <Volume2 className="size-3.5" aria-hidden />
-                                : <><VolumeX className="size-3.5 text-[#FA5D19]" aria-hidden /><span>{__('Turn on sound')}</span></>}
-                        </button>
+                        <EpisodeSoundToggle />
                         </div>
                         <canvas ref={canvas} aria-hidden="true" className="block aspect-[16/10] max-h-[calc(100svh-15rem)] w-full" />
                     </div>
@@ -217,6 +194,11 @@ export function ConverseProductions() {
                                 {give}
                             </li>
                         ))}
+                        <li className="ml-auto">
+                            <a href={modulePath(current.page)} className="inline-flex items-center gap-1.5 text-xs font-medium text-label-1 underline-offset-4 hover:text-[#FA5D19] hover:underline">
+                                {__('Find out more')}<ArrowRight className="size-3.5" aria-hidden />
+                            </a>
+                        </li>
                     </ul>
                 </div>
                 </div>

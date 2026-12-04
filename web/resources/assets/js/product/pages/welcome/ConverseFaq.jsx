@@ -43,8 +43,9 @@ const questions = () => [
     },
 ];
 
-/** Section 11 — The questions people ask before they start: one answer open at a time. */
-export function ConverseFaq() {
+/** The questions people ask before they start: one answer open at a time. A product page passes its own `items`. */
+export function ConverseFaq({ items = null }) {
+    const list = items ?? questions();
     const [open, setOpen] = useState(0);
 
     return (
@@ -59,7 +60,7 @@ export function ConverseFaq() {
                 </div>
 
                 <div className="overflow-hidden rounded-2xl border border-hairline bg-surface lg:col-span-7 dark:border-white/[0.1] dark:bg-surface">
-                    {questions().map(({ q, a }, i) => {
+                    {list.map(({ q, a }, i) => {
                         const on = open === i;
                         return (
                             <div key={q} className="border-b border-hairline last:border-b-0 dark:border-white/[0.08]">

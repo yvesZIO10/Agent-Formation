@@ -442,6 +442,8 @@ final class WorkspaceIsolationTest extends HttpTestCase
         // The public check of a certificate: valid or revoked, the name, the course, the date (CertificatesTest).
         'GET /verifier',
         'GET /verifier/[*:code]',
+        // The product pages of the public site: no data, the page drawn by React (ProductPageRequestHandler).
+        'GET /[locale:locale]?/produit/[agents-live|sop-studio|capsules|formations|apprenants:slug]',
         // The public shop window: only the courses put online, their lessons open to all (MarketTest).
         'GET /[locale:locale]?/formations',
         'GET /[locale:locale]?/formations/[uuid:id]',

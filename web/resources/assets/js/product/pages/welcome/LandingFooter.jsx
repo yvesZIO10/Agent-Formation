@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { __ } from '../../../base/translate';
 import { boot } from '../../lib';
+import { modulePages, modulePath } from '../modules/content';
 import { Logo } from '../../shell';
 
 const link = 'w-fit text-sm text-label-2 transition-colors duration-150 hover:text-label-1 dark:text-label-2 dark:hover:text-white';
@@ -36,14 +37,17 @@ export function LandingFooter() {
                             {__('Software tutorials filmed by an AI and kept up to date, for companies.')}
                         </p>
                     </div>
-                    <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:col-span-7">
+                    <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 lg:col-span-7">
                         <Column title={__('Product')}>
-                            <Item href="#pilote">{__('Pilot programme')}</Item>
-                            <Item href="#productions">{__('And also')}</Item>
-                            <Item href="#comment-ca-marche">{__('How it works')}</Item>
-                            <Item href="#securite">{__('Security')}</Item>
-                            <Item href="#tarifs">{__('Pricing')}</Item>
-                            <Item href="#questions">{__('Questions')}</Item>
+                            <Item href="/">{__('Filmed tutorials')}</Item>
+                            {modulePages().map((p) => <Item key={p.slug} href={modulePath(p.slug)}>{p.name}</Item>)}
+                        </Column>
+                        <Column title={boot.site_name}>
+                            <Item href="/#pilote">{__('Pilot programme')}</Item>
+                            <Item href="/#comment-ca-marche">{__('How it works')}</Item>
+                            <Item href="/#securite">{__('Security')}</Item>
+                            <Item href="/#tarifs">{__('Pricing')}</Item>
+                            <Item href="/#questions">{__('Questions')}</Item>
                         </Column>
                         <Column title={__('Courses')}>
                             <Item to="/formations">{__('Explore open courses')}</Item>

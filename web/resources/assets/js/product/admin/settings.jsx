@@ -474,6 +474,7 @@ const PAGES = () => ({
                     txt('site.domain', __('Site domain'), { placeholder: 'subdomain.example.com:8080', hint: __('The domain, a subdomain if any and the port if it is not 80 or 443. No protocol, no path.') }),
                     sw('site.is_secure', __('SSL enabled'), __('Only with a certificate installed on the server. Sign-in with Google and payments need it.')),
                     sw('site.is_landing_page_enabled', __('Landing page'), __('Off, visitors go straight to the sign-in page.'), { default: true }),
+                    sw('site.search_engines', __('Search engines'), __('On, Google and the others may index the landing page and the product pages. Leave off until the site is live.')),
                     txt('site.landing_demo_url', __('Live demo on the landing page'), { placeholder: '/w/demo-demobox', hint: __('The public page of a live demo webinar: the landing page\'s main button leads there. Empty, the button offers to register the company.') }),
                     txt('site.default_app_page', __('Default page after sign-in'), { placeholder: '/app', hint: __('The super-admins always land on the administration.') }),
                 ],
