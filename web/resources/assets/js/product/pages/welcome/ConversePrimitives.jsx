@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
 import { cn } from '../../lib';
 
 /** Kept as a no-op export for any legacy callers while aligning with Claude Pure White surfaces. */
@@ -49,4 +50,15 @@ export function BracketAction({ children, to, href, onClick, className }) {
 /** Clean 1px hairline section separator (no Firecrawl diagonal hatch). */
 export function HatchDivider() {
     return <div className="border-t border-hairline" aria-hidden="true" />;
+}
+
+/** The page's single call to action ({ label, href, spa }, see landingCta in welcome.jsx), the same on every section. */
+export function CtaButton({ cta, small = false, className }) {
+    const cls = cn(
+        'inline-flex items-center gap-2 rounded-xl bg-[#FA5D19] font-medium text-white transition-colors hover:bg-[#E54E0D]',
+        small ? 'h-9 px-4 text-[13px]' : 'h-11 px-6 text-sm',
+        className,
+    );
+    const body = <><span>{cta.label}</span><ArrowRight className="size-4" aria-hidden /></>;
+    return cta.spa ? <Link to={cta.href} className={cls}>{body}</Link> : <a href={cta.href} className={cls}>{body}</a>;
 }

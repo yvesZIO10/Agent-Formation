@@ -33,12 +33,13 @@ export function LandingFooter() {
                     <div className="grid content-start gap-3 lg:col-span-5">
                         <Link to="/" className="justify-self-start"><Logo className="text-xl" /></Link>
                         <p className="max-w-xs text-sm leading-6 text-label-2 dark:text-label-2">
-                            {__('AI tutorial studio, interactive e-learning and live agents for companies.')}
+                            {__('Software tutorials filmed by an AI and kept up to date, for companies.')}
                         </p>
                     </div>
                     <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:col-span-7">
                         <Column title={__('Product')}>
-                            <Item href="#productions">{__('The four productions')}</Item>
+                            <Item href="#pilote">{__('Pilot programme')}</Item>
+                            <Item href="#productions">{__('And also')}</Item>
                             <Item href="#comment-ca-marche">{__('How it works')}</Item>
                             <Item href="#securite">{__('Security')}</Item>
                             <Item href="#tarifs">{__('Pricing')}</Item>

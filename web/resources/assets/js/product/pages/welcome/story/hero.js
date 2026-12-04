@@ -10,6 +10,7 @@ export const setMode = o => Object.assign(MODE, o);
 import { track } from './lib.js';
 
 export const DUR = 10;
+export const START = -2.3;                                            // the opening (sceneIntro) is told before the title and the request
 // Every on-screen string, so the landing can pass __() translations.
 export const TEXT = {
   chapters: ['Vous demandez', 'L’agent travaille sur votre poste', 'Il enregistre et explique', 'Vous obtenez', 'Vos équipes apprennent'],
@@ -18,8 +19,10 @@ export const TEXT = {
   app: 'ERP — Avoirs', button: 'Créer un avoir', confirm: 'Valider', step: 'Étape',
   subs: ['Ouvrez le menu Ventes', 'Choisissez la facture', 'Cliquez sur « Créer un avoir »', 'Validez le montant'],
   products: ['Vidéo tutorielle', 'Guide PDF', 'Cours avec quiz', 'Capsule animée'],
+  deliverables: ['Vidéo avec voix off', 'Guide PDF', 'Quiz de validation', 'Chapitres et sous-titres'],
   course: 'Créer un avoir dans l’ERP', meta: '4 formats · 6 min', certificate: 'Attestation',
   end: ['Une demande.', 'Une formation complète.'], scroll: 'Défiler',
+  pain: ['Filmer', 'Monter', 'Rédiger'], week: 'Semaine', newApp: 'Nouveau logiciel',
 };
 export const setText = o => Object.assign(TEXT, o);
 
@@ -28,7 +31,7 @@ const chapterAt = t => CH.slice(1, 5).filter(c => t >= c).length;
 const pop = (t, a, d = 0.25) => back(seg(t, a, a + d), 1.3);   // typed spawn with one small overshoot
 
 // ───────── small identity pieces ─────────
-function brackets(g, x, y, w, h, o = {}) {
+export function brackets(g, x, y, w, h, o = {}) {
   const { len = 18, off = 12, a = 1, color = PAL.mute } = o;
   if (a <= 0) return;
   g.save(); g.globalAlpha *= a; g.strokeStyle = color; g.lineWidth = 1.5; g.beginPath();
@@ -37,15 +40,15 @@ function brackets(g, x, y, w, h, o = {}) {
   }
   g.stroke(); g.restore();
 }
-function bar(g, x, y, w, h = 10, c = null) { g.fillStyle = c || `rgba(${PAL.ink},.12)`; rr(g, x, y, Math.max(0, w), h, h / 2); g.fill(); }
-function mono(g, s, x, y, px = 18, c = PAL.mute, align = 'left') {
+export function bar(g, x, y, w, h = 10, c = null) { g.fillStyle = c || `rgba(${PAL.ink},.12)`; rr(g, x, y, Math.max(0, w), h, h / 2); g.fill(); }
+export function mono(g, s, x, y, px = 18, c = PAL.mute, align = 'left') {
   g.font = font(px, 500, 'mono'); g.fillStyle = c; g.textAlign = align; g.textBaseline = 'middle';
   if (g.letterSpacing !== undefined) g.letterSpacing = `${px * 0.1}px`;
   g.fillText(s.toUpperCase(), x, y);
   if (g.letterSpacing !== undefined) g.letterSpacing = '0px';
   g.textAlign = 'left';
 }
-function pointer(g, x, y, s = 1, press = 0) {            // the agent's cursor: the protagonist, the only accent
+export function pointer(g, x, y, s = 1, press = 0) {            // the agent's cursor: the protagonist, the only accent
   const k = 1 - 0.18 * press;
   const p = new Path2D(); p.moveTo(0, 0); p.lineTo(0, 30); p.lineTo(8, 23); p.lineTo(14, 36); p.lineTo(19, 34); p.lineTo(13, 21); p.lineTo(23, 21); p.closePath();
   g.save(); g.translate(x, y); g.scale(s * k, s * k);
@@ -53,23 +56,23 @@ function pointer(g, x, y, s = 1, press = 0) {            // the agent's cursor: 
   E.litShape(g, p, { accent: true, glowR: 16, bbox: [0, 0, 24, 36] });
   g.restore();
 }
-function ripple(g, x, y, t, tc) {
+export function ripple(g, x, y, t, tc) {
   const d = t - tc; if (d < 0 || d > 0.35) return;
   const u = d / 0.35; g.save(); g.strokeStyle = rgba(PAL.accent, 0.7 * (1 - u)); g.lineWidth = 2;
   g.beginPath(); g.arc(x, y, 8 + 34 * eo(u), 0, TAU); g.stroke(); g.restore();
 }
 
 // ───────── the invented ERP: bars, a few words, one action button ─────────
-const WIN = { x: 410, y: 230, w: 1100, h: 620 };
-const CLICKS = [2.8, 3.3, 3.8, 4.3];
+export const WIN = { x: 410, y: 230, w: 1100, h: 620 };
+export const CLICKS = [2.8, 3.3, 3.8, 4.3];
 // the window is drawn offscreen at device resolution, then placed in logical units
-function erpBuf() { const r = Math.min(E.B, 2), [c, eg] = E.buf('erp', Math.ceil(WIN.w * r), Math.ceil(WIN.h * r)); eg.clearRect(0, 0, c.width, c.height); eg.scale(r, r); return [c, eg]; }
+export function erpBuf() { const r = Math.min(E.B, 2), [c, eg] = E.buf('erp', Math.ceil(WIN.w * r), Math.ceil(WIN.h * r)); eg.clearRect(0, 0, c.width, c.height); eg.scale(r, r); return [c, eg]; }
 const TGT = [[110, 137], [650, 290], [975, 78], [670, 382]];       // window-local click targets
-const curTrack = track([[2.3, [1260, 760]], [2.72, TGT[0]], [2.86, TGT[0]], [3.22, TGT[1]], [3.36, TGT[1]], [3.72, TGT[2]], [3.86, TGT[2]], [4.22, TGT[3]], [4.6, TGT[3]]]);
-const stateAt = tr => ({ side: tr >= CLICKS[0] ? 1 : -1, row: tr >= CLICKS[1] ? 2 : -1, modal: clamp((tr - CLICKS[2] - 0.08) / 0.2), done: tr >= CLICKS[3] + 0.1 });
-const pressAt = tr => Math.max(...CLICKS.map(c => Math.exp(-(((tr - c) / 0.05) ** 2))));
+export const curTrack = track([[2.3, [1260, 760]], [2.72, TGT[0]], [2.86, TGT[0]], [3.22, TGT[1]], [3.36, TGT[1]], [3.72, TGT[2]], [3.86, TGT[2]], [4.22, TGT[3]], [4.6, TGT[3]]]);
+export const stateAt = tr => ({ side: tr >= CLICKS[0] ? 1 : -1, row: tr >= CLICKS[1] ? 2 : -1, modal: clamp((tr - CLICKS[2] - 0.08) / 0.2), done: tr >= CLICKS[3] + 0.1 });
+export const pressAt = tr => Math.max(...CLICKS.map(c => Math.exp(-(((tr - c) / 0.05) ** 2))));
 
-function drawERP(g, tr, rec = 1) {
+export function drawERP(g, tr, rec = 1) {
   const { w, h } = WIN, st = stateAt(tr), R = mulberry(7);
   const [cx, cy, cw, ch] = E.windowBox(g, 0, 0, w, h, { title: TEXT.app, app: 6 });
   if (rec > 0) { g.save(); g.globalAlpha = rec; g.fillStyle = PAL.accent; g.beginPath(); g.arc(w - 74, 20, 5, 0, TAU); g.fill(); mono(g, 'REC', w - 62, 21, 13, PAL.dim); g.restore(); }
@@ -305,13 +308,13 @@ function tile(g, k, x, y, w, h, a) {
 }
 function sceneGet(g, t) {
   const fold = 1 - eio(seg(t, 8.4, 8.85));
-  tile(g, 0, VID.x, VID.y, VID.w, VID.h, seg(t, 6.75, 6.95) * fold);          // the player gets its label
+  tile(g, 0, VID.x, VID.y, VID.w, VID.h, seg(t, 6.85, 7.05) * fold);          // the player gets its label
   for (let k = 1; k < 4; k++) {
-    const p = seg(t, 6.85 + k * 0.1, 7.25 + k * 0.1); if (p <= 0) continue;
+    const p = seg(t, 6.75 + k * 0.2, 7.05 + k * 0.2); if (p <= 0) continue;   // each card lands on its word (voice/script.json)
     const f = E.flyPose({ x: VID.x + 480, y: VID.y + 270, s: 0.4 }, { x: SLOTS[k][0] + 480, y: SLOTS[k][1] + 270, s: 1 }, p, { over: 1.3 });
     tile(g, k, f.x - 480 * f.s, f.y - 270 * f.s, 960 * f.s, 540 * f.s, clamp(p * 4) * fold);
   }
-  if (t < 8.4) brackets(g, 480, 230, 1980, 1140, { a: seg(t, 7.5, 7.7), off: 30, len: 50, color: PAL.faint });
+  if (t < 8.4) brackets(g, 480, 230, 1980, 1140, { a: seg(t, 7.7, 7.9), off: 30, len: 50, color: PAL.faint });
 }
 
 // ───────── 05 · your teams learn ─────────
@@ -379,6 +382,7 @@ function sceneLearn(g, t) {
 }
 
 export function render(g, t) {
+  const raw = t;
   t = clamp(t, 0, DUR);
   E.reset(g);
   E.bg(g, { cool: 0.6 });
@@ -391,6 +395,7 @@ export function render(g, t) {
   E.reset(g);
   E.reset(g, (E.W - 1920) / 2, (E.H - 1080) / 2);
   if (t >= 8.5) sceneLearn(g, t);
+  if (raw < 0.05) sceneIntro(g, raw);
   E.reset(g);
   E.vignette(g);
   if (!MODE.html) chrome(g, t);
@@ -399,4 +404,147 @@ export function render(g, t) {
 function sceneAskChip(g, t) {
   const a = 1 - eio(seg(t, 6.6, 6.8)); if (a <= 0) return;
   g.save(); g.globalAlpha = a; sceneAsk(g, 2.3); g.restore();
+}
+
+// ───────── 00 · the opening: a team, a new software, weeks of work (before the title and the request) ─────────
+// Stick figures after Lemo-Opuscar's Stick-figure Explainer grammar: a round head, one continuous hose per limb, no face,
+// one accent (the manager who will do it all); the decor is line art. Each action lands on its word (voice/script.json):
+// « équipes » -1.85 · « logiciel » -1.55 · « semaines » -1.2 · « filmer » -0.85 · « monter » -0.6 · « rédiger » -0.35.
+const GROUND = 850, FIG = 300;
+const SCR = { x: 700, y: 300, w: 520, h: 330 };                      // the new software, on a stand
+const TEAM = [1330, 1440, 1550, 1660];
+const CAL = { x: 1420, y: 110, w: 220, h: 176 };
+const DOC = { x: 120, y: 330, w: 200, h: 250 };
+const FLIPS = [-1.2, -1.12, -0.85, -0.6, -0.35];                     // « semaines »: 1 → 3; then a week per task
+const curve = (g, a, c, b) => { g.moveTo(a[0], a[1]); g.quadraticCurveTo(c[0], c[1], b[0], b[1]); };
+function person(g, x, o = {}) {
+  const { accent = false, dir = 1, slump = 0, hands = null, a = 1, rise = 1, h = FIG } = o;
+  if (a <= 0 || rise <= 0) return;
+  const y = GROUND, lw = 8 * Math.sqrt(h / 380);
+  g.save(); g.globalAlpha *= a; g.translate(x, y); g.scale(1, rise); g.translate(-x, -y);
+  const hip = [x, y - 0.47 * h], neck = [x + dir * 0.06 * h * slump, y - (0.82 - 0.05 * slump) * h];
+  const head = [neck[0] + dir * 0.05 * h * slump, neck[1] - (0.09 - 0.02 * slump) * h], sh = [neck[0], neck[1] + 0.04 * h];
+  const hd = hands || [[x - 0.11 * h, y - 0.42 * h], [x + 0.11 * h, y - 0.42 * h]];
+  g.strokeStyle = PAL.text; g.lineWidth = lw; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath();
+  curve(g, hip, [hip[0] + dir * 0.08 * h * slump, (hip[1] + neck[1]) / 2], neck);
+  for (const sx of [-1, 1]) curve(g, hip, [x + sx * 0.04 * h, y - 0.24 * h], [x + sx * 0.09 * h, y]);
+  for (const hand of hd) curve(g, sh, [(sh[0] + hand[0]) / 2 + (hand[0] - sh[0]) * 0.1, Math.max(sh[1], hand[1]) + 0.07 * h], hand);
+  g.stroke();
+  g.beginPath(); g.arc(head[0], head[1], 0.085 * h, 0, TAU);
+  g.fillStyle = accent ? PAL.accent : PAL.bg0; g.fill(); if (!accent) g.stroke();
+  g.restore();
+}
+function screenApp(g, t, a) {                                         // the new software, then the editing timeline
+  const { x, y, w, h } = SCR;
+  g.strokeStyle = PAL.dim; g.lineWidth = 3; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(x + w / 2, y + h); g.lineTo(x + w / 2, GROUND); g.moveTo(x + w / 2 - 70, GROUND); g.lineTo(x + w / 2 + 70, GROUND); g.stroke();
+  const on = eo(seg(t, -1.6, -1.48));
+  if (on <= 0) { E.panel(g, x, y, w, h, { r: 14, fill: PAL.surf2, shadow: 0.4 }); return; }
+  const [cx, cy, cw, ch] = E.windowBox(g, x, y, w, h, { title: TEXT.newApp, app: 6, alpha: a });
+  const edit = eio(seg(t, -0.64, -0.52));
+  g.save(); g.globalAlpha *= on * (1 - edit);                         // menus nobody knows yet
+  g.fillStyle = `rgba(${PAL.ink},.05)`; g.fillRect(cx, cy, 120, ch);
+  for (let i = 0; i < 6; i++) bar(g, cx + 18, cy + 22 + i * 36, 70 - (i % 3) * 14, 9);
+  for (let i = 0; i < 5; i++) { bar(g, cx + 150, cy + 26 + i * 46, cw - 190, 12, `rgba(${PAL.ink},.08)`); bar(g, cx + 150, cy + 26 + i * 46, (cw - 190) * (0.3 + 0.13 * ((i * 7) % 5)), 12); }
+  g.restore();
+  if (edit > 0) {                                                     // « monter »: tracks, clips, a playhead
+    g.save(); g.globalAlpha *= edit;
+    const R = mulberry(5);
+    for (let r = 0; r < 3; r++) {
+      let px = cx + 20; const ry = cy + 40 + r * 70;
+      while (px < cx + cw - 40) { const cwid = 40 + R() * 90; g.fillStyle = r === 1 ? rgba(PAL.accent, 0.35) : `rgba(${PAL.ink},.14)`; rr(g, px, ry, Math.min(cwid, cx + cw - 20 - px), 44, 6); g.fill(); px += cwid + 8; }
+    }
+    const ph = cx + 20 + (cw - 40) * clamp((t + 0.6) / 0.6);
+    g.fillStyle = PAL.accent; g.fillRect(ph, cy + 24, 2, 220);
+    mono(g, TEXT.pain[1], cx + 20, cy + ch - 18, 15, PAL.accent);
+    g.restore();
+  }
+}
+function calendar(g, t) {
+  const { x, y, w, h } = CAL, n = FLIPS.filter(f => t >= f).length, last = FLIPS[n - 1], turn = n ? seg(t, last, last + 0.06) : 1;
+  E.panel(g, x, y, w, h, { r: 12, fill: PAL.surf, shadow: 0.5 });
+  const page = (k, lift = 0) => {
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+    g.translate(0, -lift * h * 0.6); g.globalAlpha *= 1 - lift;
+    g.fillStyle = PAL.surf; g.fillRect(x + 1, y + 1, w - 2, h - 2);
+    g.fillStyle = PAL.accent; g.fillRect(x, y, w, 36);
+    mono(g, TEXT.week, x + w / 2, y + 19, 15, '#fff', 'center');
+    g.font = serif(84); g.fillStyle = PAL.text; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(String(k), x + w / 2, y + h - 34); g.textAlign = 'left';
+    g.restore();
+  };
+  page(n + 1);
+  if (turn < 1) page(n, eo(turn));                                    // the old week tears off
+  g.strokeStyle = PAL.dim; g.lineWidth = 3; for (const k of [0.3, 0.7]) { g.beginPath(); g.moveTo(x + w * k, y - 12); g.lineTo(x + w * k, y + 8); g.stroke(); }
+}
+function camera(g, t) {                                               // « filmer »: a camera on its tripod, recording
+  const a = back(seg(t, -0.9, -0.78), 1.3) * (1 - eio(seg(t, -0.66, -0.56))); if (a <= 0) return;
+  const cx = 600, top = 620;
+  g.save(); g.globalAlpha *= clamp(a); g.translate(cx, GROUND); g.scale(1, clamp(a, 0, 1.1)); g.translate(-cx, -GROUND);
+  g.strokeStyle = PAL.text; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath();
+  g.moveTo(cx, top + 40); g.lineTo(cx - 45, GROUND); g.moveTo(cx, top + 40); g.lineTo(cx + 45, GROUND); g.moveTo(cx, top + 40); g.lineTo(cx, GROUND); g.stroke();
+  g.fillStyle = PAL.text; rr(g, cx - 46, top - 14, 92, 54, 8); g.fill(); rr(g, cx + 46, top - 2, 26, 30, 4); g.fill();
+  if (Math.floor((t + 2) * 14) % 2 === 0) { g.fillStyle = PAL.accent; g.beginPath(); g.arc(cx - 28, top + 4, 6, 0, TAU); g.fill(); }
+  mono(g, TEXT.pain[0], cx, GROUND + 40, 15, PAL.accent, 'center');
+  g.restore();
+}
+function documentSheet(g, t) {                                        // « rédiger »: a guide writes itself, line by line
+  const a = eo(seg(t, -0.4, -0.3)); if (a <= 0) return;
+  const { x, y, w, h } = DOC;
+  g.save(); g.globalAlpha *= a; g.translate(0, (1 - a) * 20);
+  E.panel(g, x, y, w, h, { r: 8, fill: PAL.surf, shadow: 0.6 });
+  g.fillStyle = PAL.text; g.fillRect(x + 22, y + 26, 90, 8);
+  for (let i = 0; i < 8; i++) bar(g, x + 22, y + 56 + i * 22, (w - 44) * (i % 4 === 3 ? 0.6 : 1) * clamp((t + 0.36 - i * 0.03) / 0.05), 7);
+  mono(g, TEXT.pain[2], x + w / 2, y + h + 34, 15, PAL.accent, 'center');
+  g.restore();
+}
+// the welcome (before the story): what a tutorial gives floats around the title (HTML): video, guide, quiz, subtitles
+const TEASE = [[90, 200, -3], [1560, 180, 4], [140, 660, 3], [1520, 680, -4]];
+function teaser(g, t) {
+  const a = 1 - eio(seg(t, START + 0.02, START + 0.22)); if (a <= 0 || MODE.portrait) return; // portrait: no margin beside the title
+  E.glow(g, 960, 520, 640, PAL.accent, 0.10 * a);
+  TEASE.forEach(([x, y, rot], k) => {
+    const w = 270, h = 170, cx = x + w / 2, cy = y + h / 2;
+    g.save(); g.globalAlpha = a; g.translate(cx, cy - (1 - a) * 30); g.rotate(rot * Math.PI / 180); g.translate(-cx, -cy);
+    E.panel(g, x, y, w, h, { r: 18, fill: PAL.surf, shadow: 0.8 });
+    brackets(g, x, y, w, h, { off: 10, len: 14, color: PAL.faint });
+    const gx = x + 28, gy = y + 30;
+    if (k === 0) { g.fillStyle = PAL.accent; g.beginPath(); g.arc(gx + 24, gy + 24, 24, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(gx + 17, gy + 13); g.lineTo(gx + 35, gy + 24); g.lineTo(gx + 17, gy + 35); g.fill(); }
+    if (k === 1) { E.panel(g, gx, gy - 4, 40, 54, { r: 5, fill: PAL.surf2, shadow: 0 }); for (let i = 0; i < 4; i++) bar(g, gx + 7, gy + 6 + i * 10, i === 0 ? 18 : 26, 4, i === 0 ? PAL.accent : null); }
+    if (k === 2) for (let i = 0; i < 3; i++) { g.strokeStyle = PAL.accent; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(gx + 2, gy + 6 + i * 17); g.lineTo(gx + 7, gy + 11 + i * 17); g.lineTo(gx + 15, gy + 1 + i * 17); g.stroke(); bar(g, gx + 24, gy + 2 + i * 17, 70 - i * 12, 7); }
+    if (k === 3) { for (let i = 0; i < 2; i++) { g.fillStyle = PAL.toast; rr(g, gx + (i ? 14 : 0), gy + 6 + i * 26, i ? 70 : 96, 20, 10); g.fill(); bar(g, gx + (i ? 24 : 10), gy + 12 + i * 26, i ? 48 : 74, 7, i ? PAL.accent : null); } } // chapters and subtitles
+    mono(g, TEXT.deliverables[k], x + 28, y + h - 36, 15, PAL.dim);
+    bar(g, x + 28, y + h - 18, 120, 5);
+    g.restore();
+  });
+}
+function sceneIntro(g, t) {
+  const out = eio(seg(t, -0.18, 0.04)); if (out >= 1) return;
+  E.reset(g);
+  const s = Math.min(E.W / 1920, E.H / 1080);                         // the 1920 × 1080 set, contained (portrait included)
+  g.translate((E.W - 1920 * s) / 2, (E.H - 1080 * s) / 2 + out * 50); g.scale(s, s);
+  teaser(g, t);
+  g.globalAlpha = (1 - out) * eo(seg(t, START + 0.12, START + 0.3));    // the set arrives as the welcome leaves
+  g.fillStyle = PAL.faint; g.fillRect(80, GROUND, 1760, 2);           // the floor everyone stands on
+  calendar(g, t);
+  screenApp(g, t, 1);
+  const away = eio(seg(t, -1.0, -0.86));                              // the team steps back; the manager is alone with it
+  TEAM.forEach((x, k) => {
+    const rise = back(seg(t, -1.92 + k * 0.04, -1.74 + k * 0.04), 1.3);
+    person(g, x, { dir: -1, rise, a: 1 - 0.7 * away });
+    const q = pop(t, -1.52 + k * 0.05, 0.2);                          // « logiciel »: nobody knows where to start
+    if (q > 0 && away < 1) { g.save(); g.globalAlpha *= clamp(q) * (1 - away); g.font = font(44, 600); g.fillStyle = PAL.mute; g.textAlign = 'center'; g.fillText('?', x + 12, GROUND - FIG - 40 - 10 * q); g.textAlign = 'left'; g.restore(); }
+  });
+  const walk = eio(seg(t, -1.0, -0.88));
+  if (walk > 0) {
+    const mx = lerp(180, 470, walk), slump = 0.35 * seg(t, -0.85, -0.7) + 0.3 * seg(t, -0.6, -0.45) + 0.35 * seg(t, -0.35, -0.2);
+    const writing = seg(t, -0.4, -0.32), editing = seg(t, -0.62, -0.55) * (1 - writing);
+    const dir = writing > 0.5 ? -1 : 1, y = GROUND;
+    const hands = writing > 0.5 ? [[DOC.x + DOC.w - 10, DOC.y + 150], [mx + 0.11 * FIG, y - 0.42 * FIG]]
+      : editing > 0.5 ? [[mx - 0.11 * FIG, y - 0.42 * FIG], [SCR.x + 20, SCR.y + 240]]
+      : t > -0.86 ? [[mx - 0.11 * FIG, y - 0.42 * FIG], [560, 616]] : null;
+    person(g, mx, { accent: true, dir, slump, hands, a: walk });
+  }
+  camera(g, t);
+  documentSheet(g, t);
+  g.globalAlpha = 1;
 }

@@ -1,0 +1,373 @@
+{
+  "about": "Voice-over of the « and also » episodes (capsule, webinar, course) (episodes.js): one line per beat (you ask · the agent works · you get); the line starts when its episode reaches t0, then the voice is the clock of the episode and each key ties a word to the story time of its action (useEpisode.js). Voices: Lemo-Opuscar core/tts/tts_zh.py (edge-tts). Rebuild: scripts/landing_voice.py --script episodes.json --sub ep --index episodes.voice.json.",
+  "voices": {
+    "fr": "fr-FR-YvesNeural",
+    "en": "en-US-AndrewMultilingualNeural"
+  },
+  "lines": [
+    {
+      "id": "capsule-a",
+      "episode": "capsule",
+      "t0": 0,
+      "t1": 2.2,
+      "fr": {
+        "text": "Une capsule pour accueillir vos recrues ?",
+        "keys": [
+          [
+            "recrues",
+            1,
+            1.5
+          ]
+        ]
+      },
+      "en": {
+        "text": "A capsule to welcome your new hires?",
+        "keys": [
+          [
+            "hires",
+            1,
+            1.5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "capsule-b",
+      "episode": "capsule",
+      "t0": 2.5,
+      "t1": 7.0,
+      "fr": {
+        "text": "L'agent écrit les scènes, vous validez, puis il anime, avec la voix et la musique.",
+        "keys": [
+          [
+            "scènes",
+            1,
+            2.8
+          ],
+          [
+            "validez",
+            1,
+            3.95
+          ],
+          [
+            "anime",
+            1,
+            4.5
+          ],
+          [
+            "voix",
+            1,
+            5.0
+          ],
+          [
+            "musique",
+            1,
+            5.6
+          ]
+        ]
+      },
+      "en": {
+        "text": "The agent writes the scenes, you approve, then it animates, with voice and music.",
+        "keys": [
+          [
+            "scenes",
+            1,
+            2.8
+          ],
+          [
+            "approve",
+            1,
+            3.95
+          ],
+          [
+            "animates",
+            1,
+            4.5
+          ],
+          [
+            "voice",
+            1,
+            5.0
+          ],
+          [
+            "music",
+            1,
+            5.6
+          ]
+        ]
+      }
+    },
+    {
+      "id": "capsule-c",
+      "episode": "capsule",
+      "t0": 7.5,
+      "t1": 8.8,
+      "fr": {
+        "text": "Vous recevez la capsule, en trois formats.",
+        "keys": [
+          [
+            "capsule",
+            1,
+            7.7
+          ],
+          [
+            "formats",
+            1,
+            8.3
+          ]
+        ]
+      },
+      "en": {
+        "text": "You get the capsule, in three formats.",
+        "keys": [
+          [
+            "capsule",
+            1,
+            7.7
+          ],
+          [
+            "formats",
+            1,
+            8.3
+          ]
+        ]
+      }
+    },
+    {
+      "id": "webinar-a",
+      "episode": "webinar",
+      "t0": 0,
+      "t1": 2.2,
+      "fr": {
+        "text": "Une session en direct, chaque jour ?",
+        "keys": [
+          [
+            "jour",
+            1,
+            1.5
+          ]
+        ]
+      },
+      "en": {
+        "text": "A live session, every day?",
+        "keys": [
+          [
+            "day",
+            1,
+            1.5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "webinar-b",
+      "episode": "webinar",
+      "t0": 2.5,
+      "t1": 6.6,
+      "fr": {
+        "text": "L'agent anime en direct, voit une main levée, et donne la parole.",
+        "keys": [
+          [
+            "direct",
+            1,
+            2.7
+          ],
+          [
+            "main",
+            1,
+            4.0
+          ],
+          [
+            "parole",
+            1,
+            5.0
+          ]
+        ]
+      },
+      "en": {
+        "text": "The agent hosts it live, sees a raised hand, and gives the floor.",
+        "keys": [
+          [
+            "live",
+            1,
+            2.7
+          ],
+          [
+            "hand",
+            1,
+            4.0
+          ],
+          [
+            "floor",
+            1,
+            5.0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "webinar-c",
+      "episode": "webinar",
+      "t0": 7.5,
+      "t1": 9.0,
+      "fr": {
+        "text": "Inscription, invitation, rappels et replay : tout est prêt.",
+        "keys": [
+          [
+            "inscription",
+            1,
+            7.7
+          ],
+          [
+            "invitation",
+            1,
+            7.95
+          ],
+          [
+            "rappels",
+            1,
+            8.2
+          ],
+          [
+            "replay",
+            1,
+            8.45
+          ]
+        ]
+      },
+      "en": {
+        "text": "Registration, invite, reminders and replay: all set.",
+        "keys": [
+          [
+            "registration",
+            1,
+            7.7
+          ],
+          [
+            "invite",
+            1,
+            7.95
+          ],
+          [
+            "reminders",
+            1,
+            8.2
+          ],
+          [
+            "replay",
+            1,
+            8.45
+          ]
+        ]
+      }
+    },
+    {
+      "id": "course-a",
+      "episode": "course",
+      "t0": 0,
+      "t1": 2.2,
+      "fr": {
+        "text": "Toute une formation pour vos comptables ?",
+        "keys": [
+          [
+            "comptables",
+            1,
+            1.5
+          ]
+        ]
+      },
+      "en": {
+        "text": "A whole course for your accountants?",
+        "keys": [
+          [
+            "accountants",
+            1,
+            1.5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "course-b",
+      "episode": "course",
+      "t0": 2.5,
+      "t1": 6.5,
+      "fr": {
+        "text": "L'agent bâtit les modules, les leçons et les quiz.",
+        "keys": [
+          [
+            "modules",
+            1,
+            2.7
+          ],
+          [
+            "leçons",
+            1,
+            3.3
+          ],
+          [
+            "quiz",
+            1,
+            5.6
+          ]
+        ]
+      },
+      "en": {
+        "text": "The agent builds the modules, the lessons and the quizzes.",
+        "keys": [
+          [
+            "modules",
+            1,
+            2.7
+          ],
+          [
+            "lessons",
+            1,
+            3.3
+          ],
+          [
+            "quizzes",
+            1,
+            5.6
+          ]
+        ]
+      }
+    },
+    {
+      "id": "course-c",
+      "episode": "course",
+      "t0": 7.5,
+      "t1": 10.0,
+      "fr": {
+        "text": "Vous recevez le cours complet, et une attestation vérifiable.",
+        "keys": [
+          [
+            "cours",
+            1,
+            7.6
+          ],
+          [
+            "attestation",
+            1,
+            9.4
+          ]
+        ]
+      },
+      "en": {
+        "text": "You get the full course, and a certificate anyone can verify.",
+        "keys": [
+          [
+            "course",
+            1,
+            7.6
+          ],
+          [
+            "certificate",
+            1,
+            9.4
+          ]
+        ]
+      }
+    }
+  ]
+}

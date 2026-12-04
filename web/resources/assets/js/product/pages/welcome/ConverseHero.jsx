@@ -1,24 +1,25 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUp, Clapperboard, Film, GraduationCap, Radio } from 'lucide-react';
+import { ArrowDown, ArrowUp, Clapperboard, Film, GraduationCap, Play, Radio, Volume2, VolumeX } from 'lucide-react';
 import { __ } from '../../../base/translate';
 import { boot, cn } from '../../lib';
 import { storyText, useScrollStory } from './story/useScrollStory';
+import { CtaButton } from './ConversePrimitives';
 
 const promptModes = () => [
+    {
+        id: 'tutorial',
+        icon: Clapperboard,
+        label: __('Filmed tutorial'),
+        placeholder: __('Record a 2-minute tutorial showing how to create a credit note in Odoo with voice-over...'),
+        defaultDraft: __('Record a 2-minute tutorial: create a credit note in our ERP, with voice-over.'),
+    },
     {
         id: 'course',
         icon: GraduationCap,
         label: __('Full course'),
         placeholder: __('Create a complete course on supplier invoicing in our ERP, with filmed video and quiz...'),
         defaultDraft: __('Create a complete course on supplier invoicing in our ERP: filmed tutorial, PDF checklist, and validation quiz.'),
-    },
-    {
-        id: 'tutorial',
-        icon: Clapperboard,
-        label: __('Filmed tutorial'),
-        placeholder: __('Record a 2-minute tutorial showing how to create a credit note in Odoo with voice-over...'),
-        defaultDraft: __('Turn a 2-minute software tutorial into a structured 3-module course with quiz and verifiable certificate.'),
     },
     {
         id: 'capsule',
@@ -38,26 +39,27 @@ const promptModes = () => [
 
 /**
  * Section 1 — the hero tells the product as you scroll (story/hero.js, Dark Tech Keynote grammar).
- * The section is nine screens tall; its stage stays pinned while the scroll drives the story, with holds
+ * It opens on a short animated scene (a team, a new software, weeks of work), then the title and the form arrive.
+ * The section is thirteen screens tall (a line of voice gets as much scroll as it lasts); its stage stays pinned while the scroll drives the story, with holds
  * on each key moment (story/useScrollStory.js, PLAN):
  * you ask → the agent works on your computer → it records and explains → you get four
  * productions → your teams learn. The title and the prompt form are the real ones, usable
  * before scrolling; the canvas draws the rest.
  */
-export function ConverseHero() {
+export function ConverseHero({ cta }) {
     const navigate = useNavigate();
     const modes = promptModes();
-    const [modeId, setModeId] = useState('course');
+    const [modeId, setModeId] = useState('tutorial');
     const [message, setMessage] = useState('');
     const [focused, setFocused] = useState(false);
     const refs = {
         section: useRef(null), stage: useRef(null), canvas: useRef(null), head: useRef(null), textarea: useRef(null),
-        submit: useRef(null), label: useRef(null), rail: useRef(null), end: useRef(null), hint: useRef(null),
+        submit: useRef(null), label: useRef(null), rail: useRef(null), end: useRef(null), hint: useRef(null), welcome: useRef(null), next: useRef(null),
     };
 
     const activeMode = modes.find((m) => m.id === modeId) ?? modes[0];
     const text = storyText();
-    useScrollStory(refs, { placeholder: activeMode.placeholder, typing: !message && !focused });
+    const { soundStatus, toggleSound, startStory } = useScrollStory(refs, { placeholder: activeMode.placeholder, typing: !message && !focused });
 
     const handleSubmit = (e) => {
         e.preventDefault();
@@ -87,36 +89,99 @@ export function ConverseHero() {
     };
 
     return (
-        <section ref={refs.section} className="relative h-[900svh] w-full bg-ground text-label-1" data-testid="landing-hero">
+        <section ref={refs.section} className="relative h-[1300svh] w-full bg-ground text-label-1" data-testid="landing-hero">
           <div ref={refs.stage} className="sticky top-16 flex h-[calc(100svh-4rem)] w-full items-center justify-center overflow-hidden">
             <canvas ref={refs.canvas} role="img" aria-label={text.alt} className="absolute inset-0 size-full" />
 
             {/* Chapter label and five-stop rail: HTML, so they stay readable on a phone */}
-            <div ref={refs.label} aria-hidden="true" className="pointer-events-none absolute left-4 top-4 z-10 flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.1em] text-label-2 sm:left-8 sm:top-6">
+            <div ref={refs.label} aria-hidden="true" style={{ opacity: 0 }} className="pointer-events-none absolute left-4 top-4 z-10 flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.1em] text-label-2 sm:left-8 sm:top-6">
                 <span className="text-[#FA5D19]">01</span>
                 <span className="h-px w-6 bg-label-4" />
                 <span>{text.chapters[0]}</span>
             </div>
-            <div ref={refs.rail} aria-hidden="true" className="pointer-events-none absolute right-6 top-1/2 z-10 hidden -translate-y-1/2 flex-col items-center gap-6 sm:flex">
+            <div ref={refs.rail} aria-hidden="true" style={{ opacity: 0 }} className="pointer-events-none absolute right-6 top-1/2 z-10 hidden -translate-y-1/2 flex-col items-center gap-6 sm:flex">
                 <span className="absolute inset-y-1 left-1/2 w-px -translate-x-1/2 bg-hairline" />
                 {text.chapters.map((c) => <span key={c} className="relative size-2 rounded-full border border-label-4 bg-ground transition-colors" />)}
             </div>
             <p ref={refs.end} aria-hidden="true" className="pointer-events-none absolute inset-x-4 top-[8%] z-10 text-center font-editorial text-2xl leading-tight text-label-1 opacity-0 sm:text-4xl xl:text-5xl">
                 {text.end[0]} <span className="italic dark:text-[#FCE5CC]">{text.end[1]}</span>
             </p>
-            <div ref={refs.hint} aria-hidden="true" className="pointer-events-none absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-label-3">
-                <span>{text.scroll}</span>
-                <span className="h-8 w-px bg-label-4" />
+            {/* Voice-over and foley (story/sound.js): on by default, started by the first click, touch or key; the button turns it off */}
+            <button
+                type="button"
+                onClick={toggleSound}
+                aria-pressed={soundStatus !== 'off'}
+                aria-label={soundStatus === 'on' ? __('Mute') : soundStatus === 'waiting' ? __('Tap for sound') : __('Turn on sound')}
+                title={soundStatus === 'on' ? __('Mute') : soundStatus === 'waiting' ? __('Tap for sound') : __('Turn on sound')}
+                data-testid="landing-hero-sound"
+                className={cn(
+                    'absolute bottom-16 right-4 z-20 flex size-9 items-center justify-center rounded-full border backdrop-blur-md transition-colors sm:right-8',
+                    soundStatus === 'off'
+                        ? 'border-hairline bg-surface/70 text-label-3 hover:text-label-1'
+                        : 'border-hairline bg-surface/70 text-[#FA5D19] hover:border-[#FA5D19]/60',
+                )}
+            >
+                {soundStatus === 'off' ? <VolumeX className="size-4" aria-hidden /> : <Volume2 className={cn('size-4', soundStatus === 'waiting' && 'animate-pulse')} aria-hidden />}
+            </button>
+            {/* the story is over: an arrow leads on down the page (useScrollStory shows it at the end) */}
+            <button
+                ref={refs.next}
+                type="button"
+                tabIndex={-1}
+                onClick={() => {
+                    const s = refs.section.current;
+                    window.scrollTo({ top: s.offsetTop + s.offsetHeight - 64, behavior: 'smooth' });
+                }}
+                className="pointer-events-none absolute bottom-8 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-2 opacity-0 transition-opacity duration-500"
+            >
+                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-label-2">{text.continue}</span>
+                <span className="flex size-10 items-center justify-center rounded-full border border-[#FA5D19]/60 bg-surface/80 text-[#FA5D19] shadow-sm backdrop-blur-md motion-safe:animate-bounce">
+                    <ArrowDown className="size-4" aria-hidden />
+                </span>
+            </button>
+            {/* « scroll slowly », at the top where it cannot be missed: a mouse whose wheel rolls; useScrollStory shows it on
+                arrival, while the voice waits for the scroll, and whenever the scroll runs ahead of the story */}
+            <style>{'@keyframes hero-wheel{0%{transform:translateY(0);opacity:1}70%{transform:translateY(6px);opacity:0}100%{transform:translateY(0);opacity:0}}'}</style>
+            <div ref={refs.hint} aria-hidden="true" className="pointer-events-none absolute left-1/2 top-4 z-20 flex -translate-x-1/2 items-center gap-2 transition-opacity duration-300 sm:top-5">
+                <span className="flex h-5 w-3.5 shrink-0 justify-center rounded-full border-[1.25px] border-label-3">
+                    <span className="mt-1 h-1 w-[2px] rounded-full bg-[#FA5D19] motion-safe:animate-[hero-wheel_1.6s_ease-in-out_infinite]" />
+                </span>
+                <span className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.12em] text-label-3 transition-colors">{text.slowly}</span>
             </div>
 
-            {/* Chapter 1 is the real hero: title and prompt form, usable before scrolling */}
-            <div ref={refs.head} className="relative z-10 mx-auto flex w-full max-w-4xl flex-col items-center gap-6 px-4 text-center sm:gap-7 sm:px-6">
-                <h1 className="max-w-3xl font-editorial text-4xl font-normal tracking-[-0.015em] leading-[1.04] text-label-1 sm:text-5xl lg:text-[62px] dark:text-label-1">
-                    <span className="block">{__('Train your teams')}</span>
-                    <span className="block italic text-label-1 dark:text-[#FCE5CC]">
-                        {__('in one prompt.')}
-                    </span>
+            {/* The welcome, before the story starts: a short title, the way in, and the four productions around it (hero.js) */}
+            <div ref={refs.welcome} className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-6 px-6 text-center">
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-label-2">
+                    <span className="text-[#FA5D19]">DemoBox</span> · {text.welcome.eyebrow}
+                </p>
+                <h1 className="max-w-5xl font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] text-label-1 sm:text-5xl lg:text-[64px]">
+                    <span className="sm:whitespace-nowrap">{text.welcome.title[0]}</span>
+                    <br />
+                    <span className="italic dark:text-[#FCE5CC]">{text.welcome.title[1]}</span>
                 </h1>
+                <p className="max-w-xl text-sm leading-6 text-label-2 sm:text-base">{text.welcome.sub}</p>
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                    {cta && <CtaButton cta={cta} small />}
+                    <button
+                        type="button"
+                        data-story-start
+                        onClick={startStory}
+                        className="inline-flex h-9 items-center gap-2 rounded-xl border border-hairline bg-surface/80 pl-1.5 pr-3.5 text-[13px] font-medium text-label-1 backdrop-blur-md transition-colors hover:border-[#FA5D19]/50"
+                    >
+                        <span className="flex size-6 items-center justify-center rounded-full bg-[#FA5D19]/10 text-[#FA5D19]"><Play className="size-3 fill-current" aria-hidden /></span>
+                        {text.welcome.story}
+                    </button>
+                </div>
+            </div>
+
+            {/* Chapter 1 is the real hero: title and prompt form; hidden until the opening is told (useScrollStory) */}
+            <div ref={refs.head} style={{ opacity: 0 }} className="relative z-10 mx-auto flex w-full max-w-4xl flex-col items-center gap-6 px-4 text-center sm:gap-7 sm:px-6">
+                <h2 className="max-w-3xl font-editorial text-4xl font-normal tracking-[-0.015em] leading-[1.04] text-label-1 sm:text-5xl lg:text-[62px] dark:text-label-1">
+                    <span className="block">{__('Describe the tutorial.')}</span>
+                    <span className="block italic text-label-1 dark:text-[#FCE5CC]">
+                        {__('The agent films it.')}
+                    </span>
+                </h2>
 
                 <form
                     onSubmit={handleSubmit}

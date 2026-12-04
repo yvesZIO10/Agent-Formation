@@ -142,8 +142,8 @@ export function ConverseSteps() {
                     <div className="flex flex-col gap-5 lg:col-span-7">
                         <BracketBadge>{__('How it works')}</BracketBadge>
                         <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
-                            {__('You decide in the chat.')}{' '}
-                            <span className="text-[#FA5D19]">{__('The agent does the rest.')}</span>
+                            {__('You describe.')}{' '}
+                            <span className="text-[#FA5D19]">{__('The agent films, edits and writes.')}</span>
                         </h2>
                     </div>
                     <div className="lg:col-span-5 lg:text-right">

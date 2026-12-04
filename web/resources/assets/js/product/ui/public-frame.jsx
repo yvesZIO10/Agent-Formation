@@ -31,6 +31,8 @@ const mobileRow = (active) => cn(
  * Shared public frame for the Landing Page (`/`) and the Open E-learning (`/formations*`):
  * Firecrawl-inspired architectural header with continuous hairline rails, top announcement pill,
  * centered 3-column navigation, soft-stone CTA pill, and unified footer.
+ * The landing passes its own `announcement` ({ text, action, href }), `links` ([{ label, href }]) and `cta`
+ * ({ label, href }): its banner and menu lead to the sale, not to the catalogue; the catalogue keeps the defaults.
  */
 export function PublicFrame({
     children,
@@ -39,6 +41,9 @@ export function PublicFrame({
     fullBleed = false,
     signOutRedirect = '/formations',
     footer = null,
+    announcement = null,
+    links = null,
+    cta = null,
 }) {
     const [menuOpen, setMenuOpen] = useState(false);
     const loginHref = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
@@ -48,13 +53,23 @@ export function PublicFrame({
             {fullBleed && (
                 <div className="border-b border-hairline bg-ground dark:border-white/[0.08] dark:bg-ground">
                     <div className="mx-auto max-w-6xl border-x border-hairline px-3 py-2 sm:px-6 dark:border-white/[0.08]">
-                        <Link
-                            to="/formations"
-                            className="block w-full rounded-lg bg-[#FA5D19] px-4 py-1.5 text-center text-xs font-medium text-white transition-colors hover:bg-[#E54E0D]"
-                        >
-                            <span>{__('New: AI tutorial studio & 24/7 live voice rooms in DemoBox.')}</span>{' '}
-                            <span className="underline underline-offset-2">{__('Explore open courses')} &rarr;</span>
-                        </Link>
+                        {announcement ? (
+                            <a
+                                href={announcement.href}
+                                className="block w-full rounded-lg bg-[#FA5D19] px-4 py-1.5 text-center text-xs font-medium text-white transition-colors hover:bg-[#E54E0D]"
+                            >
+                                <span>{announcement.text}</span>{' '}
+                                <span className="underline underline-offset-2">{announcement.action} &rarr;</span>
+                            </a>
+                        ) : (
+                            <Link
+                                to="/formations"
+                                className="block w-full rounded-lg bg-[#FA5D19] px-4 py-1.5 text-center text-xs font-medium text-white transition-colors hover:bg-[#E54E0D]"
+                            >
+                                <span>{__('New: AI tutorial studio & 24/7 live voice rooms in DemoBox.')}</span>{' '}
+                                <span className="underline underline-offset-2">{__('Explore open courses')} &rarr;</span>
+                            </Link>
+                        )}
                     </div>
                 </div>
             )}
@@ -70,6 +85,7 @@ export function PublicFrame({
 
                     {/* Center: Clean Firecrawl-style navigation links */}
                     <nav className="hidden items-center justify-center gap-7 md:flex" aria-label={__('Main menu')}>
+                        {links ? links.map((l) => <a key={l.href} href={l.href} className={navLink(false)}>{l.label}</a>) : <>
                         <NavLink to="/formations" end className={({ isActive }) => navLink(isActive)}>
                             {__('Courses')}
                         </NavLink>
@@ -81,6 +97,7 @@ export function PublicFrame({
                                 {__('My purchases')}
                             </NavLink>
                         )}
+                        </>}
                     </nav>
 
                     {/* Right: Utility icons + Firecrawl soft-stone CTA pill */}
@@ -115,7 +132,11 @@ export function PublicFrame({
                                 <a href={loginHref} className={navLink(false)}>
                                     {__('Sign in')}
                                 </a>
-                                {boot.signup && (
+                                {cta ? (
+                                    <a href={cta.href} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#FA5D19] px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-[#E54E0D]">
+                                        {cta.label}
+                                    </a>
+                                ) : boot.signup && (
                                     <a href="/signup" className={firecrawlPill}>
                                         {__('Sign up')}
                                     </a>
@@ -152,6 +173,7 @@ export function PublicFrame({
                                         <NavLink to="/" end onClick={() => setMenuOpen(false)} className={({ isActive }) => mobileRow(isActive)}>
                                             <House aria-hidden />{__('Home')}
                                         </NavLink>
+                                        {links ? links.map((l) => <a key={l.href} href={l.href} onClick={() => setMenuOpen(false)} className={mobileRow(false)}>{l.label}</a>) : <>
                                         <NavLink to="/formations" end onClick={() => setMenuOpen(false)} className={({ isActive }) => mobileRow(isActive)}>
                                             <BookOpen aria-hidden />{__('Courses')}
                                         </NavLink>
@@ -172,6 +194,7 @@ export function PublicFrame({
                                                 <ShoppingBag aria-hidden />{__('My purchases')}
                                             </NavLink>
                                         )}
+                                        </>}
                                     </nav>
                                     <div className="mt-auto grid gap-2 border-t border-hairline pt-4">
                                         {boot.signed_in ? (
@@ -187,8 +210,13 @@ export function PublicFrame({
                                             </>
                                         ) : (
                                             <>
-                                                {boot.signup && (
+                                                {cta && (
                                                     <Button asChild className="w-full">
+                                                        <a href={cta.href}>{cta.label}</a>
+                                                    </Button>
+                                                )}
+                                                {boot.signup && (
+                                                    <Button asChild variant={cta ? 'outline' : undefined} className="w-full">
                                                         <a href="/signup">{__('Register your company')}</a>
                                                     </Button>
                                                 )}

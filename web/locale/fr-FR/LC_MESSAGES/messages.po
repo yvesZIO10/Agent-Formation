@@ -49835,3 +49835,303 @@ msgstr "Une formation complète."
 
 msgid "A typed request becomes a tutorial video, a PDF guide, a course with quiz and an animated capsule, then a trained team."
 msgstr "Une demande écrite devient une vidéo tutorielle, un guide PDF, un cours avec quiz et une capsule animée, puis une équipe formée."
+
+msgid "Scene"
+msgstr "Scène"
+
+msgid "Approve the script"
+msgstr "Valider le scénario"
+
+msgid "Script approved"
+msgstr "Scénario validé"
+
+msgid "The floor is yours."
+msgstr "La parole est à vous."
+
+msgid "Replay"
+msgstr "Replay"
+
+msgid "Module"
+msgstr "Module"
+
+msgid "Accounting onboarding"
+msgstr "Intégration comptable"
+
+msgid "Turn on sound"
+msgstr "Activer le son"
+
+msgid "Tap for sound"
+msgstr "Touchez pour le son"
+
+msgid "One sentence."
+msgstr "Une phrase."
+
+msgid "A trained team."
+msgstr "Une équipe formée."
+
+msgid "Film it"
+msgstr "Filmer"
+
+msgid "Edit it"
+msgstr "Monter"
+
+msgid "Write it up"
+msgstr "Rédiger"
+
+msgid "Week"
+msgstr "Semaine"
+
+msgid "New software"
+msgstr "Nouveau logiciel"
+
+msgid "Scroll slowly"
+msgstr "Défilez lentement"
+
+msgid "Slower, to follow the story"
+msgstr "Plus lentement, pour suivre l'histoire"
+
+msgid "Training on any software"
+msgstr "Formation sur tout logiciel"
+
+msgid "Weeks of training,"
+msgstr "La formation,"
+
+msgid "in one sentence."
+msgstr "en une phrase."
+
+msgid "Listen to the story"
+msgstr "Écouter l'histoire"
+
+msgid "or just scroll"
+msgstr "ou faites simplement défiler"
+
+msgid "Scroll to take over"
+msgstr "Défilez pour reprendre la main"
+
+msgid "Live demo on the landing page"
+msgstr "Démo en direct sur la page d'accueil"
+
+msgid "The public page of a live demo webinar: the landing page's main button leads there. Empty, the button offers to register the company."
+msgstr "La page publique d'un webinaire de démo en direct : le bouton principal de la page d'accueil y mène. Vide, le bouton propose d'inscrire l'entreprise."
+
+msgid "See the live demo"
+msgstr "Voir la démo en direct"
+
+msgid "Pilot programme open: limited places."
+msgstr "Programme pilote ouvert : places limitées."
+
+msgid "Find out more"
+msgstr "En savoir plus"
+
+msgid "Pilot programme"
+msgstr "Programme pilote"
+
+msgid "Your first tutorial, filmed with you."
+msgstr "Votre premier tuto, filmé avec vous."
+
+msgid "See the agent at work in a live demo, then we film your first tutorial together, on your software."
+msgstr "Voyez l'agent à l'œuvre lors d'une démo en direct, puis nous filmons ensemble votre premier tuto, sur votre logiciel."
+
+msgid "Who does the task on screen?"
+msgstr "Qui fait la tâche à l'écran ?"
+
+msgid "An expert, screenshot by screenshot"
+msgstr "Un expert, capture après capture"
+
+msgid "An expert, in front of a camera"
+msgstr "Un expert, devant une caméra"
+
+msgid "The trainer, at every session"
+msgstr "Le formateur, à chaque session"
+
+msgid "The agent"
+msgstr "L'agent"
+
+msgid "After a software update"
+msgstr "Après une mise à jour du logiciel"
+
+msgid "Everything to rewrite"
+msgstr "Tout à réécrire"
+
+msgid "Everything to film again"
+msgstr "Tout à refilmer"
+
+msgid "Materials to redo"
+msgstr "Les supports à refaire"
+
+msgid "Only the chapters it touched, filmed again"
+msgstr "Seuls les chapitres touchés, refilmés"
+
+msgid "Video, guide and quiz"
+msgstr "Vidéo, guide et quiz"
+
+msgid "The guide only"
+msgstr "Le guide seul"
+
+msgid "The video only"
+msgstr "La vidéo seule"
+
+msgid "Prepared separately"
+msgstr "Préparés à part"
+
+msgid "Together, from one request"
+msgstr "Ensemble, d'une seule demande"
+
+msgid "When your teams have a question"
+msgstr "Quand vos équipes ont une question"
+
+msgid "They search"
+msgstr "Elles cherchent"
+
+msgid "They watch it again"
+msgstr "Elles revoient la vidéo"
+
+msgid "At the next session"
+msgstr "À la prochaine session"
+
+msgid "The assistant answers, at any hour"
+msgstr "L'assistant répond, à toute heure"
+
+msgid "Proof that they were trained"
+msgstr "La preuve qu'elles sont formées"
+
+msgid "An attendance sheet"
+msgstr "Une feuille de présence"
+
+msgid "A certificate anyone can check"
+msgstr "Une attestation vérifiable par tous"
+
+msgid "What you do today,"
+msgstr "Ce que vous faites aujourd'hui,"
+
+msgid "and what it costs."
+msgstr "et ce que ça coûte."
+
+msgid "Video, in-house or by an agency"
+msgstr "Vidéo maison ou d'agence"
+
+msgid "Trainer"
+msgstr "Formateur"
+
+msgid "Your trainers keep the content: the agent takes the filming, the editing and the updates."
+msgstr "Vos formateurs gardent la main sur le contenu : l'agent prend le tournage, le montage et les mises à jour."
+
+msgid "How long until our first tutorial?"
+msgstr "En combien de temps notre premier tuto ?"
+
+msgid "You describe the task in one sentence, you read and validate the scenario the agent proposes, then it rehearses and films in one take. In the pilot programme, we do the first one with you."
+msgstr "Vous décrivez la tâche en une phrase, vous relisez et validez le scénario que l'agent propose, puis il répète et filme d'une seule prise. Dans le programme pilote, nous faisons le premier avec vous."
+
+msgid "What if the agent cannot work in our software?"
+msgstr "Et si l'agent n'arrive pas à utiliser notre logiciel ?"
+
+msgid "That is what the live demo and the pilot are for: you see the agent at work before paying anything, and we check together on your own software."
+msgstr "C'est à ça que servent la démo en direct et le pilote : vous voyez l'agent à l'œuvre avant de payer quoi que ce soit, et nous vérifions ensemble sur votre propre logiciel."
+
+msgid "Who helps us get started?"
+msgstr "Qui nous accompagne au démarrage ?"
+
+msgid "The founding team, directly: the pilot companies film their first tutorial with us and keep a direct line to the founder."
+msgstr "L'équipe fondatrice, directement : les entreprises pilotes filment leur premier tuto avec nous et gardent une ligne directe avec le fondateur."
+
+msgid "Describe the tutorial."
+msgstr "Décrivez le tuto."
+
+msgid "The agent films it."
+msgstr "L'agent le filme."
+
+msgid "Your first tutorial, filmed with you"
+msgstr "Votre premier tuto, filmé avec vous"
+
+msgid "We sit with your team and film the first tutorial on your own software."
+msgstr "Nous nous asseyons avec votre équipe et filmons le premier tuto sur votre propre logiciel."
+
+msgid "The pilot price, locked for 12 months"
+msgstr "Le tarif pilote, bloqué 12 mois"
+
+msgid "The prices you see today stay yours for a year, whatever comes next."
+msgstr "Les prix affichés aujourd'hui restent les vôtres pendant un an, quoi qu'il arrive."
+
+msgid "Limited places"
+msgstr "Places limitées"
+
+msgid "A few companies at a time, so that each one is properly looked after."
+msgstr "Quelques entreprises à la fois, pour bien accompagner chacune."
+
+msgid "A direct line to the founder"
+msgstr "Une ligne directe avec le fondateur"
+
+msgid "Your questions and your feedback go straight to the person who builds the product."
+msgstr "Vos questions et vos retours vont directement à celui qui construit le produit."
+
+msgid "Pilot programme:"
+msgstr "Programme pilote :"
+
+msgid "we film your first tutorial with you."
+msgstr "on filme votre premier tuto avec vous."
+
+msgid "DemoBox is starting out: your feedback decides what comes next."
+msgstr "DemoBox démarre : vos retours décident de la suite."
+
+msgid "Next: you see the agent live, you register your company, and we film your first tutorial together."
+msgstr "Ensuite : vous voyez l'agent en direct, vous inscrivez votre entreprise, et nous filmons ensemble votre premier tuto."
+
+msgid "And also"
+msgstr "Et aussi"
+
+msgid "And also,"
+msgstr "Et aussi,"
+
+msgid "from the same chat."
+msgstr "depuis le même chat."
+
+msgid "A video capsule, a live webinar or a whole course: you describe it the same way, you validate it the same way."
+msgstr "Une capsule vidéo, un webinaire en direct ou une formation entière : vous la décrivez de la même façon, vous la validez de la même façon."
+
+msgid "The other productions"
+msgstr "Les autres productions"
+
+msgid "You list what the agent must never do: validate a payment, delete, send. Every action it takes is written in a log that cannot be altered."
+msgstr "Vous listez ce que l'agent ne doit jamais faire : valider un paiement, supprimer, envoyer. Chacune de ses actions est inscrite dans un journal infalsifiable."
+
+msgid "Encrypted"
+msgstr "Chiffrées"
+
+msgid "You describe."
+msgstr "Vous décrivez."
+
+msgid "The agent films, edits and writes."
+msgstr "L'agent filme, monte et rédige."
+
+msgid "Your software changes?"
+msgstr "Votre logiciel change ?"
+
+msgid "Your tutorials follow, on their own."
+msgstr "Vos tutos suivent, tout seuls."
+
+msgid "Software tutorials filmed by an AI and kept up to date, for companies."
+msgstr "Des tutos logiciels filmés par une IA et tenus à jour, pour les entreprises."
+
+msgid "For teams who train on software"
+msgstr "Pour les équipes qui forment sur un logiciel"
+
+msgid "Your software tutorials,"
+msgstr "Vos tutos logiciels,"
+
+msgid "filmed by an AI."
+msgstr "filmés par une IA."
+
+msgid "No shoot, no editing: describe the task, the agent opens your software, films it and writes the guide."
+msgstr "Sans tournage, sans montage : décrivez la tâche, l'agent ouvre votre logiciel, la filme et écrit le guide."
+
+msgid "Watch the story (30 s)"
+msgstr "Voir l'histoire (30 s)"
+
+msgid "Video with voice-over"
+msgstr "Vidéo avec voix off"
+
+msgid "Validation quiz"
+msgstr "Quiz de validation"
+
+msgid "Chapters and subtitles"
+msgstr "Chapitres et sous-titres"

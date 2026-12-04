@@ -6,6 +6,14 @@ import { BracketBadge } from './ConversePrimitives';
 
 const questions = () => [
     {
+        q: __('How long until our first tutorial?'),
+        a: __('You describe the task in one sentence, you read and validate the scenario the agent proposes, then it rehearses and films in one take. In the pilot programme, we do the first one with you.'),
+    },
+    {
+        q: __('What if the agent cannot work in our software?'),
+        a: __('That is what the live demo and the pilot are for: you see the agent at work before paying anything, and we check together on your own software.'),
+    },
+    {
         q: __('Which software does the agent work in?'),
         a: __('Any software installed on a Windows PC, and any web application: an ERP, a payroll, a point of sale, an in-house tool. It opens the software, looks at the screen and acts as a colleague would.'),
     },
@@ -28,6 +36,10 @@ const questions = () => [
     {
         q: __('How do we pay?'),
         a: __('By the seat and by the month, in CFA francs, with Paystack. A Creator seat for those who make the courses, a Learner seat at a small price for those who follow them.'),
+    },
+    {
+        q: __('Who helps us get started?'),
+        a: __('The founding team, directly: the pilot companies film their first tutorial with us and keep a direct line to the founder.'),
     },
 ];
 
