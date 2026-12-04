@@ -106,22 +106,25 @@ export function ConverseHero({ cta }) {
             <p ref={refs.end} aria-hidden="true" className="pointer-events-none absolute inset-x-4 top-[8%] z-10 text-center font-editorial text-2xl leading-tight text-label-1 opacity-0 sm:text-4xl xl:text-5xl">
                 {text.end[0]} <span className="italic dark:text-[#FCE5CC]">{text.end[1]}</span>
             </p>
-            {/* Voice-over and foley (story/sound.js): on by default, started by the first click, touch or key; the button turns it off */}
+            {/* Voice-over and foley (story/sound.js): on by default, started by the first click, touch or key. Until then the
+                button calls for attention (« Turn on sound »); once the voice can speak it is a plain icon that turns it off */}
             <button
                 type="button"
                 onClick={toggleSound}
-                aria-pressed={soundStatus !== 'off'}
-                aria-label={soundStatus === 'on' ? __('Mute') : soundStatus === 'waiting' ? __('Tap for sound') : __('Turn on sound')}
-                title={soundStatus === 'on' ? __('Mute') : soundStatus === 'waiting' ? __('Tap for sound') : __('Turn on sound')}
+                aria-pressed={soundStatus === 'on'}
+                aria-label={soundStatus === 'on' ? __('Mute') : __('Turn on sound')}
+                title={soundStatus === 'on' ? __('Mute') : __('Turn on sound')}
                 data-testid="landing-hero-sound"
                 className={cn(
-                    'absolute bottom-16 right-4 z-20 flex size-9 items-center justify-center rounded-full border backdrop-blur-md transition-colors sm:right-8',
-                    soundStatus === 'off'
-                        ? 'border-hairline bg-surface/70 text-label-3 hover:text-label-1'
-                        : 'border-hairline bg-surface/70 text-[#FA5D19] hover:border-[#FA5D19]/60',
+                    'absolute bottom-16 right-4 z-20 flex items-center justify-center rounded-full border backdrop-blur-md transition-colors sm:right-8',
+                    soundStatus === 'on'
+                        ? 'size-9 border-hairline bg-surface/70 text-[#FA5D19] hover:border-[#FA5D19]/60'
+                        : 'sound-call h-9 gap-2 border-[#FA5D19]/60 bg-surface/90 px-3.5 text-[13px] font-medium text-label-1',
                 )}
             >
-                {soundStatus === 'off' ? <VolumeX className="size-4" aria-hidden /> : <Volume2 className={cn('size-4', soundStatus === 'waiting' && 'animate-pulse')} aria-hidden />}
+                {soundStatus === 'on'
+                    ? <Volume2 className="size-4" aria-hidden />
+                    : <><VolumeX className="size-4 text-[#FA5D19]" aria-hidden /><span>{__('Turn on sound')}</span></>}
             </button>
             {/* the story is over: an arrow leads on down the page (useScrollStory shows it at the end) */}
             <button

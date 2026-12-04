@@ -4,7 +4,7 @@ import { __ } from '../../../base/translate';
 import { cn } from '../../lib';
 import { BracketBadge } from './ConversePrimitives';
 import { useEpisode } from './story/useEpisode';
-import { SOUND_EVENT, soundOn, write as writeSound } from './story/sound';
+import { SOUND_EVENT, pageActivated, soundOn, write as writeSound } from './story/sound';
 
 const HOLD_MS = 1400; // the result stays on screen this long after the episode (and its voice) ends, then the tabs turn
 
@@ -53,11 +53,17 @@ export function ConverseProductions() {
     const [ended, setEnded] = useState(false);
     const timer = useRef(null); // the selected tab's timer, filled as the episode plays
     const [sound, setSound] = useState(soundOn);
+    const [active, setActive] = useState(pageActivated);
     useEffect(() => {
-        const sync = () => setSound(soundOn());
+        const sync = () => { setSound(soundOn()); setActive(pageActivated()); };
         window.addEventListener(SOUND_EVENT, sync);
-        return () => window.removeEventListener(SOUND_EVENT, sync);
+        ['pointerdown', 'keydown', 'touchend'].forEach((e) => window.addEventListener(e, sync, { passive: true }));
+        return () => {
+            window.removeEventListener(SOUND_EVENT, sync);
+            ['pointerdown', 'keydown', 'touchend'].forEach((e) => window.removeEventListener(e, sync));
+        };
     }, []);
+    const speaking = sound && active; // the voice can speak: before a first gesture, or turned off, the button calls
 
     useEffect(() => {
         // on screen = a third of the episode visible, whatever the height of the window
@@ -185,13 +191,20 @@ export function ConverseProductions() {
                         {/* the voice-over, the same choice as the hero's */}
                         <button
                             type="button"
-                            onClick={() => writeSound(sound ? 'off' : null)}
-                            aria-pressed={sound}
-                            aria-label={sound ? __('Mute') : __('Turn on sound')}
-                            title={sound ? __('Mute') : __('Turn on sound')}
-                            className={cn('flex size-7 items-center justify-center rounded-full transition-colors hover:bg-surface', sound ? 'text-[#FA5D19]' : 'text-label-3 hover:text-label-1')}
+                            onClick={() => writeSound(speaking ? 'off' : null)}
+                            aria-pressed={speaking}
+                            aria-label={speaking ? __('Mute') : __('Turn on sound')}
+                            title={speaking ? __('Mute') : __('Turn on sound')}
+                            className={cn(
+                                'flex items-center justify-center rounded-full transition-colors',
+                                speaking
+                                    ? 'size-7 text-[#FA5D19] hover:bg-surface'
+                                    : 'sound-call h-7 gap-1.5 border border-[#FA5D19]/60 bg-surface px-2.5 text-[11px] font-medium text-label-1',
+                            )}
                         >
-                            {sound ? <Volume2 className="size-3.5" aria-hidden /> : <VolumeX className="size-3.5" aria-hidden />}
+                            {speaking
+                                ? <Volume2 className="size-3.5" aria-hidden />
+                                : <><VolumeX className="size-3.5 text-[#FA5D19]" aria-hidden /><span>{__('Turn on sound')}</span></>}
                         </button>
                         </div>
                         <canvas ref={canvas} aria-hidden="true" className="block aspect-[16/10] max-h-[calc(100svh-15rem)] w-full" />

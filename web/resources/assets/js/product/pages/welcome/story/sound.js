@@ -16,15 +16,17 @@ import sprite from './voice/sfx.json';
 import spriteUrl from './voice/sfx.mp3?url';
 
 const FILES = import.meta.glob('./voice/*/*.mp3', { eager: true, query: '?url', import: 'default' });
-// the visitor's choice, shared by the hero and the production episodes (useEpisode.js) through one event
-const PREF = 'landing.sound';
+// the visitor's choice, shared by the hero and the production episodes (useEpisode.js) through one event.
+// It is not remembered: every arrival starts with the sound on (decided on 04/12/2026), « off » lasts for the page.
+let choice = true;
 export const SOUND_EVENT = 'landing-sound';
-export const soundOn = () => { try { return sessionStorage.getItem(PREF) !== 'off'; } catch { return true; } };
-const read = () => { try { return sessionStorage.getItem(PREF); } catch { return null; } };
+export const soundOn = () => choice;
 export const write = (v) => {
-    try { if (v) sessionStorage.setItem(PREF, v); else sessionStorage.removeItem(PREF); } catch { /* private mode */ }
+    choice = v !== 'off';
     window.dispatchEvent(new CustomEvent(SOUND_EVENT));
 };
+/** True once the visitor has clicked, touched or typed: before that, browsers keep every page silent. */
+export const pageActivated = () => navigator.userActivation?.hasBeenActive ?? false;
 
 // the story's foley, in story time (hero.js); the typing follows the ease-out of the prompt
 const typing = Array.from({ length: 18 }, (_, i) => ({ t: 0.15 + 1.2 * (1 - Math.cbrt(1 - (i + 1) / 18)), s: `key${i % 6}` }));
@@ -76,7 +78,7 @@ export const pictureFor = (goal, voice) => Math.min(Math.max(goal, voice), voice
 export function createStorySound(lang) {
     const lines = voiceIndex[lang] || voiceIndex.en || [];
     let ctx = null, sfx = null, room = null, roomGain = null, sprites = null, loading = null, voices = [];
-    let pref = read() !== 'off', running = false, visible = true;
+    let pref = soundOn(), running = false, visible = true;
     let playing = null; // { i, el }
     let last = -1; // index of the last line played (or skipped)
     let held = -Infinity; // story time the last finished line reached: the picture stays there until the scroll goes on
