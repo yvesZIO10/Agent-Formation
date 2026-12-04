@@ -4,85 +4,10 @@ import { __ } from '../../../base/translate';
 import { cn } from '../../lib';
 import { BracketBadge } from './ConversePrimitives';
 import { useEpisode } from './story/useEpisode';
-import { SOUND_EVENT, pageActivated, soundOn } from './story/sound';
 import { EpisodeSoundToggle } from './EpisodeSound';
 import { modulePath } from '../modules/content';
-import alLight from '../../../../media/landing/agents-live-light.mp4?url';
-import alDark from '../../../../media/landing/agents-live-dark.mp4?url';
-import alPosterLight from '../../../../media/landing/agents-live-light.jpg?url';
-import alPosterDark from '../../../../media/landing/agents-live-dark.jpg?url';
-import sopLight from '../../../../media/landing/sop-studio-light.mp4?url';
-import sopDark from '../../../../media/landing/sop-studio-dark.mp4?url';
-import sopPosterLight from '../../../../media/landing/sop-studio-light.jpg?url';
-import sopPosterDark from '../../../../media/landing/sop-studio-dark.jpg?url';
-import capLight from '../../../../media/landing/capsules-light.mp4?url';
-import capDark from '../../../../media/landing/capsules-dark.mp4?url';
-import capPosterLight from '../../../../media/landing/capsules-light.jpg?url';
-import capPosterDark from '../../../../media/landing/capsules-dark.jpg?url';
 
 const HOLD_MS = 1400; // the result stays on screen this long after the episode (and its voice) ends, then the tabs turn
-
-// In French, each tab plays an excerpt of its module's film (the films of the product pages, made with Lemo-Opuscar,
-// voiced in French); in another language the drawn episode keeps its own voice-over. `beats`: where, in the excerpt,
-// « you ask », « the agent works » and « you get » begin (seconds). Cut from the films without cutting any sentence.
-const EXCERPTS = {
-    webinar: { light: alLight, dark: alDark, poster: { light: alPosterLight, dark: alPosterDark }, beats: [0, 4.7, 16.2] },
-    sop: { light: sopLight, dark: sopDark, poster: { light: sopPosterLight, dark: sopPosterDark }, beats: [0, 1.7, 9.4] },
-    capsule: { light: capLight, dark: capDark, poster: { light: capPosterLight, dark: capPosterDark }, beats: [0, 4.2, 12.4] },
-};
-const french = () => (document.documentElement.lang || '').toLowerCase().startsWith('fr');
-const darkMode = () => document.documentElement.dataset.mode === 'dark';
-
-/**
- * The excerpt of a module's film: it plays while the section is on screen, with its voice when the visitor's sound
- * choice allows it (the same as the hero's, story/sound.js), and tells the tabs its beat, its progress and its end.
- */
-function FilmExcerpt({ id, playing, onBeat, onProgress, onEnd }) {
-    const video = useRef(null);
-    const ex = EXCERPTS[id];
-    const [dark, setDark] = useState(darkMode);
-    useEffect(() => {
-        const mo = new MutationObserver(() => setDark(darkMode()));
-        mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-mode'] });
-        return () => mo.disconnect();
-    }, []);
-    // the voice follows the visitor's choice; before any gesture, browsers keep it silent
-    useEffect(() => {
-        const sync = () => { if (video.current) video.current.muted = !(soundOn() && pageActivated()); };
-        sync();
-        const events = ['pointerdown', 'keydown', 'touchend'];
-        window.addEventListener(SOUND_EVENT, sync);
-        events.forEach((e) => window.addEventListener(e, sync, { passive: true }));
-        return () => { window.removeEventListener(SOUND_EVENT, sync); events.forEach((e) => window.removeEventListener(e, sync)); };
-    }, []);
-    useEffect(() => {
-        const v = video.current;
-        if (!playing) { v.pause(); return; }
-        v.currentTime = 0;
-        v.muted = !(soundOn() && pageActivated());
-        v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
-    }, [playing, id, dark]);
-    const time = (e) => {
-        const t = e.currentTarget.currentTime, d = e.currentTarget.duration || 1;
-        onBeat(ex.beats.filter((b) => t >= b).length - 1);
-        onProgress(Math.min(1, t / d));
-    };
-    return (
-        <video
-            ref={video}
-            key={`${id}-${dark ? 'dark' : 'light'}`}
-            src={dark ? ex.dark : ex.light}
-            poster={dark ? ex.poster.dark : ex.poster.light}
-            playsInline
-            muted
-            preload="metadata"
-            onTimeUpdate={time}
-            onEnded={onEnd}
-            aria-hidden="true"
-            className="block aspect-video max-h-[calc(100svh-15rem)] w-full bg-ground object-contain"
-        />
-    );
-}
 
 // the modules (decided on 04/12/2026), each with its own page (pages/modules); the full course moved to the Courses page
 const productions = () => [
@@ -116,8 +41,7 @@ const productions = () => [
 ];
 
 /**
- * « And also » — the other productions of the same chat (the filmed tutorial is the whole page above), as tabs: in French each one
- * plays an excerpt of its module's film (FilmExcerpt); otherwise each is told as a short episode
+ * « And also » — the other productions of the same chat (the filmed tutorial is the whole page above), as tabs, each told as a short episode
  * in the hero's style (story/episodes.js): you ask, the agent works, you get, each told by a voice-over (useEpisode.js).
  * An episode plays while the section is on screen, holds on its result, then the tabs turn, until someone chooses one;
  * a tab turns only once its voice has finished, never in the middle of a line. On a wide screen the tabs stand in a
@@ -130,7 +54,6 @@ export function ConverseProductions() {
     const [seen, setSeen] = useState(false);
     const tabs = useRef([]);
     const canvas = useRef(null);
-    const panel = useRef(null); // what « on screen » is measured on: the canvas is hidden when the film plays
     const [beat, setBeat] = useState(0);
     const [ended, setEnded] = useState(false);
     const timer = useRef(null); // the selected tab's timer, filled as the episode plays
@@ -138,7 +61,7 @@ export function ConverseProductions() {
     useEffect(() => {
         // on screen = a third of the episode visible, whatever the height of the window
         const io = new IntersectionObserver(([entry]) => setSeen(entry.isIntersecting), { threshold: 0.35 });
-        io.observe(panel.current);
+        io.observe(canvas.current);
         return () => io.disconnect();
     }, []);
 
@@ -174,13 +97,11 @@ export function ConverseProductions() {
     };
 
     const current = items[index];
-    const film = french();
-    const onProgress = (p) => timer.current?.style.setProperty('--p', String(p));
     useEpisode(canvas, current.id, {
-        playing: seen && !film,
+        playing: seen,
         onBeat: setBeat,
         onEnd: () => setEnded(true),
-        onProgress,
+        onProgress: (p) => timer.current?.style.setProperty('--p', String(p)),
     });
     const beats = [__('You ask'), current.work, __('You get')];
 
@@ -242,7 +163,6 @@ export function ConverseProductions() {
                 </div>
 
                 <div
-                    ref={panel}
                     role="tabpanel"
                     id="production-panel"
                     aria-labelledby={`production-tab-${current.id}`}
@@ -264,8 +184,7 @@ export function ConverseProductions() {
                         {/* the voice-over, the same choice as the hero's */}
                         <EpisodeSoundToggle />
                         </div>
-                        {film && <FilmExcerpt id={current.id} playing={seen} onBeat={setBeat} onProgress={onProgress} onEnd={() => setEnded(true)} />}
-                        <canvas ref={canvas} aria-hidden="true" className={cn('block aspect-[16/10] max-h-[calc(100svh-15rem)] w-full', film && 'hidden')} />
+                        <canvas ref={canvas} aria-hidden="true" className="block aspect-[16/10] max-h-[calc(100svh-15rem)] w-full" />
                     </div>
                     <ul className="flex flex-wrap items-center gap-2 px-2 pb-1 pt-3 sm:px-3">
                         <li className="font-mono text-[10px] uppercase tracking-[0.1em] text-label-2 dark:text-label-2">{__('You get')}</li>
