@@ -13,7 +13,9 @@ import { ConversePilot } from './welcome/ConversePilot';
 import { ConverseFaq } from './welcome/ConverseFaq';
 import { LandingFooter } from './welcome/LandingFooter';
 import { ConverseComparison } from './welcome/ConverseComparison';
-import { BracketBadge, CtaButton, HatchDivider } from './welcome/ConversePrimitives';
+import { HatchDivider } from './welcome/ConversePrimitives';
+import { ConverseFinalCta } from './welcome/ConverseFinalCta';
+import { modulePages, modulePath } from './modules/content';
 
 /**
  * The visitor's next step, the same on every button of the page: a company prospect goes to the live demo room
@@ -33,6 +35,27 @@ export function landingCta() {
 }
 
 /**
+ * The banner, the menu (with « Product »: the modules first, then the pages that gather features) and the call to
+ * action shared by the landing page and the product pages (pages/modules): they lead to the sale, not to the catalogue.
+ */
+export function landingFrame(cta) {
+    const pages = modulePages();
+    return {
+        announcement: { text: __('Pilot programme open: limited places.'), action: __('Find out more'), href: '/#pilote' },
+        menu: {
+            label: __('Product'),
+            items: [...pages.filter((p) => p.kind === 'module'), ...pages.filter((p) => p.kind !== 'module')]
+                .map((p) => ({ label: p.name, text: p.menu, href: modulePath(p.slug) })),
+        },
+        links: [
+            { label: __('How it works'), href: '/#comment-ca-marche' },
+            { label: __('Pricing'), href: '/#tarifs' },
+        ],
+        cta: boot.signed_in ? null : cta,
+    };
+}
+
+/**
  * Product Landing Page (`/`), ordered as a sale (problem, mechanism, unique advantage, proof, offer):
  * the hero sells one thing, filmed software tutorials; the other productions come last, as « and also ».
  */
@@ -48,13 +71,7 @@ export function Welcome() {
             showBasket={basketCount > 0}
             signOutRedirect="/"
             footer={<LandingFooter />}
-            announcement={{ text: __('Pilot programme open: limited places.'), action: __('Find out more'), href: '#pilote' }}
-            links={[
-                { label: __('How it works'), href: '#comment-ca-marche' },
-                { label: __('Security'), href: '#securite' },
-                { label: __('Pricing'), href: '#tarifs' },
-            ]}
-            cta={boot.signed_in ? null : cta}
+            {...landingFrame(cta)}
         >
             {/* The promise, then the story told as you scroll (or played as a film) */}
             <ConverseHero cta={cta} />
@@ -107,24 +124,7 @@ export function Welcome() {
             <HatchDivider />
 
             {/* One last call, the same button */}
-            <section className="bg-surface-2/45 text-label-1">
-                <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-24">
-                    <div className="flex flex-col gap-8 rounded-2xl border border-hairline bg-surface p-8 shadow-[0_4px_20px_-10px_rgba(17,17,19,0.08)] sm:flex-row sm:items-center sm:justify-between sm:p-12">
-                        <div className="grid max-w-xl gap-3">
-                            <BracketBadge>{__('Pilot programme')}</BracketBadge>
-                            <h2 className="font-editorial text-3xl font-medium leading-[1.12] tracking-[-0.02em] text-label-1 sm:text-4xl">
-                                {__('Your first tutorial, filmed with you.')}
-                            </h2>
-                            <p className="text-sm leading-6 text-label-2 sm:text-base">
-                                {__('See the agent at work in a live demo, then we film your first tutorial together, on your software.')}
-                            </p>
-                        </div>
-                        <div className="flex shrink-0">
-                            <CtaButton cta={cta} />
-                        </div>
-                    </div>
-                </div>
-            </section>
+            <ConverseFinalCta cta={cta} />
         </PublicFrame>
     );
 }

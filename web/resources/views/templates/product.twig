@@ -5,9 +5,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="robots" content="noindex">
+  {# Search engines see only the public pages of the site, once the administration allows it (site.search_engines). #}
+  {% if not (page.indexable|default(false) and option.site.search_engines|default(false)) %}<meta name="robots" content="noindex">{% endif %}
   <meta name="csrf-cookie" content="{{ config.security.csrf_cookie_name|default('csrf')|e('html_attr') }}">
-  <title>{{ site_name }}</title>
+  <title>{{ page.title is defined ? page.title ~ ' · ' ~ site_name : site_name }}</title>
+  {% if page.description is defined %}<meta name="description" content="{{ page.description|e }}">{% endif %}
   <base href="/">
   <link rel="icon" href="/assets/favicon.svg?v=6" type="image/svg+xml">
   {# External, not inline: the password reset page forbids inline scripts. #}

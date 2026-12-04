@@ -50135,3 +50135,267 @@ msgstr "Quiz de validation"
 
 msgid "Chapters and subtitles"
 msgstr "Chapitres et sous-titres"
+
+msgid "Search engines"
+msgstr "Moteurs de recherche"
+
+msgid "On, Google and the others may index the landing page and the product pages. Leave off until the site is live."
+msgstr "Activé, Google et les autres peuvent indexer la page d'accueil et les pages produit. À laisser désactivé jusqu'à la mise en ligne."
+
+msgid "Agents Live"
+msgstr "Agents Live"
+
+msgid "Live sessions hosted by an agent, and a demo agent"
+msgstr "Des sessions en direct animées par un agent, et un agent de démo"
+
+msgid "Live sessions,"
+msgstr "Des sessions en direct,"
+
+msgid "hosted by an agent, day and night."
+msgstr "animées par un agent, jour et nuit."
+
+msgid "One agent presents your software or your topic live, answers by voice and gives the floor in turn, at the hour that suits each person. In demo mode, it presents your product to your prospects."
+msgstr "Un agent présente votre logiciel ou votre sujet en direct, répond à la voix et donne la parole à tour de rôle, à l'heure qui convient à chacun. En mode démo, il présente votre produit à vos prospects."
+
+msgid "A trainer can only be in one session at a time."
+msgstr "Un formateur ne peut être que dans une session à la fois."
+
+msgid "Those who join later wait for the next date."
+msgstr "Ceux qui arrivent après attendent la prochaine date."
+
+msgid "Questions go unanswered once the session is over."
+msgstr "Les questions restent sans réponse une fois la session finie."
+
+msgid "Describe the session"
+msgstr "Décrivez la session"
+
+msgid "The topic, the audience and the length, or the product to present."
+msgstr "Le sujet, le public et la durée, ou le produit à présenter."
+
+msgid "Validate its plan"
+msgstr "Validez son déroulé"
+
+msgid "The agent proposes the outline; you correct it and approve it."
+msgstr "L'agent propose le déroulé ; vous le corrigez et le validez."
+
+msgid "Share the page"
+msgstr "Partagez la page"
+
+msgid "A public registration page, with a calendar invite and reminders by e-mail."
+msgstr "Une page d'inscription publique, avec l'invitation au calendrier et des rappels par e-mail."
+
+msgid "The agent hosts it live"
+msgstr "L'agent l'anime en direct"
+
+msgid "It speaks and listens; raised hands get the floor one at a time."
+msgstr "Il parle et écoute ; les mains levées prennent la parole une à une."
+
+msgid "The replay stays"
+msgstr "Le replay reste"
+
+msgid "For those who missed the session, on the same page."
+msgstr "Pour ceux qui ont manqué la session, sur la même page."
+
+msgid "Does the agent really speak live?"
+msgstr "L'agent parle-t-il vraiment en direct ?"
+
+msgid "Yes: it speaks and listens in real time. Raised hands are taken in turn, each with a limited speaking time."
+msgstr "Oui : il parle et écoute en temps réel. Les mains levées passent à tour de rôle, chacune avec un temps de parole limité."
+
+msgid "Can it present our product to prospects?"
+msgstr "Peut-il présenter notre produit à des prospects ?"
+
+msgid "Yes: in demo mode, the agent shows your product on screen while it talks, and answers the questions of the people who registered."
+msgstr "Oui : en mode démo, l'agent montre votre produit à l'écran pendant qu'il parle, et répond aux questions des inscrits."
+
+msgid "How many people can attend?"
+msgstr "Combien de personnes peuvent participer ?"
+
+msgid "You set the number of places of each session; registrations stop when it is full."
+msgstr "Vous fixez le nombre de places de chaque session ; les inscriptions s'arrêtent quand c'est complet."
+
+msgid "Capsules"
+msgstr "Capsules"
+
+msgid "Animated films, in the style of your company"
+msgstr "Des films animés, au style de votre entreprise"
+
+msgid "Animated capsules,"
+msgstr "Des capsules animées,"
+
+msgid "without a studio."
+msgstr "sans studio."
+
+msgid "Describe the message: the agent writes the script, you approve it, then it animates, voices and edits the film in the style of your company."
+msgstr "Décrivez le message : l'agent écrit le scénario, vous le validez, puis il anime, met en voix et monte le film au style de votre entreprise."
+
+msgid "An animated film takes a script, a designer, a voice and an editor."
+msgstr "Un film animé demande un scénariste, un graphiste, une voix et un monteur."
+
+msgid "Each new message starts the whole chain again."
+msgstr "Chaque nouveau message relance toute la chaîne."
+
+msgid "The look changes from one film to the next."
+msgstr "Le style change d'un film à l'autre."
+
+msgid "Describe the message"
+msgstr "Décrivez le message"
+
+msgid "The topic, the audience and the tone; the agent asks what it is missing."
+msgstr "Le sujet, le public et le ton ; l'agent demande ce qui lui manque."
+
+msgid "Scene by scene, with pictures in the chosen style; you ask for changes in the chat."
+msgstr "Scène par scène, avec des images dans le style choisi ; vous demandez les changements dans le chat."
+
+msgid "The agent makes the film"
+msgstr "L'agent fabrique le film"
+
+msgid "Animation, voice-over and subtitles; you follow each stage as it goes."
+msgstr "Animation, voix off et sous-titres ; vous suivez chaque étape en direct."
+
+msgid "Watch it, download it"
+msgstr "Regardez-le, téléchargez-le"
+
+msgid "Then ask for a retouch: only what you asked for is done again."
+msgstr "Puis demandez une retouche : seul ce que vous demandez est refait."
+
+msgid "The film, voiced and subtitled"
+msgstr "Le film, en voix et sous-titré"
+
+msgid "Your company's style"
+msgstr "Le style de votre entreprise"
+
+msgid "Filmed and animated scenes together"
+msgstr "Scènes filmées et animées ensemble"
+
+msgid "Retouches on request"
+msgstr "Retouches à la demande"
+
+msgid "Do we need a designer?"
+msgstr "Faut-il un graphiste ?"
+
+msgid "No: you choose a style from the library, or have one made from your brand, and every film keeps it."
+msgstr "Non : vous choisissez un style dans la bibliothèque, ou en faites créer un à partir de votre marque, et chaque film le garde."
+
+msgid "Can we mix it with a filmed tutorial?"
+msgstr "Peut-on le mêler à un tuto filmé ?"
+
+msgid "Yes: hybrid films mix the screens the agent films and animated scenes."
+msgstr "Oui : les films hybrides mêlent les écrans que l'agent filme et des scènes animées."
+
+msgid "Can we change something afterwards?"
+msgstr "Peut-on changer quelque chose après coup ?"
+
+msgid "Ask for a retouch in the chat: the agent redoes only what you asked for."
+msgstr "Demandez une retouche dans le chat : l'agent ne refait que ce que vous avez demandé."
+
+msgid "Courses, paths, certificates and updates"
+msgstr "Formations, parcours, attestations et mises à jour"
+
+msgid "Your tutorials become courses,"
+msgstr "Vos tutos deviennent des formations,"
+
+msgid "kept up to date on their own."
+msgstr "tenues à jour toutes seules."
+
+msgid "Modules, lessons, quizzes and certificates around your videos: you assign them to your teams, you follow their progress, and the agent films again what your software changed."
+msgstr "Modules, leçons, quiz et attestations autour de vos vidéos : vous les attribuez à vos équipes, vous suivez leur avancement, et l'agent refilme ce que votre logiciel a changé."
+
+msgid "Tutorials scattered in folders nobody finds."
+msgstr "Des tutos éparpillés dans des dossiers que personne ne trouve."
+
+msgid "No way to know who has really been trained."
+msgstr "Aucun moyen de savoir qui est vraiment formé."
+
+msgid "Every software update makes the material wrong."
+msgstr "Chaque mise à jour du logiciel rend les supports faux."
+
+msgid "Describe the course"
+msgstr "Décrivez la formation"
+
+msgid "The software, the task and the audience; or drop an existing procedure."
+msgstr "Le logiciel, la tâche et le public ; ou déposez une procédure existante."
+
+msgid "Validate the outline"
+msgstr "Validez le plan"
+
+msgid "The modules and the lessons the agent proposes, to correct in one sentence."
+msgstr "Les modules et les leçons que l'agent propose, à corriger en une phrase."
+
+msgid "The agent builds it"
+msgstr "L'agent la construit"
+
+msgid "The filmed tutorials, the lessons and the quizzes, module by module."
+msgstr "Les tutos filmés, les leçons et les quiz, module par module."
+
+msgid "Assign and follow"
+msgstr "Attribuez et suivez"
+
+msgid "To a team or a person, with a due date, reminders and the tracking of each one."
+msgstr "À une équipe ou à une personne, avec une échéance, des relances et le suivi de chacun."
+
+msgid "Updated by chapter"
+msgstr "Mise à jour par chapitre"
+
+msgid "At each new version of your software, only the chapters whose screen changed are filmed again, and wait for your review."
+msgstr "À chaque nouvelle version de votre logiciel, seuls les chapitres dont l'écran a changé sont refilmés, et attendent votre relecture."
+
+msgid "Paths and assignments"
+msgstr "Parcours et attributions"
+
+msgid "Group courses into paths and assign them to a team or a person, with a due date and reminders."
+msgstr "Regroupez les formations en parcours et attribuez-les à une équipe ou à une personne, avec une échéance et des relances."
+
+msgid "Quizzes and rules"
+msgstr "Quiz et règles"
+
+msgid "A pass mark, attempts and a timer if you want, and lessons unlocked in order."
+msgstr "Une note de réussite, des essais et un chronomètre si vous voulez, et des leçons débloquées dans l'ordre."
+
+msgid "Every certificate can be checked online by anyone, with its code."
+msgstr "Chaque attestation se vérifie en ligne par n'importe qui, avec son code."
+
+msgid "Who started, who finished and who is late, team by team."
+msgstr "Qui a commencé, qui a fini et qui est en retard, équipe par équipe."
+
+msgid "Sell your courses"
+msgstr "Vendez vos formations"
+
+msgid "Publish a course on the public storefront, with free previews, coupons and payment; your share is paid out to you."
+msgstr "Publiez une formation sur la vitrine publique, avec aperçus gratuits, coupons et paiement ; votre part vous est reversée."
+
+msgid "SCORM and xAPI"
+msgstr "SCORM et xAPI"
+
+msgid "Export a course to another learning platform, or send the results to your LRS."
+msgstr "Exportez une formation vers une autre plateforme de formation, ou envoyez les résultats à votre LRS."
+
+msgid "See the PCs that film for you and what they are doing, live."
+msgstr "Voyez les PC qui filment pour vous et ce qu'ils font, en direct."
+
+msgid "Can we add our own videos and documents?"
+msgstr "Peut-on ajouter nos propres vidéos et documents ?"
+
+msgid "Yes: your videos and documents become lessons, next to the tutorials the agent films."
+msgstr "Oui : vos vidéos et vos documents deviennent des leçons, à côté des tutos que l'agent filme."
+
+msgid "Can our courses be sold?"
+msgstr "Nos formations peuvent-elles être vendues ?"
+
+msgid "Yes, on the public storefront, after a review by the platform: the payment is collected for you and your share is paid out."
+msgstr "Oui, sur la vitrine publique, après une relecture par la plateforme : le paiement est encaissé pour vous et votre part vous est reversée."
+
+msgid "What it costs you today."
+msgstr "Ce que ça vous coûte aujourd'hui."
+
+msgid "Everything it does."
+msgstr "Tout ce qu'elle fait."
+
+msgid "Filmed tutorials"
+msgstr "Tutos filmés"
+
+msgid "Live sessions hosted by an agent, animated capsules: you describe them the same way, you validate them the same way."
+msgstr "Des sessions en direct animées par un agent, des capsules animées : vous les décrivez de la même façon, vous les validez de la même façon."
+
+msgid "Courses"
+msgstr "Formations"
