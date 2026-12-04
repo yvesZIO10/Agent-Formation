@@ -50951,3 +50951,159 @@ msgstr "v2 · Publiée"
 
 msgid "Steps flowchart"
 msgstr "Logigramme"
+
+msgid "A 45-second capsule on the 3 safety reflexes."
+msgstr "Une capsule de 45 s sur les 3 réflexes sécurité."
+
+msgid "A capsule, from the request to the retouch."
+msgstr "Une capsule, de la demande à la retouche."
+
+msgid "All the staff"
+msgstr "Tout le personnel"
+
+msgid "Anim"
+msgstr "Anim"
+
+msgid "Ask for the retouch"
+msgstr "Demander la retouche"
+
+msgid "Capsules, the film"
+msgstr "Capsules, le film"
+
+msgid "Checking the images"
+msgstr "Contrôle des images"
+
+msgid "Choose a style from the library, or have one made from your brand: every scene of every capsule follows it."
+msgstr "Choisissez un style dans la bibliothèque, ou faites-en créer un à partir de votre marque : chaque scène de chaque capsule le suit."
+
+msgid "Delivery"
+msgstr "Livraison"
+
+msgid "Describe"
+msgstr "Décrire"
+
+msgid "Describe the message and approve the script: the agent animates, voices and edits the film, in your style."
+msgstr "Décrivez le message et validez le scénario : l’agent anime, pose la voix et monte le film, dans votre style."
+
+msgid "Drawing"
+msgstr "Dessin"
+
+msgid "Filmed screens"
+msgstr "Écrans filmés"
+
+msgid "For every message."
+msgstr "Pour chaque message."
+
+msgid "For which audience? I will adapt the tone."
+msgstr "Pour quel public ? J’adapterai le ton."
+
+msgid "Four trades, three weeks."
+msgstr "Quatre métiers, trois semaines."
+
+msgid "Illustration"
+msgstr "Illustration"
+
+msgid "Keynote"
+msgstr "Keynote"
+
+msgid "Line drawing"
+msgstr "Trait"
+
+msgid "Make the logo bigger in the last scene."
+msgstr "Agrandis le logo dans la dernière scène."
+
+msgid "Music and mixing"
+msgstr "Musique et mixage"
+
+msgid "Noted. The script is on its way."
+msgstr "C’est noté. Le scénario arrive."
+
+msgid "One request to the agent"
+msgstr "Une demande à l’agent"
+
+msgid "One style,"
+msgstr "Un style,"
+
+msgid "Redone"
+msgstr "Refaite"
+
+msgid "Retouch · 1 scene out of 5"
+msgstr "Retouche · 1 scène sur 5"
+
+msgid "Safety · 3 reflexes · 4 scenes"
+msgstr "Sécurité · 3 réflexes · 4 scènes"
+
+msgid "Screen"
+msgstr "Écran"
+
+msgid "Script"
+msgstr "Scénario"
+
+msgid "Script · 4 scenes"
+msgstr "Scénario · 4 scènes"
+
+msgid "Script validated"
+msgstr "Validé"
+
+msgid "Scene kept"
+msgstr "Gardée"
+
+msgid "The alarm"
+msgstr "L’alerte"
+
+msgid "The exit"
+msgstr "La sortie"
+
+msgid "The film arrives"
+msgstr "Le film arrive"
+
+msgid "The film is made afterwards, stage by stage."
+msgstr "Le film se fabrique ensuite, étape par étape."
+
+msgid "The helmet"
+msgstr "Le casque"
+
+msgid "The making"
+msgstr "La fabrication"
+
+msgid "The newcomers"
+msgstr "Les nouveaux"
+
+msgid "The recap"
+msgstr "Le récap"
+
+msgid "The retouch"
+msgstr "La retouche"
+
+msgid "The script"
+msgstr "Le scénario"
+
+msgid "The style"
+msgstr "Le style"
+
+msgid "The usual chain"
+msgstr "La chaîne habituelle"
+
+msgid "Voice-over, subtitles and editing are done by the agent; you follow each stage."
+msgstr "Voix off, sous-titres et montage sont faits par l’agent ; vous suivez chaque étape."
+
+msgid "Watercolour"
+msgstr "Aquarelle"
+
+msgid "With Capsules"
+msgstr "Avec Capsules"
+
+msgid "You approve the script"
+msgstr "Vous validez le scénario"
+
+msgid "You describe"
+msgstr "Vous décrivez"
+
+msgid "Your style"
+msgstr "Votre style"
+
+msgid "every film keeps it."
+msgstr "chaque film le garde."
+
+msgid "one person"
+msgstr "une personne"
