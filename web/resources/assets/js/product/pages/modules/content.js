@@ -95,8 +95,8 @@ export const modulePages = () => [
         menu: __('Courses, paths, certificates and updates'),
         episode: 'course',
         work: __('The agent builds'),
-        title: [__('Your tutorials become courses,'), __('kept up to date on their own.')],
-        sub: __('Modules, lessons, quizzes and certificates around your videos: you assign them to your teams, you follow their progress, and the agent films again what your software changed.'),
+        title: [__('Your tutorials become courses,'), __('always up to date.')],
+        sub: __('Modules, quizzes and certificates around your videos. You assign, you follow, and what your software changes is filmed again.'),
         problem: [
             __('Tutorials scattered in folders nobody finds.'),
             __('No way to know who has really been trained.'),
