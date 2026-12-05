@@ -33,6 +33,7 @@ class SeoFilesRequestHandler extends AbstractRequestHandler implements RequestHa
         '/produit/apprenants',
         '/contact',
         '/tarifs',
+        '/securite',
     ];
 
     public function __construct(

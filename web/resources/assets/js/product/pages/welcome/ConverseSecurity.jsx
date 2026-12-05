@@ -18,7 +18,7 @@ const guarantees = () => [
     {
         icon: Ban,
         title: __('Forbidden actions, software by software'),
-        text: __('You list what the agent must never do: validate a payment, delete, send. Every action it takes is written in a log that cannot be altered.'),
+        text: __('You list what the agent must never do: validate a payment, delete, send. Every action it takes is written in a signed log, where any change shows.'),
         proof: [__('Validate a payment'), __('Forbidden')],
     },
     {

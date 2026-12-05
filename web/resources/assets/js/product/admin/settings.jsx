@@ -479,6 +479,7 @@ const PAGES = () => ({
                     txt('site.contact_email', __('Contact e-mail'), { input: 'email', placeholder: 'contact@example.com', hint: __('Receives the messages of the contact page, and is shown on it. Empty: the messages go to ADMIN_EMAIL and the address is not shown.') }),
                     txt('site.contact_whatsapp', __('WhatsApp number'), { placeholder: '+221 77 000 00 00', hint: __('Shown on the contact page, which opens a WhatsApp conversation. Empty: not shown.') }),
                     txt('site.booking_url', __('Appointment booking link'), { input: 'url', placeholder: 'https://calendly.com/…', hint: __('Your Calendly page or the like, on the contact page. Empty: not shown.') }),
+                    txt('site.status_url', __('Service status page'), { input: 'url', placeholder: 'https://status.example.com', hint: __('Your Better Stack page or the like, linked in the footer of the public site. Empty: not shown.') }),
                     txt('site.default_app_page', __('Default page after sign-in'), { placeholder: '/app', hint: __('The super-admins always land on the administration.') }),
                 ],
             },
@@ -717,7 +718,7 @@ const PAGES = () => ({
     policies: {
         title: __('Policies'),
         sections: [
-            ...[['tos', __('Terms of service')], ['privacy', __('Privacy policy')], ['refund', __('Refund policy')]].map(([key, title]) => ({
+            ...[['tos', __('Terms of service')], ['privacy', __('Privacy policy')], ['refund', __('Refund policy')], ['legal', __('Legal notice')], ['dpa', __('Data processing agreement')]].map(([key, title]) => ({
                 title,
                 fields: [{ key: `policies.${key}`, type: 'textarea', rows: 12, label: __('Content'), wide: true, hint: __('Markdown is supported. A full address alone sends to an outside page.') }],
             })),
@@ -1029,7 +1030,7 @@ const GROUPS = () => [
             ['general', Settings, __('General'), __('Name, domain and SEO')],
             ['languages', Languages, __('Languages'), __('The languages people can choose')],
             ['public-details', Building2, __('Public details'), __('Legal name and contact details')],
-            ['policies', FileText, __('Policies'), __('Terms, privacy and refunds')],
+            ['policies', FileText, __('Policies'), __('Terms, privacy, refunds, legal notice and DPA')],
             ['logo', Image, __('Logo'), __('Logo and favicon')],
             ['appearance', Palette, __('Appearance'), __('Modes and colours')],
             ['pwa', Smartphone, 'PWA', __('Installable application')],

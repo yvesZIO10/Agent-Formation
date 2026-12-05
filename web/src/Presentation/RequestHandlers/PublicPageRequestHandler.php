@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * this list and SeoFilesRequestHandler::PAGES in step.
  */
 #[Middleware(ViewMiddleware::class)]
-#[Route(path: '/[locale:locale]?/[contact|tarifs:page]', method: RequestMethod::GET)]
+#[Route(path: '/[locale:locale]?/[contact|tarifs|securite:page]', method: RequestMethod::GET)]
 class PublicPageRequestHandler extends AbstractRequestHandler implements RequestHandlerInterface
 {
     public function __construct(
@@ -38,6 +38,10 @@ class PublicPageRequestHandler extends AbstractRequestHandler implements Request
             'tarifs' => [
                 __('Pricing'),
                 __('By the seat, in CFA francs: a Creator seat for those who make the courses, a Learner seat at a small price for those who follow them. Paid with Paystack or on quote.'),
+            ],
+            'securite' => [
+                __('Security'),
+                __('How DemoBox protects your data and keeps its agent under control: each company apart, encrypted videos and backups, forbidden actions and a signed log.'),
             ],
         ];
         $page = (string) $request->getAttribute('page');

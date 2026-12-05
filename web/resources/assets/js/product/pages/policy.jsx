@@ -13,9 +13,11 @@ const titles = () => ({
     tos: __('Terms of service'),
     terms: __('Terms of service'),
     refund: __('Refund policy'),
+    legal: __('Legal notice'),
+    dpa: __('Data processing agreement'),
 });
 
-/** Legal policy pages (privacy, terms, refund), rendered in the product shell without legacy Alpine/Twig. */
+/** Legal policy pages (privacy, terms, refund, legal notice, DPA), rendered in the product shell without legacy Alpine/Twig. */
 export function Policy() {
     const { policy } = useParams();
     const page = boot.policy_page;
