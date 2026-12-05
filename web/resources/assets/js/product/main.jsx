@@ -1,61 +1,92 @@
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { __, loadLocaleCatalog } from '../base/translate';
 import { boot } from './lib';
 import { EmptyState } from './common';
-import { AppShell } from './shell';
 import { Button } from './ui/button';
 import { TooltipHost } from './ui/tooltip';
-import { Invitation, Login, Recovery, Reset, Signup } from './pages/auth';
-import { ConfigurationLayout } from './pages/configuration';
-import { Home } from './pages/home';
-import { Account } from './pages/account';
-import { Company } from './pages/company';
-import { PeopleHub } from './pages/members';
-import { Billing, Plans, Receipt } from './pages/billing';
-import { Workstations } from './pages/workstations';
-import { Library } from './pages/library';
-import { KnowledgeBase } from './pages/knowledge';
-import { BrandKitPage } from './pages/brand-kit';
-import { LearnerSopsPage, SopStudioPage } from './pages/sop-studio';
-import { Courses } from './pages/courses';
-import { Webinars, WebinarStudio } from './pages/webinars';
-import { PublicWebinarPage } from './pages/webinar-public';
-import { WebinarLiveRoom } from './pages/webinar-live';
-import { LearnPath, PathBuilder, Paths } from './pages/paths';
-import { FollowHub } from './pages/follow';
-import { MarketAdmin } from './admin/market';
-import { Assistant } from './pages/assistant';
-import { PlatformModeration } from './admin/moderation';
-import { AuditJournal, SupportScreen } from './admin/support';
-import { MarketCourse, MarketHome } from './pages/market';
-import { BoughtCourse, BuyerSignup, MyPurchases } from './pages/purchases';
-import { BasketPage } from './pages/basket';
-import { Policy } from './pages/policy';
+import { ConsentBanner } from './ui/consent-banner';
 import { Welcome } from './pages/welcome';
-import { ModulePage } from './pages/modules/ModulePage';
-import { Sales } from './pages/sales';
-import { MyCertificates } from './pages/certificates';
-import { Course } from './pages/course';
-import { CoursePreview } from './pages/course-preview';
-import { Catalogue, LearnCourse } from './pages/catalogue';
-import { MyCourses } from './pages/learning';
-import { Chat } from './pages/chat';
-import { FolderPage } from './pages/folder';
-import { Inspiration } from './pages/inspiration';
-import { AdminShell } from './admin/shell';
-import { Dashboard } from './admin/dashboard';
-import {
-    CouponsList, OrdersList, PlansList, SubscriptionsList, UsersList, WorkspacesList,
-} from './admin/lists';
-import { Models } from './admin/models';
-import { AdminWorkstations } from './admin/workstations';
-import {
-    CouponScreen, OrderScreen, PlanScreen, SnapshotScreen, SubscriptionScreen, UserScreen, WorkspaceScreen,
-} from './admin/records';
-import { SettingsIndex, SettingsScreen, StatusScreen } from './admin/settings';
+
+/**
+ * Every screen but the landing is loaded when it is first opened, so a visitor of the landing downloads only what it
+ * draws (the whole product was 2.5 MB of JavaScript in one file).
+ */
+const page = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })));
+const AppShell = page(() => import('./shell'), 'AppShell');
+const Invitation = page(() => import('./pages/auth'), 'Invitation');
+const Login = page(() => import('./pages/auth'), 'Login');
+const Recovery = page(() => import('./pages/auth'), 'Recovery');
+const Reset = page(() => import('./pages/auth'), 'Reset');
+const Signup = page(() => import('./pages/auth'), 'Signup');
+const ConfigurationLayout = page(() => import('./pages/configuration'), 'ConfigurationLayout');
+const Home = page(() => import('./pages/home'), 'Home');
+const Account = page(() => import('./pages/account'), 'Account');
+const Company = page(() => import('./pages/company'), 'Company');
+const PeopleHub = page(() => import('./pages/members'), 'PeopleHub');
+const Billing = page(() => import('./pages/billing'), 'Billing');
+const Plans = page(() => import('./pages/billing'), 'Plans');
+const Receipt = page(() => import('./pages/billing'), 'Receipt');
+const Workstations = page(() => import('./pages/workstations'), 'Workstations');
+const Library = page(() => import('./pages/library'), 'Library');
+const KnowledgeBase = page(() => import('./pages/knowledge'), 'KnowledgeBase');
+const BrandKitPage = page(() => import('./pages/brand-kit'), 'BrandKitPage');
+const LearnerSopsPage = page(() => import('./pages/sop-studio'), 'LearnerSopsPage');
+const SopStudioPage = page(() => import('./pages/sop-studio'), 'SopStudioPage');
+const Courses = page(() => import('./pages/courses'), 'Courses');
+const Webinars = page(() => import('./pages/webinars'), 'Webinars');
+const WebinarStudio = page(() => import('./pages/webinars'), 'WebinarStudio');
+const PublicWebinarPage = page(() => import('./pages/webinar-public'), 'PublicWebinarPage');
+const WebinarLiveRoom = page(() => import('./pages/webinar-live'), 'WebinarLiveRoom');
+const LearnPath = page(() => import('./pages/paths'), 'LearnPath');
+const PathBuilder = page(() => import('./pages/paths'), 'PathBuilder');
+const Paths = page(() => import('./pages/paths'), 'Paths');
+const FollowHub = page(() => import('./pages/follow'), 'FollowHub');
+const MarketAdmin = page(() => import('./admin/market'), 'MarketAdmin');
+const Assistant = page(() => import('./pages/assistant'), 'Assistant');
+const PlatformModeration = page(() => import('./admin/moderation'), 'PlatformModeration');
+const AuditJournal = page(() => import('./admin/support'), 'AuditJournal');
+const SupportScreen = page(() => import('./admin/support'), 'SupportScreen');
+const MarketCourse = page(() => import('./pages/market'), 'MarketCourse');
+const MarketHome = page(() => import('./pages/market'), 'MarketHome');
+const BoughtCourse = page(() => import('./pages/purchases'), 'BoughtCourse');
+const BuyerSignup = page(() => import('./pages/purchases'), 'BuyerSignup');
+const MyPurchases = page(() => import('./pages/purchases'), 'MyPurchases');
+const BasketPage = page(() => import('./pages/basket'), 'BasketPage');
+const Policy = page(() => import('./pages/policy'), 'Policy');
+const ModulePage = page(() => import('./pages/modules/ModulePage'), 'ModulePage');
+const Sales = page(() => import('./pages/sales'), 'Sales');
+const MyCertificates = page(() => import('./pages/certificates'), 'MyCertificates');
+const Course = page(() => import('./pages/course'), 'Course');
+const CoursePreview = page(() => import('./pages/course-preview'), 'CoursePreview');
+const Catalogue = page(() => import('./pages/catalogue'), 'Catalogue');
+const LearnCourse = page(() => import('./pages/catalogue'), 'LearnCourse');
+const MyCourses = page(() => import('./pages/learning'), 'MyCourses');
+const Chat = page(() => import('./pages/chat'), 'Chat');
+const FolderPage = page(() => import('./pages/folder'), 'FolderPage');
+const Inspiration = page(() => import('./pages/inspiration'), 'Inspiration');
+const AdminShell = page(() => import('./admin/shell'), 'AdminShell');
+const Dashboard = page(() => import('./admin/dashboard'), 'Dashboard');
+const CouponsList = page(() => import('./admin/lists'), 'CouponsList');
+const OrdersList = page(() => import('./admin/lists'), 'OrdersList');
+const PlansList = page(() => import('./admin/lists'), 'PlansList');
+const SubscriptionsList = page(() => import('./admin/lists'), 'SubscriptionsList');
+const UsersList = page(() => import('./admin/lists'), 'UsersList');
+const WorkspacesList = page(() => import('./admin/lists'), 'WorkspacesList');
+const Models = page(() => import('./admin/models'), 'Models');
+const AdminWorkstations = page(() => import('./admin/workstations'), 'AdminWorkstations');
+const CouponScreen = page(() => import('./admin/records'), 'CouponScreen');
+const OrderScreen = page(() => import('./admin/records'), 'OrderScreen');
+const PlanScreen = page(() => import('./admin/records'), 'PlanScreen');
+const SnapshotScreen = page(() => import('./admin/records'), 'SnapshotScreen');
+const SubscriptionScreen = page(() => import('./admin/records'), 'SubscriptionScreen');
+const UserScreen = page(() => import('./admin/records'), 'UserScreen');
+const WorkspaceScreen = page(() => import('./admin/records'), 'WorkspaceScreen');
+const SettingsIndex = page(() => import('./admin/settings'), 'SettingsIndex');
+const SettingsScreen = page(() => import('./admin/settings'), 'SettingsScreen');
+const StatusScreen = page(() => import('./admin/settings'), 'StatusScreen');
 
 const NotFound = () => (
     <div className="mx-auto max-w-lg p-6">
@@ -68,9 +99,18 @@ const NotFound = () => (
     </div>
 );
 
+/**
+ * A page opened in another language (/en-US/…): the router reads the address without that prefix, and the language is
+ * kept for the next pages, which the server reads from the same cookie as the account setting.
+ */
+const prefix = window.location.pathname.match(/^\/([a-z]{2}-[A-Z]{2})(?=\/|$)/);
+const basename = prefix ? `/${prefix[1]}` : undefined;
+if (prefix) document.cookie = `locale=${prefix[1]}; path=/; max-age=31536000; samesite=lax`;
+
 function App() {
     return (
-        <BrowserRouter>
+        <BrowserRouter basename={basename}>
+            <Suspense fallback={null}>
             <Routes>
                 <Route path="/" element={<Welcome />} />
                 <Route path="/login" element={<Login />} />
@@ -173,6 +213,8 @@ function App() {
                 </Route>
                 <Route path="*" element={<NotFound />} />
             </Routes>
+            </Suspense>
+            <ConsentBanner />
             <TooltipHost />
             <Toaster
                 position="bottom-right"

@@ -51452,3 +51452,9 @@ msgstr "Former"
 
 msgid "Your software changes: only what changed is filmed again."
 msgstr "Votre logiciel change : seul ce qui a changé est refilmé."
+
+msgid "Cookies"
+msgstr "Cookies"
+
+msgid "We would like to measure the audience of the site to improve it. Nothing is measured without your agreement."
+msgstr "Nous aimerions mesurer l’audience du site pour l’améliorer. Rien n’est mesuré sans votre accord."

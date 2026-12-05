@@ -2,7 +2,10 @@ import { Link } from 'react-router-dom';
 import { __ } from '../../../base/translate';
 import { boot } from '../../lib';
 import { modulePages, modulePath } from '../modules/content';
-import { Logo } from '../../shell';
+import { Logo } from '../../ui/brand';
+import { badgeLink } from '../../ui/misc';
+
+const NETWORKS = { linkedin: 'LinkedIn', youtube: 'YouTube', facebook: 'Facebook', instagram: 'Instagram', x: 'X', tiktok: 'TikTok', telegram: 'Telegram', discord: 'Discord', github: 'GitHub', vk: 'VK' };
 
 const link = 'w-fit text-sm text-label-2 transition-colors duration-150 hover:text-label-1 dark:text-label-2 dark:hover:text-white';
 
@@ -36,6 +39,12 @@ export function LandingFooter() {
                         <p className="max-w-xs text-sm leading-6 text-label-2 dark:text-label-2">
                             {__('Software tutorials filmed by an AI and kept up to date, for companies.')}
                         </p>
+                        {/* the networks set in Settings › Public details */}
+                        <div className="flex flex-wrap gap-1.5">
+                            {Object.entries(NETWORKS).filter(([key]) => boot.links?.[key]).map(([key, label]) => (
+                                <a key={key} href={boot.links[key]} target="_blank" rel="noopener noreferrer" className={badgeLink}>{label}</a>
+                            ))}
+                        </div>
                     </div>
                     <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 lg:col-span-7">
                         <Column title={__('Product')}>
@@ -60,6 +69,7 @@ export function LandingFooter() {
                             {!boot.signed_in && boot.signup && <Item href="/signup">{__('Register your company')}</Item>}
                             {boot.policies?.tos && <Item href="/policies/terms">{__('Terms of service')}</Item>}
                             {boot.policies?.privacy && <Item href="/policies/privacy">{__('Privacy policy')}</Item>}
+                            {boot.policies?.refund && <Item href="/policies/refund">{__('Refund policy')}</Item>}
                         </Column>
                     </div>
                 </div>

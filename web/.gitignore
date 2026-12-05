@@ -54,6 +54,8 @@ pnpm-debug.log*
 !/public/images/templates/*.webp
 !/public/images/film-styles/
 !/public/images/film-styles/*.jpg
+!/public/images/og/
+!/public/images/og/*.jpg
 !/public/videos/
 /public/videos/*
 !/public/videos/templates/

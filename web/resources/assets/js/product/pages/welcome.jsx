@@ -1,7 +1,7 @@
 import { __ } from '../../base/translate';
 import { boot } from '../lib';
 import { PublicFrame } from '../ui/public-frame';
-import { useBasket } from './basket';
+import { useBasket } from './basket-state';
 import { ConverseHero } from './welcome/ConverseHero';
 import { ConverseProductions } from './welcome/ConverseProductions';
 import { SoftwareMarquee } from './welcome/SoftwareMarquee';
