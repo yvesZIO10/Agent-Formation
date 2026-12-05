@@ -88,6 +88,8 @@ const toolLabels = () => ({
     text_editor_code_execution: 'Édition de fichier',
     list_app_endpoints: 'Capacités de l\'application',
     call_app_api: 'Action dans l\'application',
+    find_connected_tools: 'Applications de l\'entreprise',
+    use_connected_tool: 'Action dans une application',
     navigate_app: 'Ouverture d\'un écran',
     update_progress: 'Suivi des étapes',
 });
@@ -754,6 +756,31 @@ function AppApiOfCard({ call }) {
     );
 }
 
+/** An action in an app of the company, waiting for the click (05/12): which app, which action, with what. */
+function ConnectedToolOfCard({ input }) {
+    const args = input?.arguments && typeof input.arguments === 'object' ? Object.entries(input.arguments) : [];
+    return (
+        <div className="grid gap-1.5 text-sm" data-testid="connected-tool-plan">
+            <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline">{input?.toolkit}</Badge>
+                <code className="truncate rounded bg-fill-1 px-1.5 py-0.5 font-mono text-xs text-label-2">{input?.tool}</code>
+            </div>
+            {input?.summary && <p className="text-label-1">{input.summary}</p>}
+            {args.length > 0 && (
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-lg bg-fill-1 px-3 py-2 text-xs">
+                    {args.slice(0, 8).map(([key, value]) => (
+                        <div key={key} className="contents">
+                            <dt className="text-label-3">{key}</dt>
+                            <dd className="break-words text-label-1">{typeof value === 'string' ? value : JSON.stringify(value)}</dd>
+                        </div>
+                    ))}
+                </dl>
+            )}
+            <p className="text-xs text-label-3">Compte dans votre forfait. L’action se fait avec le compte qui a branché l’application.</p>
+        </div>
+    );
+}
+
 /** The click of the creator: the only way an action that waits runs. */
 function ConfirmationCard({ call, onDecide, onOpen, workspace, video }) {
     const [busy, setBusy] = useState(null);
@@ -818,6 +845,7 @@ function ConfirmationCard({ call, onDecide, onOpen, workspace, video }) {
                     {(call.name === 'mount_video' || call.name === 'render_2d_video') && <MountOfCard call={call} video={video} workspace={workspace} onOpen={onOpen} />}
                     {call.name === 'make_film' && <FilmOrderOfCard input={call.input} />}
                     {call.name === 'call_app_api' && <AppApiOfCard call={call} />}
+                    {call.name === 'use_connected_tool' && <ConnectedToolOfCard input={call.input} />}
                     <p className="text-sm text-label-2">{__('Nothing happens until you confirm. Typing yes is not enough: use the buttons.')}</p>
                     <div className="flex justify-end gap-2">
                         <Button variant="outline" size="sm" busy={busy === 'cancel'} disabled={busy !== null} onClick={() => decide('cancel')}>

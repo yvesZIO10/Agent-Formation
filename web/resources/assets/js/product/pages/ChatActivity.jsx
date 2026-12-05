@@ -30,6 +30,10 @@ function toolDetail(call) {
             return result.stdout ? result.stdout.split('\n')[0].slice(0, 120) : (input.command ? input.command.split('\n')[0].slice(0, 100) : (input.code ? 'Exécution de calcul…' : null));
         case 'text_editor_code_execution':
             return input.path ? `${input.command || 'édition'} · ${input.path}` : null;
+        case 'use_connected_tool':
+            return input.summary || (input.toolkit && input.tool ? `${input.toolkit} · ${input.tool}` : null);
+        case 'find_connected_tools':
+            return input.toolkit ? `${input.toolkit}${input.search ? ` · « ${input.search} »` : ''}` : null;
         case 'call_app_api':
             if (input.summary) {
                 return input.summary;

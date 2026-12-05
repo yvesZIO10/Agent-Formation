@@ -1011,7 +1011,7 @@ export function DemoEmbedCrmPanel({
                         </p>
                     </div>
                     <Button variant="outline" size="sm" className="shrink-0" asChild>
-                        <Link to="/app/company?tab=integrations">
+                        <Link to="/app/integrations">
                             <Plug className="size-3.5" />{__('Connect my apps')}
                         </Link>
                     </Button>

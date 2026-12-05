@@ -12,7 +12,7 @@ import { Invitation, Login, Recovery, Reset, Signup } from './pages/auth';
 import { ConfigurationLayout } from './pages/configuration';
 import { Home } from './pages/home';
 import { Account } from './pages/account';
-import { Company } from './pages/company';
+import { Company, Integrations } from './pages/company';
 import { PeopleHub } from './pages/members';
 import { Billing, Plans, Receipt } from './pages/billing';
 import { Workstations } from './pages/workstations';
@@ -132,6 +132,7 @@ function App() {
                         <Route path="certificates/company" element={<FollowHub activeTab="certificates" />} />
                         <Route path="sales" element={<Sales />} />
                         <Route path="company" element={<Company />} />
+                        <Route path="integrations" element={<Integrations />} />
                         <Route path="billing" element={<Billing />} />
                         <Route path="billing/plans" element={<Plans />} />
                         <Route path="billing/orders/:id/receipt" element={<Receipt />} />

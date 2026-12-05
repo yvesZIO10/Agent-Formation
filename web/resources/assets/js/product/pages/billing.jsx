@@ -178,6 +178,7 @@ function Minutes({ minutes, reload }) {
                             <span className="text-muted-foreground tabular-nums">
                                 {included === null ? __(':count min', { count: minutesOf(person.used_seconds) }) : `${minutesOf(person.used_seconds)} / ${minutesOf(included)} min`}
                                 {person.credit_seconds > 0 && ` · ${__(':count min in advance this month', { count: minutesOf(person.credit_seconds) })}`}
+                                {person.connector_calls > 0 && ` · dont connecteurs : ${person.connector_calls} appel${person.connector_calls > 1 ? 's' : ''}`}
                             </span>
                         </div>
                         {included !== null && <Progress value={(person.used_seconds / included) * 100} aria-label={person.name} />}

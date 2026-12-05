@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Learning\Application;
 
+use Billing\Application\Services\CreatorMinutes;
 use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
+use Doctrine\ORM\EntityManagerInterface;
 use Easy\Container\Attributes\Inject;
 use InvalidArgumentException;
 use Presentation\Security\CanonicalPublicUrl;
@@ -16,8 +18,10 @@ use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use Ramsey\Uuid\Uuid;
 use RuntimeException;
+use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use Shared\Infrastructure\Http\GuardedClientInterface;
+use Shared\Infrastructure\Tenancy\WorkspaceScope;
 use Throwable;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -51,6 +55,15 @@ final class ComposioConnector
 
     private string $apiKey;
 
+    /** Composio bills each call; 0,005 $ beyond the quota of its Standard plan (05/12). */
+    public const DEFAULT_PRICE_PER_CALL = 0.005;
+    /** A call from the chat takes this much of the creator's plan: 60 calls, one minute. */
+    public const DEFAULT_SECONDS_PER_CALL = 1;
+
+    private float $pricePerCall;
+
+    private int $secondsPerCall;
+
     public function __construct(
         private Connection $db,
         private GuardedClientInterface $http,
@@ -58,9 +71,19 @@ final class ComposioConnector
         private StreamFactoryInterface $streams,
         private CanonicalPublicUrl $urls,
         private SecurityAuditTrail $audit,
+        private CreatorMinutes $minutes,
+        private EntityManagerInterface $em,
+        private WorkspaceScope $scope,
         #[Inject('option.composio.api_key')]
         ?string $apiKey = null,
+        // What one call costs us, and what it takes from the plan of the creator who makes it from the chat (05/12).
+        #[Inject('option.composio.price_per_call_usd')]
+        mixed $pricePerCall = null,
+        #[Inject('option.composio.seconds_per_call')]
+        mixed $secondsPerCall = null,
     ) {
+        $this->pricePerCall = is_numeric($pricePerCall) && (float) $pricePerCall >= 0 ? (float) $pricePerCall : self::DEFAULT_PRICE_PER_CALL;
+        $this->secondsPerCall = is_numeric($secondsPerCall) && (int) $secondsPerCall >= 0 ? (int) $secondsPerCall : self::DEFAULT_SECONDS_PER_CALL;
         $envKey = $_ENV['COMPOSIO_API_KEY'] ?? getenv('COMPOSIO_API_KEY');
         $raw = $apiKey !== null && trim($apiKey) !== ''
             ? $apiKey
@@ -79,6 +102,27 @@ final class ComposioConnector
         $clean = trim($clean, " \t\n\r\0\x0B\"'");
 
         return trim($clean);
+    }
+
+    /** What a call takes from the plan of the creator who makes it: seconds of their minutes. 0: nothing. */
+    public function secondsPerCall(): int
+    {
+        return $this->secondsPerCall;
+    }
+
+    /**
+     * An action that only reads, told by its name (`NOTION_FETCH_DATA`, `SLACK_LIST_ALL_CHANNELS`): it may run
+     * without a click. Anything else, or anything unclear, writes. The first verb after the app decides, and a
+     * writing word anywhere makes it a write.
+     */
+    public static function isReadOnlyAction(string $toolSlug): bool
+    {
+        $upper = strtoupper(trim($toolSlug));
+        if (preg_match('/(?:^|_)(?:CREATE|SEND|POST|UPDATE|DELETE|REMOVE|ADD|INSERT|UPLOAD|MOVE|COPY|SHARE|INVITE|ARCHIVE|PUBLISH|REPLY|FORWARD|SET|EDIT|PATCH|PUT|WRITE|APPEND|REPLACE|RENAME|MARK|STAR|PIN|UNPIN|JOIN|LEAVE|KICK|BAN|SCHEDULE|CANCEL|APPROVE|REJECT|ASSIGN|TRIGGER|RUN|EXECUTE|START|STOP|ENABLE|DISABLE|CLOSE|OPEN|LOCK|MERGE|PURGE|TRANSFER|PAY|CHARGE|REFUND|BOOK|REACT|DRAFT|MODIFY|CHANGE|SUBMIT|IMPORT|SYNC|CLEAR|RESET|RESTORE|EMPTY|TRASH)(?:_|$)/', $upper) === 1) {
+            return false;
+        }
+
+        return preg_match('/^[A-Z0-9]+_(?:GET|LIST|SEARCH|FETCH|READ|FIND|RETRIEVE|QUERY|LOOKUP|VIEW|DESCRIBE|COUNT|CHECK|SHOW|BROWSE|EXPORT|DOWNLOAD)(?:_|$)/', $upper) === 1;
     }
 
     public function isConfigured(): bool
@@ -337,6 +381,7 @@ final class ComposioConnector
                 'status' => (string) $conn['status'],
                 'connected_account_id' => is_string($conn['connected_account_id'] ?? null) ? $conn['connected_account_id'] : null,
                 'account_label' => is_string($conn['account_label'] ?? null) ? $conn['account_label'] : null,
+                'connected_by' => is_string($conn['connected_by_name'] ?? null) && $conn['connected_by_name'] !== '' ? $conn['connected_by_name'] : null,
                 'updated_at' => self::ts($conn['updated_at']),
             ];
         }
@@ -356,14 +401,17 @@ final class ComposioConnector
                 'status' => 'disconnected',
                 'connected_account_id' => null,
                 'account_label' => null,
+                'connected_by' => null,
                 'updated_at' => null,
             ];
         }
 
         $logLimit = max(1, min(100, $logLimit));
         $logs = $this->db->fetchAllAssociative(
-            "SELECT id, webinar_id, trigger_kind, toolkit, tool_name, status, duration_ms, error_message, created_at
-             FROM composio_action_log WHERE workspace_id = ? ORDER BY created_at DESC LIMIT {$logLimit}",
+            "SELECT l.id, l.webinar_id, l.trigger_kind, l.toolkit, l.tool_name, l.status, l.duration_ms, l.cost_micro_usd, l.error_message, l.created_at,
+                    TRIM(CONCAT(COALESCE(u.first_name, ''), ' ', COALESCE(u.last_name, ''))) AS user_name
+             FROM composio_action_log l LEFT JOIN user u ON u.id = l.user_id
+             WHERE l.workspace_id = ? ORDER BY l.created_at DESC LIMIT {$logLimit}",
             [$wsBytes],
             [ParameterType::BINARY],
         );
@@ -372,6 +420,7 @@ final class ComposioConnector
             'configured' => $this->isConfigured(),
             'composio_user_id' => self::userIdFor($workspace),
             'connections' => $items,
+            'usage' => $this->usage($workspace),
             'logs' => array_map(static fn(array $l): array => [
                 'id' => Uuid::fromBytes($l['id'])->toString(),
                 'webinar_id' => is_string($l['webinar_id']) ? Uuid::fromBytes($l['webinar_id'])->toString() : null,
@@ -380,6 +429,8 @@ final class ComposioConnector
                 'tool_name' => (string) $l['tool_name'],
                 'status' => (string) $l['status'],
                 'duration_ms' => $l['duration_ms'] === null ? null : (int) $l['duration_ms'],
+                'cost_usd' => round((int) $l['cost_micro_usd'] / 1_000_000, 6),
+                'user' => is_string($l['user_name']) && $l['user_name'] !== '' ? $l['user_name'] : null,
                 'error_message' => is_string($l['error_message']) ? $l['error_message'] : null,
                 'created_at' => self::ts($l['created_at']),
             ], $logs),
@@ -405,7 +456,7 @@ final class ComposioConnector
         $slug = self::requireToolkit($toolkit);
         $this->requireConfigured();
 
-        $callback = $this->urls->forPath('/app/company?tab=integrations');
+        $callback = $this->urls->forPath('/app/integrations');
         $session = $this->apiJson('POST', '/tool_router/session', [
             'user_id' => self::userIdFor($workspace),
             'toolkits' => ['enable' => [$slug]],
@@ -433,7 +484,7 @@ final class ComposioConnector
             ? $payload['connected_account_id']
             : (is_string($payload['id'] ?? null) ? $payload['id'] : null);
         $status = strtolower((string) ($payload['status'] ?? 'pending')) === 'active' ? 'active' : 'pending';
-        $this->upsertConnection($workspace, $slug, $accountId, $status, null, self::sanitizeMeta($meta));
+        $this->upsertConnection($workspace, $slug, $accountId, $status, null, self::sanitizeMeta($meta), $actor);
 
         $this->audit->recordBestEffort(
             'learning.composio.connect_initiated',
@@ -494,6 +545,18 @@ final class ComposioConnector
         return $this->overview($workspace);
     }
 
+    /** Who connected this tool of the company: their id, or null when unknown (connected before 05/12). */
+    public function connectedBy(WorkspaceEntity $workspace, string $toolkit): ?string
+    {
+        $by = $this->db->fetchOne(
+            'SELECT connected_by FROM composio_connection WHERE workspace_id = ? AND toolkit = ?',
+            [$workspace->getId()->getValue()->getBytes(), self::requireToolkit($toolkit)],
+            [ParameterType::BINARY, ParameterType::STRING],
+        );
+
+        return is_string($by) && strlen($by) === 16 ? Uuid::fromBytes($by)->toString() : null;
+    }
+
     /** Disconnects a toolkit for this workspace (best-effort revoke on Composio + local disconnect). */
     public function disconnect(WorkspaceEntity $workspace, UserEntity $actor, string $toolkit): void
     {
@@ -537,9 +600,9 @@ final class ComposioConnector
      * which only returns Composio's 6 meta-tools).
      *
      * @param list<string> $toolkits
-     * @return list<array{name:string,slug:string,label:string,toolkit:string,description:string,input_schema:array<string,mixed>,required_params:list<string>}>
+     * @return list<array{name:string,slug:string,label:string,toolkit:string,description:string,input_schema:array<string,mixed>,required_params:list<string>,read_only?:bool}>
      */
-    public function discoverTools(WorkspaceEntity $workspace, array $toolkits = [], string $search = ''): array
+    public function discoverTools(WorkspaceEntity $workspace, array $toolkits = [], string $search = '', bool $everything = false): array
     {
         $this->requireConfigured();
         $enabled = $toolkits !== []
@@ -603,6 +666,28 @@ final class ComposioConnector
                 $cursor = $nextCursor;
             }
 
+            if ($everything) {
+                // The chat's agent sees every action of the app in its own words, the writing ones too: a click
+                // of the creator lets them through (05/12).
+                foreach (array_slice($rawItems, 0, $search === '' ? 60 : 30) as $raw) {
+                    $toolSlug = is_string($raw['slug'] ?? null) ? trim($raw['slug']) : '';
+                    if ($toolSlug === '' || stripos((string) ($raw['name'] ?? ''), 'deprecated') !== false) {
+                        continue;
+                    }
+                    $schema = is_array($raw['input_parameters'] ?? null) ? $raw['input_parameters'] : ['type' => 'object'];
+                    $out[] = [
+                        'name' => $toolSlug,
+                        'slug' => $toolSlug,
+                        'label' => is_string($raw['name'] ?? null) ? $raw['name'] : $toolSlug,
+                        'toolkit' => $tk,
+                        'description' => mb_substr(trim((string) ($raw['description'] ?? '')), 0, 400),
+                        'input_schema' => $schema,
+                        'required_params' => is_array($schema['required'] ?? null) ? array_values(array_map('strval', $schema['required'])) : [],
+                        'read_only' => self::isReadOnlyAction($toolSlug),
+                    ];
+                }
+                continue;
+            }
             $tkDisplay = self::TOOLKITS[$tk]['name'] ?? ucfirst($tk);
             foreach (ComposioToolCurator::curate($rawItems, $tk, $tkDisplay) as $curated) {
                 $out[] = $curated;
@@ -629,6 +714,8 @@ final class ComposioConnector
         string $triggerKind,
         ?string $webinarId = null,
         ?array $allowedLiveTools = null,
+        ?UserEntity $by = null,
+        ?string $conversationId = null,
     ): array {
         $slug = self::requireToolkit($toolkit);
         $toolName = trim($toolName);
@@ -646,7 +733,7 @@ final class ComposioConnector
                 }
             }
             if (!$permitted) {
-                $this->logAction($workspace, $webinarId, $triggerKind, $slug, $toolName, 'blocked', 0, 'Outil non autorisé dans la politique live de ce webinaire.', $arguments);
+                $this->logAction($workspace, $webinarId, $triggerKind, $slug, $toolName, 'blocked', 0, 'Outil non autorisé dans la politique live de ce webinaire.', $arguments, $by, $conversationId);
                 throw new RuntimeException('Cet outil MCP n’est pas autorisé pendant ce webinaire en direct.');
             }
         }
@@ -658,11 +745,21 @@ final class ComposioConnector
             [ParameterType::BINARY, ParameterType::STRING],
         );
         if ($activeConn === false) {
-            $this->logAction($workspace, $webinarId, $triggerKind, $slug, $toolName, 'failed', 0, 'Compte externe non connecté.', $arguments);
+            $this->logAction($workspace, $webinarId, $triggerKind, $slug, $toolName, 'failed', 0, 'Compte externe non connecté.', $arguments, $by, $conversationId);
             throw new RuntimeException("L’outil {$slug} n’est pas connecté pour cette entreprise.");
         }
 
+        // The plan of the one who pays, before anything leaves: the creator in the chat, the creator of the Live agent for
+        // its calls. A plan that no longer covers it refuses the call; the company tops it up (the founder, 05/12).
+        $payer = $by ?? $this->creatorOfAgent($workspace, $webinarId);
+        $charged = $payer !== null && $this->secondsPerCall > 0 ? $this->secondsPerCall : 0;
+        if ($charged > 0 && !$this->scope->within($workspace, fn(): bool => $this->minutes->consume($workspace, $payer, $charged))) {
+            $this->logAction($workspace, $webinarId, $triggerKind, $slug, $toolName, 'blocked', 0, 'Forfait épuisé.', $arguments, $payer, $conversationId);
+            throw new ConnectorPlanExhausted('Le forfait ne couvre plus les appels aux applications : rechargez des minutes dans Configuration › Abonnement.');
+        }
+
         $started = microtime(true);
+        $cost = 0;
         $timeout = str_starts_with($triggerKind, 'funnel_') ? 10.0 : 20.0;
         try {
             $execBody = [
@@ -672,7 +769,13 @@ final class ComposioConnector
             if (is_string($activeConn['connected_account_id'] ?? null) && trim($activeConn['connected_account_id']) !== '') {
                 $execBody['connected_account_id'] = trim($activeConn['connected_account_id']);
             }
+            // From here, Composio counts the call, failed or not: it costs.
+            $cost = (int) round($this->pricePerCall * 1_000_000);
             $result = $this->apiJson('POST', '/tools/execute/' . rawurlencode($toolName), $execBody, $timeout);
+            // An « Instant » tool, paid on Composio's own account, says its exact price.
+            if (is_numeric($result['instant_charge']['amount'] ?? null)) {
+                $cost += (int) round((float) $result['instant_charge']['amount'] * 1_000_000);
+            }
             if (($result['successful'] ?? null) === false) {
                 $err = is_string($result['error'] ?? null) && trim($result['error']) !== ''
                     ? trim($result['error'])
@@ -680,12 +783,16 @@ final class ComposioConnector
                 throw new RuntimeException($err);
             }
             $ms = (int) round((microtime(true) - $started) * 1000);
-            $this->logAction($workspace, $webinarId, $triggerKind, $slug, $toolName, 'success', $ms, null, $arguments);
+            $this->logAction($workspace, $webinarId, $triggerKind, $slug, $toolName, 'success', $ms, null, $arguments, $payer, $conversationId, $cost);
 
             return is_array($result['data'] ?? null) ? $result['data'] : $result;
         } catch (Throwable $e) {
             $ms = (int) round((microtime(true) - $started) * 1000);
-            $this->logAction($workspace, $webinarId, $triggerKind, $slug, $toolName, 'failed', $ms, $e->getMessage(), $arguments);
+            $this->logAction($workspace, $webinarId, $triggerKind, $slug, $toolName, 'failed', $ms, $e->getMessage(), $arguments, $payer, $conversationId, $cost);
+            if ($charged > 0) {
+                // A call that failed is given back to the plan.
+                $this->scope->within($workspace, fn() => $this->minutes->release($workspace, $payer, $charged));
+            }
             throw $e;
         }
     }
@@ -734,6 +841,117 @@ final class ComposioConnector
         }
 
         return $ran;
+    }
+
+    /**
+     * This month's calls of a company, from our journal: all of them, those of the chat, and what they cost.
+     *
+     * @return array{calls:int,chat_calls:int,cost_usd:float,since:string}
+     */
+    public function usage(WorkspaceEntity $workspace): array
+    {
+        $since = (new DateTimeImmutable('first day of this month 00:00:00', new DateTimeZone('UTC')))->format('Y-m-d H:i:s');
+        $row = $this->db->fetchAssociative(
+            "SELECT COUNT(*) AS calls, COALESCE(SUM(trigger_kind = 'chat'), 0) AS chat_calls, COALESCE(SUM(cost_micro_usd), 0) AS cost
+             FROM composio_action_log WHERE workspace_id = ? AND created_at >= ? AND (status = 'success' OR cost_micro_usd > 0)",
+            [$workspace->getId()->getValue()->getBytes(), $since],
+            [ParameterType::BINARY, ParameterType::STRING],
+        ) ?: [];
+
+        return [
+            'calls' => (int) ($row['calls'] ?? 0),
+            'chat_calls' => (int) ($row['chat_calls'] ?? 0),
+            'cost_usd' => round((int) ($row['cost'] ?? 0) / 1_000_000, 4),
+            'since' => $since,
+        ];
+    }
+
+    /**
+     * This month's calls of every company, ours next to Composio's own count (`/project/usage/tool_calls` by
+     * `user_id`), for the platform: what we pay, and whether our journal misses some.
+     *
+     * @return array{composio_available:bool,companies:list<array{workspace_id:string,name:string,calls:int,cost_usd:float,composio_calls:?int}>}
+     */
+    public function platformUsage(): array
+    {
+        $since = new DateTimeImmutable('first day of this month 00:00:00', new DateTimeZone('UTC'));
+        $rows = $this->db->fetchAllAssociative(
+            "SELECT l.workspace_id, w.name, COUNT(*) AS calls, COALESCE(SUM(l.cost_micro_usd), 0) AS cost
+             FROM composio_action_log l JOIN workspace w ON w.id = l.workspace_id
+             WHERE l.created_at >= ? AND (l.status = 'success' OR l.cost_micro_usd > 0)
+             GROUP BY l.workspace_id, w.name ORDER BY cost DESC",
+            [$since->format('Y-m-d H:i:s')],
+        );
+        $theirs = null;
+        if ($this->isConfigured()) {
+            try {
+                $answer = $this->apiJson('POST', '/project/usage/tool_calls', [
+                    'from' => $since->getTimestamp() * 1000,
+                    'to' => (new DateTimeImmutable())->getTimestamp() * 1000,
+                    'group_by' => 'user_id',
+                    'limit' => 1000,
+                ]);
+                $theirs = [];
+                foreach (is_array($answer['groups'] ?? null) ? $answer['groups'] : [] as $group) {
+                    if (is_array($group) && is_string($group['key'] ?? null)) {
+                        $theirs[$group['key']] = (int) ($group['event_count'] ?? $group['total_quantity'] ?? 0);
+                    }
+                }
+            } catch (Throwable) {
+                // Composio's count is a check, not a need: ours is shown alone.
+            }
+        }
+
+        return [
+            'composio_available' => $theirs !== null,
+            'companies' => array_map(static function (array $r) use ($theirs): array {
+                $id = Uuid::fromBytes($r['workspace_id'])->toString();
+
+                return [
+                    'workspace_id' => $id,
+                    'name' => (string) $r['name'],
+                    'calls' => (int) $r['calls'],
+                    'cost_usd' => round((int) $r['cost'] / 1_000_000, 4),
+                    'composio_calls' => $theirs === null ? null : ($theirs['ws_' . $id] ?? 0),
+                ];
+            }, $rows),
+        ];
+    }
+
+    /**
+     * This month's calls each person paid, from the chat or by their Live agents, keyed by the hex of their id (as `CreatorMinutes`).
+     *
+     * @return array<string,int>
+     */
+    public function chatCallsByPerson(WorkspaceEntity $workspace): array
+    {
+        $rows = $this->db->fetchAllAssociative(
+            "SELECT LOWER(HEX(user_id)) AS person, COUNT(*) AS calls FROM composio_action_log
+             WHERE workspace_id = ? AND status = 'success' AND user_id IS NOT NULL AND created_at >= ?
+             GROUP BY user_id",
+            [$workspace->getId()->getValue()->getBytes(), (new DateTimeImmutable('first day of this month 00:00:00', new DateTimeZone('UTC')))->format('Y-m-d H:i:s')],
+            [ParameterType::BINARY, ParameterType::STRING],
+        );
+
+        return array_column(array_map(static fn(array $r): array => [(string) $r['person'], (int) $r['calls']], $rows), 1, 0);
+    }
+
+    /** Who pays the calls of a Live agent: the one who created it, or the owner when they have left the company. */
+    private function creatorOfAgent(WorkspaceEntity $workspace, ?string $webinarId): ?UserEntity
+    {
+        if ($webinarId === null || !Uuid::isValid($webinarId)) {
+            return null;
+        }
+        $creator = $this->db->fetchOne(
+            'SELECT created_by FROM webinar WHERE id = ? AND workspace_id = ?',
+            [Uuid::fromString($webinarId)->getBytes(), $workspace->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        $user = is_string($creator) && strlen($creator) === 16
+            ? $this->em->find(UserEntity::class, new Id(Uuid::fromBytes($creator)->toString()))
+            : null;
+
+        return $user instanceof UserEntity && $workspace->roleOf($user) !== null ? $user : $workspace->getOwner();
     }
 
     /** @return list<string> */
@@ -791,6 +1009,7 @@ final class ComposioConnector
         string $status,
         ?string $label,
         ?array $meta = null,
+        ?UserEntity $by = null,
     ): void {
         $wsBytes = $workspace->getId()->getValue()->getBytes();
         $now = self::nowSql();
@@ -820,18 +1039,20 @@ final class ComposioConnector
                 'connected_account_id' => $accountId,
                 'status' => $status,
                 'account_label' => $label === null ? null : mb_substr($label, 0, 160),
+                'connected_by' => $by?->getId()->getValue()->getBytes(),
                 'meta_json' => $metaJson,
                 'created_at' => $now,
                 'updated_at' => $now,
-            ], ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY]);
+            ], ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY, 'connected_by' => ParameterType::BINARY]);
         } else {
+            // A new connection is the one who made it; a status read from Composio keeps who it was.
             $this->db->update('composio_connection', [
                 'connected_account_id' => $accountId,
                 'status' => $status,
                 'account_label' => $label === null ? null : mb_substr($label, 0, 160),
                 'meta_json' => $metaJson,
                 'updated_at' => $now,
-            ], ['id' => $existing['id']], ['id' => ParameterType::BINARY]);
+            ] + ($by === null ? [] : ['connected_by' => $by->getId()->getValue()->getBytes()]), ['id' => $existing['id']], ['id' => ParameterType::BINARY, 'connected_by' => ParameterType::BINARY]);
         }
     }
 
@@ -839,10 +1060,11 @@ final class ComposioConnector
     private function workspaceConnectionsMap(WorkspaceEntity $workspace): array
     {
         $rows = $this->db->fetchAllAssociative(
-            'SELECT toolkit, connected_account_id, status, account_label, meta_json, updated_at
-             FROM composio_connection
-             WHERE workspace_id = ?
-             ORDER BY FIELD(status, \'active\', \'pending\', \'expired\', \'disconnected\'), updated_at DESC',
+            'SELECT c.toolkit, c.connected_account_id, c.status, c.account_label, c.meta_json, c.updated_at,
+                    TRIM(CONCAT(COALESCE(u.first_name, \'\'), \' \', COALESCE(u.last_name, \'\'))) AS connected_by_name
+             FROM composio_connection c LEFT JOIN user u ON u.id = c.connected_by
+             WHERE c.workspace_id = ?
+             ORDER BY FIELD(c.status, \'active\', \'pending\', \'expired\', \'disconnected\'), c.updated_at DESC',
             [$workspace->getId()->getValue()->getBytes()],
             [ParameterType::BINARY],
         );
@@ -865,6 +1087,9 @@ final class ComposioConnector
         int $durationMs,
         ?string $error,
         array $arguments,
+        ?UserEntity $by = null,
+        ?string $conversationId = null,
+        int $cost = 0,
     ): void {
         try {
             $summary = ['keys' => array_slice(array_keys($arguments), 0, 12)];
@@ -872,11 +1097,14 @@ final class ComposioConnector
                 'id' => Uuid::uuid7()->getBytes(),
                 'workspace_id' => $workspace->getId()->getValue()->getBytes(),
                 'webinar_id' => $webinarId !== null && Uuid::isValid($webinarId) ? Uuid::fromString($webinarId)->getBytes() : null,
+                'user_id' => $by?->getId()->getValue()->getBytes(),
+                'conversation_id' => $conversationId !== null && Uuid::isValid($conversationId) ? Uuid::fromString($conversationId)->getBytes() : null,
                 'trigger_kind' => mb_substr($triggerKind, 0, 24),
                 'toolkit' => mb_substr($toolkit, 0, 64),
                 'tool_name' => mb_substr($toolName, 0, 128),
                 'status' => $status,
                 'duration_ms' => $durationMs,
+                'cost_micro_usd' => max(0, $cost),
                 'error_message' => $error === null ? null : mb_substr($error, 0, 500),
                 'payload_summary' => json_encode($summary, JSON_THROW_ON_ERROR),
                 'created_at' => self::nowSql(),
@@ -884,6 +1112,8 @@ final class ComposioConnector
                 'id' => ParameterType::BINARY,
                 'workspace_id' => ParameterType::BINARY,
                 'webinar_id' => ParameterType::BINARY,
+                'user_id' => ParameterType::BINARY,
+                'conversation_id' => ParameterType::BINARY,
             ]);
         } catch (Throwable) {
             // Best-effort log.

@@ -58,7 +58,9 @@ use Conversation\Application\Tools\SearchStyleReferencesTool;
 use Conversation\Application\Tools\SynthesizeWebinarInsightsTool;
 use Conversation\Application\Tools\UpdateProgressTool;
 use Conversation\Application\Tools\UpdateScenarioTool;
+use Conversation\Application\Tools\FindConnectedToolsTool;
 use Conversation\Application\Tools\UseKnowledgeAssetTool;
+use Conversation\Application\Tools\UseConnectedToolTool;
 use Conversation\Application\Tools\ValidateScenarioTool;
 use Conversation\Application\Tools\WriteDocumentTool;
 use Conversation\Application\Tools\LearnerQuestionsTool;
@@ -126,6 +128,9 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         // Enterprise Knowledge Base RAG search & company visual/media asset importer.
         SearchKnowledgeBaseTool::class,
         UseKnowledgeAssetTool::class,
+        // The apps the company connected, from the chat (05/12).
+        FindConnectedToolsTool::class,
+        UseConnectedToolTool::class,
         // Bidirectional product visual capture & workspace media importer (Chantier 3).
         CaptureProductVisualTool::class,
         ImportMediaToProjectTool::class,
