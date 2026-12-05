@@ -3,7 +3,7 @@ import { Link, NavLink } from 'react-router-dom';
 import { Award, BookOpen, ChevronDown, Equal, House, LayoutGrid, LogOut, ShoppingBag, ShoppingCart } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { api, boot, cn } from '../lib';
-import { Logo, ThemeToggle } from '../shell';
+import { Logo, ThemeToggle } from './brand';
 import { Button } from './button';
 import { Dialog, SheetContent } from './dialog';
 import { IconButton } from './icon-button';
@@ -274,6 +274,7 @@ export function PublicFrame({
                             : <a href="/login" className="transition-colors hover:text-label-1">{__('Sign in')}</a>}
                         {boot.policies?.tos && <a href="/policies/terms" className="transition-colors hover:text-label-1">{__('Terms of service')}</a>}
                         {boot.policies?.privacy && <a href="/policies/privacy" className="transition-colors hover:text-label-1">{__('Privacy policy')}</a>}
+                        {boot.policies?.refund && <a href="/policies/refund" className="transition-colors hover:text-label-1">{__('Refund policy')}</a>}
                     </nav>
                 </div>
             </footer>

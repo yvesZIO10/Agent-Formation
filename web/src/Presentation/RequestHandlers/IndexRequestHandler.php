@@ -9,6 +9,7 @@ use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Route;
 use Presentation\Middlewares\ViewMiddleware;
 use Presentation\Response\ViewResponse;
+use Presentation\Security\CanonicalPublicUrl;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -19,6 +20,11 @@ use Psr\Http\Server\RequestHandlerInterface;
 class IndexRequestHandler extends AbstractRequestHandler implements
     RequestHandlerInterface
 {
+    public function __construct(
+        private CanonicalPublicUrl $urls,
+    ) {
+    }
+
     /**
      * @param ServerRequestInterface $request
      * @return ResponseInterface
@@ -31,6 +37,8 @@ class IndexRequestHandler extends AbstractRequestHandler implements
             'page' => [
                 'description' => __('Software tutorials filmed by an AI and kept up to date, for companies.'),
                 'indexable' => true,
+                'url' => $this->urls->forPath('/'),
+                'image' => $this->urls->forPath('/images/og/landing.jpg'),
             ],
         ]);
     }

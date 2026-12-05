@@ -9,6 +9,7 @@ use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Route;
 use Presentation\Middlewares\ViewMiddleware;
 use Presentation\Response\ViewResponse;
+use Presentation\Security\CanonicalPublicUrl;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -22,6 +23,11 @@ use Psr\Http\Server\RequestHandlerInterface;
 #[Route(path: '/[locale:locale]?/produit/[agents-live|sop-studio|capsules|formations|apprenants:slug]', method: RequestMethod::GET)]
 class ProductPageRequestHandler extends AbstractRequestHandler implements RequestHandlerInterface
 {
+    public function __construct(
+        private CanonicalPublicUrl $urls,
+    ) {
+    }
+
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $pages = [
@@ -46,10 +52,18 @@ class ProductPageRequestHandler extends AbstractRequestHandler implements Reques
                 __('An assistant that answers from your courses and procedures and opens the video at the right moment, a catalogue that is easy to search, and a certificate at the end of each course: on a computer or a phone.'),
             ],
         ];
-        [$title, $description] = $pages[(string) $request->getAttribute('slug')];
+        $slug = (string) $request->getAttribute('slug');
+        [$title, $description] = $pages[$slug];
 
         return new ViewResponse('/templates/product.twig', [
-            'page' => ['title' => $title, 'description' => $description, 'indexable' => true],
+            'page' => [
+                'title' => $title,
+                'description' => $description,
+                'indexable' => true,
+                'url' => $this->urls->forPath('/produit/' . $slug),
+                // the poster of the page's film
+                'image' => $this->urls->forPath('/images/og/' . $slug . '.jpg'),
+            ],
         ]);
     }
 }
