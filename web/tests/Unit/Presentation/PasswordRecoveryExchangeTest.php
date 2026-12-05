@@ -116,9 +116,15 @@ final class PasswordRecoveryExchangeTest extends TestCase
 
         $template = file_get_contents('resources/views/templates/product.twig');
         self::assertIsString($template);
-        foreach (['script-tags', 'googletagmanager', 'intercom', 'onesignal'] as $needle) {
+        foreach (['googletagmanager', 'intercom', 'onesignal'] as $needle) {
             self::assertStringNotContainsString($needle, strtolower($template));
         }
+        // The audience tools are drawn only for the public marketing pages (page.url), which this page is not.
+        self::assertArrayNotHasKey('url', (array) ($response->getData()['page'] ?? []));
+        self::assertMatchesRegularExpression(
+            "~\{% if page\.url is defined %\}\s*\{% set tracking = include\('/snippets/script-tags/head\.twig'\)~",
+            $template,
+        );
     }
 
     public function testSameOriginPostUsesCookieAndClearsItAfterReset(): void

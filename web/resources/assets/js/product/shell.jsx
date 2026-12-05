@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-    Award, Banknote, Bell, BookMarked, BookOpen, BookOpenText, Building2, ChartNoAxesColumn, Check, ChevronRight, ChevronsUpDown, ClipboardList, CreditCard, Equal, Folder, FolderPlus, GraduationCap, House, LibraryBig, Lightbulb, LogOut, Mail, MonitorSmartphone, Moon, MoreHorizontal, Palette, PanelLeft, Pencil, Pin, PinOff, Plus, Radio, Route as RouteIcon, Search, Settings, ShieldCheck, ShoppingBag, Sparkles, Sun, Trash2, UserRound, Users, UsersRound, X,
+    Award, Banknote, Bell, BookMarked, BookOpen, BookOpenText, Building2, ChartNoAxesColumn, Check, ChevronRight, ChevronsUpDown, ClipboardList, CreditCard, Equal, Folder, FolderPlus, GraduationCap, House, LibraryBig, Lightbulb, LogOut, Mail, MonitorSmartphone, MoreHorizontal, Palette, PanelLeft, Pencil, Pin, PinOff, Plus, Radio, Route as RouteIcon, Search, Settings, ShieldCheck, ShoppingBag, Sparkles, Trash2, UserRound, Users, UsersRound, X,
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
@@ -19,6 +19,9 @@ import {
 import { IconButton } from './ui/icon-button';
 import { Tooltip } from './ui/tooltip';
 import { Alert, badgeLink } from './ui/misc';
+import { Logo, ThemeToggle } from './ui/brand';
+
+export { Logo, ThemeToggle };
 
 const Session = createContext(null);
 export const useSession = () => useContext(Session);
@@ -58,19 +61,6 @@ export const logout = async () => {
     window.location.href = '/login';
 };
 
-export function Logo({ className }) {
-    return (
-        <span className={cn('inline-flex items-center gap-1.5 font-serif text-lg font-semibold tracking-tight text-foreground', className)}>
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="4 3 56 59" fill="none" className="size-6 shrink-0" aria-hidden="true">
-                <path d="M8.5 9.5 46.5 6.8 56.5 14.5V52.5C56.5 54.4 55.1 55.9 53.2 56.1L17.5 58.6 8.5 46.8V9.5Z" fill="#fa5d19" />
-                <path d="M8.5 9.5 46.5 6.8 56.5 14.5V52.5C56.5 54.4 55.1 55.9 53.2 56.1L17.5 58.6 8.5 46.8V9.5Z" stroke="currentColor" strokeWidth="4.6" strokeLinejoin="round" />
-                <path d="M8.5 9.5 17.5 17.2 56.5 14.5M17.5 17.2V58.6" stroke="currentColor" strokeWidth="4.2" strokeLinejoin="round" strokeLinecap="round" />
-            </svg>
-            <span className="truncate">{boot.site_name}</span>
-        </span>
-    );
-}
-
 /**
  * The colour of a company over its whole space (lot 6, palier 7, PR 5): as chosen in the light theme, lightened in
  * the dark one when it is dark, so that it reads; the text on it black or white, whichever contrasts most.
@@ -93,37 +83,6 @@ function Brand({ workspace }) {
     return workspace && !workspace.is_personal && workspace.logo_url
         ? <img src={workspace.logo_url} alt={workspace.name} className="h-8 w-auto max-w-40 rounded-md bg-white object-contain p-1" />
         : <Logo className="text-base" />;
-}
-
-export function ThemeToggle() {
-    const [mode, setMode] = useState(document.documentElement.dataset.mode);
-    useEffect(() => {
-        document.documentElement.dataset.mode = mode;
-    }, [mode]);
-
-    const toggle = () => {
-        const next = mode === 'dark' ? 'light' : 'dark';
-        const root = document.documentElement;
-        root.classList.add('theme-switching');
-        root.dataset.mode = next;
-        try {
-            localStorage.setItem('mode_preference', next);
-        } catch {
-            // Remembered for this page only.
-        }
-        setMode(next);
-        // Force style recalc before restoring transitions on the next paint frame.
-        void root.offsetHeight;
-        window.requestAnimationFrame(() => {
-            window.requestAnimationFrame(() => root.classList.remove('theme-switching'));
-        });
-    };
-
-    return (
-        <IconButton onClick={toggle} label={mode === 'dark' ? __('Light theme') : __('Dark theme')} tooltip="top">
-            {mode === 'dark' ? <Sun /> : <Moon />}
-        </IconButton>
-    );
 }
 
 /**

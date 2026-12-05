@@ -20,7 +20,7 @@ import { contents } from './courses';
 import { duration } from './library';
 import { CourseReader, Sections } from './course-preview';
 import { CourseReviews, RatingLine } from './reviews';
-import { addToBasket, useBasket } from './basket';
+import { addToBasket, useBasket } from './basket-state';
 import { ReportButton } from './moderation';
 
 const ALL = 'all';
