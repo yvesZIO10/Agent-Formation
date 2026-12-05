@@ -33,6 +33,9 @@ final class DeleteWorkspaceTest extends TestCase
             $calls[] = 'remove';
             return $repository;
         });
+        $repository->method('flush')->willReturnCallback(function () use (&$calls): void {
+            $calls[] = 'flush';
+        });
         $commands = $this->createMock(Dispatcher::class);
         $commands->method('dispatch')->willReturnCallback(function (object $command) use (&$calls, $workspace) {
             self::assertInstanceOf(CancelSubscriptionCommand::class, $command);
@@ -43,7 +46,7 @@ final class DeleteWorkspaceTest extends TestCase
 
         $this->handler($repository, $commands)->handle(new DeleteWorkspaceCommand($workspace));
 
-        self::assertSame(['cancel', 'remove'], $calls);
+        self::assertSame(['cancel', 'remove', 'flush'], $calls);
     }
 
     public function testARefusalOfTheProviderStopsTheDeletion(): void
