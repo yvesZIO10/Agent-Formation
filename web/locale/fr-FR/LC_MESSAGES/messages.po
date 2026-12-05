@@ -51726,8 +51726,8 @@ msgstr "Mots de passe gardés hachés, tentatives limitées à la connexion et �
 msgid "Encrypted backups, every night"
 msgstr "Des sauvegardes chiffrées, chaque nuit"
 
-msgid "The database and the files are backed up every night, encrypted, in a storage apart, and kept 30 days. A restore checks the backup before replacing anything."
-msgstr "La base et les fichiers sont sauvegardés chaque nuit, chiffrés, dans un stockage à part, et gardés 30 jours. Une restauration vérifie la sauvegarde avant de remplacer quoi que ce soit."
+msgid "The database and the files are backed up every night, encrypted, in a storage apart. Each backup is erased after 30 days: the data of a deleted company leaves the platform at once, and the backups within 30 days. A restore checks the backup before replacing anything."
+msgstr "La base et les fichiers sont sauvegardés chaque nuit, chiffrés, dans un stockage à part. Chaque sauvegarde est effacée au bout de 30 jours : les données d'une entreprise supprimée quittent la plateforme tout de suite, et les sauvegardes en 30 jours au plus. Une restauration vérifie la sauvegarde avant de remplacer quoi que ce soit."
 
 msgid "A server watched over"
 msgstr "Un serveur surveillé"

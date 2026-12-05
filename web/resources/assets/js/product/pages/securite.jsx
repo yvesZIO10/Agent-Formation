@@ -41,7 +41,7 @@ const protections = () => [
     {
         icon: DatabaseBackup,
         title: __('Encrypted backups, every night'),
-        text: __('The database and the files are backed up every night, encrypted, in a storage apart, and kept 30 days. A restore checks the backup before replacing anything.'),
+        text: __('The database and the files are backed up every night, encrypted, in a storage apart. Each backup is erased after 30 days: the data of a deleted company leaves the platform at once, and the backups within 30 days. A restore checks the backup before replacing anything.'),
         proof: 'AES-256 · 30 j',
     },
     {
