@@ -57,6 +57,7 @@ export function LandingFooter() {
                             <Item href="/#securite">{__('Security')}</Item>
                             <Item href="/#tarifs">{__('Pricing')}</Item>
                             <Item href="/#questions">{__('Questions')}</Item>
+                            <Item href="/contact">{__('Contact')}</Item>
                         </Column>
                         <Column title={__('Courses')}>
                             <Item to="/formations">{__('Explore open courses')}</Item>

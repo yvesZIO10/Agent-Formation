@@ -56,6 +56,7 @@ const BuyerSignup = page(() => import('./pages/purchases'), 'BuyerSignup');
 const MyPurchases = page(() => import('./pages/purchases'), 'MyPurchases');
 const BasketPage = page(() => import('./pages/basket'), 'BasketPage');
 const Policy = page(() => import('./pages/policy'), 'Policy');
+const ContactPage = page(() => import('./pages/contact'), 'ContactPage');
 const ModulePage = page(() => import('./pages/modules/ModulePage'), 'ModulePage');
 const Sales = page(() => import('./pages/sales'), 'Sales');
 const MyCertificates = page(() => import('./pages/certificates'), 'MyCertificates');
@@ -125,6 +126,7 @@ function App() {
                 <Route path="/formations/panier" element={<BasketPage />} />
                 <Route path="/formations/mes-achats" element={<MyPurchases />} />
                 <Route path="/formations/mes-achats/:workspace/:id" element={<BoughtCourse />} />
+                <Route path="/contact" element={<ContactPage />} />
                 <Route path="/produit/:slug" element={<ModulePage notFound={<NotFound />} />} />
                 <Route path="/w/:slug" element={<PublicWebinarPage />} />
                 <Route path="/w/:slug/live" element={<WebinarLiveRoom />} />

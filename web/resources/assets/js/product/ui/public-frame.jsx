@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { Award, BookOpen, ChevronDown, Equal, House, LayoutGrid, LogOut, ShoppingBag, ShoppingCart } from 'lucide-react';
 import { __ } from '../../base/translate';
@@ -49,6 +49,15 @@ export function PublicFrame({
     cta = null,
 }) {
     const [menuOpen, setMenuOpen] = useState(false);
+    // A live demo of the platform (cta.demo, see landingCta): /embed/demo.js opens it over the page, once loaded.
+    useEffect(() => {
+        if (!cta?.demo || document.querySelector('script[data-demo-embed]')) return;
+        const script = Object.assign(document.createElement('script'), { src: '/embed/demo.js', async: true });
+        script.dataset.demoEmbed = '';
+        script.dataset.demo = cta.demo;
+        script.dataset.floating = 'false';
+        document.body.appendChild(script);
+    }, [cta?.demo]);
     // the landing's header carries anchors and the call to action: it keeps the compact menu up to lg, never wraps
     const loginHref = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
 
@@ -138,7 +147,7 @@ export function PublicFrame({
                                     {__('Sign in')}
                                 </a>
                                 {cta ? (
-                                    <a href={cta.href} className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#FA5D19] px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-[#E54E0D]">
+                                    <a href={cta.href} data-demo-trigger={cta.demo} className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#FA5D19] px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-[#E54E0D]">
                                         {cta.label}
                                     </a>
                                 ) : boot.signup && (
@@ -227,7 +236,7 @@ export function PublicFrame({
                                             <>
                                                 {cta && (
                                                     <Button asChild className="w-full">
-                                                        <a href={cta.href}>{cta.label}</a>
+                                                        <a href={cta.href} data-demo-trigger={cta.demo}>{cta.label}</a>
                                                     </Button>
                                                 )}
                                                 {boot.signup && cta?.href !== '/signup' && (
@@ -269,6 +278,7 @@ export function PublicFrame({
                         <Link to="/" className="transition-colors hover:text-label-1">{__('Home')}</Link>
                         <Link to="/formations" className="transition-colors hover:text-label-1">{__('Courses')}</Link>
                         <a href="/verifier" className="transition-colors hover:text-label-1">{__('Verify a certificate')}</a>
+                        <a href="/contact" className="transition-colors hover:text-label-1">{__('Contact')}</a>
                         {boot.signed_in
                             ? !boot.buyer_only && <a href="/app" className="transition-colors hover:text-label-1">{__('My space')}</a>
                             : <a href="/login" className="transition-colors hover:text-label-1">{__('Sign in')}</a>}

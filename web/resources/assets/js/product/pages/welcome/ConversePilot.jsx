@@ -1,9 +1,9 @@
 import { Clapperboard, Lock, MessageCircle, Users } from 'lucide-react';
 import { __ } from '../../../base/translate';
-import { BracketBadge, BracketIcon, CtaButton } from './ConversePrimitives';
+import { BracketAction, BracketBadge, BracketIcon, CtaButton } from './ConversePrimitives';
 
 // What the pilot companies get: only what the founding team can keep (decided on 04/12/2026).
-// The number of places and the direct contact come from the founder; until then the page says « limited ».
+// The number of places comes from the founder; until then the page says « limited ». Applying goes by /contact.
 const promises = () => [
     { icon: Clapperboard, title: __('Your first tutorial, filmed with you'), text: __('We sit with your team and film the first tutorial on your own software.') },
     { icon: Lock, title: __('The pilot price, locked for 12 months'), text: __('The prices you see today stay yours for a year, whatever comes next.') },
@@ -31,7 +31,10 @@ export function ConversePilot({ cta }) {
                         <p className="text-sm leading-7 text-label-2 sm:text-base">
                             {__('DemoBox is starting out: your feedback decides what comes next.')}
                         </p>
-                        {cta && <CtaButton cta={cta} />}
+                        <div className="flex flex-wrap items-center gap-3 lg:justify-end">
+                            <BracketAction href="/contact?sujet=pilote">{__('Apply for the pilot')}</BracketAction>
+                            {cta && <CtaButton cta={cta} />}
+                        </div>
                     </div>
                 </div>
 

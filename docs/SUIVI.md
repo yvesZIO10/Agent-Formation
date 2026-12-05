@@ -102,6 +102,17 @@ Dernière mise à jour : 05/12/2026, avec le site mis à niveau d'un SaaS (PR 1 
   - **Mesure d'audience et cookies** : Google Analytics, Tag Manager et Intercom (Réglages › Balises) n'étaient chargés nulle part. Ils le sont maintenant, mais seulement après « Accepter » dans un bandeau où « Refuser » pèse autant. Sans balise réglée, pas de bandeau.
   - **Plus léger** : la landing chargeait 2,5 Mo de JavaScript, elle en charge 586 Ko. Chaque écran de l'app se charge à sa première ouverture.
   - **Pieds de page** : le lien vers la politique de remboursement, et les réseaux sociaux de Réglages › Coordonnées publiques s'ils sont remplis.
+- **Le site comme un SaaS, PR 2 sur 7 : parler à quelqu'un (05/12)**.
+  - **Une page `/contact`** :
+    - un formulaire : nom, entreprise, e-mail, téléphone, ce que la personne souhaite (une démo, un devis, le pilote), la taille de l'équipe, le logiciel à apprendre et un message ;
+    - le message t'arrive par e-mail, et tu y réponds directement à la personne ;
+    - rien n'est gardé en base ;
+    - 5 messages par heure au plus depuis une même connexion, et un champ caché écarte les robots.
+  - **Trois nouveaux réglages** dans Admin › Réglages › Général : e-mail de contact, numéro WhatsApp, lien de prise de rendez-vous.
+    - Chacun s'affiche sur la page Contact s'il est rempli.
+    - Sans e-mail de contact, les messages partent à `ADMIN_EMAIL`.
+  - **La démo en direct s'ouvre sur place** : si le lien de démo des réglages est une page `/w/…` de la plateforme, le bouton principal du site l'ouvre par-dessus la page, sans la quitter.
+  - **Partout** : « Contact » dans l'en-tête et les pieds de page, et « Candidater au pilote » dans la section du programme pilote.
 - **CI au vert** : fusionnée le 01/12 (PR 218). La suite PHP repasse (2023 tests), avec le style et l'analyse statique. Trois régressions corrigées au passage : la voix par défaut qui faisait échouer le montage, l'effacement des données d'une personne qui refusait de tourner (13 tables non classées), et une erreur de l'agent dès qu'il modifiait une formation existante. 110 routes nouvelles sont maintenant testées contre un accès d'une autre entreprise. **À revoir** : les routes publiques des webinaires en direct, ouvertes sans compte, ne sont couvertes par aucun test d'isolation.
 - **Prochaine étape** : la PR 6 de mise en ligne part dès que tes comptes sont créés (Cloudflare, Hetzner, Brevo, Better Stack, Microsoft Partner Center ; essai MSIX sur ton PC en mode développeur).
 - **En parallèle** : ton test du lot 7 et du palier 7, en une séance (section 3).

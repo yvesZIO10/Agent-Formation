@@ -195,10 +195,14 @@ class EmailService
         usleep(250_000 * $attempt);
     }
 
-    /** A plain-text message, for operations alerts that must not depend on a template. */
-    public function sendTextOrFail(array $recipients, string $subject, string $text): void
+    /** A plain-text message, for operations alerts and the contact form, that must not depend on a template. */
+    public function sendTextOrFail(array $recipients, string $subject, string $text, ?string $replyTo = null): void
     {
-        $this->transport->send($this->createEmail()->to(...$recipients)->subject($subject)->text($text));
+        $email = $this->createEmail()->to(...$recipients)->subject($subject)->text($text);
+        if ($replyTo !== null) {
+            $email->replyTo($replyTo);
+        }
+        $this->transport->send($email);
     }
 
     private function createEmail(): Email

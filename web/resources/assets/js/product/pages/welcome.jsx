@@ -29,7 +29,8 @@ export function landingCta() {
             ? { label: __('My purchases'), href: '/formations/mes-achats', spa: true }
             : { label: __('Open my studio'), href: '/app/chat', spa: true };
     }
-    if (boot.demo_url) return { label: __('See the live demo'), href: boot.demo_url, spa: false };
+    // a demo of the platform itself (/w/<slug>) opens over the page, by /embed/demo.js (ui/public-frame.jsx)
+    if (boot.demo_url) return { label: __('See the live demo'), href: boot.demo_url, spa: false, demo: boot.demo_url.match(/^\/w\/([^/?#]+)/)?.[1] };
     return boot.signup
         ? { label: __('Register your company'), href: '/signup', spa: false }
         : { label: __('Sign in'), href: '/login', spa: false };
@@ -113,6 +114,7 @@ export function landingFrame(cta) {
         links: [
             { label: __('How it works'), href: '/#comment-ca-marche' },
             { label: __('Pricing'), href: '/#tarifs' },
+            { label: __('Contact'), href: '/contact' },
         ],
         cta: boot.signed_in ? null : cta,
     };
