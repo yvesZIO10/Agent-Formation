@@ -91,6 +91,13 @@ final class Qdrant
         $this->call('POST', "/collections/{$this->collection}/points/delete?wait=true", ['filter' => ['must' => [['key' => 'course', 'match' => ['value' => $course]]]]]);
     }
 
+    /** Every point of a company: it was deleted. */
+    public function forgetWorkspace(string $workspace): void
+    {
+        $this->ensure();
+        $this->call('POST', "/collections/{$this->collection}/points/delete?wait=true", ['filter' => ['must' => [['key' => 'workspace', 'match' => ['value' => $workspace]]]]]);
+    }
+
     /**
      * The fragments closest to a question, by meaning and by words fused (reciprocal rank), within one company and
      * the courses given; a search by words alone when the meaning is unknown.
