@@ -505,7 +505,9 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /robots.txt',
         'GET /sitemap.xml',
         // The contact page and its form: a message by e-mail, nothing of a company (ContactRequestHandler).
-        'GET /[locale:locale]?/[contact:page]',
+        'GET /[locale:locale]?/[contact|tarifs:page]',
+        // The prices of the active plans, for the public site (PublicPricingRequestHandler).
+        'GET /api/public/pricing',
         'POST /api/contact',
         // The relay of the live rooms, a container of the platform: its own secret (X-Webinar-Relay-Secret), 403 for anyone else.
         'POST /api/internal/webinar-relay/room-config',

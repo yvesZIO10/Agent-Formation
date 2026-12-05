@@ -113,7 +113,7 @@ export function landingFrame(cta) {
         menus: landingMenus(),
         links: [
             { label: __('How it works'), href: '/#comment-ca-marche' },
-            { label: __('Pricing'), href: '/#tarifs' },
+            { label: __('Pricing'), href: '/tarifs' },
             { label: __('Contact'), href: '/contact' },
         ],
         cta: boot.signed_in ? null : cta,

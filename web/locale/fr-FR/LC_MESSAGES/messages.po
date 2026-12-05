@@ -51575,3 +51575,96 @@ msgstr "Votre page Calendly ou équivalent, sur la page Contact. Vide : non affi
 
 msgid "Your name and a valid e-mail address are needed to answer you."
 msgstr "Votre nom et une adresse e-mail valide sont nécessaires pour vous répondre."
+
+msgid "A clear price,"
+msgstr "Un prix clair,"
+
+msgid "by the seat."
+msgstr "au siège."
+
+msgid "A question about the prices?"
+msgstr "Une question sur les prix ?"
+
+msgid "We answer you."
+msgstr "On vous répond."
+
+msgid "All the pricing details"
+msgstr "Tout le détail des tarifs"
+
+msgid "Ask for a quote"
+msgstr "Demander un devis"
+
+msgid "Ask for a quote with the number of seats you need: we send it to you, ready for your purchasing department."
+msgstr "Demandez un devis avec le nombre de sièges qu’il vous faut : nous vous l’envoyons, prêt pour votre service achats."
+
+msgid "By the seat, in CFA francs: a Creator seat for those who make the courses, a Learner seat at a small price for those who follow them. Paid with Paystack or on quote."
+msgstr "Au siège, en francs CFA : un siège Créateur pour ceux qui font les formations, un siège Apprenant à petit prix pour ceux qui les suivent. Payé avec Paystack ou sur devis."
+
+msgid "Can we change the number of seats?"
+msgstr "Peut-on changer le nombre de sièges ?"
+
+msgid "Yes, whenever you want, from the Subscription page of your space: a seat added is paid at the prorata and usable at once; a seat removed goes at the renewal."
+msgstr "Oui, quand vous voulez, depuis la page Abonnement de votre espace : un siège ajouté se paie au prorata et sert tout de suite ; un siège retiré part au renouvellement."
+
+msgid "Do we get a receipt?"
+msgstr "Reçoit-on un reçu ?"
+
+msgid "Each payment has its receipt, in the Subscription page of your space, ready to print for your accounts."
+msgstr "Chaque paiement a son reçu, dans la page Abonnement de votre espace, prêt à imprimer pour votre comptabilité."
+
+msgid "How do we stop?"
+msgstr "Comment arrêter ?"
+
+msgid "From the Subscription page. Nothing is renewed any more, and your space stays open until the end of the period already paid."
+msgstr "Depuis la page Abonnement. Plus rien n’est renouvelé, et votre espace reste ouvert jusqu’à la fin de la période déjà payée."
+
+msgid "In which currency?"
+msgstr "Dans quelle monnaie ?"
+
+msgid "In CFA francs, paid with Paystack."
+msgstr "En francs CFA, payés avec Paystack."
+
+msgid "On quote"
+msgstr "Sur devis"
+
+msgid "Online, with Paystack"
+msgstr "En ligne, avec Paystack"
+
+msgid "Our company pays by purchase order: how do we do?"
+msgstr "Notre entreprise paie sur bon de commande : comment faire ?"
+
+msgid "Pay by the year"
+msgstr "Payer à l’année"
+
+msgid "Pay the way"
+msgstr "Payez comme"
+
+msgid "your company pays."
+msgstr "votre entreprise paie."
+
+msgid "Paying"
+msgstr "Payer"
+
+msgid "With a quote"
+msgstr "Sur devis"
+
+msgid "You choose your seats in your space and you pay online. The subscription renews itself, and you change it whenever you want."
+msgstr "Vous choisissez vos sièges dans votre espace et vous payez en ligne. L’abonnement se renouvelle seul, et vous le modifiez quand vous voulez."
+
+msgid "You pay for those who create the courses and, at a small price, for those who follow them. Nothing else to buy, nothing to install for your learners."
+msgstr "Vous payez pour ceux qui créent les formations et, à petit prix, pour ceux qui les suivent. Rien d’autre à acheter, rien à installer pour vos apprenants."
+
+msgid "Your company goes through a purchase order? Tell us how many seats: we send you a quote for your purchasing department."
+msgstr "Votre entreprise passe par un bon de commande ? Dites-nous combien de sièges : nous vous envoyons un devis pour votre service achats."
+
+msgid "Your year"
+msgstr "Votre année"
+
+msgid "per seat, per year"
+msgstr "par siège et par an"
+
+msgid "Each extra minute of film: :price."
+msgstr "Chaque minute de film en plus : :price."
+
+msgid "One seat for those who create, one at a small price for those who learn. Change the numbers: the total adds itself up."
+msgstr "Un siège pour ceux qui créent, un siège à petit prix pour ceux qui apprennent. Changez les nombres : le total se calcule tout seul."
