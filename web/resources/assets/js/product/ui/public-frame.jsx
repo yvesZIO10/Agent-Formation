@@ -6,8 +6,8 @@ import { api, boot, cn } from '../lib';
 import { Logo, ThemeToggle } from '../shell';
 import { Button } from './button';
 import { Dialog, SheetContent } from './dialog';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu';
 import { IconButton } from './icon-button';
+import { MegaMenu } from './mega-menu';
 
 const signOutPublic = async (redirect = '/formations') => {
     await api('POST', '/logout').catch(() => {});
@@ -32,7 +32,7 @@ const mobileRow = (active) => cn(
  * Shared public frame for the Landing Page (`/`) and the Open E-learning (`/formations*`):
  * Firecrawl-inspired architectural header with continuous hairline rails, top announcement pill,
  * centered 3-column navigation, soft-stone CTA pill, and unified footer.
- * The landing passes its own `announcement` ({ text, action, href }), `menu` ({ label, items: [{ label, text, href }] }),
+ * The landing passes its own `announcement` ({ text, action, href }), `menus` (wide menus, ui/mega-menu.jsx),
  * `links` ([{ label, href }]) and `cta`
  * ({ label, href }): its banner and menu lead to the sale, not to the catalogue; the catalogue keeps the defaults.
  */
@@ -44,7 +44,7 @@ export function PublicFrame({
     signOutRedirect = '/formations',
     footer = null,
     announcement = null,
-    menu = null,
+    menus = null,
     links = null,
     cta = null,
 }) {
@@ -89,23 +89,7 @@ export function PublicFrame({
 
                     {/* Center: Clean Firecrawl-style navigation links */}
                     <nav className={cn('hidden items-center justify-center gap-7', links ? 'lg:flex' : 'md:flex')} aria-label={__('Main menu')}>
-                        {menu && (
-                            <DropdownMenu modal={false}>
-                                <DropdownMenuTrigger className={cn(navLink(false), 'outline-none data-[state=open]:text-label-1')}>
-                                    {menu.label}<ChevronDown className="size-3.5" aria-hidden />
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="center" className="w-80 p-2">
-                                    {menu.items.map((m) => (
-                                        <DropdownMenuItem key={m.href} asChild className="h-auto items-start py-2">
-                                            <a href={m.href} className="grid gap-0.5">
-                                                <span className="font-medium text-label-1">{m.label}</span>
-                                                {m.text && <span className="text-xs leading-5 text-label-2">{m.text}</span>}
-                                            </a>
-                                        </DropdownMenuItem>
-                                    ))}
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        )}
+                        {menus?.map((m) => <MegaMenu key={m.label} menu={m} triggerClassName={navLink(false)} />)}
                         {links ? links.map((l) => <a key={l.href} href={l.href} className={navLink(false)}>{l.label}</a>) : <>
                         <NavLink to="/formations" end className={({ isActive }) => navLink(isActive)}>
                             {__('Courses')}
@@ -194,11 +178,16 @@ export function PublicFrame({
                                         <NavLink to="/" end onClick={() => setMenuOpen(false)} className={({ isActive }) => mobileRow(isActive)}>
                                             <House aria-hidden />{__('Home')}
                                         </NavLink>
-                                        {menu && <>
-                                            <span className="px-3 pb-1 pt-2 font-mono text-[10px] uppercase tracking-[0.12em] text-label-3">{menu.label}</span>
-                                            {menu.items.map((m) => <a key={m.href} href={m.href} onClick={() => setMenuOpen(false)} className={mobileRow(false)}>{m.label}</a>)}
-                                            <span className="my-1 h-px bg-hairline" aria-hidden="true" />
-                                        </>}
+                                        {menus?.map((menu) => (
+                                            <div key={menu.label} className="grid gap-1">
+                                                <span className="px-3 pb-1 pt-2 font-mono text-[10px] uppercase tracking-[0.12em] text-label-3">{menu.label}</span>
+                                                {menu.columns.flatMap((c) => c.items).map((m) => {
+                                                    const Icon = m.icon;
+                                                    return <a key={m.href} href={m.href} onClick={() => setMenuOpen(false)} className={mobileRow(false)}>{Icon && <Icon className="!text-[#FA5D19]" aria-hidden />}{m.label}</a>;
+                                                })}
+                                                <span className="my-1 h-px bg-hairline" aria-hidden="true" />
+                                            </div>
+                                        ))}
                                         {links ? links.map((l) => <a key={l.href} href={l.href} onClick={() => setMenuOpen(false)} className={mobileRow(false)}>{l.label}</a>) : <>
                                         <NavLink to="/formations" end onClick={() => setMenuOpen(false)} className={({ isActive }) => mobileRow(isActive)}>
                                             <BookOpen aria-hidden />{__('Courses')}

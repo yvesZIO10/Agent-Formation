@@ -73,7 +73,15 @@ export function ModulePage({ notFound }) {
     useEffect(() => {
         if (page) document.title = `${page.name} · DemoBox`;
     }, [page]);
-    useEffect(() => { window.scrollTo(0, 0); }, [slug]);
+    // on arrival: the top of the page, or the section the address names (the header's menus lead to sections)
+    useEffect(() => {
+        const id = decodeURIComponent(window.location.hash.slice(1));
+        if (!id) { window.scrollTo(0, 0); return undefined; }
+        // once the page is drawn, then once more when its films and pictures have taken their place
+        const go = () => document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'instant' }); // an arrival, not a move: no smooth scroll to be cut short
+        const timers = [150, 800].map((ms) => window.setTimeout(go, ms));
+        return () => timers.forEach(window.clearTimeout);
+    }, [slug]);
     if (!page) return notFound;
     if (page.slug === 'agents-live') return <AgentsLivePage page={page} cta={cta} />; // told by its film
     if (page.slug === 'sop-studio') return <SopStudioPage page={page} cta={cta} />;

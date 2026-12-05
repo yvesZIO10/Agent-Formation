@@ -242,7 +242,7 @@ export function ScrollStory({ badge, title, lead, steps, onSeek }) {
     const wide = typeof window !== 'undefined' && window.matchMedia?.('(min-width: 1024px)').matches;
 
     return (
-        <section className="bg-surface text-label-1">
+        <section id="comment-ca-marche" className="scroll-mt-20 bg-surface text-label-1">
             <div className={cn(wrap, 'flex flex-col gap-6')}>
                 <Reveal className="flex max-w-2xl flex-col gap-4">
                     <BracketBadge>{badge}</BracketBadge>

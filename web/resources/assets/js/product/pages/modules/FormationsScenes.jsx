@@ -223,7 +223,7 @@ export function UpdateByChapter({ page, onSeek }) {
     }, [phase]);
     const lead = page.features.find((f) => f.lead);
     return (
-        <section className="bg-surface text-label-1">
+        <section id="mise-a-jour" className="scroll-mt-20 bg-surface text-label-1">
             <div className={cn(wrap, 'grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]')}>
                 <Reveal className="flex flex-col gap-5">
                     <BracketBadge>{__('Updated by chapter')}</BracketBadge>
@@ -270,7 +270,7 @@ export function CheckCertificate({ onSeek }) {
     const [res, setRes] = useState(null); // null | 'ok' | 'unknown'
     const check = (e) => { e.preventDefault(); setRes(code.trim().toUpperCase() === CODE ? 'ok' : 'unknown'); };
     return (
-        <section className="bg-surface text-label-1">
+        <section id="attestation" className="scroll-mt-20 bg-surface text-label-1">
             <div className={cn(wrap, 'grid grid-cols-1 items-center gap-12 lg:grid-cols-2')}>
                 <Reveal delay={150} className="order-2 lg:order-1">
                     <div className={cn(card, 'relative flex flex-col items-center gap-2 overflow-hidden p-8 text-center')}>
@@ -305,7 +305,7 @@ export function CheckCertificate({ onSeek }) {
 const ICONS = [RefreshCw, Layers, Timer, Award, Users, ShoppingBag, GitBranch, MonitorPlay];
 export function FeatureGrid({ page, icons = ICONS }) {
     return (
-        <section className="bg-surface text-label-1">
+        <section id="fonctionnalites" className="scroll-mt-20 bg-surface text-label-1">
             <div className={cn(wrap, 'flex flex-col gap-10')}>
                 <Reveal className="flex max-w-2xl flex-col gap-4">
                     <BracketBadge>{__('Features')}</BracketBadge>

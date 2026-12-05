@@ -1,0 +1,101 @@
+import { useEffect, useRef, useState } from 'react';
+import { ArrowUpRight, ChevronDown } from 'lucide-react';
+import { cn } from '../lib';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu';
+import { Badge, badgeLink } from './misc';
+
+/**
+ * A menu of the public header that opens wide, as on Firecrawl: titled columns separated by hairlines, each entry
+ * with its icon, its name, one line of what it does and, if any, small links into the page; and a column of
+ * featured cards, the first one in the accent. Built on our DropdownMenu, so it keeps its keyboard, focus and motion.
+ * It opens on hover (with a mouse) as well as on click and with the keyboard; it waits a moment before closing, so the
+ * pointer can cross the gap to the panel, which stands a little below the header.
+ * menu = { label, columns: [{ title, items: [{ label, text, href, icon, tags: [{ label, href }] }] }],
+ *          featured: [{ badge, title, text, href, accent }] }
+ */
+export function MegaMenu({ menu, triggerClassName }) {
+    const cols = menu.columns.length + (menu.featured?.length ? 1 : 0);
+    const [open, setOpen] = useState(false);
+    const timer = useRef(null);
+    const stay = () => window.clearTimeout(timer.current);
+    const enter = (e) => { if (e.pointerType === 'mouse') { stay(); setOpen(true); } };
+    const leave = (e) => { if (e.pointerType === 'mouse') { stay(); timer.current = window.setTimeout(() => setOpen(false), 220); } };
+    useEffect(() => stay, []);
+    return (
+        <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
+            <DropdownMenuTrigger
+                onPointerEnter={enter}
+                onPointerLeave={leave}
+                // opened by the hover, a click with the mouse keeps it open instead of closing it
+                onPointerDown={(e) => { if (e.pointerType === 'mouse' && open) e.preventDefault(); }}
+                className={cn(triggerClassName, 'outline-none data-[state=open]:text-label-1 [&[data-state=open]>svg]:rotate-180')}
+            >
+                {menu.label}<ChevronDown className="size-3.5 transition-transform duration-200" aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+                align="center"
+                sideOffset={26}
+                onPointerEnter={enter}
+                onPointerLeave={leave}
+                // an invisible bridge over the gap above the panel, so the pointer never « leaves » on its way down
+                className="grid overflow-visible p-0 before:absolute before:inset-x-0 before:-top-7 before:h-7 before:content-['']"
+                style={{ width: `min(${cols * 320}px, calc(100vw - 2rem))`, gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+            >
+                {menu.columns.map((col, c) => (
+                    <div key={col.title} className={cn('flex min-w-0 flex-col', c > 0 && 'border-l border-hairline dark:border-white/[0.08]')}>
+                        <p className="border-b border-hairline px-6 py-4 text-[13px] text-label-3 dark:border-white/[0.08]">{col.title}</p>
+                        {col.items.map((item) => {
+                            const Icon = item.icon;
+                            return (
+                                <div key={item.href} className="group/item flex flex-col gap-2 border-b border-hairline px-3 py-2 last:border-b-0 dark:border-white/[0.08]">
+                                    <DropdownMenuItem asChild className="h-auto items-start gap-3 rounded-lg px-3 py-2.5 data-[highlighted]:bg-fill-1 [&_svg]:size-[18px]">
+                                        <a href={item.href}>
+                                            {Icon && <Icon className="mt-0.5 shrink-0 !text-[#FA5D19]" strokeWidth={1.75} aria-hidden />}
+                                            <span className="grid min-w-0 gap-0.5">
+                                                <span className="text-[15px] font-medium text-label-1 transition-colors group-hover/item:text-[#FA5D19]">{item.label}</span>
+                                                {item.text && <span className="text-sm leading-5 text-label-2">{item.text}</span>}
+                                            </span>
+                                        </a>
+                                    </DropdownMenuItem>
+                                    {item.tags?.length > 0 && (
+                                        <div className="flex flex-wrap gap-1.5 pb-1 pl-[42px]">
+                                            {item.tags.map((tag) => (
+                                                <DropdownMenuItem key={tag.href} asChild className={cn(badgeLink, 'h-auto gap-1 px-2 py-0.5 data-[highlighted]:bg-fill-1 [&_svg]:size-3')}>
+                                                    <a href={tag.href}>{tag.label}<ArrowUpRight aria-hidden /></a>
+                                                </DropdownMenuItem>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+                ))}
+                {menu.featured?.length > 0 && (
+                    <div className="flex min-w-0 flex-col border-l border-hairline dark:border-white/[0.08]">
+                        <p className="border-b border-hairline px-6 py-4 text-[13px] text-label-3 dark:border-white/[0.08]">{menu.featuredTitle}</p>
+                        {menu.featured.map((f) => (
+                            <DropdownMenuItem
+                                key={f.href}
+                                asChild
+                                className={cn(
+                                    'group/feat relative h-auto flex-col items-start gap-3 rounded-none px-6 py-6',
+                                    f.accent
+                                        ? 'bg-[#FA5D19] text-white data-[highlighted]:bg-[#E54E0D] [&_svg]:!text-white'
+                                        : 'border-b border-hairline last:border-b-0 data-[highlighted]:bg-fill-1 dark:border-white/[0.08]',
+                                )}
+                            >
+                                <a href={f.href}>
+                                    <ArrowUpRight className="absolute right-5 top-5 transition-transform group-hover/feat:-translate-y-0.5 group-hover/feat:translate-x-0.5" aria-hidden />
+                                    {f.badge && <Badge variant="outline" className={cn(f.accent ? 'border-white/60 text-white' : 'border-[#FA5D19]/40 bg-[#FA5D19]/10 text-[#FA5D19]')}>{f.badge}</Badge>}
+                                    <span className={cn('font-editorial text-[22px] leading-tight', f.accent ? 'text-white' : 'text-label-1')}>{f.title}</span>
+                                    {f.text && <span className={cn('text-sm leading-5', f.accent ? 'text-white/85' : 'text-label-2')}>{f.text}</span>}
+                                </a>
+                            </DropdownMenuItem>
+                        ))}
+                    </div>
+                )}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
