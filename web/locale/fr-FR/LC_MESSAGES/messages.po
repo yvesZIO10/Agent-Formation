@@ -51392,3 +51392,63 @@ msgstr "répond à partir de vos formations"
 
 msgid "the answer and the moment of the video."
 msgstr "la réponse et le moment de la vidéo."
+
+msgid "A learner's path"
+msgstr "Le parcours d’une apprenante"
+
+msgid "Anyone can check one with its code."
+msgstr "N’importe qui la vérifie avec son code."
+
+msgid "Ask the assistant a question"
+msgstr "Posez une question à l’assistant"
+
+msgid "At the heart of DemoBox"
+msgstr "Le cœur de DemoBox"
+
+msgid "Each one checked online with its code."
+msgstr "Chacune vérifiable en ligne avec son code."
+
+msgid "From the question to the certificate."
+msgstr "De la question à l’attestation."
+
+msgid "In the spotlight"
+msgstr "À la une"
+
+msgid "It answers from your courses and opens the video at the right moment."
+msgstr "Il répond à partir de vos formations et ouvre la vidéo au bon moment."
+
+msgid "Learners, told in 33 seconds"
+msgstr "Apprenants, raconté en 33 secondes"
+
+msgid "Modules"
+msgstr "Modules"
+
+msgid "Pilot programme: your first tutorial filmed with us"
+msgstr "Programme pilote : votre premier tuto filmé avec nous"
+
+msgid "Price locked for 12 months, a direct line to the founder."
+msgstr "Prix bloqué 12 mois, ligne directe avec le fondateur."
+
+msgid "Software tutorials filmed by an AI"
+msgstr "Vos tutos logiciels, filmés par une IA"
+
+msgid "The film"
+msgstr "Le film"
+
+msgid "Their courses, the catalogue and their certificates, on a computer or a phone."
+msgstr "Leurs formations, le catalogue et leurs attestations, sur ordinateur ou téléphone."
+
+msgid "Three questions, including one it cannot answer."
+msgstr "Trois questions, dont une à laquelle il ne sait pas répondre."
+
+msgid "To follow and prove"
+msgstr "Suivre et prouver"
+
+msgid "To learn"
+msgstr "Apprendre"
+
+msgid "To train"
+msgstr "Former"
+
+msgid "Your software changes: only what changed is filmed again."
+msgstr "Votre logiciel change : seul ce qui a changé est refilmé."

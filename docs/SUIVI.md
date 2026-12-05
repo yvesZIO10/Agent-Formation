@@ -88,6 +88,12 @@ Dernière mise à jour : 04/12/2026, avec la landing qui vend (voix, épisodes, 
       - un téléphone avec ses onglets (formations, catalogue filtrable, attestations) ;
       - la grille des huit fonctionnalités.
     - **Au passage**, sur téléphone, une colonne pouvait s'élargir à la taille d'un bouton et faire déborder la page. C'est corrigé sur les cinq pages, désormais vérifiées à 375 px.
+    - **Ajusté le 05/12** : la carte de l'assistant et le téléphone tiennent dans la hauteur de l'écran ; la conversation et le contenu du téléphone défilent à l'intérieur. Vérifié à 800 et 700 px de haut. Aucun bloc des quatre autres pages ne dépasse non plus.
+  - **Les menus de l'en-tête refaits façon Firecrawl (05/12)**, avec nos primitives (`ui/mega-menu.jsx`, bâti sur `DropdownMenu`, `Badge` et `badgeLink`).
+    - **Deux menus larges** :
+      - **Produit** : les modules (Agents Live, SOP Studio, Capsules) ; « Former » (Formations, la mise à jour par chapitre, les attestations) ; « À la une » (le programme pilote en orange, le tuto filmé) ;
+      - **Apprenants**, son propre menu : « Apprendre » (l'assistant, leur espace, le parcours d'une apprenante) ; « Suivre et prouver » (le suivi d'équipe, la vérification d'une attestation) ; « À la une ».
+    - **Chaque entrée mène à une page ou à une section qui existe** : des ancres sont posées sur les sections, et l'arrivée sur une ancre saute directement à la section. Le menu compact sur téléphone reprend les deux groupes avec leurs icônes.
 - **CI au vert** : fusionnée le 01/12 (PR 218). La suite PHP repasse (2023 tests), avec le style et l'analyse statique. Trois régressions corrigées au passage : la voix par défaut qui faisait échouer le montage, l'effacement des données d'une personne qui refusait de tourner (13 tables non classées), et une erreur de l'agent dès qu'il modifiait une formation existante. 110 routes nouvelles sont maintenant testées contre un accès d'une autre entreprise. **À revoir** : les routes publiques des webinaires en direct, ouvertes sans compte, ne sont couvertes par aucun test d'isolation.
 - **Prochaine étape** : la PR 6 de mise en ligne part dès que tes comptes sont créés (Cloudflare, Hetzner, Brevo, Better Stack, Microsoft Partner Center ; essai MSIX sur ton PC en mode développeur).
 - **En parallèle** : ton test du lot 7 et du palier 7, en une séance (section 3).

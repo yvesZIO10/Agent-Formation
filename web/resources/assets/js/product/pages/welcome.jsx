@@ -15,6 +15,7 @@ import { LandingFooter } from './welcome/LandingFooter';
 import { ConverseComparison } from './welcome/ConverseComparison';
 import { HatchDivider } from './welcome/ConversePrimitives';
 import { ConverseFinalCta } from './welcome/ConverseFinalCta';
+import { Award, FileText, Film, GraduationCap, Radio, RefreshCw, Smartphone, Sparkles, Users, Waypoints } from 'lucide-react';
 import { modulePages, modulePath } from './modules/content';
 
 /**
@@ -35,6 +36,72 @@ export function landingCta() {
 }
 
 /**
+ * The two wide menus of the landing and the product pages (ui/mega-menu.jsx): Product (the three modules and the
+ * courses) and Learners (what their teams find). Every entry leads to a page or a section that exists.
+ */
+function landingMenus() {
+    const page = Object.fromEntries(modulePages().map((p) => [p.slug, p]));
+    const tags = (slug) => [
+        { label: __('The film'), href: modulePath(slug) },
+        { label: __('How it works'), href: `${modulePath(slug)}#comment-ca-marche` },
+    ];
+    const learners = modulePath('apprenants');
+    return [
+        {
+            label: __('Product'),
+            columns: [
+                {
+                    title: __('Modules'),
+                    items: [
+                        { label: page['agents-live'].name, text: page['agents-live'].menu, href: modulePath('agents-live'), icon: Radio, tags: tags('agents-live') },
+                        { label: page['sop-studio'].name, text: page['sop-studio'].menu, href: modulePath('sop-studio'), icon: FileText, tags: tags('sop-studio') },
+                        { label: page.capsules.name, text: page.capsules.menu, href: modulePath('capsules'), icon: Film, tags: tags('capsules') },
+                    ],
+                },
+                {
+                    title: __('To train'),
+                    items: [
+                        { label: page.formations.name, text: page.formations.menu, href: modulePath('formations'), icon: GraduationCap, tags: tags('formations') },
+                        { label: __('Updated by chapter'), text: __('Your software changes: only what changed is filmed again.'), href: `${modulePath('formations')}#mise-a-jour`, icon: RefreshCw },
+                        { label: __('Verifiable certificates'), text: __('Each one checked online with its code.'), href: `${modulePath('formations')}#attestation`, icon: Award },
+                    ],
+                },
+            ],
+            featuredTitle: __('In the spotlight'),
+            featured: [
+                { accent: true, badge: __('Limited places'), title: __('Pilot programme: your first tutorial filmed with us'), text: __('Price locked for 12 months, a direct line to the founder.'), href: '/#pilote' },
+                { badge: __('At the heart of DemoBox'), title: __('Software tutorials filmed by an AI'), href: '/#comment-ca-marche' },
+            ],
+        },
+        {
+            label: page.apprenants.name,
+            columns: [
+                {
+                    title: __('To learn'),
+                    items: [
+                        { label: __('The assistant'), text: __('It answers from your courses and opens the video at the right moment.'), href: `${learners}#assistant`, icon: Sparkles },
+                        { label: __('Their space'), text: __('Their courses, the catalogue and their certificates, on a computer or a phone.'), href: `${learners}#espace`, icon: Smartphone },
+                        { label: __('A learner\'s path'), text: __('From the question to the certificate.'), href: `${learners}#comment-ca-marche`, icon: Waypoints },
+                    ],
+                },
+                {
+                    title: __('To follow and prove'),
+                    items: [
+                        { label: __('Team tracking'), text: __('A team leader sees the progress of their team, and only theirs.'), href: `${learners}#fonctionnalites`, icon: Users },
+                        { label: __('Verify a certificate'), text: __('Anyone can check one with its code.'), href: '/verifier', icon: Award },
+                    ],
+                },
+            ],
+            featuredTitle: __('In the spotlight'),
+            featured: [
+                { accent: true, badge: __('Try it'), title: __('Ask the assistant a question'), text: __('Three questions, including one it cannot answer.'), href: `${learners}#assistant` },
+                { badge: __('The film'), title: __('Learners, told in 33 seconds'), href: learners },
+            ],
+        },
+    ];
+}
+
+/**
  * The banner, the menu (with « Product »: the modules first, then the pages that gather features) and the call to
  * action shared by the landing page and the product pages (pages/modules): they lead to the sale, not to the catalogue.
  */
@@ -42,11 +109,7 @@ export function landingFrame(cta) {
     const pages = modulePages();
     return {
         announcement: { text: __('Pilot programme open: limited places.'), action: __('Find out more'), href: '/#pilote' },
-        menu: {
-            label: __('Product'),
-            items: [...pages.filter((p) => p.kind === 'module'), ...pages.filter((p) => p.kind !== 'module')]
-                .map((p) => ({ label: p.name, text: p.menu, href: modulePath(p.slug) })),
-        },
+        menus: landingMenus(),
         links: [
             { label: __('How it works'), href: '/#comment-ca-marche' },
             { label: __('Pricing'), href: '/#tarifs' },

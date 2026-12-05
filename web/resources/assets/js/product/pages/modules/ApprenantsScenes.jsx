@@ -4,6 +4,7 @@ import { __ } from '../../../base/translate';
 import { cn } from '../../lib';
 import { Button } from '../../ui/button';
 import { Badge } from '../../ui/misc';
+import { scrollAreaClass } from '../../ui/scroll-area';
 import { Switch } from '../../ui/switch';
 import { BracketBadge } from '../welcome/ConversePrimitives';
 import { Orb, Reveal, ScrollStory, SeeInFilm, card, h2, mono, still, useSeen, wrap } from './FilmPage';
@@ -16,7 +17,7 @@ export const LEARNER_AT = { problem: 0, ask: 3.8, answer: 7.4, unknown: 12.0, ph
 function MiniPlayer({ at, label, play }) {
     return (
         <div className="flex flex-col gap-2 rounded-xl bg-ground p-3">
-            <div className="flex aspect-video flex-col justify-center gap-2 rounded-lg bg-surface px-4">
+            <div className="flex h-20 flex-col justify-center gap-2 rounded-lg bg-surface px-4 sm:h-24">
                 {[70, 45, 85, 55].map((w, i) => <span key={i} className={cn('h-1.5 rounded-full', i === 2 ? 'bg-[#FA5D19]/40' : 'bg-label-1/10')} style={{ width: `${w}%` }} />)}
             </div>
             <div className="relative h-1.5 rounded-full bg-label-1/10">
@@ -100,6 +101,7 @@ export function TryTheAssistant({ page, onSeek }) {
     const ask = (i) => { setCur(i); setN(0); setPhase('thinking'); };
     useEffect(() => { if (seen && cur === null) { const id = window.setTimeout(() => ask(0), 900); return () => window.clearTimeout(id); } return undefined; }, [seen]);
     const item = cur === null ? null : qs[cur];
+    const convo = useRef(null); // the latest of the conversation stays in view
     const text = item ? (item.a ?? __('I cannot find this in your courses. I have sent your question to your creators.')) : '';
     useEffect(() => {
         if (phase === 'thinking') { const id = window.setTimeout(() => setPhase('answering'), still() ? 0 : 700); return () => window.clearTimeout(id); }
@@ -110,9 +112,10 @@ export function TryTheAssistant({ page, onSeek }) {
         }
         return undefined;
     }, [phase]);
+    useEffect(() => { const c = convo.current; if (c) c.scrollTop = c.scrollHeight; }, [n, phase, cur]);
     const lead = page.features.find((f) => f.lead);
     return (
-        <section ref={ref} className="bg-surface text-label-1">
+        <section ref={ref} id="assistant" className="scroll-mt-20 bg-surface text-label-1">
             <div className={cn(wrap, 'grid grid-cols-1 items-center gap-12 lg:grid-cols-2')}>
                 <Reveal className="flex flex-col gap-5">
                     <BracketBadge>{__('Try the assistant')}</BracketBadge>
@@ -122,12 +125,14 @@ export function TryTheAssistant({ page, onSeek }) {
                     <SeeInFilm at={LEARNER_AT.answer} onSeek={onSeek} />
                 </Reveal>
                 <Reveal delay={150}>
-                    <div className={cn(card, 'flex min-h-[520px] flex-col gap-4 p-5')}>
+                    <div className={cn(card, 'flex h-[min(540px,calc(100svh-7rem))] min-h-[400px] flex-col gap-3 p-5')}>
                         <div className="flex items-center gap-3 border-b border-hairline pb-4 dark:border-white/[0.08]">
                             <Orb size={32} speaking={phase === 'answering'} />
                             <span className="font-medium">{__('Assistant')}</span>
                             <span className={cn(mono, 'text-label-3')}>{__('answers from your courses')}</span>
                         </div>
+                        {/* the conversation scrolls inside the card: the card never grows taller than the screen */}
+                        <div ref={convo} className={scrollAreaClass({ className: 'flex min-h-0 flex-1 flex-col gap-3 pr-1' })}>
                         {item && <p key={`q${cur}`} className="al-pop self-end rounded-2xl bg-fill-2 px-4 py-2.5 text-sm">{item.q}</p>}
                         {phase === 'thinking' && <span className="flex gap-1.5 px-2">{[0, 1, 2].map((i) => <span key={i} className="size-2 animate-bounce rounded-full bg-label-3" style={{ animationDelay: `${i * 0.12}s` }} />)}</span>}
                         {item && (phase === 'answering' || phase === 'done') && <p className="max-w-[90%] rounded-2xl bg-[#FA5D19]/[0.08] px-4 py-2.5 text-sm">{text.slice(0, n)}</p>}
@@ -142,7 +147,8 @@ export function TryTheAssistant({ page, onSeek }) {
                                 <span className="flex-1">{__('In Inspiration, « Asked by your employees »: your creators can turn it into a tutorial.')}</span>
                             </div>
                         ))}
-                        <div className="mt-auto grid grid-cols-1 gap-2">
+                        </div>
+                        <div className="grid shrink-0 grid-cols-1 gap-2">
                             {qs.map((x, i) => (
                                 <Button key={x.q} variant={i === cur ? 'secondary' : 'outline'} size="sm" className="justify-start" disabled={phase === 'thinking' || phase === 'answering'} onClick={() => ask(i)}>
                                     <span className="truncate">{x.q}</span>
@@ -273,7 +279,7 @@ export function PhoneSpace({ onSeek }) {
     const courses = [[__('Supplier invoices'), 1, '45 min'], [__('Customer credit notes'), 1, '20 min'], [__('Quotes and orders'), 2, '30 min'], [__('The 3 safety reflexes'), 3, '10 min'], [__('Monthly closing'), 1, '1 h']];
     const shown = courses.filter(([, c]) => cat === 0 || c === cat);
     return (
-        <section className="bg-surface text-label-1">
+        <section id="espace" className="scroll-mt-20 bg-surface text-label-1">
             <div className={cn(wrap, 'grid grid-cols-1 items-center gap-12 lg:grid-cols-2')}>
                 <Reveal className="flex flex-col gap-5">
                     <BracketBadge>{__('Their space')}</BracketBadge>
@@ -282,9 +288,9 @@ export function PhoneSpace({ onSeek }) {
                     <SeeInFilm at={LEARNER_AT.phone} onSeek={onSeek} />
                 </Reveal>
                 <Reveal delay={150}>
-                    <div className="mx-auto flex h-[600px] w-[320px] flex-col gap-3 rounded-[40px] border border-hairline bg-surface p-4 shadow-[0_30px_80px_-40px_rgba(17,17,17,0.45)] dark:border-white/[0.1]">
+                    <div className="mx-auto flex h-[min(600px,calc(100svh-7rem))] min-h-[440px] w-[320px] flex-col gap-3 rounded-[40px] border border-hairline bg-surface p-4 shadow-[0_30px_80px_-40px_rgba(17,17,17,0.45)] dark:border-white/[0.1]">
                         <span className="mx-auto h-5 w-20 shrink-0 rounded-full bg-label-1/10" />
-                        <div key={tab} className="al-pop flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
+                        <div key={tab} className={scrollAreaClass({ className: 'al-pop flex min-h-0 flex-1 flex-col gap-2 pr-1' })}>
                             {tab === 'catalogue' && (<>
                                 <div className="flex flex-wrap gap-1">{cats.map((c, i) => <Button key={c} variant={i === cat ? 'secondary' : 'ghost'} size="xs" onClick={() => setCat(i)} className={cn(i === cat && 'text-[#FA5D19]')}>{c}</Button>)}</div>
                                 {shown.map(([name, , len]) => (
