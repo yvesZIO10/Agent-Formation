@@ -93,7 +93,7 @@ export function ScatterSwitch({ page, onSeek }) {
 
 // ───────────────────────── 2. a course, told as you scroll ─────────────────────────
 
-function DescribeScene({ active }) {
+export function DescribeScene({ active }) {
     const ask = __('A course on entering supplier invoices in our ERP, for the accounting team.');
     const [n, setN] = useState(0);
     const ran = useRef(false);
@@ -116,7 +116,7 @@ function DescribeScene({ active }) {
     );
 }
 
-function OutlineScene({ active }) {
+export function OutlineScene({ active }) {
     const [added, setAdded] = useState(false);
     const [ok, setOk] = useState(false);
     useEffect(() => { if (!active) { setAdded(false); setOk(false); } }, [active]);
@@ -139,7 +139,7 @@ function OutlineScene({ active }) {
     );
 }
 
-function BuildScene({ active }) {
+export function BuildScene({ active }) {
     const items = [...lessons().flatMap((m) => m.items), [__('Quiz'), __('Final quiz')]];
     const [n, setN] = useState(0);
     const [run, setRun] = useState(0);
@@ -165,7 +165,7 @@ function BuildScene({ active }) {
     );
 }
 
-function FollowScene({ active }) {
+export function FollowScene({ active }) {
     const all = learners(), labels = stateLabel();
     const [filter, setFilter] = useState('all');
     useEffect(() => { if (!active) setFilter('all'); }, [active]);
