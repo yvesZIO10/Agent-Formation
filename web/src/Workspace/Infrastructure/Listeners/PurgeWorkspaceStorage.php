@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Workspace\Infrastructure\Listeners;
 
 use Agent\Infrastructure\MediaStore;
+use Assistant\Infrastructure\Qdrant;
+use Assistant\Infrastructure\WorkspaceQdrant;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use File\Infrastructure\FileService;
@@ -18,7 +20,8 @@ use Workspace\Domain\Events\WorkspaceDeletingEvent;
  * A deleted company leaves nothing in storage. In the bucket, under its own prefixes: its videos and what was made
  * of them, its course files and logo (media/), its captures, memories and brand kit (workspaces/), its knowledge
  * files (kb/), as MediaPrivacyEraser does for an erased owner. Elsewhere, the files of its conversations and
- * previews: rows of `file` the cascade takes, so read while they are there. Deleted once the rows are gone, so a
+ * previews: rows of `file` the cascade takes, so read while they are there. And its points in the two search indexes
+ * (Qdrant), which hold vectors made from its courses and documents. Deleted once the rows are gone, so a
  * deletion that fails keeps its media. An object that will not go is logged: storage never stops the deletion.
  */
 final class PurgeWorkspaceStorage
@@ -33,6 +36,8 @@ final class PurgeWorkspaceStorage
     public function __construct(
         private MediaStore $store,
         private FileService $fileService,
+        private Qdrant $courseIndex,
+        private WorkspaceQdrant $knowledgeIndex,
         private EntityManagerInterface $em,
         private LoggerInterface $logger,
     ) {
@@ -62,6 +67,8 @@ final class PurgeWorkspaceStorage
             $this->attempt(fn() => $this->fileService->deleteRecordedObject($file['storage'], $file['object_key']), $id, $file['object_key']);
         }
         unset(self::$files[$id]);
+        $this->attempt(fn() => $this->courseIndex->forgetWorkspace($id), $id, 'qdrant:knowledge');
+        $this->attempt(fn() => $this->knowledgeIndex->forgetWorkspace($id), $id, 'qdrant:workspace_knowledge');
     }
 
     private function attempt(callable $delete, string $workspace, string $key): void
