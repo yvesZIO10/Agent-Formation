@@ -56,7 +56,7 @@ Certains sous-traitants sont situés aux États-Unis. [Mécanisme de transfert a
 
 ## 7. Fin du contrat
 
-À la fin de l'abonnement, le Client peut exporter ses formations (SCORM) et chaque personne ses données. Le Prestataire supprime ensuite les données du Client [dans un délai de X jours — à confirmer] ; les sauvegardes chiffrées disparaissent d'elles-mêmes au bout de 30 jours.
+À la fin de l'abonnement, le Client peut exporter ses formations (SCORM) et chaque personne ses données. Le Prestataire supprime ensuite les données du Client [dans un délai de X jours — à confirmer] : la base de données, les vidéos et fichiers du stockage, et l'index de recherche. Les données supprimées ne subsistent alors que dans les sauvegardes chiffrées de la plateforme, faites chaque nuit et effacées automatiquement 30 jours après leur création. Au plus tard 30 jours après la suppression, il n'en reste donc aucune copie.
 
 ## 8. Droit applicable
 
