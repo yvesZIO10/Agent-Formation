@@ -42,8 +42,9 @@ class DeleteWorkspaceCommandHandler
         // External control planes must acknowledge deletion before local provenance is cascaded.
         $this->dispatcher->dispatch(new WorkspaceDeletingEvent($ws));
         $this->repo->remove($ws);
+        // The rows are gone when WorkspaceDeletedEvent is heard: its listeners may then purge what lived outside them.
+        $this->repo->flush();
 
-        // Dispatch the workspace created event
         $event = new WorkspaceDeletedEvent($ws);
         $this->dispatcher->dispatch($event);
     }

@@ -127,6 +127,15 @@ final class WorkspaceQdrant
         }
     }
 
+    /** Every point of a company: it was deleted. Unlike forgetItem, a failure is thrown, for the caller to log. */
+    public function forgetWorkspace(string $workspace): void
+    {
+        $this->ensure();
+        $this->call('POST', "/collections/{$this->collection}/points/delete?wait=true", [
+            'filter' => ['must' => [['key' => 'workspace', 'match' => ['value' => $workspace]]]],
+        ]);
+    }
+
     /**
      * Hybrid search (dense meaning + sparse words RRF fusion) scoped strictly to one workspace.
      *
