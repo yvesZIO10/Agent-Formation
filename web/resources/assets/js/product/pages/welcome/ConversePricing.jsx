@@ -2,15 +2,13 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Check } from 'lucide-react';
 import { __ } from '../../../base/translate';
-import { boot, money } from '../../lib';
+import { boot } from '../../lib';
+import { price } from '../../admin/lib';
 import { NumberInput } from '../../ui/input';
+import { badgeLink } from '../../ui/misc';
+import { Switch } from '../../ui/switch';
 import { BracketBadge } from './ConversePrimitives';
-
-/**
- * FICTITIOUS prices, in F CFA a month (the founder, 01/12/2026: « des prix fictifs pour l'instant »).
- * Replace them with the real prices of the seats before the page goes live.
- */
-const PRICES = { creator: 25000, learner: 2500 };
+import { usePricing } from './pricing-data';
 
 const seats = () => [
     {
@@ -29,12 +27,23 @@ const seats = () => [
     },
 ];
 
-/** Section 9 — Pricing by the seat: choose how many create and how many learn, the month adds itself up. */
-export function ConversePricing({ primaryCta }) {
+/**
+ * Section 9 — Pricing by the seat: choose how many create and how many learn, the month (or the year) adds itself up.
+ * The prices are those of the active plans of the administration; without one, the page offers a quote. `detailed`:
+ * on /tarifs, which says the rest, without the link to itself.
+ */
+export function ConversePricing({ primaryCta, detailed = false }) {
     const [count, setCount] = useState({ creator: 2, learner: 25 });
+    const [yearly, setYearly] = useState(false);
+    const pricing = usePricing();
+    const plans = pricing?.plans ?? {};
+    const plan = (yearly ? plans.yearly : plans.monthly) ?? plans.monthly ?? plans.yearly ?? null;
+    const isYearly = plan !== null && plan === plans.yearly;
+    const both = Boolean(plans.monthly && plans.yearly);
     const items = seats();
     const number = (key) => Math.max(0, Number(count[key]) || 0);
-    const total = items.reduce((sum, { key }) => sum + number(key) * PRICES[key], 0);
+    const total = plan ? items.reduce((sum, { key }) => sum + number(key) * plan[key], 0) : 0;
+    const per = isYearly ? __('per seat, per year') : __('per seat, per month');
     const cta = 'inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#FA5D19] px-6 text-sm font-medium text-white transition-colors hover:bg-[#E54E0D]';
     const label = <><span>{primaryCta.label}</span><ArrowUpRight className="size-4" aria-hidden /></>;
 
@@ -42,17 +51,28 @@ export function ConversePricing({ primaryCta }) {
         <section className="bg-surface text-label-1" id="tarifs" data-testid="landing-pricing">
             <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-24">
                 <div className="mb-14 grid gap-8 lg:grid-cols-12 lg:items-end">
-                    <div className="flex flex-col gap-5 lg:col-span-7">
-                        <BracketBadge>{__('Pricing')}</BracketBadge>
-                        <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
-                            {__('Pay by the seat,')}{' '}
-                            <span className="text-primary">{__('in CFA francs.')}</span>
-                        </h2>
-                    </div>
-                    <div className="lg:col-span-5 lg:text-right">
+                    {!detailed && (
+                        <div className="flex flex-col gap-5 lg:col-span-7">
+                            <BracketBadge>{__('Pricing')}</BracketBadge>
+                            <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
+                                {__('Pay by the seat,')}{' '}
+                                <span className="text-primary">{__('in CFA francs.')}</span>
+                            </h2>
+                        </div>
+                    )}
+                    <div className={detailed ? 'flex flex-col gap-4 lg:col-span-12 lg:flex-row lg:items-center lg:justify-between' : 'flex flex-col gap-4 lg:col-span-5 lg:items-end lg:text-right'}>
                         <p className="text-sm leading-7 text-label-2 sm:text-base">
-                            {__('One seat for those who create, one at a small price for those who learn. Change the numbers: the month adds itself up.')}
+                            {__('One seat for those who create, one at a small price for those who learn. Change the numbers: the total adds itself up.')}
                         </p>
+                        <div className="flex flex-wrap items-center gap-3 lg:justify-end">
+                            {both && (
+                                <label className="inline-flex items-center gap-2.5 text-sm text-label-2">
+                                    <Switch checked={yearly} onCheckedChange={setYearly} aria-label={__('Pay by the year')} />
+                                    {__('Pay by the year')}
+                                </label>
+                            )}
+                            {!detailed && <a href="/tarifs" className={badgeLink}>{__('All the pricing details')}</a>}
+                        </div>
                     </div>
                 </div>
 
@@ -64,8 +84,8 @@ export function ConversePricing({ primaryCta }) {
                                 <p className="text-sm leading-6 text-label-2">{text}</p>
                             </div>
                             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                                <span className="text-3xl font-semibold tracking-normal tabular-nums text-label-1">{money(PRICES[key])}</span>
-                                <span className="text-xs text-label-3">{__('per seat, per month')}</span>
+                                <span className="text-3xl font-semibold tracking-normal tabular-nums text-label-1">{plan ? price(plan[key]) : pricing ? __('On quote') : '—'}</span>
+                                {plan && <span className="text-xs text-label-3">{per}</span>}
                             </div>
                             <label className="grid gap-2 border-y border-hairline py-5">
                                 <span className="text-xs font-medium text-label-3">{__('Number of seats')}</span>
@@ -93,20 +113,23 @@ export function ConversePricing({ primaryCta }) {
                         <div className="grid min-w-0 gap-5">
                             <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
                                 <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
-                                {__('Your month')}
+                                {isYearly ? __('Your year') : __('Your month')}
                             </span>
                             <div aria-live="polite">
-                                <div className="text-3xl font-semibold tracking-normal tabular-nums text-label-1 xl:text-4xl" data-testid="landing-pricing-total">{money(total)}</div>
-                                <div className="mt-1 text-xs text-label-3">{__('per month')}</div>
+                                <div className="text-3xl font-semibold tracking-normal tabular-nums text-label-1 xl:text-4xl" data-testid="landing-pricing-total">{plan ? price(total) : pricing ? __('On quote') : '—'}</div>
+                                {plan && <div className="mt-1 text-xs text-label-3">{isYearly ? __('per year') : __('per month')}</div>}
                             </div>
                             <dl className="grid gap-2.5 border-y border-hairline py-4 text-sm">
                                 {items.map(({ key, title }) => (
                                     <div key={key} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                                         <dt className="text-label-2">{number(key)} × {title}</dt>
-                                        <dd className="font-medium tabular-nums text-label-1">{money(number(key) * PRICES[key])}</dd>
+                                        <dd className="font-medium tabular-nums text-label-1">{plan ? price(number(key) * plan[key]) : '—'}</dd>
                                     </div>
                                 ))}
                             </dl>
+                            {plan?.minute != null && (
+                                <p className="text-sm leading-6 text-label-2">{__('Each extra minute of film: :price.', { price: price(plan.minute) })}</p>
+                            )}
                             <p className="text-sm leading-6 text-label-2">{__('Paid with Paystack. You add or remove seats whenever you want.')}</p>
                             {!boot.signed_in && (
                                 <p className="text-sm leading-6 text-label-2">{__('Next: you see the agent live, you register your company, and we film your first tutorial together.')}</p>

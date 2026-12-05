@@ -55,7 +55,7 @@ export function LandingFooter() {
                             <Item href="/#pilote">{__('Pilot programme')}</Item>
                             <Item href="/#comment-ca-marche">{__('How it works')}</Item>
                             <Item href="/#securite">{__('Security')}</Item>
-                            <Item href="/#tarifs">{__('Pricing')}</Item>
+                            <Item href="/tarifs">{__('Pricing')}</Item>
                             <Item href="/#questions">{__('Questions')}</Item>
                             <Item href="/contact">{__('Contact')}</Item>
                         </Column>
