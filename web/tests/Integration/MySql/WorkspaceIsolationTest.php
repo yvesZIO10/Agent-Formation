@@ -501,6 +501,9 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/public/webinars/[:slug]/live/browser/start',
         'POST /api/public/webinars/[:slug]/live/browser/close',
         'GET /embed/demo.js',
+        // robots.txt and the sitemap of the public pages (SeoFilesRequestHandler).
+        'GET /robots.txt',
+        'GET /sitemap.xml',
         // The relay of the live rooms, a container of the platform: its own secret (X-Webinar-Relay-Secret), 403 for anyone else.
         'POST /api/internal/webinar-relay/room-config',
         'POST /api/internal/webinar-relay/session',

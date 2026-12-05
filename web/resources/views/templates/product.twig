@@ -34,9 +34,12 @@
   <script type="module" src="{{ '/@vite/client'|asset }}"></script>
   {% endif %}
   <link rel="stylesheet" href="{{ '/resources/assets/css/product.css'|asset }}">
-  {# The audience tools of Settings › Script tags, inert until the visitor accepts them (ui/consent-banner.jsx). #}
+  {# The audience tools of Settings › Script tags, on the public marketing pages only (page.url: never the password
+     reset page, whose address holds a token), inert until the visitor accepts them (ui/consent-banner.jsx). #}
+  {% if page.url is defined %}
   {% set tracking = include('/snippets/script-tags/head.twig')|trim %}
   {% if tracking %}<template id="tracking">{{ tracking|raw }}</template>{% endif %}
+  {% endif %}
   <script id="boot" type="application/json">{{ {
     site_name: site_name,
     locale: locale.code|default('fr-FR'),
