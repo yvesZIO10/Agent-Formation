@@ -18,7 +18,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 #[Middleware(ViewMiddleware::class)]
-#[Route(path: '/policies/[privacy|refund|terms:policy]', method: RequestMethod::GET)]
+#[Route(path: '/policies/[privacy|refund|terms|legal|dpa:policy]', method: RequestMethod::GET)]
 class PolicyViewRequestHandler extends AbstractRequestHandler implements
     RequestHandlerInterface
 {
@@ -50,6 +50,10 @@ class PolicyViewRequestHandler extends AbstractRequestHandler implements
             return new RedirectResponse($content);
         }
 
+        if ($policy === 'legal') {
+            $content = $this->business() . $content;
+        }
+
         return new ViewResponse(
             '/templates/product.twig',
             [
@@ -59,6 +63,31 @@ class PolicyViewRequestHandler extends AbstractRequestHandler implements
                 ],
             ]
         );
+    }
+
+    /**
+     * The legal notice opens on the business set in Settings › Public details, so that its name and address are
+     * written in one place only.
+     */
+    private function business(): string
+    {
+        $lines = [];
+        foreach (['option.business.name', 'option.business.address'] as $key) {
+            try {
+                $value = trim((string) $this->container->get($key));
+            } catch (NotFoundExceptionInterface) {
+                continue;
+            }
+            if ($value !== '') {
+                $lines[] = $value;
+            }
+        }
+        if ($lines === []) {
+            return '';
+        }
+        $lines[0] = '**' . $lines[0] . '**';
+
+        return implode("  \n", str_replace(["\r\n", "\n"], "  \n", $lines)) . "\n\n";
     }
 
     /**

@@ -51668,3 +51668,111 @@ msgstr "Chaque minute de film en plus : :price."
 
 msgid "One seat for those who create, one at a small price for those who learn. Change the numbers: the total adds itself up."
 msgstr "Un siège pour ceux qui créent, un siège à petit prix pour ceux qui apprennent. Changez les nombres : le total se calcule tout seul."
+
+msgid "How DemoBox protects your data and keeps its agent under control: each company apart, encrypted videos and backups, forbidden actions and a signed log."
+msgstr "Comment DemoBox protège vos données et garde son agent sous contrôle : chaque entreprise à part, vidéos et sauvegardes chiffrées, actions interdites et journal signé."
+
+msgid "Legal notice"
+msgstr "Mentions légales"
+
+msgid "Data processing agreement"
+msgstr "Accord de traitement des données"
+
+msgid "Terms, privacy, refunds, legal notice and DPA"
+msgstr "CGU, confidentialité, remboursements, mentions légales et DPA"
+
+msgid "Service status page"
+msgstr "Page d'état du service"
+
+msgid "Your Better Stack page or the like, linked in the footer of the public site. Empty: not shown."
+msgstr "Votre page Better Stack ou équivalent, en lien dans le pied de page du site public. Vide : non affichée."
+
+msgid "Trust"
+msgstr "Confiance"
+
+msgid "Service status"
+msgstr "État du service"
+
+msgid "You list what the agent must never do: validate a payment, delete, send. Every action it takes is written in a signed log, where any change shows."
+msgstr "Vous listez ce que l'agent ne doit jamais faire : valider un paiement, supprimer, envoyer. Chacune de ses actions est inscrite dans un journal signé, où toute modification se voit."
+
+msgid "Each company apart"
+msgstr "Chaque entreprise à part"
+
+msgid "Every reading of the database is filtered on the company of the person. An automated test tries every address of the platform as the owner of another company: a single leak and it fails."
+msgstr "Chaque lecture de la base est filtrée sur l'entreprise de la personne. Un test automatique essaie chaque adresse de la plateforme avec le propriétaire d'une autre entreprise : une seule fuite, et il échoue."
+
+msgid "Isolation tested"
+msgstr "Cloisonnement testé"
+
+msgid "Videos in a private storage"
+msgstr "Des vidéos dans un stockage privé"
+
+msgid "The videos are kept in a storage closed to the public, read through links that expire after a few minutes. They are streamed encrypted, and the key is given only after your rights are checked."
+msgstr "Les vidéos sont gardées dans un stockage fermé au public, lues par des liens qui expirent au bout de quelques minutes. Elles sont diffusées chiffrées, et la clé n'est donnée qu'après vérification de vos droits."
+
+msgid "Secrets encrypted, no card kept"
+msgstr "Secrets chiffrés, aucune carte gardée"
+
+msgid "The access keys and the payment authorisations are encrypted in the database. Cards are typed on the Paystack page: no card number ever reaches our servers."
+msgstr "Les clés d'accès et les autorisations de paiement sont chiffrées dans la base. La carte se saisit sur la page de Paystack : aucun numéro de carte n'arrive sur nos serveurs."
+
+msgid "Accounts and connections"
+msgstr "Comptes et connexions"
+
+msgid "Passwords stored hashed, attempts limited on sign-in and on password recovery, session cookies out of reach of scripts, every form protected against forged requests, and HTTPS imposed."
+msgstr "Mots de passe gardés hachés, tentatives limitées à la connexion et à la récupération du mot de passe, cookies de session hors de portée des scripts, chaque formulaire protégé contre les requêtes falsifiées, et HTTPS imposé."
+
+msgid "Encrypted backups, every night"
+msgstr "Des sauvegardes chiffrées, chaque nuit"
+
+msgid "The database and the files are backed up every night, encrypted, in a storage apart, and kept 30 days. A restore checks the backup before replacing anything."
+msgstr "La base et les fichiers sont sauvegardés chaque nuit, chiffrés, dans un stockage à part, et gardés 30 jours. Une restauration vérifie la sauvegarde avant de remplacer quoi que ce soit."
+
+msgid "A server watched over"
+msgstr "Un serveur surveillé"
+
+msgid "A server in Germany, closed by a firewall, reached by key only and updated every night. The platform checks its database, its storage, its videos and the last backup, and every serious error alerts the team."
+msgstr "Un serveur en Allemagne, fermé par un pare-feu, accessible par clé seulement et mis à jour chaque nuit. La plateforme vérifie sa base, son stockage, ses vidéos et la dernière sauvegarde, et chaque erreur grave alerte l'équipe."
+
+msgid "Hosted in Germany"
+msgstr "Hébergé en Allemagne"
+
+msgid "Your software, your data,"
+msgstr "Vos logiciels, vos données,"
+
+msgid "under control."
+msgstr "sous contrôle."
+
+msgid "An agent that drives your software has to be held. Here is what holds it, and what protects the courses, the videos and the people of your company."
+msgstr "Un agent qui pilote vos logiciels doit être tenu. Voici ce qui le tient, et ce qui protège les formations, les vidéos et les personnes de votre entreprise."
+
+msgid "Your data"
+msgstr "Vos données"
+
+msgid "What protects"
+msgstr "Ce qui protège"
+
+msgid "your company."
+msgstr "votre entreprise."
+
+msgid "A question from your IT department?"
+msgstr "Une question de votre DSI ?"
+
+msgid "We answer it."
+msgstr "Nous y répondons."
+
+msgid "Write to us"
+msgstr "Nous écrire"
+
+msgid "Security"
+msgstr "Sécurité"
+
+msgid "Security, proven"
+msgstr "La sécurité, prouvée"
+
+msgid "in the code."
+msgstr "dans le code."
+
+msgid "An agent that drives your software has to be held. Here is what holds it, and what protects the courses, the videos and the people of your company: only what the platform really does."
+msgstr "Un agent qui pilote vos logiciels doit être tenu. Voici ce qui le tient, et ce qui protège les formations, les vidéos et les personnes de votre entreprise : seulement ce que la plateforme fait vraiment."

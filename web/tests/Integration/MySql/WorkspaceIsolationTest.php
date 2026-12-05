@@ -425,7 +425,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /healthz',
         'GET /oauth/start/[*:provider]',
         'GET /payment-callback/[uuid:oid]/[:gateway]',
-        'GET /policies/[privacy|refund|terms:policy]',
+        'GET /policies/[privacy|refund|terms|legal|dpa:policy]',
         'GET /verification/email/[uuid:id]/[*:token]',
         'POST /api/agent/pair',
         // The media worker of the platform: its own token, 404 for anyone else (MediaWorkerJobsTest).
@@ -505,7 +505,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /robots.txt',
         'GET /sitemap.xml',
         // The contact page and its form: a message by e-mail, nothing of a company (ContactRequestHandler).
-        'GET /[locale:locale]?/[contact|tarifs:page]',
+        'GET /[locale:locale]?/[contact|tarifs|securite:page]',
         // The prices of the active plans, for the public site (PublicPricingRequestHandler).
         'GET /api/public/pricing',
         'POST /api/contact',

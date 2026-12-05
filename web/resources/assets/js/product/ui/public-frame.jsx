@@ -28,6 +28,15 @@ const mobileRow = (active) => cn(
     active ? 'bg-fill-2 font-medium text-label-1' : 'text-label-1 hover:bg-fill-1',
 );
 
+/** The policies set in Settings › Policies, each shown once it has a content. */
+export const policyLinks = () => [
+    ['legal', '/policies/legal', __('Legal notice')],
+    ['tos', '/policies/terms', __('Terms of service')],
+    ['privacy', '/policies/privacy', __('Privacy policy')],
+    ['refund', '/policies/refund', __('Refund policy')],
+    ['dpa', '/policies/dpa', __('Data processing agreement')],
+].filter(([key]) => boot.policies?.[key]);
+
 /**
  * Shared public frame for the Landing Page (`/`) and the Open E-learning (`/formations*`):
  * Firecrawl-inspired architectural header with continuous hairline rails, top announcement pill,
@@ -282,9 +291,9 @@ export function PublicFrame({
                         {boot.signed_in
                             ? !boot.buyer_only && <a href="/app" className="transition-colors hover:text-label-1">{__('My space')}</a>
                             : <a href="/login" className="transition-colors hover:text-label-1">{__('Sign in')}</a>}
-                        {boot.policies?.tos && <a href="/policies/terms" className="transition-colors hover:text-label-1">{__('Terms of service')}</a>}
-                        {boot.policies?.privacy && <a href="/policies/privacy" className="transition-colors hover:text-label-1">{__('Privacy policy')}</a>}
-                        {boot.policies?.refund && <a href="/policies/refund" className="transition-colors hover:text-label-1">{__('Refund policy')}</a>}
+                        <a href="/securite" className="transition-colors hover:text-label-1">{__('Security')}</a>
+                        {policyLinks().map(([key, href, label]) => <a key={key} href={href} className="transition-colors hover:text-label-1">{label}</a>)}
+                        {boot.contact?.status && <a href={boot.contact.status} className="transition-colors hover:text-label-1">{__('Service status')}</a>}
                     </nav>
                 </div>
             </footer>

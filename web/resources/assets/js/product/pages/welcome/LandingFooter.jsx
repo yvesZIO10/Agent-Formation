@@ -4,6 +4,7 @@ import { boot } from '../../lib';
 import { modulePages, modulePath } from '../modules/content';
 import { Logo } from '../../ui/brand';
 import { badgeLink } from '../../ui/misc';
+import { policyLinks } from '../../ui/public-frame';
 
 const NETWORKS = { linkedin: 'LinkedIn', youtube: 'YouTube', facebook: 'Facebook', instagram: 'Instagram', x: 'X', tiktok: 'TikTok', telegram: 'Telegram', discord: 'Discord', github: 'GitHub', vk: 'VK' };
 
@@ -12,6 +13,10 @@ const link = 'w-fit text-sm text-label-2 transition-colors duration-150 hover:te
 /** A link of the footer: inside the single-page app when `to`, a plain address otherwise. */
 function Item({ to, href, children }) {
     return <li>{to ? <Link to={to} className={link}>{children}</Link> : <a href={href} className={link}>{children}</a>}</li>;
+}
+
+function PolicyItems() {
+    return policyLinks().map(([key, href, label]) => <Item key={key} href={href}>{label}</Item>);
 }
 
 function Column({ title, children }) {
@@ -46,7 +51,7 @@ export function LandingFooter() {
                             ))}
                         </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 lg:col-span-7">
+                    <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:grid-cols-5 lg:col-span-7">
                         <Column title={__('Product')}>
                             <Item href="/">{__('Filmed tutorials')}</Item>
                             {modulePages().map((p) => <Item key={p.slug} href={modulePath(p.slug)}>{p.name}</Item>)}
@@ -54,7 +59,6 @@ export function LandingFooter() {
                         <Column title={boot.site_name}>
                             <Item href="/#pilote">{__('Pilot programme')}</Item>
                             <Item href="/#comment-ca-marche">{__('How it works')}</Item>
-                            <Item href="/#securite">{__('Security')}</Item>
                             <Item href="/tarifs">{__('Pricing')}</Item>
                             <Item href="/#questions">{__('Questions')}</Item>
                             <Item href="/contact">{__('Contact')}</Item>
@@ -68,9 +72,11 @@ export function LandingFooter() {
                                 ? !boot.buyer_only && <Item href="/app">{__('My space')}</Item>
                                 : <Item href="/login">{__('Sign in')}</Item>}
                             {!boot.signed_in && boot.signup && <Item href="/signup">{__('Register your company')}</Item>}
-                            {boot.policies?.tos && <Item href="/policies/terms">{__('Terms of service')}</Item>}
-                            {boot.policies?.privacy && <Item href="/policies/privacy">{__('Privacy policy')}</Item>}
-                            {boot.policies?.refund && <Item href="/policies/refund">{__('Refund policy')}</Item>}
+                        </Column>
+                        <Column title={__('Trust')}>
+                            <Item href="/securite">{__('Security')}</Item>
+                            <PolicyItems />
+                            {boot.contact?.status && <Item href={boot.contact.status}>{__('Service status')}</Item>}
                         </Column>
                     </div>
                 </div>
