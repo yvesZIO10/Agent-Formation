@@ -51458,3 +51458,120 @@ msgstr "Cookies"
 
 msgid "We would like to measure the audience of the site to improve it. Nothing is measured without your agreement."
 msgstr "Nous aimerions mesurer l’audience du site pour l’améliorer. Rien n’est mesuré sans votre accord."
+
+msgid "1 to 10 people"
+msgstr "1 à 10 personnes"
+
+msgid "11 to 50 people"
+msgstr "11 à 50 personnes"
+
+msgid "51 to 200 people"
+msgstr "51 à 200 personnes"
+
+msgid "More than 200 people"
+msgstr "Plus de 200 personnes"
+
+msgid "A demo"
+msgstr "Une démo"
+
+msgid "A quote"
+msgstr "Un devis"
+
+msgid "An appointment"
+msgstr "Un rendez-vous"
+
+msgid "Apply for the pilot"
+msgstr "Candidater au pilote"
+
+msgid "Appointment booking link"
+msgstr "Lien de prise de rendez-vous"
+
+msgid "Choose a time"
+msgstr "Choisir un créneau"
+
+msgid "Contact e-mail"
+msgstr "E-mail de contact"
+
+msgid "Let's talk about"
+msgstr "Parlons de"
+
+msgid "your software."
+msgstr "vos logiciels."
+
+msgid "Message received."
+msgstr "Message bien reçu."
+
+msgid "Open the demo"
+msgstr "Ouvrir la démo"
+
+msgid "Our agent presents DemoBox to you, by voice, right now."
+msgstr "Notre agent vous présente DemoBox, à la voix, tout de suite."
+
+msgid "Receives the messages of the contact page, and is shown on it. Empty: the messages go to ADMIN_EMAIL and the address is not shown."
+msgstr "Reçoit les messages de la page Contact, qui l’affiche. Vide : les messages partent à ADMIN_EMAIL et aucune adresse n’est affichée."
+
+msgid "Sage, Odoo, an ERP of your own…"
+msgstr "Sage, Odoo, un ERP maison…"
+
+msgid "Several messages have already left from this connection. Try again in an hour, or write to us directly."
+msgstr "Plusieurs messages sont déjà partis de cette connexion. Réessayez dans une heure, ou écrivez-nous directement."
+
+msgid "Shown on the contact page, which opens a WhatsApp conversation. Empty: not shown."
+msgstr "Affiché sur la page Contact, qui ouvre une conversation WhatsApp. Vide : non affiché."
+
+msgid "Size of the team to train"
+msgstr "Taille de l’équipe à former"
+
+msgid "Software to train on"
+msgstr "Logiciel à apprendre"
+
+msgid "Tell us about your software and your teams: a demo, a quote or the pilot programme, we answer you quickly."
+msgstr "Parlez-nous de vos logiciels et de vos équipes : une démo, un devis ou le programme pilote, nous vous répondons vite."
+
+msgid "Tell us which software your teams use and who needs to learn it: we come back to you with a demo, a quote or a place in the pilot programme."
+msgstr "Dites-nous quels logiciels vos équipes utilisent et qui doit les apprendre : nous revenons vers vous avec une démo, un devis ou une place dans le programme pilote."
+
+msgid "The contact form is not set up yet. Write to us directly."
+msgstr "Le formulaire de contact n’est pas encore réglé. Écrivez-nous directement."
+
+msgid "The live demo"
+msgstr "La démo en direct"
+
+msgid "The message could not be sent. Try again in a moment."
+msgstr "Le message n’a pas pu partir. Réessayez dans un instant."
+
+msgid "The pilot programme"
+msgstr "Le programme pilote"
+
+msgid "The public page of a live demo: the main button of the public site opens it over the page. Empty, the button offers to register the company."
+msgstr "La page publique d’une démo en direct : le bouton principal du site l’ouvre par-dessus la page. Vide, le bouton propose d’inscrire l’entreprise."
+
+msgid "With the founder, at the time you choose."
+msgstr "Avec le fondateur, au moment qui vous arrange."
+
+msgid "Used only to answer you."
+msgstr "Utilisé seulement pour vous répondre."
+
+msgid "We answer you by e-mail, at the address you gave."
+msgstr "Nous vous répondons par e-mail, à l’adresse indiquée."
+
+msgid "What your teams need to learn, and by when."
+msgstr "Ce que vos équipes doivent apprendre, et pour quand."
+
+msgid "WhatsApp number"
+msgstr "Numéro WhatsApp"
+
+msgid "Write an e-mail"
+msgstr "Écrire un e-mail"
+
+msgid "Write on WhatsApp"
+msgstr "Écrire sur WhatsApp"
+
+msgid "You would like"
+msgstr "Vous souhaitez"
+
+msgid "Your Calendly page or the like, on the contact page. Empty: not shown."
+msgstr "Votre page Calendly ou équivalent, sur la page Contact. Vide : non affiché."
+
+msgid "Your name and a valid e-mail address are needed to answer you."
+msgstr "Votre nom et une adresse e-mail valide sont nécessaires pour vous répondre."

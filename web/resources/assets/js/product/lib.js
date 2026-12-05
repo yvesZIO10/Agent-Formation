@@ -83,6 +83,10 @@ export async function api(method, path, body) {
 export function humanError(error) {
     const codes = {
         network: __('The connection failed. Check your network and try again.'),
+        too_many_messages: __('Several messages have already left from this connection. Try again in an hour, or write to us directly.'),
+        invalid_contact: __('Your name and a valid e-mail address are needed to answer you.'),
+        contact_unavailable: __('The contact form is not set up yet. Write to us directly.'),
+        contact_not_sent: __('The message could not be sent. Try again in a moment.'),
         member_cap_reached: __('Your plan has no room left for another member. Remove a pending invitation or change plan.'),
         member_already_joined: __('This person is already a member of the company.'),
         seats_exhausted: __('Every seat of this type is taken. The owner adds seats on the Subscription page.'),

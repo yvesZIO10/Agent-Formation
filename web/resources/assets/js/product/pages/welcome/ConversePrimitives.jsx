@@ -60,5 +60,5 @@ export function CtaButton({ cta, small = false, className }) {
         className,
     );
     const body = <><span>{cta.label}</span><ArrowRight className="size-4" aria-hidden /></>;
-    return cta.spa ? <Link to={cta.href} className={cls}>{body}</Link> : <a href={cta.href} className={cls}>{body}</a>;
+    return cta.spa ? <Link to={cta.href} className={cls}>{body}</Link> : <a href={cta.href} data-demo-trigger={cta.demo} className={cls}>{body}</a>;
 }
