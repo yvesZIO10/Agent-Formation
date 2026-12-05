@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { cn } from '../lib';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu';
@@ -7,20 +8,37 @@ import { Badge, badgeLink } from './misc';
  * A menu of the public header that opens wide, as on Firecrawl: titled columns separated by hairlines, each entry
  * with its icon, its name, one line of what it does and, if any, small links into the page; and a column of
  * featured cards, the first one in the accent. Built on our DropdownMenu, so it keeps its keyboard, focus and motion.
+ * It opens on hover (with a mouse) as well as on click and with the keyboard; it waits a moment before closing, so the
+ * pointer can cross the gap to the panel, which stands a little below the header.
  * menu = { label, columns: [{ title, items: [{ label, text, href, icon, tags: [{ label, href }] }] }],
  *          featured: [{ badge, title, text, href, accent }] }
  */
 export function MegaMenu({ menu, triggerClassName }) {
     const cols = menu.columns.length + (menu.featured?.length ? 1 : 0);
+    const [open, setOpen] = useState(false);
+    const timer = useRef(null);
+    const stay = () => window.clearTimeout(timer.current);
+    const enter = (e) => { if (e.pointerType === 'mouse') { stay(); setOpen(true); } };
+    const leave = (e) => { if (e.pointerType === 'mouse') { stay(); timer.current = window.setTimeout(() => setOpen(false), 220); } };
+    useEffect(() => stay, []);
     return (
-        <DropdownMenu modal={false}>
-            <DropdownMenuTrigger className={cn(triggerClassName, 'outline-none data-[state=open]:text-label-1 [&[data-state=open]>svg]:rotate-180')}>
+        <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
+            <DropdownMenuTrigger
+                onPointerEnter={enter}
+                onPointerLeave={leave}
+                // opened by the hover, a click with the mouse keeps it open instead of closing it
+                onPointerDown={(e) => { if (e.pointerType === 'mouse' && open) e.preventDefault(); }}
+                className={cn(triggerClassName, 'outline-none data-[state=open]:text-label-1 [&[data-state=open]>svg]:rotate-180')}
+            >
                 {menu.label}<ChevronDown className="size-3.5 transition-transform duration-200" aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent
                 align="center"
-                sideOffset={14}
-                className="grid p-0"
+                sideOffset={26}
+                onPointerEnter={enter}
+                onPointerLeave={leave}
+                // an invisible bridge over the gap above the panel, so the pointer never « leaves » on its way down
+                className="grid overflow-visible p-0 before:absolute before:inset-x-0 before:-top-7 before:h-7 before:content-['']"
                 style={{ width: `min(${cols * 320}px, calc(100vw - 2rem))`, gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
             >
                 {menu.columns.map((col, c) => (
