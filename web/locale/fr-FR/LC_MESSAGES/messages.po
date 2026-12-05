@@ -51776,3 +51776,177 @@ msgstr "dans le code."
 
 msgid "An agent that drives your software has to be held. Here is what holds it, and what protects the courses, the videos and the people of your company: only what the platform really does."
 msgstr "Un agent qui pilote vos logiciels doit être tenu. Voici ce qui le tient, et ce qui protège les formations, les vidéos et les personnes de votre entreprise : seulement ce que la plateforme fait vraiment."
+
+msgid "A capsule for each offer"
+msgstr "Une capsule pour chaque offre"
+
+msgid "A welcome course"
+msgstr "Une formation d'accueil"
+
+msgid "A welcome course built from your software and your procedures, assigned on arrival, and an assistant that answers their questions."
+msgstr "Une formation d'accueil faite de vos logiciels et de vos procédures, assignée dès l'arrivée, et un assistant qui répond à leurs questions."
+
+msgid "A welcome course, your procedures and an assistant from day one"
+msgstr "Une formation d'accueil, vos procédures et un assistant dès le premier jour"
+
+msgid "Accounting and ERP"
+msgstr "Comptabilité et ERP"
+
+msgid "An animated capsule for each offer, sessions hosted live by an agent with their replay, and a demo agent that presents your product to your prospects."
+msgstr "Une capsule animée pour chaque offre, des sessions animées en direct par un agent avec leur replay, et un agent de démo qui présente votre produit à vos prospects."
+
+msgid "Assigned on arrival"
+msgstr "Assignée dès l'arrivée"
+
+msgid "By need"
+msgstr "Par besoin"
+
+msgid "Can a procedure become a film?"
+msgstr "Une procédure peut-elle devenir un film ?"
+
+msgid "Can the agent make a payment or delete something?"
+msgstr "L'agent peut-il valider un paiement ou supprimer quelque chose ?"
+
+msgid "Can we change a capsule afterwards?"
+msgstr "Peut-on modifier une capsule après coup ?"
+
+msgid "Can we reuse our welcome documents?"
+msgstr "Peut-on reprendre nos documents d'accueil ?"
+
+msgid "Capsules for each offer, live sessions and a demo agent"
+msgstr "Des capsules pour chaque offre, des sessions en direct et un agent de démo"
+
+msgid "Describe the message and approve the script, scene by scene: the agent animates, voices and edits the film in your style."
+msgstr "Décrivez le message et validez le scénario, scène par scène : l'agent anime, met en voix et monte le film dans votre style."
+
+msgid "Describe the task"
+msgstr "Décrivez la tâche"
+
+msgid "Do new hires need to install anything?"
+msgstr "Les nouveaux arrivants doivent-ils installer quelque chose ?"
+
+msgid "Drop your existing documents: the steps and who does them come out, ready to correct and publish."
+msgstr "Déposez vos documents existants : les étapes et qui les fait en ressortent, prêtes à corriger et publier."
+
+msgid "Each new entry or closing means showing the same screens again."
+msgstr "Chaque nouvelle saisie ou clôture oblige à remontrer les mêmes écrans."
+
+msgid "Each new hire takes a colleague's time to be shown the same screens."
+msgstr "Chaque nouvel arrivant prend le temps d'un collègue pour se faire montrer les mêmes écrans."
+
+msgid "Each new offer has to be presented to every salesperson."
+msgstr "Chaque nouvelle offre doit être présentée à chaque commercial."
+
+msgid "HR and quality procedures"
+msgstr "Procédures RH et qualité"
+
+msgid "How do we know what the new hire has followed?"
+msgstr "Comment savoir ce que le nouvel arrivant a suivi ?"
+
+msgid "How it goes, step by step."
+msgstr "Comment ça se passe, étape par étape."
+
+msgid "Key users answer the same questions all year."
+msgstr "Les utilisateurs clés répondent aux mêmes questions toute l'année."
+
+msgid "Nobody knows what the new hire has really seen."
+msgstr "Personne ne sait ce que le nouvel arrivant a vraiment vu."
+
+msgid "Not if you forbid it: you list what it must never do, software by software. A recording starts only once you have approved its scenario."
+msgstr "Pas si vous l'interdisez : vous listez ce qu'il ne doit jamais faire, logiciel par logiciel. Un enregistrement ne démarre qu'une fois son scénario validé par vous."
+
+msgid "Onboarding new hires"
+msgstr "Intégrer les nouveaux arrivants"
+
+msgid "One version of each procedure, corrected together and published with its history. A course and its quiz prove it is known."
+msgstr "Une seule version de chaque procédure, corrigée ensemble et publiée avec son historique. Une formation et son quiz prouvent qu'elle est connue."
+
+msgid "One version of each procedure, read by all, and the proof it is known"
+msgstr "Une seule version de chaque procédure, lue par tous, et la preuve qu'elle est connue"
+
+msgid "Other needs"
+msgstr "Autres besoins"
+
+msgid "Product demos depend on the few who know them well."
+msgstr "Les démos du produit dépendent des quelques personnes qui le connaissent bien."
+
+msgid "Prove it is known"
+msgstr "Prouvez qu'elle est connue"
+
+msgid "Put the procedure in a course with a quiz and a pass mark: each certificate can be checked online."
+msgstr "Mettez la procédure dans une formation avec un quiz et une note de réussite : chaque attestation se vérifie en ligne."
+
+msgid "Solutions"
+msgstr "Solutions"
+
+msgid "The agent opens your software, performs the task and films it. When a new version comes out, only what changed is filmed again."
+msgstr "L'agent ouvre votre logiciel, réalise la tâche et la filme. À chaque nouvelle version, seul ce qui a changé est filmé à nouveau."
+
+msgid "The assistant answers from your courses and procedures, and opens the video at the right moment."
+msgstr "L'assistant répond à partir de vos formations et procédures, et ouvre la vidéo au bon moment."
+
+msgid "The first weeks depend on who is available."
+msgstr "Les premières semaines dépendent de qui est disponible."
+
+msgid "The modules"
+msgstr "Les modules"
+
+msgid "The tracking shows who started, who finished and who is late, and a certificate closes each course."
+msgstr "Le suivi montre qui a commencé, qui a fini et qui est en retard, et une attestation clôt chaque formation."
+
+msgid "The tutorials of your software filmed by the agent, the lessons and the quizzes, gathered module by module."
+msgstr "Les tutos de vos logiciels filmés par l'agent, les leçons et les quiz, réunis module par module."
+
+msgid "Their questions, answered"
+msgstr "Leurs questions, résolues"
+
+msgid "To the new hire or the team, with a due date and reminders: you see who started and who finished."
+msgstr "Au nouvel arrivant ou à l'équipe, avec une échéance et des relances : vous voyez qui a commencé et qui a fini."
+
+msgid "Training sales teams"
+msgstr "Former les équipes de vente"
+
+msgid "What makes it work."
+msgstr "Ce qui le rend possible."
+
+msgid "When a procedure changes, nobody knows who knows the new one."
+msgstr "Quand une procédure change, personne ne sait qui connaît la nouvelle."
+
+msgid "Which software, which teams, by when."
+msgstr "Quel logiciel, quelles équipes, pour quand."
+
+msgid "With DemoBox"
+msgstr "Avec DemoBox"
+
+msgid "Yes: a PDF guide, a diagram of the steps or a filmed tutorial is made from the procedure, and Capsules turns a message into an animated film in your style."
+msgstr "Oui : un guide PDF, un logigramme des étapes ou un tuto filmé se tirent de la procédure, et Capsules fait d'un message un film animé dans votre style."
+
+msgid "Your accounting software and your ERP,"
+msgstr "Votre logiciel comptable et votre ERP,"
+
+msgid "Your need is not here? Tell us about it"
+msgstr "Votre besoin n'est pas là ? Parlez-nous-en"
+
+msgid "Your new hires,"
+msgstr "Vos nouveaux arrivants,"
+
+msgid "Your procedures, written once"
+msgstr "Vos procédures, écrites une fois"
+
+msgid "Your sales teams,"
+msgstr "Vos équipes de vente,"
+
+msgid "Your software filmed by the agent, and filmed again when it changes"
+msgstr "Vos logiciels filmés par l'agent, et refilmés quand ils changent"
+
+msgid "known by everyone, and proven."
+msgstr "connues de tous, preuve à l'appui."
+
+msgid "learned on screen."
+msgstr "appris à l'écran."
+
+msgid "ready for each new offer."
+msgstr "prêtes pour chaque nouvelle offre."
+
+msgid "up to speed without waiting."
+msgstr "opérationnels sans attendre."

@@ -257,7 +257,7 @@ export function ScrollStory({ badge, title, lead, steps, onSeek }) {
                                     <span className="font-mono text-sm text-[#FA5D19]">0{i + 1}</span>
                                     <h3 className="font-editorial text-2xl sm:text-3xl">{name}</h3>
                                     <p className="max-w-md text-sm leading-7 text-label-2 sm:text-base">{text}</p>
-                                    <SeeInFilm at={at} onSeek={onSeek} />
+                                    {onSeek && <SeeInFilm at={at} onSeek={onSeek} />}
                                 </div>
                                 {!wide && <div className="min-h-[300px] lg:hidden"><Scene active={active === i} /></div>}
                             </li>

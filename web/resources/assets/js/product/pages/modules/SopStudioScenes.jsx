@@ -112,7 +112,7 @@ export function VersionsSwitch({ page, onSeek }) {
 // ───────────────────────── 2. the procedure's life, told as you scroll ─────────────────────────
 
 /** import: a file goes in, its steps and their roles come out */
-function ImportScene({ active }) {
+export function ImportScene({ active }) {
     const [phase, setPhase] = useState('idle'); // idle → reading → done
     const touched = useRef(false), timers = useRef([]);
     const later = (fn, ms) => timers.current.push(window.setTimeout(fn, ms));
@@ -146,7 +146,7 @@ function ImportScene({ active }) {
 }
 
 /** together: Awa comments on step 4; resolve it and the step is corrected, live */
-function TogetherScene({ active }) {
+export function TogetherScene({ active }) {
     const [state, setState] = useState('open'); // open → typing → resolved
     const [typed, setTyped] = useState(0);
     const touched = useRef(false);
@@ -191,7 +191,7 @@ function TogetherScene({ active }) {
 }
 
 /** publish: v1 → v2, every team gets the same; see what changed */
-function PublishScene({ active }) {
+export function PublishScene({ active }) {
     const [published, setPublished] = useState(false);
     const [diff, setDiff] = useState(false);
     const touched = useRef(false);

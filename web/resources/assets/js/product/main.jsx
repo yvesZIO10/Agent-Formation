@@ -60,6 +60,7 @@ const ContactPage = page(() => import('./pages/contact'), 'ContactPage');
 const TarifsPage = page(() => import('./pages/tarifs'), 'TarifsPage');
 const SecuritePage = page(() => import('./pages/securite'), 'SecuritePage');
 const ModulePage = page(() => import('./pages/modules/ModulePage'), 'ModulePage');
+const SolutionPage = page(() => import('./pages/solutions/SolutionPage'), 'SolutionPage');
 const Sales = page(() => import('./pages/sales'), 'Sales');
 const MyCertificates = page(() => import('./pages/certificates'), 'MyCertificates');
 const Course = page(() => import('./pages/course'), 'Course');
@@ -132,6 +133,7 @@ function App() {
                 <Route path="/tarifs" element={<TarifsPage />} />
                 <Route path="/securite" element={<SecuritePage />} />
                 <Route path="/produit/:slug" element={<ModulePage notFound={<NotFound />} />} />
+                <Route path="/solutions/:slug" element={<SolutionPage notFound={<NotFound />} />} />
                 <Route path="/w/:slug" element={<PublicWebinarPage />} />
                 <Route path="/w/:slug/live" element={<WebinarLiveRoom />} />
                 <Route path="/app" element={<AppShell />}>

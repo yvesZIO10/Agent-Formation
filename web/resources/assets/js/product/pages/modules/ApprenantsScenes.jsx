@@ -184,7 +184,7 @@ function AskScene({ active }) {
     );
 }
 
-function AnswerScene({ active }) {
+export function AnswerScene({ active }) {
     const [play, setPlay] = useState(false);
     useEffect(() => {
         if (!active) { setPlay(false); return undefined; }
@@ -228,7 +228,7 @@ function CourseScene({ active }) {
     );
 }
 
-function CertificateScene({ active }) {
+export function CertificateScene({ active }) {
     const [k, setK] = useState(0); // 0 quiz · 1 certificate · 2 manager
     useEffect(() => {
         if (!active) { setK(0); return undefined; }

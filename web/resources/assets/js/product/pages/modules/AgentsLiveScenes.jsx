@@ -95,7 +95,7 @@ export function ProblemSwitch({ page, onSeek }) {
 // ───────────────────────── 2. one session, told as you scroll ─────────────────────────
 
 /** registering: a name typed, the counter climbs, the invitation lands in the calendar, the reminders follow */
-function RegisterScene({ active }) {
+export function RegisterScene({ active }) {
     const [name, setName] = useState('');
     const [count, setCount] = useState(47);
     const [done, setDone] = useState(false);
@@ -175,7 +175,7 @@ function RegisterScene({ active }) {
 
 /** live: the agent presents; raise your hand, you get in line, then the floor, then its answer */
 const SEATS = ['AK', 'MS', 'FD', 'YB', null, 'NT', 'LC', 'OD', 'RB'];
-function LiveScene() {
+export function LiveScene() {
     const [step, setStep] = useState('idle'); // idle → queued → floor → answer → idle
     useEffect(() => {
         if (step === 'idle') return undefined;
@@ -222,7 +222,7 @@ function LiveScene() {
 }
 
 /** the replay, by chapter: click one, the head jumps; left alone, it plays on */
-function ReplayScene({ active }) {
+export function ReplayScene({ active }) {
     const marks = [__('Opening'), __('Entering an invoice'), __('Credit notes'), __('Your questions')];
     const [k, setK] = useState(0);
     const touched = useRef(false);
@@ -257,7 +257,7 @@ function ReplayScene({ active }) {
 }
 
 /** demo mode: in your software, the agent's pointer goes to the button, clicks, and your prospects watch */
-function DemoScene({ active }) {
+export function DemoScene({ active }) {
     const [beat, setBeat] = useState(0); // 0 start · 1 on the row · 2 on the button · 3 click · 4 done
     const [run, setRun] = useState(0);
     useEffect(() => {

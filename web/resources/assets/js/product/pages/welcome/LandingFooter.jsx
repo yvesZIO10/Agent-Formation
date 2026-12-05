@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { __ } from '../../../base/translate';
 import { boot } from '../../lib';
 import { modulePages, modulePath } from '../modules/content';
+import { solutionPages, solutionPath } from '../solutions/content';
 import { Logo } from '../../ui/brand';
 import { badgeLink } from '../../ui/misc';
 import { policyLinks } from '../../ui/public-frame';
@@ -39,7 +40,7 @@ export function LandingFooter() {
         <footer className="mt-auto border-t border-hairline bg-surface text-label-1" data-testid="landing-footer">
             <div className="mx-auto max-w-6xl overflow-hidden">
                 <div className="grid gap-10 px-4 py-14 sm:px-8 lg:grid-cols-12">
-                    <div className="grid content-start gap-3 lg:col-span-5">
+                    <div className="grid content-start gap-3 lg:col-span-3">
                         <Link to="/" className="justify-self-start"><Logo className="text-xl" /></Link>
                         <p className="max-w-xs text-sm leading-6 text-label-2 dark:text-label-2">
                             {__('Software tutorials filmed by an AI and kept up to date, for companies.')}
@@ -51,10 +52,13 @@ export function LandingFooter() {
                             ))}
                         </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:grid-cols-5 lg:col-span-7">
+                    <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:grid-cols-6 lg:col-span-9">
                         <Column title={__('Product')}>
                             <Item href="/">{__('Filmed tutorials')}</Item>
                             {modulePages().map((p) => <Item key={p.slug} href={modulePath(p.slug)}>{p.name}</Item>)}
+                        </Column>
+                        <Column title={__('Solutions')}>
+                            {solutionPages().map((s) => <Item key={s.slug} href={solutionPath(s.slug)}>{s.name}</Item>)}
                         </Column>
                         <Column title={boot.site_name}>
                             <Item href="/#pilote">{__('Pilot programme')}</Item>

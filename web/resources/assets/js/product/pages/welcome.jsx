@@ -17,6 +17,7 @@ import { HatchDivider } from './welcome/ConversePrimitives';
 import { ConverseFinalCta } from './welcome/ConverseFinalCta';
 import { Award, FileText, Film, GraduationCap, Radio, RefreshCw, Smartphone, Sparkles, Users, Waypoints } from 'lucide-react';
 import { modulePages, modulePath } from './modules/content';
+import { solutionPages, solutionPath } from './solutions/content';
 
 /**
  * The visitor's next step, the same on every button of the page: a company prospect goes to the live demo room
@@ -37,8 +38,9 @@ export function landingCta() {
 }
 
 /**
- * The two wide menus of the landing and the product pages (ui/mega-menu.jsx): Product (the three modules and the
- * courses) and Learners (what their teams find). Every entry leads to a page or a section that exists.
+ * The three wide menus of the landing and the product pages (ui/mega-menu.jsx): Product (the three modules and the
+ * courses), Solutions (the needs of a company, pages/solutions) and Learners (what their teams find). Every entry
+ * leads to a page or a section that exists.
  */
 function landingMenus() {
     const page = Object.fromEntries(modulePages().map((p) => [p.slug, p]));
@@ -72,6 +74,19 @@ function landingMenus() {
             featured: [
                 { accent: true, badge: __('Limited places'), title: __('Pilot programme: your first tutorial filmed with us'), text: __('Price locked for 12 months, a direct line to the founder.'), href: '/#pilote' },
                 { badge: __('At the heart of DemoBox'), title: __('Software tutorials filmed by an AI'), href: '/#comment-ca-marche' },
+            ],
+        },
+        {
+            label: __('Solutions'),
+            columns: [
+                {
+                    title: __('By need'),
+                    items: solutionPages().map((s) => ({ label: s.name, text: s.menu, href: solutionPath(s.slug), icon: s.icon })),
+                },
+            ],
+            featuredTitle: __('In the spotlight'),
+            featured: [
+                { accent: true, badge: __('Contact'), title: __('Your need is not here? Tell us about it'), text: __('Which software, which teams, by when.'), href: '/contact' },
             ],
         },
         {

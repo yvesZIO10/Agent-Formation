@@ -21,7 +21,7 @@ import { findModulePage, modulePages, modulePath } from './content';
 const REPLAY_MS = 2600; // the result stays on screen, then the episode plays again
 
 /** The module's episode (story/episodes.js) with its voice-over, played while it is on screen, then again. */
-function EpisodeStage({ page }) {
+export function EpisodeStage({ page }) {
     const canvas = useRef(null);
     const [seen, setSeen] = useState(false);
     const [run, setRun] = useState(true);

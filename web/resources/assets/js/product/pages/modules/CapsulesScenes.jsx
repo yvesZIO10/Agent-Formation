@@ -199,7 +199,7 @@ function DescribeScene({ active }) {
 }
 
 /** approve: four scenes in your style; ask for a change, or approve */
-function ScriptScene({ active }) {
+export function ScriptScene({ active }) {
     const st = STYLES()[3], list = scenes();
     const [state, setState] = useState('read'); // read → approved
     useEffect(() => { if (!active) setState('read'); }, [active]);
