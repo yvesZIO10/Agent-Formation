@@ -28,6 +28,8 @@ class PlanSnapshotEntity extends AbstractPlanSuperclass
         $this->price = $plan->getPrice();
         $this->learnerSeatPrice = $plan->getLearnerSeatPrice();
         $this->extraMinutePrice = $plan->getExtraMinutePrice();
+        $this->creatorCredits = $plan->getCreatorCredits();
+        $this->learnerCredits = $plan->getLearnerCredits();
         $this->billingCycle = $plan->getBillingCycle();
         $this->memberCap = $plan->getMemberCap();
         $this->storageCapBytes = $plan->getStorageCapBytes();
@@ -50,6 +52,8 @@ class PlanSnapshotEntity extends AbstractPlanSuperclass
         $this->memberCap = $this->plan->getMemberCap();
         $this->storageCapBytes = $this->plan->getStorageCapBytes();
         $this->videoMinutesCap = $this->plan->getVideoMinutesCap();
+        $this->creatorCredits = $this->plan->getCreatorCredits();
+        $this->learnerCredits = $this->plan->getLearnerCredits();
     }
 
     public function unlink(): void

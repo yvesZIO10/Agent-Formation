@@ -63,6 +63,10 @@ class CreateOrderCommandHandler
             throw new PlanNotFoundException($cmd->plan);
         }
 
+        if (!$plan->getBillingCycle()->isRecurring()) {
+            throw new InvalidArgumentException('A pack of credits is bought as a top-up, not as a subscription.');
+        }
+
         $coupon = null;
 
         if ($cmd->coupon) {

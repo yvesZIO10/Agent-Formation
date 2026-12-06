@@ -30,6 +30,8 @@ class PlanResource implements JsonSerializable
             'sale_price' => $plan->getSalePrice(),
             'learner_seat_price' => $plan->getLearnerSeatPrice(),
             'extra_minute_price' => $plan->getExtraMinutePrice(),
+            'creator_credits' => $plan->getCreatorCredits(),
+            'learner_credits' => $plan->getLearnerCredits(),
             'billing_cycle' => $plan->getBillingCycle(),
 
 

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Billing;
 
 use Billing\Application\Services\CreatorMinutes;
+use Billing\Application\Services\Credits;
+use Easy\Container\Attributes\Inject;
 use Learning\Application\ComposioConnector;
 use Billing\Application\Services\QuotaService;
 use Billing\Domain\Entities\OrderEntity;
@@ -34,6 +36,11 @@ class BillingOverviewRequestHandler extends BillingApi implements
         private QuotaService $quotas,
         private CreatorMinutes $minutes,
         private ComposioConnector $composio,
+        private Credits $credits,
+        #[Inject('option.billing.custom_credits.enabled')]
+        private mixed $customEnabled = null,
+        #[Inject('option.billing.credits_per_currency')]
+        private mixed $creditsPerCurrency = null,
     ) {
     }
 
@@ -64,6 +71,10 @@ class BillingOverviewRequestHandler extends BillingApi implements
             'subscription' => $subscription ? new SubscriptionResource($subscription) : null,
             'seats' => $this->seats($ws, $entitled),
             'minutes' => $this->minutes($ws, $entitled, $minutes),
+            // The unified credit (décision du 06/12): the balance, and how it is recharged.
+            'credits' => $this->credits->balance($ws) + [
+                'custom_rate' => $this->customEnabled && (float) $this->creditsPerCurrency > 0 ? (float) $this->creditsPerCurrency : null,
+            ],
             'usage' => [
                 'members' => [
                     'used' => $usage['members'],

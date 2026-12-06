@@ -678,6 +678,14 @@ const PAGES = () => ({
                 ],
             },
             {
+                title: __('Credits'),
+                fields: [
+                    { key: 'billing.credits_per_currency', type: 'number', min: 0, step: 'any', default: '0', label: __('Credits per unit of currency'), hint: __('For any amount a company buys: 0.1 gives 1 credit for 10 F.') },
+                    sw('billing.custom_credits.enabled', __('Credits at any amount'), __('On, the owner may buy the amount of credits they want, at the rate above.')),
+                    sw('billing.negative_balance_enabled', __('Negative balance'), __('On, an action already started may end below zero; nothing new starts until the debt is paid.')),
+                ],
+            },
+            {
                 title: __('Trial'),
                 fields: [
                     { key: 'billing.trial_period_days', type: 'number', min: 0, max: 90, required: true, default: '0', label: __('Days of trial'), hint: __('0 for none. A company gets one trial only.') },
