@@ -40,7 +40,11 @@ final class ConnectorsInChatTest extends AgentTestCase
         ]);
         $answer = $this->request('POST', "$this->base/integrations/composio/connect", $this->c->creator, ['toolkit' => 'notion']);
         self::assertSame(200, $answer->getStatusCode(), (string) $answer->getBody());
-        $this->fake([new DiactorosJsonResponse(['items' => [['id' => 'ca_notion', 'toolkit' => ['slug' => 'notion'], 'status' => 'ACTIVE']]], 200)]);
+        // Composio keeps every try: an earlier one given up comes last in its list, and must not win.
+        $this->fake([new DiactorosJsonResponse(['items' => [
+            ['id' => 'ca_notion', 'toolkit' => ['slug' => 'notion'], 'status' => 'ACTIVE', 'updated_at' => '2026-12-06T07:28:25Z'],
+            ['id' => 'ca_old', 'toolkit' => ['slug' => 'notion'], 'status' => 'EXPIRED', 'updated_at' => '2026-12-05T22:43:02Z'],
+        ]], 200)]);
         $synced = $this->json($this->request('POST', "$this->base/integrations/composio/sync", $this->c->creator))['data'];
         $notion = array_values(array_filter($synced['connections'], static fn(array $c): bool => $c['toolkit'] === 'notion'))[0];
         self::assertSame(['active', true], [$notion['status'], $notion['connected_by'] !== null], 'who connected it stays after a sync');

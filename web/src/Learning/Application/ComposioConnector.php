@@ -517,7 +517,24 @@ final class ComposioConnector
         $payload = $this->apiJson('GET', "/connected_accounts?user_ids={$userId}");
         $items = is_array($payload['items'] ?? null) ? $payload['items'] : (is_array($payload['data'] ?? null) ? $payload['data'] : []);
 
+        // Each try of a connection leaves an account at Composio, the ones given up expired: one app keeps its best
+        // account, an active one first, then the most recent (seen on 06/12: four tries, the oldest read last won).
+        $rank = static fn(array $it): array => [
+            match (strtoupper((string) ($it['status'] ?? ''))) { 'ACTIVE' => 3, 'INITIATED', 'INITIALIZING', 'PENDING' => 2, default => 1 },
+            (string) ($it['updated_at'] ?? $it['created_at'] ?? ''),
+        ];
+        $best = [];
         foreach ($items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $slug = strtolower(trim((string) ($item['toolkit']['slug'] ?? ($item['toolkit'] ?? ''))));
+            if (!isset($best[$slug]) || $rank($item) > $rank($best[$slug])) {
+                $best[$slug] = $item;
+            }
+        }
+
+        foreach ($best as $item) {
             if (!is_array($item)) {
                 continue;
             }
