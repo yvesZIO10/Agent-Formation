@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Agent\Infrastructure;
 
+use Billing\Application\Services\CreditMeter;
 use Easy\Container\Attributes\Inject;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
@@ -40,6 +41,7 @@ class MusicGenerator
         #[Inject('option.openrouter.music_model')]
         private ?string $openRouterMusicModel = null,
         private string $openRouterUrl = 'https://openrouter.ai/api',
+        private ?CreditMeter $meter = null,
     ) {
     }
 
@@ -129,6 +131,10 @@ class MusicGenerator
         }
 
         [$bytes, $notes, $finishError] = self::parseSseAudio($raw);
+        // Crédit unifié: the price OpenRouter billed, in the usage of the last event; paid even when the track is unusable.
+        if (preg_match_all('/"cost"\s*:\s*([0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?)/', $raw, $costs) > 0) {
+            $this->meter?->charge('media', ['real:music' => (float) end($costs[1])], $modelKey);
+        }
         if ($bytes === null || strlen($bytes) < 2048) {
             $detail = $finishError !== '' ? " ({$finishError})" : '';
             throw new RuntimeException("OpenRouter musique ({$modelKey}) n'a renvoyé aucune piste audio exploitable{$detail}.");

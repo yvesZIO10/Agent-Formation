@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ai\Infrastructure\Voice;
 
+use Billing\Application\Services\CreditMeter;
 use Ai\Application\Voice\Speech;
 use Ai\Application\Voice\VoiceSynthesizer;
 use Ai\Application\Voice\VoiceUnavailable;
@@ -60,6 +61,7 @@ final class OpenAiVoice implements VoiceSynthesizer
         private ?string $model = null,
         private string $baseUrl = 'https://api.openai.com',
         ?Closure $socket = null,
+        private ?CreditMeter $meter = null,
     ) {
         $this->socket = $socket ?? static fn(string $url, array $headers): WebSocketClient => WebSocketClient::connect($url, $headers, 90.0);
     }
@@ -186,6 +188,8 @@ final class OpenAiVoice implements VoiceSynthesizer
                         throw new VoiceUnavailable("OpenAI n'a pas rendu de son.");
                     }
 
+                    $this->charge($event['response']['usage'] ?? []);
+
                     return [Speech::fromPcm($pcm, 24000)->withCost(self::cost($event['response']['usage'] ?? [])), $said];
                 }
             }
@@ -196,6 +200,25 @@ final class OpenAiVoice implements VoiceSynthesizer
         } finally {
             $socket->close();
         }
+    }
+
+    /**
+     * Crédit unifié: every answer of Realtime, kept or read again, at the lines of « Coûts et crédits ».
+     *
+     * @param array<string,mixed> $usage
+     */
+    private function charge(array $usage): void
+    {
+        $in = $usage['input_token_details'] ?? [];
+        $out = $usage['output_token_details'] ?? [];
+        $cached = (int) ($in['cached_tokens'] ?? 0);
+        $line = 'openai/' . $this->modelName() . ':';
+        $this->meter?->charge('voice', [
+            $line . 'text_in' => (int) ($usage['input_tokens'] ?? 0) - $cached,
+            $line . 'text_in_cached' => $cached,
+            $line . 'audio_out' => (int) ($out['audio_tokens'] ?? 0),
+            $line . 'text_out' => (int) ($out['text_tokens'] ?? 0),
+        ], $this->modelName());
     }
 
     /** What OpenAI counted, priced. @param array<string,mixed> $usage */
@@ -236,7 +259,11 @@ final class OpenAiVoice implements VoiceSynthesizer
             throw new VoiceUnavailable('OpenAI a répondu ' . $response->getStatusCode() . ($error !== '' ? ' : ' . mb_substr($error, 0, 200) : '.'));
         }
         try {
-            return Speech::fromWav((string) $response->getBody());
+            $speech = Speech::fromWav((string) $response->getBody());
+            // Crédit unifié: the old models are priced by the minute read.
+            $this->meter?->charge('voice', ['openai/' . $model . ':minute' => $speech->durationMs / 60_000], $model);
+
+            return $speech;
         } catch (InvalidArgumentException $e) {
             throw new VoiceUnavailable("OpenAI n'a pas rendu de son lisible.", previous: $e);
         }

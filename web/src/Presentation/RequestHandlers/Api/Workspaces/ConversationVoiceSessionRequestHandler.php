@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Billing\Application\Services\Credits;
 use Conversation\Infrastructure\LiveSessions;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
@@ -27,12 +28,15 @@ class ConversationVoiceSessionRequestHandler extends ConversationApi implements 
         private Validator $validator,
         private EntityManagerInterface $em,
         private LiveSessions $sessions,
+        private Credits $credits,
     ) {
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $workspace = $this->workspace($this->ac, $request);
+        // Crédit unifié: no voice opens for a company with no credit left (402, credits_exhausted).
+        $this->credits->assertCanConsume($workspace);
         $conversation = $this->conversation($this->em, $request, $workspace);
         $this->ensureSubscribed($workspace);
         $this->validator->validateRequest($request, ['sdp' => 'required|string|max:65536']);

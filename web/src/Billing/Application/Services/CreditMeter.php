@@ -59,27 +59,28 @@ class CreditMeter
     }
 
     /**
-     * Takes the credits of these quantities, each on its line of « Coûts et crédits ».
+     * Takes the credits of these quantities, each on its line of « Coûts et crédits ». The payer is the workspace of
+     * the request, unless a worker or the cron names it (and who is named in the journal).
      *
-     * @param array<string,float|int> $quantities line key => quantity in the line's unit
+     * @param array<string,float|int|null> $quantities line key => quantity in the line's unit
      */
-    public function charge(string $kind, array $quantities, ?string $reference = null): float
+    public function charge(string $kind, array $quantities, ?string $reference = null, ?WorkspaceEntity $payer = null, ?UserEntity $by = null): float
     {
-        $workspace = $this->workspace();
+        $workspace = $payer ?? $this->workspace();
         if ($workspace === null) {
             return 0.0;
         }
         $price = 0.0;
         foreach ($quantities as $key => $quantity) {
-            if ($quantity > 0) {
+            if ($quantity !== null && $quantity > 0) {
                 $price += $this->rates->creditsFor($key, (float) $quantity) ?? 0.0;
             }
         }
         if ($price <= 0) {
             return 0.0;
         }
-        $userId = $this->scope->userId();
-        $user = $userId === null ? null : $this->em->find(UserEntity::class, $userId);
+        $userId = $payer === null ? $this->scope->userId() : null;
+        $user = $by ?? ($userId === null ? null : $this->em->find(UserEntity::class, $userId));
         $this->credits->consume($workspace, $user, $kind, $price, $reference);
 
         return $price;

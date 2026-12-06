@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Assistant\Infrastructure;
 
+use Billing\Application\Services\CreditMeter;
 use Easy\Container\Attributes\Inject;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
@@ -35,6 +36,7 @@ final class FileTexts
         private ?string $ffmpeg = null,
         private string $pdftotext = '/usr/bin/pdftotext',
         private string $baseUrl = 'https://api.openai.com',
+        private ?CreditMeter $meter = null,
     ) {
     }
 
@@ -119,6 +121,8 @@ final class FileTexts
             if (!is_array($answer) || !is_array($answer['segments'] ?? null)) {
                 throw new RuntimeException('OpenAI answered the transcription without its segments.');
             }
+            // Crédit unifié: Whisper is priced by the minute heard.
+            $this->meter?->charge('files', ['openai/whisper-1:minute' => is_numeric($answer['duration'] ?? null) ? $answer['duration'] / 60 : null], 'whisper-1');
             $segments = [];
             foreach ($answer['segments'] as $s) {
                 $text = trim((string) ($s['text'] ?? ''));

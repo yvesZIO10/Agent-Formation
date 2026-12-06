@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ai\Infrastructure\Voice;
 
+use Billing\Application\Services\CreditMeter;
 use Ai\Application\Voice\Speech;
 use Ai\Application\Voice\VoiceSynthesizer;
 use Ai\Application\Voice\VoiceUnavailable;
@@ -29,6 +30,7 @@ final class ElevenLabsVoice implements VoiceSynthesizer
         #[Inject('option.elevenlabs.voice_id')]
         private ?string $voice = null,
         private string $baseUrl = 'https://api.elevenlabs.io',
+        private ?CreditMeter $meter = null,
     ) {
     }
 
@@ -97,6 +99,9 @@ final class ElevenLabsVoice implements VoiceSynthesizer
         if ($response->getStatusCode() !== 200) {
             throw new VoiceUnavailable('ElevenLabs a répondu ' . $response->getStatusCode() . '.');
         }
+
+        // Crédit unifié: ElevenLabs counts the characters read.
+        $this->meter?->charge('voice', ['elevenlabs:characters' => mb_strlen($text)], self::MODEL);
 
         return Speech::fromPcm((string) $response->getBody(), self::RATE);
     }

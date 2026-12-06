@@ -17,7 +17,7 @@ use User\Domain\Entities\UserEntity;
 /**
  * The apps a company connected, from the creator's chat (05/12): any creator connects, under the company's name and
  * their own; reading runs at once, writing waits for a click; each call is logged with who made it and its cost, and
- * takes its share of the creator's plan, given back when it fails.
+ * is paid in credits by the company, in the name of who made it; not when it fails.
  */
 final class ConnectorsInChatTest extends AgentTestCase
 {
@@ -27,8 +27,7 @@ final class ConnectorsInChatTest extends AgentTestCase
     {
         parent::setUp();
         $this->base = "/api/workspaces/{$this->c->id()}";
-        // One test sets a price of the plan: the next ones start from the default.
-        (new ReflectionProperty(ComposioConnector::class, 'secondsPerCall'))->setValue($this->service(ComposioConnector::class), ComposioConnector::DEFAULT_SECONDS_PER_CALL);
+        (new ReflectionProperty(ComposioConnector::class, 'meter'))->setValue($this->service(ComposioConnector::class), $this->meter());
     }
 
     public function testACreatorConnectsReadsAtOnceWritesOnAClickAndPaysFromTheirPlan(): void
@@ -81,21 +80,20 @@ final class ConnectorsInChatTest extends AgentTestCase
         self::assertSame(['chat', 'success', 5000], [$log['trigger_kind'], $log['status'], (int) $log['cost_micro_usd']]);
         self::assertSame($this->c->creator->getId()->getValue()->getBytes(), $log['user_id']);
         self::assertSame((new Id($thread))->getValue()->getBytes(), $log['conversation_id']);
-        self::assertSame(1, $this->secondsUsed($this->c->creator), 'a call takes one second of the plan');
+        self::assertSame(1, $this->callsPaid($this->c->creator), 'a call is paid in credits, in the name of the creator');
 
         // A call that fails costs Composio's call, and gives the second back.
         $this->fake([new DiactorosJsonResponse(['successful' => false, 'error' => 'page not found'], 200)]);
         [, $failed] = $this->call($thread, 'use_connected_tool', ['toolkit' => 'notion', 'tool' => 'NOTION_FETCH_DATA', 'arguments' => ['page_id' => 'nope']]);
         self::assertTrue($failed);
-        self::assertSame(1, $this->secondsUsed($this->c->creator), 'a failed call is given back');
+        self::assertSame(1, $this->callsPaid($this->c->creator), 'a failed call is not charged');
 
         // The month, for the company: calls and cost.
         $usage = $this->json($this->request('GET', "$this->base/integrations/composio", $this->c->owner))['data']['usage'];
         self::assertSame([2, 2, 0.01], [$usage['calls'], $usage['chat_calls'], $usage['cost_usd']]);
 
         // A plan that no longer covers it: refused before anything leaves.
-        $this->connection()->executeStatement('UPDATE plan_snapshot SET video_minutes_cap = 1');
-        (new ReflectionProperty(ComposioConnector::class, 'secondsPerCall'))->setValue($this->service(ComposioConnector::class), 600);
+        $this->connection()->executeStatement('UPDATE plan_snapshot SET creator_credits = 0');
         $none = $this->fake([]);
         [$refused, $failed] = $this->call($thread, 'use_connected_tool', ['toolkit' => 'notion', 'tool' => 'NOTION_FETCH_DATA']);
         self::assertTrue($failed, json_encode($refused) ?: '');
@@ -145,12 +143,11 @@ final class ConnectorsInChatTest extends AgentTestCase
         // A call of the agent: its creator pays it, and it says so in the journal.
         $this->fake([new DiactorosJsonResponse(['successful' => true, 'data' => ['id' => 'c1']], 200)]);
         $live();
-        self::assertSame(1, $this->secondsUsed($this->c->creator), 'the creator of the agent pays');
+        self::assertSame(1, $this->callsPaid($this->c->creator), 'the creator of the agent is named');
         self::assertSame($this->c->creator->getId()->getValue()->getBytes(), $this->connection()->fetchOne("SELECT user_id FROM composio_action_log WHERE trigger_kind = 'live_tool'"));
 
         // Their plan no longer covers it: the call is refused before anything leaves.
-        $this->connection()->executeStatement('UPDATE plan_snapshot SET video_minutes_cap = 1');
-        (new ReflectionProperty(ComposioConnector::class, 'secondsPerCall'))->setValue($composio, 600);
+        $this->connection()->executeStatement('UPDATE plan_snapshot SET creator_credits = 0');
         $none = $this->fake([]);
         try {
             $live();
@@ -171,10 +168,10 @@ final class ConnectorsInChatTest extends AgentTestCase
         return $http;
     }
 
-    private function secondsUsed(UserEntity $user): int
+    private function callsPaid(UserEntity $user): int
     {
         return (int) $this->connection()->fetchOne(
-            'SELECT video_seconds FROM member_usage WHERE user_id = ?',
+            "SELECT COUNT(*) FROM credit_entry WHERE kind = 'composio' AND amount < 0 AND user_id = ?",
             [$user->getId()->getValue()->getBytes()],
             [ParameterType::BINARY],
         );
