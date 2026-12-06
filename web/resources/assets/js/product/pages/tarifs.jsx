@@ -1,13 +1,18 @@
-import { CreditCard, FileText } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, CreditCard, FileText } from 'lucide-react';
 import { __ } from '../../base/translate';
-import { boot } from '../lib';
+import { price } from '../admin/lib';
+import { boot, cn } from '../lib';
+import { Badge } from '../ui/misc';
 import { PublicFrame } from '../ui/public-frame';
 import { landingCta, landingFrame } from './welcome';
-import { BracketAction, BracketBadge, BracketIcon, CtaButton } from './welcome/ConversePrimitives';
+import { BracketAction, BracketBadge, BracketIcon, CtaButton, HatchDivider } from './welcome/ConversePrimitives';
 import { ConverseFaq } from './welcome/ConverseFaq';
+import { ConverseFinalCta } from './welcome/ConverseFinalCta';
 import { ConversePricing } from './welcome/ConversePricing';
 import { LandingFooter } from './welcome/LandingFooter';
-import { Reveal, card, h2, wrap } from './modules/FilmPage';
+import { usePricing } from './welcome/pricing-data';
+import { Reveal, card, h2, mono, still, useSeen, wrap } from './modules/FilmPage';
 
 /** What the platform does, said as it does it (Billing: seats, cancellation at the end of the period, receipts). */
 const questions = () => [
@@ -33,68 +38,164 @@ const questions = () => [
     },
 ];
 
-/** « Pricing »: the calculator of the landing with the real prices of the plans, how to pay, and the billing questions. */
+/** The two ways to pay, each told in three steps that the platform really takes. */
+const ways = () => [
+    {
+        icon: CreditCard,
+        title: __('Online, with Paystack'),
+        text: __('You choose your seats in your space and you pay online. The subscription renews itself, and you change it whenever you want.'),
+        steps: [__('Your seats'), __('Online payment'), __('Your receipt')],
+        action: !boot.signed_in && boot.signup ? { label: __('Register your company'), href: '/signup' } : null,
+    },
+    {
+        icon: FileText,
+        title: __('With a quote'),
+        text: __('Your company goes through a purchase order? Tell us how many seats: we send you a quote for your purchasing department.'),
+        steps: [__('Your seats'), __('Our quote'), __('Your purchase order')],
+        action: { label: __('Ask for a quote'), href: '/contact?sujet=devis' },
+    },
+];
+
+/** A number that climbs to its value the first time it is seen (at once when motion is reduced). */
+function useCount(target, on) {
+    const [value, setValue] = useState(0);
+    useEffect(() => {
+        if (!on) return undefined;
+        if (still()) { setValue(target); return undefined; }
+        let frame;
+        const start = performance.now();
+        const tick = (now) => {
+            const t = Math.min(1, (now - start) / 1100);
+            setValue(Math.round(target * (1 - (1 - t) ** 3)));
+            if (t < 1) frame = requestAnimationFrame(tick);
+        };
+        frame = requestAnimationFrame(tick);
+        return () => cancelAnimationFrame(frame);
+    }, [target, on]);
+    return value;
+}
+
+/** An example month, drawn as a receipt with the real prices of the administration: 2 who create, 25 who learn. */
+function Ticket() {
+    const ref = useRef(null);
+    const seen = useSeen(ref);
+    const pricing = usePricing();
+    const plan = pricing?.plans?.monthly ?? pricing?.plans?.yearly ?? null;
+    const yearly = plan !== null && plan === pricing?.plans?.yearly && !pricing?.plans?.monthly;
+    const lines = plan ? [
+        { n: 2, label: __('Creator seat'), amount: 2 * plan.creator },
+        { n: 25, label: __('Learner seat'), amount: 25 * plan.learner },
+    ] : [];
+    const total = lines.reduce((s, l) => s + l.amount, 0);
+    const shown = useCount(total, seen && plan !== null);
+
+    return (
+        <div ref={ref} className="relative mx-auto w-full max-w-md">
+            <div className="pointer-events-none absolute -inset-10 rounded-full bg-[#FA5D19]/[0.08] blur-3xl" aria-hidden />
+            <div className={cn(card, 'relative overflow-hidden shadow-[0_30px_70px_-35px_rgba(17,17,19,0.45)] transition-all duration-700', seen ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0')}>
+                <div className="flex items-center justify-between border-b border-dashed border-hairline px-6 py-4 dark:border-white/[0.12]">
+                    <span className={cn(mono, 'text-label-3')}>{__('Example')} · {yearly ? __('Your year') : __('Your month')}</span>
+                    <span className={cn(mono, 'text-[#FA5D19]')}>{boot.site_name}</span>
+                </div>
+                <div className="grid gap-3 px-6 py-5">
+                    {plan ? lines.map((l, i) => (
+                        <div
+                            key={l.label}
+                            className="flex items-baseline justify-between gap-3 text-sm transition-all duration-500"
+                            style={{ opacity: seen ? 1 : 0, transform: seen ? 'none' : 'translateX(-8px)', transitionDelay: `${200 + i * 180}ms` }}
+                        >
+                            <span className="text-label-2"><span className="font-mono text-label-1">{l.n} ×</span> {l.label}</span>
+                            <span className="font-medium tabular-nums text-label-1">{price(l.amount)}</span>
+                        </div>
+                    )) : (
+                        <p className="text-sm text-label-2">{pricing ? __('On quote') : '—'}</p>
+                    )}
+                </div>
+                <div className="flex items-end justify-between gap-4 border-t border-dashed border-hairline bg-surface-2/50 px-6 py-5 dark:border-white/[0.12]">
+                    <span className="text-sm text-label-2">{yearly ? __('per year') : __('per month')}</span>
+                    <span className="font-editorial text-4xl tabular-nums tracking-[-0.02em] text-label-1" aria-live="polite">{plan ? price(shown) : '—'}</span>
+                </div>
+                {plan?.minute != null && (
+                    <p className="px-6 pb-5 pt-3 text-xs text-label-3">{__('Each extra minute of film: :price.', { price: price(plan.minute) })}</p>
+                )}
+            </div>
+        </div>
+    );
+}
+
+/** « Pricing »: an example month, the calculator with the real prices of the plans, how to pay, the billing questions. */
 export function TarifsPage() {
     const cta = landingCta();
     return (
         <PublicFrame fullBleed showBasket={false} signOutRedirect="/" footer={<LandingFooter />} {...landingFrame(cta)}>
-            <section className={`${wrap} pb-0 sm:pb-0`}>
-                <Reveal className="flex max-w-3xl flex-col gap-6">
-                    <BracketBadge>{__('Pricing')}</BracketBadge>
-                    <h1 className="text-balance font-editorial text-4xl font-medium leading-[1.05] tracking-[-0.02em] text-label-1 sm:text-6xl">
-                        {__('A clear price,')}{' '}
-                        <span className="italic text-[#FA5D19]">{__('by the seat.')}</span>
-                    </h1>
-                    <p className="max-w-xl text-base leading-7 text-label-2">
-                        {__('You pay for those who create the courses and, at a small price, for those who follow them. Nothing else to buy, nothing to install for your learners.')}
-                    </p>
-                </Reveal>
-            </section>
-
-            <ConversePricing primaryCta={cta} detailed />
-
-            <section className={wrap}>
-                <Reveal className="mb-10 flex flex-col gap-5">
-                    <BracketBadge>{__('Paying')}</BracketBadge>
-                    <h2 className={h2}>
-                        {__('Pay the way')}{' '}
-                        <span className="text-[#FA5D19]">{__('your company pays.')}</span>
-                    </h2>
-                </Reveal>
-                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                    <Reveal className={`${card} flex flex-col gap-5 p-6 sm:p-8`}>
-                        <BracketIcon><CreditCard className="size-5" /></BracketIcon>
-                        <div className="grid gap-2">
-                            <h3 className="text-lg font-semibold tracking-tight text-label-1">{__('Online, with Paystack')}</h3>
-                            <p className="text-sm leading-6 text-label-2">{__('You choose your seats in your space and you pay online. The subscription renews itself, and you change it whenever you want.')}</p>
+            <section className="overflow-clip bg-ground text-label-1">
+                <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-14 sm:px-8 sm:py-20 lg:grid-cols-12">
+                    <Reveal className="flex flex-col gap-6 lg:col-span-6">
+                        <BracketBadge>{__('Pricing')}</BracketBadge>
+                        <h1 className="font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] sm:text-5xl lg:text-[56px]">
+                            {__('A clear price,')}{' '}
+                            <span className="italic text-[#FA5D19]">{__('by the seat.')}</span>
+                        </h1>
+                        <p className="text-base leading-7 text-label-2">
+                            {__('You pay for those who create the courses and, at a small price, for those who follow them. Nothing else to buy, nothing to install for your learners.')}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-3">
+                            <CtaButton cta={cta} />
+                            <BracketAction href="/contact?sujet=devis">{__('Ask for a quote')}</BracketAction>
                         </div>
-                        {!boot.signed_in && boot.signup && <BracketAction href="/signup">{__('Register your company')}</BracketAction>}
                     </Reveal>
-                    <Reveal delay={120} className={`${card} flex flex-col gap-5 p-6 sm:p-8`}>
-                        <BracketIcon><FileText className="size-5" /></BracketIcon>
-                        <div className="grid gap-2">
-                            <h3 className="text-lg font-semibold tracking-tight text-label-1">{__('With a quote')}</h3>
-                            <p className="text-sm leading-6 text-label-2">{__('Your company goes through a purchase order? Tell us how many seats: we send you a quote for your purchasing department.')}</p>
-                        </div>
-                        <BracketAction href="/contact?sujet=devis">{__('Ask for a quote')}</BracketAction>
-                    </Reveal>
+                    <div className="lg:col-span-6">
+                        <Ticket />
+                    </div>
                 </div>
             </section>
 
+            <HatchDivider />
+            <ConversePricing primaryCta={cta} detailed />
+
+            <HatchDivider />
+            <section className="bg-surface text-label-1">
+                <div className={cn(wrap, 'flex flex-col gap-10')}>
+                    <Reveal className="flex max-w-2xl flex-col gap-5">
+                        <BracketBadge>{__('Paying')}</BracketBadge>
+                        <h2 className={h2}>
+                            {__('Pay the way')}{' '}
+                            <span className="text-[#FA5D19]">{__('your company pays.')}</span>
+                        </h2>
+                    </Reveal>
+                    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                        {ways().map((w, i) => (
+                            <Reveal key={w.title} delay={i * 120} className={cn(card, 'flex flex-col gap-6 p-6 sm:p-8')}>
+                                <BracketIcon><w.icon className="size-5" /></BracketIcon>
+                                <div className="grid gap-2">
+                                    <h3 className="text-lg font-semibold tracking-tight text-label-1">{w.title}</h3>
+                                    <p className="text-sm leading-6 text-label-2">{w.text}</p>
+                                </div>
+                                {/* the three steps, in order */}
+                                <ol className="flex flex-wrap items-center gap-x-2 gap-y-2">
+                                    {w.steps.map((s, n) => (
+                                        <li key={s} className="flex items-center gap-2">
+                                            <Badge variant="outline"><span className="font-mono text-[#FA5D19]">0{n + 1}</span>{s}</Badge>
+                                            {n < w.steps.length - 1 && <ArrowRight className="size-3.5 text-label-3" aria-hidden />}
+                                        </li>
+                                    ))}
+                                </ol>
+                                {w.action && <div className="mt-auto"><BracketAction href={w.action.href}>{w.action.label}</BracketAction></div>}
+                            </Reveal>
+                        ))}
+                    </div>
+                </div>
+            </section>
+
+            <HatchDivider />
             <ConverseFaq items={questions()} />
 
-            <section className={`${wrap} pt-0 sm:pt-0`}>
-                <Reveal className={`${card} flex flex-col items-start gap-6 p-8 sm:flex-row sm:items-center sm:justify-between sm:p-10`}>
-                    <h2 className="text-balance font-editorial text-2xl font-medium leading-tight text-label-1 sm:text-3xl">
-                        {__('A question about the prices?')}{' '}
-                        <span className="text-[#FA5D19]">{__('We answer you.')}</span>
-                    </h2>
-                    <div className="flex flex-wrap items-center gap-3">
-                        <BracketAction href="/contact?sujet=devis">{__('Ask for a quote')}</BracketAction>
-                        <CtaButton cta={cta} />
-                    </div>
-                </Reveal>
-            </section>
+            <HatchDivider />
+            <ConverseFinalCta
+                cta={cta}
+                title={__('A question about the prices?')}
+                text={__('See the agent at work in a live demo, then we film your first tutorial together, on your software.')}
+            />
         </PublicFrame>
     );
 }

@@ -51950,3 +51950,217 @@ msgstr "prêtes pour chaque nouvelle offre."
 
 msgid "up to speed without waiting."
 msgstr "opérationnels sans attendre."
+
+msgid "Also in this section"
+msgstr "Dans la même rubrique"
+
+msgid "Film a first tutorial"
+msgstr "Filmer un premier tuto"
+
+msgid "From the first workstation to your teams' certificates."
+msgstr "Du premier poste aux attestations de vos équipes."
+
+msgid "From the request in the chat to the video in the library."
+msgstr "De la demande dans le chat à la vidéo dans la bibliothèque."
+
+msgid "Guides"
+msgstr "Guides"
+
+msgid "Help"
+msgstr "Aide"
+
+msgid "Help centre"
+msgstr "Centre d'aide"
+
+msgid "How companies train their teams on their software."
+msgstr "Comment les entreprises forment leurs équipes à leurs logiciels."
+
+msgid "How companies train their teams on their software: methods and examples."
+msgstr "Comment les entreprises forment leurs équipes à leurs logiciels : méthodes et exemples."
+
+msgid "Install the agent, pair a workstation, film a first tutorial, publish a course and invite your teams: the help of DemoBox, step by step."
+msgstr "Installer l'agent, appairer un poste, filmer un premier tuto, publier une formation et inviter vos équipes : l'aide de DemoBox, étape par étape."
+
+msgid "Nothing here yet."
+msgstr "Rien ici pour l'instant."
+
+msgid "Step by step, from the first workstation to your teams' certificates."
+msgstr "Étape par étape, du premier poste aux attestations de vos équipes."
+
+msgid "Still a question?"
+msgstr "Encore une question ?"
+
+msgid "To get started"
+msgstr "Pour démarrer"
+
+msgid "What has changed in DemoBox, version after version."
+msgstr "Ce qui a changé dans DemoBox, version après version."
+
+msgid "What's new"
+msgstr "Nouveautés"
+
+msgid "Webinars"
+msgstr "Webinaires"
+
+msgid "The next live sessions of DemoBox, hosted by an AI agent: sign up and ask your questions out loud."
+msgstr "Les prochaines sessions en direct de DemoBox, animées par un agent IA : inscrivez-vous et posez vos questions à voix haute."
+
+msgid "The next live sessions, hosted by an AI agent."
+msgstr "Les prochaines sessions en direct, animées par un agent IA."
+
+
+msgid "On demand, at any time"
+msgstr "À la demande, à toute heure"
+
+msgid "Hosted by %s"
+msgstr "Animé par %s"
+
+msgid "%d min"
+msgstr "%d min"
+
+msgid "No session is scheduled right now. Write to us and we will show you DemoBox."
+msgstr "Aucune session n'est prévue pour l'instant. Écrivez-nous et nous vous montrerons DemoBox."
+
+msgid "Show in the webinar list of the site"
+msgstr "Afficher dans la liste des webinaires du site"
+
+msgid "Shown on /webinaires while it is public and scheduled or live. Otherwise it can only be reached by its link."
+msgstr "Affiché sur /webinaires tant qu'il est public, programmé ou en direct. Sinon, il n'est joignable que par son lien."
+
+msgid "You write to us"
+msgstr "Vous nous écrivez"
+
+msgid "Your software, your teams, by when: a few lines are enough."
+msgstr "Votre logiciel, vos équipes, pour quand : quelques lignes suffisent."
+
+msgid "We answer you by e-mail"
+msgstr "Nous vous répondons par e-mail"
+
+msgid "At the address you gave, with a demo, a quote or a place in the pilot programme."
+msgstr "À l'adresse que vous avez donnée, avec une démo, un devis ou une place dans le programme pilote."
+
+msgid "We film your first tutorial together"
+msgstr "Nous filmons ensemble votre premier tuto"
+
+msgid "New message"
+msgstr "Nouveau message"
+
+msgid "What happens next"
+msgstr "Ce qui se passe ensuite"
+
+msgid "Other ways"
+msgstr "Autres moyens"
+
+msgid "Rather talk now?"
+msgstr "Plutôt parler tout de suite ?"
+
+msgid "Calculator"
+msgstr "Calculateur"
+
+msgid "Compose your team,"
+msgstr "Composez votre équipe,"
+
+msgid "see your total."
+msgstr "voyez votre total."
+
+msgid "Your seats"
+msgstr "Vos sièges"
+
+msgid "Online payment"
+msgstr "Paiement en ligne"
+
+msgid "Your receipt"
+msgstr "Votre reçu"
+
+msgid "Our quote"
+msgstr "Notre devis"
+
+msgid "Your purchase order"
+msgstr "Votre bon de commande"
+
+msgid "Isolation test"
+msgstr "Test d'isolation"
+
+msgid "As the owner of another company…"
+msgstr "En propriétaire d'une autre entreprise…"
+
+msgid "refused"
+msgstr "refusé"
+
+msgid "Every address tried: no leak."
+msgstr "Chaque adresse essayée : aucune fuite."
+
+msgid "Trying every address…"
+msgstr "Essai de chaque adresse…"
+
+msgid "Run at every change of the code. A new address cannot go in without being added to this test."
+msgstr "Joué à chaque modification du code. Une nouvelle adresse ne peut pas entrer sans être ajoutée à ce test."
+
+msgid "Your IT department"
+msgstr "Votre DSI"
+
+msgid "What it costs"
+msgstr "Ce que ça vous coûte"
+
+msgid "you today."
+msgstr "aujourd'hui."
+
+msgid "What makes"
+msgstr "Ce qui le"
+
+msgid "it work."
+msgstr "fait marcher."
+
+msgid "DemoBox also"
+msgstr "DemoBox répond"
+
+msgid "answers these."
+msgstr "aussi à ceux-ci."
+
+msgid "Today, without DemoBox"
+msgstr "Aujourd'hui, sans DemoBox"
+
+msgid "With DemoBox, step by step"
+msgstr "Avec DemoBox, étape par étape"
+
+msgid "Help,"
+msgstr "L'aide,"
+
+msgid "step by step."
+msgstr "étape par étape."
+
+msgid "Guides to train"
+msgstr "Des guides pour former"
+
+msgid "your teams."
+msgstr "vos équipes."
+
+msgid "What has changed"
+msgstr "Ce qui a changé"
+
+msgid "in DemoBox."
+msgstr "dans DemoBox."
+
+msgid "hosted by an AI agent."
+msgstr "animées par un agent IA."
+
+msgid "See the session"
+msgstr "Voir la session"
+
+msgid "Latest guide"
+msgstr "Dernier guide"
+
+msgid "Latest update"
+msgstr "Dernière nouveauté"
+
+msgid "Read below"
+msgstr "Lire plus bas"
+
+msgid "Step %d of %d"
+msgstr "Étape %d sur %d"
+
+msgid "Previous step"
+msgstr "Étape précédente"
+
+msgid "In this section"
+msgstr "Dans cette rubrique"

@@ -130,6 +130,20 @@ Dernière mise à jour : 05/12/2026, avec le site mis à niveau d'un SaaS (PR 1 
   - **Un seul gabarit** : le besoin et son épisode animé, ce qu'il coûte aujourd'hui, le parcours avec DemoBox au défilement (scènes reprises des pages produit), les modules qui le font, les autres besoins, la FAQ, le bouton unique.
   - **Rien de nouveau n'est promis** : chaque phrase reprend une affirmation déjà vérifiée des pages produit.
   - **Un menu « Solutions »** dans l'en-tête et une colonne dans le pied de page ; les quatre pages sont dans le plan du site.
+- **Le site comme un SaaS, PR 6 sur 7 : les ressources (05/12)**.
+  - **Un centre d'aide `/aide`** en cinq articles : installer l'agent, appairer un poste, filmer un premier tuto, publier et attribuer une formation, inviter vos équipes. Chaque bouton et chaque écran cité a été relu dans l'app.
+  - **Deux guides `/guides`** pour le référencement : former ses équipes à un logiciel, garder ses tutos à jour quand le logiciel change.
+  - **Une page `/nouveautes`** : ce qui a changé ces dernières semaines, tiré de ce suivi.
+  - **Écrit en Markdown dans le dépôt** (`web/resources/content/`) : un fichier ajouté suffit pour un nouvel article, qui entre seul dans le plan du site.
+  - **Un menu « Ressources »** dans l'en-tête et trois liens dans le pied de page. Avec cinq menus, « Comment ça marche » ne s'affiche dans l'en-tête qu'au-delà de 1280 px (il reste dans le menu Produit et le pied de page).
+  - **Une page `/webinaires`** : les prochaines sessions des webinaires que tu y mets, la date à venir d'abord, ceux à la demande ensuite ; une session à date seule part de la liste une fois passée. Dans le studio, onglet Planning & Diffusion, l'interrupteur « Afficher dans la liste des webinaires du site » n'apparaît qu'au super-admin, et le serveur l'ignore pour tout autre compte : une entreprise cliente ne peut pas s'annoncer sur le site de DemoBox. Un webinaire réservé à l'entreprise sort de la liste. Nouvelle colonne `webinar.listed` (migration).
+  - **La forme au niveau du contenu** : les pages des PR 2 à 6 reprennent le design de la landing et des pages produit (en-tête en deux parties, fenêtres animées, cartes à icône, séparateurs hachurés), avec les seules primitives de l'app.
+    - **En-tête** : « Mon espace » ne passe plus à la ligne ; les liens tiennent à 1024 px.
+    - **Contact** : le formulaire est présenté comme une fenêtre de message ; les choix sont des boutons de l'app ; une frise montre ce qui suit l'envoi, et une FAQ suit.
+    - **Tarifs** : un ticket d'exemple (2 créateurs, 25 apprenants) aux vrais prix des forfaits, le calculateur, les deux façons de payer en trois étapes.
+    - **Sécurité** : le test d'isolation joué comme une console ; chaque protection a sa preuve ; la section DSI renvoie aux documents.
+    - **Solutions** : ce que le besoin coûte aujourd'hui s'affiche ligne à ligne et mène au parcours ; modules et autres besoins en cartes à icône.
+    - **Ressources** : l'aide est un parcours numéroté, les nouveautés un journal daté, les webinaires ont leur bloc de date ; un article a son sommaire et l'étape suivante.
 - **CI au vert** : fusionnée le 01/12 (PR 218). La suite PHP repasse (2023 tests), avec le style et l'analyse statique. Trois régressions corrigées au passage : la voix par défaut qui faisait échouer le montage, l'effacement des données d'une personne qui refusait de tourner (13 tables non classées), et une erreur de l'agent dès qu'il modifiait une formation existante. 110 routes nouvelles sont maintenant testées contre un accès d'une autre entreprise. **À revoir** : les routes publiques des webinaires en direct, ouvertes sans compte, ne sont couvertes par aucun test d'isolation.
 - **Prochaine étape** : la PR 6 de mise en ligne part dès que tes comptes sont créés (Cloudflare, Hetzner, Brevo, Better Stack, Microsoft Partner Center ; essai MSIX sur ton PC en mode développeur).
 - **En parallèle** : ton test du lot 7 et du palier 7, en une séance (section 3).

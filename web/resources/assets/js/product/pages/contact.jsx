@@ -1,26 +1,26 @@
-import { useState } from 'react';
-import { CalendarClock, Check, Mail, MessageCircle, Radio } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ArrowUpRight, CalendarClock, Check, FileText, Mail, MessageCircle, Radio, Send, Sparkles } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { Field } from '../common';
-import { api, boot, useSubmit } from '../lib';
+import { api, boot, cn, useSubmit } from '../lib';
 import { Button } from '../ui/button';
 import { Label, Textarea } from '../ui/input';
 import { Alert } from '../ui/misc';
 import { PublicFrame } from '../ui/public-frame';
-import { Select } from '../ui/select';
 import { landingCta, landingFrame } from './welcome';
-import { BracketBadge, BracketIcon } from './welcome/ConversePrimitives';
+import { BracketBadge, BracketIcon, HatchDivider } from './welcome/ConversePrimitives';
+import { ConverseFaq } from './welcome/ConverseFaq';
 import { LandingFooter } from './welcome/LandingFooter';
-import { Reveal, card, wrap } from './modules/FilmPage';
+import { Orb, Reveal, card, h2, mono, useSeen, wrap } from './modules/FilmPage';
 
 /** ?sujet=… of the links that lead here (the pilot, the quote of the pricing page) chooses the topic. */
 const TOPIC_OF = { demo: 'demo', devis: 'quote', pilote: 'pilot' };
 
 const topics = () => [
-    { value: 'demo', label: __('A demo') },
-    { value: 'quote', label: __('A quote') },
-    { value: 'pilot', label: __('The pilot programme') },
-    { value: 'other', label: __('Something else') },
+    { value: 'demo', label: __('A demo'), icon: Radio },
+    { value: 'quote', label: __('A quote'), icon: FileText },
+    { value: 'pilot', label: __('The pilot programme'), icon: Sparkles },
+    { value: 'other', label: __('Something else'), icon: MessageCircle },
 ];
 
 const teams = () => [
@@ -30,18 +30,52 @@ const teams = () => [
     { value: '200+', label: __('More than 200 people') },
 ];
 
+/** What happens once the visitor has written: the same promise as the final call of the landing, nothing more. */
+const nextSteps = () => [
+    { title: __('You write to us'), text: __('Your software, your teams, by when: a few lines are enough.') },
+    { title: __('We answer you by e-mail'), text: __('At the address you gave, with a demo, a quote or a place in the pilot programme.') },
+    { title: __('We film your first tutorial together'), text: __('See the agent at work in a live demo, then we film your first tutorial together, on your software.') },
+];
+
 /** The ways to reach the team, each shown only once set in Settings › General. */
 function ways() {
     const demo = landingCta();
     const whatsapp = boot.contact?.whatsapp?.replace(/[^\d]/g, '');
     return [
-        demo.demo && { icon: Radio, title: __('The live demo'), text: __('Our agent presents DemoBox to you, by voice, right now.'), action: __('Open the demo'), href: demo.href, demo: demo.demo },
+        demo.demo && { icon: Radio, title: __('The live demo'), text: __('Our agent presents DemoBox to you, by voice, right now.'), action: __('Open the demo'), href: demo.href, demo: demo.demo, live: true },
         whatsapp && { icon: MessageCircle, title: 'WhatsApp', text: boot.contact.whatsapp, action: __('Write on WhatsApp'), href: `https://wa.me/${whatsapp}`, external: true },
         boot.contact?.booking && { icon: CalendarClock, title: __('An appointment'), text: __('With the founder, at the time you choose.'), action: __('Choose a time'), href: boot.contact.booking, external: true },
         boot.contact?.email && { icon: Mail, title: __('E-mail'), text: boot.contact.email, action: __('Write an e-mail'), href: `mailto:${boot.contact.email}` },
     ].filter(Boolean);
 }
 
+/** A choice among a few, one click and no list to open: the product's Button, outline until chosen. */
+function Pills({ label, options, value, onChange }) {
+    return (
+        <div className="grid gap-2.5">
+            <p className="text-sm font-medium text-label-1">{label}</p>
+            <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
+                {options.map((o) => (
+                    <Button
+                        key={o.value}
+                        type="button"
+                        size="sm"
+                        variant={o.value === value ? 'secondary' : 'outline'}
+                        role="radio"
+                        aria-checked={o.value === value}
+                        onClick={() => onChange(o.value)}
+                    >
+                        {o.icon && <o.icon aria-hidden />}
+                        {o.label}
+                        {o.value === value && <Check aria-hidden />}
+                    </Button>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+/** The form, drawn as a message window: what is asked first, then who is writing, then the message. */
 function ContactForm() {
     const [topic, setTopic] = useState(() => TOPIC_OF[new URLSearchParams(window.location.search).get('sujet')] ?? 'demo');
     const [team, setTeam] = useState('');
@@ -51,85 +85,161 @@ function ContactForm() {
         setSent(true);
     });
 
-    if (sent) {
-        return (
-            <div className={`${card} grid content-center justify-items-start gap-4 p-8`} role="status">
-                <BracketIcon><Check className="size-5" /></BracketIcon>
-                <h2 className="font-editorial text-3xl font-medium text-label-1">{__('Message received.')}</h2>
-                <p className="text-sm leading-6 text-label-2">{__('We answer you by e-mail, at the address you gave.')}</p>
-            </div>
-        );
-    }
-
     return (
-        <form onSubmit={submission.submit} className={`${card} relative grid gap-5 p-6 sm:p-8`}>
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                <Field label={__('Your name')} name="name" required maxLength={120} autoComplete="name" />
-                <Field label={__('Company')} name="company" maxLength={160} autoComplete="organization" />
-                <Field label={__('Work e-mail')} name="email" type="email" required maxLength={190} autoComplete="email" />
-                <Field label={__('Phone')} name="phone" type="tel" maxLength={40} autoComplete="tel" />
-                <div className="grid content-start gap-2">
-                    <Label htmlFor="topic">{__('You would like')}</Label>
-                    <Select id="topic" options={topics()} value={topic} onValueChange={setTopic} />
+        <div className={cn(card, 'overflow-hidden shadow-[0_24px_60px_-30px_rgba(17,17,19,0.35)]')}>
+            <div className="flex items-center gap-3 border-b border-hairline bg-surface-2/60 px-5 py-3 dark:border-white/[0.08]">
+                <span className="flex gap-1.5" aria-hidden>
+                    <span className="size-2.5 rounded-full bg-label-3/30" />
+                    <span className="size-2.5 rounded-full bg-label-3/30" />
+                    <span className="size-2.5 rounded-full bg-[#FA5D19]/70" />
+                </span>
+                <span className={cn(mono, 'text-label-3')}>{__('New message')} · {boot.site_name}</span>
+            </div>
+
+            {sent ? (
+                <div className="grid justify-items-center gap-5 px-6 py-16 text-center sm:px-10" role="status">
+                    <div className="relative">
+                        <Orb size={72} speaking={false} />
+                        <span className="absolute -bottom-1 -right-1 flex size-7 items-center justify-center rounded-full bg-[#FA5D19] text-white shadow-lg">
+                            <Check className="size-4" aria-hidden />
+                        </span>
+                    </div>
+                    <h2 className="font-editorial text-3xl font-medium tracking-[-0.02em] text-label-1">{__('Message received.')}</h2>
+                    <p className="max-w-sm text-sm leading-6 text-label-2">{__('We answer you by e-mail, at the address you gave.')}</p>
                 </div>
-                <div className="grid content-start gap-2">
-                    <Label htmlFor="team">{__('Size of the team to train')}</Label>
-                    <Select id="team" options={teams()} value={team} onValueChange={setTeam} placeholder={__('Choose')} />
-                </div>
-            </div>
-            <Field label={__('Software to train on')} name="software" maxLength={160} placeholder={__('Sage, Odoo, an ERP of your own…')} />
-            <div className="grid gap-2">
-                <Label htmlFor="message">{__('Your message')}</Label>
-                <Textarea id="message" name="message" rows={4} maxLength={3000} placeholder={__('What your teams need to learn, and by when.')} />
-            </div>
-            {/* left empty by people, filled by robots: the server drops those messages */}
-            <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] size-px opacity-0" />
-            {submission.message && <Alert variant="destructive">{submission.message}</Alert>}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-label-3">{__('Used only to answer you.')}</p>
-                <Button type="submit" variant="brand" busy={submission.busy}>{__('Send')}</Button>
-            </div>
-        </form>
+            ) : (
+                <form onSubmit={submission.submit} className="relative grid gap-6 p-6 sm:p-8">
+                    <Pills label={__('You would like')} options={topics()} value={topic} onChange={setTopic} />
+                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                        <Field label={__('Your name')} name="name" required maxLength={120} autoComplete="name" />
+                        <Field label={__('Company')} name="company" maxLength={160} autoComplete="organization" />
+                        <Field label={__('Work e-mail')} name="email" type="email" required maxLength={190} autoComplete="email" />
+                        <Field label={__('Phone')} name="phone" type="tel" maxLength={40} autoComplete="tel" />
+                    </div>
+                    <Pills label={__('Size of the team to train')} options={teams()} value={team} onChange={setTeam} />
+                    <Field label={__('Software to train on')} name="software" maxLength={160} placeholder={__('Sage, Odoo, an ERP of your own…')} />
+                    <div className="grid gap-2">
+                        <Label htmlFor="message">{__('Your message')}</Label>
+                        <Textarea id="message" name="message" rows={4} maxLength={3000} placeholder={__('What your teams need to learn, and by when.')} />
+                    </div>
+                    {/* left empty by people, filled by robots: the server drops those messages */}
+                    <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] size-px opacity-0" />
+                    {submission.message && <Alert variant="destructive">{submission.message}</Alert>}
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-5 dark:border-white/[0.08]">
+                        <p className="text-xs text-label-3">{__('Used only to answer you.')}</p>
+                        <Button type="submit" variant="brand" busy={submission.busy}><Send aria-hidden />{__('Send')}</Button>
+                    </div>
+                </form>
+            )}
+        </div>
     );
 }
 
-/** « Contact »: the ways to reach the team set by the administration, and a form that writes to it. */
+/** The three steps after the message, lit one after the other as they come into view. */
+function NextSteps() {
+    const ref = useRef(null);
+    const seen = useSeen(ref);
+    const steps = nextSteps();
+    return (
+        <div ref={ref} className="grid gap-4">
+            <p className={cn(mono, 'text-label-3')}>{__('What happens next')}</p>
+            <ol className="relative grid gap-5">
+                {/* the line that fills as the steps light up */}
+                <span className="absolute bottom-4 left-[15px] top-4 w-px bg-hairline dark:bg-white/[0.1]" aria-hidden />
+                <span
+                    className="absolute left-[15px] top-4 w-px origin-top bg-[#FA5D19] transition-transform duration-[1400ms] ease-out"
+                    style={{ bottom: '1rem', transform: `scaleY(${seen ? 1 : 0})` }}
+                    aria-hidden
+                />
+                {steps.map((s, i) => (
+                    <li
+                        key={s.title}
+                        className="relative flex gap-4 transition-all duration-500"
+                        style={{ opacity: seen ? 1 : 0.35, transitionDelay: `${seen ? i * 450 : 0}ms` }}
+                    >
+                        <span className={cn(
+                            'relative z-[1] flex size-8 shrink-0 items-center justify-center rounded-full border font-mono text-xs transition-colors duration-500',
+                            seen ? 'border-[#FA5D19] bg-[#FA5D19] text-white' : 'border-hairline bg-surface text-label-3',
+                        )} style={{ transitionDelay: `${seen ? i * 450 : 0}ms` }}>
+                            0{i + 1}
+                        </span>
+                        <div className="grid gap-0.5 pt-1">
+                            <p className="text-sm font-semibold tracking-tight text-label-1">{s.title}</p>
+                            <p className="text-sm leading-6 text-label-2">{s.text}</p>
+                        </div>
+                    </li>
+                ))}
+            </ol>
+        </div>
+    );
+}
+
+/** « Contact »: the form and what follows it, the other ways to reach the team, then the questions people ask. */
 export function ContactPage() {
     const cta = landingCta();
     const list = ways();
     return (
         <PublicFrame fullBleed showBasket={false} signOutRedirect="/" footer={<LandingFooter />} {...landingFrame(cta)}>
-            <section className={`${wrap} grid gap-12 lg:grid-cols-12`}>
-                <Reveal className="flex flex-col gap-6 lg:col-span-5">
-                    <BracketBadge>{__('Contact')}</BracketBadge>
-                    <h1 className="text-balance font-editorial text-4xl font-medium leading-[1.05] tracking-[-0.02em] text-label-1 sm:text-6xl">
-                        {__('Let\'s talk about')}{' '}
-                        <span className="italic text-[#FA5D19]">{__('your software.')}</span>
-                    </h1>
-                    <p className="max-w-md text-base leading-7 text-label-2">
-                        {__('Tell us which software your teams use and who needs to learn it: we come back to you with a demo, a quote or a place in the pilot programme.')}
-                    </p>
-                    {list.length > 0 && (
-                        <div className="grid grid-cols-1 gap-3">
-                            {list.map((w) => (
-                                <div key={w.title} className={`${card} flex items-center gap-4 p-4`}>
-                                    <BracketIcon><w.icon className="size-5" /></BracketIcon>
-                                    <div className="grid min-w-0 flex-1 gap-0.5">
-                                        <p className="text-sm font-medium text-label-1">{w.title}</p>
-                                        <p className="truncate text-sm text-label-2">{w.text}</p>
-                                    </div>
-                                    <Button asChild variant="outline" size="sm">
-                                        <a href={w.href} data-demo-trigger={w.demo} {...(w.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{w.action}</a>
-                                    </Button>
-                                </div>
-                            ))}
+            <section className="relative overflow-hidden bg-ground text-label-1">
+                {/* a soft glow behind the window, as on the product pages */}
+                <div className="pointer-events-none absolute -right-40 top-10 size-[520px] rounded-full bg-[#FA5D19]/[0.07] blur-3xl" aria-hidden />
+                <div className="relative mx-auto grid max-w-6xl gap-12 px-4 py-14 sm:px-8 sm:py-20 lg:grid-cols-12">
+                    <Reveal className="flex flex-col gap-8 lg:col-span-5 lg:pt-4">
+                        <div className="flex flex-col gap-6">
+                            <BracketBadge>{__('Contact')}</BracketBadge>
+                            <h1 className="font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] sm:text-5xl lg:text-[56px]">
+                                {__('Let\'s talk about')}{' '}
+                                <span className="italic text-[#FA5D19]">{__('your software.')}</span>
+                            </h1>
+                            <p className="text-base leading-7 text-label-2">
+                                {__('Tell us which software your teams use and who needs to learn it: we come back to you with a demo, a quote or a place in the pilot programme.')}
+                            </p>
                         </div>
-                    )}
-                </Reveal>
-                <Reveal delay={120} className="lg:col-span-7">
-                    <ContactForm />
-                </Reveal>
+                        <NextSteps />
+                    </Reveal>
+                    <Reveal delay={120} className="lg:col-span-7">
+                        <ContactForm />
+                    </Reveal>
+                </div>
             </section>
+
+            {list.length > 0 && (
+                <>
+                    <HatchDivider />
+                    <section className="bg-surface text-label-1">
+                        <div className={cn(wrap, 'flex flex-col gap-10')}>
+                            <Reveal className="flex max-w-2xl flex-col gap-5">
+                                <BracketBadge>{__('Other ways')}</BracketBadge>
+                                <h2 className={h2}>{__('Rather talk now?')}</h2>
+                            </Reveal>
+                            <div className={cn('grid grid-cols-1 gap-4 sm:grid-cols-2', list.length > 2 && 'lg:grid-cols-4')}>
+                                {list.map((w, i) => (
+                                    <Reveal key={w.title} delay={i * 80}>
+                                        <a
+                                            href={w.href}
+                                            data-demo-trigger={w.demo}
+                                            {...(w.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                                            className={cn(card, 'group flex h-full flex-col gap-4 p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FA5D19]/50 hover:shadow-[0_18px_40px_-24px_rgba(250,93,25,0.45)]')}
+                                        >
+                                            {w.live ? <Orb size={44} /> : <BracketIcon><w.icon className="size-5" /></BracketIcon>}
+                                            <div className="grid min-w-0 gap-1">
+                                                <p className="text-base font-semibold tracking-tight text-label-1">{w.title}</p>
+                                                <p className="break-words text-sm leading-6 text-label-2">{w.text}</p>
+                                            </div>
+                                            <span className="mt-auto inline-flex items-center gap-1.5 text-sm font-medium text-[#FA5D19]">
+                                                {w.action}<ArrowUpRight className="size-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
+                                            </span>
+                                        </a>
+                                    </Reveal>
+                                ))}
+                            </div>
+                        </div>
+                    </section>
+                </>
+            )}
+
+            <HatchDivider />
+            <ConverseFaq />
         </PublicFrame>
     );
 }

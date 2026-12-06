@@ -1548,6 +1548,7 @@ export function WebinarStudio() {
             agent_mode: webinar.agent_mode || 'sales',
             stage_type: webinar.stage_type || (webinar.agent_mode === 'webinar' ? 'pdf_deck' : 'live_app'),
             visibility: webinar.visibility || (webinar.agent_mode === 'onboarding' ? 'workspace' : 'public'),
+            listed: Boolean(webinar.listed),
             deck_kb_item_id: webinar.deck_kb_item_id || null,
             webinar_config: webinar.webinar_config || {
                 deck_pages: [],
@@ -1618,6 +1619,8 @@ export function WebinarStudio() {
                 agent_mode: m.agent_mode || 'sales',
                 stage_type: m.stage_type || 'live_app',
                 visibility: m.visibility || 'public',
+                // taken into account for the super-admin only (Webinars::update)
+                listed: Boolean(m.listed),
                 deck_kb_item_id: m.deck_kb_item_id || null,
                 webinar_config: m.webinar_config || {
                     deck_pages: [],

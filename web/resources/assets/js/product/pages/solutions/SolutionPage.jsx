@@ -1,15 +1,15 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { ArrowRight, X } from 'lucide-react';
+import { ArrowDown, ArrowUpRight, FileText, Film, GraduationCap, Radio, Users, X } from 'lucide-react';
 import { __ } from '../../../base/translate';
 import { cn } from '../../lib';
 import { PublicFrame } from '../../ui/public-frame';
 import { landingCta, landingFrame } from '../welcome';
-import { BracketBadge, CtaButton, HatchDivider } from '../welcome/ConversePrimitives';
+import { BracketBadge, BracketIcon, CtaButton, HatchDivider } from '../welcome/ConversePrimitives';
 import { ConverseFaq } from '../welcome/ConverseFaq';
 import { ConverseFinalCta } from '../welcome/ConverseFinalCta';
 import { LandingFooter } from '../welcome/LandingFooter';
-import { Reveal, ScrollStory, card, h2, wrap } from '../modules/FilmPage';
+import { Reveal, ScrollStory, card, h2, mono, still, useSeen, wrap } from '../modules/FilmPage';
 import { EpisodeStage } from '../modules/ModulePage';
 import { findModulePage, modulePath } from '../modules/content';
 import { AnswerScene, CertificateScene } from '../modules/ApprenantsScenes';
@@ -26,6 +26,76 @@ const SCENES = {
     'erp-comptabilite': [DescribeScene, OutlineScene, BuildScene, AnswerScene],
     ventes: [ScriptScene, LiveScene, ReplayScene, DemoScene],
 };
+
+/** The icon of each product page, as the Product menu shows it (welcome.jsx). */
+const MODULE_ICONS = { 'agents-live': Radio, 'sop-studio': FileText, capsules: Film, formations: GraduationCap, apprenants: Users };
+
+/** What the need costs today, written as a ledger: one line after the other, then the way out below. */
+function CostLedger({ lines }) {
+    const ref = useRef(null);
+    const seen = useSeen(ref);
+    const [shown, setShown] = useState(0);
+    useEffect(() => {
+        if (!seen) return undefined;
+        if (still()) { setShown(lines.length + 1); return undefined; }
+        const timer = setInterval(() => setShown((n) => (n > lines.length ? n : n + 1)), 380);
+        return () => clearInterval(timer);
+    }, [seen, lines.length]);
+
+    return (
+        <div ref={ref} className="relative w-full">
+            <div className="pointer-events-none absolute -inset-10 rounded-full bg-[#FA5D19]/[0.06] blur-3xl" aria-hidden />
+            <div className={cn(card, 'relative overflow-hidden shadow-[0_30px_70px_-35px_rgba(17,17,19,0.45)]')}>
+                <div className="flex items-center justify-between gap-3 border-b border-hairline bg-surface-2/60 px-5 py-3 dark:border-white/[0.08]">
+                    <span className="flex gap-1.5" aria-hidden>
+                        <span className="size-2.5 rounded-full bg-label-3/30" />
+                        <span className="size-2.5 rounded-full bg-label-3/30" />
+                        <span className="size-2.5 rounded-full bg-label-3/30" />
+                    </span>
+                    <span className={cn(mono, 'truncate text-label-3')}>{__('Today, without DemoBox')}</span>
+                </div>
+                <ol className="divide-y divide-hairline dark:divide-white/[0.08]">
+                    {lines.map((line, i) => (
+                        <li
+                            key={line}
+                            className="flex items-start gap-4 px-5 py-4 transition-all duration-500 sm:px-6"
+                            style={{ opacity: shown > i ? 1 : 0, transform: shown > i ? 'none' : 'translateY(6px)' }}
+                        >
+                            <span className="mt-0.5 font-mono text-xs text-label-3">0{i + 1}</span>
+                            <span className="flex-1 text-sm leading-6 text-label-1 sm:text-base">{line}</span>
+                            <X className="mt-1 size-4 shrink-0 text-label-3" aria-hidden />
+                        </li>
+                    ))}
+                </ol>
+                <a
+                    href="#avec-demobox"
+                    className={cn('group flex items-center gap-3 border-t border-hairline px-5 py-4 transition-colors duration-500 sm:px-6 dark:border-white/[0.08]', shown > lines.length ? 'bg-[#FA5D19]/[0.08]' : 'bg-surface-2/40')}
+                >
+                    <span className="flex-1 text-sm font-medium text-label-1">{__('With DemoBox, step by step')}</span>
+                    <ArrowDown className="size-4 text-[#FA5D19] transition-transform group-hover:translate-y-0.5" aria-hidden />
+                </a>
+            </div>
+        </div>
+    );
+}
+
+/** A card that leads to another page: its icon, its name, what it does. */
+function LinkCard({ href, icon: Icon, name, text, delay }) {
+    return (
+        <Reveal delay={delay} className="h-full">
+            <a href={href} className={cn(card, 'group flex h-full flex-col gap-5 p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FA5D19]/40')}>
+                <div className="flex items-start justify-between gap-3">
+                    <BracketIcon><Icon className="size-5" aria-hidden /></BracketIcon>
+                    <ArrowUpRight className="size-4 text-label-3 transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#FA5D19]" aria-hidden />
+                </div>
+                <div className="grid gap-1.5">
+                    <h3 className="text-lg font-semibold tracking-tight text-label-1">{name}</h3>
+                    <p className="text-sm leading-6 text-label-2">{text}</p>
+                </div>
+            </a>
+        </Reveal>
+    );
+}
 
 /**
  * A use-case page (/solutions/:slug), built from solutions/content.js: the need and its episode, what it costs today,
@@ -65,50 +135,57 @@ export function SolutionPage({ notFound }) {
 
             <HatchDivider />
 
-            <section className="bg-surface text-label-1">
-                <div className={cn(wrap, 'flex flex-col gap-6')}>
-                    <Reveal className="flex flex-col gap-5">
+            <section className="overflow-clip bg-surface text-label-1">
+                <div className={cn(wrap, 'grid items-center gap-12 lg:grid-cols-12')}>
+                    <Reveal className="flex flex-col gap-5 lg:col-span-5">
                         <BracketBadge>{__('Today')}</BracketBadge>
-                        <h2 className={h2}>{__('What it costs you today.')}</h2>
+                        <h2 className={h2}>
+                            {__('What it costs')}{' '}
+                            <span className="text-[#FA5D19]">{__('you today.')}</span>
+                        </h2>
                     </Reveal>
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                        {page.pain.map((line, i) => (
-                            <Reveal key={line} delay={i * 100} className={cn(card, 'flex items-start gap-3 p-5 text-sm leading-6 text-label-2 sm:text-base')}>
-                                <X className="mt-1 size-4 shrink-0 text-label-3" aria-hidden />{line}
-                            </Reveal>
+                    <div className="lg:col-span-7">
+                        <CostLedger lines={page.pain} />
+                    </div>
+                </div>
+            </section>
+
+            <HatchDivider />
+            <div id="avec-demobox" className="scroll-mt-16">
+                <ScrollStory badge={__('With DemoBox')} title={__('How it goes, step by step.')} steps={steps} />
+            </div>
+            <HatchDivider />
+
+            <section className="bg-surface text-label-1">
+                <div className={cn(wrap, 'flex flex-col gap-10')}>
+                    <Reveal className="flex max-w-2xl flex-col gap-5">
+                        <BracketBadge>{__('The modules')}</BracketBadge>
+                        <h2 className={h2}>
+                            {__('What makes')}{' '}
+                            <span className="text-[#FA5D19]">{__('it work.')}</span>
+                        </h2>
+                    </Reveal>
+                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                        {page.modules.map(findModulePage).map((m, i) => (
+                            <LinkCard key={m.slug} href={modulePath(m.slug)} icon={MODULE_ICONS[m.slug]} name={m.name} text={m.menu} delay={i * 80} />
                         ))}
                     </div>
                 </div>
             </section>
 
             <HatchDivider />
-            <ScrollStory badge={__('With DemoBox')} title={__('How it goes, step by step.')} steps={steps} />
-            <HatchDivider />
-
-            <section className="bg-surface text-label-1">
-                <div className={cn(wrap, 'flex flex-col gap-6')}>
-                    <Reveal className="flex flex-col gap-5">
-                        <BracketBadge>{__('The modules')}</BracketBadge>
-                        <h2 className={h2}>{__('What makes it work.')}</h2>
+            <section className="bg-surface-2/45 text-label-1">
+                <div className={cn(wrap, 'flex flex-col gap-10')}>
+                    <Reveal className="flex max-w-2xl flex-col gap-5">
+                        <BracketBadge>{__('Other needs')}</BracketBadge>
+                        <h2 className={h2}>
+                            {__('DemoBox also')}{' '}
+                            <span className="text-[#FA5D19]">{__('answers these.')}</span>
+                        </h2>
                     </Reveal>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        {page.modules.map(findModulePage).map((m) => (
-                            <a key={m.slug} href={modulePath(m.slug)} className="group flex flex-col gap-1 rounded-2xl border border-hairline p-5 transition-colors hover:border-[#FA5D19]/50 dark:border-white/[0.1]">
-                                <span className="inline-flex items-center gap-2 font-semibold">{m.name}<ArrowRight className="size-4 text-[#FA5D19] transition-transform group-hover:translate-x-0.5" aria-hidden /></span>
-                                <span className="text-sm leading-6 text-label-2">{m.menu}</span>
-                            </a>
-                        ))}
-                    </div>
-                    <BracketBadge>{__('Other needs')}</BracketBadge>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                        {others.map((p) => (
-                            <a key={p.slug} href={solutionPath(p.slug)} className="group flex items-start gap-3 rounded-2xl border border-hairline p-5 transition-colors hover:border-[#FA5D19]/50 dark:border-white/[0.1]">
-                                <p.icon className="mt-0.5 size-4 shrink-0 text-[#FA5D19]" aria-hidden />
-                                <span className="grid gap-1">
-                                    <span className="font-semibold">{p.name}</span>
-                                    <span className="text-sm leading-6 text-label-2">{p.menu}</span>
-                                </span>
-                            </a>
+                    <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+                        {others.map((p, i) => (
+                            <LinkCard key={p.slug} href={solutionPath(p.slug)} icon={p.icon} name={p.name} text={p.menu} delay={i * 100} />
                         ))}
                     </div>
                 </div>

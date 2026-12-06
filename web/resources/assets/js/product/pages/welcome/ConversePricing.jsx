@@ -51,22 +51,20 @@ export function ConversePricing({ primaryCta, detailed = false }) {
         <section className="bg-surface text-label-1" id="tarifs" data-testid="landing-pricing">
             <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-24">
                 <div className="mb-14 grid gap-8 lg:grid-cols-12 lg:items-end">
-                    {!detailed && (
-                        <div className="flex flex-col gap-5 lg:col-span-7">
-                            <BracketBadge>{__('Pricing')}</BracketBadge>
-                            <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
-                                {__('Pay by the seat,')}{' '}
-                                <span className="text-primary">{__('in CFA francs.')}</span>
-                            </h2>
-                        </div>
-                    )}
-                    <div className={detailed ? 'flex flex-col gap-4 lg:col-span-12 lg:flex-row lg:items-center lg:justify-between' : 'flex flex-col gap-4 lg:col-span-5 lg:items-end lg:text-right'}>
+                    <div className="flex flex-col gap-5 lg:col-span-7">
+                        <BracketBadge>{detailed ? __('Calculator') : __('Pricing')}</BracketBadge>
+                        <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
+                            {detailed ? __('Compose your team,') : __('Pay by the seat,')}{' '}
+                            <span className="text-primary">{detailed ? __('see your total.') : __('in CFA francs.')}</span>
+                        </h2>
+                    </div>
+                    <div className="flex flex-col gap-4 lg:col-span-5 lg:items-end lg:text-right">
                         <p className="text-sm leading-7 text-label-2 sm:text-base">
                             {__('One seat for those who create, one at a small price for those who learn. Change the numbers: the total adds itself up.')}
                         </p>
                         <div className="flex flex-wrap items-center gap-3 lg:justify-end">
                             {both && (
-                                <label className="inline-flex items-center gap-2.5 text-sm text-label-2">
+                                <label className="inline-flex items-center gap-2.5 whitespace-nowrap text-sm text-label-2">
                                     <Switch checked={yearly} onCheckedChange={setYearly} aria-label={__('Pay by the year')} />
                                     {__('Pay by the year')}
                                 </label>

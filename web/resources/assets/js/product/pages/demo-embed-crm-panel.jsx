@@ -6,6 +6,7 @@ import {
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { api, cn, humanError } from '../lib';
+import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { DateTimePicker } from '../ui/date-picker';
 import { Input, Label, NumberInput } from '../ui/input';
@@ -215,6 +216,7 @@ export function DemoEmbedCrmPanel({
     savedMcpPolicy,
     setMcpPolicy,
 }) {
+    const { user } = useSession();
     const [publishTab, setPublishTab] = useState('link');
     const [showCmsGuide, setShowCmsGuide] = useState(false);
     const [showSchedule, setShowSchedule] = useState(meta.schedule_mode !== 'evergreen' || Boolean(meta.max_seats));
@@ -321,6 +323,7 @@ export function DemoEmbedCrmPanel({
         JSON.stringify(meta.embed_config || {}) !== JSON.stringify(savedMeta.embed_config || {})
         || JSON.stringify(meta.webinar_config?.recurrence || {}) !== JSON.stringify(savedMeta.webinar_config?.recurrence || {})
         || meta.visibility !== savedMeta.visibility
+        || Boolean(meta.listed) !== Boolean(savedMeta.listed)
         || Boolean(meta.live_demo_config?.show_in_catalogue !== false) !== Boolean(savedMeta.live_demo_config?.show_in_catalogue !== false)
         || meta.schedule_mode !== savedMeta.schedule_mode
         || meta.starts_at !== savedMeta.starts_at
@@ -703,6 +706,24 @@ export function DemoEmbedCrmPanel({
                         )}
                         <Badge variant="outline">{__('Replay & Q&A')}</Badge>
                     </div>
+
+                    {/* the public list of the site is the platform's: only the super-admin sees this switch */}
+                    {user?.role === 'admin' && (
+                        <div className="flex items-start justify-between gap-4 rounded-xl border border-hairline bg-fill-1/40 p-3.5">
+                            <div className="grid gap-0.5">
+                                <p className="text-sm font-medium text-label-1">{__('Show in the webinar list of the site')}</p>
+                                <p className="text-xs text-muted-foreground">
+                                    {__('Shown on /webinaires while it is public and scheduled or live. Otherwise it can only be reached by its link.')}
+                                </p>
+                            </div>
+                            <Switch
+                                checked={Boolean(meta.listed)}
+                                onCheckedChange={(listed) => setMeta((m) => ({ ...m, listed }))}
+                                aria-label={__('Show in the webinar list of the site')}
+                                data-testid="webinar-listed-switch"
+                            />
+                        </div>
+                    )}
                 </Card>
             )}
 
