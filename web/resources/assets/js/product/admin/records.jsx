@@ -14,7 +14,7 @@ import { Checkbox, Switch } from '../ui/switch';
 import {
     adminApi, billingCycleLabels, currencyCode, decimals, orderStatusLabels, planStatusLabels, price, statusVariant, subscriptionStatusLabels,
 } from './lib';
-import { Seat, seatMax } from './credits';
+import { SeatGauge, seatMax } from './credits';
 import { usePlans } from './lists';
 import { useAdmin } from './shell';
 
@@ -541,11 +541,7 @@ function PlanForm({ plan, duplicate }) {
     const pack = model.billing_cycle === 'one-time';
     // The rates of « Costs and credits »: each seat shows, as it is typed, what it gives against what its price buys.
     const { data: rates } = useResource(() => adminApi('GET', '/credit-rates'), 'credit-rates');
-    const per = { monthly: __('per month'), yearly: __('per year'), 'one-time': __('once') }[model.billing_cycle];
-    const seat = (label, seatPrice, credits) => {
-        const minor = toMinor(seatPrice, code) || 0;
-        return <Seat label={label} seatPrice={minor} per={per} credits={Math.max(0, Math.round(Number(credits) || 0))} max={seatMax(minor, model.billing_cycle, rates?.settings)} />;
-    };
+    const gauge = (seatPrice, credits) => <SeatGauge credits={Math.max(0, Math.round(Number(credits) || 0))} max={seatMax(toMinor(seatPrice, code) || 0, model.billing_cycle, rates?.settings)} />;
 
     const submission = useSubmit(async () => {
         const storage = cap(model.storage_cap_gb);
@@ -653,28 +649,10 @@ function PlanForm({ plan, duplicate }) {
                     </div>}
                     {!pack && <Field label={__('Member limit')} name="member_cap" type="number" min={0} step={1} value={model.member_cap} onChange={set('member_cap')} error={submission.error} placeholder={__('Unlimited')} hint={__('The seats one can buy, the owner aside: 149 for 150 seats. Empty for unlimited.')} />}
                     {!pack && <Field label={__('Storage per Creator seat (GB)')} name="storage_cap_gb" type="number" min={0} step="any" value={model.storage_cap_gb} onChange={set('storage_cap_gb')} error={submission.error} placeholder={__('Unlimited')} hint={__('Pooled for the company. Empty for unlimited.')} />}
-                    <Field label={pack ? __('Credits of the pack') : __('Credits per Creator seat, per 30 days')} name="creator_credits" type="number" min={0} step={1} value={model.creator_credits} onChange={set('creator_credits')} error={submission.error} hint={pack ? __('Added once to the company’s credit.') : __('Given to the company every 30 days, even on a yearly plan. What is left is not carried over.')} />
-                    {!pack && <Field label={__('Credits per Learner seat, per 30 days')} name="learner_credits" type="number" min={0} step={1} value={model.learner_credits} onChange={set('learner_credits')} error={submission.error} hint={__('Given to the company every 30 days.')} />}
+                    <Field label={pack ? __('Credits of the pack') : __('Credits per Creator seat, per 30 days')} name="creator_credits" type="number" min={0} step={1} value={model.creator_credits} onChange={set('creator_credits')} error={submission.error} hint={pack ? __('Added once to the company’s credit.') : __('Given to the company every 30 days, even on a yearly plan. What is left is not carried over.')}>{gauge(model.price, model.creator_credits)}</Field>
+                    {!pack && <Field label={__('Credits per Learner seat, per 30 days')} name="learner_credits" type="number" min={0} step={1} value={model.learner_credits} onChange={set('learner_credits')} error={submission.error} hint={__('Given to the company every 30 days.')}>{gauge(model.learner_seat_price, model.learner_credits)}</Field>}
                     {!pack && <Field label={__('Price of a minute in advance')} name="extra_minute_price" inputMode="decimal" value={model.extra_minute_price} onChange={set('extra_minute_price')} error={submission.error} placeholder={__('Not sold')} hint={__('Minutes bought in advance, valid 12 months. Empty: not sold.')} />}
                     {!pack && <Field label={__('Minutes of video per Creator seat, per 30 days')} name="video_minutes_cap" type="number" min={0} step={1} value={model.video_minutes_cap} onChange={set('video_minutes_cap')} error={submission.error} placeholder={__('Unlimited')} hint={__('Empty for unlimited.')} />}
-                </div>
-            </Section>
-            <Section title={__('Credits and margin')}>
-                <div className="grid gap-3">
-                    <p className="text-sm text-muted-foreground">
-                        {rates && (!rates.settings.per_usd || !rates.settings.fcfa_per_usd)
-                            ? __('Set the credits per dollar and the francs per dollar in « Costs and credits » to see the margin of each seat.')
-                            : __('At the rates of « Costs and credits »: the credits each seat gives against the most its price buys. Follows what you type.')}
-                        {' '}<Link to="/admin/models?tab=credits" className={badgeLink}>{__('Costs and credits')}</Link>
-                    </p>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                        {pack ? seat(__('Pack'), model.price, model.creator_credits) : (
-                            <>
-                                {seat(__('Creator seat'), model.price, model.creator_credits)}
-                                {seat(__('Learner seat'), model.learner_seat_price, model.learner_credits)}
-                            </>
-                        )}
-                    </div>
                 </div>
             </Section>
             {editing && !pack && (

@@ -232,7 +232,7 @@ function checkedMessage(input) {
     return input.validationMessage;
 }
 
-export function Field({ label, name, hint, error, onInvalid, onInput, ...props }) {
+export function Field({ label, name, hint, error, onInvalid, onInput, children, ...props }) {
     const [checked, setChecked] = useState(null);
     const invalid = (error && error.param === name) || Boolean(checked);
     const native = {
@@ -256,6 +256,7 @@ export function Field({ label, name, hint, error, onInvalid, onInput, ...props }
                 // Our − and +, never the arrows of the browser.
                 ? <NumberInput id={name} name={name} aria-invalid={invalid || undefined} {...{ ...props, type: undefined }} />
                 : <Input id={name} name={name} aria-invalid={invalid || undefined} {...native} {...props} />}
+            {children}
             {invalid
                 ? <p className="text-xs text-destructive">{checked ?? humanError(error)}</p>
                 : hint && <p className="text-xs text-muted-foreground">{hint}</p>}

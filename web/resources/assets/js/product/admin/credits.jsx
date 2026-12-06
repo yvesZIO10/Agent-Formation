@@ -289,6 +289,22 @@ export const seatMax = (seatPrice, cycle, settings) => (!settings?.per_usd || !s
     ? null
     : seatPrice / (cycle === 'yearly' ? 12 : 1) / settings.fcfa_per_usd * settings.per_usd);
 
+/** Under a field of credits: a thin gauge of the credits against the max, and the margin it leaves. */
+export function SeatGauge({ credits, max }) {
+    if (!max) return null;
+    const used = (credits / max) * 100;
+    const tone = used > 100 ? 'text-destructive' : used >= 80 ? 'text-warning' : 'text-success';
+    return (
+        <div className="grid gap-1">
+            <Progress value={used} className="bg-stroke" aria-label={__('Credits given out of the max')} />
+            <div className="flex justify-between gap-2 text-xs tabular-nums">
+                <span className={cn('font-medium', tone)}>{used > 100 ? __('At a loss') : __('Margin :n %', { n: number(100 - used, 0) })}</span>
+                <span className="text-label-3">{number(credits, 0)} {__('/ :max credits at most', { max: number(max, 0) })}</span>
+            </div>
+        </div>
+    );
+}
+
 /** One seat of a plan: what it gives against what its price could give, as a gauge. */
 export function Seat({ label, seatPrice, per, credits, max }) {
     const free = !seatPrice || !max;
