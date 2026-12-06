@@ -63,17 +63,17 @@ function Settings({ settings, reload }) {
         <Card className="p-5">
             <h2 className="mb-4 font-medium">{__('Settings')}</h2>
             <form className="grid gap-4 sm:grid-cols-3" onSubmit={save}>
-                <div className="grid gap-1.5">
+                <div className="grid content-start gap-1.5">
                     <Label htmlFor="per-usd">{__('Credits per dollar')}</Label>
                     <NumberInput id="per-usd" min={0} step="any" value={form.per_usd} onChange={(e) => setForm({ ...form, per_usd: e.target.value })} required />
                     <p className="text-xs text-label-3">{__('A dollar of price gives this many credits.')}</p>
                 </div>
-                <div className="grid gap-1.5">
+                <div className="grid content-start gap-1.5">
                     <Label htmlFor="margin">{__('Default margin (%)')}</Label>
                     <NumberInput id="margin" min={0} step="any" value={form.default_margin} onChange={(e) => setForm({ ...form, default_margin: e.target.value })} required />
                     <p className="text-xs text-label-3">{__('For every line without its own margin.')}</p>
                 </div>
-                <div className="grid gap-1.5">
+                <div className="grid content-start gap-1.5">
                     <Label htmlFor="fcfa">{__('Francs per dollar')}</Label>
                     <NumberInput id="fcfa" min={0} step="any" value={form.fcfa_per_usd} onChange={(e) => setForm({ ...form, fcfa_per_usd: e.target.value })} required />
                     <p className="text-xs text-label-3">
