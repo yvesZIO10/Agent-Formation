@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Billing\Application\Services\Credits;
+use Billing\Application\Services\LiveVoices;
 use Conversation\Infrastructure\LiveSessions;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
@@ -29,6 +30,7 @@ class ConversationVoiceSessionRequestHandler extends ConversationApi implements 
         private EntityManagerInterface $em,
         private LiveSessions $sessions,
         private Credits $credits,
+        private LiveVoices $voices,
     ) {
     }
 
@@ -41,7 +43,7 @@ class ConversationVoiceSessionRequestHandler extends ConversationApi implements 
         $this->ensureSubscribed($workspace);
         $this->validator->validateRequest($request, ['sdp' => 'required|string|max:65536']);
         try {
-            return new JsonResponse($this->sessions->open($conversation, (string) $request->getParsedBody()->sdp));
+            $session = $this->sessions->open($conversation, (string) $request->getParsedBody()->sdp);
         } catch (RuntimeException $e) {
             throw new HttpException(
                 message: $e->getMessage(),
@@ -49,5 +51,8 @@ class ConversationVoiceSessionRequestHandler extends ConversationApi implements 
                 errorCode: 'voice_unavailable',
             );
         }
+        $session['voice_id'] = $this->voices->open($workspace, $request->getAttribute(\User\Domain\Entities\UserEntity::class), $session['model']);
+
+        return new JsonResponse($session);
     }
 }

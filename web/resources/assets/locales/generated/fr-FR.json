@@ -8675,5 +8675,7 @@
   "Journal of changes": "Journal des changements",
   "Costs and credits": "Coûts et crédits",
   "What each service costs the platform, the margin you take, and its price in credits for the companies.": "Ce que chaque service coûte à la plateforme, la marge que vous prenez, et son prix en crédits pour les entreprises.",
-  "Paid once by the owner.": "Payé une fois par le propriétaire."
+  "Paid once by the owner.": "Payé une fois par le propriétaire.",
+  "The credit of the company is used up.": "Le crédit de l’entreprise est épuisé.",
+  "The live voice is no longer available. Continue in text mode.": "La voix en direct n’est plus disponible. Continuez par écrit."
 }

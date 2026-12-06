@@ -17,7 +17,7 @@ import {
     X,
 } from 'lucide-react';
 import { __ } from '../../base/translate';
-import { api, cn, humanError } from '../lib';
+import { api, cn, humanError, meterVoice } from '../lib';
 import { Button } from '../ui/button';
 import { Tooltip } from '../ui/tooltip';
 
@@ -394,6 +394,7 @@ export function VoiceProvider({ children }) {
         clearTimeout(run.pause.user);
         clearTimeout(run.pause.assistant);
         clearInterval(run.heartbeat);
+        run.endVoice?.();
         run.mic?.getTracks().forEach((track) => track.stop());
         const dc = run.dc;
         const pc = run.pc;
@@ -864,6 +865,12 @@ export function VoiceProvider({ children }) {
             });
             if (run.disposed) return;
             await run.pc.setRemoteDescription({ type: 'answer', sdp: session.sdp });
+            // Crédit unifié: paid by the minute; the credit used up, the call hangs up and says why.
+            run.endVoice = meterVoice(session.voice_id, () => {
+                teardownTransport(true);
+                setState('error');
+                setErrorMessage(__('The credit of the company is used up.'));
+            });
             run.connectTimeout = setTimeout(() => {
                 if (!run.disposed && !run.wasConnected && activeRef.current) {
                     scheduleReconnect('Délai de connexion vocale dépassé.');

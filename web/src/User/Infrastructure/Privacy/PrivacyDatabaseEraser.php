@@ -38,6 +38,7 @@ final class PrivacyDatabaseEraser
         'workspace_usage',
         'workspace_credit',
         'credit_entry',
+        'live_voice',
         'file',
         'workstation',
         'workstation_pairing_code',

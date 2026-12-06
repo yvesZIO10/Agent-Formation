@@ -67,7 +67,10 @@ final class VoiceModeTest extends AgentTestCase
         $response = $this->request('POST', "$this->base/$id/voice/session", $this->c->creator, ['sdp' => 'v=0 offer']);
 
         self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
-        self::assertSame(['sdp' => 'v=0 answer', 'session_id' => 'sess_1', 'model' => 'gpt-live-1.1'], $this->json($response));
+        $session = $this->json($response);
+        self::assertTrue(\Ramsey\Uuid\Uuid::isValid($session['voice_id'] ?? ''), 'the id of the call, for its signals');
+        unset($session['voice_id']);
+        self::assertSame(['sdp' => 'v=0 answer', 'session_id' => 'sess_1', 'model' => 'gpt-live-1.1'], $session);
         self::assertStringNotContainsString(self::KEY, (string) $response->getBody());
         self::assertCount(1, $this->openAi->requests);
         $sent = $this->openAi->requests[0];
