@@ -7,7 +7,7 @@ import { cn, humanError, useResource } from '../lib';
 import { Button } from '../ui/button';
 import { Dialog, DialogClose, DialogContent } from '../ui/dialog';
 import { Label, NumberInput } from '../ui/input';
-import { Badge, Card } from '../ui/misc';
+import { Badge, Card, Progress } from '../ui/misc';
 import { Switch } from '../ui/switch';
 import { adminApi, billingCycleLabels, price } from './lib';
 
@@ -284,41 +284,59 @@ function Lines({ lines, settings, reload }) {
     );
 }
 
+/** One seat of a plan: what it gives against what its price could give, as a gauge. */
+function Seat({ label, seatPrice, per, credits, max }) {
+    const free = !seatPrice || !max;
+    const used = free ? 0 : (credits / max) * 100;
+    const margin = 100 - used;
+    const tone = used > 100 ? 'destructive' : used >= 80 ? 'warning' : 'success';
+
+    return (
+        <div className="grid gap-2 rounded-md bg-fill-1 p-3">
+            <div className="flex items-center justify-between gap-2">
+                <span className="whitespace-nowrap text-sm font-medium">{label}</span>
+                {!free && <Badge variant={tone} className="shrink-0">{used > 100 ? __('At a loss') : __('Margin :n %', { n: number(margin, 0) })}</Badge>}
+            </div>
+            <div className="text-xs text-label-3">{free ? __('Not charged') : `${price(seatPrice)} ${per}`}</div>
+            <div className="flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
+                <span className={cn('text-xl font-semibold', tone === 'destructive' && !free && 'text-destructive')}>{number(credits, 0)}</span>
+                <span className="whitespace-nowrap text-sm text-label-2">{free ? __('credits') : __('/ :max credits at most', { max: number(max, 0) })}</span>
+            </div>
+            {!free && <Progress value={used} className="bg-stroke" aria-label={__('Credits given out of the max')} />}
+        </div>
+    );
+}
+
 function Plans({ plans }) {
     const cycles = billingCycleLabels();
-    const seat = (label, seatPrice, credits, max) => {
-        const over = max !== null && credits > max;
-        return (
-            <div key={label} className="contents">
-                <dt className="text-label-3">{label}</dt>
-                <dd className="text-right text-label-2">{price(seatPrice)}</dd>
-                <dd className={cn('text-right font-medium', over && 'text-destructive')}>{__(':n credits', { n: number(credits, 0) })}</dd>
-                <dd className="text-right text-label-3">{__('max :n', { n: number(max, 0) })}</dd>
-            </div>
-        );
-    };
     return (
         <Card className="p-5">
             <h2 className="mb-1 font-medium">{__('Plans in credits')}</h2>
-            <p className="mb-4 text-sm text-label-3">{__('Max credits: what a month of the price buys at your rates (price ÷ francs per dollar × credits per dollar). Give less, the rest is your margin; in red, a seat that gives more.')}</p>
-            <ul className="divide-y divide-stroke rounded-lg border border-stroke">
-                {plans.map((plan) => (
-                    <li key={plan.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5 text-sm">
-                        <div className="min-w-[12rem] flex-1">
-                            <div className="font-medium">{plan.title}</div>
-                            <div className="text-xs text-label-3">{cycles[plan.cycle] || plan.cycle}</div>
+            <p className="mb-4 max-w-3xl text-sm text-label-3">{__('For each seat, the credits it gives against the most its price could give at your rates. The bar fills as you give more: what stays empty is your margin on the subscription.')}</p>
+            <div className="grid gap-3">
+                {plans.map((plan) => {
+                    const per = plan.cycle === 'yearly' ? __('per year') : plan.cycle === 'one-time' ? __('once') : __('per month');
+                    return (
+                        <div key={plan.id} className={cn('grid content-start gap-3 rounded-lg border border-stroke p-4', plan.status === 0 && 'opacity-60')}>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-medium">{plan.title}</span>
+                                <Badge variant="outline">{cycles[plan.cycle] || plan.cycle}</Badge>
+                                {plan.status === 0 && <Badge>{__('Inactive')}</Badge>}
+                            </div>
+                            <div className="grid gap-2 sm:grid-cols-2">
+                                {plan.cycle === 'one-time'
+                                    ? <Seat label={__('Pack')} seatPrice={plan.price} per={per} credits={plan.creator_credits} max={plan.max_credits} />
+                                    : (
+                                        <>
+                                            <Seat label={__('Creator seat')} seatPrice={plan.price} per={per} credits={plan.creator_credits} max={plan.max_credits} />
+                                            <Seat label={__('Learner seat')} seatPrice={plan.learner_price} per={per} credits={plan.learner_credits} max={plan.learner_max_credits} />
+                                        </>
+                                    )}
+                            </div>
                         </div>
-                        <dl className="grid grid-cols-[auto_auto_auto_auto] gap-x-4 gap-y-0.5 tabular-nums">
-                            {plan.cycle === 'one-time'
-                                ? seat(__('Pack'), plan.price, plan.creator_credits, plan.max_credits)
-                                : [
-                                    seat(__('Creator seat'), plan.price, plan.creator_credits, plan.max_credits),
-                                    seat(__('Learner seat'), plan.learner_price, plan.learner_credits, plan.learner_max_credits),
-                                ]}
-                        </dl>
-                    </li>
-                ))}
-            </ul>
+                    );
+                })}
+            </div>
         </Card>
     );
 }
