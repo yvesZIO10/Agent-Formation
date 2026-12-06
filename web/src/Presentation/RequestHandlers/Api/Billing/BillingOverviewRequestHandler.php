@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Billing;
 
 use Billing\Application\Services\CreatorMinutes;
+use Billing\Application\Services\CreditRates;
 use Billing\Application\Services\Credits;
-use Easy\Container\Attributes\Inject;
 use Learning\Application\ComposioConnector;
 use Billing\Application\Services\QuotaService;
 use Billing\Domain\Entities\OrderEntity;
@@ -37,10 +37,7 @@ class BillingOverviewRequestHandler extends BillingApi implements
         private CreatorMinutes $minutes,
         private ComposioConnector $composio,
         private Credits $credits,
-        #[Inject('option.billing.custom_credits.enabled')]
-        private mixed $customEnabled = null,
-        #[Inject('option.billing.credits_per_currency')]
-        private mixed $creditsPerCurrency = null,
+        private CreditRates $rates,
     ) {
     }
 
@@ -73,7 +70,7 @@ class BillingOverviewRequestHandler extends BillingApi implements
             'minutes' => $this->minutes($ws, $entitled, $minutes),
             // The unified credit (décision du 06/12): the balance, and how it is recharged.
             'credits' => $this->credits->balance($ws) + [
-                'custom_rate' => $this->customEnabled && (float) $this->creditsPerCurrency > 0 ? (float) $this->creditsPerCurrency : null,
+                'custom_rate' => $this->rates->customRate(),
             ],
             'usage' => [
                 'members' => [

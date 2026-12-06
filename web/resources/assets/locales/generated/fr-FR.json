@@ -8647,6 +8647,8 @@
   "Extra margin :n %": "Marge en plus :n %",
   "Real margin :n %": "Marge réelle :n %",
   "What stays of the price once every credit is spent, at the default margin of « Costs and credits ».": "Ce qui reste du prix une fois tous les crédits dépensés, à la marge par défaut de « Coûts et crédits ».",
+  "On, the owner may buy the amount of credits they want, at the one rate of « Costs and credits » (credits per dollar ÷ francs per dollar).": "Activé, le propriétaire achète le nombre de crédits qu’il veut, au taux unique de « Coûts et crédits » (crédits par dollar ÷ francs par dollar).",
+  "The client pays :n × the cost; you keep :k % of the price.": "Le client paie :n × le coût ; vous gardez :k % du prix.",
   "Line saved.": "Ligne enregistrée.",
   "Cost": "Coût",
   "mixed": "variable",

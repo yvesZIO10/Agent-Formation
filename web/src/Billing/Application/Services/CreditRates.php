@@ -76,10 +76,31 @@ final class CreditRates
         private mixed $fcfaPerUsd = null,
         #[Inject('option.composio.price_per_call_usd')]
         private mixed $composioPrice = null,
+        #[Inject('option.billing.custom_credits.enabled')]
+        private mixed $customEnabled = null,
     ) {
     }
 
     /** Price from cost: Aikeedo's rule, the margin in percent. */
+    /**
+     * The one rate of a credit (audit du 06/12): credits per unit of the currency, as the plans are read. A pack is
+     * priced by the founder; any amount bought is at this rate. Null while the two settings are not both set.
+     */
+    public function perCurrencyUnit(): ?float
+    {
+        $settings = $this->settings();
+
+        return $settings['per_usd'] === null || !$settings['fcfa_per_usd'] ? null : $settings['per_usd'] / $settings['fcfa_per_usd'];
+    }
+
+    /** The rate at which the owner buys any amount of credits: the one rate, while « any amount » is on. */
+    public function customRate(): ?float
+    {
+        $rate = $this->perCurrencyUnit();
+
+        return $this->customEnabled && $rate > 0 ? $rate : null;
+    }
+
     public static function priced(float $cost, float $margin): float
     {
         $m = $margin / 100;

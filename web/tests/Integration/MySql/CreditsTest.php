@@ -170,6 +170,31 @@ final class CreditsTest extends PaystackTestCase
         self::assertNull($this->overview()['credits']['custom_rate']);
     }
 
+    public function testAnyAmountIsBoughtAtTheOneRateOfCostsAndCredits(): void
+    {
+        // 100 credits a dollar, 700 francs a dollar: a credit is 7 F, for the plans as for any amount (audit du 06/12).
+        $this->rebuildWithRates(new \Billing\Application\Services\CreditRates(
+            $this->em(),
+            $this->service(\Ai\Application\AiModels::class),
+            $this->service(\Ai\Infrastructure\OpenRouterCatalog::class),
+            100,
+            20,
+            700,
+            customEnabled: '1',
+        ));
+        try {
+            self::assertEqualsWithDelta(100 / 700, $this->overview()['credits']['custom_rate'], 1e-9);
+            $response = $this->asOwner('POST', '/api/billing/topup', ['amount' => 7000]);
+            self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+            $sent = $this->requestsTo('/transaction/initialize')[0]['body'];
+            $this->transaction($sent['reference'], 'success', $sent['amount']);
+            $this->webhook($this->chargeSuccess($sent['reference']));
+            self::assertEqualsWithDelta(1000, $this->overview()['credits']['added'], 1e-6, '7 000 F at 7 F a credit');
+        } finally {
+            $this->rebuildWithRates(null);
+        }
+    }
+
     public function testOnlyTheOwnerRecharges(): void
     {
         $pack = $this->pack(5000, 500);
@@ -225,6 +250,24 @@ final class CreditsTest extends PaystackTestCase
         $this->em()->clear();
 
         return $this->em()->find(WorkspaceEntity::class, $this->c->workspace->getId());
+    }
+
+    /**
+     * The container keeps what it built: the rates, and the two handlers that hold them, are built again with
+     * these rates, or as the options say when null.
+     */
+    private function rebuildWithRates(?\Billing\Application\Services\CreditRates $rates): void
+    {
+        $container = $this->service(\Easy\Container\Container::class);
+        $bag = (new \ReflectionProperty($container, 'bag'))->getValue($container);
+        $built = [
+            \Billing\Application\Services\CreditRates::class,
+            \Presentation\RequestHandlers\Api\Billing\BillingOverviewRequestHandler::class,
+            \Presentation\RequestHandlers\Api\Billing\TopUpRequestHandler::class,
+        ];
+        $resolved = new \ReflectionProperty($bag, 'resolved');
+        $resolved->setValue($bag, array_diff_key($resolved->getValue($bag), array_flip($built)));
+        $container->set(\Billing\Application\Services\CreditRates::class, $rates);
     }
 
     private function credits(): Credits

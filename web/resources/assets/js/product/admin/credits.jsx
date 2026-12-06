@@ -23,6 +23,20 @@ const dollars = (n) => (n === null || n === undefined ? '—' : `${Number(n).toL
 const dayOf = (at) => (at ? new Date(at.length > 10 ? `${at.replace(' ', 'T')}Z` : `${at}T00:00:00Z`).toLocaleDateString(lang(), { dateStyle: 'medium' }) : null);
 const empty = (v) => v === '' || v === null || v === undefined;
 
+/**
+ * A margin of Aikeedo's rule in plain words (audit du 06/12): under 100 % it is the share of the price kept, from
+ * 100 % a markup; so 99 % asks 100 × the cost and 100 % only 2 ×. Said as the client pays and the founder keeps.
+ */
+function MarginMeaning({ margin }) {
+    if (empty(margin) || !Number.isFinite(Number(margin))) return null;
+    const times = priced(1, Number(margin));
+    return (
+        <p className="text-xs text-label-2">
+            {__('The client pays :n × the cost; you keep :k % of the price.', { n: number(times, 2), k: number((1 - 1 / times) * 100, 1) })}
+        </p>
+    );
+}
+
 const groupLabels = () => ({
     text: __('Text and agents'),
     voice: __('Voice'),
@@ -77,6 +91,7 @@ function Settings({ settings, reload, onDraft }) {
                 <div className="grid content-start gap-1.5">
                     <Label htmlFor="margin">{__('Default margin (%)')}</Label>
                     <NumberInput id="margin" min={0} step="any" value={form.default_margin} onChange={(e) => edit('default_margin', e.target.value)} required />
+                    <MarginMeaning margin={form.default_margin} />
                     <p className="text-xs text-label-3">{__('For every line without its own margin.')}</p>
                 </div>
                 <div className="grid content-start gap-1.5">
@@ -104,18 +119,19 @@ function Calculator({ settings }) {
             <h2 className="mb-1 font-medium">{__('Calculator')}</h2>
             <p className="mb-4 text-sm text-label-3">{__('Price = cost × (1 + m / (1 − m)) under 100 % of margin, cost × (1 + m) from 100 %. Credits = price × credits per dollar.')}</p>
             <div className="grid gap-4 sm:grid-cols-4">
-                <div className="grid gap-1.5">
+                <div className="grid content-start gap-1.5">
                     <Label htmlFor="calc-cost">{__('Cost ($)')}</Label>
                     <NumberInput id="calc-cost" min={0} step="any" value={cost} onChange={(e) => setCost(e.target.value)} />
                 </div>
-                <div className="grid gap-1.5">
+                <div className="grid content-start gap-1.5">
                     <Label htmlFor="calc-margin">{__('Margin (%)')}</Label>
                     <NumberInput id="calc-margin" min={0} step="any" value={margin} onChange={(e) => setMargin(e.target.value)} />
+                    <MarginMeaning margin={margin} />
                 </div>
-                <div className="grid content-end gap-1"><span className="text-xs text-label-3">{__('Price')}</span><span className="text-lg tabular-nums">{dollars(value)}</span></div>
-                <div className="grid content-end gap-1">
-                    <span className="text-xs text-label-3">{__('Credits')}</span>
-                    <span className="text-lg tabular-nums">{value === null || settings.per_usd === null ? '—' : number(value * settings.per_usd)}</span>
+                <div className="grid content-start gap-1.5"><span className="text-sm font-medium leading-snug">{__('Price')}</span><span className="flex h-9 items-center text-lg tabular-nums">{dollars(value)}</span></div>
+                <div className="grid content-start gap-1.5">
+                    <span className="text-sm font-medium leading-snug">{__('Credits')}</span>
+                    <span className="flex h-9 items-center text-lg tabular-nums">{value === null || settings.per_usd === null ? '—' : number(value * settings.per_usd)}</span>
                 </div>
             </div>
         </Card>
@@ -207,6 +223,7 @@ function ModelDialog({ model, settings, onClose, reload }) {
                     <div className="grid gap-1.5">
                         <Label htmlFor="model-margin">{__('Margin (%)')}</Label>
                         <NumberInput id="model-margin" min={0} step="any" value={margin} placeholder={String(settings.default_margin)} onChange={(e) => setMargin(e.target.value)} />
+                        <MarginMeaning margin={empty(margin) ? settings.default_margin : margin} />
                         <p className="text-xs text-label-3">{__('For every line of this model. Empty, the default margin.')}</p>
                     </div>
                     <label className="flex cursor-pointer items-center gap-3 text-sm">
