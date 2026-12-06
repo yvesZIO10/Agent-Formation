@@ -46,6 +46,7 @@ final class CreditsTest extends PaystackTestCase
         $this->connection()->executeStatement("UPDATE workspace_credit SET window_end = '2020-01-01 00:00:00'");
         self::assertSame(100.0, $this->balance()['included']);
         self::assertSame(100.0, $this->balance()['available']);
+        self::assertIsInt($this->balance()['renews_at'], 'a Unix timestamp, as dateOf() reads it');
     }
 
     public function testThePlanPaysFirstThenTheAddedCredits(): void

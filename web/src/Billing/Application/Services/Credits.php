@@ -46,7 +46,7 @@ class Credits
     /**
      * For reading: what the company has now.
      *
-     * @return array{included:float,plan:float,added:float,allocated:float,available:float,renews_at:?string}
+     * @return array{included:float,plan:float,added:float,allocated:float,available:float,renews_at:?int}
      */
     public function balance(WorkspaceEntity $workspace): array
     {
@@ -145,7 +145,7 @@ class Credits
     }
 
     /**
-     * @param callable(array<string,mixed>,array{included:float,plan:float,added:float,allocated:float,available:float,renews_at:?string}):array<string,mixed> $change
+     * @param callable(array<string,mixed>,array{included:float,plan:float,added:float,allocated:float,available:float,renews_at:?int}):array<string,mixed> $change
      */
     private function locked(WorkspaceEntity $workspace, callable $change): void
     {
@@ -188,7 +188,7 @@ class Credits
 
     /**
      * @param array<string,mixed> $row
-     * @return array{included:float,plan:float,added:float,allocated:float,available:float,renews_at:?string}
+     * @return array{included:float,plan:float,added:float,allocated:float,available:float,renews_at:?int}
      */
     private function state(?SubscriptionEntity $subscription, array $row): array
     {
@@ -205,7 +205,7 @@ class Credits
             'added' => (float) $row['credits'],
             'allocated' => $allocated,
             'available' => $included + $added - $allocated,
-            'renews_at' => $subscription?->usageWindowEnd()->format(DATE_ATOM),
+            'renews_at' => $subscription?->usageWindowEnd()->getTimestamp(),
         ];
     }
 

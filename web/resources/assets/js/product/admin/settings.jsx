@@ -146,7 +146,7 @@ function FieldInput({ field, value, onChange, ctx }) {
             input = <Textarea {...common} rows={field.rows || 3} maxLength={field.max} value={value} onChange={(e) => onChange(e.target.value)} />;
             break;
         case 'number':
-            input = <NumberInput {...common} min={field.min} max={field.max} value={value} onChange={(e) => onChange(e.target.value)} />;
+            input = <NumberInput {...common} min={field.min} max={field.max} step={field.step} value={value} onChange={(e) => onChange(e.target.value)} />;
             break;
         case 'select': {
             const options = typeof field.options === 'function' ? field.options(ctx) : field.options;
