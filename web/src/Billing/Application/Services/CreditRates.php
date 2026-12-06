@@ -47,6 +47,8 @@ final class CreditRates
         'anthropic/claude-haiku-5-5:cache_write' => ['text', 'Claude Haiku 5.5 — cache écrit', self::MILLION, 'tokens', 0.125, '2026-11-02'],
         'anthropic/claude-opus-5-5:input' => ['text', 'Claude Opus 5.5 — entrée', self::MILLION, 'tokens', 4.0, '2026-11-02'],
         'anthropic/claude-opus-5-5:output' => ['text', 'Claude Opus 5.5 — sortie', self::MILLION, 'tokens', 20.0, '2026-11-02'],
+        'anthropic/claude-opus-5-5:cache_read' => ['text', 'Claude Opus 5.5 — cache lu', self::MILLION, 'tokens', 0.4, '2026-11-02'],
+        'anthropic/claude-opus-5-5:cache_write' => ['text', 'Claude Opus 5.5 — cache écrit', self::MILLION, 'tokens', 5.0, '2026-11-02'],
         'openai/gpt-realtime-2.1-mini:text_in' => ['voice', 'Narration (Realtime mini) — texte lu', self::MILLION, 'tokens', 0.6, '2026-11-01'],
         'openai/gpt-realtime-2.1-mini:text_in_cached' => ['voice', 'Narration (Realtime mini) — texte en cache', self::MILLION, 'tokens', 0.06, '2026-11-01'],
         'openai/gpt-realtime-2.1-mini:audio_out' => ['voice', 'Narration (Realtime mini) — voix produite', self::MILLION, 'tokens', 20.0, '2026-11-01'],
@@ -160,7 +162,6 @@ final class CreditRates
 
     /**
      * Credits for a quantity of a line's unit (tokens, minutes, dollars billed…); null when the line has no price yet.
-     * What the cost centers will call (PR 3).
      */
     public function creditsFor(string $key, float $quantity): ?float
     {

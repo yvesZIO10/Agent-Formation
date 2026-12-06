@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Ai\Application\AiModels;
+use Billing\Application\Services\CreditMeter;
 use Conversation\Application\ConversationEvents;
 use Conversation\Application\ConversationTurns;
 use Conversation\Domain\Entities\ConversationAttachmentEntity;
@@ -39,6 +40,7 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
         private ConversationEvents $events,
         private AfterResponse $after,
         private AiModels $models,
+        private CreditMeter $meter,
     ) {
     }
 
@@ -80,6 +82,8 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
             throw new ValidationException('Écrivez un message ou joignez au moins un fichier.', 'text');
         }
 
+        // Crédit unifié: a company with nothing left is refused before its message is kept (402, credits_exhausted).
+        $this->meter->assertCanSpend();
         $since = $this->events->last($conversation);
         if (!$this->turns->claim($conversation)) {
             throw $this->busy();

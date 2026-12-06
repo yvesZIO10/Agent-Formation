@@ -158,6 +158,8 @@ abstract class HttpTestCase extends MySqlTestCase
 
         $plan = new PlanEntity(new Title("Plan $slug"), new Price(5000), BillingCycle::MONTHLY);
         $plan->setMemberCap(new MemberCap($memberCap));
+        // Crédit unifié: a company with no credit is refused before any call to Claude; the tests' have plenty.
+        $plan->setCredits(1_000_000, 0);
         $snapshot = $plan->getSnapshot();
         $this->em()->persist($plan);
         $this->em()->persist($snapshot);
