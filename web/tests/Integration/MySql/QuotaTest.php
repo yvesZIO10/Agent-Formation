@@ -22,7 +22,7 @@ final class QuotaTest extends HttpTestCase
         $this->a = $this->company('alpha', memberCap: 4);
         $this->b = $this->company('beta');
         $this->connection()->executeStatement(
-            'UPDATE plan_snapshot SET storage_cap_bytes = 100, video_minutes_cap = 2'
+            'UPDATE plan_snapshot SET storage_cap_bytes = 100'
         );
         $this->em()->clear();
     }
@@ -36,12 +36,6 @@ final class QuotaTest extends HttpTestCase
         self::assertSame(100, $this->used($this->a, 'storage_bytes'));
     }
 
-    public function testMinutesAreCappedInSeconds(): void
-    {
-        self::assertTrue($this->quotas()->consume($this->workspace($this->a), Quota::VIDEO_SECONDS, 120));
-        self::assertFalse($this->quotas()->consume($this->workspace($this->a), Quota::VIDEO_SECONDS, 1));
-    }
-
     public function testNullCapsAreUnlimited(): void
     {
         $this->connection()->executeStatement('UPDATE plan_snapshot SET storage_cap_bytes = NULL');
@@ -52,12 +46,12 @@ final class QuotaTest extends HttpTestCase
 
     public function testAFailureOnOurSideCostsNothing(): void
     {
-        self::assertTrue($this->quotas()->consume($this->workspace($this->a), Quota::VIDEO_SECONDS, 120));
+        self::assertTrue($this->quotas()->consume($this->workspace($this->a), Quota::STORAGE_BYTES, 100));
 
-        $this->quotas()->release($this->workspace($this->a), Quota::VIDEO_SECONDS, 120);
+        $this->quotas()->release($this->workspace($this->a), Quota::STORAGE_BYTES, 100);
 
-        self::assertSame(0, $this->used($this->a, 'video_seconds'));
-        self::assertTrue($this->quotas()->consume($this->workspace($this->a), Quota::VIDEO_SECONDS, 120));
+        self::assertSame(0, $this->used($this->a, 'storage_bytes'));
+        self::assertTrue($this->quotas()->consume($this->workspace($this->a), Quota::STORAGE_BYTES, 100));
     }
 
     public function testAReleaseNeverGoesBelowZero(): void

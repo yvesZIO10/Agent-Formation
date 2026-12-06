@@ -11,7 +11,6 @@ use Agent\Domain\Entities\TutorialReplayEntity;
 use Agent\Domain\ValueObjects\AgentRunKind;
 use Agent\Domain\ValueObjects\AgentRunStatus;
 use Agent\Infrastructure\MediaStore;
-use Billing\Application\Services\CreatorMinutes;
 use Billing\Application\Services\QuotaService;
 use Billing\Domain\ValueObjects\Quota;
 use Doctrine\ORM\EntityManagerInterface;
@@ -37,7 +36,6 @@ class MediaAssets
         private EntityManagerInterface $em,
         private MediaStore $store,
         private QuotaService $quotas,
-        private CreatorMinutes $minutes,
     ) {
     }
 
@@ -105,17 +103,8 @@ class MediaAssets
         }
 
         $workspace = $run->getTrainingRequest()->getWorkspace();
-        $author = self::author($run->getTrainingRequest());
-        $seconds = (int) ceil($durationMs / 1000);
-        // The minutes of the author of the request (décision du 10/11), the storage of the company. A retouch films
-        // nothing: it counts its storage only. A chapter replay only consumes minutes for the re-filmed chapters.
-        if (!$retouch && !$this->minutes->consume($workspace, $author, $seconds)) {
-            throw new MediaConflict(MediaConflict::QUOTA);
-        }
+        // The storage of the company; what the video cost (Claude, the voice) is paid in credits as it is made.
         if (!$this->quotas->consume($workspace, Quota::STORAGE_BYTES, $size)) {
-            if (!$retouch) {
-                $this->minutes->release($workspace, $author, $seconds);
-            }
             throw new MediaConflict(MediaConflict::QUOTA);
         }
 
@@ -344,7 +333,6 @@ class MediaAssets
         $this->store->deletePrefix($asset->prefix());
         if (!$asset->is2d()) {
             $workspace = $asset->getWorkspace();
-            $this->minutes->release($workspace, self::author($asset->getTrainingRequest()), max(1, (int) ceil($asset->getDurationMs() / 1000)));
             $this->quotas->release($workspace, Quota::STORAGE_BYTES, $asset->getSize());
         }
         $asset->fail($reason);
@@ -396,11 +384,5 @@ class MediaAssets
         }
 
         return $clean;
-    }
-
-    /** Whose minutes a video takes: the author of the request, or the owner once the author is gone. */
-    private static function author(TrainingRequestEntity $request): UserEntity
-    {
-        return $request->getRequestedBy() ?? $request->getWorkspace()->getOwner();
     }
 }

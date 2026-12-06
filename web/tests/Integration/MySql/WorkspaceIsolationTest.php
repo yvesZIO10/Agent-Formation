@@ -363,8 +363,6 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/billing/overview',
         'POST /api/billing/checkout',
         'POST /api/billing/seats',
-        'POST /api/billing/credits',
-        'PUT /api/billing/credits',
         'POST /api/billing/topup',
         'DELETE /api/billing/subscription',
     ];

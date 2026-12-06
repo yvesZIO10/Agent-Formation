@@ -81,13 +81,9 @@ final class MediaUploadTest extends AgentTestCase
             array_values($this->connection()->fetchAssociative("SELECT JSON_UNQUOTE(JSON_EXTRACT(chapters, '$[0].click_ms')), JSON_EXTRACT(chapters, '$[1].click_ms') FROM media_asset") ?: []),
         );
         self::assertSame(
-            [MediaAssets::PART_BYTES + 1000, 6],
-            array_map('intval', [
-                $this->connection()->fetchOne('SELECT storage_bytes FROM workspace_usage'),
-                // The minutes of the author of the request (décision du 10/11).
-                $this->connection()->fetchOne('SELECT video_seconds FROM member_usage WHERE user_id = ?', [$this->c->creator->getId()->getValue()->getBytes()], [\Doctrine\DBAL\ParameterType::BINARY]),
-            ]),
-            'the quota is taken when the upload starts',
+            MediaAssets::PART_BYTES + 1000,
+            (int) $this->connection()->fetchOne('SELECT storage_bytes FROM workspace_usage'),
+            'the storage is taken when the upload starts',
         );
     }
 
@@ -136,7 +132,7 @@ final class MediaUploadTest extends AgentTestCase
 
     public function testAVideoOverThePlanIsRefused(): void
     {
-        $this->connection()->executeStatement('UPDATE plan_snapshot SET video_minutes_cap = 1');
+        $this->connection()->executeStatement('UPDATE plan_snapshot SET storage_cap_bytes = 1');
         $response = $this->agent('POST', "/api/agent/runs/{$this->recording}/video", $this->token, ['duration_ms' => 61_000] + $this->body(random_bytes(10)));
         self::assertSame(409, $response->getStatusCode(), (string) $response->getBody());
         self::assertSame('video_quota_exceeded', $this->json($response)['code']);

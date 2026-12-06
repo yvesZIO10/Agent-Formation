@@ -104,7 +104,7 @@ class OrderEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::INTEGER, name: 'subtotal', options: ['default' => 0])]
     private int $subtotal;
 
-    /** Minutes of video bought in advance, for a `credits` order. */
+    /** Minutes of video bought in advance, for a `credits` order: history only, the minutes ended with the unified credit. */
     #[ORM\Column(type: Types::INTEGER, name: 'minutes', options: ['default' => 0])]
     private int $minutes = 0;
 
@@ -189,21 +189,6 @@ class OrderEntity implements WorkspaceScoped
         return $order;
     }
 
-    /** Minutes of video bought in advance, as the usage credits of Claude: at the price of the plan, valid 12 months. */
-    public static function forCredits(SubscriptionEntity $subscription, CurrencyCode $currency, int $minutes): self
-    {
-        $price = $subscription->getPlan()->getExtraMinutePrice();
-        if ($price === null || $minutes < 1) {
-            throw new DomainException('This plan sells no minutes in advance, or none were asked.');
-        }
-
-        $order = self::during($subscription, $currency, self::CREDITS);
-        $order->minutes = $minutes;
-        $order->subtotal = $minutes * $price;
-
-        return $order;
-    }
-
     /**
      * Credits bought once, as Avatawork: a pack at its price, or any amount at the rate set by the founder. They come
      * on top of the subscription, which they need.
@@ -280,11 +265,6 @@ class OrderEntity implements WorkspaceScoped
     public function isForSeats(): bool
     {
         return $this->kind === self::SEATS;
-    }
-
-    public function isForCredits(): bool
-    {
-        return $this->kind === self::CREDITS;
     }
 
     public function isForTopUp(): bool

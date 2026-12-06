@@ -36,8 +36,6 @@ final class PrivacyDatabaseEraser
         'team',
         'team_membership',
         'workspace_usage',
-        'member_usage',
-        'usage_credit',
         'workspace_credit',
         'credit_entry',
         'file',
