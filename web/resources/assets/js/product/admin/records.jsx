@@ -522,6 +522,8 @@ function planModel(plan, duplicate) {
         member_cap: shown(plan?.member_cap),
         storage_cap_gb: plan?.storage_cap_bytes === null || plan?.storage_cap_bytes === undefined ? '' : String(plan.storage_cap_bytes / GIGABYTE),
         video_minutes_cap: shown(plan?.video_minutes_cap),
+        creator_credits: String(plan?.creator_credits ?? 0),
+        learner_credits: String(plan?.learner_credits ?? 0),
         status: duplicate ? 0 : (plan?.status ?? 0),
         is_featured: duplicate ? false : Boolean(plan?.is_featured),
         update_snapshots: false,
@@ -534,6 +536,8 @@ function PlanForm({ plan, duplicate }) {
     const [model, setModel] = useState(() => planModel(plan, duplicate));
     const set = (name) => (event) => setModel({ ...model, [name]: event.target.value });
     const code = currencyCode();
+    // A pack of credits (décision du 06/12): a plan paid once, whose credits are added to the company's.
+    const pack = model.billing_cycle === 'one-time';
 
     const submission = useSubmit(async () => {
         const storage = cap(model.storage_cap_gb);
@@ -549,6 +553,8 @@ function PlanForm({ plan, duplicate }) {
             member_cap: cap(model.member_cap),
             storage_cap_bytes: storage === null ? null : Math.round(storage * GIGABYTE),
             video_minutes_cap: cap(model.video_minutes_cap),
+            creator_credits: Math.max(0, Math.round(Number(model.creator_credits) || 0)),
+            learner_credits: pack ? 0 : Math.max(0, Math.round(Number(model.learner_credits) || 0)),
             status: model.status,
             is_featured: model.is_featured ? 1 : 0,
         };
@@ -609,11 +615,11 @@ function PlanForm({ plan, duplicate }) {
                         label={__('Billing cycle')}
                         value={model.billing_cycle}
                         onValueChange={(billing_cycle) => setModel({ ...model, billing_cycle })}
-                        options={['monthly', 'yearly'].map((value) => ({ value, label: billingCycleLabels()[value] }))}
-                        hint={model.billing_cycle === 'monthly' ? __('Renews every 30 days.') : __('Renews every 365 days.')}
+                        options={['monthly', 'yearly', 'one-time'].map((value) => ({ value, label: billingCycleLabels()[value] }))}
+                        hint={{ monthly: __('Renews every 30 days.'), yearly: __('Renews every 365 days.'), 'one-time': __('Paid once: its credits are added to the company’s, and do not expire.') }[model.billing_cycle]}
                     />
                     <div className="grid gap-1.5">
-                        <Label htmlFor="price">{__('Price per Creator seat')} ({code})</Label>
+                        <Label htmlFor="price">{pack ? __('Price of the pack') : __('Price per Creator seat')} ({code})</Label>
                         <input
                             id="price"
                             inputMode="decimal"
@@ -638,6 +644,8 @@ function PlanForm({ plan, duplicate }) {
                     </div>
                     <Field label={__('Member limit')} name="member_cap" type="number" min={0} step={1} value={model.member_cap} onChange={set('member_cap')} error={submission.error} placeholder={__('Unlimited')} hint={__('The seats one can buy, the owner aside: 149 for 150 seats. Empty for unlimited.')} />
                     <Field label={__('Storage per Creator seat (GB)')} name="storage_cap_gb" type="number" min={0} step="any" value={model.storage_cap_gb} onChange={set('storage_cap_gb')} error={submission.error} placeholder={__('Unlimited')} hint={__('Pooled for the company. Empty for unlimited.')} />
+                    <Field label={pack ? __('Credits of the pack') : __('Credits per Creator seat, per 30 days')} name="creator_credits" type="number" min={0} step={1} value={model.creator_credits} onChange={set('creator_credits')} error={submission.error} hint={pack ? __('Added once to the company’s credit.') : __('Given to the company every 30 days, even on a yearly plan. What is left is not carried over.')} />
+                    {!pack && <Field label={__('Credits per Learner seat, per 30 days')} name="learner_credits" type="number" min={0} step={1} value={model.learner_credits} onChange={set('learner_credits')} error={submission.error} hint={__('Given to the company every 30 days.')} />}
                     <Field label={__('Price of a minute in advance')} name="extra_minute_price" inputMode="decimal" value={model.extra_minute_price} onChange={set('extra_minute_price')} error={submission.error} placeholder={__('Not sold')} hint={__('Minutes bought in advance, valid 12 months. Empty: not sold.')} />
                     <Field label={__('Minutes of video per Creator seat, per 30 days')} name="video_minutes_cap" type="number" min={0} step={1} value={model.video_minutes_cap} onChange={set('video_minutes_cap')} error={submission.error} placeholder={__('Unlimited')} hint={__('Empty for unlimited.')} />
                 </div>
@@ -653,7 +661,7 @@ function PlanForm({ plan, duplicate }) {
                     </label>
                 </Section>
             )}
-            <FormError submission={submission} fields={['title', 'icon', 'member_cap', 'storage_cap_gb', 'video_minutes_cap']} />
+            <FormError submission={submission} fields={['title', 'icon', 'member_cap', 'storage_cap_gb', 'video_minutes_cap', 'creator_credits', 'learner_credits']} />
             <Actions cancel="/admin/plans" busy={submission.busy} label={editing ? __('Save changes') : __('Create the plan')} />
         </form>
     );

@@ -146,7 +146,7 @@ function FieldInput({ field, value, onChange, ctx }) {
             input = <Textarea {...common} rows={field.rows || 3} maxLength={field.max} value={value} onChange={(e) => onChange(e.target.value)} />;
             break;
         case 'number':
-            input = <NumberInput {...common} min={field.min} max={field.max} value={value} onChange={(e) => onChange(e.target.value)} />;
+            input = <NumberInput {...common} min={field.min} max={field.max} step={field.step} value={value} onChange={(e) => onChange(e.target.value)} />;
             break;
         case 'select': {
             const options = typeof field.options === 'function' ? field.options(ctx) : field.options;
@@ -675,6 +675,14 @@ const PAGES = () => ({
                         default: 'discounted_line',
                         options: opts([['discounted_line', __('After the coupon, when there is one')], ['list_price', __('Full list price')]]),
                     },
+                ],
+            },
+            {
+                title: __('Credits'),
+                fields: [
+                    { key: 'billing.credits_per_currency', type: 'number', min: 0, step: 'any', default: '0', label: __('Credits per unit of currency'), hint: __('For any amount a company buys: 0.1 gives 1 credit for 10 F.') },
+                    sw('billing.custom_credits.enabled', __('Credits at any amount'), __('On, the owner may buy the amount of credits they want, at the rate above.')),
+                    sw('billing.negative_balance_enabled', __('Negative balance'), __('On, an action already started may end below zero; nothing new starts until the debt is paid.')),
                 ],
             },
             {

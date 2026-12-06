@@ -55,6 +55,17 @@ abstract class AbstractPlanSuperclass
     #[ORM\Column(name: 'extra_minute_price', type: Types::INTEGER, nullable: true)]
     protected ?int $extraMinutePrice = null;
 
+    /**
+     * Credits given every 30 days per Creator seat, to the company (décision du 06/12, set by the founder). For a
+     * pack, a one-time plan, the credits it adds once.
+     */
+    #[ORM\Column(name: 'creator_credits', type: Types::INTEGER, options: ['default' => 0])]
+    protected int $creatorCredits = 0;
+
+    /** Credits given every 30 days per Learner seat, to the company. */
+    #[ORM\Column(name: 'learner_credits', type: Types::INTEGER, options: ['default' => 0])]
+    protected int $learnerCredits = 0;
+
     #[ORM\Column(type: Types::STRING, name: 'billing_cycle', enumType: BillingCycle::class, nullable: true)]
     protected BillingCycle $billingCycle;
 
@@ -116,6 +127,16 @@ abstract class AbstractPlanSuperclass
     public function getExtraMinutePrice(): ?int
     {
         return $this->extraMinutePrice;
+    }
+
+    public function getCreatorCredits(): int
+    {
+        return $this->creatorCredits;
+    }
+
+    public function getLearnerCredits(): int
+    {
+        return $this->learnerCredits;
     }
 
     /** What the seats cost for one cycle. */

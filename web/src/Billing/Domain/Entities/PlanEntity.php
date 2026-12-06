@@ -129,6 +129,18 @@ class PlanEntity extends AbstractPlanSuperclass
         }
     }
 
+    public function setCredits(int $creator, int $learner): void
+    {
+        if ($creator < 0 || $learner < 0) {
+            throw new \InvalidArgumentException('Credits are never negative.');
+        }
+        if ($creator !== $this->creatorCredits || $learner !== $this->learnerCredits) {
+            $this->creatorCredits = $creator;
+            $this->learnerCredits = $learner;
+            $this->pendingSnapshot = new PlanSnapshotEntity($this);
+        }
+    }
+
     public function setBillingCycle(BillingCycle $billingCycle): void
     {
         if ($billingCycle->value != $this->billingCycle->value) {

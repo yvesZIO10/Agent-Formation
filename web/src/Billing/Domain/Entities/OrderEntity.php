@@ -111,6 +111,11 @@ class OrderEntity implements WorkspaceScoped
     public const SUBSCRIBE = 'subscribe';
     public const SEATS = 'seats';
     public const CREDITS = 'credits';
+    public const TOPUP = 'topup';
+
+    /** Credits added to the company by a `topup` order: a pack, or any amount (décision du 06/12). */
+    #[ORM\Column(type: Types::DECIMAL, name: 'credits', precision: 20, scale: 6, options: ['default' => '0.000000'])]
+    private string $credits = '0';
 
     public function __construct(
         WorkspaceEntity $workspace,
@@ -199,6 +204,23 @@ class OrderEntity implements WorkspaceScoped
         return $order;
     }
 
+    /**
+     * Credits bought once, as Avatawork: a pack at its price, or any amount at the rate set by the founder. They come
+     * on top of the subscription, which they need.
+     */
+    public static function forTopUp(SubscriptionEntity $subscription, CurrencyCode $currency, float $credits, int $price): self
+    {
+        if ($credits <= 0 || !is_finite($credits) || $price < 1) {
+            throw new DomainException('A top-up adds credits, for a price.');
+        }
+
+        $order = self::during($subscription, $currency, self::TOPUP);
+        $order->credits = number_format($credits, 6, '.', '');
+        $order->subtotal = $price;
+
+        return $order;
+    }
+
     /** An order during the period of a subscription, which it completes rather than replaces. */
     private static function during(SubscriptionEntity $subscription, CurrencyCode $currency, string $kind): self
     {
@@ -263,6 +285,16 @@ class OrderEntity implements WorkspaceScoped
     public function isForCredits(): bool
     {
         return $this->kind === self::CREDITS;
+    }
+
+    public function isForTopUp(): bool
+    {
+        return $this->kind === self::TOPUP;
+    }
+
+    public function getCredits(): float
+    {
+        return (float) $this->credits;
     }
 
     public function getMinutes(): int

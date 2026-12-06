@@ -26,6 +26,17 @@ enum BillingCycle: string implements JsonSerializable
     case YEARLY = 'yearly';
 
     /**
+     * A pack of credits, paid once, as the one-time plans of Avatawork: no subscription, its credits are added to
+     * the company's and used once the plan's credits of the 30 days are spent.
+     */
+    case ONE_TIME = 'one-time';
+
+    public function isRecurring(): bool
+    {
+        return $this !== self::ONE_TIME;
+    }
+
+    /**
      * Returns the string representation of the billing cycle.
      *
      * @return string

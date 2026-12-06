@@ -12,6 +12,7 @@ use Billing\Domain\ValueObjects\TrialPeriodDays;
 use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
+use DomainException;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Shared\Domain\ValueObjects\Id;
@@ -445,6 +446,7 @@ class SubscriptionEntity implements WorkspaceScoped
         return match ($this->plan->getBillingCycle()) {
             BillingCycle::MONTHLY => 30,
             BillingCycle::YEARLY => 365,
+            BillingCycle::ONE_TIME => throw new DomainException('A pack of credits is no subscription.'),
         };
     }
 

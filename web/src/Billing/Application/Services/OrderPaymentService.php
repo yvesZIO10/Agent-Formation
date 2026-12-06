@@ -329,8 +329,8 @@ final class OrderPaymentService
         $workspace = $order->getWorkspace();
         $previousSubscription = $workspace->getSubscription();
 
-        // Seats or minutes added keep the subscription; a period replaces it.
-        if ($previousSubscription && !$order->isForSeats() && !$order->isForCredits()) {
+        // Seats, minutes or credits added keep the subscription; a period replaces it.
+        if ($previousSubscription && $order->getKind() === OrderEntity::SUBSCRIBE) {
             $this->dispatcher->dispatch(
                 new CancelSubscriptionCommand($previousSubscription)
             );

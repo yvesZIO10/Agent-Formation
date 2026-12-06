@@ -82,6 +82,13 @@ class UpdatePlanCommandHandler
             $plan->setExtraMinutePrice($cmd->caps['extra_minute_price']);
         }
 
+        if (array_key_exists('creator_credits', $cmd->caps) || array_key_exists('learner_credits', $cmd->caps)) {
+            $plan->setCredits(
+                (int) ($cmd->caps['creator_credits'] ?? $plan->getCreatorCredits()),
+                (int) ($cmd->caps['learner_credits'] ?? $plan->getLearnerCredits()),
+            );
+        }
+
         if ($cmd->updateSnapshots) {
             $plan->resyncSnapshots();
         }
