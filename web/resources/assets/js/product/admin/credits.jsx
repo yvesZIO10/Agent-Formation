@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Lock, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { LoadError, Loading, PageHeader } from '../common';
+import { LoadError, Loading } from '../common';
 import { humanError, useResource } from '../lib';
 import { Button } from '../ui/button';
 import { Dialog, DialogClose, DialogContent } from '../ui/dialog';
@@ -356,12 +356,13 @@ function Journal({ entries, lines }) {
     );
 }
 
-export function Credits() {
+/** The tab « Costs and credits » of the page Models. */
+export function CreditsScreen() {
     const { data, error, loading, reload } = useResource(() => adminApi('GET', '/credit-rates'));
 
     return (
         <>
-            <PageHeader title={__('Costs and credits')} description={__('What each service costs the platform, the margin you take, and its price in credits for the companies.')} />
+            <p className="mb-4 text-sm text-label-3">{__('What each service costs the platform, the margin you take, and its price in credits for the companies.')}</p>
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {data && (
