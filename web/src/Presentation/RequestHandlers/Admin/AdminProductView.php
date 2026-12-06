@@ -16,7 +16,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * the rest of /admin: anyone but a super-admin is sent to the application.
  */
 #[Route(path: '/[dashboard]?', method: RequestMethod::GET)]
-#[Route(path: '/[users|workspaces|plans|subscriptions|orders|coupons|models|market|moderation|audit|workstations:view]', method: RequestMethod::GET)]
+#[Route(path: '/[users|workspaces|plans|subscriptions|orders|coupons|credits|models|market|moderation|audit|workstations:view]', method: RequestMethod::GET)]
 #[Route(path: '/workspaces/[uuid:id]/support', method: RequestMethod::GET)]
 #[Route(path: '/[users|plans|coupons:view]/new', method: RequestMethod::GET)]
 #[Route(path: '/[users|workspaces|plans|subscriptions|orders|coupons|plan-snapshots:view]/[uuid:id]', method: RequestMethod::GET)]

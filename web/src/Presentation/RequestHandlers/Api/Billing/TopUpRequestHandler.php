@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Billing;
 
+use Billing\Application\Services\CreditRates;
 use Billing\Application\Services\OrderPaymentService;
 use Billing\Domain\Entities\OrderEntity;
 use Billing\Domain\Entities\PlanEntity;
@@ -15,7 +16,6 @@ use Billing\Infrastructure\Payments\Exceptions\GatewayNotFoundException;
 use Billing\Infrastructure\Payments\Exceptions\PaymentException;
 use Billing\Infrastructure\Payments\Paystack\Paystack;
 use DomainException;
-use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
@@ -37,7 +37,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
  * Recharging the credit of the company, as in Avatawork (décision du 06/12): a pack (a one-time plan of the
- * administration) or any amount at the founder's rate (`billing.custom_credits`, `billing.credits_per_currency`).
+ * administration) or any amount at the one rate of « Costs and credits » (`billing.custom_credits`, CreditRates).
  * Only the owner pays, with a subscription; Paystack confirms, then the credits are added.
  */
 #[Route(path: '/topup', method: RequestMethod::POST)]
@@ -50,10 +50,7 @@ class TopUpRequestHandler extends BillingApi implements RequestHandlerInterface
         private OrderRepositoryInterface $orders,
         private OrderPaymentService $payments,
         private Paystack $paystack,
-        #[Inject('option.billing.custom_credits.enabled')]
-        private mixed $customEnabled = null,
-        #[Inject('option.billing.credits_per_currency')]
-        private mixed $creditsPerCurrency = null,
+        private CreditRates $rates,
     ) {
     }
 
@@ -83,8 +80,8 @@ class TopUpRequestHandler extends BillingApi implements RequestHandlerInterface
             }
             [$credits, $price] = [(float) $pack->getCreatorCredits(), $pack->getPrice()->value];
         } elseif (isset($payload->amount)) {
-            $rate = (float) $this->creditsPerCurrency;
-            if (!$this->customEnabled || $rate <= 0) {
+            $rate = $this->rates->customRate();
+            if ($rate === null) {
                 throw new HttpException(message: 'Credits are not sold at any amount.', statusCode: StatusCode::CONFLICT, errorCode: 'custom_credits_disabled');
             }
             $price = (int) $payload->amount;
