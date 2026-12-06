@@ -81,6 +81,7 @@ const SubscriptionsList = page(() => import('./admin/lists'), 'SubscriptionsList
 const UsersList = page(() => import('./admin/lists'), 'UsersList');
 const WorkspacesList = page(() => import('./admin/lists'), 'WorkspacesList');
 const Models = page(() => import('./admin/models'), 'Models');
+const CostsAndCredits = page(() => import('./admin/credits'), 'Credits');
 const AdminWorkstations = page(() => import('./admin/workstations'), 'AdminWorkstations');
 const CouponScreen = page(() => import('./admin/records'), 'CouponScreen');
 const OrderScreen = page(() => import('./admin/records'), 'OrderScreen');
@@ -215,6 +216,7 @@ function App() {
                     <Route path="moderation" element={<PlatformModeration />} />
                     <Route path="audit" element={<AuditJournal />} />
                     <Route path="models" element={<Models />} />
+                    <Route path="credits" element={<CostsAndCredits />} />
                     <Route path="workstations" element={<AdminWorkstations />} />
                     <Route path="settings" element={<SettingsIndex />} />
                     <Route path="settings/*" element={<SettingsScreen />} />
