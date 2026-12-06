@@ -284,8 +284,13 @@ function Lines({ lines, settings, reload }) {
     );
 }
 
+/** The most credits a seat's price buys at the founder's rates, as the server's CreditRates::plans(): a year is shared over twelve months. */
+export const seatMax = (seatPrice, cycle, settings) => (!settings?.per_usd || !settings?.fcfa_per_usd
+    ? null
+    : seatPrice / (cycle === 'yearly' ? 12 : 1) / settings.fcfa_per_usd * settings.per_usd);
+
 /** One seat of a plan: what it gives against what its price could give, as a gauge. */
-function Seat({ label, seatPrice, per, credits, max }) {
+export function Seat({ label, seatPrice, per, credits, max }) {
     const free = !seatPrice || !max;
     const used = free ? 0 : (credits / max) * 100;
     const margin = 100 - used;
