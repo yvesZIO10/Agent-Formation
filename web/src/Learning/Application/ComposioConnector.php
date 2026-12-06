@@ -520,7 +520,11 @@ final class ComposioConnector
         // Each try of a connection leaves an account at Composio, the ones given up expired: one app keeps its best
         // account, an active one first, then the most recent (seen on 06/12: four tries, the oldest read last won).
         $rank = static fn(array $it): array => [
-            match (strtoupper((string) ($it['status'] ?? ''))) { 'ACTIVE' => 3, 'INITIATED', 'INITIALIZING', 'PENDING' => 2, default => 1 },
+            match (strtoupper((string) ($it['status'] ?? ''))) {
+                'ACTIVE' => 3,
+                'INITIATED', 'INITIALIZING', 'PENDING' => 2,
+                default => 1,
+            },
             (string) ($it['updated_at'] ?? $it['created_at'] ?? ''),
         ];
         $best = [];
