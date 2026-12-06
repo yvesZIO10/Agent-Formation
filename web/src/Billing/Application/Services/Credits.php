@@ -12,6 +12,9 @@ use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Container\Attributes\Inject;
 use InvalidArgumentException;
+use Presentation\Security\CanonicalPublicUrl;
+use Psr\Container\ContainerInterface;
+use Shared\Infrastructure\Email\EmailService;
 use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -39,6 +42,8 @@ class Credits
         private EntityManagerInterface $em,
         #[Inject('option.billing.negative_balance_enabled')]
         mixed $allowNegative = null,
+        // Read when needed: the e-mails are paid in credits, so the mailer needs this service first.
+        private ?ContainerInterface $container = null,
     ) {
         $this->allowNegative = (bool) $allowNegative;
     }
@@ -58,6 +63,43 @@ class Credits
         ) ?: ['plan_used' => 0, 'window_end' => null, 'credits' => 0, 'allocated' => 0];
 
         return $this->state($subscription, $row);
+    }
+
+    /**
+     * What each member spent in the current 30 days, and on what (crédit unifié, PR 4). A debit without a person
+     * (an Agent Live's visitor, a day of storage, a job of the platform) is under `id` null.
+     *
+     * @return list<array{id:?string,name:?string,email:?string,total:float,kinds:array<string,float>}>
+     */
+    public function spent(WorkspaceEntity $workspace): array
+    {
+        $end = $workspace->getEntitledSubscription()?->usageWindowEnd();
+        $since = $end === null ? new DateTimeImmutable('-30 days') : $end->modify('-30 days');
+        $rows = $this->db()->fetchAllAssociative(
+            'SELECT e.user_id, u.first_name, u.last_name, u.email, e.kind, -SUM(e.amount) AS spent FROM credit_entry e'
+                . ' LEFT JOIN user u ON u.id = e.user_id'
+                . ' WHERE e.workspace_id = ? AND e.amount < 0 AND e.created_at >= ? GROUP BY e.user_id, u.first_name, u.last_name, u.email, e.kind',
+            [$this->bytes($workspace->getId()), $since->format('Y-m-d H:i:s')],
+            [ParameterType::BINARY, ParameterType::STRING],
+        );
+        $people = [];
+        foreach ($rows as $row) {
+            $id = $row['user_id'] === null ? null : \Ramsey\Uuid\Uuid::fromBytes($row['user_id'])->toString();
+            $person = &$people[$id ?? ''];
+            $person ??= [
+                'id' => $id,
+                'name' => $id === null ? null : (trim($row['first_name'] . ' ' . $row['last_name']) ?: null),
+                'email' => $row['email'],
+                'total' => 0.0,
+                'kinds' => [],
+            ];
+            $person['total'] = round($person['total'] + (float) $row['spent'], 6);
+            $person['kinds'][$row['kind']] = round((float) $row['spent'], 6);
+            unset($person);
+        }
+        usort($people, static fn(array $a, array $b): int => $b['total'] <=> $a['total']);
+
+        return $people;
     }
 
     /**
@@ -117,10 +159,17 @@ class Credits
         if ($cost < 0 || !is_finite($cost)) {
             throw new InvalidArgumentException('A price is finite and never negative.');
         }
-        $this->locked($workspace, function (array $row, array $state) use ($workspace, $user, $kind, $cost, $reference, $reserved): array {
+        $low = null;
+        $this->locked($workspace, function (array $row, array $state) use ($workspace, $user, $kind, $cost, $reference, $reserved, &$low): array {
             $row['allocated'] = max(0.0, (float) $row['allocated'] - max(0.0, $reserved));
             if ($cost <= 0) {
                 return $row;
+            }
+            // Under 20 % of what the plan gives: the debit that crosses the line tells the owner, once.
+            $line = 0.2 * $state['plan'];
+            $after = $state['available'] + $reserved - $cost;
+            if ($line > 0 && $state['available'] + $reserved >= $line && $after < $line) {
+                $low = [max(0.0, $after), $state['renews_at']];
             }
             $fromPlan = min($cost, $state['included']);
             $row['plan_used'] = (float) $row['plan_used'] + $fromPlan;
@@ -130,6 +179,27 @@ class Credits
 
             return $row;
         });
+        if ($low !== null) {
+            $this->tellLow($workspace, ...$low);
+        }
+    }
+
+    /** The e-mail to the owner when the credit falls under 20 % of the plan's (crédit unifié, PR 4). */
+    private function tellLow(WorkspaceEntity $workspace, float $available, ?int $renewsAt): void
+    {
+        if ($this->container === null) {
+            return;
+        }
+        $this->container->get(EmailService::class)->sendTemplate(
+            (string) $workspace->getOwner()->getEmail()?->value,
+            '@emails/credits-low.twig',
+            [
+                'workspace_name' => $workspace->getName()->value,
+                'available' => number_format(floor($available), 0, ',', ' '),
+                'renews_at' => $renewsAt === null ? '' : date('d/m/Y', $renewsAt),
+                'recharge_url' => $this->container->get(CanonicalPublicUrl::class)->forPath('/app/billing'),
+            ],
+        );
     }
 
     /** Adds credits that do not expire: a pack, any amount bought, minutes converted, a restitution. */

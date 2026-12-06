@@ -8677,5 +8677,22 @@
   "What each service costs the platform, the margin you take, and its price in credits for the companies.": "Ce que chaque service coûte à la plateforme, la marge que vous prenez, et son prix en crédits pour les entreprises.",
   "Paid once by the owner.": "Payé une fois par le propriétaire.",
   "The credit of the company is used up.": "Le crédit de l’entreprise est épuisé.",
-  "The live voice is no longer available. Continue in text mode.": "La voix en direct n’est plus disponible. Continuez par écrit."
+  "The live voice is no longer available. Continue in text mode.": "La voix en direct n’est plus disponible. Continuez par écrit.",
+  "Answers of the AI": "Réponses de l’IA",
+  "Voices": "Voix",
+  "Files read": "Fichiers lus",
+  "Images, videos and music": "Images, vidéos et musique",
+  "Films": "Films",
+  "Connected apps": "Applications connectées",
+  "E-mails": "E-mails",
+  "Consumption per member": "Consommation par membre",
+  "The credits spent since the credits of the plan came back, by person and by use.": "Les crédits dépensés depuis le retour des crédits du forfait, par personne et par usage.",
+  "Nothing spent yet in these 30 days.": "Rien de dépensé pour l’instant sur ces 30 jours.",
+  "Agents Live, storage and platform": "Agents Live, stockage et plateforme",
+  "The owner of the company was asked to recharge.": "Le propriétaire de l’entreprise a reçu votre demande de recharge.",
+  "The owner was already asked this hour.": "Le propriétaire a déjà été prévenu cette heure-ci.",
+  "Recharge it to go on: a pack or any amount, added at once.": "Rechargez-le pour continuer : un pack ou le montant de votre choix, ajouté tout de suite.",
+  "Only the owner of the company recharges it. Ask them in one click: they get an e-mail.": "Seul le propriétaire de l’entreprise peut le recharger. Demandez-lui en un clic : un e-mail lui est envoyé.",
+  "Recharge": "Recharger",
+  "Ask for a recharge": "Demander une recharge"
 }

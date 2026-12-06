@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Presentation\RequestHandlers\Api\Workspaces;
+
+use Easy\Http\Message\RequestMethod;
+use Easy\Http\Message\StatusCode;
+use Easy\Router\Attributes\Route;
+use Presentation\AccessControls\WorkspaceAccessControl;
+use Presentation\Exceptions\HttpException;
+use Presentation\Response\JsonResponse;
+use Presentation\Security\CanonicalPublicUrl;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Shared\Infrastructure\Email\EmailService;
+use Shared\Infrastructure\Security\PersistentRateLimiter;
+use User\Domain\Entities\UserEntity;
+
+/**
+ * Crédit unifié, PR 4: a member refused for want of credit asks the owner to recharge, in one click. The owner gets an
+ * e-mail with the button to the Subscription page; once an hour per member at most.
+ */
+#[Route(path: '/[uuid:id]/credits/request', method: RequestMethod::POST)]
+class CreditsRequestRequestHandler extends WorkspaceApi implements RequestHandlerInterface
+{
+    public function __construct(
+        private WorkspaceAccessControl $ac,
+        private EmailService $emails,
+        private PersistentRateLimiter $limiter,
+        private CanonicalPublicUrl $publicUrls,
+    ) {
+    }
+
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        /** @var UserEntity $user */
+        $user = $request->getAttribute(UserEntity::class);
+        $workspace = $this->ac->getLearningWorkspace($user, $request->getAttribute('id'));
+        $key = $workspace->getId()->getValue()->toString() . ':' . $user->getId()->getValue()->toString();
+        if (!$this->limiter->consume('credits-request', $key, 1, 3600)->allowed) {
+            throw new HttpException(
+                message: 'The owner was already asked this hour.',
+                statusCode: StatusCode::TOO_MANY_REQUESTS,
+                errorCode: 'credits_request_sent',
+            );
+        }
+        $this->emails->sendTemplate(
+            (string) $workspace->getOwner()->getEmail()?->value,
+            '@emails/credits-request.twig',
+            [
+                'workspace_name' => $workspace->getName()->value,
+                'member_name' => trim((string) $user->getFirstName()->value . ' ' . (string) $user->getLastName()->value) ?: (string) $user->getEmail()?->value,
+                'recharge_url' => $this->publicUrls->forPath('/app/billing'),
+            ],
+        );
+
+        return new JsonResponse(['sent' => true]);
+    }
+}

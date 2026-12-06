@@ -12,6 +12,7 @@ import { configurationTabs } from './pages/configuration';
 import { VoiceProvider } from './pages/VoiceMode.jsx';
 import { Dialog, DialogContent, SheetContent } from './ui/dialog';
 import { Button } from './ui/button';
+import { CreditsExhaustedDialog } from './ui/credits-exhausted';
 import { Input } from './ui/input';
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -1306,6 +1307,7 @@ export function AppShell() {
                         )}
                         <Outlet />
                     </Frame>
+                    {user.workspace && <CreditsExhaustedDialog role={session.role} workspace={user.workspace} />}
                     {canSeeTeams(session.role) && (
                         <>
                             <SearchPalette

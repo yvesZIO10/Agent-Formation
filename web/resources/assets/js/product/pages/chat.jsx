@@ -8,7 +8,7 @@ import { ActivityProgress, CitationsBar, CompactionDivider, GeneratedMediaGaller
 import { AddToCourseDialog } from './AddToCourseDialog';
 import { QuestionCard } from './QuestionCard';
 import { EmptyState, Forbidden, LoadError, Loading } from '../common';
-import { api, cn, humanError, upload, useResource } from '../lib';
+import { announceCreditsExhausted, api, cn, humanError, upload, useResource } from '../lib';
 import { ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
 import { ArtifactCard } from '../ui/artifact-card';
 import { Button } from '../ui/button';
@@ -1339,6 +1339,7 @@ function applyEvent(messages, type, data) {
         case 'tool-result':
             return withCall(data, data.status !== 'done' && data.status !== 'failed' ? true : undefined);
         case 'error': {
+            if (data.code === 'credits_exhausted') announceCreditsExhausted();
             const last = messages.findLast((m) => m.role === 'assistant');
             return last ? update(last.id, () => ({ status: 'failed', error: data.message })) : messages;
         }

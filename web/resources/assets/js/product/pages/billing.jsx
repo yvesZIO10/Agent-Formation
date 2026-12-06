@@ -242,6 +242,54 @@ function Orders() {
     );
 }
 
+/** What each kind of debit is, in the words of the owner. */
+const spentKinds = () => ({
+    text: __('Answers of the AI'),
+    voice: __('Voices'),
+    files: __('Files read'),
+    media: __('Images, videos and music'),
+    film: __('Films'),
+    composio: __('Connected apps'),
+    email: __('E-mails'),
+    storage: __('Storage'),
+});
+
+/**
+ * Crédit unifié, PR 4: who spent the credit in the current 30 days, and on what, as the usage page of Claude Team.
+ * Without a person: the visitors of the Agents Live, the storage and the platform's own jobs.
+ */
+function Spent({ people }) {
+    const kinds = spentKinds();
+    const top = Math.max(1, ...people.map((person) => person.total));
+
+    return (
+        <Card className="grid gap-4 p-5 sm:p-6" data-testid="spent">
+            <div>
+                <h2 className="text-lg font-semibold">{__('Consumption per member')}</h2>
+                <p className="text-sm text-muted-foreground">{__('The credits spent since the credits of the plan came back, by person and by use.')}</p>
+            </div>
+            {people.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{__('Nothing spent yet in these 30 days.')}</p>
+            ) : (
+                <ul className="grid gap-3">
+                    {people.map((person) => (
+                        <li key={person.id ?? 'company'} className="grid gap-1.5">
+                            <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+                                <span className="font-medium">{person.id === null ? __('Agents Live, storage and platform') : (person.name || person.email)}</span>
+                                <span className="tabular-nums">{__(':count credits', { count: credits(person.total) })}</span>
+                            </div>
+                            <Progress value={(person.total / top) * 100} aria-label={person.name || person.email || __('Agents Live, storage and platform')} />
+                            <p className="text-xs text-muted-foreground">
+                                {Object.entries(person.kinds).sort((x, y) => y[1] - x[1]).map(([kind, amount]) => `${kinds[kind] ?? kind} : ${credits(amount)}`).join(' · ')}
+                            </p>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </Card>
+    );
+}
+
 export function Billing() {
     const { role, reload: reloadSession } = useSession();
     const { data, error, loading, reload } = useResource(() => (role === 'owner' ? api('GET', '/api/billing/overview') : null));
@@ -307,6 +355,7 @@ export function Billing() {
                         )}
                     {subscription?.is_entitled && data.seats.by_seat && <Seats key={JSON.stringify(data.seats)} seats={data.seats} paidUntil={subscription.paid_until} reload={reload} />}
                     {subscription?.is_entitled && <Credits balance={data.credits} reload={reload} />}
+                    {subscription?.is_entitled && <Spent people={data.spent} />}
                     <section>
                         <h2 className="mb-3 text-lg font-semibold">{__('Receipts')}</h2>
                         <Orders />
