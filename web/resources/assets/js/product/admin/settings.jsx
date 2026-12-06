@@ -322,6 +322,46 @@ function VoiceListen({ values, set }) {
 }
 
 /** Live connectivity check for the platform Composio MCP API key. */
+/** This month's calls to the connected apps, company by company, ours next to Composio's own count. */
+function ComposioUsage() {
+    const { data, error, loading, reload } = useResource(() => adminApi('GET', '/options/composio/usage'), 'composio-usage');
+    if (loading && !data) return <Loading rows={2} />;
+    if (error) return <LoadError error={error} retry={reload} />;
+    const usage = data?.data ?? data;
+    const rows = usage?.companies ?? [];
+    if (rows.length === 0) return <p className="text-sm text-label-3">Aucun appel ce mois-ci.</p>;
+    const money = (n) => `${n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} $`;
+    return (
+        <div className="grid gap-2" data-testid="composio-usage">
+            {!usage.composio_available && <p className="text-xs text-label-3">Le décompte de Composio est indisponible : seuls nos chiffres sont montrés.</p>}
+            <div className="overflow-x-auto rounded-lg border border-hairline">
+                <table className="w-full text-sm">
+                    <thead className="text-left text-xs text-label-3">
+                        <tr className="border-b border-hairline">
+                            <th className="px-3 py-2 font-medium">Entreprise</th>
+                            <th className="px-3 py-2 text-right font-medium">Appels</th>
+                            <th className="px-3 py-2 text-right font-medium">Coût</th>
+                            <th className="px-3 py-2 text-right font-medium">Selon Composio</th>
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y divide-hairline">
+                        {rows.map((r) => (
+                            <tr key={r.workspace_id}>
+                                <td className="px-3 py-2">{r.name}</td>
+                                <td className="px-3 py-2 text-right tabular-nums">{r.calls}</td>
+                                <td className="px-3 py-2 text-right tabular-nums">{money(r.cost_usd)}</td>
+                                <td className={cn('px-3 py-2 text-right tabular-nums', r.composio_calls !== null && r.composio_calls !== r.calls && 'text-warning')}>
+                                    {r.composio_calls === null ? '—' : r.composio_calls}
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    );
+}
+
 function ComposioTest({ catalog }) {
     const [busy, setBusy] = useState(false);
     const [result, setResult] = useState(null);
@@ -944,6 +984,19 @@ const PAGES = () => ({
                 title: __('Connection check'),
                 fields: [],
                 render: ({ catalog }) => <ComposioTest catalog={catalog} />,
+            },
+            {
+                // The calls of the creators' chats to the connected apps (05/12): what they cost us, what they take from the plans.
+                title: 'Coût des appels',
+                fields: [
+                    { key: 'composio.price_per_call_usd', type: 'number', min: 0, max: 1, step: 'any', default: '0.005', label: 'Prix d’un appel (US$)', hint: 'Ce que Composio nous facture par appel : 0,005 $ au-delà du quota de son plan Standard. Sert au coût affiché de chaque appel.' },
+                    { key: 'composio.seconds_per_call', type: 'number', min: 0, max: 600, default: '1', label: 'Part du forfait par appel (secondes)', hint: 'Ce qu’un appel du chat retire des minutes du créateur. 1 seconde : 60 appels font une minute. 0 : les appels ne comptent pas.' },
+                ],
+            },
+            {
+                title: 'Appels du mois',
+                fields: [],
+                render: () => <ComposioUsage />,
             },
         ],
     },

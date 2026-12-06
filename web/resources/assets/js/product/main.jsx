@@ -25,6 +25,7 @@ const ConfigurationLayout = page(() => import('./pages/configuration'), 'Configu
 const Home = page(() => import('./pages/home'), 'Home');
 const Account = page(() => import('./pages/account'), 'Account');
 const Company = page(() => import('./pages/company'), 'Company');
+const Integrations = page(() => import('./pages/company'), 'Integrations');
 const PeopleHub = page(() => import('./pages/members'), 'PeopleHub');
 const Billing = page(() => import('./pages/billing'), 'Billing');
 const Plans = page(() => import('./pages/billing'), 'Plans');
@@ -180,6 +181,7 @@ function App() {
                         <Route path="certificates/company" element={<FollowHub activeTab="certificates" />} />
                         <Route path="sales" element={<Sales />} />
                         <Route path="company" element={<Company />} />
+                        <Route path="integrations" element={<Integrations />} />
                         <Route path="billing" element={<Billing />} />
                         <Route path="billing/plans" element={<Plans />} />
                         <Route path="billing/orders/:id/receipt" element={<Receipt />} />

@@ -4,7 +4,7 @@ import { Award, Building2, CreditCard, GraduationCap, MonitorSmartphone, Palette
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading, PageHeader, SideSubMenuLayout } from '../common';
-import { api, canManage, cn, humanError, instantOf, upload, useResource, useSubmit } from '../lib';
+import { api, canManage, canSeeTeams, cn, humanError, instantOf, upload, useResource, useSubmit } from '../lib';
 import { logout, useSession } from '../shell';
 import { Button } from '../ui/button';
 import { ColorPicker } from '../ui/color-picker';
@@ -823,6 +823,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
                         <span className="font-mono">{item.toolkit}</span>
                         {item.tools_count > 0 && <span>· {__(':count actions', { count: item.tools_count })}</span>}
                         {item.account_label && <span className="truncate text-label-2">· {item.account_label}</span>}
+                        {item.connected_by && <span className="truncate">· Branché par {item.connected_by}</span>}
                     </div>
                 </div>
             </div>
@@ -846,7 +847,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
                 <div>
                     <h2 className="text-lg font-semibold">{__('Connected apps & CRM')}</h2>
                     <p className="mt-1 text-sm text-muted-foreground">
-                        {__('Connect your business apps (CRM, calendar, messaging, spreadsheets…) so your demo agents can sync leads and run approved actions.')}
+                        Branchez vos outils (documents, messagerie, CRM, agenda, tickets…) : l’agent du chat s’en sert pour bâtir et diffuser vos formations, et vos Agents Live pour suivre vos prospects.
                     </p>
                 </div>
                 {payload && (
@@ -996,10 +997,21 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
                     {payload.logs?.length > 0 && (
                         <div className="mt-6 border-t border-hairline pt-4">
                             <h3 className="text-sm font-medium">{__('Recent MCP tool executions')}</h3>
+                            {payload.usage && (
+                                <p className="mt-1 text-xs text-label-3" data-testid="composio-usage-month">
+                                    Ce mois-ci : {payload.usage.calls} appel{payload.usage.calls > 1 ? 's' : ''}, dont {payload.usage.chat_calls} depuis le chat · {payload.usage.cost_usd.toLocaleString('fr-FR', { maximumFractionDigits: 4 })} $
+                                </p>
+                            )}
                             <ul className="mt-2 divide-y divide-border">
                                 {payload.logs.slice(0, 10).map((log) => (
                                     <li key={log.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
-                                        <span className="font-mono text-label-1">{log.toolkit} · {log.tool_name}</span>
+                                        <span className="min-w-0">
+                                            <span className="font-mono text-label-1">{log.toolkit} · {log.tool_name}</span>
+                                            <span className="block text-label-3">
+                                                {log.trigger_kind === 'chat' ? `Chat · ${log.user ?? '—'}` : 'Agent Live'}
+                                                {log.cost_usd > 0 && ` · ${log.cost_usd.toLocaleString('fr-FR', { maximumFractionDigits: 4 })} $`}
+                                            </span>
+                                        </span>
                                         <div className="flex items-center gap-2">
                                             <Badge variant={log.status === 'success' ? 'success' : log.status === 'blocked' ? 'warning' : 'destructive'}>
                                                 {log.status}
@@ -1146,11 +1158,28 @@ const COMPANY_SECTIONS = () => [
         label: __('Platform'),
         items: [
             { key: 'learning', icon: GraduationCap, label: __('E-Learning & Webinars') },
-            { key: 'integrations', icon: Plug, label: __('Integrations') },
+            { key: 'integrations', icon: Plug, label: 'Suivi externe (xAPI)' },
             { key: 'security', icon: ShieldCheck, label: __('Security & Access') },
         ],
     },
 ];
+
+/**
+ * The apps of the company (Notion, Drive, Slack, HubSpot…), for every creator (the founder, 05/12): each one connects
+ * what they need, for the whole company, under their name. The chat and the Live agents use them.
+ */
+export function Integrations() {
+    const { user, role, workspace } = useSession();
+    if (!canSeeTeams(role)) {
+        return <><PageHeader title="Intégrations" /><Forbidden /></>;
+    }
+    return (
+        <>
+            <PageHeader title="Intégrations" description="Les applications de l’entreprise, pour le chat et les Agents Live. Chaque appel compte dans le forfait de celui qui le fait depuis le chat." />
+            <ComposioIntegrations company={workspace} isPlatformAdmin={user?.role === 'admin'} />
+        </>
+    );
+}
 
 export function Company() {
     const { user, role, workspace, reload: reloadSession } = useSession();
@@ -1276,9 +1305,9 @@ export function Company() {
                         </div>
                     )}
 
+                    {/* The connected apps have their own tab of Configuration, open to every creator (05/12). */}
                     {tab === 'integrations' && (
                         <div className="grid gap-4">
-                            <ComposioIntegrations company={company} isPlatformAdmin={user?.role === 'admin'} />
                             <XapiIntegration company={company} />
                         </div>
                     )}
