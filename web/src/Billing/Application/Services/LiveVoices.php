@@ -37,7 +37,7 @@ class LiveVoices
      */
     public function open(WorkspaceEntity $payer, ?UserEntity $by, string $model): string
     {
-        $this->credits->assertCanConsume($payer);
+        $this->credits->assertCanConsume($payer, null, $by?->getId());
         $id = Uuid::uuid4();
         $this->em->getConnection()->executeStatement(
             'INSERT INTO live_voice (id, workspace_id, user_id, model, started_at, paid_until) VALUES (?, ?, ?, ?, NOW(3), NOW(3))',
@@ -86,7 +86,7 @@ class LiveVoices
             $user = $row['user_id'] === null ? null : $this->em->find(UserEntity::class, new Id(Uuid::fromBytes($row['user_id'])->toString()));
             $this->meter->charge('voice', ["openai/{$row['model']}:minute" => max(0.0, (float) $row['minutes'])], "voice:$id", $workspace, $user);
             if (!$end) {
-                $this->credits->assertCanConsume($workspace);
+                $this->credits->assertCanConsume($workspace, null, $user?->getId());
             }
         });
     }

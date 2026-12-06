@@ -837,7 +837,38 @@ function handleHostDcEvent(room, rawData) {
     }
 }
 
+/**
+ * Crédit unifié: the company pays the shared voice by the minute. The relay signals each minute and at the end;
+ * a refusal (402, credit used up) stops the voice and tells the room.
+ */
+function startVoiceMeter(room, voiceId) {
+    stopVoiceMeter(room);
+    if (!voiceId) return;
+    room.voiceId = String(voiceId);
+    room.voiceTimer = setInterval(() => {
+        callPlatform('POST', `/api/voice/${room.voiceId}`, {}).catch((err) => {
+            if (err.status !== 402) return;
+            stopVoiceMeter(room);
+            room.reconnectAttempts = MAX_RECONNECTS;
+            room.liveStatus = 'error';
+            room.liveError = 'La voix en direct n’est plus disponible. Continuez par écrit.';
+            broadcastJson(room, { type: 'room_status', live_status: 'error', live_error: room.liveError });
+            teardownHost(room);
+        });
+    }, 60_000);
+}
+
+function stopVoiceMeter(room) {
+    clearInterval(room.voiceTimer);
+    room.voiceTimer = null;
+    if (room.voiceId) {
+        callPlatform('POST', `/api/voice/${room.voiceId}`, { end: true }).catch(() => {});
+        room.voiceId = null;
+    }
+}
+
 async function teardownHost(room) {
+    stopVoiceMeter(room);
     clearTimeout(room.reconnectTimer);
     room.reconnectTimer = null;
     if (room.hostWs) {
@@ -1151,6 +1182,7 @@ function attachHostWs(room, ws) {
                 }, 25_000);
 
                 room.hostSessionId = String(resp.session_id || '');
+                startVoiceMeter(room, resp.voice_id);
                 room.hostSessionCount += 1;
                 console.log(`[webinar-relay] single GPT-Live session #${room.hostSessionCount} opened (room=${room.roomKey}, session=${room.hostSessionId || 'n/a'}, listeners=${room.clients.size})`);
                 if (resp.room_config) {

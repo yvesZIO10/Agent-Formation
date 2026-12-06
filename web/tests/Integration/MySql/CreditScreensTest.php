@@ -77,6 +77,38 @@ final class CreditScreensTest extends HttpTestCase
         self::assertEqualsWithDelta(1.0, $spent[1]['kinds']['storage'], 0.001);
     }
 
+    public function testAMemberStopsAtTheCapTheOwnerSet(): void
+    {
+        $creator = $this->c->creator->getId()->getValue()->toString();
+        $set = $this->request('PUT', '/api/billing/caps', $this->c->owner, ['members' => [['id' => $creator, 'cap' => 10]]], ['X-Workspace-Id' => $this->c->id()]);
+        self::assertSame(200, $set->getStatusCode(), (string) $set->getBody());
+        $caps = array_column($this->json($this->request('GET', '/api/billing/overview', $this->c->owner, [], ['X-Workspace-Id' => $this->c->id()]))['caps'], 'cap', 'id');
+        self::assertEqualsWithDelta(10.0, $caps[$creator], 0.001);
+
+        $this->service(Credits::class)->consume($this->workspace(), $this->c->creator, 'text', 10);
+        $refused = $this->request('POST', "/api/workspaces/{$this->c->id()}/dictation/session", $this->c->creator, ['sdp' => "v=0
+"]);
+        self::assertSame(402, $refused->getStatusCode(), (string) $refused->getBody());
+        self::assertSame('member_credits_exhausted', $this->json($refused)['code']);
+
+        $other = $this->request('POST', "/api/workspaces/{$this->c->id()}/dictation/session", $this->c->admin, ['sdp' => "v=0
+"]);
+        self::assertNotSame(402, $other->getStatusCode(), 'the others go on');
+
+        $this->request('PUT', '/api/billing/caps', $this->c->owner, ['members' => [['id' => $creator, 'cap' => null]]], ['X-Workspace-Id' => $this->c->id()]);
+        $again = $this->request('POST', "/api/workspaces/{$this->c->id()}/dictation/session", $this->c->creator, ['sdp' => "v=0
+"]);
+        self::assertNotSame(402, $again->getStatusCode(), 'no cap any more');
+    }
+
+    public function testOnlyMembersOfTheCompanyAreCapped(): void
+    {
+        $stranger = $this->user('ailleurs@ecrans.test')->getId()->getValue()->toString();
+        $refused = $this->request('PUT', '/api/billing/caps', $this->c->owner, ['members' => [['id' => $stranger, 'cap' => 5]]], ['X-Workspace-Id' => $this->c->id()]);
+        self::assertSame(422, $refused->getStatusCode());
+        self::assertSame(403, $this->request('PUT', '/api/billing/caps', $this->c->admin, ['members' => []], ['X-Workspace-Id' => $this->c->id()])->getStatusCode());
+    }
+
     private function workspace(): WorkspaceEntity
     {
         return $this->scope()->global(fn() => $this->em()->find(WorkspaceEntity::class, $this->c->workspace->getId()));

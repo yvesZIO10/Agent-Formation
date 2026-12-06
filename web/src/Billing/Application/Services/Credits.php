@@ -73,8 +73,7 @@ class Credits
      */
     public function spent(WorkspaceEntity $workspace): array
     {
-        $end = $workspace->getEntitledSubscription()?->usageWindowEnd();
-        $since = $end === null ? new DateTimeImmutable('-30 days') : $end->modify('-30 days');
+        $since = $this->windowStart($workspace);
         $rows = $this->db()->fetchAllAssociative(
             'SELECT e.user_id, u.first_name, u.last_name, u.email, e.kind, -SUM(e.amount) AS spent FROM credit_entry e'
                 . ' LEFT JOIN user u ON u.id = e.user_id'
@@ -106,7 +105,7 @@ class Credits
      * Refuses before the action starts when nothing covers it. Without an estimate (a chat answer, whose price is
      * known only at the end), any credit left lets it start, as in Avatawork. An estimate of 0 is free by choice.
      */
-    public function assertCanConsume(WorkspaceEntity $workspace, ?float $estimate = null): void
+    public function assertCanConsume(WorkspaceEntity $workspace, ?float $estimate = null, ?Id $member = null): void
     {
         if ($estimate !== null && $estimate <= 0) {
             return;
@@ -115,6 +114,80 @@ class Credits
         if ($estimate === null ? $available <= 0 : round($available - $estimate, 6) < 0) {
             throw new InsufficientCreditsException($estimate ?? 0.0, max(0.0, $available));
         }
+        // The cap the owner set for this member, over the same 30 days as the plan's credits (PR 4b).
+        $cap = $member === null ? null : $this->capOf($workspace, $member);
+        if ($cap !== null) {
+            $left = $cap - $this->spentBy($workspace, $member);
+            if ($estimate === null ? $left <= 0 : round($left - $estimate, 6) < 0) {
+                throw new InsufficientCreditsException($estimate ?? 0.0, max(0.0, $left), true);
+            }
+        }
+    }
+
+    /**
+     * The caps of the company's members.
+     *
+     * @return array<string,float> user id => credits over 30 days
+     */
+    public function caps(WorkspaceEntity $workspace): array
+    {
+        $caps = [];
+        foreach ($this->db()->fetchAllAssociative('SELECT user_id, cap FROM member_credit_cap WHERE workspace_id = ?', [$this->bytes($workspace->getId())], [ParameterType::BINARY]) as $row) {
+            $caps[\Ramsey\Uuid\Uuid::fromBytes($row['user_id'])->toString()] = (float) $row['cap'];
+        }
+
+        return $caps;
+    }
+
+    /** The cap of a member over 30 days, null when none. */
+    public function capOf(WorkspaceEntity $workspace, Id $member): ?float
+    {
+        $cap = $this->db()->fetchOne(
+            'SELECT cap FROM member_credit_cap WHERE workspace_id = ? AND user_id = ?',
+            [$this->bytes($workspace->getId()), $this->bytes($member)],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+
+        return $cap === false ? null : (float) $cap;
+    }
+
+    /**
+     * Sets the caps of the members, as the owner typed them: null takes a cap away.
+     *
+     * @param array<string,?float> $caps user id => credits over 30 days
+     */
+    public function setCaps(WorkspaceEntity $workspace, array $caps): void
+    {
+        $ws = $this->bytes($workspace->getId());
+        foreach ($caps as $user => $cap) {
+            $id = \Ramsey\Uuid\Uuid::fromString($user)->getBytes();
+            if ($cap === null) {
+                $this->db()->executeStatement('DELETE FROM member_credit_cap WHERE workspace_id = ? AND user_id = ?', [$ws, $id], [ParameterType::BINARY, ParameterType::BINARY]);
+            } else {
+                $this->db()->executeStatement(
+                    'INSERT INTO member_credit_cap (workspace_id, user_id, cap) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE cap = VALUES(cap)',
+                    [$ws, $id, $this->decimal(max(0.0, $cap))],
+                    [ParameterType::BINARY, ParameterType::BINARY, ParameterType::STRING],
+                );
+            }
+        }
+    }
+
+    private function spentBy(WorkspaceEntity $workspace, Id $member): float
+    {
+        return (float) $this->db()->fetchOne(
+            'SELECT COALESCE(-SUM(amount), 0) FROM credit_entry WHERE workspace_id = ? AND user_id = ? AND amount < 0 AND created_at >= ?',
+            [$this->bytes($workspace->getId()), $this->bytes($member), $this->windowStart($workspace)->format('Y-m-d H:i:s')],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::STRING],
+        );
+    }
+
+    /** When the current 30 days began: the plan's credits came back then. */
+    private function windowStart(WorkspaceEntity $workspace): DateTimeImmutable
+    {
+        $end = $workspace->getEntitledSubscription()?->usageWindowEnd();
+
+        return $end === null ? new DateTimeImmutable('-30 days') : $end->modify('-30 days');
     }
 
     /** Puts the estimate of a long action aside. Refused, and nothing reserved, when it is not covered. */

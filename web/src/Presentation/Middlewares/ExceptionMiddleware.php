@@ -106,7 +106,7 @@ class ExceptionMiddleware implements MiddlewareInterface
             // Crédit unifié: the screens offer « Recharger » or « Demander une recharge » on this code.
             return new JsonResponse([
                 'message' => $this->translate($th->getMessage()),
-                'code' => 'credits_exhausted',
+                'code' => $th->member ? 'member_credits_exhausted' : 'credits_exhausted',
                 'needed' => $th->needed,
                 'available' => $th->available,
             ], StatusCode::PAYMENT_REQUIRED);

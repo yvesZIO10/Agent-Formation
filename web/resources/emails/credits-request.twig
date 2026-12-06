@@ -1,11 +1,21 @@
 {% extends "@emails/layout.twig" %}
 
-{% block subject %}{{ member_name }} demande une recharge du crédit de {{ workspace_name }}{% endblock %}
+{% block subject %}{% if cap %}{{ member_name }} demande de relever son plafond de crédits{% else %}{{ member_name }} demande une recharge du crédit de {{ workspace_name }}{% endif %}{% endblock %}
 
 {% block content %}
 	<div>
 		Bonjour,
 
+		{% if cap %}
+		<p>
+			<strong>{{ member_name }}</strong> a atteint le plafond de crédits que vous lui avez fixé chez
+			<strong>{{ workspace_name }}</strong> pour ces 30 jours, et vous demande de le relever.
+		</p>
+
+		<p>
+			<a href="{{ recharge_url }}" class="button">Voir les plafonds</a>
+		</p>
+		{% else %}
 		<p>
 			Le crédit de <strong>{{ workspace_name }}</strong> est épuisé : <strong>{{ member_name }}</strong> n'a pas pu
 			continuer et vous demande de le recharger.
@@ -14,5 +24,6 @@
 		<p>
 			<a href="{{ recharge_url }}" class="button">Recharger le crédit</a>
 		</p>
+		{% endif %}
 	</div>
 {% endblock %}

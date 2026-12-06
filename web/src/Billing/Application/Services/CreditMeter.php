@@ -54,7 +54,7 @@ class CreditMeter
         if ($this->checked === $id) {
             return;
         }
-        $this->credits->assertCanConsume($workspace);
+        $this->credits->assertCanConsume($workspace, null, $this->scope->userId());
         $this->checked = $id;
     }
 

@@ -38,8 +38,8 @@ export async function upload(path, form) {
         // An HTML error page: its status says enough.
     }
     if (!response.ok) {
-        if (response.status === 402 && data?.code === 'credits_exhausted') {
-            announceCreditsExhausted();
+        if (response.status === 402 && (data?.code === 'credits_exhausted' || data?.code === 'member_credits_exhausted')) {
+            announceCreditsExhausted(data.code);
         }
         throw new ApiError(response.status, data || {}, response.headers.get('Retry-After'));
     }
@@ -77,8 +77,8 @@ export async function api(method, path, body) {
     }
 
     if (!response.ok) {
-        if (response.status === 402 && data?.code === 'credits_exhausted') {
-            announceCreditsExhausted();
+        if (response.status === 402 && (data?.code === 'credits_exhausted' || data?.code === 'member_credits_exhausted')) {
+            announceCreditsExhausted(data.code);
         }
         throw new ApiError(response.status, data || {}, response.headers.get('Retry-After'));
     }
@@ -96,7 +96,7 @@ export function meterVoice(voiceId, onExhausted) {
     let ended = false;
     const timer = setInterval(() => {
         api('POST', path, {}).catch((error) => {
-            if (error.code === 'credits_exhausted' && !ended) {
+            if ((error.code === 'credits_exhausted' || error.code === 'member_credits_exhausted') && !ended) {
                 end();
                 onExhausted?.(error);
             }
@@ -123,8 +123,8 @@ export function meterVoice(voiceId, onExhausted) {
 
 /** Crédit unifié, PR 4: the company's credit is used up; the shell opens the dialog with Recharger / Demander. */
 export const CREDITS_EXHAUSTED = 'credits-exhausted';
-export function announceCreditsExhausted() {
-    window.dispatchEvent(new Event(CREDITS_EXHAUSTED));
+export function announceCreditsExhausted(code = 'credits_exhausted') {
+    window.dispatchEvent(new CustomEvent(CREDITS_EXHAUSTED, { detail: { code } }));
 }
 
 /** The message a person can act on, for every error the API can give. */
