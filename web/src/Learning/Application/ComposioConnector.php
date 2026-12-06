@@ -59,12 +59,8 @@ final class ComposioConnector
 
     /** Composio bills each call; 0,005 $ beyond the quota of its Standard plan (05/12). */
     public const DEFAULT_PRICE_PER_CALL = 0.005;
-    /** A call from the chat takes this much of the creator's plan: 60 calls, one minute. */
-    public const DEFAULT_SECONDS_PER_CALL = 1;
 
     private float $pricePerCall;
-
-    private int $secondsPerCall;
 
     public function __construct(
         private Connection $db,
@@ -79,14 +75,11 @@ final class ComposioConnector
         private WorkspaceScope $scope,
         #[Inject('option.composio.api_key')]
         ?string $apiKey = null,
-        // What one call costs us, and what it takes from the plan of the creator who makes it from the chat (05/12).
+        // What one call costs us (05/12): « Coûts et crédits » prices it in credits.
         #[Inject('option.composio.price_per_call_usd')]
         mixed $pricePerCall = null,
-        #[Inject('option.composio.seconds_per_call')]
-        mixed $secondsPerCall = null,
     ) {
         $this->pricePerCall = is_numeric($pricePerCall) && (float) $pricePerCall >= 0 ? (float) $pricePerCall : self::DEFAULT_PRICE_PER_CALL;
-        $this->secondsPerCall = is_numeric($secondsPerCall) && (int) $secondsPerCall >= 0 ? (int) $secondsPerCall : self::DEFAULT_SECONDS_PER_CALL;
         $envKey = $_ENV['COMPOSIO_API_KEY'] ?? getenv('COMPOSIO_API_KEY');
         $raw = $apiKey !== null && trim($apiKey) !== ''
             ? $apiKey
@@ -105,12 +98,6 @@ final class ComposioConnector
         $clean = trim($clean, " \t\n\r\0\x0B\"'");
 
         return trim($clean);
-    }
-
-    /** What a call takes from the plan of the creator who makes it: seconds of their minutes. 0: nothing. */
-    public function secondsPerCall(): int
-    {
-        return $this->secondsPerCall;
     }
 
     /**
@@ -940,24 +927,6 @@ final class ComposioConnector
                 ];
             }, $rows),
         ];
-    }
-
-    /**
-     * This month's calls each person paid, from the chat or by their Live agents, keyed by the hex of their id (as `CreatorMinutes`).
-     *
-     * @return array<string,int>
-     */
-    public function chatCallsByPerson(WorkspaceEntity $workspace): array
-    {
-        $rows = $this->db->fetchAllAssociative(
-            "SELECT LOWER(HEX(user_id)) AS person, COUNT(*) AS calls FROM composio_action_log
-             WHERE workspace_id = ? AND status = 'success' AND user_id IS NOT NULL AND created_at >= ?
-             GROUP BY user_id",
-            [$workspace->getId()->getValue()->getBytes(), (new DateTimeImmutable('first day of this month 00:00:00', new DateTimeZone('UTC')))->format('Y-m-d H:i:s')],
-            [ParameterType::BINARY, ParameterType::STRING],
-        );
-
-        return array_column(array_map(static fn(array $r): array => [(string) $r['person'], (int) $r['calls']], $rows), 1, 0);
     }
 
     /** Who pays the calls of a Live agent: the one who created it, or the owner when they have left the company. */

@@ -99,11 +99,7 @@ final class MediaWorkerJobsTest extends AgentTestCase
         self::assertSame(204, $this->worker('/jobs/next')->getStatusCode());
         $row = $this->connection()->fetchAssociative('SELECT status, failure_reason FROM media_asset');
         self::assertSame(['failed', 'ffmpeg : codec inconnu'], [$row['status'], $row['failure_reason']]);
-        self::assertSame(
-            [0, 0],
-            array_map('intval', array_values($this->connection()->fetchAssociative('SELECT storage_bytes, video_seconds FROM workspace_usage') ?: [])),
-            'a video that will not come gives its quota back',
-        );
+        self::assertSame(0, (int) $this->connection()->fetchOne('SELECT storage_bytes FROM workspace_usage'), 'a video that will not come gives its storage back');
     }
 
     public function testASilentLastTryIsRetired(): void

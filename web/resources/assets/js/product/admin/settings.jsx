@@ -997,7 +997,6 @@ const PAGES = () => ({
                 title: 'Coût des appels',
                 fields: [
                     { key: 'composio.price_per_call_usd', type: 'number', min: 0, max: 1, step: 'any', default: '0.005', label: 'Prix d’un appel (US$)', hint: 'Ce que Composio nous facture par appel : 0,005 $ au-delà du quota de son plan Standard. Sert au coût affiché de chaque appel.' },
-                    { key: 'composio.seconds_per_call', type: 'number', min: 0, max: 600, default: '1', label: 'Part du forfait par appel (secondes)', hint: 'Ce qu’un appel du chat retire des minutes du créateur. 1 seconde : 60 appels font une minute. 0 : les appels ne comptent pas.' },
                 ],
             },
             {

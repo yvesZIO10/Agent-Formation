@@ -29,7 +29,6 @@ class PlanResource implements JsonSerializable
             'price' => $plan->getPrice(),
             'sale_price' => $plan->getSalePrice(),
             'learner_seat_price' => $plan->getLearnerSeatPrice(),
-            'extra_minute_price' => $plan->getExtraMinutePrice(),
             'creator_credits' => $plan->getCreatorCredits(),
             'learner_credits' => $plan->getLearnerCredits(),
             'billing_cycle' => $plan->getBillingCycle(),
@@ -37,7 +36,6 @@ class PlanResource implements JsonSerializable
 
             'member_cap' => $plan->getMemberCap(),
             'storage_cap_bytes' => $plan->getStorageCapBytes(),
-            'video_minutes_cap' => $plan->getVideoMinutesCap(),
             'created_at' => new DateTimeResource($plan->getCreatedAt()),
             'updated_at' => new DateTimeResource($plan->getUpdatedAt()),
             'is_featured' => $plan->getIsFeatured(),

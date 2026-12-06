@@ -519,10 +519,8 @@ function planModel(plan, duplicate) {
         billing_cycle: duplicate ? (cycle === 'monthly' ? 'yearly' : 'monthly') : cycle,
         price: plan ? toMajor(plan.price, currencyCode()) : '',
         learner_seat_price: plan ? toMajor(plan.learner_seat_price, currencyCode()) : '0',
-        extra_minute_price: plan?.extra_minute_price === null || plan?.extra_minute_price === undefined ? '' : toMajor(plan.extra_minute_price, currencyCode()),
         member_cap: shown(plan?.member_cap),
         storage_cap_gb: plan?.storage_cap_bytes === null || plan?.storage_cap_bytes === undefined ? '' : String(plan.storage_cap_bytes / GIGABYTE),
-        video_minutes_cap: shown(plan?.video_minutes_cap),
         creator_credits: String(plan?.creator_credits ?? 0),
         learner_credits: String(plan?.learner_credits ?? 0),
         status: duplicate ? 0 : (plan?.status ?? 0),
@@ -552,12 +550,10 @@ function PlanForm({ plan, duplicate }) {
             features: model.features,
             billing_cycle: model.billing_cycle,
             price: toMinor(model.price, code),
-            // A pack sells credits only: no seat, no storage, no minutes.
+            // A pack sells credits only: no seat, no storage.
             learner_seat_price: pack ? 0 : toMinor(model.learner_seat_price || 0, code),
-            extra_minute_price: pack || model.extra_minute_price === '' ? null : toMinor(model.extra_minute_price, code),
             member_cap: pack ? null : cap(model.member_cap),
             storage_cap_bytes: pack || storage === null ? null : Math.round(storage * GIGABYTE),
-            video_minutes_cap: pack ? null : cap(model.video_minutes_cap),
             creator_credits: Math.max(0, Math.round(Number(model.creator_credits) || 0)),
             learner_credits: pack ? 0 : Math.max(0, Math.round(Number(model.learner_credits) || 0)),
             status: model.status,
@@ -651,8 +647,6 @@ function PlanForm({ plan, duplicate }) {
                     {!pack && <Field label={__('Storage per Creator seat (GB)')} name="storage_cap_gb" type="number" min={0} step="any" value={model.storage_cap_gb} onChange={set('storage_cap_gb')} error={submission.error} placeholder={__('Unlimited')} hint={__('Pooled for the company. Empty for unlimited.')} />}
                     <Field label={pack ? __('Credits of the pack') : __('Credits per Creator seat, per 30 days')} name="creator_credits" type="number" min={0} step={1} value={model.creator_credits} onChange={set('creator_credits')} error={submission.error} hint={pack ? __('Added once to the company’s credit.') : __('Given to the company every 30 days, even on a yearly plan. What is left is not carried over.')}>{gauge(model.price, model.creator_credits)}</Field>
                     {!pack && <Field label={__('Credits per Learner seat, per 30 days')} name="learner_credits" type="number" min={0} step={1} value={model.learner_credits} onChange={set('learner_credits')} error={submission.error} hint={__('Given to the company every 30 days.')}>{gauge(model.learner_seat_price, model.learner_credits)}</Field>}
-                    {!pack && <Field label={__('Price of a minute in advance')} name="extra_minute_price" inputMode="decimal" value={model.extra_minute_price} onChange={set('extra_minute_price')} error={submission.error} placeholder={__('Not sold')} hint={__('Minutes bought in advance, valid 12 months. Empty: not sold.')} />}
-                    {!pack && <Field label={__('Minutes of video per Creator seat, per 30 days')} name="video_minutes_cap" type="number" min={0} step={1} value={model.video_minutes_cap} onChange={set('video_minutes_cap')} error={submission.error} placeholder={__('Unlimited')} hint={__('Empty for unlimited.')} />}
                 </div>
             </Section>
             {editing && !pack && (
@@ -666,7 +660,7 @@ function PlanForm({ plan, duplicate }) {
                     </label>
                 </Section>
             )}
-            <FormError submission={submission} fields={['title', 'icon', 'member_cap', 'storage_cap_gb', 'video_minutes_cap', 'creator_credits', 'learner_credits']} />
+            <FormError submission={submission} fields={['title', 'icon', 'member_cap', 'storage_cap_gb', 'creator_credits', 'learner_credits']} />
             <Actions cancel="/admin/plans" busy={submission.busy} label={editing ? __('Save changes') : __('Create the plan')} />
         </form>
     );
@@ -729,7 +723,6 @@ export function SnapshotScreen() {
                                         [__('Price'), price(snapshot.price)],
                                         [__('Member limit'), unlimited(snapshot.member_cap)],
                                         [__('Storage limit'), unlimited(snapshot.storage_cap_bytes, (b) => __(':count GB', { count: b / GIGABYTE }))],
-                                        [__('Minutes of video per 30 days'), unlimited(snapshot.video_minutes_cap)],
                                     ]}
                                 />
                                 {snapshot.description && <p className="mt-4 text-sm text-muted-foreground">{snapshot.description}</p>}
