@@ -142,7 +142,8 @@ class MediaJobs
         $visualEffects = VisualEffects::forWorker($asset, $kept);
         $tracks = [];
         try {
-            $narration = $this->narrations->prepare($asset);
+            // The worker works for every company: the one of the video pays its voice (crédit unifié).
+            $narration = $this->scope->within($asset->getWorkspace(), fn(): array => $this->narrations->prepare($asset));
             $tracks = array_map(fn(array $t): array => [
                 'part' => $t['part'],
                 'step' => $t['step'],
@@ -370,7 +371,7 @@ class MediaJobs
         $rawTracks = [];
         if ($this->voices->current()->isConfigured()) {
             try {
-                foreach ($this->narrations->prepare2d($asset)['tracks'] as $t) {
+                foreach ($this->scope->within($asset->getWorkspace(), fn(): array => $this->narrations->prepare2d($asset))['tracks'] as $t) {
                     $rawTracks[(int) ($t['step'] ?? 0)] = $t;
                 }
             } catch (VoiceUnavailable) {

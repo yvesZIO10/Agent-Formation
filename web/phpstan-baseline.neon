@@ -37,7 +37,7 @@ parameters:
 
 		-
 			message: "#^Attribute class Easy\\\\EventDispatcher\\\\Attributes\\\\Listener is not repeatable but is already present above the class\\.$#"
-			count: 20
+			count: 21
 			path: /var/www/html/src/Cron/Domain/Events/CronEvent.php
 
 		-

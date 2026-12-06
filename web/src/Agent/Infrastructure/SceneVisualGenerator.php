@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Agent\Infrastructure;
 
+use Billing\Application\Services\CreditMeter;
 use Easy\Container\Attributes\Inject;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
@@ -52,6 +53,7 @@ class SceneVisualGenerator
         private ?string $openAiImageModel = null,
         private string $openRouterUrl = 'https://openrouter.ai/api',
         private string $openAiUrl = 'https://api.openai.com',
+        private ?CreditMeter $meter = null,
     ) {
     }
 
@@ -172,6 +174,9 @@ class SceneVisualGenerator
         }
 
         [$mime, $ext] = self::detectImageFormat($bytes);
+        // Crédit unifié: the price OpenRouter billed for this image.
+        $cost = $data['usage']['cost'] ?? null;
+        $this->meter?->charge('media', ['real:image' => is_numeric($cost) ? (float) $cost : null], $modelKey);
 
         return ['bytes' => $bytes, 'mime' => $mime, 'ext' => $ext, 'provider' => 'openrouter', 'model' => $modelKey];
     }
@@ -224,6 +229,8 @@ class SceneVisualGenerator
         }
 
         [$mime, $ext] = self::detectImageFormat($bytes);
+        // Crédit unifié: OpenAI does not say its price; the founder sets the price of one image.
+        $this->meter?->charge('media', ['openai/gpt-image:image' => 1], $modelKey);
 
         return ['bytes' => $bytes, 'mime' => $mime, 'ext' => $ext, 'provider' => 'openai', 'model' => $modelKey];
     }

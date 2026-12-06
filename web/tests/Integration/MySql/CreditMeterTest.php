@@ -5,11 +5,6 @@ declare(strict_types=1);
 namespace Tests\Integration\MySql;
 
 use Agent\Infrastructure\ClaudeRelay;
-use Ai\Application\AiModels;
-use Ai\Infrastructure\OpenRouterCatalog;
-use Billing\Application\Services\CreditMeter;
-use Billing\Application\Services\CreditRates;
-use Billing\Application\Services\Credits;
 use Billing\Domain\Exceptions\InsufficientCreditsException;
 use Doctrine\DBAL\ParameterType;
 use Laminas\Diactoros\RequestFactory;
@@ -114,10 +109,7 @@ final class CreditMeterTest extends HttpTestCase
 
     private function relay(FakeGuardedClient $claude): ClaudeRelay
     {
-        $rates = new CreditRates($this->em(), $this->service(AiModels::class), $this->service(OpenRouterCatalog::class), 1000, 20, 600);
-        $meter = new CreditMeter($this->service(Credits::class), $rates, $this->scope(), $this->em());
-
-        return new ClaudeRelay($claude, new RequestFactory(), new StreamFactory(), 'sk-ant-only-for-this-test', meter: $meter);
+        return new ClaudeRelay($claude, new RequestFactory(), new StreamFactory(), 'sk-ant-only-for-this-test', meter: $this->meter());
     }
 
     private function planCredits(int $credits): void

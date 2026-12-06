@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Learning\Application;
 
-use Billing\Application\Services\CreatorMinutes;
+use Billing\Application\Services\CreditMeter;
+use Billing\Application\Services\Credits;
+use Billing\Domain\Exceptions\InsufficientCreditsException;
 use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\Connection;
@@ -71,7 +73,8 @@ final class ComposioConnector
         private StreamFactoryInterface $streams,
         private CanonicalPublicUrl $urls,
         private SecurityAuditTrail $audit,
-        private CreatorMinutes $minutes,
+        private Credits $credits,
+        private CreditMeter $meter,
         private EntityManagerInterface $em,
         private WorkspaceScope $scope,
         #[Inject('option.composio.api_key')]
@@ -770,13 +773,14 @@ final class ComposioConnector
             throw new RuntimeException("L’outil {$slug} n’est pas connecté pour cette entreprise.");
         }
 
-        // The plan of the one who pays, before anything leaves: the creator in the chat, the creator of the Live agent for
-        // its calls. A plan that no longer covers it refuses the call; the company tops it up (the founder, 05/12).
+        // The company pays, before anything leaves, in the name of the creator in the chat or of the creator of the Live
+        // agent for its calls. A company with no credit left is refused; it tops up (crédit unifié).
         $payer = $by ?? $this->creatorOfAgent($workspace, $webinarId);
-        $charged = $payer !== null && $this->secondsPerCall > 0 ? $this->secondsPerCall : 0;
-        if ($charged > 0 && !$this->scope->within($workspace, fn(): bool => $this->minutes->consume($workspace, $payer, $charged))) {
-            $this->logAction($workspace, $webinarId, $triggerKind, $slug, $toolName, 'blocked', 0, 'Forfait épuisé.', $arguments, $payer, $conversationId);
-            throw new ConnectorPlanExhausted('Le forfait ne couvre plus les appels aux applications : rechargez des minutes dans Configuration › Abonnement.');
+        try {
+            $this->scope->within($workspace, fn() => $this->credits->assertCanConsume($workspace));
+        } catch (InsufficientCreditsException) {
+            $this->logAction($workspace, $webinarId, $triggerKind, $slug, $toolName, 'blocked', 0, 'Crédit épuisé.', $arguments, $payer, $conversationId);
+            throw new ConnectorPlanExhausted('Le crédit de l’entreprise est épuisé : rechargez-le dans Configuration › Abonnement.');
         }
 
         $started = microtime(true);
@@ -805,15 +809,14 @@ final class ComposioConnector
             }
             $ms = (int) round((microtime(true) - $started) * 1000);
             $this->logAction($workspace, $webinarId, $triggerKind, $slug, $toolName, 'success', $ms, null, $arguments, $payer, $conversationId, $cost);
+            // ponytail: an « Instant » tool's own price is logged, not charged; a line of its own when they are used.
+            $this->scope->within($workspace, fn() => $this->meter->charge('composio', ['composio:call' => 1], "$slug/$toolName", $workspace, $payer));
 
             return is_array($result['data'] ?? null) ? $result['data'] : $result;
         } catch (Throwable $e) {
             $ms = (int) round((microtime(true) - $started) * 1000);
             $this->logAction($workspace, $webinarId, $triggerKind, $slug, $toolName, 'failed', $ms, $e->getMessage(), $arguments, $payer, $conversationId, $cost);
-            if ($charged > 0) {
-                // A call that failed is given back to the plan.
-                $this->scope->within($workspace, fn() => $this->minutes->release($workspace, $payer, $charged));
-            }
+            // A call that failed is not charged (the founder, 05/12).
             throw $e;
         }
     }

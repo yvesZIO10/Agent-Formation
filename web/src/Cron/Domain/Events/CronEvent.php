@@ -7,6 +7,7 @@ namespace Cron\Domain\Events;
 use Assistant\Application\KnowledgeIndex;
 use Assistant\Application\UnansweredQuestions;
 use Cron\Infrastructure\Listeners\CalculateMRR;
+use Cron\Infrastructure\Listeners\ChargeStorage;
 use Cron\Infrastructure\Listeners\CheckWorkstationHealth;
 use Cron\Infrastructure\Listeners\DispatchXapiStatements;
 use Cron\Infrastructure\Listeners\EndCancelledSubscriptions;
@@ -54,6 +55,8 @@ use Learning\Application\Reminders;
 #[Listener(SendWebinarReminders::class)]
 // Auto-score live demo, onboarding, and 1-to-N webinar attendees who left without explicit conclude_webinar (Chantier 6).
 #[Listener(ScoreAbandonedLiveSessions::class)]
+// Each company pays a day of its files, once a day (crédit unifié, PR 3b).
+#[Listener(ChargeStorage::class)]
 // The serious errors, in one e-mail every 15 minutes at most (mise en service pilote, PR 4).
 #[Listener(SendAlerts::class)]
 // Record the heartbeat before any worker evaluates scheduler health. A worker

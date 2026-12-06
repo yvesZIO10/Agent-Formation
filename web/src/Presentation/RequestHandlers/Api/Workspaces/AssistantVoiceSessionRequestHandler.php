@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Billing\Application\Services\Credits;
 use Assistant\Application\LearnerAssistant;
 use Conversation\Infrastructure\LiveSessions;
 use Doctrine\DBAL\Connection;
@@ -37,6 +38,7 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
         private LearnerAssistant $assistant,
         private LiveSessions $sessions,
         private Connection $db,
+        private Credits $credits,
     ) {
     }
 
@@ -45,6 +47,8 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
         $workspace = $this->ac->getLearningWorkspace($user, $request->getAttribute('id'));
+        // Crédit unifié: no voice opens for a company with no credit left (402, credits_exhausted).
+        $this->credits->assertCanConsume($workspace);
         if ($workspace->getEntitledSubscription() === null) {
             throw new HttpException(
                 message: 'This company has no active subscription.',
