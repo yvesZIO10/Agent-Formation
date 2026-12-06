@@ -299,21 +299,58 @@ function Plans({ plans }) {
 }
 
 function Journal({ entries, lines }) {
-    const label = (key) => (key === '*' ? __('Settings') : lines.find((line) => line.key === key)?.label || key);
     const fields = { cost_usd: __('Cost ($)'), margin: __('Margin (%)'), frozen_credits: __('Frozen credits'), per_usd: __('Credits per dollar'), default_margin: __('Default margin (%)'), fcfa_per_usd: __('Francs per dollar') };
+    const value = (field, v) => {
+        if (v === null || v === undefined) return '—';
+        return number(Number(v), 6);
+    };
+    // One row for the same change made at once on the variants of a model.
+    const rows = [];
+    entries.forEach((entry) => {
+        const line = lines.find((l) => l.key === entry.line_key);
+        const [name, variant] = entry.line_key === '*' ? [__('Settings'), null] : (line?.label || entry.line_key).split(' — ');
+        const last = rows[rows.length - 1];
+        const same = last && last.name === name && last.created_at === entry.created_at && last.user === entry.user
+            && last.field === entry.field && last.before_value === entry.before_value && last.after_value === entry.after_value;
+        if (same) {
+            variant && last.variants.unshift(variant);
+        } else {
+            rows.push({ ...entry, name, variants: variant ? [variant] : [] });
+        }
+    });
+
     return (
         <Card className="p-5">
             <h2 className="mb-4 font-medium">{__('Journal of changes')}</h2>
-            {entries.length === 0 ? <p className="text-sm text-label-3">{__('No change yet.')}</p> : (
-                <ul className="grid gap-2 text-sm">
-                    {entries.map((entry, i) => (
-                        <li key={i} className="flex flex-wrap gap-x-3">
-                            <span className="w-40 text-label-3 tabular-nums">{new Date(`${entry.created_at.replace(' ', 'T')}Z`).toLocaleString(lang(), { dateStyle: 'short', timeStyle: 'short' })}</span>
-                            <span className="flex-1">{label(entry.line_key)} · {fields[entry.field] || entry.field} : {entry.before_value ?? '—'} → {entry.after_value ?? '—'}</span>
-                            <span className="text-label-3">{entry.user || '—'}</span>
-                        </li>
-                    ))}
-                </ul>
+            {rows.length === 0 ? <p className="text-sm text-label-3">{__('No change yet.')}</p> : (
+                <div className="max-h-96 overflow-y-auto scroll-rounded rounded-lg border border-stroke">
+                    <table className="w-full text-left text-sm">
+                        <thead className="sticky top-0 bg-surface text-xs text-label-3">
+                            <tr className="border-b border-stroke">
+                                <th className="px-3 py-2 font-medium">{__('Date')}</th>
+                                <th className="px-3 py-2 font-medium">{__('Line')}</th>
+                                <th className="px-3 py-2 font-medium">{__('What changed')}</th>
+                                <th className="px-3 py-2 font-medium">{__('By')}</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-stroke">
+                            {rows.map((row, i) => (
+                                <tr key={i} className="align-top">
+                                    <td className="whitespace-nowrap px-3 py-2 tabular-nums text-label-3">{new Date(`${row.created_at.replace(' ', 'T')}Z`).toLocaleString(lang(), { dateStyle: 'short', timeStyle: 'short' })}</td>
+                                    <td className="px-3 py-2">
+                                        <div className="font-medium">{row.name}</div>
+                                        {row.variants.length > 0 && <div className="text-xs text-label-3">{row.variants.join(', ')}</div>}
+                                    </td>
+                                    <td className="px-3 py-2">
+                                        <span className="text-label-3">{fields[row.field] || row.field}</span>{' '}
+                                        <span className="tabular-nums">{value(row.field, row.before_value)} → <strong>{value(row.field, row.after_value)}</strong></span>
+                                    </td>
+                                    <td className="whitespace-nowrap px-3 py-2 text-label-3">{row.user || '—'}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
             )}
         </Card>
     );
