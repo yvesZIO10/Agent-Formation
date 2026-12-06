@@ -37,9 +37,9 @@ final class WebinarFunnelAndComposioTest extends AgentTestCase
 
     public function testComposioOAuthSyncDiscoveryLiveAntiInjectionGuardAndTenantIsolation(): void
     {
-        // Only company managers may manage Composio integrations (403 for learner & creator; 404 for another company).
+        // Every creator connects what they need since 05/12 (ConnectorsInChatTest); a learner nothing; another company is not found.
         self::assertSame(403, $this->request('GET', "$this->base/integrations/composio", $this->c->learner)->getStatusCode());
-        self::assertSame(403, $this->request('GET', "$this->base/integrations/composio", $this->c->creator)->getStatusCode());
+        self::assertSame(200, $this->request('GET', "$this->base/integrations/composio", $this->c->creator)->getStatusCode());
         $other = $this->company('other-composio');
         self::assertSame(404, $this->request('GET', "$this->base/integrations/composio", $other->owner)->getStatusCode());
 

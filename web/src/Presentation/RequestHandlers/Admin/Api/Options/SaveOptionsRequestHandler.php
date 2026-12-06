@@ -352,6 +352,18 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
                 $composio['api_key'] = ComposioConnector::normalizeApiKey($composio['api_key']);
                 $payload->composio = $composio;
             }
+            // What a call costs us and what it takes from the creator's plan (05/12): empty means the default.
+            foreach (['price_per_call_usd' => 1.0, 'seconds_per_call' => 600] as $key => $max) {
+                if (!array_key_exists($key, $composio) || $composio[$key] === '' || $composio[$key] === null) {
+                    continue;
+                }
+                $value = str_replace(',', '.', trim((string) $composio[$key]));
+                if (!is_numeric($value) || (float) $value < 0 || (float) $value > $max) {
+                    throw new UnprocessableEntityException("Give a number from 0 to {$max}.", "composio.{$key}");
+                }
+                $composio[$key] = $key === 'seconds_per_call' ? (int) $value : (float) $value;
+                $payload->composio = $composio;
+            }
         }
 
         if (isset($payload->policies) && (is_array($payload->policies) || is_object($payload->policies))) {

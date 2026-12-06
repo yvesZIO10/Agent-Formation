@@ -16,6 +16,7 @@ export function configurationTabs(role, leads) {
         canFollow(role, leads) && { key: '/app/tracking', label: __('Tracking & operations'), match: ['/app/tracking', '/app/assignments', '/app/questions', '/app/moderation', '/app/certificates/company'] },
         canSeeTeams(role) && { key: '/app/workstations', label: __('Workstations'), match: ['/app/workstations'] },
         canManage(role) && { key: '/app/company', label: __('Settings'), match: ['/app/company'] },
+        canSeeTeams(role) && { key: '/app/integrations', label: 'Intégrations', match: ['/app/integrations'] },
         canManage(role) && { key: '/app/sales', label: __('Market sales'), match: ['/app/sales'] },
         role === 'owner' && { key: '/app/billing', label: __('Subscription'), match: ['/app/billing'] },
         { key: '/app/account', label: __('My account'), match: ['/app/account'] },

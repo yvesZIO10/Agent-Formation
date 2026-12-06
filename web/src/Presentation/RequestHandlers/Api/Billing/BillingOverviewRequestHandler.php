@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Billing;
 
 use Billing\Application\Services\CreatorMinutes;
+use Learning\Application\ComposioConnector;
 use Billing\Application\Services\QuotaService;
 use Billing\Domain\Entities\OrderEntity;
 use Billing\Domain\Entities\SubscriptionEntity;
@@ -32,6 +33,7 @@ class BillingOverviewRequestHandler extends BillingApi implements
         private PaymentGatewayFactoryInterface $gateways,
         private QuotaService $quotas,
         private CreatorMinutes $minutes,
+        private ComposioConnector $composio,
     ) {
     }
 
@@ -90,6 +92,8 @@ class BillingOverviewRequestHandler extends BillingApi implements
     {
         $plan = $subscription?->getPlan();
         $people = [];
+        // The calls to the company's apps from the chat take from the same minutes (05/12): said apart.
+        $calls = $this->composio->chatCallsByPerson($ws);
         foreach ([$ws->getOwner(), ...iterator_to_array($ws->getUsers(), false)] as $person) {
             if ($ws->roleOf($person)?->takesCreatorSeat() !== true) {
                 continue;
@@ -101,6 +105,7 @@ class BillingOverviewRequestHandler extends BillingApi implements
                 'used_seconds' => $minutes['members'][$id]['used_seconds'] ?? 0,
                 'credit_seconds' => $minutes['members'][$id]['credit_seconds'] ?? 0,
                 'limit_seconds' => $minutes['members'][$id]['limit_seconds'] ?? null,
+                'connector_calls' => $calls[$id] ?? 0,
             ];
         }
 

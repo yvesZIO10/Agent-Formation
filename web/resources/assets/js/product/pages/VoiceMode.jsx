@@ -71,6 +71,8 @@ const TOOL_LABELS = {
     find_tutorials: 'Recherche dans la bibliothèque',
     list_app_endpoints: 'Lecture des écrans et actions',
     call_app_api: 'Consultation de l\'application',
+    find_connected_tools: 'Applications de l\'entreprise',
+    use_connected_tool: 'Action dans une application',
     update_progress: 'Mise à jour des étapes',
     ask_questions: 'Préparation des questions',
     search_courses: 'Recherche dans vos formations',

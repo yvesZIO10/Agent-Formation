@@ -21,7 +21,8 @@ use User\Domain\Entities\UserEntity;
 
 /**
  * Workspace external tools integration via Composio v3.1 & MCP (Lot 10, PR 2).
- * Restricted to company managers, admins and owners (`Permission::WORKSPACE_MANAGE`).
+ * Every creator connects what they need (the founder, 05/12): the connection is the company's, used by all and
+ * marked with who made it. A creator disconnects only what they connected; the owner and the admins, anything.
  */
 #[Route(path: '/[uuid:id]/integrations/composio', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/integrations/composio/catalog', method: RequestMethod::GET)]
@@ -44,12 +45,7 @@ class ComposioIntegrationRequestHandler extends WorkspaceApi implements RequestH
         $method = $request->getMethod();
         $path = $request->getUri()->getPath();
 
-        // Creators preparing webinars may read available action schemas for a toolkit;
-        // OAuth connect/disconnect/sync/catalog remain restricted to company managers.
-        $requiredPermission = ($method === RequestMethod::GET->value && str_ends_with($path, '/tools'))
-            ? Permission::TRAINING_REQUEST
-            : Permission::WORKSPACE_MANAGE;
-        $workspace = $this->ac->getGrantedWorkspace($requiredPermission, $user, $request->getAttribute('id'));
+        $workspace = $this->ac->getGrantedWorkspace(Permission::TRAINING_REQUEST, $user, $request->getAttribute('id'));
 
         try {
             if ($method === RequestMethod::GET->value && str_ends_with($path, '/catalog')) {
@@ -93,6 +89,16 @@ class ComposioIntegrationRequestHandler extends WorkspaceApi implements RequestH
 
             if ($method === RequestMethod::DELETE->value) {
                 $toolkit = (string) $request->getAttribute('toolkit');
+                if (
+                    !$this->ac->roleOf($user, $workspace)?->canManage()
+                    && $this->composio->connectedBy($workspace, $toolkit) !== (string) $user->getId()
+                ) {
+                    throw new HttpException(
+                        message: 'Seul celui qui a branché cet outil, le propriétaire ou un administrateur peut le débrancher.',
+                        statusCode: StatusCode::FORBIDDEN,
+                        errorCode: 'not_your_connection',
+                    );
+                }
                 $this->composio->disconnect($workspace, $user, $toolkit);
 
                 return new JsonResponse(['data' => $this->composio->overview($workspace)], headers: ['Cache-Control' => 'no-store']);
