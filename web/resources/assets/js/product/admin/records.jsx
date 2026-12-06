@@ -541,7 +541,7 @@ function PlanForm({ plan, duplicate }) {
     const pack = model.billing_cycle === 'one-time';
     // The rates of « Costs and credits »: each seat shows, as it is typed, what it gives against what its price buys.
     const { data: rates } = useResource(() => adminApi('GET', '/credit-rates'), 'credit-rates');
-    const gauge = (seatPrice, credits) => <SeatGauge credits={Math.max(0, Math.round(Number(credits) || 0))} max={seatMax(toMinor(seatPrice, code) || 0, model.billing_cycle, rates?.settings)} />;
+    const gauge = (seatPrice, credits) => <SeatGauge credits={Math.max(0, Math.round(Number(credits) || 0))} max={seatMax(toMinor(seatPrice, code) || 0, model.billing_cycle, rates?.settings)} defaultMargin={rates?.settings.default_margin} />;
 
     const submission = useSubmit(async () => {
         const storage = cap(model.storage_cap_gb);

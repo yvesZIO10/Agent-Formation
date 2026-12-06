@@ -289,16 +289,33 @@ export const seatMax = (seatPrice, cycle, settings) => (!settings?.per_usd || !s
     ? null
     : seatPrice / (cycle === 'yearly' ? 12 : 1) / settings.fcfa_per_usd * settings.per_usd);
 
-/** Under a field of credits: a thin gauge of the credits against the max, and the margin it leaves. */
-export function SeatGauge({ credits, max }) {
+/**
+ * The margins of a seat, `used` being its credits in percent of its max. Extra: what the subscription adds, its
+ * credits sold above the founder's rate. Real: what stays of the price once every credit is spent at the default
+ * margin, the services' margin and the extra together (a floor: credits left unspent only raise it).
+ */
+const marginsOf = (used, defaultMargin) => {
+    const extra = 100 - used;
+    const real = defaultMargin === null || defaultMargin === undefined ? null : 100 - used / priced(1, defaultMargin);
+    const tone = (n) => (n === null ? 'text-label-3' : n < 0 ? 'text-destructive' : n < 20 ? 'text-warning' : 'text-success');
+    return { extra, real, extraTone: tone(extra), realTone: tone(real) };
+};
+
+const realHint = () => __('What stays of the price once every credit is spent, at the default margin of « Costs and credits ».');
+
+/** Under a field of credits: a thin gauge of the credits against the max, and the margins it leaves. */
+export function SeatGauge({ credits, max, defaultMargin }) {
     if (!max) return null;
     const used = (credits / max) * 100;
-    const tone = used > 100 ? 'text-destructive' : used >= 80 ? 'text-warning' : 'text-success';
+    const { extra, real, extraTone, realTone } = marginsOf(used, defaultMargin);
     return (
         <div className="grid gap-1">
             <Progress value={used} className="bg-stroke" aria-label={__('Credits given out of the max')} />
-            <div className="flex justify-between gap-2 text-xs tabular-nums">
-                <span className={cn('font-medium', tone)}>{used > 100 ? __('At a loss') : __('Margin :n %', { n: number(100 - used, 0) })}</span>
+            <div className="flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-xs tabular-nums">
+                <span className="flex gap-3">
+                    <span className={cn('font-medium', extraTone)}>{__('Extra margin :n %', { n: number(extra, 0) })}</span>
+                    {real !== null && <span className={cn('font-medium', realTone)} title={realHint()}>{__('Real margin :n %', { n: number(real, 0) })}</span>}
+                </span>
                 <span className="text-label-3">{number(credits, 0)} {__('/ :max credits at most', { max: number(max, 0) })}</span>
             </div>
         </div>
@@ -306,17 +323,17 @@ export function SeatGauge({ credits, max }) {
 }
 
 /** One seat of a plan: what it gives against what its price could give, as a gauge. */
-export function Seat({ label, seatPrice, per, credits, max }) {
+export function Seat({ label, seatPrice, per, credits, max, defaultMargin }) {
     const free = !seatPrice || !max;
     const used = free ? 0 : (credits / max) * 100;
-    const margin = 100 - used;
+    const { extra, real, extraTone, realTone } = marginsOf(used, defaultMargin);
     const tone = used > 100 ? 'destructive' : used >= 80 ? 'warning' : 'success';
 
     return (
         <div className="grid gap-2 rounded-md bg-fill-1 p-3">
             <div className="flex items-center justify-between gap-2">
                 <span className="whitespace-nowrap text-sm font-medium">{label}</span>
-                {!free && <Badge variant={tone} className="shrink-0">{used > 100 ? __('At a loss') : __('Margin :n %', { n: number(margin, 0) })}</Badge>}
+                {!free && real !== null && <span className={cn('shrink-0 text-sm font-semibold tabular-nums', realTone)} title={realHint()}>{__('Real margin :n %', { n: number(real, 0) })}</span>}
             </div>
             <div className="text-xs text-label-3">{free ? __('Not charged') : `${price(seatPrice)} ${per}`}</div>
             <div className="flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
@@ -324,11 +341,12 @@ export function Seat({ label, seatPrice, per, credits, max }) {
                 <span className="whitespace-nowrap text-sm text-label-2">{free ? __('credits') : __('/ :max credits at most', { max: number(max, 0) })}</span>
             </div>
             {!free && <Progress value={used} className="bg-stroke" aria-label={__('Credits given out of the max')} />}
+            {!free && <span className={cn('text-xs font-medium tabular-nums', extraTone)}>{__('Extra margin :n %', { n: number(extra, 0) })}</span>}
         </div>
     );
 }
 
-function Plans({ plans }) {
+function Plans({ plans, settings }) {
     const cycles = billingCycleLabels();
     return (
         <Card className="p-5">
@@ -346,11 +364,11 @@ function Plans({ plans }) {
                             </div>
                             <div className="grid gap-2 sm:grid-cols-2">
                                 {plan.cycle === 'one-time'
-                                    ? <Seat label={__('Pack')} seatPrice={plan.price} per={per} credits={plan.creator_credits} max={plan.max_credits} />
+                                    ? <Seat label={__('Pack')} seatPrice={plan.price} per={per} credits={plan.creator_credits} max={plan.max_credits} defaultMargin={settings.default_margin} />
                                     : (
                                         <>
-                                            <Seat label={__('Creator seat')} seatPrice={plan.price} per={per} credits={plan.creator_credits} max={plan.max_credits} />
-                                            <Seat label={__('Learner seat')} seatPrice={plan.learner_price} per={per} credits={plan.learner_credits} max={plan.learner_max_credits} />
+                                            <Seat label={__('Creator seat')} seatPrice={plan.price} per={per} credits={plan.creator_credits} max={plan.max_credits} defaultMargin={settings.default_margin} />
+                                            <Seat label={__('Learner seat')} seatPrice={plan.learner_price} per={per} credits={plan.learner_credits} max={plan.learner_max_credits} defaultMargin={settings.default_margin} />
                                         </>
                                     )}
                             </div>
@@ -435,7 +453,7 @@ export function CreditsScreen() {
                     <Settings key={JSON.stringify(data.settings)} settings={data.settings} reload={reload} onDraft={setDraft} />
                     <Calculator settings={draft ? { per_usd: empty(draft.per_usd) ? null : Number(draft.per_usd), default_margin: empty(draft.default_margin) ? null : Number(draft.default_margin) } : data.settings} />
                     <Lines lines={data.lines} settings={data.settings} reload={reload} />
-                    <Plans plans={data.plans} />
+                    <Plans plans={data.plans} settings={data.settings} />
                     <Journal entries={data.journal} lines={data.lines} />
                 </div>
             )}
