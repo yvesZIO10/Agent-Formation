@@ -114,22 +114,51 @@ function Calculator({ settings }) {
     );
 }
 
-function LineDialog({ line, settings, onClose, reload }) {
-    const [cost, setCost] = useState(line.source === 'manual' ? String(line.cost_usd) : '');
-    const [margin, setMargin] = useState(line.margin === null ? '' : String(line.margin));
-    const [frozen, setFrozen] = useState(line.frozen);
+/** The lines of one model or service, as one row: `vendor/model:input` and `vendor/model:output` share `vendor/model`. */
+const modelsOf = (lines) => {
+    const models = new Map();
+    lines.forEach((line) => {
+        const id = line.key.includes(':') ? line.key.slice(0, line.key.lastIndexOf(':')) : line.key;
+        const [name, variant] = line.label.split(' — ');
+        if (!models.has(id)) models.set(id, { id, name, group: line.group, variants: [] });
+        models.get(id).variants.push({ ...line, variant: variant || null });
+    });
+    return [...models.values()];
+};
+
+function ModelDialog({ model, settings, onClose, reload }) {
+    const first = model.variants[0];
+    const [initial] = useState(() => ({
+        costs: Object.fromEntries(model.variants.map((line) => [line.key, line.source === 'manual' ? String(line.cost_usd) : ''])),
+        margin: first.margin === null ? '' : String(first.margin),
+    }));
+    const [costs, setCosts] = useState(initial.costs);
+    const [margin, setMargin] = useState(initial.margin);
+    const [frozen, setFrozen] = useState(model.variants.every((line) => line.frozen));
     const [busy, setBusy] = useState(false);
-    const effectiveCost = empty(cost) ? line.auto_cost_usd : Number(cost);
-    const preview = effectiveCost === null || settings.per_usd === null ? null : priced(effectiveCost, empty(margin) ? settings.default_margin : Number(margin)) * settings.per_usd;
+    const marginOf = empty(margin) ? settings.default_margin : Number(margin);
+    const previewOf = (line) => {
+        const cost = empty(costs[line.key]) ? line.auto_cost_usd : Number(costs[line.key]);
+        return cost === null || settings.per_usd === null ? null : priced(cost, marginOf) * settings.per_usd;
+    };
+    const freezable = model.variants.some((line) => previewOf(line) !== null);
 
     const save = async (e) => {
         e.preventDefault();
         setBusy(true);
         try {
-            // The freeze last: it keeps the credits of the cost and margin just saved.
-            await adminApi('PATCH', '/credit-rates', { key: line.key, cost_usd: empty(cost) ? null : Number(cost), margin: empty(margin) ? null : Number(margin), frozen: false });
-            if (frozen) {
-                await adminApi('PATCH', '/credit-rates', { key: line.key, frozen: true });
+            for (const line of model.variants) {
+                const cost = empty(costs[line.key]) ? null : Number(costs[line.key]);
+                const own = empty(margin) ? null : Number(margin);
+                const freeze = frozen && previewOf(line) !== null;
+                if (cost === (line.source === 'manual' ? line.cost_usd : null) && own === line.margin && freeze === line.frozen) {
+                    continue;
+                }
+                // The freeze last: it keeps the credits of the cost and margin just saved.
+                await adminApi('PATCH', '/credit-rates', { key: line.key, cost_usd: cost, margin: own, frozen: false });
+                if (freeze) {
+                    await adminApi('PATCH', '/credit-rates', { key: line.key, frozen: true });
+                }
             }
             await reload();
             toast.success(__('Line saved.'));
@@ -143,26 +172,42 @@ function LineDialog({ line, settings, onClose, reload }) {
 
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
-            <DialogContent title={line.label} description={`${line.key} · ${unitOf(line)}`}>
+            <DialogContent title={model.name} description={`${model.id} · ${unitOf(first)}`}>
                 <form className="grid gap-4" onSubmit={save}>
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="line-cost">{__('Cost ($) :unit', { unit: unitOf(line) })}</Label>
-                        <NumberInput id="line-cost" min={0} step="any" value={cost} placeholder={line.auto_cost_usd === null ? __('Unknown') : String(line.auto_cost_usd)} onChange={(e) => setCost(e.target.value)} />
-                        <p className="text-xs text-label-3">{line.auto_cost_usd === null ? __('No cost is known for this line: type the one of the provider.') : __('Empty, the line follows its automatic cost (:cost).', { cost: dollars(line.auto_cost_usd) })}</p>
+                    <div className="grid gap-2">
+                        <div className="grid grid-cols-[1fr_8rem_6rem] gap-3 text-xs text-label-3">
+                            <span />
+                            <span>{__('Cost ($)')}</span>
+                            <span className="text-right">{__('Credits')}</span>
+                        </div>
+                        {model.variants.map((line) => {
+                            const preview = previewOf(line);
+                            // Frozen and untouched: the credits of when it was frozen, not the calculator's.
+                            const kept = frozen && line.frozen && costs[line.key] === initial.costs[line.key] && margin === initial.margin;
+                            return (
+                                <div key={line.key} className="grid grid-cols-[1fr_8rem_6rem] items-center gap-3 text-sm">
+                                    <Label htmlFor={`cost-${line.key}`}>{line.variant || model.name}</Label>
+                                    <NumberInput id={`cost-${line.key}`} min={0} step="any" value={costs[line.key]} placeholder={line.auto_cost_usd === null ? __('Unknown') : String(line.auto_cost_usd)} onChange={(e) => setCosts({ ...costs, [line.key]: e.target.value })} />
+                                    <span className="text-right font-medium tabular-nums">{number(kept ? line.credits : preview, 4)}</span>
+                                </div>
+                            );
+                        })}
+                        <p className="text-xs text-label-3">
+                            {__('Costs :unit.', { unit: unitOf(first) })} {__('Empty, a line follows its automatic cost, shown in grey.')}
+                        </p>
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="line-margin">{__('Margin (%)')}</Label>
-                        <NumberInput id="line-margin" min={0} step="any" value={margin} placeholder={String(settings.default_margin)} onChange={(e) => setMargin(e.target.value)} />
-                        <p className="text-xs text-label-3">{__('Empty, the default margin.')}</p>
+                        <Label htmlFor="model-margin">{__('Margin (%)')}</Label>
+                        <NumberInput id="model-margin" min={0} step="any" value={margin} placeholder={String(settings.default_margin)} onChange={(e) => setMargin(e.target.value)} />
+                        <p className="text-xs text-label-3">{__('For every line of this model. Empty, the default margin.')}</p>
                     </div>
                     <label className="flex cursor-pointer items-center gap-3 text-sm">
-                        <Switch checked={frozen} onCheckedChange={setFrozen} disabled={preview === null && !line.frozen} />
+                        <Switch checked={frozen} onCheckedChange={setFrozen} disabled={!freezable && !frozen} />
                         <span>
                             {__('Frozen')}
                             <span className="block text-xs text-label-3">{__('The price in credits stays as it is, whatever the cost becomes.')}</span>
                         </span>
                     </label>
-                    <p className="text-sm">{__('Credits :unit', { unit: unitOf(line) })} : <span className="font-medium tabular-nums">{number(frozen && line.frozen && empty(cost) && empty(margin) ? line.credits : preview, 4)}</span></p>
                     <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                         <DialogClose asChild><Button type="button" variant="outline">{__('Cancel')}</Button></DialogClose>
                         <Button type="submit" busy={busy}>{__('Save changes')}</Button>
@@ -176,36 +221,49 @@ function LineDialog({ line, settings, onClose, reload }) {
 function Lines({ lines, settings, reload }) {
     const [open, setOpen] = useState(null);
     const groups = groupLabels();
+    const models = modelsOf(lines);
 
     return (
         <Card className="p-5">
             <h2 className="mb-1 font-medium">{__('Costs')}</h2>
             <p className="mb-4 text-sm text-label-3">{__('Every paid service, its real cost and its price in credits. The catalog of OpenRouter is read again every day.')}</p>
             {Object.entries(groups).map(([group, title]) => {
-                const rows = lines.filter((line) => line.group === group);
+                const rows = models.filter((model) => model.group === group);
                 return rows.length === 0 ? null : (
                     <section key={group} className="mb-5 last:mb-0">
                         <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-label-3">{title}</h3>
                         <ul className="divide-y divide-stroke rounded-lg border border-stroke">
-                            {rows.map((line) => {
-                                const [source, variant] = sourceBadge(line);
+                            {rows.map((model) => {
+                                const first = model.variants[0];
+                                const badges = [...new Map(model.variants.map((line) => [line.source, sourceBadge(line)])).values()];
+                                const margins = [...new Set(model.variants.map((line) => line.margin))];
+                                const read = dayOf(model.variants.find((line) => line.checked_at)?.checked_at);
                                 return (
-                                    <li key={line.key} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2.5 text-sm">
+                                    <li key={model.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5 text-sm">
                                         <div className="min-w-[14rem] flex-1">
-                                            <div className="font-medium">{line.label}</div>
+                                            <div className="font-medium">{model.name}</div>
                                             <div className="text-xs text-label-3">
-                                                {unitOf(line)}
-                                                {dayOf(line.checked_at) && ` · ${__('read on :date', { date: dayOf(line.checked_at) })}`}
+                                                {unitOf(first)}
+                                                {read && ` · ${__('read on :date', { date: read })}`}
                                             </div>
                                         </div>
-                                        <Badge variant={variant}>{source}</Badge>
-                                        <span className="w-28 text-right tabular-nums">{dollars(line.cost_usd)}</span>
-                                        <span className="w-20 text-right tabular-nums text-label-2">{line.margin === null ? `${number(settings.default_margin)} %` : <strong>{number(line.margin)} %</strong>}</span>
-                                        <span className="flex w-32 items-center justify-end gap-1 font-medium tabular-nums">
-                                            {line.frozen && <Lock className="size-3.5 text-label-3" aria-label={__('Frozen')} />}
-                                            {number(line.credits, 4)}
+                                        <span className="flex flex-wrap gap-1">{badges.map(([source, variant]) => <Badge key={source} variant={variant}>{source}</Badge>)}</span>
+                                        <span className="w-16 text-right tabular-nums text-label-2">
+                                            {margins.length > 1 ? __('mixed') : margins[0] === null ? `${number(settings.default_margin)} %` : <strong>{number(margins[0])} %</strong>}
                                         </span>
-                                        <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(line)} aria-label={__('Edit :name', { name: line.label })}><Pencil /></Button>
+                                        <dl className="grid w-72 grid-cols-[1fr_auto_auto] gap-x-3 gap-y-0.5 tabular-nums">
+                                            {model.variants.map((line) => (
+                                                <div key={line.key} className="contents">
+                                                    <dt className="truncate text-label-3">{line.variant || __('Cost')}</dt>
+                                                    <dd className="text-right text-label-2">{dollars(line.cost_usd)}</dd>
+                                                    <dd className="flex items-center justify-end gap-1 font-medium">
+                                                        {line.frozen && <Lock className="size-3.5 text-label-3" aria-label={__('Frozen')} />}
+                                                        {number(line.credits, 4)}
+                                                    </dd>
+                                                </div>
+                                            ))}
+                                        </dl>
+                                        <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(model)} aria-label={__('Edit :name', { name: model.name })}><Pencil /></Button>
                                     </li>
                                 );
                             })}
@@ -213,7 +271,7 @@ function Lines({ lines, settings, reload }) {
                     </section>
                 );
             })}
-            {open && <LineDialog line={open} settings={settings} onClose={() => setOpen(null)} reload={reload} />}
+            {open && <ModelDialog model={open} settings={settings} onClose={() => setOpen(null)} reload={reload} />}
         </Card>
     );
 }
