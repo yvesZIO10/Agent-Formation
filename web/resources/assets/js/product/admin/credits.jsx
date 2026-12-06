@@ -41,9 +41,15 @@ const sourceBadge = (line) => ({
 
 const unitOf = (line) => `${__('per')} ${number(line.unit_size, 0)} ${line.unit}`;
 
-function Settings({ settings, reload }) {
+function Settings({ settings, reload, onDraft }) {
     const [form, setForm] = useState({ per_usd: settings.per_usd ?? '', default_margin: settings.default_margin, fcfa_per_usd: settings.fcfa_per_usd ?? '' });
     const [busy, setBusy] = useState(false);
+    // The calculator follows what is typed here, before it is saved.
+    const edit = (field, value) => {
+        const next = { ...form, [field]: value };
+        setForm(next);
+        onDraft(next);
+    };
     const save = async (e) => {
         e.preventDefault();
         setBusy(true);
@@ -65,17 +71,17 @@ function Settings({ settings, reload }) {
             <form className="grid gap-4 sm:grid-cols-3" onSubmit={save}>
                 <div className="grid content-start gap-1.5">
                     <Label htmlFor="per-usd">{__('Credits per dollar')}</Label>
-                    <NumberInput id="per-usd" min={0} step="any" value={form.per_usd} onChange={(e) => setForm({ ...form, per_usd: e.target.value })} required />
+                    <NumberInput id="per-usd" min={0} step="any" value={form.per_usd} onChange={(e) => edit('per_usd', e.target.value)} required />
                     <p className="text-xs text-label-3">{__('A dollar of price gives this many credits.')}</p>
                 </div>
                 <div className="grid content-start gap-1.5">
                     <Label htmlFor="margin">{__('Default margin (%)')}</Label>
-                    <NumberInput id="margin" min={0} step="any" value={form.default_margin} onChange={(e) => setForm({ ...form, default_margin: e.target.value })} required />
+                    <NumberInput id="margin" min={0} step="any" value={form.default_margin} onChange={(e) => edit('default_margin', e.target.value)} required />
                     <p className="text-xs text-label-3">{__('For every line without its own margin.')}</p>
                 </div>
                 <div className="grid content-start gap-1.5">
                     <Label htmlFor="fcfa">{__('Francs per dollar')}</Label>
-                    <NumberInput id="fcfa" min={0} step="any" value={form.fcfa_per_usd} onChange={(e) => setForm({ ...form, fcfa_per_usd: e.target.value })} required />
+                    <NumberInput id="fcfa" min={0} step="any" value={form.fcfa_per_usd} onChange={(e) => edit('fcfa_per_usd', e.target.value)} required />
                     <p className="text-xs text-label-3">
                         {Number.isFinite(perFranc) && perFranc > 0 ? __('That is :n credits per franc of price.', { n: number(perFranc, 4) }) : __('To read the plans in credits.')}
                     </p>
@@ -88,7 +94,9 @@ function Settings({ settings, reload }) {
 
 function Calculator({ settings }) {
     const [cost, setCost] = useState('1');
-    const [margin, setMargin] = useState(String(settings.default_margin));
+    // Untouched, the margin is the default one, and follows it.
+    const [own, setMargin] = useState(null);
+    const margin = own ?? String(settings.default_margin ?? '');
     const value = empty(cost) || empty(margin) ? null : priced(Number(cost), Number(margin));
 
     return (
@@ -359,6 +367,7 @@ function Journal({ entries, lines }) {
 /** The tab « Costs and credits » of the page Models. */
 export function CreditsScreen() {
     const { data, error, loading, reload } = useResource(() => adminApi('GET', '/credit-rates'));
+    const [draft, setDraft] = useState(null);
 
     return (
         <>
@@ -367,8 +376,8 @@ export function CreditsScreen() {
             {error && <LoadError error={error} retry={reload} />}
             {data && (
                 <div className="grid gap-4">
-                    <Settings key={JSON.stringify(data.settings)} settings={data.settings} reload={reload} />
-                    <Calculator settings={data.settings} />
+                    <Settings key={JSON.stringify(data.settings)} settings={data.settings} reload={reload} onDraft={setDraft} />
+                    <Calculator settings={draft ? { per_usd: empty(draft.per_usd) ? null : Number(draft.per_usd), default_margin: empty(draft.default_margin) ? null : Number(draft.default_margin) } : data.settings} />
                     <Lines lines={data.lines} settings={data.settings} reload={reload} />
                     <Plans plans={data.plans} />
                     <Journal entries={data.journal} lines={data.lines} />
