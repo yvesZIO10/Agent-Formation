@@ -163,6 +163,10 @@ final class CreditRates
         $rows = [];
         foreach ($this->em->getRepository(PlanEntity::class)->findBy([], ['title.value' => 'ASC']) as $plan) {
             $price = $plan->getPrice()->value;
+            // ponytail: a year is twelve months of credits; the price of a year is shared over them.
+            $max = static fn(int $price): ?float => $settings['per_usd'] === null || $settings['fcfa_per_usd'] === null
+                ? null
+                : $price / ($plan->getBillingCycle() === BillingCycle::YEARLY ? 12 : 1) / $settings['fcfa_per_usd'] * $settings['per_usd'];
             $rows[] = [
                 'id' => (string) $plan->getId(),
                 'title' => $plan->getTitle()->value,
@@ -171,10 +175,9 @@ final class CreditRates
                 'price' => $price,
                 'creator_credits' => $plan->getCreatorCredits(),
                 'learner_credits' => $plan->getLearnerCredits(),
-                // ponytail: a year is twelve months of credits; the price of a year is shared over them.
-                'max_credits' => $settings['per_usd'] === null || $settings['fcfa_per_usd'] === null
-                    ? null
-                    : $price / ($plan->getBillingCycle() === BillingCycle::YEARLY ? 12 : 1) / $settings['fcfa_per_usd'] * $settings['per_usd'],
+                'learner_price' => $plan->getLearnerSeatPrice(),
+                'max_credits' => $max($price),
+                'learner_max_credits' => $max($plan->getLearnerSeatPrice()),
             ];
         }
 

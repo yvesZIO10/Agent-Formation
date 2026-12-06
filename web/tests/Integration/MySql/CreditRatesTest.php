@@ -109,6 +109,19 @@ final class CreditRatesTest extends HttpTestCase
         $rates->change('email:message', ['frozen' => true], null);
     }
 
+    public function testEachSeatHasItsMaxCredits(): void
+    {
+        $this->company('seats');
+        $plan = $this->em()->getRepository(\Billing\Domain\Entities\PlanEntity::class)->findAll()[0];
+        $plan->setLearnerSeatPrice(600);
+        $this->em()->flush();
+
+        $row = array_column($this->rates()->plans(), null, 'title')[$plan->getTitle()->value];
+        self::assertEqualsWithDelta(5000 / 600 * 1000, $row['max_credits'], 1e-6, 'the Creator seat: its price at 600 francs and 1000 credits a dollar');
+        self::assertSame(600, $row['learner_price']);
+        self::assertEqualsWithDelta(1000.0, $row['learner_max_credits'], 1e-6, 'the Learner seat: 600 francs, a dollar, 1000 credits');
+    }
+
     public function testTheScreenIsTheSuperAdminsAndJournalsTheSettings(): void
     {
         $answer = $this->request('GET', '/admin/api/credit-rates', $this->admin);
@@ -116,6 +129,7 @@ final class CreditRatesTest extends HttpTestCase
         $screen = $this->json($answer);
         self::assertNotEmpty($screen['lines']);
         self::assertArrayHasKey('max_credits', $screen['plans'][0] ?? ['max_credits' => null]);
+        self::assertArrayHasKey('learner_max_credits', $screen['plans'][0] ?? ['learner_max_credits' => null]);
 
         self::assertSame(204, $this->request('PATCH', '/admin/api/credit-rates', $this->admin, ['settings' => ['per_usd' => 1100, 'fcfa_per_usd' => 600]])->getStatusCode());
         $stored = json_decode((string) $this->connection()->fetchOne("SELECT value FROM `option` WHERE `key` = 'credits'"), true);

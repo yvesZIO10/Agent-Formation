@@ -3,7 +3,7 @@ import { Lock, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';
-import { humanError, useResource } from '../lib';
+import { cn, humanError, useResource } from '../lib';
 import { Button } from '../ui/button';
 import { Dialog, DialogClose, DialogContent } from '../ui/dialog';
 import { Label, NumberInput } from '../ui/input';
@@ -286,19 +286,36 @@ function Lines({ lines, settings, reload }) {
 
 function Plans({ plans }) {
     const cycles = billingCycleLabels();
+    const seat = (label, seatPrice, credits, max) => {
+        const over = max !== null && credits > max;
+        return (
+            <div key={label} className="contents">
+                <dt className="text-label-3">{label}</dt>
+                <dd className="text-right text-label-2">{price(seatPrice)}</dd>
+                <dd className={cn('text-right font-medium', over && 'text-destructive')}>{__(':n credits', { n: number(credits, 0) })}</dd>
+                <dd className="text-right text-label-3">{__('max :n', { n: number(max, 0) })}</dd>
+            </div>
+        );
+    };
     return (
         <Card className="p-5">
             <h2 className="mb-1 font-medium">{__('Plans in credits')}</h2>
-            <p className="mb-4 text-sm text-label-3">{__('Max credits: what a month of the price buys at your rates (price ÷ francs per dollar × credits per dollar). Give less, the rest is your margin.')}</p>
+            <p className="mb-4 text-sm text-label-3">{__('Max credits: what a month of the price buys at your rates (price ÷ francs per dollar × credits per dollar). Give less, the rest is your margin; in red, a seat that gives more.')}</p>
             <ul className="divide-y divide-stroke rounded-lg border border-stroke">
                 {plans.map((plan) => (
-                    <li key={plan.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2.5 text-sm">
+                    <li key={plan.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5 text-sm">
                         <div className="min-w-[12rem] flex-1">
                             <div className="font-medium">{plan.title}</div>
-                            <div className="text-xs text-label-3">{cycles[plan.cycle] || plan.cycle} · {price(plan.price)}</div>
+                            <div className="text-xs text-label-3">{cycles[plan.cycle] || plan.cycle}</div>
                         </div>
-                        <span className="tabular-nums">{plan.cycle === 'one-time' ? __(':n credits in the pack', { n: number(plan.creator_credits, 0) }) : __(':n credits per Creator seat', { n: number(plan.creator_credits, 0) })}</span>
-                        <span className="w-40 text-right font-medium tabular-nums">{__('max :n', { n: number(plan.max_credits, 0) })}</span>
+                        <dl className="grid grid-cols-[auto_auto_auto_auto] gap-x-4 gap-y-0.5 tabular-nums">
+                            {plan.cycle === 'one-time'
+                                ? seat(__('Pack'), plan.price, plan.creator_credits, plan.max_credits)
+                                : [
+                                    seat(__('Creator seat'), plan.price, plan.creator_credits, plan.max_credits),
+                                    seat(__('Learner seat'), plan.learner_price, plan.learner_credits, plan.learner_max_credits),
+                                ]}
+                        </dl>
                     </li>
                 ))}
             </ul>
