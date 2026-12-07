@@ -283,6 +283,7 @@ mod tests {
             ecart: Some(0.2),
             avant: Some("avant_1.jpg".into()),
             apres: Some("apres_1.jpg".into()),
+            ..Cliche::default()
         };
         fs::write(dossier.join("avant_1.jpg"), "AV").unwrap();
         fs::write(dossier.join("apres_1.jpg"), "AP").unwrap();

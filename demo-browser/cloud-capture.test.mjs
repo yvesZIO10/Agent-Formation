@@ -4,6 +4,7 @@ import {
     buildGuideStep,
     buildSyntheticCursorScript,
     detectAuthWall,
+    isSensitiveDomInput,
     isSsoAuthRedirect,
     normalizeCaptureSteps,
     validatePresignedUploadUrl,
@@ -33,6 +34,7 @@ test('buildGuideStep emits canonical hotspot_rect and redacts secret expected_in
         selector: '#customer-name',
         label: 'Client',
         hotspotRect: { x: 100.4, y: 200.6, w: 240, h: 40, cx: 220, cy: 221 },
+        viewport: { width: 1280, height: 720 },
         expectedInput: 'Acme Corp',
         secret: false,
         url: 'https://app.example.com/invoices/new',
@@ -41,9 +43,26 @@ test('buildGuideStep emits canonical hotspot_rect and redacts secret expected_in
     });
 
     assert.deepEqual(publicStep.hotspot_rect, { x: 100, y: 201, w: 240, h: 40, cx: 220, cy: 221 });
+    assert.ok(publicStep.norm_rect.x >= 0 && publicStep.norm_rect.x <= 1);
+    assert.ok(publicStep.norm_rect.cx >= 0 && publicStep.norm_rect.cx <= 1);
     assert.equal(publicStep.expected_input, 'Acme Corp');
     assert.equal(publicStep.before_screenshot_base64, 'ZmFrZQ==');
     assert.equal(publicStep.timestamp_ms, 1246);
+
+    // Out-of-bounds hotspot_rect is strictly clamped within [0..width] × [0..height].
+    const clampedStep = buildGuideStep({
+        stepIndex: 2,
+        action: 'click',
+        selector: '#edge-btn',
+        label: 'Bord écran',
+        hotspotRect: { x: 1250, y: 710, w: 120, h: 60, cx: 1310, cy: 740 },
+        viewport: { width: 1280, height: 720 },
+    });
+    assert.ok(clampedStep.hotspot_rect.x >= 0);
+    assert.ok(clampedStep.hotspot_rect.y >= 0);
+    assert.ok(clampedStep.hotspot_rect.x + clampedStep.hotspot_rect.w <= 1280);
+    assert.ok(clampedStep.hotspot_rect.y + clampedStep.hotspot_rect.h <= 720);
+    assert.ok(clampedStep.norm_rect.x + clampedStep.norm_rect.w <= 1.0001);
 
     const secretStep = buildGuideStep({
         stepIndex: 1,
@@ -159,4 +178,12 @@ test('isSsoAuthRedirect detects cross-domain SSO and login redirects while ignor
         }),
         false,
     );
+});
+
+test('isSensitiveDomInput detects password and OTP inputs regardless of selector or label', () => {
+    assert.equal(isSensitiveDomInput({ type: 'password', id: 'f2' }), true);
+    assert.equal(isSensitiveDomInput({ type: 'text', autocomplete: 'one-time-code', id: 'f3' }), true);
+    assert.equal(isSensitiveDomInput({ type: 'text', autocomplete: 'current-password' }), true);
+    assert.equal(isSensitiveDomInput({ type: 'text', placeholder: 'Votre jeton personnel' }), true);
+    assert.equal(isSensitiveDomInput({ type: 'text', name: 'customer_name', placeholder: 'Nom client' }), false);
 });

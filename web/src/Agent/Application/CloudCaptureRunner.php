@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Agent\Application;
 
 use Agent\Domain\Entities\CloudBrowserSessionEntity;
+use Agent\Domain\Entities\MediaAssetEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Infrastructure\MediaStore;
 use Billing\Application\Services\CreditMeter;
@@ -14,6 +15,7 @@ use Billing\Domain\Exceptions\FeatureNotIncludedException;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 use Learning\Application\DemoBrowserClient;
+use Learning\Application\SimulationBuilder;
 use RuntimeException;
 use Shared\Domain\ProviderNames;
 use Shared\Domain\ValueObjects\Id;
@@ -53,6 +55,7 @@ final class CloudCaptureRunner
         private SecurityAuditTrail $audit,
         private Credits $credits,
         private CreditMeter $meter,
+        private ?SimulationBuilder $simulationBuilder = null,
     ) {
     }
 
@@ -136,14 +139,15 @@ final class CloudCaptureRunner
             'expect_authenticated' => true,
         ];
 
+        $runId = (string) new Id();
+        $wsId = $workspace->getId()->getValue()->toString();
+        $runPrefix = "media/{$wsId}/cloud-captures/{$runId}";
         $videoKey = null;
         $posterKey = null;
         if ($normalizedMode === self::MODE_RECORD && $this->mediaStore->isConfigured()) {
-            $runId = (string) new Id();
-            $wsId = $workspace->getId()->getValue()->toString();
             // Stored under `media/{workspaceId}/...` so PurgeWorkspaceStorage & MediaPrivacyEraser clean it up automatically.
-            $videoKey = "media/{$wsId}/cloud-captures/{$runId}/video.mp4";
-            $posterKey = "media/{$wsId}/cloud-captures/{$runId}/poster.png";
+            $videoKey = "{$runPrefix}/video.mp4";
+            $posterKey = "{$runPrefix}/poster.png";
             $usePublic = (bool) ($options['public_upload'] ?? false);
             $payload['upload_url'] = $this->mediaStore->putUrl($videoKey, 900, $usePublic);
             $payload['poster_upload_url'] = $this->mediaStore->putUrl($posterKey, 900, $usePublic);
@@ -290,6 +294,70 @@ final class CloudCaptureRunner
             ],
         );
 
+        $simulationManifest = null;
+        $assetId = null;
+        if ($normalizedMode === self::MODE_RECORD && $this->simulationBuilder !== null) {
+            $simulationManifest = $this->simulationBuilder->buildFromCloudGuide(
+                $workspace,
+                $guide,
+                $runPrefix,
+                $request,
+            );
+
+            // Replace raw `before_screenshot_base64` with S3/R2 `before_image_key` in returned `$guide`.
+            if (is_array($guide['steps'] ?? null) && is_array($simulationManifest['steps'] ?? null)) {
+                foreach ($guide['steps'] as $idx => $gStep) {
+                    if (!is_array($gStep)) {
+                        continue;
+                    }
+                    $mStep = $simulationManifest['steps'][$idx] ?? null;
+                    if (is_array($mStep) && is_string($mStep['before_image_key'] ?? null)) {
+                        $guide['steps'][$idx]['before_image_key'] = $mStep['before_image_key'];
+                        unset($guide['steps'][$idx]['before_screenshot_base64']);
+                    }
+                }
+            }
+
+            // Persist the Mirror N1 simulation manifest in DB via MediaAssetEntity::forCloud() when linked to a request.
+            if ($request !== null) {
+                $durationMs = isset($raw['duration_ms']) && is_numeric($raw['duration_ms'])
+                    ? max(1, (int) $raw['duration_ms'])
+                    : max(1000, $elapsedMs);
+                $sizeBytes = isset($raw['size_bytes']) && is_numeric($raw['size_bytes'])
+                    ? max(0, (int) $raw['size_bytes'])
+                    : 0;
+                $chapters = [];
+                $mSteps = is_array($simulationManifest['steps'] ?? null) ? $simulationManifest['steps'] : [];
+                $stepCountForCh = max(1, count($mSteps));
+                $sliceMs = max(100, (int) floor($durationMs / $stepCountForCh));
+                foreach ($mSteps as $idx => $mStep) {
+                    $startMs = $idx * $sliceMs;
+                    $endMs = ($idx === $stepCountForCh - 1) ? $durationMs : min($durationMs, ($idx + 1) * $sliceMs);
+                    $chapters[] = [
+                        'step' => $idx + 1,
+                        'start_ms' => $startMs,
+                        'end_ms' => max($startMs + 1, $endMs),
+                    ];
+                }
+                $cloudAsset = MediaAssetEntity::forCloud(
+                    $request,
+                    $sizeBytes,
+                    $durationMs,
+                    $chapters,
+                    array_filter([
+                        'source' => 'cloud_capture',
+                        'video_key' => $uploaded ? $videoKey : null,
+                        'poster_key' => $uploaded ? $posterKey : null,
+                    ], static fn(mixed $v): bool => $v !== null),
+                );
+                $simulationManifest['asset_id'] = (string) $cloudAsset->getId();
+                $cloudAsset->storeSimulationManifest($simulationManifest);
+                $this->em->persist($cloudAsset);
+                $this->em->flush();
+                $assetId = (string) $cloudAsset->getId();
+            }
+        }
+
         return [
             'ok' => true,
             'auth_required' => false,
@@ -303,9 +371,11 @@ final class CloudCaptureRunner
             'uploaded' => $uploaded,
             'video_key' => $uploaded ? $videoKey : null,
             'poster_key' => $uploaded ? $posterKey : null,
+            'asset_id' => $assetId,
             'credits_charged' => $creditsCharged,
             'quota' => $this->sessions->quotaForWorkspace($workspace),
             'guide' => $guide,
+            'simulation_manifest' => $simulationManifest,
             'discovered_elements' => is_array($raw['discovered_elements'] ?? null) ? $raw['discovered_elements'] : [],
             'session' => CloudBrowserSessions::view($session),
         ];

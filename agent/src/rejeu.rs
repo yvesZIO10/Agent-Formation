@@ -245,6 +245,24 @@ pub struct Chapitre {
     pub cliche: Cliche,
 }
 
+/// Zone cliquable bornée dans le viewport pour DemoBox Mirror N1 (Lot 13, PR 13.1),
+/// avec coordonnées normalisées [0..1] indépendantes du scaling HiDPI Windows.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct HotspotRect {
+    pub x: u32,
+    pub y: u32,
+    pub w: u32,
+    pub h: u32,
+    pub cx: u32,
+    pub cy: u32,
+    pub norm_x: f64,
+    pub norm_y: f64,
+    pub norm_w: f64,
+    pub norm_h: f64,
+    pub norm_cx: f64,
+    pub norm_cy: f64,
+}
+
 /// Ce que le guide garde d'une étape filmée : ses écrans nets avant et après le geste, le point visé et leur écart.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct Cliche {
@@ -259,6 +277,87 @@ pub struct Cliche {
     pub avant: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub apres: Option<String>,
+    /// Dimensions de la capture `avant` (largeur, hauteur) pour le recalage Mirror N1 (Lot 13, PR 13.1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub viewport: Option<[u32; 2]>,
+    /// Zone cliquable bornée dans le viewport (Lot 13, PR 13.1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hotspot_rect: Option<HotspotRect>,
+    /// Saisie attendue pour les étapes `type`/`key`, strictement omise pour les champs sensibles (mots de passe, OTP, secrets).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_input: Option<String>,
+    /// Type d'action (`left_click`, `type`, `key`, etc.).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<String>,
+}
+
+const HOTSPOT_DEFAULT_W: u32 = 88;
+const HOTSPOT_DEFAULT_H: u32 = 44;
+
+/// Calcule un `HotspotRect` centré sur `(cx, cy)` et strictement borné dans `[0..width] × [0..height]`.
+pub fn calculer_hotspot(cx: i64, cy: i64, width: usize, height: usize) -> HotspotRect {
+    let vw = (width.max(1)) as u32;
+    let vh = (height.max(1)) as u32;
+    let w = HOTSPOT_DEFAULT_W.min(vw).max(1);
+    let h = HOTSPOT_DEFAULT_H.min(vh).max(1);
+    let clamped_cx = cx.clamp(0, (vw - 1) as i64) as u32;
+    let clamped_cy = cy.clamp(0, (vh - 1) as i64) as u32;
+    let x = clamped_cx.saturating_sub(w / 2).min(vw.saturating_sub(w));
+    let y = clamped_cy.saturating_sub(h / 2).min(vh.saturating_sub(h));
+    let r = |v: f64| (v * 10_000.0).round() / 10_000.0;
+
+    HotspotRect {
+        x,
+        y,
+        w,
+        h,
+        cx: clamped_cx,
+        cy: clamped_cy,
+        norm_x: r((x as f64 / vw as f64).clamp(0.0, 1.0)),
+        norm_y: r((y as f64 / vh as f64).clamp(0.0, 1.0)),
+        norm_w: r((w as f64 / vw as f64).clamp(0.0, 1.0)),
+        norm_h: r((h as f64 / vh as f64).clamp(0.0, 1.0)),
+        norm_cx: r((clamped_cx as f64 / vw as f64).clamp(0.0, 1.0)),
+        norm_cy: r((clamped_cy as f64 / vh as f64).clamp(0.0, 1.0)),
+    }
+}
+
+/// Détecte si une étape porte sur un champ sensible (mot de passe, OTP, jeton, secret) à ne jamais stocker en clair.
+pub fn est_champ_sensible(cible: &str, attendu: &str) -> bool {
+    let hay = format!("{cible} {attendu}").to_lowercase();
+    [
+        "password",
+        "passwd",
+        "mot de passe",
+        "secret",
+        "token",
+        "jeton",
+        "api_key",
+        "api-key",
+        "clé api",
+        "cle api",
+        "otp",
+        "2fa",
+        "code pin",
+        "pin code",
+    ]
+    .iter()
+    .any(|kw| hay.contains(kw))
+}
+
+/// Retourne la saisie attendue pour Mirror N1, ou `None` si l'étape n'est pas une saisie ou porte sur un champ sensible.
+pub fn saisie_attendue_sure(etape: &Etape) -> Option<String> {
+    if !matches!(etape.action, Action::Type | Action::Key) {
+        return None;
+    }
+    if est_champ_sensible(&etape.cible, &etape.attendu) {
+        return None;
+    }
+    let val = etape.valeur.trim();
+    if val.is_empty() {
+        return None;
+    }
+    Some(val.chars().take(500).collect())
 }
 
 impl Cliche {
@@ -626,9 +725,23 @@ fn tourner(
                 y2: end_point.map(|p| p[1]),
                 key,
             });
+            let hotspot_rect = clic.map(|_| calculer_hotspot(vue.x, vue.y, image.w, image.h));
+            let expected_input = saisie_attendue_sure(etape);
+            let viewport = Some([image.w as u32, image.h as u32]);
             let mut cliches = cliches.borrow_mut();
             cliches.retain(|(step, _)| *step != rang); // un geste refait remplace le premier
-            cliches.push((rang, Cliche { point, avant: Some(nom), ..Cliche::default() }));
+            cliches.push((
+                rang,
+                Cliche {
+                    point,
+                    avant: Some(nom),
+                    viewport,
+                    hotspot_rect,
+                    expected_input,
+                    action: Some(etape.action.nom().to_string()),
+                    ..Cliche::default()
+                },
+            ));
             *avant.borrow_mut() = Some(image);
         }
         Ok(())
@@ -1468,5 +1581,58 @@ mod chapitres_tests {
 
         assert!(arret.is_none());
         assert_eq!(jouees, vec!["Bouton 3", "Bouton 4"], "les étapes 0..2 ne doivent jamais être rejouées");
+    }
+
+    #[test]
+    fn hotspot_reste_dans_le_viewport() {
+        let bord_haut = calculer_hotspot(0, 0, 1920, 1080);
+        assert_eq!(bord_haut.x, 0);
+        assert_eq!(bord_haut.y, 0);
+        assert!(bord_haut.w > 0 && bord_haut.h > 0);
+        assert!(bord_haut.x + bord_haut.w <= 1920);
+        assert!(bord_haut.y + bord_haut.h <= 1080);
+        assert!((0.0..=1.0).contains(&bord_haut.norm_x));
+        assert!((0.0..=1.0).contains(&bord_haut.norm_cy));
+
+        let bord_bas = calculer_hotspot(1919, 1079, 1920, 1080);
+        assert!(bord_bas.x + bord_bas.w <= 1920);
+        assert!(bord_bas.y + bord_bas.h <= 1080);
+        assert_eq!(bord_bas.cx, 1919);
+        assert_eq!(bord_bas.cy, 1079);
+    }
+
+    #[test]
+    fn saisie_sensible_est_caviardee() {
+        let mot_de_passe = Etape {
+            action: Action::Type,
+            cible: "Champ mot de passe".into(),
+            valeur: "SuperSecret123!".into(),
+            avant: String::new(),
+            attendu: "Champ rempli".into(),
+            facultative: false,
+            irreversible: false,
+        };
+        assert_eq!(saisie_attendue_sure(&mot_de_passe), None);
+
+        let client = Etape {
+            action: Action::Type,
+            cible: "Nom du client".into(),
+            valeur: "Acme Corp".into(),
+            avant: String::new(),
+            attendu: "Nom saisi".into(),
+            facultative: false,
+            irreversible: false,
+        };
+        assert_eq!(saisie_attendue_sure(&client).as_deref(), Some("Acme Corp"));
+    }
+
+    #[test]
+    fn cliche_ancien_format_reste_lisible() {
+        let legacy = r#"{"point":[0.5,0.25],"ecart":0.12,"avant":"avant_1.jpg","apres":"apres_1.jpg"}"#;
+        let parsed: Cliche = serde_json::from_str(legacy).unwrap();
+        assert_eq!(parsed.point, Some([0.5, 0.25]));
+        assert_eq!(parsed.avant.as_deref(), Some("avant_1.jpg"));
+        assert!(parsed.hotspot_rect.is_none());
+        assert!(parsed.expected_input.is_none());
     }
 }

@@ -121,6 +121,15 @@ class MediaAssetEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $presentation = null;
 
+    /**
+     * Lot 13, PR 13.1: Auto-generated DemoBox Mirror N1 interactive simulation manifest
+     * (regenerated automatically on Lot 8 chapter replays).
+     *
+     * @var array<string,mixed>|null
+     */
+    #[ORM\Column(name: 'simulation_manifest', type: Types::JSON, nullable: true)]
+    private ?array $simulationManifest = null;
+
     #[ORM\Column(name: 'hls_key', type: Types::TEXT, nullable: true)]
     private ?string $hlsKey = null;
 
@@ -171,6 +180,27 @@ class MediaAssetEntity implements WorkspaceScoped
     public static function for2d(TrainingRequestEntity $request, int $durationMs, array $chapters): self
     {
         return new self(null, 0, str_repeat('0', 64), $durationMs, $chapters, $request);
+    }
+
+    /**
+     * Lot 13, PR 13.1: A Cloud Capture Web recording (`demo-browser`): no Windows workstation run,
+     * video + before-action screenshots uploaded directly under `media/{workspaceId}/cloud-captures/`.
+     *
+     * @param list<array{step:int,start_ms:int,end_ms:int,click_ms?:int}> $chapters
+     * @param array<string,mixed> $output
+     */
+    public static function forCloud(
+        TrainingRequestEntity $request,
+        int $size,
+        int $durationMs,
+        array $chapters,
+        array $output,
+    ): self {
+        $asset = new self(null, max(0, $size), str_repeat('0', 64), max(1, $durationMs), $chapters, $request);
+        $asset->uploaded();
+        $asset->ready($output, '', max(1, $durationMs));
+
+        return $asset;
     }
 
     public function is2d(): bool
@@ -384,6 +414,19 @@ class MediaAssetEntity implements WorkspaceScoped
     public function getSteps(): ?array
     {
         return $this->steps;
+    }
+
+    /** @return array<string,mixed>|null */
+    public function getSimulationManifest(): ?array
+    {
+        return $this->simulationManifest;
+    }
+
+    /** @param array<string,mixed>|null $manifest */
+    public function storeSimulationManifest(?array $manifest): void
+    {
+        $this->simulationManifest = $manifest;
+        $this->updatedAt = new DateTimeImmutable();
     }
 
     /** @param array<string,array<string,mixed>> $steps */

@@ -8,6 +8,7 @@ use Agent\Application\CloudBrowserSessions;
 use Agent\Application\CloudCaptureRunner;
 use Agent\Application\TrainingRequests;
 use Agent\Domain\Entities\CloudBrowserSessionEntity;
+use Agent\Domain\Entities\MediaAssetEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Domain\Entities\WorkstationEntity;
 use Agent\Domain\ValueObjects\TrainingRequestStatus;
@@ -27,6 +28,7 @@ use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 use Workspace\Domain\ValueObjects\Name;
 use InvalidArgumentException;
 use Learning\Application\DemoBrowserClient;
+use Learning\Application\SimulationBuilder;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\RequestInterface;
@@ -132,6 +134,11 @@ final class CloudCaptureEngineTest extends PaystackTestCase
             {
                 return 'https://r2.example.com/test-bucket/' . $key . '?X-Amz-Expires=' . $seconds;
             }
+
+            public function put(string $key, string $bytes, string $type): void
+            {
+                // Accepted in-memory for test.
+            }
         };
 
         $runner = $this->makeRunner($http, $mediaStore);
@@ -180,6 +187,9 @@ final class CloudCaptureEngineTest extends PaystackTestCase
         self::assertFalse($sentRecordPayload['include_inline_media']);
         self::assertStringContainsString("media/{$wsId}/cloud-captures/", (string) $sentRecordPayload['upload_url']);
         self::assertSame('sid', $sentRecordPayload['storage_state']['cookies'][0]['name']);
+        // Raw base64 screenshot is stripped from returned `$guide` once uploaded to S3/R2!
+        self::assertArrayNotHasKey('before_screenshot_base64', $record['guide']['steps'][0]);
+        self::assertStringStartsWith("media/{$wsId}/cloud-captures/", (string) ($record['guide']['steps'][0]['before_image_key'] ?? ''));
     }
 
     public function testAuthRequiredMarksSessionNeedsReauthAndPausesRequestInC18(): void
@@ -538,6 +548,11 @@ final class CloudCaptureEngineTest extends PaystackTestCase
             {
                 return 'https://r2.example.com/test-bucket/' . $key . '?X-Amz-Expires=' . $seconds;
             }
+
+            public function put(string $key, string $bytes, string $type): void
+            {
+                // Accepted in-memory for test.
+            }
         };
 
         $tool = new StartRecordingTool(
@@ -550,9 +565,16 @@ final class CloudCaptureEngineTest extends PaystackTestCase
         $out = $tool->call($conv, $reloadedUser, ['version' => 1, 'execution_target' => 'cloud']);
         self::assertSame('completed', $out['recording']);
         self::assertSame('cloud', $out['execution_target']);
+        self::assertNotEmpty($out['asset_id']);
         self::assertStringStartsWith("media/{$this->company->id()}/cloud-captures/", (string) $out['video_key']);
         self::assertStringNotContainsString('poste', strtolower((string) $out['next']));
         self::assertSame(TrainingRequestStatus::COMPLETED, $reloadedReq->getStatus());
+
+        // Verify the Cloud Capture `simulation_manifest` was actually persisted in MySQL on MediaAssetEntity!
+        $persistedAsset = $this->em()->find(MediaAssetEntity::class, new \Shared\Domain\ValueObjects\Id((string) $out['asset_id']));
+        self::assertInstanceOf(MediaAssetEntity::class, $persistedAsset);
+        self::assertSame('cloud', $persistedAsset->getSimulationManifest()['source'] ?? null);
+        self::assertSame((string) $persistedAsset->getId(), $persistedAsset->getSimulationManifest()['asset_id'] ?? null);
     }
 
     private function createActiveSession(Company $co, string $domain, string $url): CloudBrowserSessionEntity
@@ -584,15 +606,18 @@ final class CloudCaptureEngineTest extends PaystackTestCase
             'test-secret',
         );
 
+        $store = $mediaStore ?? new MediaStore('', '', 'test', '', '');
+
         return new CloudCaptureRunner(
             $this->em(),
             $this->service(CloudBrowserSessions::class),
             $browser,
-            $mediaStore ?? new MediaStore('', '', 'test', '', ''),
+            $store,
             $this->service(PlanEntitlements::class),
             $this->service(SecurityAuditTrail::class),
             $this->service(Credits::class),
             $this->service(CreditMeter::class),
+            new SimulationBuilder($store),
         );
     }
 }
