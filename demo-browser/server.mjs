@@ -460,13 +460,17 @@ async function createSession(body) {
     const browser = await getBrowser();
     const locale = typeof body.locale === 'string' && /^[a-z]{2}(-[A-Z]{2})?$/.test(body.locale) ? body.locale : 'fr-FR';
 
-    const context = await browser.newContext({
+    const contextOptions = {
         viewport: VIEWPORT,
         locale,
         acceptDownloads: false,
         ignoreHTTPSErrors: false,
         userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 AgentFormationDemo/1.0',
-    });
+    };
+    if (body.storage_state && typeof body.storage_state === 'object') {
+        contextOptions.storageState = body.storage_state;
+    }
+    const context = await browser.newContext(contextOptions);
 
     await context.addInitScript(PAGE_GUARD_SCRIPT);
 
@@ -1413,6 +1417,22 @@ const server = http.createServer(async (req, res) => {
             const body = await readJsonBody(req);
             const result = await executeAction(session, body);
             return sendJson(res, 200, result);
+        }
+
+        const storageMatch = pathname.match(/^\/sessions\/([0-9a-f-]+)\/storage-state$/i);
+        if (method === 'GET' && storageMatch) {
+            const session = sessions.get(storageMatch[1]);
+            if (!session) {
+                return sendJson(res, 404, { error: 'Session navigateur introuvable ou expirée.' });
+            }
+            const storageState = await session.context.storageState();
+            const cookies = Array.isArray(storageState?.cookies) ? storageState.cookies : [];
+            return sendJson(res, 200, {
+                storage_state: storageState,
+                cookie_count: cookies.length,
+                url: session.url,
+                title: session.title,
+            });
         }
 
         const closeMatch = pathname.match(/^\/sessions\/([0-9a-f-]+)$/i);

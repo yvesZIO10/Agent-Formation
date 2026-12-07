@@ -10,6 +10,7 @@ import { Dialog, DialogContent } from '../ui/dialog';
 import { Input, Label, Textarea } from '../ui/input';
 import { Badge, Card, badgeLink } from '../ui/misc';
 import { PausedRequestCard } from '../ui/paused-request-card';
+import { CloudBrowserSessionsSection } from './CloudBrowserSessionsSection';
 
 const liveMeta = (liveStatus) => {
     switch (liveStatus) {
@@ -279,6 +280,7 @@ export function Workstations() {
             </PageHeader>
             <InstallAgent />
             <PausedRequests workspace={workspace} />
+            <CloudBrowserSessionsSection workspace={workspace} />
             <SupervisionStrip summary={data?.summary} />
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}

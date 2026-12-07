@@ -43,6 +43,7 @@ final class PrivacyDatabaseEraser
         'file',
         'workstation',
         'workstation_pairing_code',
+        'cloud_browser_session',
         'training_request',
         'training_request_scenario',
         'scenario_preview',

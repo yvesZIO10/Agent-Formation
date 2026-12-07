@@ -75,6 +75,36 @@ final class DemoBrowserClient
     }
 
     /**
+     * Exports Playwright `storageState` (cookies & localStorage) from a live browser session
+     * for encrypted storage (Lot 12, PR 12.1 — zero passwords stored).
+     *
+     * @return array<string,mixed>
+     */
+    public function exportStorageState(string $browserSessionId): array
+    {
+        return $this->call('GET', '/sessions/' . rawurlencode($browserSessionId) . '/storage-state');
+    }
+
+    /**
+     * Fetches the current JPEG viewport snapshot from a live `demo-browser` session.
+     */
+    public function fetchFrame(string $browserSessionId, string $streamToken): string
+    {
+        $url = $this->baseUrl . '/frame/' . rawurlencode($browserSessionId) . '?t=' . rawurlencode($streamToken);
+        $request = $this->requests->createRequest('GET', $url)->withHeader('Accept', 'image/jpeg');
+        try {
+            $response = $this->http->sendRequest($request);
+        } catch (Throwable $e) {
+            throw new RuntimeException('Aperçu du navigateur cloud indisponible.', 0, $e);
+        }
+        if ($response->getStatusCode() >= 400) {
+            throw new RuntimeException('Aperçu du navigateur cloud non prêt.');
+        }
+
+        return (string) $response->getBody();
+    }
+
+    /**
      * Captures an ephemeral high-res PNG screenshot of a live web product URL (Chantier 3).
      *
      * @param array<string,mixed> $payload

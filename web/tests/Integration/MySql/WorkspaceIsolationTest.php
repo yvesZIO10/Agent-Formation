@@ -52,6 +52,13 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/workstations',
         'POST /api/workspaces/[uuid:id]/workstations/pairing-codes',
         'DELETE /api/workspaces/[uuid:id]/workstations/[uuid:sid]',
+        // Lot 12, PR 12.1: Cloud Capture Web encrypted browser sessions.
+        'GET /api/workspaces/[uuid:id]/cloud-sessions',
+        'POST /api/workspaces/[uuid:id]/cloud-sessions',
+        'POST /api/workspaces/[uuid:id]/cloud-sessions/[uuid:csid]/action',
+        'POST /api/workspaces/[uuid:id]/cloud-sessions/[uuid:csid]/capture',
+        'GET /api/workspaces/[uuid:id]/cloud-sessions/[uuid:csid]/frame',
+        'DELETE /api/workspaces/[uuid:id]/cloud-sessions/[uuid:csid]',
         'GET /api/workspaces/[uuid:id]/training-requests',
         'POST /api/workspaces/[uuid:id]/training-requests',
         'PATCH /api/workspaces/[uuid:id]/training-requests/[uuid:rid]',
