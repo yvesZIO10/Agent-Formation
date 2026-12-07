@@ -8,7 +8,7 @@ Dernière mise à jour : 07/12/2026, avec le **Lot 11 — PR 11.4** sur la branc
 
 ## 1. En un coup d'œil
 
-- **Lot 11 — PR 11.4 : Liaison Temps Réel Agent Windows (SSE) & Pause/Reprise (`C18`)** (◐, branche `feat/lot11-pr4-agent-realtime-c18`).
+- **Lot 11 — PR 11.4 : Liaison Temps Réel Agent Windows (SSE) & Pause/Reprise (`C18`)** (☑, fusionnée le 07/12 — **Lot 11 Socle terminé**).
   - **Flux temps réel SSE `/api/agent/stream`** : `StreamRequestHandler` livre instantanément les demandes en attente (`event: request`) et les reprises humaines (`event: resume`), isolées par `workspace_id` et propriétaire du poste (`wait=0` pour les tests, `MAX_WAIT=25s`, `: ping` toutes les 10 s).
   - **Agent Windows Rust (`agent/src/plateforme.rs`, `agent/src/main.rs`)** : `ecouter_flux()` en canal principal avec backoff exponentiel borné à 30 s (`backoff_reconnexion_secs`) et repli automatique sur le polling 5 s (`suivante()` / `etat_pause()`), plus `mettre_en_pause()` et `attendre_reprise()`.
   - **Pause / Reprise `C18` (`needs_code` / `needs_decision`)** : migration `Version20261207193000` sur `training_request`, `POST`/`GET /api/agent/runs/{id}/pause` (`RunPauseRequestHandler`) et `POST /api/workspaces/{id}/training-requests/{rid}/resume` (`TrainingRequestResumeRequestHandler`) avec reprise exacte à `pause_step_index`, confidentialité de `pause_response` hors flux du poste exécutant, et section dédiée **Exécutions en pause en attente de votre action** dans `/app/workstations` (`workstations.jsx`, 100 % primitives UI + i18n `messages.po` & `fr-FR.json`).
