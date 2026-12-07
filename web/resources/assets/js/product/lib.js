@@ -38,6 +38,9 @@ export async function upload(path, form) {
         // An HTML error page: its status says enough.
     }
     if (!response.ok) {
+        if (response.status === 402 && data?.code === 'credits_exhausted') {
+            announceCreditsExhausted();
+        }
         throw new ApiError(response.status, data || {}, response.headers.get('Retry-After'));
     }
     return data;
@@ -74,6 +77,9 @@ export async function api(method, path, body) {
     }
 
     if (!response.ok) {
+        if (response.status === 402 && data?.code === 'credits_exhausted') {
+            announceCreditsExhausted();
+        }
         throw new ApiError(response.status, data || {}, response.headers.get('Retry-After'));
     }
     return data;
@@ -113,6 +119,12 @@ export function meterVoice(voiceId, onExhausted) {
     }
     window.addEventListener('pagehide', end);
     return end;
+}
+
+/** Crédit unifié, PR 4: the company's credit is used up; the shell opens the dialog with Recharger / Demander. */
+export const CREDITS_EXHAUSTED = 'credits-exhausted';
+export function announceCreditsExhausted() {
+    window.dispatchEvent(new Event(CREDITS_EXHAUSTED));
 }
 
 /** The message a person can act on, for every error the API can give. */

@@ -66,6 +66,8 @@ class BillingOverviewRequestHandler extends BillingApi implements
             'credits' => $this->credits->balance($ws) + [
                 'custom_rate' => $this->rates->customRate(),
             ],
+            // Crédit unifié, PR 4: who spent what in the current 30 days.
+            'spent' => $this->credits->spent($ws),
             'usage' => [
                 'members' => [
                     'used' => $usage['members'],

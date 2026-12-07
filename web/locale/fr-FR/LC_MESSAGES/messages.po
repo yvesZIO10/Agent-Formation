@@ -51956,3 +51956,51 @@ msgstr "Le crédit de l’entreprise est épuisé."
 
 msgid "The live voice is no longer available. Continue in text mode."
 msgstr "La voix en direct n’est plus disponible. Continuez par écrit."
+
+msgid "Answers of the AI"
+msgstr "Réponses de l’IA"
+
+msgid "Files read"
+msgstr "Fichiers lus"
+
+msgid "Images, videos and music"
+msgstr "Images, vidéos et musique"
+
+msgid "Films"
+msgstr "Films"
+
+msgid "Connected apps"
+msgstr "Applications connectées"
+
+msgid "E-mails"
+msgstr "E-mails"
+
+msgid "Consumption per member"
+msgstr "Consommation par membre"
+
+msgid "The credits spent since the credits of the plan came back, by person and by use."
+msgstr "Les crédits dépensés depuis le retour des crédits du forfait, par personne et par usage."
+
+msgid "Nothing spent yet in these 30 days."
+msgstr "Rien de dépensé pour l’instant sur ces 30 jours."
+
+msgid "Agents Live, storage and platform"
+msgstr "Agents Live, stockage et plateforme"
+
+msgid "The owner of the company was asked to recharge."
+msgstr "Le propriétaire de l’entreprise a reçu votre demande de recharge."
+
+msgid "The owner was already asked this hour."
+msgstr "Le propriétaire a déjà été prévenu cette heure-ci."
+
+msgid "Recharge it to go on: a pack or any amount, added at once."
+msgstr "Rechargez-le pour continuer : un pack ou le montant de votre choix, ajouté tout de suite."
+
+msgid "Only the owner of the company recharges it. Ask them in one click: they get an e-mail."
+msgstr "Seul le propriétaire de l’entreprise peut le recharger. Demandez-lui en un clic : un e-mail lui est envoyé."
+
+msgid "Recharge"
+msgstr "Recharger"
+
+msgid "Ask for a recharge"
+msgstr "Demander une recharge"

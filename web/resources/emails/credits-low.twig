@@ -1,0 +1,19 @@
+{% extends "@emails/layout.twig" %}
+
+{% block subject %}Il reste moins de 20 % du crédit de {{ workspace_name }}{% endblock %}
+
+{% block content %}
+	<div>
+		Bonjour,
+
+		<p>
+			Il reste <strong>{{ available }} crédits</strong> à <strong>{{ workspace_name }}</strong>, moins de 20 % de ce
+			que donne son forfait. Les crédits du forfait reviennent le <strong>{{ renews_at }}</strong>. D'ici là, une
+			fois le crédit épuisé, le chat, les voix et les films s'arrêtent jusqu'à la recharge.
+		</p>
+
+		<p>
+			<a href="{{ recharge_url }}" class="button">Recharger le crédit</a>
+		</p>
+	</div>
+{% endblock %}
