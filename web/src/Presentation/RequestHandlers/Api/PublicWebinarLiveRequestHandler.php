@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api;
 
+use Conversation\Infrastructure\LiveSessions;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Middleware;
@@ -160,6 +161,11 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/live/session')) {
+                $rawSdp = is_string($body['sdp'] ?? null) ? $body['sdp'] : '';
+                // Without an offer the browser asks who speaks: Google opens at once, OpenAI waits for its WebRTC offer.
+                if (trim($rawSdp) === '' && !$this->live->usesGoogle()) {
+                    return new JsonResponse(['provider' => 'openai'], headers: ['Cache-Control' => 'no-store']);
+                }
                 $tokenKey = hash('sha256', $token);
                 if (
                     !$this->limiter->consume('webinar-live-ip', "{$clientIp}:{$slug}", self::SESSIONS_PER_HOUR_IP, 3600)->allowed
@@ -171,15 +177,9 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
                         errorCode: 'too_many_live_sessions',
                     );
                 }
-                $rawSdp = is_string($body['sdp'] ?? null) ? $body['sdp'] : '';
-                if (trim($rawSdp) === '' || strlen($rawSdp) > 65536) {
-                    throw new InvalidArgumentException('Offre SDP WebRTC invalide.');
-                }
-                // RFC 4566 / Pion WebRTC requires a trailing newline on the SDP offer.
-                $sdp = str_ends_with($rawSdp, "\n") ? $rawSdp : ($rawSdp . "\r\n");
-                $session = $this->live->openLiveSession($ctx, $sdp);
+                $session = $this->live->openFor($ctx, $rawSdp);
                 // Crédit unifié: the company of the Agent Live pays its minutes.
-                $session['voice_id'] = $this->voices->open($ctx['workspace'], null, $session['model']);
+                $session['voice_id'] = $this->voices->open($ctx['workspace'], null, LiveSessions::meteredModel($session));
 
                 return new JsonResponse($session, headers: ['Cache-Control' => 'no-store']);
             }

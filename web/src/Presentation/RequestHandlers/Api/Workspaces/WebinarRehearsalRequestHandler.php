@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Conversation\Infrastructure\LiveSessions;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
@@ -141,14 +142,13 @@ class WebinarRehearsalRequestHandler extends WorkspaceApi implements RequestHand
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/rehearsal/session')) {
                 $rawSdp = is_string($body['sdp'] ?? null) ? $body['sdp'] : '';
-                if (trim($rawSdp) === '' || strlen($rawSdp) > 65536) {
-                    throw new InvalidArgumentException('Offre SDP WebRTC invalide.');
+                // Without an offer the browser asks who speaks: Google opens at once, OpenAI waits for its WebRTC offer.
+                if (trim($rawSdp) === '' && !$this->live->usesGoogle()) {
+                    return new JsonResponse(['provider' => 'openai'], headers: ['Cache-Control' => 'no-store']);
                 }
-                // RFC 4566 / Pion WebRTC requires a trailing newline on the SDP offer.
-                $sdp = str_ends_with($rawSdp, "\n") ? $rawSdp : ($rawSdp . "\r\n");
-                $session = $this->live->openLiveSession($ctx, $sdp);
+                $session = $this->live->openFor($ctx, $rawSdp);
                 // Crédit unifié: the company of the Agent Live pays its minutes.
-                $session['voice_id'] = $this->voices->open($ctx['workspace'], $user, $session['model']);
+                $session['voice_id'] = $this->voices->open($ctx['workspace'], $user, LiveSessions::meteredModel($session));
 
                 return new JsonResponse($session, headers: ['Cache-Control' => 'no-store']);
             }

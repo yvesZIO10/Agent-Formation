@@ -293,13 +293,15 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/voice/session')) {
                 $requireEdit();
                 $sdp = trim((string) ($body['sdp'] ?? ''));
-                if ($sdp === '') {
-                    throw new RuntimeException('Offre SDP WebRTC manquante.');
+                $google = $this->live->usesGoogle('sop');
+                // Without an offer the browser asks who speaks: Google opens at once, OpenAI waits for its WebRTC offer.
+                if ($sdp === '' && !$google) {
+                    return new JsonResponse(['provider' => 'openai']);
                 }
                 $state = $this->sop->get($workspace, $kid);
 
-                $session = $this->live->openSopInterview($state, $sdp);
-                $session['voice_id'] = $this->voices->open($workspace, $user, $session['model']);
+                $session = $google ? $this->live->openSopGoogle($state) : $this->live->openSopInterview($state, $sdp);
+                $session['voice_id'] = $this->voices->open($workspace, $user, LiveSessions::meteredModel($session));
 
                 return new JsonResponse($session);
             }

@@ -19,6 +19,7 @@ import { Badge, Card } from '../ui/misc';
 import { Tooltip } from '../ui/tooltip';
 import { LivePollOverlay } from './demo-live-config';
 import { VoiceBars } from './VoiceMode.jsx';
+import { openGoogleLive } from '../media/googleLive';
 
 const LazyPdfViewer = lazy(() => import('../media/PdfViewer').then((m) => ({ default: m.PdfViewer })));
 
@@ -399,6 +400,8 @@ export function WebinarLiveRoom({ dryRun = false }) {
 
     const viewportRef = useRef(null);
     const transportRef = useRef(null);
+    // The last resumption handle of the other voice service: a reconnection picks the conversation up where it was.
+    const googleHandleRef = useRef(null);
     const browserStartedRef = useRef(false);
     const browserSessionRef = useRef(null);
     browserSessionRef.current = browserSession;
@@ -528,6 +531,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
         rt.mic?.getTracks().forEach((t) => t.stop());
         try { rt.dc?.close(); } catch { /* ignore */ }
         try { rt.pc?.close(); } catch { /* ignore */ }
+        rt.google?.close();
         rt.endVoice?.();
         if (rt.audio) {
             rt.audio.srcObject = null;
@@ -1159,6 +1163,120 @@ export function WebinarLiveRoom({ dryRun = false }) {
                 } catch { /* optional reactive meter */ }
             }
 
+            const startNote = roomAgentMode === 'onboarding'
+                                ? (attempt > 0
+                                    ? `[Reconnexion] La connexion audio vient d'être rétablie. Reprends naturellement la session d'onboarding guidé.`
+                                    : `[Début] L'apprenant vient de rejoindre la session d'onboarding guidé. Accueille-le chaleureusement par son prénom en tant qu'instructeur produit (2 phrases maximum, aucun pitch commercial) et lance la première étape du parcours.`)
+                                : roomAgentMode === 'webinar'
+                                    ? (attempt > 0
+                                        ? `[Reconnexion] La connexion audio vient d'être rétablie. Reprends naturellement la présentation du webinaire.`
+                                        : `[Début] Le webinaire démarre. Souhaite la bienvenue chaleureusement aux participants, annonce le thème de la présentation et lance la slide 1 avec go_to_page si un PDF est attaché.`)
+                                    : (attempt > 0
+                                        ? `[Reconnexion] La connexion audio vient d'être rétablie. Reprends naturellement la démo logiciel en direct.`
+                                        : `[Début] Le prospect vient de rejoindre l'appel. Salue-le brièvement par son prénom (2 phrases maximum), présente-toi et pose-lui une question simple sur son contexte avant de piloter le logiciel en direct.`);
+
+            // runCalls answers each tool through the voice service in use, then lets it speak again.
+            const runCalls = async (calls, reply, resume) => {
+                flushAll();
+                setLiveState('working');
+                for (const call of calls) {
+                    let output;
+                    try {
+                        const res = await api('POST', `${apiPrefix}/tools`, {
+                            ...(dryRun ? {} : { token }),
+                            name: call.name,
+                            arguments: call.arguments || '{}',
+                        });
+                        if (res?.data?.stage_command) {
+                            applyStageCommand(res.data.stage_command);
+                        }
+                        output = typeof res?.output === 'string'
+                            ? res.output
+                            : JSON.stringify(res?.data?.output ?? { ok: true });
+                    } catch (err) {
+                        output = JSON.stringify({ error: humanError(err) });
+                    }
+                    reply(call, output);
+                }
+                if (!rt.disposed) {
+                    setLiveState('listening');
+                    resume();
+                }
+            };
+
+            const asked = await api('POST', `${apiPrefix}/session`, { ...(dryRun ? {} : { token }) }).catch(() => null);
+            if (rt.disposed) return;
+            if (asked?.provider === 'google') {
+                rt.endVoice = meterVoice(asked.voice_id, () => {
+                    stopLive();
+                    setLiveError(__('The live voice is no longer available. Continue in text mode.'));
+                });
+                rt.google = await openGoogleLive({
+                    socket: asked.socket,
+                    token: asked.token,
+                    model: asked.model,
+                    handle: attempt > 0 ? googleHandleRef.current : null,
+                    mic,
+                    context: rt.audioCtx,
+                    onEvent: (type, data) => {
+                        if (rt.disposed) return;
+                        switch (type) {
+                            case 'ready':
+                                rt.wasConnected = true;
+                                rt.attempt = 0;
+                                setLiveError(null);
+                                setPrepError(null);
+                                setPrepStep(4);
+                                setPhase('room');
+                                setLiveState('listening');
+                                rt.google?.note(startNote);
+                                break;
+                            case 'heard':
+                                heard('user', data);
+                                break;
+                            case 'said':
+                                heard('assistant', data);
+                                setLiveState('speaking');
+                                clearTimeout(rt.quiet);
+                                rt.quiet = setTimeout(() => {
+                                    if (!rt.disposed) setLiveState('listening');
+                                }, 1200);
+                                break;
+                            case 'turn':
+                                scheduleCommit('user', 450);
+                                scheduleCommit('assistant', 350);
+                                break;
+                            case 'tools':
+                                runCalls(
+                                    data.map((call) => ({ call_id: call.id, name: call.name, arguments: JSON.stringify(call.args || {}) })),
+                                    (call, output) => rt.google?.answer(call.call_id, call.name, output),
+                                    () => {},
+                                );
+                                break;
+                            case 'handle':
+                                googleHandleRef.current = data;
+                                break;
+                            // The service closes the socket about every 10 minutes: the call goes on, resumed with the last handle.
+                            case 'away':
+                            case 'closed':
+                                if (rt.wasConnected) {
+                                    scheduleReconnect(type === 'away' ? null : __('Live session expired.'));
+                                }
+                                break;
+                            case 'error':
+                                scheduleReconnect(__('Live voice channel error.'));
+                                break;
+                            default:
+                        }
+                    },
+                });
+                rt.saidAnalyser = rt.google.analyser;
+                if (rt.audioCtx?.state === 'suspended') {
+                    rt.audioCtx.resume().catch(() => {});
+                }
+                return;
+            }
+
             const pc = new RTCPeerConnection();
             rt.pc = pc;
             mic.getTracks().forEach((t) => pc.addTrack(t, mic));
@@ -1192,37 +1310,6 @@ export function WebinarLiveRoom({ dryRun = false }) {
                 }
             };
 
-            const runCalls = async (calls) => {
-                flushAll();
-                setLiveState('working');
-                for (const call of calls) {
-                    let output;
-                    try {
-                        const res = await api('POST', `${apiPrefix}/tools`, {
-                            ...(dryRun ? {} : { token }),
-                            name: call.name,
-                            arguments: call.arguments || '{}',
-                        });
-                        if (res?.data?.stage_command) {
-                            applyStageCommand(res.data.stage_command);
-                        }
-                        output = typeof res?.output === 'string'
-                            ? res.output
-                            : JSON.stringify(res?.data?.output ?? { ok: true });
-                    } catch (err) {
-                        output = JSON.stringify({ error: humanError(err) });
-                    }
-                    sendDc({
-                        type: 'response.item.create',
-                        item: { type: 'function_call_output', call_id: call.call_id, output },
-                    });
-                }
-                if (!rt.disposed) {
-                    setLiveState('listening');
-                    sendDc({ type: 'response.create' });
-                }
-            };
-
             dc.onmessage = (ev) => {
                 if (rt.disposed) return;
                 let evt;
@@ -1243,17 +1330,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                         sendDc({
                             type: 'session.commentary.append',
                             delegation_id: null,
-                            content: roomAgentMode === 'onboarding'
-                                ? (attempt > 0
-                                    ? `[Reconnexion] La connexion audio vient d'être rétablie. Reprends naturellement la session d'onboarding guidé.`
-                                    : `[Début] L'apprenant vient de rejoindre la session d'onboarding guidé. Accueille-le chaleureusement par son prénom en tant qu'instructeur produit (2 phrases maximum, aucun pitch commercial) et lance la première étape du parcours.`)
-                                : roomAgentMode === 'webinar'
-                                    ? (attempt > 0
-                                        ? `[Reconnexion] La connexion audio vient d'être rétablie. Reprends naturellement la présentation du webinaire.`
-                                        : `[Début] Le webinaire démarre. Souhaite la bienvenue chaleureusement aux participants, annonce le thème de la présentation et lance la slide 1 avec go_to_page si un PDF est attaché.`)
-                                    : (attempt > 0
-                                        ? `[Reconnexion] La connexion audio vient d'être rétablie. Reprends naturellement la démo logiciel en direct.`
-                                        : `[Début] Le prospect vient de rejoindre l'appel. Salue-le brièvement par son prénom (2 phrases maximum), présente-toi et pose-lui une question simple sur son contexte avant de piloter le logiciel en direct.`),
+                            content: startNote,
                         });
                         break;
                     case 'session.input_transcript.delta':
@@ -1281,7 +1358,14 @@ export function WebinarLiveRoom({ dryRun = false }) {
                             const pending = rt.calls;
                             rt.calls = [];
                             if (pending.length > 0) {
-                                runCalls(pending);
+                                runCalls(
+                                    pending,
+                                    (call, output) => sendDc({
+                                        type: 'response.item.create',
+                                        item: { type: 'function_call_output', call_id: call.call_id, output },
+                                    }),
+                                    () => sendDc({ type: 'response.create' }),
+                                );
                             } else if (inner.type === 'response.failed' && inner.response?.status_details?.error?.message) {
                                 setLiveError(inner.response.status_details.error.message);
                             }
