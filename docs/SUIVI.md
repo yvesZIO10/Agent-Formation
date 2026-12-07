@@ -8,7 +8,7 @@ Dernière mise à jour : 07/12/2026, avec le **Lot 11 — PR 11.2** sur la branc
 
 ## 1. En un coup d'œil
 
-- **Lot 11 — PR 11.2 : Topologie 2 nœuds Hetzner & isolation réseau `film-studio`** (◐, branche `feat/lot11-pr2-infra-2-noeuds`, en attente de fusion).
+- **Lot 11 — PR 11.2 : Topologie 2 nœuds Hetzner & isolation réseau `film-studio`** (☑, fusionnée le 07/12).
   - **Isolation `film_isolated`** : `film-studio` est placé sur un réseau Docker dédié `film_isolated` dans `web/docker-compose.yml` (avec `no-new-privileges:true` et `cap_drop: ALL`), sans aucun accès à MySQL, Qdrant, SeaweedFS, `webinar-relay` ni `demo-browser` ; seul `app:8080` lui reste joignable.
   - **Découplage 2 nœuds** : `web/docker-compose.control.yml` (Nœud 1 *Control Plane* : Caddy, `app`, MySQL, Qdrant, `webinar-relay`, `app:8080` publié sur l'IP privée uniquement et `extra_hosts` vers `demo-browser` du Nœud 2) + `web/docker-compose.workers.yml` et `web/.env.workers.example` (Nœud 2 *Compute Workers* : `media-worker`, `demo-browser`, `film-studio` isolé).
   - **Sonde inter-nœuds `/health`** : `HealthRequestHandler` expose `demo_browser` quand `DEMO_BROWSER_HEALTH_CHECK=true` (activé automatiquement sur le Nœud 1, vérifié par `HealthInterNodeTest`).
