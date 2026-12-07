@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\Middlewares;
 
+use Billing\Domain\Exceptions\InsufficientCreditsException;
 use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\StatusCode;
 use Presentation\Cookies\UserCookie;
@@ -101,6 +102,14 @@ class ExceptionMiddleware implements MiddlewareInterface
             }
 
             return new JsonResponse($payload, $th->statusCode);
+        } catch (InsufficientCreditsException $th) {
+            // Crédit unifié: the screens offer « Recharger » or « Demander une recharge » on this code.
+            return new JsonResponse([
+                'message' => $this->translate($th->getMessage()),
+                'code' => $th->member ? 'member_credits_exhausted' : 'credits_exhausted',
+                'needed' => $th->needed,
+                'available' => $th->available,
+            ], StatusCode::PAYMENT_REQUIRED);
         } catch (InvalidValueException $th) {
             return new JsonResponse(
                 [

@@ -9,12 +9,16 @@ import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Label, NumberInput } from '../ui/input';
 import { Alert, Badge, Card, Progress } from '../ui/misc';
-import { Checkbox } from '../ui/switch';
 
 const cycleLabel = (cycle) => ({
     monthly: __('per month'),
     yearly: __('per year'),
 }[cycle] || '');
+
+const credits = (value) => Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 });
+
+/** A top-up says its credits; any other order, its plan. */
+const orderTitle = (order) => (order.kind === 'topup' ? __('Top-up of :count credits', { count: credits(order.credits) }) : order.plan.title);
 
 const orderStates = () => ({
     completed: { label: __('Paid'), variant: 'success' },
@@ -128,102 +132,77 @@ function Seats({ seats, paidUntil, reload }) {
     );
 }
 
-const minutesOf = (seconds) => Math.ceil(seconds / 60);
-const limitText = (value) => (value === '' || value === null || value === undefined ? null : Number(value));
-
 /**
- * The minutes of each creator, and the minutes in advance, as the usage page
- * of Claude Team: each Creator seat has its minutes; beyond, the minutes bought
- * in advance take over, within the caps the owner sets.
+ * The credit of the company, as in Avatawork (décision du 06/12): the plan's credits of the 30 days first, then the
+ * credits added, which do not expire. Recharged by a pack or, when the founder allows it, by any amount.
  */
-function Minutes({ minutes, reload }) {
-    const { credits, people } = minutes;
-    const [enabled, setEnabled] = useState(credits.enabled);
-    const [limit, setLimit] = useState(credits.limit_seconds === null ? '' : String(credits.limit_seconds / 60));
-    const [limits, setLimits] = useState(() => Object.fromEntries(people.map((person) => [person.id, person.limit_seconds === null ? '' : String(person.limit_seconds / 60)])));
-    const [buy, setBuy] = useState(60);
-    const save = useSubmit(async () => {
-        await api('PUT', '/api/billing/credits', {
-            enabled,
-            limit_minutes: limitText(limit),
-            members: people.map((person) => ({ id: person.id, limit_minutes: limitText(limits[person.id]) })),
-        });
-        await reload();
-        toast.success(__('Settings saved.'));
-    });
-    const purchase = useSubmit(async () => {
-        const answer = await api('POST', '/api/billing/credits', { minutes: buy });
+function Credits({ balance, reload }) {
+    const packs = useResource(() => api('GET', '/api/billing/plans?billing_cycle=one-time&sort=price:asc'));
+    const [amount, setAmount] = useState(5000);
+    const pay = (body) => async () => {
+        const answer = await api('POST', '/api/billing/topup', body);
         if (answer.redirect) {
             window.location.href = answer.redirect;
             return;
         }
         await reload();
-        toast.success(__('Minutes added.'));
-    });
-    const included = minutes.per_creator_seconds;
+        toast.success(__('Credits added.'));
+    };
+    const custom = useSubmit(pay({ amount }));
 
     return (
-        <Card className="grid gap-5 p-5 sm:p-6" data-testid="minutes">
-            <div>
-                <h2 className="text-lg font-semibold">{__('Minutes of video')}</h2>
-                <p className="text-sm text-muted-foreground">
-                    {included === null ? __('Each creator has unlimited minutes.') : __('Each Creator seat comes with :count minutes per 30 days. One who reaches theirs does not hold the others back.', { count: minutesOf(included) })}
-                </p>
+        <Card className="grid gap-5 p-5 sm:p-6" data-testid="credits">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+                <div>
+                    <h2 className="text-lg font-semibold">{__('Credits')}</h2>
+                    <p className="text-sm text-muted-foreground">{__('Every action of the company takes a few credits. The plan’s credits are used first, then the credits added.')}</p>
+                </div>
+                <p className="font-serif text-3xl font-semibold tabular-nums">{credits(balance.available)}</p>
             </div>
-            <ul className="grid gap-3">
-                {people.map((person) => (
-                    <li key={person.id} className="grid gap-1.5">
-                        <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-                            <span className="font-medium">{person.name}</span>
-                            <span className="text-muted-foreground tabular-nums">
-                                {included === null ? __(':count min', { count: minutesOf(person.used_seconds) }) : `${minutesOf(person.used_seconds)} / ${minutesOf(included)} min`}
-                                {person.credit_seconds > 0 && ` · ${__(':count min in advance this month', { count: minutesOf(person.credit_seconds) })}`}
-                                {person.connector_calls > 0 && ` · dont connecteurs : ${person.connector_calls} appel${person.connector_calls > 1 ? 's' : ''}`}
-                            </span>
-                        </div>
-                        {included !== null && <Progress value={(person.used_seconds / included) * 100} aria-label={person.name} />}
-                    </li>
-                ))}
-            </ul>
-            {minutes.extra_minute_price !== null && (
-                <div className="grid gap-4 border-t border-border pt-5">
-                    <div>
-                        <h3 className="font-semibold">{__('Minutes in advance')}</h3>
-                        <p className="text-sm text-muted-foreground">{__('Bought in advance, they take over when a creator has used their minutes. Valid 12 months, not refunded.')}</p>
-                        <p className="mt-2 text-sm tabular-nums">{__('Balance: :count min', { count: Math.floor(credits.balance_seconds / 60) })} · {__('Spent this month: :count min', { count: minutesOf(credits.spent_seconds) })}</p>
+            <dl className="grid gap-1 text-sm">
+                <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">{__('Plan’s credits left')}</dt>
+                    <dd className="tabular-nums">{credits(balance.included)} / {credits(balance.plan)}{balance.renews_at && ` · ${__('back to full on :date', { date: dateOf(balance.renews_at) })}`}</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">{__('Credits added')}</dt>
+                    <dd className="tabular-nums">{credits(balance.added)}</dd>
+                </div>
+                {balance.allocated > 0 && (
+                    <div className="flex justify-between gap-3">
+                        <dt className="text-muted-foreground">{__('Set aside for actions under way')}</dt>
+                        <dd className="tabular-nums">{credits(balance.allocated)}</dd>
                     </div>
-                    <form className="flex flex-wrap items-end gap-3" onSubmit={purchase.submit}>
-                        <div className="grid gap-1.5">
-                            <Label htmlFor="buy_minutes">{__('Minutes to buy')}</Label>
-                            <NumberInput id="buy_minutes" min={1} max={100000} value={buy} onChange={(event) => setBuy(Number(event.target.value))} className="w-32" />
-                        </div>
-                        <Button type="submit" busy={purchase.busy} disabled={buy < 1}>{__('Pay :amount', { amount: money(buy * minutes.extra_minute_price) })}</Button>
-                        <FormError submission={purchase} />
-                    </form>
-                    <form className="grid gap-3" onSubmit={save.submit}>
-                        <label className="flex items-center gap-2 text-sm">
-                            <Checkbox checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
-                            {__('Use the minutes in advance when a creator has used theirs')}
-                        </label>
-                        <div className="grid gap-1.5 sm:max-w-xs">
-                            <Label htmlFor="credit_limit">{__('Monthly cap for the company (min)')}</Label>
-                            <NumberInput id="credit_limit" min={0} value={limit} placeholder={__('No cap')} onChange={(event) => setLimit(event.target.value)} />
-                        </div>
-                        <div className="grid gap-2">
-                            <p className="text-sm font-medium">{__('Monthly cap per person (min)')}</p>
-                            {people.map((person) => (
-                                <div key={person.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                                    <label htmlFor={`limit_${person.id}`}>{person.name}</label>
-                                    <NumberInput id={`limit_${person.id}`} min={0} className="w-44" value={limits[person.id]} placeholder={__('No cap')} onChange={(event) => setLimits({ ...limits, [person.id]: event.target.value })} />
-                                </div>
-                            ))}
-                        </div>
-                        <FormError submission={save} />
-                        <Button type="submit" variant="outline" busy={save.busy} className="justify-self-end">{__('Save the caps')}</Button>
-                    </form>
+                )}
+            </dl>
+            {packs.data?.data.length > 0 && (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="packs">
+                    {packs.data.data.map((pack) => <Pack key={pack.id} pack={pack} pay={pay({ pack: pack.id })} />)}
                 </div>
             )}
+            {balance.custom_rate !== null && (
+                <form className="flex flex-wrap items-end gap-3" onSubmit={custom.submit}>
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="topup_amount">{__('Any amount')}</Label>
+                        <NumberInput id="topup_amount" min={1} max={100000000} value={amount} onChange={(event) => setAmount(Number(event.target.value))} className="w-40" />
+                    </div>
+                    <Button type="submit" busy={custom.busy} disabled={amount < 1}>{__('Pay :amount for :count credits', { amount: money(amount), count: credits(amount * balance.custom_rate) })}</Button>
+                    <FormError submission={custom} />
+                </form>
+            )}
         </Card>
+    );
+}
+
+function Pack({ pack, pay }) {
+    const submission = useSubmit(pay);
+    return (
+        <form className="grid gap-2 rounded-lg border border-border p-4" onSubmit={submission.submit}>
+            <p className="font-serif text-2xl font-semibold tabular-nums">{__(':count credits', { count: credits(pack.creator_credits) })}</p>
+            <p className="text-sm text-muted-foreground">{pack.title}</p>
+            <Button type="submit" variant="outline" busy={submission.busy}>{__('Pay :amount', { amount: money(pack.price) })}</Button>
+            <FormError submission={submission} />
+        </form>
     );
 }
 
@@ -251,7 +230,7 @@ function Orders() {
                         <li key={order.id}>
                             <Link to={`/app/billing/orders/${order.id}/receipt`} className="flex flex-col gap-1 p-4 hover:bg-accent/50 sm:flex-row sm:items-center sm:gap-4">
                                 <span className="text-sm sm:w-40">{dateOf(order.created_at)}</span>
-                                <span className="min-w-0 flex-1 truncate text-sm font-medium">{order.plan.title}</span>
+                                <span className="min-w-0 flex-1 truncate text-sm font-medium">{orderTitle(order)}</span>
                                 <span className="text-sm tabular-nums">{money(order.total, order.currency.code)}</span>
                                 <Badge variant={state.variant} className="w-fit sm:w-36 sm:justify-center">{state.label}</Badge>
                             </Link>
@@ -259,6 +238,88 @@ function Orders() {
                     );
                 })}
             </ul>
+        </Card>
+    );
+}
+
+/** What each kind of debit is, in the words of the owner. */
+const spentKinds = () => ({
+    text: __('Answers of the AI'),
+    voice: __('Voices'),
+    files: __('Files read'),
+    media: __('Images, videos and music'),
+    film: __('Films'),
+    composio: __('Connected apps'),
+    email: __('E-mails'),
+    storage: __('Storage'),
+});
+
+/**
+ * Crédit unifié, PR 4: who spent the credit in the current 30 days, and on what, as the usage page of Claude Team.
+ * Without a person: the visitors of the Agents Live, the storage and the platform's own jobs.
+ */
+function Spent({ people }) {
+    const kinds = spentKinds();
+    const top = Math.max(1, ...people.map((person) => person.total));
+
+    return (
+        <Card className="grid gap-4 p-5 sm:p-6" data-testid="spent">
+            <div>
+                <h2 className="text-lg font-semibold">{__('Consumption per member')}</h2>
+                <p className="text-sm text-muted-foreground">{__('The credits spent since the credits of the plan came back, by person and by use.')}</p>
+            </div>
+            {people.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{__('Nothing spent yet in these 30 days.')}</p>
+            ) : (
+                <ul className="grid gap-3">
+                    {people.map((person) => (
+                        <li key={person.id ?? 'company'} className="grid gap-1.5">
+                            <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+                                <span className="font-medium">{person.id === null ? __('Agents Live, storage and platform') : (person.name || person.email)}</span>
+                                <span className="tabular-nums">{__(':count credits', { count: credits(person.total) })}</span>
+                            </div>
+                            <Progress value={(person.total / top) * 100} aria-label={person.name || person.email || __('Agents Live, storage and platform')} />
+                            <p className="text-xs text-muted-foreground">
+                                {Object.entries(person.kinds).sort((x, y) => y[1] - x[1]).map(([kind, amount]) => `${kinds[kind] ?? kind} : ${credits(amount)}`).join(' · ')}
+                            </p>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </Card>
+    );
+}
+
+/**
+ * Crédit unifié, PR 4b: what each member may spend over the 30 days of the plan's credits, as the minutes once had.
+ * Empty: no cap. A member who reaches it is refused and may ask the owner to raise it.
+ */
+function Caps({ members, reload }) {
+    const [caps, setCaps] = useState(() => Object.fromEntries(members.map((member) => [member.id, member.cap === null ? '' : String(member.cap)])));
+    const save = useSubmit(async () => {
+        await api('PUT', '/api/billing/caps', {
+            members: members.map((member) => ({ id: member.id, cap: caps[member.id] === '' ? null : Number(caps[member.id]) })),
+        });
+        await reload();
+        toast.success(__('Settings saved.'));
+    });
+
+    return (
+        <Card className="grid gap-4 p-5 sm:p-6" data-testid="caps">
+            <div>
+                <h2 className="text-lg font-semibold">{__('Cap per member')}</h2>
+                <p className="text-sm text-muted-foreground">{__('The credits each person may spend over these 30 days. Empty: no cap.')}</p>
+            </div>
+            <form className="grid gap-2" onSubmit={save.submit}>
+                {members.map((member) => (
+                    <div key={member.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                        <label htmlFor={`cap_${member.id}`}>{member.name || member.email}</label>
+                        <NumberInput id={`cap_${member.id}`} min={0} className="w-44" value={caps[member.id]} placeholder={__('No cap')} onChange={(event) => setCaps({ ...caps, [member.id]: event.target.value })} />
+                    </div>
+                ))}
+                <FormError submission={save} />
+                <Button type="submit" variant="outline" busy={save.busy} className="justify-self-end">{__('Save the caps')}</Button>
+            </form>
         </Card>
     );
 }
@@ -323,16 +384,13 @@ export function Billing() {
                                     {/* By the seat, the seats below say it, as Claude Team. */}
                                     {!data.seats?.by_seat && <Quota label={__('Members')} used={data.usage.members.used} cap={data.usage.members.cap} />}
                                     <Quota label={__('Storage (GB)')} used={data.usage.storage_bytes.used} cap={data.usage.storage_bytes.cap} format={gigabytes} />
-                                    <Quota
-                                        label={__('Video minutes this period')}
-                                        used={Math.ceil(data.usage.video_seconds.used / 60)}
-                                        cap={data.usage.video_seconds.cap === null ? null : Math.floor(data.usage.video_seconds.cap / 60)}
-                                    />
                                 </div>
                             </Card>
                         )}
                     {subscription?.is_entitled && data.seats.by_seat && <Seats key={JSON.stringify(data.seats)} seats={data.seats} paidUntil={subscription.paid_until} reload={reload} />}
-                    {subscription?.is_entitled && <Minutes key={JSON.stringify(data.minutes)} minutes={data.minutes} reload={reload} />}
+                    {subscription?.is_entitled && <Credits balance={data.credits} reload={reload} />}
+                    {subscription?.is_entitled && <Spent people={data.spent} />}
+                    {subscription?.is_entitled && <Caps key={JSON.stringify(data.caps)} members={data.caps} reload={reload} />}
                     <section>
                         <h2 className="mb-3 text-lg font-semibold">{__('Receipts')}</h2>
                         <Orders />
@@ -370,7 +428,8 @@ function Plan({ plan, current, ready, reloading, taken }) {
             <ul className="mt-4 grid flex-1 content-start gap-1.5 text-sm [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-primary">
                 <li className="flex gap-2"><Check aria-hidden />{plan.member_cap === null ? __('Unlimited seats') : __('Up to :count seats', { count: plan.member_cap + 1 })}</li>
                 <li className="flex gap-2"><Check aria-hidden />{plan.storage_cap_bytes === null ? __('Unlimited storage') : __(':count GB of storage per Creator seat', { count: gigabytes(plan.storage_cap_bytes) })}</li>
-                <li className="flex gap-2"><Check aria-hidden />{plan.video_minutes_cap === null ? __('Unlimited video minutes') : __(':count minutes of video per Creator seat', { count: plan.video_minutes_cap })}</li>
+                {plan.creator_credits > 0 && <li className="flex gap-2"><Check aria-hidden />{__(':count credits per Creator seat every 30 days', { count: credits(plan.creator_credits) })}</li>}
+                {plan.learner_credits > 0 && <li className="flex gap-2"><Check aria-hidden />{__(':count credits per Learner seat every 30 days', { count: credits(plan.learner_credits) })}</li>}
                 {plan.feature_list.filter((feature) => feature.is_included).map((feature) => (
                     <li key={feature.title} className="flex gap-2"><Check aria-hidden />{feature.title}</li>
                 ))}
@@ -397,7 +456,7 @@ export function Plans() {
             api('GET', '/api/billing/plans?sort=superiority:asc'),
             api('GET', '/api/billing/overview'),
         ]);
-        return { plans: plans.data, overview };
+        return { plans: plans.data.filter((plan) => plan.billing_cycle !== 'one-time'), overview };
     });
 
     if (role !== 'owner') {
@@ -487,7 +546,7 @@ export function Receipt() {
                     {waiting && <Alert variant="warning" className="mb-4"><CreditCard /><span>{__('We are waiting for the confirmation of the payment. This page updates by itself.')}</span></Alert>}
                     <div className="flex items-start justify-between gap-4">
                         <div>
-                            <p className="font-serif text-xl font-semibold">{order.plan.title}</p>
+                            <p className="font-serif text-xl font-semibold">{orderTitle(order)}</p>
                             <p className="text-sm text-muted-foreground">{dateOf(order.created_at)}</p>
                         </div>
                         <Badge variant={state.variant}>{state.label}</Badge>

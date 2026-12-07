@@ -140,6 +140,14 @@ abstract class HttpTestCase extends MySqlTestCase
      * A complete company, flushed: the four roles, a team with the learner in
      * it, a pending invitation, a subscription and an order.
      */
+    /** A meter at the rates the founder would set: 1000 credits a dollar, 20 % of margin, 600 francs a dollar. */
+    protected function meter(): \Billing\Application\Services\CreditMeter
+    {
+        $rates = new \Billing\Application\Services\CreditRates($this->em(), $this->service(\Ai\Application\AiModels::class), $this->service(\Ai\Infrastructure\OpenRouterCatalog::class), 1000, 20, 600);
+
+        return new \Billing\Application\Services\CreditMeter($this->service(\Billing\Application\Services\Credits::class), $rates, $this->scope(), $this->em());
+    }
+
     protected function company(string $slug, ?int $memberCap = null): Company
     {
         $owner = $this->user("owner@$slug.test");
@@ -158,6 +166,8 @@ abstract class HttpTestCase extends MySqlTestCase
 
         $plan = new PlanEntity(new Title("Plan $slug"), new Price(5000), BillingCycle::MONTHLY);
         $plan->setMemberCap(new MemberCap($memberCap));
+        // Crédit unifié: a company with no credit is refused before any call to Claude; the tests' have plenty.
+        $plan->setCredits(1_000_000, 0);
         $snapshot = $plan->getSnapshot();
         $this->em()->persist($plan);
         $this->em()->persist($snapshot);

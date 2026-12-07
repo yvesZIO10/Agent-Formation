@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Shared\Infrastructure\Bootstrappers;
 
 use Application;
+use Billing\Application\Services\CreditMeter;
+use Billing\Infrastructure\MeteredMailer;
 use Easy\Container\Attributes\Inject;
+use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
 use Shared\Infrastructure\BootstrapperInterface;
@@ -30,6 +33,7 @@ class MailerBootstrapper implements BootstrapperInterface
         private Application $app,
         private EventDispatcherInterface $dispatcher,
         private LoggerInterface $logger,
+        private ContainerInterface $container,
         #[Inject('option.mail.transport')]
         private ?string $transport = null,
         #[Inject('option.smtp')]
@@ -71,7 +75,7 @@ class MailerBootstrapper implements BootstrapperInterface
                 break;
         }
 
-        $mailer = new Mailer($transport, null, $this->dispatcher);
+        $mailer = new MeteredMailer(new Mailer($transport, null, $this->dispatcher), fn(): CreditMeter => $this->container->get(CreditMeter::class));
         $this->app
             ->set(MailerInterface::class, $mailer)
             ->set(TransportInterface::class, $transport);

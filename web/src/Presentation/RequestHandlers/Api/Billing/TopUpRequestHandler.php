@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Billing;
 
+use Billing\Application\Services\CreditRates;
 use Billing\Application\Services\OrderPaymentService;
 use Billing\Domain\Entities\OrderEntity;
+use Billing\Domain\Entities\PlanEntity;
+use Billing\Domain\Exceptions\PlanNotFoundException;
 use Billing\Domain\Repositories\OrderRepositoryInterface;
+use Billing\Domain\Repositories\PlanRepositoryInterface;
+use Billing\Domain\ValueObjects\BillingCycle;
 use Billing\Infrastructure\Payments\Exceptions\GatewayNotFoundException;
 use Billing\Infrastructure\Payments\Exceptions\PaymentException;
 use Billing\Infrastructure\Payments\Paystack\Paystack;
@@ -25,22 +30,27 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\UriInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Domain\ValueObjects\CurrencyCode;
+use Shared\Domain\ValueObjects\Id;
+use Symfony\Component\Intl\Currencies;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
- * Minutes of video bought in advance, as the usage credits of Claude Team:
- * only the owner buys them, paid at once, valid 12 months, never refunded.
+ * Recharging the credit of the company, as in Avatawork (décision du 06/12): a pack (a one-time plan of the
+ * administration) or any amount at the one rate of « Costs and credits » (`billing.custom_credits`, CreditRates).
+ * Only the owner pays, with a subscription; Paystack confirms, then the credits are added.
  */
-#[Route(path: '/credits', method: RequestMethod::POST)]
-class BuyCreditsRequestHandler extends BillingApi implements RequestHandlerInterface
+#[Route(path: '/topup', method: RequestMethod::POST)]
+class TopUpRequestHandler extends BillingApi implements RequestHandlerInterface
 {
     public function __construct(
         private WorkspaceAccessControl $ac,
         private Validator $validator,
+        private PlanRepositoryInterface $plans,
         private OrderRepositoryInterface $orders,
         private OrderPaymentService $payments,
         private Paystack $paystack,
+        private CreditRates $rates,
     ) {
     }
 
@@ -49,17 +59,39 @@ class BuyCreditsRequestHandler extends BillingApi implements RequestHandlerInter
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
         $ws = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_OWNER, $user, $request->getAttribute(WorkspaceEntity::class));
-        $this->validator->validateRequest($request, ['minutes' => 'required|integer|min:1|max:100000']);
-        $minutes = (int) ((object) $request->getParsedBody())->minutes;
+        $this->validator->validateRequest($request, ['pack' => 'uuid|nullable', 'amount' => 'integer|min:1|max:100000000']);
+        $payload = (object) $request->getParsedBody();
 
         $subscription = $ws->getEntitledSubscription() ?? throw new HttpException(
-            message: 'Minutes in advance come with a subscription.',
+            message: 'Credits are added to a subscription.',
             statusCode: StatusCode::CONFLICT,
             errorCode: 'seats_not_bought',
         );
+        $currency = $subscription->getOrder()?->getCurrencyCode() ?? CurrencyCode::XOF;
+
+        if (isset($payload->pack)) {
+            try {
+                $pack = $this->plans->ofId(new Id($payload->pack));
+            } catch (PlanNotFoundException) {
+                $pack = null;
+            }
+            if (!$pack instanceof PlanEntity || !$pack->isAvailable() || $pack->getBillingCycle() !== BillingCycle::ONE_TIME) {
+                throw new HttpException(message: 'This pack is not sold.', statusCode: StatusCode::NOT_FOUND, errorCode: 'pack_not_found');
+            }
+            [$credits, $price] = [(float) $pack->getCreatorCredits(), $pack->getPrice()->value];
+        } elseif (isset($payload->amount)) {
+            $rate = $this->rates->customRate();
+            if ($rate === null) {
+                throw new HttpException(message: 'Credits are not sold at any amount.', statusCode: StatusCode::CONFLICT, errorCode: 'custom_credits_disabled');
+            }
+            $price = (int) $payload->amount;
+            $credits = $price / 10 ** Currencies::getFractionDigits($currency->value) * $rate;
+        } else {
+            throw new HttpException(message: 'Choose a pack or an amount.', statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'topup_empty');
+        }
 
         try {
-            $order = OrderEntity::forCredits($subscription, $subscription->getOrder()?->getCurrencyCode() ?? CurrencyCode::XOF, $minutes);
+            $order = OrderEntity::forTopUp($subscription, $currency, $credits, $price);
         } catch (DomainException $th) {
             throw new HttpException(message: $th->getMessage(), statusCode: StatusCode::CONFLICT, previous: $th, errorCode: 'credits_not_sold');
         }

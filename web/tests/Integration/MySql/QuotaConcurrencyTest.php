@@ -34,7 +34,7 @@ final class QuotaConcurrencyTest extends HttpTestCase
     {
         $this->c = $this->company('race', memberCap: 5);
         $this->connection()->executeStatement(
-            'UPDATE plan_snapshot SET storage_cap_bytes = 100, video_minutes_cap = 1 WHERE id = ?',
+            'UPDATE plan_snapshot SET storage_cap_bytes = 100 WHERE id = ?',
             [$this->c->subscription->getPlan()->getId()->getValue()->getBytes()],
             [ParameterType::BINARY],
         );
@@ -48,9 +48,7 @@ final class QuotaConcurrencyTest extends HttpTestCase
         self::assertSame(
             $start + $expected * $amount,
             (int) $this->connection()->fetchOne(
-                $quota === 'creator_video'
-                    ? 'SELECT video_seconds FROM member_usage WHERE workspace_id = ?'
-                    : "SELECT $quota FROM workspace_usage WHERE workspace_id = ?",
+                "SELECT $quota FROM workspace_usage WHERE workspace_id = ?",
                 [$this->c->workspace->getId()->getValue()->getBytes()],
                 [ParameterType::BINARY],
             ),
@@ -61,9 +59,7 @@ final class QuotaConcurrencyTest extends HttpTestCase
     public static function quotas(): iterable
     {
         yield 'stored bytes: three of 30 fit in 100' => ['storage_bytes', 30, 3];
-        yield 'video seconds: two of 25 fit in 60' => ['video_seconds', 25, 2];
         yield 'members: two seats left of 5' => ['members', 1, 2];
-        yield 'minutes of a creator: two of 25 fit in 60' => ['creator_video', 25, 2];
     }
 
     /** @return list<string> */

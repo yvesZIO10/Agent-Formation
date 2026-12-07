@@ -118,13 +118,14 @@ class PlanEntity extends AbstractPlanSuperclass
         }
     }
 
-    public function setExtraMinutePrice(?int $price): void
+    public function setCredits(int $creator, int $learner): void
     {
-        if ($price !== null && $price < 0) {
-            throw new \InvalidArgumentException('A price is never negative.');
+        if ($creator < 0 || $learner < 0) {
+            throw new \InvalidArgumentException('Credits are never negative.');
         }
-        if ($price !== $this->extraMinutePrice) {
-            $this->extraMinutePrice = $price;
+        if ($creator !== $this->creatorCredits || $learner !== $this->learnerCredits) {
+            $this->creatorCredits = $creator;
+            $this->learnerCredits = $learner;
             $this->pendingSnapshot = new PlanSnapshotEntity($this);
         }
     }
@@ -149,14 +150,6 @@ class PlanEntity extends AbstractPlanSuperclass
     {
         if ($bytes !== $this->storageCapBytes) {
             $this->storageCapBytes = $bytes;
-            $this->pendingSnapshot = new PlanSnapshotEntity($this);
-        }
-    }
-
-    public function setVideoMinutesCap(?int $minutes): void
-    {
-        if ($minutes !== $this->videoMinutesCap) {
-            $this->videoMinutesCap = $minutes;
             $this->pendingSnapshot = new PlanSnapshotEntity($this);
         }
     }

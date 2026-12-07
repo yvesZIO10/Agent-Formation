@@ -385,13 +385,11 @@ final class MontageTest extends AgentTestCase
         self::assertSame(9000, $run['request']['retouch']['duration_ms']);
         self::assertSame('retouching', $this->connection()->fetchOne('SELECT status FROM training_request WHERE id = ?', [(new Id($requestId))->getValue()->getBytes()]));
 
-        // The video retouched: the voice-over and its corrections come with it, no filmed minute is counted.
-        $minutes = (int) $this->connection()->fetchOne('SELECT COALESCE(SUM(video_seconds), 0) FROM member_usage');
+        // The video retouched: the voice-over and its corrections come with it.
         $upload = $this->json($this->agent('POST', "/api/agent/runs/{$run['id']}/video", $this->filmedBy, [
             'size' => 9, 'sha256' => hash('sha256', 'retouchee'), 'duration_ms' => 9000,
             'chapters' => $run['request']['retouch']['chapters'],
         ]));
-        self::assertSame($minutes, (int) $this->connection()->fetchOne('SELECT COALESCE(SUM(video_seconds), 0) FROM member_usage'), 'a retouch films nothing');
         $this->em()->clear();
         $retouched = $this->em()->find(MediaAssetEntity::class, new Id($upload['asset_id']));
         self::assertNotNull($retouched);

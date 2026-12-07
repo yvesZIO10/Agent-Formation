@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Plus, RefreshCw, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -10,6 +11,7 @@ import { Input, Label, NumberInput, SearchField, Textarea } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Checkbox, Switch } from '../ui/switch';
+import { CreditsScreen } from './credits';
 import { adminApi } from './lib';
 import { usePlans } from './lists';
 
@@ -341,7 +343,9 @@ function Catalog({ reload }) {
 }
 
 export function Models() {
-    const [tab, setTab] = useState('added');
+    const [params, setParams] = useSearchParams();
+    const tab = params.get('tab') || 'added';
+    const setTab = (key) => setParams(key === 'added' ? {} : { tab: key }, { replace: true });
     const { data, error, loading, reload } = useResource(() => adminApi('GET', '/ai-models'));
     const plans = usePlans();
     const models = data?.data || [];
@@ -350,7 +354,7 @@ export function Models() {
         <>
             <PageHeader title={__('AI models')} description={__('Claude, reached directly, and the models of OpenRouter you add. The plans then say which ones their companies see.')} />
             <div className="no-scrollbar mb-4 flex max-w-full gap-1 overflow-x-auto rounded-lg bg-fill-1 p-1 sm:w-fit" role="tablist">
-                {[['added', `${__('Added models')} (${models.length})`], ['catalog', __('Catalog of OpenRouter')]].map(([key, label]) => (
+                {[['added', `${__('Added models')} (${models.length})`], ['catalog', __('Catalog of OpenRouter')], ['credits', __('Costs and credits')]].map(([key, label]) => (
                     <button
                         key={key}
                         type="button"
@@ -371,6 +375,7 @@ export function Models() {
                 </>
             )}
             {tab === 'catalog' && <Catalog reload={reload} />}
+            {tab === 'credits' && <CreditsScreen />}
         </>
     );
 }

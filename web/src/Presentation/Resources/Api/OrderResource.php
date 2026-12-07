@@ -34,6 +34,7 @@ class OrderResource implements JsonSerializable
             'kind' => $o->getKind(),
             'creator_seats' => $o->getCreatorSeats(),
             'learner_seats' => $o->getLearnerSeats(),
+            'credits' => $o->getCredits(),
             'subtotal' => $o->getSubtotal(),
             'discount' => $o->getDiscount(),
             'tax' => $o->getTaxAmount(),

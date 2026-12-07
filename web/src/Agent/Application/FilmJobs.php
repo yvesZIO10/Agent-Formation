@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Agent\Application;
 
+use Billing\Application\Services\CreditMeter;
+use Shared\Infrastructure\Tenancy\WorkspaceScope;
 use Agent\Domain\Entities\MediaAssetEntity;
 use Agent\Infrastructure\MediaStore;
 use Agent\Infrastructure\SceneVisualGenerator;
@@ -60,6 +62,8 @@ class FilmJobs
         private CompanyLogos $logos,
         private FilmStyles $styles,
         private SceneVisualGenerator $images,
+        private CreditMeter $meter,
+        private WorkspaceScope $scope,
     ) {
     }
 
@@ -242,6 +246,7 @@ class FilmJobs
             }
         }
         $said = is_array($made['bilan'] ?? null) ? $made['bilan'] : [];
+        $this->pay($asset, $said);
         $narration['film'] = [
             'stage' => self::REVIEW,
             'plan' => ['version' => $version, 'text' => $text, 'images' => array_values(array_unique($pictures))],
@@ -396,6 +401,7 @@ class FilmJobs
         }
         $subtitles = is_string($made['subtitles'] ?? null) && strlen($made['subtitles']) <= self::MAX_SUBTITLES_BYTES ? $made['subtitles'] : '';
         $said = is_array($made['bilan'] ?? null) ? $made['bilan'] : [];
+        $this->pay($asset, $said);
         $narration = $asset->getNarration() ?? [];
         $narration['film'] = [
             'cues' => self::cues($subtitles, $duration),
@@ -411,6 +417,21 @@ class FilmJobs
         $asset->filmDelivered($size, $sha, $duration);
         $this->styleMade($asset, $made['style'] ?? null);
         $this->em->flush();
+    }
+
+    /**
+     * Crédit unifié: each passage of the studio (the scenario, the film, a retouch) says what it cost, and the company
+     * of the film pays it, in the name of who asked for it.
+     *
+     * ponytail: a try that fails says no price and is not paid; read it from the studio's failure when it says one.
+     *
+     * @param array<string,mixed> $said the bilan of the studio
+     */
+    private function pay(MediaAssetEntity $asset, array $said): void
+    {
+        $cost = $said['cout_usd_estime'] ?? null;
+        $request = $asset->getTrainingRequest();
+        $this->meter->charge('film', ['real:film' => is_int($cost) || is_float($cost) ? (float) $cost : null], (string) $asset->getId(), $request->getWorkspace(), $request->getRequestedBy());
     }
 
     /**
@@ -470,7 +491,8 @@ class FilmJobs
         $this->em->flush();
         // As the library writes it (`2.35:1`, `3:2`): the generator draws that format, or the nearest its model has.
         $aspect = is_string($asked['aspect'] ?? null) ? $asked['aspect'] : '16:9';
-        $made = $this->images->generate($prompt, $aspect, null, $references, raw: true);
+        // The studio works for every company: the one of the film pays its drawings (crédit unifié).
+        $made = $this->scope->within($asset->getWorkspace(), fn(): array => $this->images->generate($prompt, $aspect, null, $references, raw: true));
 
         return ['image' => base64_encode($made['bytes']), 'mime' => $made['mime']];
     }

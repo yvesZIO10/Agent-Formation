@@ -32,6 +32,10 @@ final class StreamedResponse
 {
     private int $received = 0;
     private bool $consumed = false;
+    /** @var (\Closure(string):void)|null */
+    private ?\Closure $onChunk = null;
+    /** @var (\Closure():void)|null */
+    private ?\Closure $onEnd = null;
 
     /**
      * @param array<string,list<string>> $headers Lowercased names.
@@ -62,6 +66,21 @@ final class StreamedResponse
     public function getMediaType(): string
     {
         return strtolower(trim(explode(';', $this->getHeaderLine('content-type'))[0]));
+    }
+
+    /**
+     * Sees every piece the caller reads, then the end of the reading, however it ends (to the last piece,
+     * stopped early, or failed): how the credits read the `usage` of an answer streamed to someone else.
+     *
+     * @param callable(string):void $onChunk
+     * @param callable():void $onEnd
+     */
+    public function observe(callable $onChunk, callable $onEnd): self
+    {
+        $this->onChunk = $onChunk(...);
+        $this->onEnd = $onEnd(...);
+
+        return $this;
     }
 
     /**
@@ -109,10 +128,19 @@ final class StreamedResponse
                     ));
                 }
 
+                if ($this->onChunk !== null) {
+                    ($this->onChunk)($content);
+                }
+
                 yield $content;
             }
         } catch (TransportExceptionInterface $e) {
             throw GuardedHttpClient::translate($e);
+        } finally {
+            if ($this->onEnd !== null) {
+                [$end, $this->onEnd] = [$this->onEnd, null];
+                $end();
+            }
         }
     }
 

@@ -146,7 +146,7 @@ function FieldInput({ field, value, onChange, ctx }) {
             input = <Textarea {...common} rows={field.rows || 3} maxLength={field.max} value={value} onChange={(e) => onChange(e.target.value)} />;
             break;
         case 'number':
-            input = <NumberInput {...common} min={field.min} max={field.max} value={value} onChange={(e) => onChange(e.target.value)} />;
+            input = <NumberInput {...common} min={field.min} max={field.max} step={field.step} value={value} onChange={(e) => onChange(e.target.value)} />;
             break;
         case 'select': {
             const options = typeof field.options === 'function' ? field.options(ctx) : field.options;
@@ -678,6 +678,13 @@ const PAGES = () => ({
                 ],
             },
             {
+                title: __('Credits'),
+                fields: [
+                    sw('billing.custom_credits.enabled', __('Credits at any amount'), __('On, the owner may buy the amount of credits they want, at the one rate of « Costs and credits » (credits per dollar ÷ francs per dollar).')),
+                    sw('billing.negative_balance_enabled', __('Negative balance'), __('On, an action already started may end below zero; nothing new starts until the debt is paid.')),
+                ],
+            },
+            {
                 title: __('Trial'),
                 fields: [
                     { key: 'billing.trial_period_days', type: 'number', min: 0, max: 90, required: true, default: '0', label: __('Days of trial'), hint: __('0 for none. A company gets one trial only.') },
@@ -990,7 +997,6 @@ const PAGES = () => ({
                 title: 'Coût des appels',
                 fields: [
                     { key: 'composio.price_per_call_usd', type: 'number', min: 0, max: 1, step: 'any', default: '0.005', label: 'Prix d’un appel (US$)', hint: 'Ce que Composio nous facture par appel : 0,005 $ au-delà du quota de son plan Standard. Sert au coût affiché de chaque appel.' },
-                    { key: 'composio.seconds_per_call', type: 'number', min: 0, max: 600, default: '1', label: 'Part du forfait par appel (secondes)', hint: 'Ce qu’un appel du chat retire des minutes du créateur. 1 seconde : 60 appels font une minute. 0 : les appels ne comptent pas.' },
                 ],
             },
             {

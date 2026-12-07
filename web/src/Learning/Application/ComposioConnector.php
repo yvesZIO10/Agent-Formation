@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Learning\Application;
 
-use Billing\Application\Services\CreatorMinutes;
+use Billing\Application\Services\CreditMeter;
+use Billing\Application\Services\Credits;
+use Billing\Domain\Exceptions\InsufficientCreditsException;
 use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\Connection;
@@ -57,12 +59,8 @@ final class ComposioConnector
 
     /** Composio bills each call; 0,005 $ beyond the quota of its Standard plan (05/12). */
     public const DEFAULT_PRICE_PER_CALL = 0.005;
-    /** A call from the chat takes this much of the creator's plan: 60 calls, one minute. */
-    public const DEFAULT_SECONDS_PER_CALL = 1;
 
     private float $pricePerCall;
-
-    private int $secondsPerCall;
 
     public function __construct(
         private Connection $db,
@@ -71,19 +69,17 @@ final class ComposioConnector
         private StreamFactoryInterface $streams,
         private CanonicalPublicUrl $urls,
         private SecurityAuditTrail $audit,
-        private CreatorMinutes $minutes,
+        private Credits $credits,
+        private CreditMeter $meter,
         private EntityManagerInterface $em,
         private WorkspaceScope $scope,
         #[Inject('option.composio.api_key')]
         ?string $apiKey = null,
-        // What one call costs us, and what it takes from the plan of the creator who makes it from the chat (05/12).
+        // What one call costs us (05/12): « Coûts et crédits » prices it in credits.
         #[Inject('option.composio.price_per_call_usd')]
         mixed $pricePerCall = null,
-        #[Inject('option.composio.seconds_per_call')]
-        mixed $secondsPerCall = null,
     ) {
         $this->pricePerCall = is_numeric($pricePerCall) && (float) $pricePerCall >= 0 ? (float) $pricePerCall : self::DEFAULT_PRICE_PER_CALL;
-        $this->secondsPerCall = is_numeric($secondsPerCall) && (int) $secondsPerCall >= 0 ? (int) $secondsPerCall : self::DEFAULT_SECONDS_PER_CALL;
         $envKey = $_ENV['COMPOSIO_API_KEY'] ?? getenv('COMPOSIO_API_KEY');
         $raw = $apiKey !== null && trim($apiKey) !== ''
             ? $apiKey
@@ -102,12 +98,6 @@ final class ComposioConnector
         $clean = trim($clean, " \t\n\r\0\x0B\"'");
 
         return trim($clean);
-    }
-
-    /** What a call takes from the plan of the creator who makes it: seconds of their minutes. 0: nothing. */
-    public function secondsPerCall(): int
-    {
-        return $this->secondsPerCall;
     }
 
     /**
@@ -770,13 +760,16 @@ final class ComposioConnector
             throw new RuntimeException("L’outil {$slug} n’est pas connecté pour cette entreprise.");
         }
 
-        // The plan of the one who pays, before anything leaves: the creator in the chat, the creator of the Live agent for
-        // its calls. A plan that no longer covers it refuses the call; the company tops it up (the founder, 05/12).
+        // The company pays, before anything leaves, in the name of the creator in the chat or of the creator of the Live
+        // agent for its calls. A company with no credit left is refused; it tops up (crédit unifié).
         $payer = $by ?? $this->creatorOfAgent($workspace, $webinarId);
-        $charged = $payer !== null && $this->secondsPerCall > 0 ? $this->secondsPerCall : 0;
-        if ($charged > 0 && !$this->scope->within($workspace, fn(): bool => $this->minutes->consume($workspace, $payer, $charged))) {
-            $this->logAction($workspace, $webinarId, $triggerKind, $slug, $toolName, 'blocked', 0, 'Forfait épuisé.', $arguments, $payer, $conversationId);
-            throw new ConnectorPlanExhausted('Le forfait ne couvre plus les appels aux applications : rechargez des minutes dans Configuration › Abonnement.');
+        try {
+            $this->scope->within($workspace, fn() => $this->credits->assertCanConsume($workspace, null, $payer?->getId()));
+        } catch (InsufficientCreditsException $refused) {
+            $this->logAction($workspace, $webinarId, $triggerKind, $slug, $toolName, 'blocked', 0, 'Crédit épuisé.', $arguments, $payer, $conversationId);
+            throw new ConnectorPlanExhausted($refused->member
+                ? 'Votre plafond de crédits de ces 30 jours est atteint : le propriétaire peut le relever dans Configuration › Abonnement.'
+                : 'Le crédit de l’entreprise est épuisé : rechargez-le dans Configuration › Abonnement.');
         }
 
         $started = microtime(true);
@@ -805,15 +798,14 @@ final class ComposioConnector
             }
             $ms = (int) round((microtime(true) - $started) * 1000);
             $this->logAction($workspace, $webinarId, $triggerKind, $slug, $toolName, 'success', $ms, null, $arguments, $payer, $conversationId, $cost);
+            // ponytail: an « Instant » tool's own price is logged, not charged; a line of its own when they are used.
+            $this->scope->within($workspace, fn() => $this->meter->charge('composio', ['composio:call' => 1], "$slug/$toolName", $workspace, $payer));
 
             return is_array($result['data'] ?? null) ? $result['data'] : $result;
         } catch (Throwable $e) {
             $ms = (int) round((microtime(true) - $started) * 1000);
             $this->logAction($workspace, $webinarId, $triggerKind, $slug, $toolName, 'failed', $ms, $e->getMessage(), $arguments, $payer, $conversationId, $cost);
-            if ($charged > 0) {
-                // A call that failed is given back to the plan.
-                $this->scope->within($workspace, fn() => $this->minutes->release($workspace, $payer, $charged));
-            }
+            // A call that failed is not charged (the founder, 05/12).
             throw $e;
         }
     }
@@ -937,24 +929,6 @@ final class ComposioConnector
                 ];
             }, $rows),
         ];
-    }
-
-    /**
-     * This month's calls each person paid, from the chat or by their Live agents, keyed by the hex of their id (as `CreatorMinutes`).
-     *
-     * @return array<string,int>
-     */
-    public function chatCallsByPerson(WorkspaceEntity $workspace): array
-    {
-        $rows = $this->db->fetchAllAssociative(
-            "SELECT LOWER(HEX(user_id)) AS person, COUNT(*) AS calls FROM composio_action_log
-             WHERE workspace_id = ? AND status = 'success' AND user_id IS NOT NULL AND created_at >= ?
-             GROUP BY user_id",
-            [$workspace->getId()->getValue()->getBytes(), (new DateTimeImmutable('first day of this month 00:00:00', new DateTimeZone('UTC')))->format('Y-m-d H:i:s')],
-            [ParameterType::BINARY, ParameterType::STRING],
-        );
-
-        return array_column(array_map(static fn(array $r): array => [(string) $r['person'], (int) $r['calls']], $rows), 1, 0);
     }
 
     /** Who pays the calls of a Live agent: the one who created it, or the owner when they have left the company. */

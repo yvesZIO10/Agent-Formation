@@ -14,6 +14,7 @@ use Conversation\Application\PostProductionDirector;
 use Conversation\Application\ShortTitles;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Shared\Infrastructure\Tenancy\WorkspaceScope;
 use InvalidArgumentException;
 use Ramsey\Uuid\Uuid;
 use Shared\Domain\ValueObjects\Id;
@@ -47,6 +48,7 @@ class MediaJobs
         private ShortTitles $titles,
         private GuidePages $pages,
         private VoiceOverTexts $texts,
+        private WorkspaceScope $scope,
         private ?PostProductionDirector $postProd = null,
     ) {
     }
@@ -140,7 +142,8 @@ class MediaJobs
         $visualEffects = VisualEffects::forWorker($asset, $kept);
         $tracks = [];
         try {
-            $narration = $this->narrations->prepare($asset);
+            // The worker works for every company: the one of the video pays its voice (crédit unifié).
+            $narration = $this->scope->within($asset->getWorkspace(), fn(): array => $this->narrations->prepare($asset));
             $tracks = array_map(fn(array $t): array => [
                 'part' => $t['part'],
                 'step' => $t['step'],
@@ -368,7 +371,7 @@ class MediaJobs
         $rawTracks = [];
         if ($this->voices->current()->isConfigured()) {
             try {
-                foreach ($this->narrations->prepare2d($asset)['tracks'] as $t) {
+                foreach ($this->scope->within($asset->getWorkspace(), fn(): array => $this->narrations->prepare2d($asset))['tracks'] as $t) {
                     $rawTracks[(int) ($t['step'] ?? 0)] = $t;
                 }
             } catch (VoiceUnavailable) {
@@ -740,7 +743,8 @@ class MediaJobs
     {
         $request = $asset->getTrainingRequest();
         if ($request->getTitle() === null) {
-            $request->entitle($this->titles->ofTutorial($request->getPrompt()));
+            // The worker works for every company: the one of the video pays its title (crédit unifié).
+            $request->entitle($this->scope->within($asset->getWorkspace(), fn(): ?string => $this->titles->ofTutorial($request->getPrompt())));
             $this->em->flush();
         }
     }
@@ -840,7 +844,7 @@ class MediaJobs
         $this->entitle($asset);
         // The voice-over comes next, when one is set: what nobody wrote, the fast model writes (essai du 11/11).
         if ($this->voices->current()->isConfigured()) {
-            $this->texts->complete($asset);
+            $this->scope->within($asset->getWorkspace(), fn() => $this->texts->complete($asset));
         }
         if ($this->voices->current()->isConfigured() && $this->narrations->parts($asset) !== []) {
             $asset->queueMontage();
@@ -882,7 +886,7 @@ class MediaJobs
         $this->entitle($asset);
 
         if ($this->voices->current()->isConfigured()) {
-            $this->texts->complete($asset);
+            $this->scope->within($asset->getWorkspace(), fn() => $this->texts->complete($asset));
         }
         if ($this->voices->current()->isConfigured() && $this->narrations->parts($asset) !== []) {
             $asset->queueMontage();

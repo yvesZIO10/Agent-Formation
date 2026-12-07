@@ -53,6 +53,17 @@ class WorkspaceScope
         $this->apply();
     }
 
+    /** Who pays an action of this request: its workspace; null outside one or while global (the platform's own work). */
+    public function workspaceId(): ?Id
+    {
+        return $this->isGlobal ? null : $this->workspace;
+    }
+
+    public function userId(): ?Id
+    {
+        return $this->user;
+    }
+
     public function isCurrent(WorkspaceEntity $workspace): bool
     {
         return $this->isGlobal || $this->workspace?->equals($workspace->getId()) === true;
@@ -91,10 +102,10 @@ class WorkspaceScope
      * @param callable():T $access
      * @return T
      */
-    public function within(WorkspaceEntity $workspace, callable $access): mixed
+    public function within(WorkspaceEntity|Id $workspace, callable $access): mixed
     {
         [$was, $wasGlobal] = [$this->workspace, $this->isGlobal];
-        $this->workspace = $workspace->getId();
+        $this->workspace = $workspace instanceof Id ? $workspace : $workspace->getId();
         $this->isGlobal = false;
         $this->apply();
 

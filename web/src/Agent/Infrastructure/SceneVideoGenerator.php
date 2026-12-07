@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Agent\Infrastructure;
 
+use Billing\Application\Services\CreditMeter;
 use Easy\Container\Attributes\Inject;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
@@ -52,6 +53,7 @@ class SceneVideoGenerator
         #[Inject('option.openrouter.video_model')]
         private ?string $videoModel = null,
         private string $openRouterUrl = 'https://openrouter.ai/api',
+        private ?CreditMeter $meter = null,
     ) {
     }
 
@@ -145,6 +147,8 @@ class SceneVideoGenerator
                         ? (float) $poll['usage']['cost']
                         : null;
                     $jobs[$idx]['done'] = true;
+                    // Crédit unifié: the price OpenRouter billed for this video.
+                    $this->meter?->charge('media', ['real:video' => $cost], $job['model']);
                     $jobs[$idx]['result'] = [
                         'bytes' => $bytes,
                         'mime' => $mime,

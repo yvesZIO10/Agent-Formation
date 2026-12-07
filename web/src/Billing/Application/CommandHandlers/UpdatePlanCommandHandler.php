@@ -70,16 +70,17 @@ class UpdatePlanCommandHandler
             $plan->setStorageCapBytes($cmd->caps['storage_cap_bytes']);
         }
 
-        if (array_key_exists('video_minutes_cap', $cmd->caps)) {
-            $plan->setVideoMinutesCap($cmd->caps['video_minutes_cap']);
-        }
 
         if (array_key_exists('learner_seat_price', $cmd->caps)) {
             $plan->setLearnerSeatPrice((int) $cmd->caps['learner_seat_price']);
         }
 
-        if (array_key_exists('extra_minute_price', $cmd->caps)) {
-            $plan->setExtraMinutePrice($cmd->caps['extra_minute_price']);
+
+        if (array_key_exists('creator_credits', $cmd->caps) || array_key_exists('learner_credits', $cmd->caps)) {
+            $plan->setCredits(
+                (int) ($cmd->caps['creator_credits'] ?? $plan->getCreatorCredits()),
+                (int) ($cmd->caps['learner_credits'] ?? $plan->getLearnerCredits()),
+            );
         }
 
         if ($cmd->updateSnapshots) {

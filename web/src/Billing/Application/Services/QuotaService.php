@@ -40,16 +40,6 @@ class QuotaService
         $connection = $this->connection();
         $this->ensureCounters($connection, $id);
 
-        if ($quota === Quota::VIDEO_SECONDS) {
-            $end = $subscription->usageWindowEnd()->format('Y-m-d H:i:s');
-            $connection->executeStatement(
-                'UPDATE workspace_usage SET video_seconds = 0, window_end = ?'
-                . ' WHERE workspace_id = ? AND (window_end IS NULL OR window_end <> ?)',
-                [$end, $id, $end],
-                [ParameterType::STRING, ParameterType::BINARY, ParameterType::STRING],
-            );
-        }
-
         $column = $quota->value;
         $cap = $quota->capOf($subscription);
         $sql = "UPDATE workspace_usage SET $column = $column + ? WHERE workspace_id = ?";
@@ -85,23 +75,21 @@ class QuotaService
 
     /**
      * What the workspace has used, for reading. Writes nothing: a screen must
-     * not start a counter, and a past window counts for nothing.
+     * not start a counter.
      *
-     * @return array{members:int,storage_bytes:int,video_seconds:int}
+     * @return array{members:int,storage_bytes:int}
      */
     public function usage(WorkspaceEntity $workspace): array
     {
         $row = $this->connection()->fetchAssociative(
-            'SELECT storage_bytes, video_seconds, window_end FROM workspace_usage WHERE workspace_id = ?',
+            'SELECT storage_bytes FROM workspace_usage WHERE workspace_id = ?',
             [$workspace->getId()->getValue()->getBytes()],
             [ParameterType::BINARY],
         );
-        $window = $workspace->getEntitledSubscription()?->usageWindowEnd()->format('Y-m-d H:i:s');
 
         return [
             'members' => iterator_count($workspace->getUsers()),
             'storage_bytes' => (int) ($row['storage_bytes'] ?? 0),
-            'video_seconds' => $row !== false && $row['window_end'] === $window ? (int) $row['video_seconds'] : 0,
         ];
     }
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Billing\Application\Services\Credits;
+use Billing\Application\Services\LiveVoices;
 use Conversation\Infrastructure\LiveSessions;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
@@ -30,6 +32,8 @@ class DictationSessionRequestHandler extends WorkspaceApi implements RequestHand
         private WorkspaceAccessControl $ac,
         private Validator $validator,
         private LiveSessions $sessions,
+        private Credits $credits,
+        private LiveVoices $voices,
     ) {
     }
 
@@ -38,6 +42,8 @@ class DictationSessionRequestHandler extends WorkspaceApi implements RequestHand
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
         $workspace = $this->ac->getLearningWorkspace($user, $request->getAttribute('id'));
+        // Crédit unifié: no voice opens for a company with no credit left (402, credits_exhausted).
+        $this->credits->assertCanConsume($workspace, null, $user->getId());
         if ($workspace->getEntitledSubscription() === null) {
             throw new HttpException(
                 message: 'This company has no active subscription.',
@@ -52,7 +58,7 @@ class DictationSessionRequestHandler extends WorkspaceApi implements RequestHand
         $language = is_string($body['language'] ?? null) ? $body['language'] : 'fr';
 
         try {
-            return new JsonResponse($this->sessions->openDictation($sdp, $language));
+            $session = $this->sessions->openDictation($sdp, $language);
         } catch (RuntimeException $e) {
             throw new HttpException(
                 message: $e->getMessage(),
@@ -60,5 +66,8 @@ class DictationSessionRequestHandler extends WorkspaceApi implements RequestHand
                 errorCode: 'dictation_realtime_unavailable',
             );
         }
+        $session['voice_id'] = $this->voices->open($workspace, $user, $session['model']);
+
+        return new JsonResponse($session);
     }
 }

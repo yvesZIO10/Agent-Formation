@@ -38,12 +38,12 @@ final class SubscriptionRightsTest extends PaystackTestCase
     public function testRightsEndAtTheDueDateWithoutAnyScheduledTask(): void
     {
         $this->setPaidUntil('+1 minute');
-        self::assertTrue($this->quotas()->consume($this->workspace(), Quota::VIDEO_SECONDS, 60));
+        self::assertTrue($this->quotas()->consume($this->workspace(), Quota::STORAGE_BYTES, 60));
         self::assertSame(200, $this->invite('avant@rights.test')->getStatusCode());
 
         $this->setPaidUntil('-1 second');
 
-        self::assertFalse($this->quotas()->consume($this->workspace(), Quota::VIDEO_SECONDS, 60));
+        self::assertFalse($this->quotas()->consume($this->workspace(), Quota::STORAGE_BYTES, 60));
         self::assertSame(SubscriptionStatus::PAST_DUE, $this->workspace()->getSubscription()->getStatus());
         self::assertSame(422, $this->invite('apres@rights.test')->getStatusCode());
         self::assertNull($this->workspace()->getEntitledSubscription());
@@ -141,7 +141,7 @@ final class SubscriptionRightsTest extends PaystackTestCase
         // The end of the paid period, with no cron since.
         $this->setPaidUntil('-1 second');
         self::assertFalse($this->workspace()->getSubscription()->isEntitled());
-        self::assertFalse($this->quotas()->consume($this->workspace(), Quota::VIDEO_SECONDS, 1));
+        self::assertFalse($this->quotas()->consume($this->workspace(), Quota::STORAGE_BYTES, 1));
     }
 
     public function testAFailedRenewalIsRetriedDailyThenLeftToTheOwner(): void
@@ -277,7 +277,7 @@ final class SubscriptionRightsTest extends PaystackTestCase
         self::assertCount($sent, $transport->sent);
     }
 
-    public function testAYearlyPlanIsPaidForAYearAndItsMinutesResetEachWindow(): void
+    public function testAYearlyPlanIsPaidForAYearAndItsCreditsResetEachWindow(): void
     {
         $workspace = $this->workspace();
         $plan = new \Billing\Domain\Entities\PlanEntity(
@@ -285,7 +285,7 @@ final class SubscriptionRightsTest extends PaystackTestCase
             new \Billing\Domain\ValueObjects\Price(100),
             \Billing\Domain\ValueObjects\BillingCycle::YEARLY,
         );
-        $plan->setVideoMinutesCap(1);
+        $plan->setCredits(10, 0);
         $snapshot = $plan->getSnapshot();
         $this->em()->persist($plan);
         $this->em()->persist($snapshot);
@@ -296,8 +296,9 @@ final class SubscriptionRightsTest extends PaystackTestCase
         $this->em()->flush();
 
         self::assertEqualsWithDelta(time() + 365 * 86400, $subscription->getPaidUntil()->getTimestamp(), 5);
-        self::assertTrue($this->quotas()->consume($this->workspace(), Quota::VIDEO_SECONDS, 60));
-        self::assertFalse($this->quotas()->consume($this->workspace(), Quota::VIDEO_SECONDS, 1));
+        $credits = $this->service(\Billing\Application\Services\Credits::class);
+        $credits->consume($this->workspace(), null, 'chat', 10);
+        self::assertSame(0.0, $credits->balance($this->workspace())['available']);
 
         // Forty days later: the next window, no cron in between.
         $this->connection()->executeStatement(
@@ -305,7 +306,8 @@ final class SubscriptionRightsTest extends PaystackTestCase
             [$subscription->getId()->getValue()->getBytes()],
             [ParameterType::BINARY],
         );
-        self::assertTrue($this->quotas()->consume($this->workspace(), Quota::VIDEO_SECONDS, 60));
+        $this->em()->clear();
+        self::assertSame(10.0, $credits->balance($this->workspace())['available'], 'the plan credits are back');
     }
 
     private function cron(): void

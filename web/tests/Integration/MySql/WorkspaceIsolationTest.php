@@ -278,6 +278,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'PATCH /api/workspaces/[uuid:id]/knowledge/items/[uuid:kid]',
         'DELETE /api/workspaces/[uuid:id]/knowledge/items/[uuid:kid]',
         'POST /api/workspaces/[uuid:id]/dictation/session',
+        'POST /api/workspaces/[uuid:id]/credits/request',
         'GET /api/workspaces/[uuid:id]/webinars',
         'POST /api/workspaces/[uuid:id]/webinars',
         'GET /api/workspaces/[uuid:id]/webinars/[uuid:wid]',
@@ -363,8 +364,8 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/billing/overview',
         'POST /api/billing/checkout',
         'POST /api/billing/seats',
-        'POST /api/billing/credits',
-        'PUT /api/billing/credits',
+        'POST /api/billing/topup',
+        'PUT /api/billing/caps',
         'DELETE /api/billing/subscription',
     ];
 
@@ -497,6 +498,8 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/public/webinars/[:slug]/live/questions/[uuid:qid]/upvote',
         'POST /api/public/webinars/[:slug]/live/questions/answer-next',
         'POST /api/public/webinars/[:slug]/live/session',
+        // Crédit unifié, PR 3d: a live voice's signal; its secret id names the call and its company.
+        'POST /api/voice/[uuid:vid]',
         'POST /api/public/webinars/[:slug]/live/tools',
         'POST /api/public/webinars/[:slug]/live/turns',
         'POST /api/public/webinars/[:slug]/live/polls/[uuid:sid]/vote',

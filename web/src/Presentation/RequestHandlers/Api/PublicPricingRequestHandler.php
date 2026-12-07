@@ -54,7 +54,6 @@ class PublicPricingRequestHandler extends AbstractRequestHandler implements Requ
             $plans[$cycle] = [
                 'creator' => $plan->getPrice()->value,
                 'learner' => $plan->getLearnerSeatPrice(),
-                'minute' => $plan->getExtraMinutePrice(),
             ];
         }
 

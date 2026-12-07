@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Conversation\Application;
 
 use Agent\Infrastructure\ClaudeRelay;
+use Billing\Domain\Exceptions\InsufficientCreditsException;
 use Agent\Infrastructure\MediaStore;
 use Ai\Application\Agent\AgentRuntime;
 use Ai\Application\AiModels;
@@ -367,7 +368,7 @@ class ConversationTurns
         } catch (Throwable $e) {
             $message?->markStatus(MessageStatus::FAILED);
             $this->em->flush();
-            $this->events->append($conversation, 'error', ['message' => $this->readable($e)]);
+            $this->events->append($conversation, 'error', ['message' => $this->readable($e)] + ($e instanceof InsufficientCreditsException ? ['code' => $e->member ? 'member_credits_exhausted' : 'credits_exhausted'] : []));
             $this->finish($conversation, 'failed');
         } finally {
             $this->release($conversation);
@@ -1619,6 +1620,10 @@ class ConversationTurns
     /** What the creator reads: our own messages, never a trace. */
     private function readable(Throwable $e): string
     {
+        if ($e instanceof InsufficientCreditsException) {
+            return $e->member ? 'Votre plafond de crédits de ces 30 jours est atteint.' : 'Le crédit de l’entreprise est épuisé.';
+        }
+
         return $e instanceof RuntimeException ? $e->getMessage() : 'Une erreur est survenue pendant la réponse.';
     }
 

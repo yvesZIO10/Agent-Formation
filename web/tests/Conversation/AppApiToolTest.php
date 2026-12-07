@@ -123,7 +123,7 @@ final class AppApiToolTest extends TestCase
             ['PUT', '/api/workspaces/' . self::WS . '/forbidden-actions/word', ['rules' => []]],
             // Payer & rembourser
             ['POST', '/api/billing/checkout', ['plan_id' => self::ID1]],
-            ['POST', '/api/billing/credits', ['amount' => 100]],
+            ['POST', '/api/billing/topup', ['amount' => 100]],
             ['POST', '/api/billing/seats', ['seats' => 10]],
             ['POST', '/api/market/purchases', []],
             ['POST', '/api/market/purchases/refunds', ['purchase_id' => self::ID1]],

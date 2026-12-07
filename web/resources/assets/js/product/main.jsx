@@ -217,6 +217,7 @@ function App() {
                     <Route path="moderation" element={<PlatformModeration />} />
                     <Route path="audit" element={<AuditJournal />} />
                     <Route path="models" element={<Models />} />
+                    <Route path="credits" element={<Navigate to="/admin/models?tab=credits" replace />} />
                     <Route path="workstations" element={<AdminWorkstations />} />
                     <Route path="settings" element={<SettingsIndex />} />
                     <Route path="settings/*" element={<SettingsScreen />} />

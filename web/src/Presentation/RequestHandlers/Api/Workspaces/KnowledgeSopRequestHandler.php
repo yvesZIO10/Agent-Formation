@@ -8,6 +8,7 @@ use Agent\Infrastructure\MediaStore;
 use Assistant\Application\SopStudio;
 use Assistant\Infrastructure\DocumentRefused;
 use Conversation\Infrastructure\LiveSessions;
+use Billing\Application\Services\LiveVoices;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
@@ -82,6 +83,7 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
         private SopStudio $sop,
         private LiveSessions $live,
         private MediaStore $store,
+        private LiveVoices $voices,
     ) {
     }
 
@@ -296,7 +298,10 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
                 }
                 $state = $this->sop->get($workspace, $kid);
 
-                return new JsonResponse($this->live->openSopInterview($state, $sdp));
+                $session = $this->live->openSopInterview($state, $sdp);
+                $session['voice_id'] = $this->voices->open($workspace, $user, $session['model']);
+
+                return new JsonResponse($session);
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/voice/tools')) {

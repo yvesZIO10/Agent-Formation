@@ -51,9 +51,16 @@ abstract class AbstractPlanSuperclass
     #[ORM\Column(name: 'learner_seat_price', type: Types::INTEGER, options: ['default' => 0])]
     protected int $learnerSeatPrice = 0;
 
-    /** The price of a minute of video bought in advance, as the usage credits of Claude. Null: none sold. */
-    #[ORM\Column(name: 'extra_minute_price', type: Types::INTEGER, nullable: true)]
-    protected ?int $extraMinutePrice = null;
+    /**
+     * Credits given every 30 days per Creator seat, to the company (décision du 06/12, set by the founder). For a
+     * pack, a one-time plan, the credits it adds once.
+     */
+    #[ORM\Column(name: 'creator_credits', type: Types::INTEGER, options: ['default' => 0])]
+    protected int $creatorCredits = 0;
+
+    /** Credits given every 30 days per Learner seat, to the company. */
+    #[ORM\Column(name: 'learner_credits', type: Types::INTEGER, options: ['default' => 0])]
+    protected int $learnerCredits = 0;
 
     #[ORM\Column(type: Types::STRING, name: 'billing_cycle', enumType: BillingCycle::class, nullable: true)]
     protected BillingCycle $billingCycle;
@@ -65,10 +72,6 @@ abstract class AbstractPlanSuperclass
     /** Bytes per Creator seat, pooled for the workspace. Null: unlimited. */
     #[ORM\Column(name: 'storage_cap_bytes', type: Types::BIGINT, nullable: true)]
     protected ?int $storageCapBytes = null;
-
-    /** Minutes of video per Creator seat and per 30-day window. Null: unlimited. */
-    #[ORM\Column(name: 'video_minutes_cap', type: Types::INTEGER, nullable: true)]
-    protected ?int $videoMinutesCap = null;
 
     /** Creation date and time of the entity */
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, name: 'created_at')]
@@ -113,9 +116,14 @@ abstract class AbstractPlanSuperclass
         return $this->learnerSeatPrice;
     }
 
-    public function getExtraMinutePrice(): ?int
+    public function getCreatorCredits(): int
     {
-        return $this->extraMinutePrice;
+        return $this->creatorCredits;
+    }
+
+    public function getLearnerCredits(): int
+    {
+        return $this->learnerCredits;
     }
 
     /** What the seats cost for one cycle. */
@@ -137,11 +145,6 @@ abstract class AbstractPlanSuperclass
     public function getStorageCapBytes(): ?int
     {
         return $this->storageCapBytes;
-    }
-
-    public function getVideoMinutesCap(): ?int
-    {
-        return $this->videoMinutesCap;
     }
 
     public function getCreatedAt(): DateTimeInterface

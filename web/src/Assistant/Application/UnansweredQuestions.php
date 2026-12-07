@@ -15,6 +15,8 @@ use Doctrine\DBAL\ParameterType;
 use Easy\Container\Attributes\Inject;
 use Psr\Log\LoggerInterface;
 use Ramsey\Uuid\Uuid;
+use Shared\Domain\ValueObjects\Id;
+use Shared\Infrastructure\Tenancy\WorkspaceScope;
 use Throwable;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -49,6 +51,7 @@ final class UnansweredQuestions
         private string $root,
         private ?LlmGateway $llm = null,
         private ?LoggerInterface $logger = null,
+        private ?WorkspaceScope $scope = null,
     ) {
     }
 
@@ -77,7 +80,10 @@ final class UnansweredQuestions
                 [$question['workspace_id']],
                 [ParameterType::BINARY],
             );
-            $home = $groups === [] ? null : $this->choose($question, $groups);
+            // The cron works for every company: the one of the question pays Haiku (crédit unifié).
+            $home = $groups === [] ? null : ($this->scope === null
+                ? $this->choose($question, $groups)
+                : $this->scope->within(new Id(Uuid::fromBytes($question['workspace_id'])->toString()), fn(): ?array => $this->choose($question, $groups)));
             $this->db->executeStatement(
                 'UPDATE learner_question SET group_id = ?, handled = COALESCE(handled, ?), handled_at = COALESCE(handled_at, ?) WHERE id = ?',
                 [$home['group_id'] ?? $question['id'], ($home['requested'] ?? 0) ? 'requested' : null, ($home['requested'] ?? 0) ? (new DateTimeImmutable())->format('Y-m-d H:i:s') : null, $question['id']],

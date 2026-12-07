@@ -125,9 +125,6 @@ export function ConversePricing({ primaryCta, detailed = false }) {
                                     </div>
                                 ))}
                             </dl>
-                            {plan?.minute != null && (
-                                <p className="text-sm leading-6 text-label-2">{__('Each extra minute of film: :price.', { price: price(plan.minute) })}</p>
-                            )}
                             <p className="text-sm leading-6 text-label-2">{__('Paid with Paystack. You add or remove seats whenever you want.')}</p>
                             {!boot.signed_in && (
                                 <p className="text-sm leading-6 text-label-2">{__('Next: you see the agent live, you register your company, and we film your first tutorial together.')}</p>

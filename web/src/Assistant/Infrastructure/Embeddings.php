@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Assistant\Infrastructure;
 
+use Billing\Application\Services\CreditMeter;
 use Easy\Container\Attributes\Inject;
 use JsonException;
 use Psr\Http\Message\RequestFactoryInterface;
@@ -29,6 +30,7 @@ final class Embeddings
         #[Inject('option.openai.api_key')]
         private ?string $apiKey = null,
         private string $baseUrl = 'https://api.openai.com',
+        private ?CreditMeter $meter = null,
     ) {
     }
 
@@ -57,7 +59,10 @@ final class Embeddings
                 throw new RuntimeException("OpenAI answered {$response->getStatusCode()} to the embeddings.");
             }
             try {
-                $data = json_decode((string) $response->getBody(), true, 16, JSON_THROW_ON_ERROR)['data'] ?? null;
+                $answer = json_decode((string) $response->getBody(), true, 16, JSON_THROW_ON_ERROR);
+                $data = $answer['data'] ?? null;
+                // Crédit unifié: the tokens OpenAI read.
+                $this->meter?->charge('files', ['openai/' . self::MODEL . ':input' => $answer['usage']['prompt_tokens'] ?? null], self::MODEL);
             } catch (JsonException $unreadable) {
                 throw new RuntimeException('OpenAI answered the embeddings with no JSON.', previous: $unreadable);
             }

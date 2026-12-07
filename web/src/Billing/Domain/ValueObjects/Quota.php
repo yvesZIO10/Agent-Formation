@@ -12,13 +12,11 @@ enum Quota: string
     /** People in the workspace, owner excluded. */
     case MEMBERS = 'members';
     case STORAGE_BYTES = 'storage_bytes';
-    /** Counted in seconds, capped in minutes, per 30-day window. */
-    case VIDEO_SECONDS = 'video_seconds';
 
     /**
-     * In the unit of the counter. Null: unlimited. Storage and minutes come
-     * with each Creator seat bought, pooled for the company; a subscription
-     * not bought by the seat has those of the plan once.
+     * In the unit of the counter. Null: unlimited. Storage comes with each
+     * Creator seat bought, pooled for the company; a subscription not bought
+     * by the seat has that of the plan once.
      */
     public function capOf(SubscriptionEntity $subscription): ?int
     {
@@ -28,7 +26,6 @@ enum Quota: string
         return match ($this) {
             self::MEMBERS => $plan->getMemberCap()->value,
             self::STORAGE_BYTES => $plan->getStorageCapBytes() === null ? null : $plan->getStorageCapBytes() * $seats,
-            self::VIDEO_SECONDS => $plan->getVideoMinutesCap() === null ? null : $plan->getVideoMinutesCap() * 60 * $seats,
         };
     }
 }
