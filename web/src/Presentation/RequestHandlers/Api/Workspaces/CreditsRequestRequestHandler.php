@@ -20,7 +20,8 @@ use User\Domain\Entities\UserEntity;
 
 /**
  * Crédit unifié, PR 4: a member refused for want of credit asks the owner to recharge, in one click. The owner gets an
- * e-mail with the button to the Subscription page; once an hour per member at most.
+ * e-mail with the button to the Subscription page; once an hour per member at most. With `cap`, the member reached
+ * the cap the owner set for them: the e-mail asks to raise it.
  */
 #[Route(path: '/[uuid:id]/credits/request', method: RequestMethod::POST)]
 class CreditsRequestRequestHandler extends WorkspaceApi implements RequestHandlerInterface
@@ -53,6 +54,8 @@ class CreditsRequestRequestHandler extends WorkspaceApi implements RequestHandle
                 'workspace_name' => $workspace->getName()->value,
                 'member_name' => trim((string) $user->getFirstName()->value . ' ' . (string) $user->getLastName()->value) ?: (string) $user->getEmail()?->value,
                 'recharge_url' => $this->publicUrls->forPath('/app/billing'),
+                // PR 4b: the member reached their own cap, not the company its credit.
+                'cap' => !empty(((array) $request->getParsedBody())['cap'] ?? false),
             ],
         );
 

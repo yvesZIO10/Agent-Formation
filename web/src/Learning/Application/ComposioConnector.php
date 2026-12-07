@@ -764,10 +764,12 @@ final class ComposioConnector
         // agent for its calls. A company with no credit left is refused; it tops up (crédit unifié).
         $payer = $by ?? $this->creatorOfAgent($workspace, $webinarId);
         try {
-            $this->scope->within($workspace, fn() => $this->credits->assertCanConsume($workspace));
-        } catch (InsufficientCreditsException) {
+            $this->scope->within($workspace, fn() => $this->credits->assertCanConsume($workspace, null, $payer?->getId()));
+        } catch (InsufficientCreditsException $refused) {
             $this->logAction($workspace, $webinarId, $triggerKind, $slug, $toolName, 'blocked', 0, 'Crédit épuisé.', $arguments, $payer, $conversationId);
-            throw new ConnectorPlanExhausted('Le crédit de l’entreprise est épuisé : rechargez-le dans Configuration › Abonnement.');
+            throw new ConnectorPlanExhausted($refused->member
+                ? 'Votre plafond de crédits de ces 30 jours est atteint : le propriétaire peut le relever dans Configuration › Abonnement.'
+                : 'Le crédit de l’entreprise est épuisé : rechargez-le dans Configuration › Abonnement.');
         }
 
         $started = microtime(true);

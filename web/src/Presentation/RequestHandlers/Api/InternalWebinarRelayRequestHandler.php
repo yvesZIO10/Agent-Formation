@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api;
 
+use Billing\Application\Services\LiveVoices;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Path;
@@ -39,6 +40,7 @@ class InternalWebinarRelayRequestHandler extends AbstractRequestHandler implemen
     public function __construct(
         private WebinarRelayClient $relay,
         private WebinarLiveSessions $live,
+        private LiveVoices $voices,
     ) {
     }
 
@@ -86,7 +88,11 @@ class InternalWebinarRelayRequestHandler extends AbstractRequestHandler implemen
                 }
                 $sdp = str_ends_with($rawSdp, "\n") ? $rawSdp : ($rawSdp . "\r\n");
 
-                return new JsonResponse($this->live->openSharedBroadcastSession($ctx, $sdp), headers: ['Cache-Control' => 'no-store']);
+                $session = $this->live->openSharedBroadcastSession($ctx, $sdp);
+                // Crédit unifié: the one voice of the room, paid by the minute by the company; the relay signals.
+                $session['voice_id'] = $this->voices->open($ctx['workspace'], null, $session['model']);
+
+                return new JsonResponse($session, headers: ['Cache-Control' => 'no-store']);
             }
 
             if (str_ends_with($path, '/tools')) {

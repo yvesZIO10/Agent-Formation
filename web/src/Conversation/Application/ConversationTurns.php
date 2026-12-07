@@ -368,7 +368,7 @@ class ConversationTurns
         } catch (Throwable $e) {
             $message?->markStatus(MessageStatus::FAILED);
             $this->em->flush();
-            $this->events->append($conversation, 'error', ['message' => $this->readable($e)] + ($e instanceof InsufficientCreditsException ? ['code' => 'credits_exhausted'] : []));
+            $this->events->append($conversation, 'error', ['message' => $this->readable($e)] + ($e instanceof InsufficientCreditsException ? ['code' => $e->member ? 'member_credits_exhausted' : 'credits_exhausted'] : []));
             $this->finish($conversation, 'failed');
         } finally {
             $this->release($conversation);
@@ -1621,7 +1621,7 @@ class ConversationTurns
     private function readable(Throwable $e): string
     {
         if ($e instanceof InsufficientCreditsException) {
-            return 'Le crédit de l’entreprise est épuisé.';
+            return $e->member ? 'Votre plafond de crédits de ces 30 jours est atteint.' : 'Le crédit de l’entreprise est épuisé.';
         }
 
         return $e instanceof RuntimeException ? $e->getMessage() : 'Une erreur est survenue pendant la réponse.';

@@ -50,7 +50,7 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
         $user = $request->getAttribute(UserEntity::class);
         $workspace = $this->ac->getLearningWorkspace($user, $request->getAttribute('id'));
         // Crédit unifié: no voice opens for a company with no credit left (402, credits_exhausted).
-        $this->credits->assertCanConsume($workspace);
+        $this->credits->assertCanConsume($workspace, null, $user->getId());
         if ($workspace->getEntitledSubscription() === null) {
             throw new HttpException(
                 message: 'This company has no active subscription.',

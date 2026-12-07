@@ -8694,5 +8694,13 @@
   "Recharge it to go on: a pack or any amount, added at once.": "Rechargez-le pour continuer : un pack ou le montant de votre choix, ajouté tout de suite.",
   "Only the owner of the company recharges it. Ask them in one click: they get an e-mail.": "Seul le propriétaire de l’entreprise peut le recharger. Demandez-lui en un clic : un e-mail lui est envoyé.",
   "Recharge": "Recharger",
-  "Ask for a recharge": "Demander une recharge"
+  "Ask for a recharge": "Demander une recharge",
+  "Cap per member": "Plafond par membre",
+  "The credits each person may spend over these 30 days. Empty: no cap.": "Les crédits que chaque personne peut dépenser sur ces 30 jours. Vide : pas de plafond.",
+  "The owner of the company was asked to raise your cap.": "Le propriétaire de l’entreprise a reçu votre demande pour relever votre plafond.",
+  "Your credit cap for these 30 days is reached.": "Votre plafond de crédits de ces 30 jours est atteint.",
+  "Raise or remove your cap on the Subscription page.": "Relevez ou retirez votre plafond dans la page Abonnement.",
+  "The owner of the company set it. Ask them to raise it in one click: they get an e-mail.": "Le propriétaire de l’entreprise l’a fixé. Demandez-lui de le relever en un clic : un e-mail lui est envoyé.",
+  "See the caps": "Voir les plafonds",
+  "Ask to raise my cap": "Demander à relever mon plafond"
 }

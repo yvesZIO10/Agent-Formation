@@ -866,10 +866,10 @@ export function VoiceProvider({ children }) {
             if (run.disposed) return;
             await run.pc.setRemoteDescription({ type: 'answer', sdp: session.sdp });
             // Crédit unifié: paid by the minute; the credit used up, the call hangs up and says why.
-            run.endVoice = meterVoice(session.voice_id, () => {
+            run.endVoice = meterVoice(session.voice_id, (refused) => {
                 teardownTransport(true);
                 setState('error');
-                setErrorMessage(__('The credit of the company is used up.'));
+                setErrorMessage(refused?.message || __('The credit of the company is used up.'));
             });
             run.connectTimeout = setTimeout(() => {
                 if (!run.disposed && !run.wasConnected && activeRef.current) {

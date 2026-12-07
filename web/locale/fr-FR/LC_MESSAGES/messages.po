@@ -52004,3 +52004,27 @@ msgstr "Recharger"
 
 msgid "Ask for a recharge"
 msgstr "Demander une recharge"
+
+msgid "Cap per member"
+msgstr "Plafond par membre"
+
+msgid "The credits each person may spend over these 30 days. Empty: no cap."
+msgstr "Les crédits que chaque personne peut dépenser sur ces 30 jours. Vide : pas de plafond."
+
+msgid "The owner of the company was asked to raise your cap."
+msgstr "Le propriétaire de l’entreprise a reçu votre demande pour relever votre plafond."
+
+msgid "Your credit cap for these 30 days is reached."
+msgstr "Votre plafond de crédits de ces 30 jours est atteint."
+
+msgid "Raise or remove your cap on the Subscription page."
+msgstr "Relevez ou retirez votre plafond dans la page Abonnement."
+
+msgid "The owner of the company set it. Ask them to raise it in one click: they get an e-mail."
+msgstr "Le propriétaire de l’entreprise l’a fixé. Demandez-lui de le relever en un clic : un e-mail lui est envoyé."
+
+msgid "See the caps"
+msgstr "Voir les plafonds"
+
+msgid "Ask to raise my cap"
+msgstr "Demander à relever mon plafond"

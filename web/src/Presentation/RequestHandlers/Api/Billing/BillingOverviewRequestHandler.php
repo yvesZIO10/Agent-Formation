@@ -37,6 +37,24 @@ class BillingOverviewRequestHandler extends BillingApi implements
     ) {
     }
 
+    /** @return list<array{id:string,name:string,email:?string,cap:?float}> */
+    private function caps(WorkspaceEntity $ws): array
+    {
+        $caps = $this->credits->caps($ws);
+        $members = [];
+        foreach ($ws->getUsers() as $member) {
+            $id = (string) $member->getId()->getValue();
+            $members[] = [
+                'id' => $id,
+                'name' => trim((string) $member->getFirstName()->value . ' ' . (string) $member->getLastName()->value),
+                'email' => $member->getEmail()?->value,
+                'cap' => $caps[$id] ?? null,
+            ];
+        }
+
+        return $members;
+    }
+
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         /** @var UserEntity */
@@ -68,6 +86,8 @@ class BillingOverviewRequestHandler extends BillingApi implements
             ],
             // Crédit unifié, PR 4: who spent what in the current 30 days.
             'spent' => $this->credits->spent($ws),
+            // PR 4b: every member, with the cap the owner set (null: none).
+            'caps' => $this->caps($ws),
             'usage' => [
                 'members' => [
                     'used' => $usage['members'],

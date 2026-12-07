@@ -290,6 +290,40 @@ function Spent({ people }) {
     );
 }
 
+/**
+ * Crédit unifié, PR 4b: what each member may spend over the 30 days of the plan's credits, as the minutes once had.
+ * Empty: no cap. A member who reaches it is refused and may ask the owner to raise it.
+ */
+function Caps({ members, reload }) {
+    const [caps, setCaps] = useState(() => Object.fromEntries(members.map((member) => [member.id, member.cap === null ? '' : String(member.cap)])));
+    const save = useSubmit(async () => {
+        await api('PUT', '/api/billing/caps', {
+            members: members.map((member) => ({ id: member.id, cap: caps[member.id] === '' ? null : Number(caps[member.id]) })),
+        });
+        await reload();
+        toast.success(__('Settings saved.'));
+    });
+
+    return (
+        <Card className="grid gap-4 p-5 sm:p-6" data-testid="caps">
+            <div>
+                <h2 className="text-lg font-semibold">{__('Cap per member')}</h2>
+                <p className="text-sm text-muted-foreground">{__('The credits each person may spend over these 30 days. Empty: no cap.')}</p>
+            </div>
+            <form className="grid gap-2" onSubmit={save.submit}>
+                {members.map((member) => (
+                    <div key={member.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                        <label htmlFor={`cap_${member.id}`}>{member.name || member.email}</label>
+                        <NumberInput id={`cap_${member.id}`} min={0} className="w-44" value={caps[member.id]} placeholder={__('No cap')} onChange={(event) => setCaps({ ...caps, [member.id]: event.target.value })} />
+                    </div>
+                ))}
+                <FormError submission={save} />
+                <Button type="submit" variant="outline" busy={save.busy} className="justify-self-end">{__('Save the caps')}</Button>
+            </form>
+        </Card>
+    );
+}
+
 export function Billing() {
     const { role, reload: reloadSession } = useSession();
     const { data, error, loading, reload } = useResource(() => (role === 'owner' ? api('GET', '/api/billing/overview') : null));
@@ -356,6 +390,7 @@ export function Billing() {
                     {subscription?.is_entitled && data.seats.by_seat && <Seats key={JSON.stringify(data.seats)} seats={data.seats} paidUntil={subscription.paid_until} reload={reload} />}
                     {subscription?.is_entitled && <Credits balance={data.credits} reload={reload} />}
                     {subscription?.is_entitled && <Spent people={data.spent} />}
+                    {subscription?.is_entitled && <Caps key={JSON.stringify(data.caps)} members={data.caps} reload={reload} />}
                     <section>
                         <h2 className="mb-3 text-lg font-semibold">{__('Receipts')}</h2>
                         <Orders />

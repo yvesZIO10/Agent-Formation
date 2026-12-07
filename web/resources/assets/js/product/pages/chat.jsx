@@ -1339,7 +1339,7 @@ function applyEvent(messages, type, data) {
         case 'tool-result':
             return withCall(data, data.status !== 'done' && data.status !== 'failed' ? true : undefined);
         case 'error': {
-            if (data.code === 'credits_exhausted') announceCreditsExhausted();
+            if (data.code === 'credits_exhausted' || data.code === 'member_credits_exhausted') announceCreditsExhausted(data.code);
             const last = messages.findLast((m) => m.role === 'assistant');
             return last ? update(last.id, () => ({ status: 'failed', error: data.message })) : messages;
         }

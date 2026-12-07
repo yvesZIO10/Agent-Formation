@@ -38,7 +38,7 @@ class ConversationVoiceSessionRequestHandler extends ConversationApi implements 
     {
         $workspace = $this->workspace($this->ac, $request);
         // Crédit unifié: no voice opens for a company with no credit left (402, credits_exhausted).
-        $this->credits->assertCanConsume($workspace);
+        $this->credits->assertCanConsume($workspace, null, $request->getAttribute(\User\Domain\Entities\UserEntity::class)?->getId());
         $conversation = $this->conversation($this->em, $request, $workspace);
         $this->ensureSubscribed($workspace);
         $this->validator->validateRequest($request, ['sdp' => 'required|string|max:65536']);
