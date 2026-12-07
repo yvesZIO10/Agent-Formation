@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Lock, Pencil } from 'lucide-react';
+import { AlertTriangle, Lock, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';
@@ -7,7 +7,7 @@ import { cn, humanError, useResource } from '../lib';
 import { Button } from '../ui/button';
 import { Dialog, DialogClose, DialogContent } from '../ui/dialog';
 import { Label, NumberInput } from '../ui/input';
-import { Badge, Card, Progress } from '../ui/misc';
+import { Alert, Badge, Card, Progress } from '../ui/misc';
 import { Switch } from '../ui/switch';
 import { adminApi, billingCycleLabels, price } from './lib';
 
@@ -455,6 +455,102 @@ function Journal({ entries, lines }) {
     );
 }
 
+function RateAlerts({ alerts }) {
+    if (!alerts?.length) return null;
+    return (
+        <div className="grid gap-2">
+            {alerts.map((a) => (
+                <Alert key={a.line_key + a.effective_date} variant="warning">
+                    <AlertTriangle className="size-4 shrink-0" />
+                    <div className="text-sm">
+                        <span className="font-medium">
+                            {a.days_until > 0
+                                ? `Hausse fournisseur dans ${a.days_until} jour(s) (${dayOf(a.effective_date)}) : `
+                                : `Hausse fournisseur active depuis le ${dayOf(a.effective_date)} : `}
+                        </span>
+                        <span>{a.summary}</span>
+                    </div>
+                </Alert>
+            ))}
+        </div>
+    );
+}
+
+function Profitability({ rows }) {
+    const tierLabel = { standard: 'Standard', pro: 'Pro', enterprise: 'Entreprise' };
+    const healthBadge = (h) => ({
+        healthy: ['Saine', 'success'],
+        thin: ['Marge faible', 'warning'],
+        loss: ['Déficitaire', 'destructive'],
+    })[h] || [h, 'default'];
+
+    return (
+        <Card className="p-5">
+            <h2 className="mb-1 font-medium">Rentabilité par entreprise (30 derniers jours)</h2>
+            <p className="mb-4 text-sm text-label-3">
+                Recettes nettes estimées (coupons appliqués, frais Paystack déduits, forfaits annuels ramenés sur 12,17 périodes de 30 jours) comparées au coût plateforme des crédits consommés.
+            </p>
+            {!rows?.length ? (
+                <p className="text-sm text-label-3">Aucune entreprise active.</p>
+            ) : (
+                <div className="max-h-96 overflow-x-auto overflow-y-auto scroll-rounded rounded-lg border border-stroke">
+                    <table className="w-full text-left text-sm">
+                        <thead className="sticky top-0 bg-surface text-xs text-label-3">
+                            <tr className="border-b border-stroke">
+                                <th className="px-3 py-2 font-medium">Entreprise</th>
+                                <th className="px-3 py-2 font-medium">Palier</th>
+                                <th className="px-3 py-2 text-right font-medium">Recettes nettes</th>
+                                <th className="px-3 py-2 text-right font-medium">Crédits</th>
+                                <th className="px-3 py-2 text-right font-medium">Coût estimé</th>
+                                <th className="px-3 py-2 text-right font-medium">Marge nette</th>
+                                <th className="px-3 py-2 font-medium">Santé</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-stroke">
+                            {rows.map((row) => {
+                                const [label, variant] = healthBadge(row.health);
+                                return (
+                                    <tr key={row.workspace_id}>
+                                        <td className="px-3 py-2 font-medium">
+                                            <div>{row.name}</div>
+                                            {row.plan_title && <div className="text-xs text-label-3">{row.plan_title}</div>}
+                                        </td>
+                                        <td className="whitespace-nowrap px-3 py-2">
+                                            <Badge variant="outline">{tierLabel[row.tier] || row.tier}</Badge>
+                                        </td>
+                                        <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                                            {price(Math.round(row.net_revenue_fcfa || 0))}
+                                        </td>
+                                        <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                                            {number(row.credits_spent, 2)}
+                                        </td>
+                                        <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-label-2">
+                                            {row.cost_fcfa === null ? '—' : price(Math.round(row.cost_fcfa))}
+                                        </td>
+                                        <td className={cn('whitespace-nowrap px-3 py-2 text-right tabular-nums font-medium', row.health === 'loss' && 'text-destructive')}>
+                                            {row.net_margin_fcfa === null ? '—' : (
+                                                <>
+                                                    {price(Math.round(row.net_margin_fcfa))}
+                                                    {row.margin_pct !== null && (
+                                                        <span className="ml-1 text-xs text-label-3">({number(row.margin_pct, 1)} %)</span>
+                                                    )}
+                                                </>
+                                            )}
+                                        </td>
+                                        <td className="whitespace-nowrap px-3 py-2">
+                                            <Badge variant={variant}>{label}</Badge>
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </Card>
+    );
+}
+
 /** The tab « Costs and credits » of the page Models. */
 export function CreditsScreen() {
     const { data, error, loading, reload } = useResource(() => adminApi('GET', '/credit-rates'));
@@ -467,8 +563,10 @@ export function CreditsScreen() {
             {error && <LoadError error={error} retry={reload} />}
             {data && (
                 <div className="grid gap-4">
+                    <RateAlerts alerts={data.rate_alerts} />
                     <Settings key={JSON.stringify(data.settings)} settings={data.settings} reload={reload} onDraft={setDraft} />
                     <Calculator settings={draft ? { per_usd: empty(draft.per_usd) ? null : Number(draft.per_usd), default_margin: empty(draft.default_margin) ? null : Number(draft.default_margin) } : data.settings} />
+                    <Profitability rows={data.profitability} />
                     <Lines lines={data.lines} settings={data.settings} reload={reload} />
                     <Plans plans={data.plans} settings={data.settings} />
                     <Journal entries={data.journal} lines={data.lines} />

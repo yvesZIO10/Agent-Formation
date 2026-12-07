@@ -846,6 +846,21 @@ function ConfirmationCard({ call, onDecide, onOpen, workspace, video }) {
                     {call.name === 'make_film' && <FilmOrderOfCard input={call.input} />}
                     {call.name === 'call_app_api' && <AppApiOfCard call={call} />}
                     {call.name === 'use_connected_tool' && <ConnectedToolOfCard input={call.input} />}
+                    {call.credit_estimate && (
+                        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-fill-1/60 px-3 py-2 text-xs text-label-2" data-testid="credit-estimate">
+                            <Badge variant={call.credit_estimate.sufficient ? 'outline' : 'warning'}>
+                                ~{call.credit_estimate.estimated_credits} crédits estimés
+                            </Badge>
+                            {call.credit_estimate.share_pct !== null && (
+                                <span className="tabular-nums text-label-3">
+                                    {call.credit_estimate.share_pct}% du solde disponible ({call.credit_estimate.available_credits} crédits)
+                                </span>
+                            )}
+                            {!call.credit_estimate.sufficient && (
+                                <span className="text-warning">Solde insuffisant pour cette estimation.</span>
+                            )}
+                        </div>
+                    )}
                     <p className="text-sm text-label-2">{__('Nothing happens until you confirm. Typing yes is not enough: use the buttons.')}</p>
                     <div className="flex justify-end gap-2">
                         <Button variant="outline" size="sm" busy={busy === 'cancel'} disabled={busy !== null} onClick={() => decide('cancel')}>

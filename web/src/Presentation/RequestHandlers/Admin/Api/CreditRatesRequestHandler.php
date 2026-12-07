@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Admin\Api;
 
 use Billing\Application\Services\CreditRates;
+use Billing\Application\Services\WorkspaceProfitability;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
@@ -26,8 +27,11 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/credit-rates', method: RequestMethod::PATCH)]
 class CreditRatesRequestHandler extends AdminApi implements RequestHandlerInterface
 {
-    public function __construct(private CreditRates $rates, private Dispatcher $dispatcher)
-    {
+    public function __construct(
+        private CreditRates $rates,
+        private Dispatcher $dispatcher,
+        private ?WorkspaceProfitability $profitability = null,
+    ) {
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -38,6 +42,8 @@ class CreditRatesRequestHandler extends AdminApi implements RequestHandlerInterf
                 'lines' => $this->rates->lines(),
                 'plans' => $this->rates->plans(),
                 'journal' => $this->rates->journalEntries(),
+                'profitability' => $this->profitability?->summary() ?? [],
+                'rate_alerts' => $this->profitability?->rateAlerts() ?? [],
             ], headers: ['Cache-Control' => 'no-store']);
         }
 

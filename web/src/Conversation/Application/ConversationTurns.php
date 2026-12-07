@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Conversation\Application;
 
 use Agent\Infrastructure\ClaudeRelay;
+use Billing\Application\Services\CreditEstimator;
 use Billing\Domain\Exceptions\InsufficientCreditsException;
 use Agent\Infrastructure\MediaStore;
 use Ai\Application\Agent\AgentRuntime;
@@ -100,6 +101,8 @@ class ConversationTurns
         private ?LlmGateway $llm = null,
         #[Inject(AgentRuntime::class)]
         private ?AgentRuntime $runtime = null,
+        #[Inject(CreditEstimator::class)]
+        private ?CreditEstimator $creditEstimator = null,
     ) {
     }
 
@@ -1537,6 +1540,16 @@ class ConversationTurns
         ];
         if ($call->getName() === 'call_app_api') {
             $view['api_action'] = AppApiPolicy::describeFromInput($call->getConversation(), $call->getInput());
+        }
+        if ($call->isPending() && $this->creditEstimator !== null) {
+            $estimate = $this->creditEstimator->forToolCall(
+                $call->getConversation()->getWorkspace(),
+                $call->getName(),
+                $call->getInput(),
+            );
+            if ($estimate !== null) {
+                $view['credit_estimate'] = $estimate;
+            }
         }
 
         return $view;

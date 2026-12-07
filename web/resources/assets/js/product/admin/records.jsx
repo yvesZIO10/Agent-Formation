@@ -517,6 +517,7 @@ function planModel(plan, duplicate) {
         features: plan?.features || '',
         // A copy flips the cycle and starts hidden: the usual monthly plan becomes its yearly twin.
         billing_cycle: duplicate ? (cycle === 'monthly' ? 'yearly' : 'monthly') : cycle,
+        tier: plan?.tier || 'standard',
         price: plan ? toMajor(plan.price, currencyCode()) : '',
         learner_seat_price: plan ? toMajor(plan.learner_seat_price, currencyCode()) : '0',
         member_cap: shown(plan?.member_cap),
@@ -549,6 +550,7 @@ function PlanForm({ plan, duplicate }) {
             icon: model.icon,
             features: model.features,
             billing_cycle: model.billing_cycle,
+            tier: pack ? 'standard' : model.tier,
             price: toMinor(model.price, code),
             // A pack sells credits only: no seat, no storage.
             learner_seat_price: pack ? 0 : toMinor(model.learner_seat_price || 0, code),
@@ -619,6 +621,24 @@ function PlanForm({ plan, duplicate }) {
                         options={['monthly', 'yearly', 'one-time'].map((value) => ({ value, label: billingCycleLabels()[value] }))}
                         hint={{ monthly: __('Renews every 30 days.'), yearly: __('Renews every 365 days.'), 'one-time': __('Paid once: its credits are added to the company’s, and do not expire.') }[model.billing_cycle]}
                     />
+                    {!pack && (
+                        <Choice
+                            id="tier"
+                            label={__('Palier fonctionnel')}
+                            value={model.tier}
+                            onValueChange={(tier) => setModel({ ...model, tier })}
+                            options={[
+                                { value: 'standard', label: __('Standard') },
+                                { value: 'pro', label: __('Pro') },
+                                { value: 'enterprise', label: __('Entreprise') },
+                            ]}
+                            hint={{
+                                standard: __('Capture cloud, Miroir N1, montage et formations essentielles.'),
+                                pro: __('Inclut Miroir N2, recertification delta, SSO, serveur MCP, copilote web et jeu de rôle IA.'),
+                                enterprise: __('Inclut SCIM, floutage PII automatique et copilote bureau.'),
+                            }[model.tier]}
+                        />
+                    )}
                     <div className="grid gap-1.5">
                         <Label htmlFor="price">{pack ? __('Price of the pack') : __('Price per Creator seat')} ({code})</Label>
                         <input
