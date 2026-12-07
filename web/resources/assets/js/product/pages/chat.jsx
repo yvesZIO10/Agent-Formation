@@ -1605,6 +1605,9 @@ const CREATION_MODES = () => [
     { key: 'course', label: __('Full course'), icon: GraduationCap, placeholder: __('Describe the full course you want to build (audience, goal, modules)…') },
 ];
 
+/** The format and the duration only go to the film workshop: shown with no mode or in Film, never sent elsewhere. */
+export const usesVideoFormat = (mode) => !mode || mode === 'capsule';
+
 function KnowledgeBasePickerDialog({ open, onOpenChange, workspace, onAttachFiles }) {
     const [items, setItems] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -2201,6 +2204,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
     const activeTemplate = onSelectTemplate ? selectedTemplate : localTemplate;
     const setActiveTemplate = onSelectTemplate || setLocalTemplate;
     const activeModeObj = creationMode ? CREATION_MODES().find((m) => m.key === creationMode) : null;
+    const videoFormat = usesVideoFormat(creationMode);
 
     // A "/" at the start lists the Arcade video templates that match what follows it, without blocking paths like /memories.
     const slash = text.startsWith('/') && !text.includes('\n') ? text.slice(1).toLowerCase() : null;
@@ -2288,7 +2292,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
             ariaLabel={__('Your message')}
             placeholder={running
                 ? __('Keep going: your messages are sent one after the other…')
-                : (activeModeObj?.placeholder || placeholderOverride || 'Décrivez votre vidéo ou choisissez un style…')}
+                : (activeModeObj?.placeholder || placeholderOverride || 'Décrivez ce que vous voulez créer…')}
             onBlur={() => setTimeout(() => setPlus(false), 150)}
             onDropFiles={onFiles}
             onPaste={(e) => {
@@ -2406,8 +2410,8 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                         <Plus className={cn('transition-transform duration-150', plus && 'rotate-45')} />
                     </IconButton>
                     {workspace?.id && <BrandKitDotPicker workspace={workspace} />}
-                    {setAspectRatio && <AspectRatioPicker value={aspectRatio} onChange={setAspectRatio} />}
-                    {setTargetDurationS && <DurationPicker value={targetDurationS} onChange={setTargetDurationS} />}
+                    {videoFormat && setAspectRatio && <AspectRatioPicker value={aspectRatio} onChange={setAspectRatio} />}
+                    {videoFormat && setTargetDurationS && <DurationPicker value={targetDurationS} onChange={setTargetDurationS} />}
                     {folder}
                 </>
             )}
@@ -2759,8 +2763,8 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 model: offered?.key,
                 effort: chosen || undefined,
                 creation_mode: creationMode || undefined,
-                aspect_ratio: aspectRatio ?? null,
-                target_duration_s: targetDurationS ?? null,
+                aspect_ratio: usesVideoFormat(creationMode) ? aspectRatio ?? null : null,
+                target_duration_s: usesVideoFormat(creationMode) ? targetDurationS ?? null : null,
                 files: attached.map((f) => f.id),
             });
             cursor.current = Math.max(cursor.current, sent.after);
