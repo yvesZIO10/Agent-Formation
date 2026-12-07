@@ -33,7 +33,7 @@ import {
 } from '../ui/dropdown-menu';
 import { IconButton } from '../ui/icon-button';
 import { Input, Textarea } from '../ui/input';
-import { Composer, inferFileKind, readFilePreviewLines, useModels } from './chat';
+import { Composer, usesVideoFormat, inferFileKind, readFilePreviewLines, useModels } from './chat';
 import { useVoice } from './VoiceMode.jsx';
 
 function formatRelativeDate(iso) {
@@ -367,8 +367,8 @@ export function FolderPage() {
                 ...(offered?.key ? { model: offered.key } : {}),
                 ...(chosenEffort ? { effort: chosenEffort } : {}),
                 ...(creationMode ? { creation_mode: creationMode } : {}),
-                ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
-                ...(targetDurationS ? { target_duration_s: targetDurationS } : {}),
+                ...(aspectRatio && usesVideoFormat(creationMode) ? { aspect_ratio: aspectRatio } : {}),
+                ...(targetDurationS && usesVideoFormat(creationMode) ? { target_duration_s: targetDurationS } : {}),
             };
             const thread = await api('POST', `/api/workspaces/${workspace.id}/conversations`, payload);
             const threadPath = `/api/workspaces/${workspace.id}/conversations/${thread.id}`;
@@ -391,8 +391,8 @@ export function FolderPage() {
                 ...(offered?.key ? { model: offered.key } : {}),
                 ...(chosenEffort ? { effort: chosenEffort } : {}),
                 ...(creationMode ? { creation_mode: creationMode } : {}),
-                ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
-                ...(targetDurationS ? { target_duration_s: targetDurationS } : {}),
+                ...(aspectRatio && usesVideoFormat(creationMode) ? { aspect_ratio: aspectRatio } : {}),
+                ...(targetDurationS && usesVideoFormat(creationMode) ? { target_duration_s: targetDurationS } : {}),
                 ...(uploadedIds.length > 0 ? { files: uploadedIds } : {}),
             });
             setText('');
