@@ -41,8 +41,8 @@ final class VoiceOverTest extends AgentTestCase
         $this->openAi->answers[] = self::sound(1000);
 
         $list = $this->json($this->request('GET', '/admin/api/voices', $admin));
-        self::assertSame(['openai', 'elevenlabs', 'piper'], array_column($list['data'], 'key'));
-        self::assertSame([true, false, false], array_column($list['data'], 'configured'));
+        self::assertSame(['openai', 'elevenlabs', 'google', 'piper'], array_column($list['data'], 'key'));
+        self::assertSame([true, false, false, false], array_column($list['data'], 'configured'));
         self::assertSame(Voices::SAMPLE, $list['sample']);
         self::assertStringNotContainsString('sk-test', json_encode($list) ?: '', 'Never the key.');
 

@@ -66,19 +66,21 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
             );
         }
 
-        $this->validator->validateRequest($request, ['sdp' => 'required|string|max:65536']);
+        $this->validator->validateRequest($request, ['sdp' => 'nullable|string|max:65536']);
         $body = (array) $request->getParsedBody();
+        $google = $this->sessions->usesGoogle('assistant');
+        // Without an offer the browser asks who speaks: Google opens at once, OpenAI waits for its WebRTC offer.
+        if (trim((string) ($body['sdp'] ?? '')) === '' && !$google) {
+            return new JsonResponse(['provider' => 'openai']);
+        }
         $courses = $this->assistant->readableIn($workspace, $user);
         [$course, $lesson] = $this->resolveScope($body, $courses, $workspace);
         $ctx = $this->assistant->voiceContext($workspace, $user, $courses, $course, $lesson);
 
         try {
-            $session = $this->sessions->openLearner(
-                (string) $body['sdp'],
-                $ctx['history'],
-                $ctx['reading'],
-                $ctx['extracts'],
-            );
+            $session = $google
+                ? $this->sessions->openLearnerGoogle($ctx['history'], $ctx['reading'], $ctx['extracts'])
+                : $this->sessions->openLearner((string) $body['sdp'], $ctx['history'], $ctx['reading'], $ctx['extracts']);
         } catch (RuntimeException $e) {
             throw new HttpException(
                 message: $e->getMessage(),
@@ -86,7 +88,7 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
                 errorCode: 'voice_unavailable',
             );
         }
-        $session['voice_id'] = $this->voices->open($workspace, $user, $session['model']);
+        $session['voice_id'] = $this->voices->open($workspace, $user, LiveSessions::meteredModel($session));
 
         return new JsonResponse($session);
     }

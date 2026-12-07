@@ -54,6 +54,7 @@ final class VoiceModeTest extends AgentTestCase
     {
         (new ReflectionProperty(ConversationToolbox::class, 'tools'))->setValue($this->service(ConversationToolbox::class), $this->realTools);
         $this->realtime(new FakeGuardedClient([]), null);
+        $this->google(null, null);
         parent::tearDown();
     }
 
@@ -105,17 +106,56 @@ final class VoiceModeTest extends AgentTestCase
         self::assertArrayHasKey('parameters', $brain['tools'][0]);
     }
 
-    public function testWithoutAnOfferNothingIsOpened(): void
+    public function testWithoutAnOfferNothingIsOpenedButWhoSpeaksIsSaid(): void
     {
         $id = $this->thread();
 
+        // The first call of the browser asks who speaks (06/12): OpenAI, which then waits for its WebRTC offer.
         $response = $this->request('POST', "$this->base/$id/voice/session", $this->c->creator, []);
 
-        self::assertSame(400, $response->getStatusCode(), (string) $response->getBody());
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        self::assertSame(['provider' => 'openai'], $this->json($response));
         self::assertSame([], $this->openAi->requests);
     }
 
-    public function testWithoutAnOpenAiKeyTheMessageIsClear(): void
+    public function testWithGoogleChosenOneTokenLockedToTheSetupOpensAtOnce(): void
+    {
+        $this->google('google', 'AIza-test-key');
+        $this->openAi->answers = [new Response\JsonResponse(['name' => 'auth_tokens/one-use'], 200)];
+        $id = $this->thread();
+        $this->said($id, 'user', 'Je veux un tuto sur Word');
+
+        // No WebRTC offer: the browser opens the socket itself with the token.
+        $response = $this->request('POST', "$this->base/$id/voice/session", $this->c->creator, []);
+
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        $session = $this->json($response);
+        self::assertSame('google', $session['provider']);
+        self::assertSame('auth_tokens/one-use', $session['token']);
+        self::assertSame(LiveSessions::GOOGLE_MODEL, $session['model']);
+        self::assertSame(LiveSessions::GOOGLE_SOCKET, $session['socket']);
+        self::assertTrue(\Ramsey\Uuid\Uuid::isValid($session['voice_id'] ?? ''));
+        self::assertStringNotContainsString('AIza-test-key', (string) $response->getBody(), 'The key never leaves the server.');
+        self::assertCount(1, $this->openAi->requests);
+        $sent = $this->openAi->requests[0];
+        self::assertSame('https://generativelanguage.googleapis.com/v1beta/auth_tokens', (string) $sent->getUri());
+        self::assertSame('AIza-test-key', $sent->getHeaderLine('x-goog-api-key'));
+        $body = json_decode((string) $sent->getBody(), true);
+        self::assertSame(1, $body['uses']);
+        $setup = $body['bidiGenerateContentSetup'];
+        self::assertSame('models/' . LiveSessions::GOOGLE_MODEL, $setup['model']);
+        $said = $setup['systemInstruction']['parts'][0]['text'];
+        self::assertStringContainsString('ne vaut jamais confirmation', $said);
+        self::assertStringContainsString('Je veux un tuto sur Word', $said, 'The last exchanges of the thread.');
+        $names = array_column($setup['tools'][0]['functionDeclarations'], 'name');
+        sort($names);
+        $expected = array_column($this->service(ConversationToolbox::class)->definitions(), 'name');
+        sort($expected);
+        self::assertSame($expected, $names);
+        self::assertArrayHasKey('parametersJsonSchema', $setup['tools'][0]['functionDeclarations'][0]);
+    }
+
+    public function testWithoutAKeyTheMessageNamesNoSupplier(): void
     {
         $this->realtime($this->openAi, null);
         $id = $this->thread();
@@ -124,7 +164,8 @@ final class VoiceModeTest extends AgentTestCase
 
         self::assertSame(503, $response->getStatusCode());
         self::assertSame('voice_unavailable', $this->json($response)['code']);
-        self::assertStringContainsString('clé OpenAI', $this->json($response)['message']);
+        // The supplier is never named to a customer (07/12): the back office alone reads the real message.
+        self::assertSame(\Shared\Domain\ProviderNames::NEUTRAL, $this->json($response)['message']);
         self::assertSame([], $this->openAi->requests);
     }
 
@@ -316,6 +357,13 @@ final class VoiceModeTest extends AgentTestCase
             self::assertSame($uses, $answered, 'Every tool_use answered by a tool_result, once.');
             self::assertSame('tool_result', $next[0]['type'], 'The results come first.');
         }
+    }
+
+    private function google(?string $provider, ?string $key): void
+    {
+        $sessions = $this->service(LiveSessions::class);
+        (new ReflectionProperty(LiveSessions::class, 'chatProvider'))->setValue($sessions, $provider);
+        (new ReflectionProperty(LiveSessions::class, 'googleKey'))->setValue($sessions, $key);
     }
 
     private function realtime(FakeGuardedClient $http, ?string $key): void

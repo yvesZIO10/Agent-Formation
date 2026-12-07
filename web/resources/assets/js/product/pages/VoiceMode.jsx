@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { api, cn, humanError, meterVoice } from '../lib';
+import { openGoogleLive } from '../media/googleLive';
 import { Button } from '../ui/button';
 import { Tooltip } from '../ui/tooltip';
 
@@ -128,13 +129,13 @@ function classifyVoiceError(rawMessage, errObj = null) {
     if (/insufficient_quota|credit_balance_exhausted|no credits remaining|billing/i.test(hay)) {
         return {
             fatal: true,
-            message: 'Crédits OpenAI épuisés : rechargez votre compte OpenAI pour utiliser le mode vocal en direct.',
+            message: 'Le mode vocal est momentanément indisponible. Réessayez plus tard ; si cela continue, prévenez le support de DemoBox.',
         };
     }
     if (/invalid_api_key|incorrect api key|authentication/i.test(hay)) {
         return {
             fatal: true,
-            message: 'Clé API OpenAI invalide : vérifiez la configuration dans les réglages.',
+            message: 'Le mode vocal n’est pas disponible pour le moment. Prévenez le support de DemoBox.',
         };
     }
     return {
@@ -343,6 +344,9 @@ export function VoiceProvider({ children }) {
     const runRef = useRef(null);
 
     const sendRaw = useCallback((event) => {
+        if (runRef.current?.google) {
+            return runRef.current.send(event);
+        }
         const dc = runRef.current?.dc;
         if (dc && dc.readyState === 'open') {
             try {
@@ -395,6 +399,7 @@ export function VoiceProvider({ children }) {
         clearTimeout(run.pause.assistant);
         clearInterval(run.heartbeat);
         run.endVoice?.();
+        run.google?.close();
         run.mic?.getTracks().forEach((track) => track.stop());
         const dc = run.dc;
         const pc = run.pc;
@@ -420,7 +425,7 @@ export function VoiceProvider({ children }) {
     }, []);
 
     const connectSession = useCallback(async (target, opts = {}) => {
-        const { isReconnect = false, attempt = 0, postConnectNote = null } = opts;
+        const { isReconnect = false, attempt = 0, postConnectNote = null, handle = null } = opts;
 
         // Clean any prior WebRTC transport without clearing owner state on reconnect.
         teardownTransport(!isReconnect);
@@ -452,6 +457,10 @@ export function VoiceProvider({ children }) {
             lastUserQuestion: '',
             lastSources: [],
             wasConnected: false,
+            // Gemini Live (06/12): its socket, the handle to resume with, and the names of the tools it called.
+            google: null,
+            handle,
+            toolNames: {},
         };
         runRef.current = run;
 
@@ -459,6 +468,18 @@ export function VoiceProvider({ children }) {
         setState(isReconnect ? 'reconnecting' : 'connecting');
 
         const send = (event) => {
+            if (run.google) {
+                if (run.disposed) return false;
+                // The events of GPT-Live, said the way of Gemini: notes as context, tool outputs as tool responses.
+                if (event.type === 'session.thinking.append' || event.type === 'session.commentary.append') {
+                    return run.google.note(event.content);
+                }
+                if (event.type === 'response.item.create' && event.item?.type === 'function_call_output') {
+                    return run.google.answer(event.item.call_id, run.toolNames[event.item.call_id] || '', event.item.output);
+                }
+                // Gemini goes on by itself after a tool: nothing to ask.
+                return true;
+            }
             if (run.disposed || run.dc?.readyState !== 'open') {
                 return false;
             }
@@ -571,6 +592,7 @@ export function VoiceProvider({ children }) {
             writeRole('assistant');
         };
         run.flushAll = flushAll;
+        run.send = send;
 
         // Full-duplex safe buffering: user and assistant transcripts accumulate independently
         // so interleaved deltas never shatter sentences into dozens of 1-word POST /voice/items calls.
@@ -599,6 +621,7 @@ export function VoiceProvider({ children }) {
                 connectSession(target, {
                     isReconnect: true,
                     attempt: nextAttempt,
+                    handle: run.handle,
                     postConnectNote: activeToolRef.current
                         ? `[État en direct] Connexion rétablie pendant « ${activeToolRef.current.label} ». Poursuis naturellement.`
                         : '[État en direct] Connexion vocale rétablie automatiquement. Continue naturellement là où nous en étions.',
@@ -783,6 +806,69 @@ export function VoiceProvider({ children }) {
             }
         };
 
+        const speaking = () => {
+            setState(activeToolRef.current ? 'working' : 'speaking');
+            clearTimeout(run.quiet);
+            run.quiet = setTimeout(() => {
+                if (!run.disposed) {
+                    setState(activeToolRef.current ? 'working' : 'listening');
+                }
+            }, 1200);
+        };
+
+        const handleGoogle = (type, data) => {
+            if (run.disposed) return;
+            switch (type) {
+                case 'ready':
+                    clearTimeout(run.connectTimeout);
+                    run.connectTimeout = null;
+                    run.wasConnected = true;
+                    run.reconnectAttempt = 0;
+                    setErrorMessage(null);
+                    setState(activeToolRef.current ? 'working' : 'listening');
+                    if (postConnectNote) {
+                        send({ type: 'session.thinking.append', content: postConnectNote });
+                    }
+                    break;
+                case 'heard':
+                    heard('user', data);
+                    break;
+                case 'said':
+                    heard('assistant', data);
+                    speaking();
+                    break;
+                case 'speaking':
+                    speaking();
+                    break;
+                case 'turn':
+                    scheduleWrite('user', 550);
+                    scheduleWrite('assistant', 350);
+                    break;
+                case 'tools':
+                    executeCalls(data.map((call) => {
+                        run.toolNames[call.id] = call.name;
+                        return { call_id: call.id, name: call.name, arguments: JSON.stringify(call.args || {}) };
+                    }));
+                    break;
+                case 'handle':
+                    run.handle = data;
+                    break;
+                // Google closes the socket about every 10 minutes: the call goes on, resumed with the last handle.
+                case 'away':
+                case 'closed':
+                    if (activeRef.current && run.wasConnected) {
+                        scheduleReconnect(type === 'away' ? null : 'La session vocale s\'est fermée.');
+                    }
+                    break;
+                case 'error':
+                    if (activeRef.current) {
+                        scheduleReconnect('Erreur sur le canal vocal.');
+                    }
+                    break;
+                default:
+            }
+        };
+
         const createAnalyser = (stream) => {
             const analyser = run.context.createAnalyser();
             analyser.fftSize = 512;
@@ -804,6 +890,35 @@ export function VoiceProvider({ children }) {
 
             run.context = new AudioContext();
             run.mineAnalyser = createAnalyser(run.mic);
+
+            const asked = await api('POST', `${target.path}/voice/session`, { ...(target.sessionBody || {}) }).catch(() => null);
+            if (run.disposed) return;
+            if (asked?.provider === 'google') {
+                run.endVoice = meterVoice(asked.voice_id, (refused) => {
+                    teardownTransport(true);
+                    setState('error');
+                    setErrorMessage(refused?.message || __('The credit of the company is used up.'));
+                });
+                run.google = await openGoogleLive({
+                    socket: asked.socket,
+                    token: asked.token,
+                    model: asked.model,
+                    handle: run.handle,
+                    mic: run.mic,
+                    context: run.context,
+                    onEvent: handleGoogle,
+                });
+                run.saidAnalyser = run.google.analyser;
+                if (run.context.state === 'suspended') {
+                    run.context.resume().catch(() => {});
+                }
+                run.connectTimeout = setTimeout(() => {
+                    if (!run.disposed && !run.wasConnected && activeRef.current) {
+                        scheduleReconnect('Délai de connexion vocale dépassé.');
+                    }
+                }, 12000);
+                return;
+            }
 
             run.pc = new RTCPeerConnection();
             run.audio = new Audio();
@@ -1208,7 +1323,7 @@ export function VoiceConsole({ onOpenVideo, compact = false }) {
                     <div className="grid min-w-0 flex-1 gap-1.5">
                         <p className="text-sm font-semibold text-label-1">Activer le mode vocal en direct</p>
                         <p className="text-xs leading-relaxed text-label-2">
-                            {__('In the voice mode, your voice goes to OpenAI, which answers you aloud. The dictation stays on our server.')}
+                            {'En mode oral, votre voix est transmise à notre service vocal, qui vous répond à voix haute. La dictée, elle, reste sur notre serveur.'}
                         </p>
                         {!compact && (
                             <p className="text-xs text-label-3">

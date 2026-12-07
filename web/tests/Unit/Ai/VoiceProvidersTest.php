@@ -132,6 +132,37 @@ final class VoiceProvidersTest extends TestCase
     }
 
     /** A mono 16-bit WAV of this many samples. */
+    public function testGoogleSendsTheTextAndMakesItsPcmAWavWithItsCost(): void
+    {
+        // Half a second of 24 kHz PCM, as Gemini TTS gives it, and what the call used.
+        $http = self::fake(new Response\JsonResponse([
+            'candidates' => [['content' => ['parts' => [['inlineData' => ['mimeType' => 'audio/L16;codec=pcm;rate=24000', 'data' => base64_encode(str_repeat("\0\0", 12000))]]]]]],
+            'usageMetadata' => ['promptTokenCount' => 20, 'candidatesTokenCount' => 13],
+        ]));
+        $google = new \Ai\Infrastructure\Voice\GoogleVoice($http, new RequestFactory(), new StreamFactory(), self::KEY);
+        $speech = $google->synthesize('Cliquez sur « Valider ».', 'Puck');
+
+        self::assertSame(500, $speech->durationMs);
+        self::assertGreaterThan(0, $google->costMicroUsd('x', $speech));
+        self::assertTrue($http->httpsOnly, 'Only over HTTPS.');
+        $request = $http->requests[0];
+        self::assertSame('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent', (string) $request->getUri());
+        self::assertSame(self::KEY, $request->getHeaderLine('x-goog-api-key'));
+        $body = json_decode((string) $request->getBody(), true);
+        self::assertSame(['AUDIO'], $body['generationConfig']['responseModalities']);
+        self::assertSame('Puck', $body['generationConfig']['speechConfig']['voiceConfig']['prebuiltVoiceConfig']['voiceName']);
+        self::assertSame('Cliquez sur « Valider ».', $body['contents'][0]['parts'][0]['text']);
+
+        // An unknown voice falls back on the one of the back office; no key, no call.
+        $none = self::fake();
+        try {
+            (new \Ai\Infrastructure\Voice\GoogleVoice($none, new RequestFactory(), new StreamFactory()))->synthesize('x');
+            self::fail('Without a key, nothing is called.');
+        } catch (VoiceUnavailable) {
+            self::assertSame([], $none->requests);
+        }
+    }
+
     private static function wav(int $rate, int $samples): string
     {
         return Speech::fromPcm(str_repeat("\0\0", $samples), $rate)->wav;

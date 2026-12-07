@@ -73,7 +73,50 @@ final class WebinarLiveSessions
         private ?WebinarRelayClient $relay = null,
         #[Inject(LlmGateway::class)]
         private ?LlmGateway $llm = null,
+        #[Inject(LiveSessions::class)]
+        private ?LiveSessions $liveSessions = null,
     ) {
+    }
+
+    /** Google speaks to each attendee when the back office says so; the shared voice of a room stays on OpenAI. */
+    public function usesGoogle(): bool
+    {
+        return $this->liveSessions?->usesGoogle('webinar') === true;
+    }
+
+    /**
+     * Opens the voice of one attendee or a rehearsal with the supplier the back office chose.
+     *
+     * @param array{webinar:array<string,mixed>,workspace:WorkspaceEntity,registration:?array<string,mixed>,is_dry_run:bool,participant_name:string} $ctx
+     * @return array<string,string>
+     */
+    public function openFor(array $ctx, string $rawSdp): array
+    {
+        if ($this->usesGoogle()) {
+            return $this->openLiveGoogle($ctx);
+        }
+        if (trim($rawSdp) === '' || strlen($rawSdp) > 65536) {
+            throw new InvalidArgumentException('Offre SDP WebRTC invalide.');
+        }
+
+        // RFC 4566 / Pion WebRTC requires a trailing newline on the SDP offer.
+        return $this->openLiveSession($ctx, str_ends_with($rawSdp, "\n") ? $rawSdp : ($rawSdp . "\r\n"));
+    }
+
+    /**
+     * The Agent Live with Gemini Live, for one attendee or a rehearsal: one model hears, runs the show and speaks.
+     *
+     * @param array{webinar:array<string,mixed>,workspace:WorkspaceEntity,registration:?array<string,mixed>,is_dry_run:bool,participant_name:string} $ctx
+     * @return array{provider:string,token:string,model:string,socket:string,session_id:string}
+     */
+    public function openLiveGoogle(array $ctx): array
+    {
+        if ($this->liveSessions === null) {
+            throw new RuntimeException('La voix en direct n’est pas disponible sur cette plateforme.');
+        }
+        [$persona, $brain, $tools] = $this->liveSetup($ctx);
+
+        return $this->liveSessions->googleToken($persona . "\n\n" . $brain, LiveSessions::googleFunctions($tools));
     }
 
     /**
@@ -530,7 +573,7 @@ final class WebinarLiveSessions
             'slides' => $slides,
             'polls' => $polls,
             'turns' => $turns,
-            'voice_available' => trim((string) $this->apiKey) !== '',
+            'voice_available' => trim((string) $this->apiKey) !== '' || $this->usesGoogle(),
             'live_browser_available' => $this->demoBrowser !== null && $this->demoBrowser->isConfigured(),
             'shared_relay' => ($agentMode === Webinars::AGENT_WEBINAR && $this->relay !== null && $this->relay->isConfigured())
                 ? $this->relay->issueJoinTicket($ctx, ($ctx['is_dry_run'] || !empty($ctx['is_host'])) ? 'host' : 'attendee')
@@ -539,18 +582,13 @@ final class WebinarLiveSessions
     }
 
     /**
-     * Opens a dedicated GPT-Live (`gpt-live-1.1`) WebRTC session for this participant/rehearsal.
+     * The persona, the run of show and the tools of an Agent Live, the same whichever supplier speaks.
      *
      * @param array{webinar:array<string,mixed>,workspace:WorkspaceEntity,registration:?array<string,mixed>,is_dry_run:bool,participant_name:string} $ctx
-     * @return array{sdp:string,session_id:string,model:string}
+     * @return array{0:string,1:string,2:list<array<string,mixed>>}
      */
-    public function openLiveSession(array $ctx, string $sdpOffer): array
+    private function liveSetup(array $ctx): array
     {
-        $key = trim((string) $this->apiKey);
-        if ($key === '') {
-            throw new RuntimeException('L’animateur vocal GPT-Live n’est pas disponible : la clé OpenAI n’est pas réglée sur cette plateforme.');
-        }
-
         $webinar = $ctx['webinar'];
         $slides = $this->slidesForRoom($webinar['id'], true);
         $rawLiveCfg = is_string($webinar['live_demo_config_json'] ?? null) ? json_decode($webinar['live_demo_config_json'], true) : [];
@@ -573,27 +611,50 @@ final class WebinarLiveSessions
         $agentMode = Webinars::cleanAgentMode($webinar['agent_mode'] ?? Webinars::AGENT_SALES);
         $stageType = Webinars::cleanStageType($webinar['stage_type'] ?? Webinars::STAGE_LIVE_APP);
 
-        $voice = in_array((string) $webinar['voice'], LiveSessions::VOICES, true)
-            ? (string) $webinar['voice']
+        return [
+            $this->voicePersonaPrompt($ctx),
+            $this->brainRunOfShowPrompt($ctx, $slides, $allowedLiveTools),
+            $this->toolDefinitions($allowedLiveTools, $hasLiveBrowser, $slides !== [], $agentMode, $hasDeck, $stageType),
+        ];
+    }
+
+    /**
+     * Opens a dedicated GPT-Live (`gpt-live-1.1`) WebRTC session for this participant/rehearsal.
+     *
+     * @param array{webinar:array<string,mixed>,workspace:WorkspaceEntity,registration:?array<string,mixed>,is_dry_run:bool,participant_name:string} $ctx
+     * @return array{sdp:string,session_id:string,model:string}
+     */
+    public function openLiveSession(array $ctx, string $sdpOffer): array
+    {
+        $key = trim((string) $this->apiKey);
+        if ($key === '') {
+            throw new RuntimeException('L’animateur vocal GPT-Live n’est pas disponible : la clé OpenAI n’est pas réglée sur cette plateforme.');
+        }
+
+        [$persona, $brainPrompt, $tools] = $this->liveSetup($ctx);
+        $voice = in_array((string) $ctx['webinar']['voice'], LiveSessions::VOICES, true)
+            ? (string) $ctx['webinar']['voice']
             : LiveSessions::DEFAULT_VOICE;
 
         $model = trim((string) $this->model) ?: LiveSessions::DEFAULT_MODEL;
         $brain = trim((string) $this->brain) ?: LiveSessions::DEFAULT_BRAIN;
 
         // RFC 4566 / Pion WebRTC requires CRLF termination on the final line of an SDP offer.
-        $sdpOffer = rtrim($sdpOffer, "\r\n") . "\r\n";
+        $sdpOffer = rtrim($sdpOffer, "
+") . "
+";
 
         $body = [
             'session' => [
                 'model' => $model,
-                'instructions' => $this->voicePersonaPrompt($ctx),
+                'instructions' => $persona,
                 'audio' => ['output' => ['voice' => $voice]],
                 'delegation' => [
                     'type' => 'responses',
                     'responses' => [
                         'model' => $brain,
-                        'instructions' => $this->brainRunOfShowPrompt($ctx, $slides, $allowedLiveTools),
-                        'tools' => $this->toolDefinitions($allowedLiveTools, $hasLiveBrowser, $slides !== [], $agentMode, $hasDeck, $stageType),
+                        'instructions' => $brainPrompt,
+                        'tools' => $tools,
                         'tool_choice' => 'auto',
                         'parallel_tool_calls' => false,
                     ],

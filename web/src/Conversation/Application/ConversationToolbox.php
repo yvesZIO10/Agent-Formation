@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Conversation\Application;
 
+use Shared\Domain\ProviderNames;
 use Conversation\Domain\Entities\ConversationEntity;
 use Throwable;
 use User\Domain\Entities\UserEntity;
@@ -90,7 +91,8 @@ class ConversationToolbox
             return [$tool->call($conversation, $user, $input), false];
         } catch (Throwable $e) {
             // What Claude reads: the message, never a trace or a path.
-            return [['error' => $e->getMessage()] + ($e instanceof ToolRefusal ? ['shown' => $e->shown] : []), true];
+            // A supplier of the platform is never named to the creator, even through the agent (07/12).
+            return [['error' => ProviderNames::hide($e->getMessage())] + ($e instanceof ToolRefusal ? ['shown' => ProviderNames::hide($e->shown)] : []), true];
         }
     }
 }

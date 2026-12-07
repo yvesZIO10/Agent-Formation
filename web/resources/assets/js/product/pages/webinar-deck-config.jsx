@@ -276,7 +276,7 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
                                 <Badge variant="outline">{__(':n slide(s)', { n: deckPages.length || webinar.deck_info.page_count })}</Badge>
                                 <Badge variant="success" className="gap-1" data-testid="webinar-shared-live-badge">
                                     <Radio className="size-3" />
-                                    {__('1-to-N GPT-Live shared')}
+                                    {'Une voix partagée par toute la salle'}
                                 </Badge>
                                 {totalScriptMin > 0 && (
                                     <span className="text-label-3">
