@@ -1,0 +1,28 @@
+# Node 1 — Control Plane overlay (Lot 11, PR 11.2).
+# Stacked on top of docker-compose.yml + docker-compose.prod.yml:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:docker-compose.control.yml
+#
+# Runs only Caddy, PHP/Nginx (`app`), MySQL, Qdrant and `webinar-relay` on Node 1 (e.g. Hetzner CPX31).
+# Heavy compute workers (`media-worker`, `film-studio`, `demo-browser`) run on Node 2 via
+# `docker-compose.workers.yml` over the Hetzner Private Network / WireGuard tunnel.
+
+services:
+  app:
+    # Published ONLY on Node 1's private network IP so Node 2 workers reach `PLATFORM_URL`
+    # without traversing the public internet. Caddy remains the sole public ingress (80/443).
+    ports: !override
+      - "${CONTROL_PRIVATE_IP:?CONTROL_PRIVATE_IP must be set in .env (Node 1 private IP)}:8080:8080"
+    environment:
+      DEMO_BROWSER_URL: "http://${WORKERS_PRIVATE_IP:?WORKERS_PRIVATE_IP must be set in .env (Node 2 private IP)}:3100"
+      DEMO_BROWSER_HEALTH_CHECK: "true"
+    # Lets Nginx `/live-browser/*` resolve `http://demo-browser:3100` straight to Node 2.
+    extra_hosts:
+      - "demo-browser:${WORKERS_PRIVATE_IP:?WORKERS_PRIVATE_IP must be set in .env (Node 2 private IP)}"
+
+  # Heavy workers are moved off Node 1 into an inactive profile so `docker compose up -d` never starts them here.
+  media-worker:
+    profiles: [workers-remote]
+  film-studio:
+    profiles: [workers-remote]
+  demo-browser:
+    profiles: [workers-remote]

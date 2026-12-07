@@ -13,6 +13,7 @@ use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Route;
+use Learning\Application\DemoBrowserClient;
 use Presentation\Middlewares\SecurityHeadersMiddleware;
 use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
@@ -49,6 +50,7 @@ final class HealthRequestHandler implements RequestHandlerInterface
         #[Inject('config.dirs.private')]
         private string $privateDir,
         private ?CacheInterface $cache = null,
+        private ?DemoBrowserClient $demoBrowser = null,
     ) {
     }
 
@@ -99,6 +101,10 @@ final class HealthRequestHandler implements RequestHandlerInterface
             $backup = self::lastBackup($this->privateDir);
             $checks['backup'] = $backup !== null && time() - $backup <= self::BACKUP_MAX_AGE;
         }
+        $checkDemoBrowser = filter_var(env('DEMO_BROWSER_HEALTH_CHECK', false), FILTER_VALIDATE_BOOLEAN);
+        if ($checkDemoBrowser && $this->demoBrowser !== null) {
+            $checks['demo_browser'] = $this->isDemoBrowserHealthy();
+        }
         try {
             $this->cache?->set(self::CACHE_KEY, $checks, ReadinessRequestHandler::CACHE_SECONDS);
         } catch (Throwable) {
@@ -116,5 +122,16 @@ final class HealthRequestHandler implements RequestHandlerInterface
         $time = @filemtime($file);
 
         return $time === false ? null : $time;
+    }
+
+    private function isDemoBrowserHealthy(): bool
+    {
+        try {
+            $res = $this->demoBrowser?->health();
+
+            return is_array($res) && (($res['ok'] ?? false) === true || ($res['status'] ?? '') === 'ok');
+        } catch (Throwable) {
+            return false;
+        }
     }
 }
