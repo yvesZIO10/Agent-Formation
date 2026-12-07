@@ -8,7 +8,7 @@ Dernière mise à jour : 07/12/2026, avec le **Lot 13 — PR 13.1** sur la branc
 
 ## 1. En un coup d'œil
 
-- **Lot 13 — PR 13.1 : Enrichissement `guide.json` (`rejeu.rs` + `demo-browser`) et `SimulationBuilder` auto-généré / Lot 8** (◐, branche `feat/lot13-pr1-mirror-guide-builder`).
+- **Lot 13 — PR 13.1 : Enrichissement `guide.json` (`rejeu.rs` + `demo-browser`) et `SimulationBuilder` auto-généré / Lot 8** (☑, fusionnée le 07/12).
   - **Enrichissement `guide.json` unifié (`agent/src/rejeu.rs` + `demo-browser/cloud-capture.mjs`)** : `HotspotRect` strictement borné dans le viewport + coordonnées normalisées `norm_rect` (`[0..1]`, indépendant du scaling HiDPI Windows), `expected_input` caviardé pour tout champ sensible (mot de passe, OTP, jeton, secret), capture avant action (`avant_{n}.jpg` / `step_{n}_before.jpg`), 100 % rétrocompatible avec les anciens `guide.json`.
   - **`SimulationBuilder` & régénération Lot 8** : migration `Version20261207232000` (`media_asset.simulation_manifest`), `SimulationBuilder::buildForAsset()` & `buildFromCloudGuide()` (stockage des captures sous `media/{workspaceId}/...` couvert par la purge RGPD/DPA, zéro base64 en BDD, `ProviderNames::hide()`), auto-généré à `MediaAssets::complete()` & `CloudCaptureRunner::run(..., 'record')` et auto-régénéré à `TutorialReplays::validate()` (Lot 8).
 - **Lot 12 — PR 12.3 : Routage `execution_target` dans le chat créateur, `browser:cloud_capture:minute` et parcours Essai offert `C13`** (☑, fusionnée le 07/12, `#303` — **Lot 12 Cloud Capture Web clôturé**).
