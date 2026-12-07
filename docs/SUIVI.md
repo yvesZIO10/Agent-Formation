@@ -8,7 +8,7 @@ Dernière mise à jour : 07/12/2026, avec le Plan Maître 2027 (`docs/PLAN-2027.
 
 ## 1. En un coup d'œil
 
-- **Lot 11 — PR 11.1 : Durcissement sécurité, isolation webinaires publics & 2FA TOTP** (◐, branche `feat/lot11-pr1-securite-2fa`, en attente de fusion ; plan complet dans `docs/PLAN-2027.md`).
+- **Lot 11 — PR 11.1 : Durcissement sécurité, isolation webinaires publics & 2FA TOTP** (☑, fusionnée le 07/12 ; plan complet dans `docs/PLAN-2027.md`).
   - **Isolation des webinaires publics** : `PublicWebinarIsolationTest` couvre désormais sur MySQL les 14 routes publiques de salle live (`/api/public/webinars/{slug}/live/*`), les routes funnel (brouillons et webinaires réservés à l'entreprise masqués), les attaques inter-entreprises par UUID (questions, sondages, clés audio, traversée de chemin) et le secret du relais interne (`/api/internal/webinar-relay/*`).
   - **CSP complète en mode actif** : `SecurityHeadersMiddleware` applique désormais la politique complète dans `Content-Security-Policy` (plus de doublon `Report-Only`), en autorisant `https:` et `wss:` (voix live et Google Live) sur HTTPS, et le stockage HTTP local + `ws:` uniquement en HTTP local.
   - **Double authentification 2FA TOTP (RFC 6238)** : tables `user_totp` et `user_totp_recovery_code` (migration `Version20261207150000`, classées dans `PrivacyDatabaseEraser`), secret chiffré par `EncrypterInterface` lié à l'utilisateur, protection anti-rejeu (`last_used_step`), 8 codes de secours hachés à usage unique, jeton de challenge 5 min refusé comme cookie de session par `UserJwt`, limitation de tentatives (`POST /api/auth/two-factor`), support sur connexion mot de passe et OAuth, et écrans dédiés dans Mon compte › Sécurité et Connexion.
