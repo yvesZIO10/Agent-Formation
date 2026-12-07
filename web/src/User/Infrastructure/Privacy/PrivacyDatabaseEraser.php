@@ -169,6 +169,8 @@ final class PrivacyDatabaseEraser
                 foreach (
                     [
                         'federated_identity',
+                        'user_totp_recovery_code',
+                        'user_totp',
                         // No workspace_id on these two: the roles someone holds, and who is reading a procedure, by name.
                         'org_role_member',
                         'kb_sop_presence',
