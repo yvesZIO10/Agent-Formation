@@ -15,6 +15,7 @@ use Presentation\Security\CanonicalPublicUrl;
 use Ramsey\Uuid\Uuid;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\Role;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -381,6 +382,10 @@ final class Webinars
         }
         if (array_key_exists('visibility', $changes)) {
             $updates['visibility'] = self::cleanVisibility($changes['visibility']);
+        }
+        // the public list of the site (/webinaires) is the platform's: only the super-admin puts a webinar in it
+        if (array_key_exists('listed', $changes) && $actor->getRole() === Role::ADMIN) {
+            $updates['listed'] = (bool) $changes['listed'] ? 1 : 0;
         }
         if (array_key_exists('product_url', $changes)) {
             $updates['product_url'] = self::cleanProductUrl($changes['product_url']);
@@ -1362,6 +1367,48 @@ final class Webinars
      *
      * @return list<array<string,mixed>>
      */
+    /**
+     * The public list of the site (/webinaires): the webinars the super-admin listed, public, scheduled or active, the
+     * next session first; those on demand come last. A webinar with only a date leaves the list once it is over.
+     *
+     * @return list<array{slug:string,path:string,title:string,subtitle:?string,status:string,schedule_mode:string,next_starts_at:?int,duration_min:int,agent_name:string}>
+     */
+    public function listedPublic(): array
+    {
+        $rows = $this->db->fetchAllAssociative(
+            "SELECT slug, title, subtitle, status, schedule_mode, starts_at, duration_min, timezone, agent_name, webinar_config_json
+             FROM webinar
+             WHERE listed = 1 AND visibility IN ('public', 'both') AND status IN ('scheduled', 'live')",
+        );
+        $now = time();
+        $items = [];
+        foreach ($rows as $row) {
+            $mode = (string) $row['schedule_mode'];
+            $next = $mode === self::SCHEDULE_EVERGREEN ? null : WebinarSchedule::effectiveStartsAt($row);
+            if ($next !== null && $next + (int) $row['duration_min'] * 60 < $now) {
+                $next = null;
+            }
+            // without a session to come, only a webinar also open on demand stays in the list
+            if ($next === null && $mode === self::SCHEDULE_FIXED) {
+                continue;
+            }
+            $items[] = [
+                'slug' => (string) $row['slug'],
+                'path' => '/w/' . $row['slug'],
+                'title' => (string) $row['title'],
+                'subtitle' => is_string($row['subtitle']) && $row['subtitle'] !== '' ? $row['subtitle'] : null,
+                'status' => (string) $row['status'],
+                'schedule_mode' => $mode,
+                'next_starts_at' => $next,
+                'duration_min' => (int) $row['duration_min'],
+                'agent_name' => is_string($row['agent_name']) && trim($row['agent_name']) !== '' ? trim($row['agent_name']) : self::DEFAULT_AGENT_NAME,
+            ];
+        }
+        usort($items, static fn (array $a, array $b): int => [$a['next_starts_at'] === null, $a['next_starts_at']] <=> [$b['next_starts_at'] === null, $b['next_starts_at']]);
+
+        return $items;
+    }
+
     public function catalogueOnboardingAgents(WorkspaceEntity $workspace, UserEntity $learner): array
     {
         $wsBytes = $workspace->getId()->getValue()->getBytes();
@@ -1684,6 +1731,7 @@ final class Webinars
             'agent_mode' => self::cleanAgentMode($row['agent_mode'] ?? self::AGENT_SALES),
             'stage_type' => self::cleanStageType($row['stage_type'] ?? self::STAGE_LIVE_APP),
             'visibility' => self::cleanVisibility($row['visibility'] ?? self::VISIBILITY_PUBLIC),
+            'listed' => (bool) ($row['listed'] ?? false),
             'deck_kb_item_id' => is_string($row['deck_kb_item_id'] ?? null) ? Uuid::fromBytes($row['deck_kb_item_id'])->toString() : null,
             'product_url' => is_string($row['product_url'] ?? null) && trim($row['product_url']) !== ''
                 ? trim($row['product_url'])

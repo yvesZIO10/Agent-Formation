@@ -1,12 +1,14 @@
-import { Activity, Building2, DatabaseBackup, KeyRound, LockKeyhole, Server } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Activity, ArrowUpRight, Building2, Check, DatabaseBackup, FileText, KeyRound, LockKeyhole, Server, ShieldCheck } from 'lucide-react';
 import { __ } from '../../base/translate';
-import { boot } from '../lib';
+import { boot, cn } from '../lib';
+import { Badge } from '../ui/misc';
 import { PublicFrame, policyLinks } from '../ui/public-frame';
 import { landingCta, landingFrame } from './welcome';
-import { BracketAction, BracketBadge, BracketIcon, CtaButton } from './welcome/ConversePrimitives';
+import { BracketAction, BracketBadge, BracketIcon, CtaButton, HatchDivider } from './welcome/ConversePrimitives';
 import { ConverseSecurity } from './welcome/ConverseSecurity';
 import { LandingFooter } from './welcome/LandingFooter';
-import { Reveal, card, h2, mono, wrap } from './modules/FilmPage';
+import { Reveal, card, h2, mono, still, useSeen, wrap } from './modules/FilmPage';
 
 /**
  * What protects the data, each said as the code does it (checked file by file for PR 4): the workspace filter and its
@@ -52,70 +54,150 @@ const protections = () => [
     },
 ];
 
-/** « Security »: the guarantees around the agent, then what protects the data, the documents, and who to ask. */
+/** What the isolation test reaches, as another company would try it (WorkspaceIsolationTest). */
+const attempts = () => [__('Courses'), __('Videos'), __('Teams'), __('Certificates'), __('Subscription')];
+
+/** The isolation test, played as a console: each attempt of another company is refused, one line after the other. */
+function IsolationConsole() {
+    const ref = useRef(null);
+    const seen = useSeen(ref);
+    const lines = attempts();
+    const [shown, setShown] = useState(0);
+    useEffect(() => {
+        if (!seen) return undefined;
+        if (still()) { setShown(lines.length + 1); return undefined; }
+        const timer = setInterval(() => setShown((n) => (n > lines.length ? n : n + 1)), 420);
+        return () => clearInterval(timer);
+    }, [seen, lines.length]);
+    const done = shown > lines.length;
+
+    return (
+        <div ref={ref} className="relative mx-auto w-full max-w-lg">
+            <div className="pointer-events-none absolute -inset-10 rounded-full bg-[#FA5D19]/[0.08] blur-3xl" aria-hidden />
+            <div className={cn(card, 'relative overflow-hidden shadow-[0_30px_70px_-35px_rgba(17,17,19,0.45)]')}>
+                <div className="flex items-center justify-between gap-3 border-b border-hairline bg-surface-2/60 px-5 py-3 dark:border-white/[0.08]">
+                    <span className="flex gap-1.5" aria-hidden>
+                        <span className="size-2.5 rounded-full bg-label-3/30" />
+                        <span className="size-2.5 rounded-full bg-label-3/30" />
+                        <span className="size-2.5 rounded-full bg-[#FA5D19]/70" />
+                    </span>
+                    <span className={cn(mono, 'truncate text-label-3')}>{__('Isolation test')}</span>
+                </div>
+                <div className="grid gap-2.5 px-5 py-5 font-mono text-[12.5px]">
+                    <p className="text-label-3">{__('As the owner of another company…')}</p>
+                    {lines.map((l, i) => (
+                        <div
+                            key={l}
+                            className="flex items-center justify-between gap-3 transition-all duration-300"
+                            style={{ opacity: shown > i ? 1 : 0, transform: shown > i ? 'none' : 'translateY(4px)' }}
+                        >
+                            <span className="truncate text-label-2"><span className="text-label-3">→ </span>{l}</span>
+                            <span className="inline-flex shrink-0 items-center gap-1.5 text-[#FA5D19]">{__('refused')}<Check className="size-3.5" aria-hidden /></span>
+                        </div>
+                    ))}
+                </div>
+                <div
+                    className={cn('flex items-center gap-3 border-t border-hairline px-5 py-4 transition-colors duration-500 dark:border-white/[0.08]', done ? 'bg-[#FA5D19]/[0.08]' : 'bg-surface-2/40')}
+                    aria-live="polite"
+                >
+                    <ShieldCheck className={cn('size-5 shrink-0 transition-colors duration-500', done ? 'text-[#FA5D19]' : 'text-label-3')} aria-hidden />
+                    <p className="text-sm text-label-1">
+                        {done ? __('Every address tried: no leak.') : __('Trying every address…')}
+                    </p>
+                </div>
+            </div>
+            <p className="relative mt-4 text-center text-xs leading-5 text-label-3">
+                {__('Run at every change of the code. A new address cannot go in without being added to this test.')}
+            </p>
+        </div>
+    );
+}
+
+/** « Security »: the isolation test, the guarantees around the agent, what protects the data, the documents. */
 export function SecuritePage() {
     const cta = landingCta();
     const documents = policyLinks();
+    const status = boot.contact?.status;
     return (
         <PublicFrame fullBleed showBasket={false} signOutRedirect="/" footer={<LandingFooter />} {...landingFrame(cta)}>
-            <section className={`${wrap} pb-0 sm:pb-0`}>
-                <Reveal className="flex max-w-3xl flex-col gap-6">
-                    <BracketBadge>{__('Trust')}</BracketBadge>
-                    <h1 className="text-balance font-editorial text-4xl font-medium leading-[1.05] tracking-[-0.02em] text-label-1 sm:text-6xl">
-                        {__('Security, proven')}{' '}
-                        <span className="italic text-[#FA5D19]">{__('in the code.')}</span>
-                    </h1>
-                    <p className="max-w-xl text-base leading-7 text-label-2">
-                        {__('An agent that drives your software has to be held. Here is what holds it, and what protects the courses, the videos and the people of your company: only what the platform really does.')}
-                    </p>
-                </Reveal>
+            <section className="overflow-clip bg-ground text-label-1">
+                <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-14 sm:px-8 sm:py-20 lg:grid-cols-12">
+                    <Reveal className="flex flex-col gap-6 lg:col-span-6">
+                        <BracketBadge>{__('Trust')}</BracketBadge>
+                        <h1 className="font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] sm:text-5xl lg:text-[56px]">
+                            {__('Security, proven')}{' '}
+                            <span className="italic text-[#FA5D19]">{__('in the code.')}</span>
+                        </h1>
+                        <p className="text-base leading-7 text-label-2">
+                            {__('An agent that drives your software has to be held. Here is what holds it, and what protects the courses, the videos and the people of your company: only what the platform really does.')}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-3">
+                            <CtaButton cta={cta} />
+                            <BracketAction href="/contact">{__('Write to us')}</BracketAction>
+                        </div>
+                    </Reveal>
+                    <div className="lg:col-span-6">
+                        <IsolationConsole />
+                    </div>
+                </div>
             </section>
 
+            <HatchDivider />
             <ConverseSecurity />
 
-            <section className={wrap}>
-                <Reveal className="mb-10 flex flex-col gap-5">
-                    <BracketBadge>{__('Your data')}</BracketBadge>
-                    <h2 className={h2}>
-                        {__('What protects')}{' '}
-                        <span className="text-[#FA5D19]">{__('your company.')}</span>
-                    </h2>
-                </Reveal>
-                <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-                    {protections().map(({ icon: Icon, title, text, proof }, i) => (
-                        <Reveal key={title} delay={(i % 3) * 100} className={`${card} flex flex-col justify-between gap-6 p-6`}>
-                            <div className="flex flex-col items-start gap-5">
-                                <BracketIcon><Icon className="size-5" aria-hidden /></BracketIcon>
+            <HatchDivider />
+            <section className="bg-surface text-label-1">
+                <div className={cn(wrap, 'flex flex-col gap-10')}>
+                    <Reveal className="flex max-w-2xl flex-col gap-5">
+                        <BracketBadge>{__('Your data')}</BracketBadge>
+                        <h2 className={h2}>
+                            {__('What protects')}{' '}
+                            <span className="text-[#FA5D19]">{__('your company.')}</span>
+                        </h2>
+                    </Reveal>
+                    <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+                        {protections().map(({ icon: Icon, title, text, proof }, i) => (
+                            <Reveal key={title} delay={(i % 3) * 100} className={cn(card, 'group flex flex-col gap-5 p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FA5D19]/40')}>
+                                <div className="flex items-start justify-between gap-3">
+                                    <BracketIcon><Icon className="size-5" aria-hidden /></BracketIcon>
+                                    <Badge variant="outline">{proof}</Badge>
+                                </div>
                                 <div className="grid gap-2">
                                     <h3 className="text-lg font-semibold tracking-tight text-label-1">{title}</h3>
                                     <p className="text-sm leading-6 text-label-2">{text}</p>
                                 </div>
-                            </div>
-                            <span className={`${mono} text-[#FA5D19]`}>{proof}</span>
-                        </Reveal>
-                    ))}
+                            </Reveal>
+                        ))}
+                    </div>
                 </div>
             </section>
 
-            <section className={`${wrap} pt-0 sm:pt-0`}>
-                <Reveal className={`${card} flex flex-col items-start gap-6 p-8 sm:flex-row sm:items-center sm:justify-between sm:p-10`}>
-                    <div className="grid gap-3">
-                        <h2 className="text-balance font-editorial text-2xl font-medium leading-tight text-label-1 sm:text-3xl">
+            <HatchDivider />
+            <section className="bg-surface-2/45 text-label-1">
+                <div className={cn(wrap, 'grid gap-10 lg:grid-cols-12 lg:items-center')}>
+                    <Reveal className={cn('flex flex-col gap-5', documents.length > 0 || status ? 'lg:col-span-6' : 'lg:col-span-12')}>
+                        <BracketBadge>{__('Your IT department')}</BracketBadge>
+                        <h2 className={h2}>
                             {__('A question from your IT department?')}{' '}
                             <span className="text-[#FA5D19]">{__('We answer it.')}</span>
                         </h2>
-                        {(documents.length > 0 || boot.contact?.status) && (
-                            <div className="flex flex-wrap gap-x-5 gap-y-2">
-                                {documents.map(([key, href, label]) => <BracketAction key={key} href={href}>{label}</BracketAction>)}
-                                {boot.contact?.status && <BracketAction href={boot.contact.status}>{__('Service status')}</BracketAction>}
-                            </div>
-                        )}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-3">
-                        <BracketAction href="/contact">{__('Write to us')}</BracketAction>
-                        <CtaButton cta={cta} />
-                    </div>
-                </Reveal>
+                        <div className="flex flex-wrap items-center gap-3">
+                            <BracketAction href="/contact">{__('Write to us')}</BracketAction>
+                            <CtaButton cta={cta} />
+                        </div>
+                    </Reveal>
+                    {(documents.length > 0 || status) && (
+                        <Reveal delay={120} className={cn(card, 'divide-y divide-hairline overflow-hidden lg:col-span-6 dark:divide-white/[0.08]')}>
+                            {[...documents.map(([key, href, label]) => ({ key, href, label, icon: FileText })), ...(status ? [{ key: 'status', href: status, label: __('Service status'), icon: Activity }] : [])].map((d) => (
+                                <a key={d.key} href={d.href} className="group flex items-center gap-4 px-6 py-4 transition-colors hover:bg-surface-2/60">
+                                    <d.icon className="size-4 shrink-0 text-[#FA5D19]" aria-hidden />
+                                    <span className="flex-1 text-sm font-medium text-label-1">{d.label}</span>
+                                    <ArrowUpRight className="size-4 text-label-3 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
+                                </a>
+                            ))}
+                        </Reveal>
+                    )}
+                </div>
             </section>
         </PublicFrame>
     );

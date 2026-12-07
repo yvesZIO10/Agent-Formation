@@ -15,7 +15,7 @@ import { LandingFooter } from './welcome/LandingFooter';
 import { ConverseComparison } from './welcome/ConverseComparison';
 import { HatchDivider } from './welcome/ConversePrimitives';
 import { ConverseFinalCta } from './welcome/ConverseFinalCta';
-import { Award, FileText, Film, GraduationCap, Radio, RefreshCw, Smartphone, Sparkles, Users, Waypoints } from 'lucide-react';
+import { Award, BookOpen, FileText, Film, GraduationCap, LifeBuoy, Radio, RefreshCw, Smartphone, Sparkles, Users, Waypoints } from 'lucide-react';
 import { modulePages, modulePath } from './modules/content';
 import { solutionPages, solutionPath } from './solutions/content';
 
@@ -39,7 +39,7 @@ export function landingCta() {
 
 /**
  * The three wide menus of the landing and the product pages (ui/mega-menu.jsx): Product (the three modules and the
- * courses), Solutions (the needs of a company, pages/solutions) and Learners (what their teams find). Every entry
+ * courses), Solutions (the needs of a company, pages/solutions), Learners (what their teams find) and Resources (pages/resources). Every entry
  * leads to a page or a section that exists.
  */
 function landingMenus() {
@@ -114,6 +114,24 @@ function landingMenus() {
                 { badge: __('The film'), title: __('Learners, told in 33 seconds'), href: learners },
             ],
         },
+        {
+            label: __('Resources'),
+            columns: [
+                {
+                    title: __('To get started'),
+                    items: [
+                        { label: __('Help centre'), text: __('From the first workstation to your teams\' certificates.'), href: '/aide', icon: LifeBuoy },
+                        { label: __('Guides'), text: __('How companies train their teams on their software.'), href: '/guides', icon: BookOpen },
+                        { label: __('What\'s new'), text: __('What has changed in DemoBox, version after version.'), href: '/nouveautes', icon: Sparkles },
+                        { label: __('Webinars'), text: __('The next live sessions, hosted by an AI agent.'), href: '/webinaires', icon: Radio },
+                    ],
+                },
+            ],
+            featuredTitle: __('In the spotlight'),
+            featured: [
+                { accent: true, badge: __('Help'), title: __('Film a first tutorial'), text: __('From the request in the chat to the video in the library.'), href: '/aide/filmer-un-premier-tuto' },
+            ],
+        },
     ];
 }
 
@@ -127,7 +145,7 @@ export function landingFrame(cta) {
         announcement: { text: __('Pilot programme open: limited places.'), action: __('Find out more'), href: '/#pilote' },
         menus: landingMenus(),
         links: [
-            { label: __('How it works'), href: '/#comment-ca-marche' },
+            { label: __('How it works'), href: '/#comment-ca-marche', wide: true },
             { label: __('Pricing'), href: '/tarifs' },
             { label: __('Contact'), href: '/contact' },
         ],

@@ -21,7 +21,7 @@ const navLink = (active) => cn(
         : 'text-label-2 hover:text-label-1 dark:text-label-2 dark:hover:text-[#F5F5F4]',
 );
 
-const firecrawlPill = 'inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#111111]/[0.06] px-3.5 text-[13px] font-medium text-label-1 transition-colors duration-150 hover:bg-[#111111]/[0.11] dark:bg-white/[0.09] dark:text-label-1 dark:hover:bg-white/[0.15] [&_svg]:size-3.5 [&_svg]:shrink-0';
+const firecrawlPill = 'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#111111]/[0.06] px-3.5 text-[13px] font-medium text-label-1 transition-colors duration-150 hover:bg-[#111111]/[0.11] dark:bg-white/[0.09] dark:text-label-1 dark:hover:bg-white/[0.15] [&_svg]:size-3.5 [&_svg]:shrink-0';
 
 const mobileRow = (active) => cn(
     'flex h-10 items-center gap-2.5 rounded-lg px-3 text-sm transition-colors duration-150 [&_svg]:size-4 [&_svg]:shrink-0',
@@ -106,9 +106,10 @@ export function PublicFrame({
                     </div>
 
                     {/* Center: Clean Firecrawl-style navigation links */}
-                    <nav className={cn('hidden items-center justify-center gap-7', links ? 'lg:flex' : 'md:flex')} aria-label={__('Main menu')}>
+                    <nav className={cn('hidden items-center justify-center gap-7', links ? 'lg:flex lg:gap-5 xl:gap-6' : 'md:flex')} aria-label={__('Main menu')}>
                         {menus?.map((m) => <MegaMenu key={m.label} menu={m} triggerClassName={navLink(false)} />)}
-                        {links ? links.map((l) => <a key={l.href} href={l.href} className={navLink(false)}>{l.label}</a>) : <>
+                        {/* a link marked `wide` waits for a wide screen: below it, the menus already lead there */}
+                        {links ? links.map((l) => <a key={l.href} href={l.href} className={cn(navLink(false), l.wide && 'hidden xl:inline-flex')}>{l.label}</a>) : <>
                         <NavLink to="/formations" end className={({ isActive }) => navLink(isActive)}>
                             {__('Courses')}
                         </NavLink>

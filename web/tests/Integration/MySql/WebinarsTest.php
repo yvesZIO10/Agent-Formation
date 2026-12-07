@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Integration\MySql;
 
 use Conversation\Domain\Entities\ConversationEntity;
+use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\Role;
 
 /**
  * Lot 10, PR 1 : Webinar Studio CRUD, ordered Run-of-Show slides, status & schedule guards,
@@ -124,6 +126,41 @@ final class WebinarsTest extends AgentTestCase
         self::assertCount(2, $list);
         self::assertSame(200, $this->request('DELETE', "$this->base/webinars/{$copy['id']}", $this->c->creator)->getStatusCode());
         self::assertCount(1, $this->json($this->request('GET', "$this->base/webinars", $this->c->creator))['data']);
+    }
+
+    public function testOnlyThePlatformListsAWebinarOnTheSite(): void
+    {
+        $wid = $this->json($this->request('POST', "$this->base/webinars", $this->c->creator, [
+            'title' => 'Webinaire DemoBox en direct',
+            'schedule_mode' => 'fixed',
+        ]))['data']['id'];
+        $this->request('PUT', "$this->base/webinars/$wid/slides", $this->c->creator, [
+            'slides' => [['kind' => 'slide', 'title' => 'Bienvenue', 'content' => ['heading' => 'Bienvenue']]],
+        ]);
+        $scheduled = $this->request('PATCH', "$this->base/webinars/$wid", $this->c->creator, [
+            'status' => 'scheduled',
+            'starts_at' => (new \DateTimeImmutable('+3 days'))->format(DATE_ATOM),
+        ]);
+        self::assertSame(200, $scheduled->getStatusCode(), (string) $scheduled->getBody());
+        $listedOnSite = fn (): bool => str_contains((string) $this->request('GET', '/webinaires', null)->getBody(), 'Webinaire DemoBox en direct');
+
+        // a company cannot advertise on the site of the platform: its « listed » is ignored
+        $byCreator = $this->request('PATCH', "$this->base/webinars/$wid", $this->c->creator, ['listed' => true]);
+        self::assertFalse($this->json($byCreator)['data']['listed']);
+        self::assertFalse($listedOnSite());
+
+        // the creator becomes the super-admin of the platform
+        $this->scope()->global(function (): void {
+            $this->em()->find(UserEntity::class, $this->c->creator->getId())->setRole(Role::ADMIN);
+            $this->em()->flush();
+        });
+        $byPlatform = $this->request('PATCH', "$this->base/webinars/$wid", $this->c->creator, ['listed' => true]);
+        self::assertTrue($this->json($byPlatform)['data']['listed']);
+        self::assertTrue($listedOnSite());
+
+        // kept to the company, it leaves the list
+        $this->request('PATCH', "$this->base/webinars/$wid", $this->c->creator, ['visibility' => 'workspace']);
+        self::assertFalse($listedOnSite());
     }
 
     public function testDraftWebinarAndNavigateToolsWorkFromConversation(): void

@@ -65,6 +65,10 @@ export function LandingFooter() {
                             <Item href="/#comment-ca-marche">{__('How it works')}</Item>
                             <Item href="/tarifs">{__('Pricing')}</Item>
                             <Item href="/#questions">{__('Questions')}</Item>
+                            <Item href="/aide">{__('Help centre')}</Item>
+                            <Item href="/guides">{__('Guides')}</Item>
+                            <Item href="/nouveautes">{__('What\'s new')}</Item>
+                            <Item href="/webinaires">{__('Webinars')}</Item>
                             <Item href="/contact">{__('Contact')}</Item>
                         </Column>
                         <Column title={__('Courses')}>
