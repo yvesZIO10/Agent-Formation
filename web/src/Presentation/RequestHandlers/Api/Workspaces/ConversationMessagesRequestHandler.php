@@ -54,6 +54,7 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
             'model' => 'nullable|string|max:191',
             'effort' => 'nullable|string|max:16',
             'creation_mode' => 'nullable|string|in:tutorial,capsule,webinar,course',
+            'execution_target' => 'nullable|string|in:workstation,cloud',
             'aspect_ratio' => 'nullable|string|in:16:9,1:1,9:16',
             'target_duration_s' => 'nullable|integer|min:5|max:600',
             'files' => 'nullable|array|max:10',
@@ -64,6 +65,7 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
         $model = $body->model ?? null;
         $effort = $body->effort ?? null;
         $creationMode = $body->creation_mode ?? null;
+        $executionTarget = $body->execution_target ?? null;
         $hasAspect = is_object($body) && property_exists($body, 'aspect_ratio');
         $aspectRatio = $hasAspect ? ($body->aspect_ratio === null ? null : (string) $body->aspect_ratio) : null;
         $hasDuration = is_object($body) && property_exists($body, 'target_duration_s');
@@ -96,6 +98,9 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
             }
             if ($creationMode !== null) {
                 $conversation->useCreationMode((string) $creationMode);
+            }
+            if ($executionTarget !== null) {
+                $conversation->useExecutionTarget((string) $executionTarget);
             }
             if ($hasAspect) {
                 $conversation->useAspectRatio($aspectRatio);

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Conversation\Application\Tools;
 
+use Agent\Application\CloudBrowserSessions;
 use Agent\Application\TrainingRequests;
+use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Domain\ValueObjects\TrainingRequestStatus;
 use Agent\Domain\ValueObjects\TrainingSoftware;
 use Ai\Application\Agent\AgentContext;
@@ -26,6 +28,7 @@ final class CreateTrainingRequestTool extends TrainingTool implements AgentToolI
         TrainingRequests $requests,
         WorkspaceMembershipRepositoryInterface $memberships,
         private EntityManagerInterface $em,
+        private ?CloudBrowserSessions $cloudSessions = null,
     ) {
         parent::__construct($requests, $memberships);
     }
@@ -50,6 +53,7 @@ final class CreateTrainingRequestTool extends TrainingTool implements AgentToolI
                 'application' => ['type' => 'string', 'description' => "Seulement pour software=application, tout logiciel autre que Word, Excel, PowerPoint, Access ou un site : "
                     . "son nom tel que le créateur le dit (« Sage 100 Comptabilité »), ou son emplacement sur le poste (C:\\...\\logiciel.exe). "
                     . "L'agent le cherche parmi les logiciels installés du poste."],
+                'execution_target' => ['type' => 'string', 'enum' => ['workstation', 'cloud'], 'description' => "Cible d'exécution : 'workstation' (PC Windows appairé, par défaut) ou 'cloud' (navigateur cloud sans installation, uniquement pour software=web)."],
             ], ['prompt', 'software']),
         ];
     }
@@ -94,8 +98,35 @@ final class CreateTrainingRequestTool extends TrainingTool implements AgentToolI
         $name = trim((string) ($input['fichier'] ?? ''));
         $sample = ($name === '' || $conversation === null) ? null : $this->sample($conversation, $name);
         $application = isset($input['application']) ? trim((string) $input['application']) : null;
+
+        $requestedTarget = isset($input['execution_target']) && is_string($input['execution_target'])
+            ? strtolower(trim($input['execution_target']))
+            : ($conversation?->getExecutionTarget() ?? TrainingRequestEntity::EXECUTION_TARGET_WORKSTATION);
+        $executionTarget = ($requestedTarget === TrainingRequestEntity::EXECUTION_TARGET_CLOUD && $software === TrainingSoftware::WEB)
+            ? TrainingRequestEntity::EXECUTION_TARGET_CLOUD
+            : TrainingRequestEntity::EXECUTION_TARGET_WORKSTATION;
+
+        $cloudSession = null;
+        if ($executionTarget === TrainingRequestEntity::EXECUTION_TARGET_CLOUD && $this->cloudSessions !== null && $url !== null && $url !== '') {
+            try {
+                $domain = CloudBrowserSessions::extractDomain($url);
+                $cloudSession = $this->cloudSessions->findActiveForDomain($workspace, $domain);
+            } catch (InvalidArgumentException) {
+                $cloudSession = null;
+            }
+        }
+
         try {
-            $request = $this->requests->create($workspace, $user, $prompt, $software, $url ?: null, $application ?: null);
+            $request = $this->requests->create(
+                $workspace,
+                $user,
+                $prompt,
+                $software,
+                $url ?: null,
+                $application ?: null,
+                $executionTarget,
+                $cloudSession,
+            );
         } catch (InvalidArgumentException) {
             throw new RuntimeException($software === TrainingSoftware::APPLICATION
                 ? 'Pour un autre logiciel, il faut son nom (255 caractères au plus) ou son emplacement sur le poste.'
@@ -106,8 +137,13 @@ final class CreateTrainingRequestTool extends TrainingTool implements AgentToolI
         }
         $conversation?->attach($request);
 
-        return ['created' => true, 'next' => "Le PC du créateur va explorer la tâche et proposer un scénario. "
-            . "Si `workstation.state` n'est pas `online`, dis-le au créateur avec `workstation.hint`."]
+        $next = $executionTarget === TrainingRequestEntity::EXECUTION_TARGET_CLOUD
+            ? ($cloudSession !== null
+                ? 'La session web cloud chiffrée est prête : le navigateur cloud va explorer la tâche et proposer un scénario.'
+                : 'Aucune session web cloud active n’est connectée pour ce domaine : invite le créateur à connecter le site depuis Postes › Sessions web cloud.')
+            : "Le PC du créateur va explorer la tâche et proposer un scénario. Si `workstation.state` n'est pas `online`, dis-le au créateur avec `workstation.hint`.";
+
+        return ['created' => true, 'execution_target' => $executionTarget, 'cloud_session_ready' => $cloudSession !== null, 'next' => $next]
             + $this->requests->progress($request);
     }
 

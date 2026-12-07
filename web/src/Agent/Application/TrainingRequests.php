@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Agent\Application;
 
 use Agent\Domain\Entities\AgentRunEntity;
+use Agent\Domain\Entities\CloudBrowserSessionEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Domain\Entities\WorkstationEntity;
 use Agent\Domain\ValueObjects\WorkstationStatus;
@@ -50,6 +51,8 @@ final class TrainingRequests
         TrainingSoftware $software,
         ?string $url = null,
         ?string $application = null,
+        string $executionTarget = TrainingRequestEntity::EXECUTION_TARGET_WORKSTATION,
+        ?CloudBrowserSessionEntity $cloudSession = null,
     ): TrainingRequestEntity {
         if ($software === TrainingSoftware::WEB && ($url === null || trim($url) === '')) {
             throw new InvalidArgumentException('The address of the page is required for a website.');
@@ -60,8 +63,15 @@ final class TrainingRequests
         }
 
         $request = new TrainingRequestEntity($workspace, $user, $prompt, $software, $url, $application);
+        $request->setExecutionTarget($executionTarget);
+        if ($cloudSession !== null) {
+            $request->useCloudSession($cloudSession);
+        }
         $this->em->persist($request);
-        $this->journal('agent.request.created', $user, $request, ['software' => $software->value]);
+        $this->journal('agent.request.created', $user, $request, [
+            'software' => $software->value,
+            'execution_target' => $request->getExecutionTarget(),
+        ]);
 
         return $request;
     }
@@ -231,6 +241,8 @@ final class TrainingRequests
             'pause' => $request->getStatus()->isPaused() ? $request->getPauseState(false) : null,
             'prompt' => $request->getPrompt(),
             'software' => $request->getSoftware()->value,
+            'execution_target' => $request->getExecutionTarget(),
+            'cloud_session_id' => $request->getCloudSession() === null ? null : (string) $request->getCloudSession()->getId(),
             'version' => $request->getCurrentScenario()?->getNumber(),
             'rehearsed' => $request->isRehearsed(),
             'reason' => $request->getFailureReason(),

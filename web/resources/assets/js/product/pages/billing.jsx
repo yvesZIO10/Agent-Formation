@@ -252,6 +252,7 @@ const spentKinds = () => ({
     composio: __('Connected apps'),
     email: __('E-mails'),
     storage: __('Storage'),
+    browser: __('Cloud web capture'),
 });
 
 /**

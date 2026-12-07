@@ -252,6 +252,7 @@ export function FolderPage() {
 
     const [text, setText] = useState('');
     const [creationMode, setCreationMode] = useState(() => user?.preferences?.default_creation_mode || null);
+    const [executionTarget, setExecutionTarget] = useState('workstation');
     const [aspectRatio, setAspectRatio] = useState(null);
     const [targetDurationS, setTargetDurationS] = useState(null);
     const [model, setModel] = useState(null);
@@ -367,6 +368,7 @@ export function FolderPage() {
                 ...(offered?.key ? { model: offered.key } : {}),
                 ...(chosenEffort ? { effort: chosenEffort } : {}),
                 ...(creationMode ? { creation_mode: creationMode } : {}),
+                ...(creationMode === 'tutorial' ? { execution_target: executionTarget } : {}),
                 ...(aspectRatio && usesVideoFormat(creationMode) ? { aspect_ratio: aspectRatio } : {}),
                 ...(targetDurationS && usesVideoFormat(creationMode) ? { target_duration_s: targetDurationS } : {}),
             };
@@ -391,6 +393,7 @@ export function FolderPage() {
                 ...(offered?.key ? { model: offered.key } : {}),
                 ...(chosenEffort ? { effort: chosenEffort } : {}),
                 ...(creationMode ? { creation_mode: creationMode } : {}),
+                ...(creationMode === 'tutorial' ? { execution_target: executionTarget } : {}),
                 ...(aspectRatio && usesVideoFormat(creationMode) ? { aspect_ratio: aspectRatio } : {}),
                 ...(targetDurationS && usesVideoFormat(creationMode) ? { target_duration_s: targetDurationS } : {}),
                 ...(uploadedIds.length > 0 ? { files: uploadedIds } : {}),
@@ -627,6 +630,8 @@ export function FolderPage() {
                             }}
                             creationMode={creationMode}
                             setCreationMode={setCreationMode}
+                            executionTarget={executionTarget}
+                            setExecutionTarget={setExecutionTarget}
                             aspectRatio={aspectRatio}
                             setAspectRatio={setAspectRatio}
                             targetDurationS={targetDurationS}

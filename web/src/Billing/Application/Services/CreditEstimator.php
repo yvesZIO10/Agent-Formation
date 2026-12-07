@@ -22,6 +22,9 @@ final class CreditEstimator
         'make_film' => 2.50,
     ];
 
+    /** Average cloud browser capture minutes billed per recording pass (settled at actual runtime). */
+    private const CLOUD_CAPTURE_ESTIMATED_MINUTES = 3.0;
+
     public function __construct(
         private CreditRates $rates,
         private Credits $credits,
@@ -49,6 +52,12 @@ final class CreditEstimator
         }
 
         $estimatedCredits = round(CreditRates::priced($usd, $settings['default_margin']) * $perUsd, 2);
+        if ($toolName === 'start_recording' && ($input['execution_target'] ?? null) === 'cloud') {
+            $cloudCredits = $this->rates->creditsFor('browser:cloud_capture:minute', self::CLOUD_CAPTURE_ESTIMATED_MINUTES);
+            if ($cloudCredits !== null && $cloudCredits > 0.0) {
+                $estimatedCredits = round($estimatedCredits + $cloudCredits, 2);
+            }
+        }
         if ($estimatedCredits <= 0.0) {
             return null;
         }

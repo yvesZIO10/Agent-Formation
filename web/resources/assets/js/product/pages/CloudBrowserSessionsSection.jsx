@@ -338,9 +338,20 @@ export function CloudBrowserSessionsSection({ workspace }) {
         <section className="mb-8 grid min-w-0 gap-3" data-testid="cloud-browser-sessions">
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
-                    <div className="flex min-w-0 items-center gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <Cloud className="size-4 shrink-0 text-primary" aria-hidden />
                         <h2 className="min-w-0 truncate text-lg font-semibold">{__('Cloud web sessions')}</h2>
+                        {data?.quota?.discovery_mode && (
+                            <Badge
+                                variant={(data.quota.remaining ?? 0) === 0 ? 'warning' : 'outline'}
+                                data-testid="cloud-sessions-trial-badge"
+                            >
+                                {__('Free trial: :remaining/:limit captures left', {
+                                    remaining: data.quota.remaining ?? 0,
+                                    limit: data.quota.monthly_limit ?? 5,
+                                })}
+                            </Badge>
+                        )}
                     </div>
                     <p className="mt-0.5 text-sm text-muted-foreground">
                         {__('No password stored · Session encrypted for 30 days · 1-click revocation.')}

@@ -27,6 +27,9 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[ORM\Index(columns: ['workspace_id', 'status'])]
 class TrainingRequestEntity implements WorkspaceScoped
 {
+    public const EXECUTION_TARGET_WORKSTATION = 'workstation';
+    public const EXECUTION_TARGET_CLOUD = 'cloud';
+
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]
     private Id $id;
 
@@ -63,6 +66,14 @@ class TrainingRequestEntity implements WorkspaceScoped
     /** For `TrainingSoftware::APPLICATION` only: its name as the creator says it, or its location on the workstation. */
     #[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
     private ?string $application = null;
+
+    /** Lot 12, PR 12.3: Execution target (`workstation` Windows PC or `cloud` isolated browser). */
+    #[ORM\Column(name: 'execution_target', type: Types::STRING, length: 16, options: ['default' => 'workstation'])]
+    private string $executionTarget = self::EXECUTION_TARGET_WORKSTATION;
+
+    #[ORM\ManyToOne(targetEntity: CloudBrowserSessionEntity::class)]
+    #[ORM\JoinColumn(name: 'cloud_session_id', nullable: true, onDelete: 'SET NULL')]
+    private ?CloudBrowserSessionEntity $cloudSession = null;
 
     #[ORM\Column(type: Types::STRING, enumType: TrainingRequestStatus::class, length: 16)]
     private TrainingRequestStatus $status = TrainingRequestStatus::SUBMITTED;
@@ -148,6 +159,29 @@ class TrainingRequestEntity implements WorkspaceScoped
     public function getApplication(): ?string
     {
         return $this->application;
+    }
+
+    public function getExecutionTarget(): string
+    {
+        return $this->executionTarget;
+    }
+
+    public function setExecutionTarget(string $target): void
+    {
+        $clean = strtolower(trim($target));
+        $this->executionTarget = in_array($clean, [self::EXECUTION_TARGET_WORKSTATION, self::EXECUTION_TARGET_CLOUD], true)
+            ? $clean
+            : self::EXECUTION_TARGET_WORKSTATION;
+    }
+
+    public function getCloudSession(): ?CloudBrowserSessionEntity
+    {
+        return $this->cloudSession;
+    }
+
+    public function useCloudSession(?CloudBrowserSessionEntity $session): void
+    {
+        $this->cloudSession = $session;
     }
 
     public function getId(): Id

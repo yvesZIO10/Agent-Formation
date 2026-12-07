@@ -6,14 +6,25 @@ namespace Tests\Integration\MySql;
 
 use Agent\Application\CloudBrowserSessions;
 use Agent\Application\CloudCaptureRunner;
+use Agent\Application\TrainingRequests;
 use Agent\Domain\Entities\CloudBrowserSessionEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
+use Agent\Domain\Entities\WorkstationEntity;
 use Agent\Domain\ValueObjects\TrainingRequestStatus;
 use Agent\Domain\ValueObjects\TrainingSoftware;
 use Agent\Infrastructure\MediaStore;
+use Billing\Application\Services\CreditEstimator;
+use Billing\Application\Services\CreditMeter;
+use Billing\Application\Services\CreditRates;
+use Billing\Application\Services\Credits;
 use Billing\Application\Services\PlanEntitlements;
 use Billing\Domain\Exceptions\FeatureNotIncludedException;
+use Billing\Domain\Exceptions\InsufficientCreditsException;
+use Conversation\Application\Tools\StartRecordingTool;
+use Conversation\Domain\Entities\ConversationEntity;
 use Doctrine\DBAL\ParameterType;
+use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
+use Workspace\Domain\ValueObjects\Name;
 use InvalidArgumentException;
 use Learning\Application\DemoBrowserClient;
 use Psr\Http\Client\ClientInterface;
@@ -346,6 +357,204 @@ final class CloudCaptureEngineTest extends PaystackTestCase
         self::assertTrue($threwPlan);
     }
 
+    public function testCreditRateMeteringC19EstimateAndC13StandardDiscoveryQuota(): void
+    {
+        // 1. `browser:cloud_capture:minute` is listed in CreditRates under `platform`.
+        $rates = $this->service(CreditRates::class);
+        $cloudLine = null;
+        foreach ($rates->lines() as $line) {
+            if ($line['key'] === 'browser:cloud_capture:minute') {
+                $cloudLine = $line;
+                break;
+            }
+        }
+        self::assertNotNull($cloudLine);
+        self::assertSame('platform', $cloudLine['group']);
+        self::assertSame(1, $cloudLine['unit_size']);
+        self::assertSame('minute', $cloudLine['unit']);
+        self::assertGreaterThan(0.0, (float) $cloudLine['cost_usd']);
+
+        // Configure credit conversion settings so rates & estimator return positive credits.
+        $perUsd = new \ReflectionProperty($rates, 'perUsd');
+        $perUsd->setValue($rates, '100');
+        $margin = new \ReflectionProperty($rates, 'defaultMargin');
+        $margin->setValue($rates, '20');
+
+        // 2. C19 pre-estimation for `start_recording` includes `browser:cloud_capture:minute` when target is `cloud`.
+        $estimator = new CreditEstimator($rates, $this->service(Credits::class));
+        $wsEstimate = $estimator->forToolCall($this->company->workspace, 'start_recording', ['execution_target' => 'workstation']);
+        $cloudEstimate = $estimator->forToolCall($this->company->workspace, 'start_recording', ['execution_target' => 'cloud']);
+        self::assertNotNull($wsEstimate);
+        self::assertNotNull($cloudEstimate);
+        self::assertGreaterThan($wsEstimate['estimated_credits'], $cloudEstimate['estimated_credits']);
+
+        // 3. Conversation `execution_target` persists on POST /conversations & exposes quota on GET /cloud-sessions.
+        $convRes = $this->request('POST', "/api/workspaces/{$this->company->id()}/conversations", $this->company->creator, [
+            'creation_mode' => 'tutorial',
+            'execution_target' => 'cloud',
+        ]);
+        self::assertSame(201, $convRes->getStatusCode(), (string) $convRes->getBody());
+        $convJson = $this->json($convRes);
+        self::assertSame('tutorial', $convJson['creation_mode']);
+        self::assertSame('cloud', $convJson['execution_target']);
+
+        $sessionsRes = $this->request('GET', "/api/workspaces/{$this->company->id()}/cloud-sessions", $this->company->creator);
+        self::assertSame(200, $sessionsRes->getStatusCode());
+        $sessionsJson = $this->json($sessionsRes);
+        self::assertArrayHasKey('quota', $sessionsJson);
+        self::assertTrue($sessionsJson['quota']['discovery_mode']);
+        self::assertSame(PlanEntitlements::CLOUD_CAPTURE_STANDARD_MONTHLY_QUOTA, $sessionsJson['quota']['monthly_limit']);
+
+        // 4. Exhausted credits block cloud capture before contacting demo-browser.
+        $wsRef = $this->em()->find(\Workspace\Domain\Entities\WorkspaceEntity::class, $this->company->workspace->getId()->getValue());
+        $userRef = $this->em()->find(\User\Domain\Entities\UserEntity::class, $this->company->creator->getId()->getValue());
+        self::assertNotNull($wsRef);
+        self::assertNotNull($userRef);
+        $session = new CloudBrowserSessionEntity($wsRef, $userRef, 'erp.example.com', 'https://erp.example.com', 'Test App');
+        $this->service(CloudBrowserSessions::class)->encryptAndStore($session, ['cookies' => [], 'origins' => []], 0, 30);
+        $this->em()->persist($session);
+        $this->em()->flush();
+
+        $credits = $this->service(Credits::class);
+        $avail = (float) $credits->balance($wsRef)['available'];
+        if ($avail > 0) {
+            $credits->consume($wsRef, $userRef, 'test', $avail, 'exhaust-for-test');
+        }
+        $this->em()->flush();
+        $reloadedWs = $wsRef;
+        $reloadedSession = $session;
+
+        $responses = $this->service(ResponseFactoryInterface::class);
+        $streams = $this->service(StreamFactoryInterface::class);
+        $http = new class ($responses, $streams) implements ClientInterface {
+            public function __construct(
+                private ResponseFactoryInterface $responses,
+                private StreamFactoryInterface $streams,
+            ) {
+            }
+
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                return $this->responses->createResponse(200)
+                    ->withHeader('Content-Type', 'application/json')
+                    ->withBody($this->streams->createStream('{"ok":true,"guide":{"steps":[]}}'));
+            }
+        };
+        $runner = $this->makeRunner($http);
+        $threwCredits = false;
+        try {
+            $runner->run($reloadedWs, $reloadedSession, CloudCaptureRunner::MODE_EXPLORE);
+        } catch (InsufficientCreditsException) {
+            $threwCredits = true;
+        }
+        self::assertTrue($threwCredits);
+    }
+
+    public function testCloudRequestsNeverRouteToWindowsWorkstationsAndStartRecordingRunsInCloud(): void
+    {
+        // 1. Pair a Windows workstation for the creator.
+        $ws = new WorkstationEntity($this->company->workspace, new Name('PC Créateur'), $this->company->creator);
+        $token = (string) $ws->getToken();
+        $this->em()->persist($ws);
+
+        // 2. Create a cloud-targeted training request in SUBMITTED (waitingForARun).
+        $cloudSession = $this->createActiveSession($this->company, 'erp.example.com', 'https://erp.example.com/invoices');
+        $cloudReq = new TrainingRequestEntity(
+            $this->company->workspace,
+            $this->company->creator,
+            'Créer une facture cloud',
+            TrainingSoftware::WEB,
+            'https://erp.example.com/invoices',
+        );
+        $cloudReq->setExecutionTarget(TrainingRequestEntity::EXECUTION_TARGET_CLOUD);
+        $cloudReq->useCloudSession($cloudSession);
+        $this->em()->persist($cloudReq);
+        $this->em()->flush();
+
+        // 3. Windows workstation polling (/next) AND SSE (/stream?wait=0) MUST NOT pick up the cloud request!
+        $nextRes = $this->request('GET', '/api/agent/requests/next', null, [], ['Authorization' => 'Bearer ' . $token]);
+        self::assertSame(204, $nextRes->getStatusCode(), (string) $nextRes->getBody());
+
+        $streamRes = $this->request('GET', '/api/agent/stream?wait=0', null, [], ['Authorization' => 'Bearer ' . $token]);
+        self::assertSame(200, $streamRes->getStatusCode());
+        self::assertStringNotContainsString((string) $cloudReq->getId(), (string) $streamRes->getBody());
+
+        // 4. StartRecordingTool executes CloudCaptureRunner::run(..., 'record') when target is `cloud`.
+        $reloadedWs = $this->em()->find(\Workspace\Domain\Entities\WorkspaceEntity::class, $this->company->workspace->getId()->getValue());
+        $reloadedUser = $this->em()->find(\User\Domain\Entities\UserEntity::class, $this->company->creator->getId()->getValue());
+        $reloadedReq = $this->em()->find(TrainingRequestEntity::class, $cloudReq->getId()->getValue());
+        self::assertNotNull($reloadedWs);
+        self::assertNotNull($reloadedUser);
+        self::assertNotNull($reloadedReq);
+
+        // Transition request to VALIDATED with a rehearsed scenario v1.
+        $this->connection()->executeStatement(
+            'UPDATE training_request SET status = ? WHERE id = ?',
+            [TrainingRequestStatus::EXPLORING->value, $reloadedReq->getId()->getValue()->getBytes()],
+            [ParameterType::STRING, ParameterType::BINARY],
+        );
+        $this->em()->refresh($reloadedReq);
+        self::assertTrue($reloadedReq->propose(['etapes' => [['action' => 'click', 'selector' => '#save', 'label' => 'Enregistrer']]]));
+        self::assertTrue($reloadedReq->decide(true));
+
+        $conv = new ConversationEntity($reloadedWs, $reloadedUser, 'Tuto cloud');
+        $conv->useExecutionTarget('cloud');
+        $conv->attach($reloadedReq);
+        $this->em()->persist($conv);
+        $this->em()->flush();
+
+        $responses = $this->service(ResponseFactoryInterface::class);
+        $streams = $this->service(StreamFactoryInterface::class);
+        $http = new class ($responses, $streams) implements ClientInterface {
+            public function __construct(
+                private ResponseFactoryInterface $responses,
+                private StreamFactoryInterface $streams,
+            ) {
+            }
+
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                return $this->responses->createResponse(200)
+                    ->withHeader('Content-Type', 'application/json')
+                    ->withBody($this->streams->createStream(json_encode([
+                        'ok' => true,
+                        'auth_required' => false,
+                        'mode' => 'record',
+                        'duration_ms' => 2500,
+                        'size_bytes' => 95_000,
+                        'uploaded' => true,
+                        'guide' => ['version' => 1, 'steps' => []],
+                    ], JSON_THROW_ON_ERROR)));
+            }
+        };
+
+        $mediaStore = new class () extends MediaStore {
+            public function __construct()
+            {
+                parent::__construct('http://storage:8333', 'http://localhost:8333', 'test-bucket', 'ak', 'sk');
+            }
+
+            public function putUrl(string $key, int $seconds, bool $public = false): string
+            {
+                return 'https://r2.example.com/test-bucket/' . $key . '?X-Amz-Expires=' . $seconds;
+            }
+        };
+
+        $tool = new StartRecordingTool(
+            $this->service(TrainingRequests::class),
+            $this->service(WorkspaceMembershipRepositoryInterface::class),
+            $this->makeRunner($http, $mediaStore),
+            $this->service(CloudBrowserSessions::class),
+        );
+
+        $out = $tool->call($conv, $reloadedUser, ['version' => 1, 'execution_target' => 'cloud']);
+        self::assertSame('completed', $out['recording']);
+        self::assertSame('cloud', $out['execution_target']);
+        self::assertStringStartsWith("media/{$this->company->id()}/cloud-captures/", (string) $out['video_key']);
+        self::assertStringNotContainsString('poste', strtolower((string) $out['next']));
+        self::assertSame(TrainingRequestStatus::COMPLETED, $reloadedReq->getStatus());
+    }
+
     private function createActiveSession(Company $co, string $domain, string $url): CloudBrowserSessionEntity
     {
         $service = $this->service(CloudBrowserSessions::class);
@@ -382,6 +591,8 @@ final class CloudCaptureEngineTest extends PaystackTestCase
             $mediaStore ?? new MediaStore('', '', 'test', '', ''),
             $this->service(PlanEntitlements::class),
             $this->service(SecurityAuditTrail::class),
+            $this->service(Credits::class),
+            $this->service(CreditMeter::class),
         );
     }
 }

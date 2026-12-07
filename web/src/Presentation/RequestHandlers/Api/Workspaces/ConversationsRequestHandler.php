@@ -73,6 +73,7 @@ class ConversationsRequestHandler extends ConversationApi implements RequestHand
             'model' => 'nullable|string|max:120',
             'effort' => 'nullable|string|max:20',
             'creation_mode' => 'nullable|string|max:32',
+            'execution_target' => 'nullable|string|in:workstation,cloud',
             'aspect_ratio' => 'nullable|string|in:16:9,1:1,9:16',
             'target_duration_s' => 'nullable|integer|min:5|max:600',
         ]);
@@ -89,6 +90,9 @@ class ConversationsRequestHandler extends ConversationApi implements RequestHand
         }
         if (is_string($body['creation_mode'] ?? null) && trim($body['creation_mode']) !== '') {
             $conversation->useCreationMode(trim($body['creation_mode']));
+        }
+        if (is_string($body['execution_target'] ?? null) && trim($body['execution_target']) !== '') {
+            $conversation->useExecutionTarget(trim($body['execution_target']));
         }
         if (is_string($body['aspect_ratio'] ?? null) && trim($body['aspect_ratio']) !== '') {
             $conversation->useAspectRatio(trim($body['aspect_ratio']));

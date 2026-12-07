@@ -29,6 +29,7 @@ final class ConversationResource
             'model' => $conversation->getModel(),
             'effort' => $conversation->getEffort(),
             'creation_mode' => $conversation->getCreationMode(),
+            'execution_target' => $conversation->getExecutionTarget(),
             'aspect_ratio' => $conversation->getAspectRatio(),
             'target_duration_s' => $conversation->getTargetDurationS(),
             'folder_id' => $conversation->getFolder() === null ? null : (string) $conversation->getFolder()->getId(),

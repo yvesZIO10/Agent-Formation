@@ -47,7 +47,13 @@ class NextRequestRequestHandler extends WorkstationApi implements RequestHandler
 
         $waiting = $this->em->getRepository(TrainingRequestEntity::class)->findBy(
             // A validated request waits for the second click: only `recording_queued` is filmed.
-            ['status' => TrainingRequestStatus::waitingForARun(), 'requestedBy' => $owner],
+            // Cloud-targeted requests never route to Windows workstations (Lot 12, PR 12.3).
+            [
+                'workspace' => $ws->getWorkspace(),
+                'status' => TrainingRequestStatus::waitingForARun(),
+                'requestedBy' => $owner,
+                'executionTarget' => TrainingRequestEntity::EXECUTION_TARGET_WORKSTATION,
+            ],
             ['createdAt' => 'ASC', 'id.value' => 'ASC'],
             20,
         );

@@ -52605,3 +52605,33 @@ msgstr "Champ suivant (Tab)"
 
 msgid "Backspace"
 msgstr "Retour arrière"
+
+msgid "Cloud browser"
+msgstr "Navigateur cloud"
+
+msgid "Windows PC"
+msgstr "Poste Windows"
+
+msgid "Execution target"
+msgstr "Cible d’exécution"
+
+msgid "Execution target: Cloud browser"
+msgstr "Cible d’exécution : Navigateur cloud"
+
+msgid "Execution target: Windows PC"
+msgstr "Cible d’exécution : Poste Windows"
+
+msgid "Paired workstation (Desktop & Web)"
+msgstr "Poste appairé (Bureau & Web)"
+
+msgid "No install · Web apps"
+msgstr "Sans installation · Applications web"
+
+msgid "Free trial: :remaining/:limit captures left"
+msgstr "Essai offert : :remaining/:limit captures restantes"
+
+msgid "No cloud web session connected yet. Connect a site once to record without installing anything."
+msgstr "Aucune session web cloud connectée. Connectez un site une seule fois pour filmer sans rien installer."
+
+msgid "Cloud web capture"
+msgstr "Capture web cloud"
