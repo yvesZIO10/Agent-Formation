@@ -176,7 +176,7 @@ Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos
 | --- | --- | --- |
 | ⏸ | Les frais de chaque virement Paystack vers une entreprise : la plateforme ou l'entreprise ? | La plateforme les paie. Les frais de l'encaissement, eux, sont déjà retirés à l'entreprise |
 | ⏸ | Le prix d'un film d'atelier, et son plafond par entreprise | Rien n'est compté : un film coûte environ 5 $ à fabriquer. Seules limites : trois films non finis par entreprise, 30 $ au plus par essai |
-| ✓ | Supprimer les données d'essai locales | Fait le 07/12, sauvegarde de la base prise avant : les formations « Essai … (à supprimer) », Moussa Essai et ses achats, le coupon ESSAI30, le compte de reversement fictif, Support Essai, Créateur Essai, les salariés d'essai et leurs entreprises (Essai Appairage, Atelier Essai). Gardés : Awa Essai, pour le test du lot 7, et les six formations « Test palier 3 » et « P4 · … (à supprimer) », dont « Mettre en gras » peut servir à ce test |
+| ✓ | Supprimer les données d'essai locales | Fait le 07/12, sauvegarde de la base prise avant : les formations « Essai … (à supprimer) », Moussa Essai et ses achats, le coupon ESSAI30, le compte de reversement fictif, Support Essai, Créateur Essai, les salariés d'essai et leurs entreprises (Essai Appairage, Atelier Essai). puis les six formations « Test palier 3 » et « P4 · … (à supprimer) ». Gardée : Awa Essai, pour le test du lot 7 ; il lui faudra une formation publiée qui couvre sa question |
 
 ### À tester
 
