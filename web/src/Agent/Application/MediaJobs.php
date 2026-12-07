@@ -16,6 +16,7 @@ use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Shared\Infrastructure\Tenancy\WorkspaceScope;
 use InvalidArgumentException;
+use Learning\Application\SimulationBuilder;
 use Ramsey\Uuid\Uuid;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\Crypto\EncrypterInterface;
@@ -50,6 +51,7 @@ class MediaJobs
         private VoiceOverTexts $texts,
         private WorkspaceScope $scope,
         private ?PostProductionDirector $postProd = null,
+        private ?SimulationBuilder $simulationBuilder = null,
     ) {
     }
 
@@ -841,6 +843,7 @@ class MediaJobs
             return;
         }
         $asset->ready($output, $encrypted, $duration);
+        $this->simulationBuilder?->buildForAsset($asset);
         $this->entitle($asset);
         // The voice-over comes next, when one is set: what nobody wrote, the fast model writes (essai du 11/11).
         if ($this->voices->current()->isConfigured()) {
@@ -883,6 +886,7 @@ class MediaJobs
         $asset->narrate($narration);
 
         $asset->spliced($output, $encrypted, $duration, $chapters, $mergedSize, $mergedSha);
+        $this->simulationBuilder?->buildForAsset($asset);
         $this->entitle($asset);
 
         if ($this->voices->current()->isConfigured()) {

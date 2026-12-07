@@ -78,8 +78,10 @@ class MediaAssets
             throw new InvalidArgumentException('Une vidéo dure entre une milliseconde et quatre heures.');
         }
         $raw = $chapters;
-        $chapters = self::chapters($chapters, $durationMs, count($run->getTrainingRequest()->getCurrentScenario()?->getScenario()['etapes'] ?? []), partial: $replayChapters);
-        $captured = self::captured($raw, $captures);
+        $scenarioSteps = $run->getTrainingRequest()->getCurrentScenario()?->getScenario()['etapes'] ?? [];
+        $scenarioSteps = is_array($scenarioSteps) ? $scenarioSteps : [];
+        $chapters = self::chapters($chapters, $durationMs, count($scenarioSteps), partial: $replayChapters);
+        $captured = self::captured($raw, $captures, $scenarioSteps);
 
         $activeReplay = null;
         if ($replayChapters) {
@@ -252,9 +254,10 @@ class MediaAssets
      *
      * @param mixed $chapters untrusted
      * @param mixed $captures untrusted, the names announced
+     * @param array<mixed> $scenarioSteps optional scenario steps used to redact sensitive `expected_input` before DB storage
      * @return array<string,array<string,mixed>>
      */
-    public static function captured(mixed $chapters, mixed $captures): array
+    public static function captured(mixed $chapters, mixed $captures, array $scenarioSteps = []): array
     {
         $names = is_array($captures) && array_is_list($captures) && count($captures) <= 400 ? $captures : [];
         foreach ($names as $name) {
@@ -303,7 +306,15 @@ class MediaAssets
                 $step['action'] = mb_substr(trim($c['action']), 0, 32);
             }
             if (is_string($c['expected_input'] ?? null) && trim($c['expected_input']) !== '') {
-                $safeInput = SimulationBuilder::sanitizeExpectedInput($c['expected_input']);
+                $sc = is_array($scenarioSteps[$c['step'] - 1] ?? null) ? $scenarioSteps[$c['step'] - 1] : [];
+                $context = trim(
+                    (is_string($sc['cible'] ?? null) ? $sc['cible'] : '')
+                    . ' '
+                    . (is_string($sc['attendu'] ?? null) ? $sc['attendu'] : '')
+                    . ' '
+                    . (is_string($c['label'] ?? null) ? $c['label'] : ''),
+                );
+                $safeInput = SimulationBuilder::sanitizeExpectedInput($c['expected_input'], $context);
                 if ($safeInput !== null) {
                     $step['expected_input'] = $safeInput;
                 }

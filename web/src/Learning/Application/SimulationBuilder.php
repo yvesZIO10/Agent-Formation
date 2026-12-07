@@ -30,7 +30,7 @@ final class SimulationBuilder
     private const DEFAULT_HEIGHT = 720;
     private const LEGACY_NORM_W = 0.07;
     private const LEGACY_NORM_H = 0.06;
-    private const SENSITIVE_PATTERN = '/(password|passwd|mot\s*de\s*passe|secret|token|api[_-]?key|cl[eé]\s*api|otp|2fa|code\s*pin|pin\s*code)/iu';
+    private const SENSITIVE_PATTERN = '/(password|passwd|mot\s*de\s*passe|secret|token|jeton|api[_-]?key|cl[eé]\s*api|otp|2fa|code\s*pin|pin\s*code)/iu';
 
     public function __construct(
         private MediaStore $store,
@@ -106,6 +106,12 @@ final class SimulationBuilder
             $hint = $attendu !== '' ? ProviderNames::hide($attendu) : null;
 
             $beforeFile = is_string($captured['before'] ?? null) ? trim($captured['before']) : '';
+            if ($beforeFile === '') {
+                $outputGuide = $asset->getOutput()['guide'] ?? null;
+                if (is_array($outputGuide) && is_string($outputGuide[(string) $stepNumber] ?? null)) {
+                    $beforeFile = trim($outputGuide[(string) $stepNumber]);
+                }
+            }
             $beforeImageKey = $beforeFile !== '' ? $asset->prefix() . 'hls/' . $beforeFile : null;
 
             [$hotspotRect, $normRect] = self::resolveRects($captured, $vw, $vh);

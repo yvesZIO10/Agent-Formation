@@ -57,7 +57,9 @@ final class SimulationBuilderTest extends PaystackTestCase
         ]);
         $this->em()->flush();
 
-        // Ingest enriched Rust agent captures via MediaAssets::captured().
+        // Ingest enriched Rust agent captures via MediaAssets::captured() WITH scenario context
+        // so sensitive `expected_input` is redacted BEFORE persisting into `media_asset.steps`.
+        $scenarioSteps = $request->getCurrentScenario()?->getScenario()['etapes'] ?? [];
         $captured = MediaAssets::captured(
             [
                 [
@@ -82,6 +84,7 @@ final class SimulationBuilderTest extends PaystackTestCase
                 ],
             ],
             ['avant_1.jpg', 'avant_2.jpg', 'avant_3.jpg'],
+            is_array($scenarioSteps) ? $scenarioSteps : [],
         );
 
         $asset = new MediaAssetEntity(
@@ -127,11 +130,13 @@ final class SimulationBuilderTest extends PaystackTestCase
         self::assertSame('Acme Corp', $s3['expected_input']);
         self::assertTrue($s3['interactive']);
 
-        // Persisted cleanly on MediaAssetEntity.
+        // Persisted cleanly on MediaAssetEntity, AND sensitive input was NEVER persisted in `media_asset.steps`!
         $this->em()->clear();
         $reloaded = $this->em()->find(MediaAssetEntity::class, $asset->getId()->getValue());
         self::assertInstanceOf(MediaAssetEntity::class, $reloaded);
         self::assertSame(3, $reloaded->getSimulationManifest()['step_count'] ?? null);
+        self::assertArrayNotHasKey('expected_input', $reloaded->getSteps()['2'] ?? []);
+        self::assertSame('Acme Corp', $reloaded->getSteps()['3']['expected_input'] ?? null);
     }
 
     public function testBackwardCompatibilityWithLegacyGuideWithoutHotspotRect(): void
@@ -152,15 +157,17 @@ final class SimulationBuilderTest extends PaystackTestCase
             [['step' => 1, 'start_ms' => 0, 'end_ms' => 3000]],
             $request,
         );
-        // Legacy format: only `point`, no `hotspot_rect`, no `before`.
+        // Legacy format: only `point`, no `hotspot_rect`, no `before`, but `$output['guide']['1']` exists!
         $asset->captured(['1' => ['point' => [0.5, 0.25], 'change' => 0.12]]);
+        $asset->uploaded();
+        $asset->ready(['hls' => 'master.m3u8', 'guide' => ['1' => 'frame_1.jpg']], 'enc-legacy', 3000);
         $this->em()->persist($asset);
 
         $manifest = $this->service(SimulationBuilder::class)->buildForAsset($asset);
         self::assertSame(1, $manifest['step_count']);
         self::assertSame(1, $manifest['interactive_count']);
         $step = $manifest['steps'][0];
-        self::assertNull($step['before_image_key']);
+        self::assertStringEndsWith('/hls/frame_1.jpg', (string) $step['before_image_key']);
         self::assertNotNull($step['hotspot_rect']);
         self::assertNotNull($step['norm_rect']);
         self::assertEqualsWithDelta(0.5, $step['norm_rect']['cx'], 0.01);
@@ -223,7 +230,7 @@ final class SimulationBuilderTest extends PaystackTestCase
         self::assertNull($manifest['steps'][1]['expected_input']);
     }
 
-    public function testLot8ReplayValidationAutoRegeneratesSimulationManifest(): void
+    public function testLot8ReplayValidationCopiesUnchangedStepCapturesAndRegeneratesManifest(): void
     {
         $request = new TrainingRequestEntity(
             $this->company->workspace,
@@ -238,32 +245,43 @@ final class SimulationBuilderTest extends PaystackTestCase
             null,
             1024,
             str_repeat('c', 64),
-            2000,
-            [['step' => 1, 'start_ms' => 0, 'end_ms' => 2000]],
+            4000,
+            [
+                ['step' => 1, 'start_ms' => 0, 'end_ms' => 2000],
+                ['step' => 2, 'start_ms' => 2000, 'end_ms' => 4000],
+            ],
             $request,
         );
-        $base->captured(['1' => ['point' => [0.2, 0.2], 'before' => 'avant_1.jpg']]);
+        $base->captured([
+            '1' => ['point' => [0.2, 0.2], 'before' => 'avant_1.jpg'],
+            '2' => ['point' => [0.4, 0.4], 'before' => 'avant_2.jpg'],
+        ]);
         $base->uploaded();
-        $base->ready(['hls' => 'master.m3u8'], 'enc-key-base', 2000);
+        $base->ready(['hls' => 'master.m3u8'], 'enc-key-base', 4000);
         $this->em()->persist($base);
 
+        // Partial replay: step 1 unchanged (copied metadata from base), step 2 re-recorded on candidate.
         $candidate = new MediaAssetEntity(
             null,
             1024,
             str_repeat('d', 64),
-            2000,
-            [['step' => 1, 'start_ms' => 0, 'end_ms' => 2000]],
+            4000,
+            [
+                ['step' => 1, 'start_ms' => 0, 'end_ms' => 2000],
+                ['step' => 2, 'start_ms' => 2000, 'end_ms' => 4000],
+            ],
             $request,
         );
         $candidate->captured([
-            '1' => [
+            '1' => ['point' => [0.2, 0.2], 'before' => 'avant_1.jpg'],
+            '2' => [
                 'viewport' => [1280, 720],
                 'hotspot_rect' => ['x' => 500, 'y' => 300, 'w' => 90, 'h' => 44, 'cx' => 545, 'cy' => 322],
-                'before' => 'avant_1.jpg',
+                'before' => 'avant_2.jpg',
             ],
         ]);
         $candidate->uploaded();
-        $candidate->ready(['hls' => 'master.m3u8'], 'enc-key-cand', 2000);
+        $candidate->ready(['hls' => 'master.m3u8'], 'enc-key-cand', 4000);
         $candidate->markPendingValidation();
         $this->em()->persist($candidate);
 
@@ -273,20 +291,64 @@ final class SimulationBuilderTest extends PaystackTestCase
             $this->company->creator,
             '2.0',
             TutorialReplayEntity::STATUS_READY_FOR_VALIDATION,
-            [1],
+            [2],
         );
         $replay->attachCandidate($candidate);
         $replay->markReadyForValidation();
         $this->em()->persist($replay);
         $this->em()->flush();
 
-        self::assertNull($candidate->getSimulationManifest());
+        // In-memory MediaStore seeded with step 1 on `$base` and step 2 on `$candidate` only.
+        $bucket = [
+            $base->prefix() . 'hls/avant_1.jpg' => 'jpeg-step-1-from-base',
+            $candidate->prefix() . 'hls/avant_2.jpg' => 'jpeg-step-2-from-candidate',
+        ];
+        $memStore = new class ($bucket) extends MediaStore {
+            /** @param array<string,string> $objects */
+            public function __construct(public array &$objects)
+            {
+                parent::__construct('http://storage:8333', 'http://localhost:8333', 'test-bucket', 'ak', 'sk');
+            }
 
-        $this->service(TutorialReplays::class)->validate($replay, $this->company->creator, false);
+            public function size(string $key): ?int
+            {
+                return isset($this->objects[$key]) ? strlen($this->objects[$key]) : null;
+            }
+
+            public function read(string $key): string
+            {
+                return $this->objects[$key];
+            }
+
+            public function put(string $key, string $bytes, string $type): void
+            {
+                $this->objects[$key] = $bytes;
+            }
+        };
+
+        $replays = new TutorialReplays(
+            $this->em(),
+            $this->service(MediaAssets::class),
+            $this->service(\Agent\Application\MediaPlayback::class),
+            $memStore,
+            $this->service(\Shared\Infrastructure\Notifications\Notifications::class),
+            $this->service(\Shared\Infrastructure\Audit\SecurityAuditTrail::class),
+            new SimulationBuilder($memStore),
+        );
+
+        self::assertNull($candidate->getSimulationManifest());
+        $replays->validate($replay, $this->company->creator, false);
 
         $manifest = $candidate->getSimulationManifest();
         self::assertIsArray($manifest);
-        self::assertSame(1, $manifest['step_count']);
-        self::assertSame(500, $manifest['steps'][0]['hotspot_rect']['x']);
+        self::assertSame(2, $manifest['step_count']);
+        $key1 = (string) $manifest['steps'][0]['before_image_key'];
+        $key2 = (string) $manifest['steps'][1]['before_image_key'];
+        // Both step 1 (copied from base!) and step 2 (re-recorded!) MUST exist in storage under `$candidate`!
+        self::assertArrayHasKey($key1, $bucket);
+        self::assertSame('jpeg-step-1-from-base', $bucket[$key1]);
+        self::assertArrayHasKey($key2, $bucket);
+        self::assertSame('jpeg-step-2-from-candidate', $bucket[$key2]);
+        self::assertSame(500, $manifest['steps'][1]['hotspot_rect']['x']);
     }
 }

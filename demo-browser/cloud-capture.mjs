@@ -30,10 +30,34 @@ const ALLOWED_STEP_ACTIONS = new Set([
     'select',
 ]);
 
-const SENSITIVE_FIELD_RE = /(password|passwd|mot\s*de\s*passe|secret|token|api[_-]?key|otp|2fa|code\s*pin)/i;
+const SENSITIVE_FIELD_RE = /(password|passwd|mot\s*de\s*passe|secret|token|jeton|api[_-]?key|cl[eé]\s*api|otp|2fa|code\s*pin|pin\s*code)/i;
+const SENSITIVE_AUTOCOMPLETE_RE = /(current-password|new-password|one-time-code)/i;
 const LOGIN_PATH_RE = /\/(login|log-in|signin|sign-in|auth|oauth|sso|connexion|se-connecter|identif)(\/|$|\?)/i;
 const LOGIN_TITLE_RE = /(sign\s*in|log\s*in|connexion|se\s*connecter|authentification|s'identifier)/i;
 const SSO_HOST_RE = /(^(login|auth|sso|accounts|account|id|signin|oauth|identity)\.|auth0\.com$|okta\.com$|oktapreview\.com$|microsoftonline\.com$|accounts\.google\.com$|appleid\.apple\.com$|onelogin\.com$|pingidentity\.com$)/i;
+
+/**
+ * Detects whether a resolved DOM input node is sensitive (`type="password"`,
+ * `autocomplete="current-password"|"new-password"|"one-time-code"`, or sensitive attributes)
+ * regardless of selector or label.
+ */
+export function isSensitiveDomInput({
+    type = '',
+    autocomplete = '',
+    name = '',
+    id = '',
+    ariaLabel = '',
+    placeholder = '',
+} = {}) {
+    if (String(type).toLowerCase().trim() === 'password') {
+        return true;
+    }
+    if (SENSITIVE_AUTOCOMPLETE_RE.test(String(autocomplete))) {
+        return true;
+    }
+    const hay = `${name} ${id} ${ariaLabel} ${placeholder}`;
+    return SENSITIVE_FIELD_RE.test(hay);
+}
 
 /**
  * Normalizes and bounds a list of capture steps. Never keeps raw passwords in `expected_input`.
@@ -442,9 +466,19 @@ async function resolveStepTarget(page, step) {
                 return el.tagName.toLowerCase();
             }).catch(() => step.selector || '');
 
+            const domMeta = await locator.evaluate((el) => ({
+                type: el.getAttribute('type') || '',
+                autocomplete: el.getAttribute('autocomplete') || '',
+                name: el.getAttribute('name') || '',
+                id: el.id || '',
+                ariaLabel: el.getAttribute('aria-label') || '',
+                placeholder: el.getAttribute('placeholder') || '',
+            })).catch(() => ({}));
+
             return {
                 locator,
                 selector: resolvedSelector,
+                isSensitive: isSensitiveDomInput(domMeta),
                 hotspotRect: {
                     x: Math.round(box.x),
                     y: Math.round(box.y),
@@ -917,7 +951,7 @@ export async function runCloudCapture({
                 hotspotRect: target.hotspotRect,
                 viewport: { width, height },
                 expectedInput: (step.action === 'fill' || step.action === 'type' || step.action === 'select') ? step.value : null,
-                secret: step.secret,
+                secret: step.secret || Boolean(target.isSensitive),
                 url: currentUrl,
                 timestampMs,
                 beforeScreenshotBase64: beforeB64,

@@ -149,6 +149,7 @@ final class StartRecordingTool extends TrainingTool
         return [
             'recording' => 'completed',
             'execution_target' => TrainingRequestEntity::EXECUTION_TARGET_CLOUD,
+            'asset_id' => $result['asset_id'] ?? null,
             'video_key' => $result['video_key'] ?? null,
             'poster_key' => $result['poster_key'] ?? null,
             'credits_charged' => $result['credits_charged'] ?? 0.0,

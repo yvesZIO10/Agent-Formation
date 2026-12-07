@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Agent\Application;
 
 use Agent\Domain\Entities\CloudBrowserSessionEntity;
+use Agent\Domain\Entities\MediaAssetEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Infrastructure\MediaStore;
 use Billing\Application\Services\CreditMeter;
@@ -294,6 +295,7 @@ final class CloudCaptureRunner
         );
 
         $simulationManifest = null;
+        $assetId = null;
         if ($normalizedMode === self::MODE_RECORD && $this->simulationBuilder !== null) {
             $simulationManifest = $this->simulationBuilder->buildFromCloudGuide(
                 $workspace,
@@ -301,6 +303,59 @@ final class CloudCaptureRunner
                 $runPrefix,
                 $request,
             );
+
+            // Replace raw `before_screenshot_base64` with S3/R2 `before_image_key` in returned `$guide`.
+            if (is_array($guide['steps'] ?? null) && is_array($simulationManifest['steps'] ?? null)) {
+                foreach ($guide['steps'] as $idx => $gStep) {
+                    if (!is_array($gStep)) {
+                        continue;
+                    }
+                    $mStep = $simulationManifest['steps'][$idx] ?? null;
+                    if (is_array($mStep) && is_string($mStep['before_image_key'] ?? null)) {
+                        $guide['steps'][$idx]['before_image_key'] = $mStep['before_image_key'];
+                        unset($guide['steps'][$idx]['before_screenshot_base64']);
+                    }
+                }
+            }
+
+            // Persist the Mirror N1 simulation manifest in DB via MediaAssetEntity::forCloud() when linked to a request.
+            if ($request !== null) {
+                $durationMs = isset($raw['duration_ms']) && is_numeric($raw['duration_ms'])
+                    ? max(1, (int) $raw['duration_ms'])
+                    : max(1000, $elapsedMs);
+                $sizeBytes = isset($raw['size_bytes']) && is_numeric($raw['size_bytes'])
+                    ? max(0, (int) $raw['size_bytes'])
+                    : 0;
+                $chapters = [];
+                $mSteps = is_array($simulationManifest['steps'] ?? null) ? $simulationManifest['steps'] : [];
+                $stepCountForCh = max(1, count($mSteps));
+                $sliceMs = max(100, (int) floor($durationMs / $stepCountForCh));
+                foreach ($mSteps as $idx => $mStep) {
+                    $startMs = $idx * $sliceMs;
+                    $endMs = ($idx === $stepCountForCh - 1) ? $durationMs : min($durationMs, ($idx + 1) * $sliceMs);
+                    $chapters[] = [
+                        'step' => $idx + 1,
+                        'start_ms' => $startMs,
+                        'end_ms' => max($startMs + 1, $endMs),
+                    ];
+                }
+                $cloudAsset = MediaAssetEntity::forCloud(
+                    $request,
+                    $sizeBytes,
+                    $durationMs,
+                    $chapters,
+                    array_filter([
+                        'source' => 'cloud_capture',
+                        'video_key' => $uploaded ? $videoKey : null,
+                        'poster_key' => $uploaded ? $posterKey : null,
+                    ], static fn(mixed $v): bool => $v !== null),
+                );
+                $simulationManifest['asset_id'] = (string) $cloudAsset->getId();
+                $cloudAsset->storeSimulationManifest($simulationManifest);
+                $this->em->persist($cloudAsset);
+                $this->em->flush();
+                $assetId = (string) $cloudAsset->getId();
+            }
         }
 
         return [
@@ -316,6 +371,7 @@ final class CloudCaptureRunner
             'uploaded' => $uploaded,
             'video_key' => $uploaded ? $videoKey : null,
             'poster_key' => $uploaded ? $posterKey : null,
+            'asset_id' => $assetId,
             'credits_charged' => $creditsCharged,
             'quota' => $this->sessions->quotaForWorkspace($workspace),
             'guide' => $guide,

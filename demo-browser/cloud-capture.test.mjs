@@ -4,6 +4,7 @@ import {
     buildGuideStep,
     buildSyntheticCursorScript,
     detectAuthWall,
+    isSensitiveDomInput,
     isSsoAuthRedirect,
     normalizeCaptureSteps,
     validatePresignedUploadUrl,
@@ -177,4 +178,12 @@ test('isSsoAuthRedirect detects cross-domain SSO and login redirects while ignor
         }),
         false,
     );
+});
+
+test('isSensitiveDomInput detects password and OTP inputs regardless of selector or label', () => {
+    assert.equal(isSensitiveDomInput({ type: 'password', id: 'f2' }), true);
+    assert.equal(isSensitiveDomInput({ type: 'text', autocomplete: 'one-time-code', id: 'f3' }), true);
+    assert.equal(isSensitiveDomInput({ type: 'text', autocomplete: 'current-password' }), true);
+    assert.equal(isSensitiveDomInput({ type: 'text', placeholder: 'Votre jeton personnel' }), true);
+    assert.equal(isSensitiveDomInput({ type: 'text', name: 'customer_name', placeholder: 'Nom client' }), false);
 });

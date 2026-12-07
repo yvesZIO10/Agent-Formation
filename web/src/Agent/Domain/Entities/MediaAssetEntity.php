@@ -182,6 +182,27 @@ class MediaAssetEntity implements WorkspaceScoped
         return new self(null, 0, str_repeat('0', 64), $durationMs, $chapters, $request);
     }
 
+    /**
+     * Lot 13, PR 13.1: A Cloud Capture Web recording (`demo-browser`): no Windows workstation run,
+     * video + before-action screenshots uploaded directly under `media/{workspaceId}/cloud-captures/`.
+     *
+     * @param list<array{step:int,start_ms:int,end_ms:int,click_ms?:int}> $chapters
+     * @param array<string,mixed> $output
+     */
+    public static function forCloud(
+        TrainingRequestEntity $request,
+        int $size,
+        int $durationMs,
+        array $chapters,
+        array $output,
+    ): self {
+        $asset = new self(null, max(0, $size), str_repeat('0', 64), max(1, $durationMs), $chapters, $request);
+        $asset->uploaded();
+        $asset->ready($output, '', max(1, $durationMs));
+
+        return $asset;
+    }
+
     public function is2d(): bool
     {
         return is_array($this->narration['composition'] ?? null)

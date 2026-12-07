@@ -450,7 +450,9 @@ final class TutorialReplays
             if ($replay->getTargetVersion() !== null) {
                 $candidate->tagSoftwareVersion($replay->getTargetVersion());
             }
-            // Lot 13, PR 13.1: Auto-regenerate DemoBox Mirror N1 simulation manifest on Lot 8 validation.
+            // Lot 13, PR 13.1: Copy unchanged step captures from `$base` to `$candidate` so `$candidate` is
+            // 100% self-contained even if `$base` is purged later, then regenerate the Mirror N1 manifest.
+            $this->copyUnchangedStepCaptures($base, $candidate);
             $this->simulationBuilder?->buildForAsset($candidate);
             $base->archiveVersion();
 
@@ -483,6 +485,39 @@ final class TutorialReplays
             'updated_courses' => $courseIds,
             'notified_learners' => $notified,
         ];
+    }
+
+    /**
+     * Copies `before`/`after` step captures of unchanged chapters from `$base` to `$candidate`
+     * when missing on `$candidate`, preventing 404 S3 errors on Lot 8 partial replays.
+     */
+    private function copyUnchangedStepCaptures(MediaAssetEntity $base, MediaAssetEntity $candidate): void
+    {
+        if (!$this->store->isConfigured()) {
+            return;
+        }
+        $steps = $candidate->getSteps() ?? [];
+        foreach ($steps as $step) {
+            if (!is_array($step)) {
+                continue;
+            }
+            foreach (['before', 'after'] as $field) {
+                $file = $step[$field] ?? null;
+                if (!is_string($file) || trim($file) === '') {
+                    continue;
+                }
+                $destKey = $candidate->prefix() . 'hls/' . $file;
+                if ($this->store->size($destKey) !== null) {
+                    continue;
+                }
+                $srcKey = $base->prefix() . 'hls/' . $file;
+                if ($this->store->size($srcKey) === null) {
+                    continue;
+                }
+                $bytes = $this->store->read($srcKey);
+                $this->store->put($destKey, $bytes, 'image/jpeg');
+            }
+        }
     }
 
     /**
