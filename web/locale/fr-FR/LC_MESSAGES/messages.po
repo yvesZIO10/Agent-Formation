@@ -52494,3 +52494,9 @@ msgstr "Exécution en pause annulée."
 
 msgid "Unable to cancel this run."
 msgstr "Impossible d’annuler cette exécution."
+
+msgid "Paused: verification code required to continue."
+msgstr "En pause : code de vérification requis pour continuer."
+
+msgid "Paused: your decision is required to continue."
+msgstr "En pause : votre décision est requise pour continuer."

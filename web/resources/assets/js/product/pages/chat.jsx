@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowUpRight, AudioLines, BookOpen, Box, Brain, Building2, Captions, Check, Clapperboard, Clock, Download, Film, GraduationCap, Layers, ListOrdered, MessageSquare, Palette, Play, RectangleHorizontal, RectangleVertical, Square, Upload, ChevronDown, CircleAlert, CircleCheck, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, MonitorSmartphone, PanelRight, Paperclip, Plus, Radio, RotateCcw, Sparkles, WifiOff, X } from 'lucide-react';
+import { ArrowUpRight, AudioLines, BookOpen, Box, Brain, Building2, Captions, Check, Clapperboard, Clock, Download, Film, GraduationCap, Layers, ListOrdered, MessageSquare, Palette, PauseCircle, Play, RectangleHorizontal, RectangleVertical, Square, Upload, ChevronDown, CircleAlert, CircleCheck, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, MonitorSmartphone, PanelRight, Paperclip, Plus, Radio, RotateCcw, Sparkles, WifiOff, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -20,6 +20,7 @@ import {
 } from '../ui/chat-primitives';
 import { IconButton } from '../ui/icon-button';
 import { Alert, Badge, badgeLink } from '../ui/misc';
+import { PausedRequestCard } from '../ui/paused-request-card';
 import { ARCADE_USE_CASE_PILLS } from '../templates';
 import { parsePartial } from '../canvas/scenario-doc.js';
 import { VoiceConsole, useVoice } from './VoiceMode.jsx';
@@ -1410,7 +1411,7 @@ function applyEvent(messages, type, data) {
 const TYPES = ['user-message', 'message', 'text-delta', 'thinking-delta', 'progress', 'message-meta', 'tool-call', 'confirmation', 'tool-result', 'error', 'finish', 'regenerate', 'title', 'note', 'tool-input-delta'];
 
 /** While the agent works, the bar asks often; otherwise it only follows what the turns change. */
-const ACTIVE = ['submitted', 'exploring', 'rehearsal_queued', 'rehearsing', 'recording_queued', 'recording', 'retouch_queued', 'retouching'];
+const ACTIVE = ['submitted', 'exploring', 'rehearsal_queued', 'rehearsing', 'recording_queued', 'recording', 'retouch_queued', 'retouching', 'needs_code', 'needs_decision'];
 
 function requestLine(request) {
     if (request.software === 'animation_2d') {
@@ -1438,6 +1439,8 @@ function requestLine(request) {
         retouch_queued: __('Waiting for the workstation that filmed it to retouch it.'),
         retouching: __('The workstation is retouching the video in OpenScreen.'),
         recording: __('Recording') + step + '.',
+        needs_code: __('Paused: verification code required to continue.'),
+        needs_decision: __('Paused: your decision is required to continue.'),
         completed: __('The tutorial is recorded.'),
         rejected: __('The scenario was rejected.'),
         failed: __('The request failed.'),
@@ -1545,7 +1548,7 @@ function workstationLine(request) {
 }
 
 /** Under the thread: where its request is, and the step the agent is at, read every few seconds while it works. */
-function RequestProgress({ path, onChange, onRequest, tick }) {
+function RequestProgress({ path, workspace, onChange, onRequest, tick }) {
     const [request, setRequest] = useState(null);
     const last = useRef(null);
 
@@ -1582,15 +1585,22 @@ function RequestProgress({ path, onChange, onRequest, tick }) {
     if (!request) {
         return null;
     }
+    const isPaused = request.status === 'needs_code' || request.status === 'needs_decision';
     const run = request.run && request.run.status === 'running' ? request.run : null;
     const share = run?.step && run.total ? Math.round((100 * run.step) / run.total) : null;
     const phase = videoPhase(request.video, request);
     const line = phase ? phaseLine(phase) : requestLine(request);
     return (
-        <div className="flex h-7 min-w-0 flex-[1_1_14rem] items-center gap-2 rounded-full bg-fill-1 px-2.5 text-xs text-label-2" data-testid="request-progress" role="status">
-            {ACTIVE.includes(request.status) || phase || (request.software === 'animation_2d' && request.video?.status === 'uploading')
-                ? <Loader2 className="size-3.5 shrink-0 animate-spin" />
-                : <FileVideo className="size-3.5 shrink-0" />}
+        <div className="grid min-w-0 flex-1 gap-2">
+            {isPaused && workspace && (
+                <PausedRequestCard item={request} workspace={workspace} onDone={onChange} />
+            )}
+            <div className="flex h-7 min-w-0 flex-[1_1_14rem] items-center gap-2 rounded-full bg-fill-1 px-2.5 text-xs text-label-2" data-testid="request-progress" role="status">
+                {isPaused
+                    ? <PauseCircle className="size-3.5 shrink-0 text-warning" />
+                    : (ACTIVE.includes(request.status) || phase || (request.software === 'animation_2d' && request.video?.status === 'uploading')
+                        ? <Loader2 className="size-3.5 shrink-0 animate-spin" />
+                        : <FileVideo className="size-3.5 shrink-0" />)}
             <Tooltip label={[line, workstationLine(request)].filter(Boolean).join(' ')} side="top">
                 <span className="min-w-0 flex-1 truncate">
                     {line}
@@ -1602,6 +1612,7 @@ function RequestProgress({ path, onChange, onRequest, tick }) {
                     <span className="block h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${share}%` }} />
                 </span>
             )}
+            </div>
         </div>
     );
 }
@@ -3223,7 +3234,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                             )}
                             {/* What the request stands at and what to say next, on one line: the thread keeps its height. */}
                             <div className="mb-1.5 flex flex-wrap items-center gap-1.5 empty:hidden">
-                                <RequestProgress path={path} onChange={refresh} onRequest={onRequest} tick={tick + ran} />
+                                <RequestProgress path={path} workspace={workspace} onChange={refresh} onRequest={onRequest} tick={tick + ran} />
                             </div>
                         </>
                     )}

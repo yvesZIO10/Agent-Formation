@@ -158,7 +158,6 @@ impl Liaison {
     }
 
     /// Lot 11, PR 11.4 (C18) : Met l'exécution en pause (`needs_code` ou `needs_decision`) à l'étape donnée.
-    #[allow(dead_code)]
     pub fn mettre_en_pause(
         &self,
         execution: &str,
@@ -182,7 +181,6 @@ impl Liaison {
     }
 
     /// Lot 11, PR 11.4 (C18) : Repli polling pour connaître l'issue d'une pause si le flux SSE est coupé.
-    #[allow(dead_code)]
     pub fn etat_pause(&self, execution: &str) -> Result<Value, String> {
         match self.appel("GET", &format!("/runs/{execution}/pause"), None)? {
             (200, reponse) => Ok(reponse),

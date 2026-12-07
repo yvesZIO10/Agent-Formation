@@ -55,6 +55,7 @@ class RunRequestHandler extends WorkstationApi implements RequestHandlerInterfac
         }
 
         $run->finish(AgentRunStatus::from($payload['status']), $payload['reason'] ?? null);
+        $run->getTrainingRequest()->clearPauseState();
         $this->replays->onRunEnded($run, $payload['reason'] ?? null);
         $this->audit->record(
             $this->workstation($request),

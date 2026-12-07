@@ -316,6 +316,27 @@ class TrainingRequestEntity implements WorkspaceScoped
         $this->resumedAt = null;
     }
 
+    /**
+     * One-shot consumption of the human's C18 response (2FA code or decision) once delivered
+     * to the executing workstation: wipes the secret from DB and prevents duplicate SSE frames.
+     *
+     * @return array{response:string,resume_from_step:?int}|null
+     */
+    public function consumePauseResponse(): ?array
+    {
+        if ($this->resumedAt === null || $this->pauseResponse === null) {
+            return null;
+        }
+
+        $payload = [
+            'response' => $this->pauseResponse,
+            'resume_from_step' => $this->pauseStepIndex,
+        ];
+        $this->clearPauseState();
+
+        return $payload;
+    }
+
     /** @return array<string,mixed>|null */
     public function getPauseState(bool $includeResponse = false): ?array
     {
@@ -495,6 +516,7 @@ class TrainingRequestEntity implements WorkspaceScoped
 
     public function runEnded(AgentRunStatus $status, ?string $reason = null): void
     {
+        $this->clearPauseState();
         // Postponed on the workstation (10/11): nothing was done, the request waits for a run again.
         if ($status === AgentRunStatus::POSTPONED) {
             $this->status = match ($this->status) {

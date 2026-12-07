@@ -55,6 +55,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/training-requests',
         'POST /api/workspaces/[uuid:id]/training-requests',
         'PATCH /api/workspaces/[uuid:id]/training-requests/[uuid:rid]',
+        'POST /api/workspaces/[uuid:id]/training-requests/[uuid:rid]/resume',
         'GET /api/workspaces/[uuid:id]/library',
         'PATCH /api/workspaces/[uuid:id]/library/[uuid:rid]',
         'GET /api/workspaces/[uuid:id]/software',
@@ -354,6 +355,10 @@ final class WorkspaceIsolationTest extends HttpTestCase
         // The supervision of the workstations (lot 9) and the differences of a replay (lot 8).
         'POST /api/agent/heartbeat',
         'PUT /api/agent/runs/[uuid:id]/replay-diff',
+        // Lot 11, PR 11.4: real-time SSE stream and C18 pause/resume.
+        'GET /api/agent/stream',
+        'POST /api/agent/runs/[uuid:id]/pause',
+        'GET /api/agent/runs/[uuid:id]/pause',
     ];
 
     /** B is named by the X-Workspace-Id header. */
@@ -623,9 +628,13 @@ final class WorkspaceIsolationTest extends HttpTestCase
     {
         [$method, $path] = explode(' ', $route, 2);
 
+        $targetPath = str_replace(['[uuid:id]', '[i:step]'], [(string) $this->runB->getId(), '1'], $path);
+        if ($targetPath === '/api/agent/stream') {
+            $targetPath .= '?wait=0';
+        }
         $response = $this->request(
             $method,
-            str_replace(['[uuid:id]', '[i:step]'], [(string) $this->runB->getId(), '1'], $path),
+            $targetPath,
             null,
             [
                 'request_id' => (string) $this->requestB->getId(),

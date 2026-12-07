@@ -46,11 +46,15 @@ class RunPauseRequestHandler extends WorkstationApi implements RequestHandlerInt
                 ]);
             }
             if ($run->getStatus() === AgentRunStatus::RUNNING && $tr->getResumedAt() !== null) {
-                return new JsonResponse([
-                    'state' => 'resumed',
-                    'response' => $tr->getPauseResponse(),
-                    'resume_from_step' => $tr->getPauseStepIndex(),
-                ]);
+                $consumed = $tr->consumePauseResponse();
+                $this->em->flush();
+                if ($consumed !== null) {
+                    return new JsonResponse([
+                        'state' => 'resumed',
+                        'response' => $consumed['response'],
+                        'resume_from_step' => $consumed['resume_from_step'],
+                    ]);
+                }
             }
             if ($run->getStatus() === AgentRunStatus::STOPPED) {
                 return new JsonResponse(['state' => 'cancelled']);

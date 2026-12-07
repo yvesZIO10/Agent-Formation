@@ -226,7 +226,9 @@ final class TrainingRequests
 
         return [
             'id' => (string) $request->getId(),
+            'title' => $request->getTitle(),
             'status' => $request->getStatus()->value,
+            'pause' => $request->getStatus()->isPaused() ? $request->getPauseState(false) : null,
             'prompt' => $request->getPrompt(),
             'software' => $request->getSoftware()->value,
             'version' => $request->getCurrentScenario()?->getNumber(),

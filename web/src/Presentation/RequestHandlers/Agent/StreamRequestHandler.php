@@ -137,13 +137,17 @@ class StreamRequestHandler extends WorkstationApi implements RequestHandlerInter
             }
             $tr = $run->getTrainingRequest();
             if ($run->getStatus() === AgentRunStatus::RUNNING && $tr->getResumedAt() !== null && $tr->getPauseResponse() !== null) {
-                return self::encode('resume', [
-                    'run_id' => $rid,
-                    'request_id' => (string) $tr->getId(),
-                    'action' => 'resume',
-                    'response' => $tr->getPauseResponse(),
-                    'resume_from_step' => $tr->getPauseStepIndex(),
-                ]);
+                $consumed = $tr->consumePauseResponse();
+                $this->em->flush();
+                if ($consumed !== null) {
+                    return self::encode('resume', [
+                        'run_id' => $rid,
+                        'request_id' => (string) $tr->getId(),
+                        'action' => 'resume',
+                        'response' => $consumed['response'],
+                        'resume_from_step' => $consumed['resume_from_step'],
+                    ]);
+                }
             }
             if ($runIdFilter !== null && $run->getStatus() === AgentRunStatus::STOPPED) {
                 return self::encode('resume', [

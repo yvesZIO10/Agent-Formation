@@ -134,14 +134,28 @@ pub struct ArretEtape {
     pub raison: String,
 }
 
-/// Exécute le scénario. S'arrête si l'étape faite n'a pas abouti ou si la suivante ne peut pas partir.
+/// Exécute le scénario depuis le début. S'arrête si l'étape faite n'a pas abouti ou si la suivante ne peut pas partir.
 pub fn deroule(
     etapes: &[Etape],
+    voir: impl FnMut(Option<&Etape>, Option<&Etape>) -> R<Vue>,
+    agir: impl FnMut(&Etape, &Vue) -> R<()>,
+) -> R<Option<ArretEtape>> {
+    deroule_depuis(etapes, 0, voir, agir)
+}
+
+/// Lot 11, PR 11.4 (C18) : Exécute le scénario en reprenant exactement à `resume_from_step`
+/// (les étapes `< resume_from_step` déjà validées avant une pause ne sont jamais rejouées).
+pub fn deroule_depuis(
+    etapes: &[Etape],
+    resume_from_step: usize,
     mut voir: impl FnMut(Option<&Etape>, Option<&Etape>) -> R<Vue>,
     mut agir: impl FnMut(&Etape, &Vue) -> R<()>,
 ) -> R<Option<ArretEtape>> {
-    let mut vue = voir(None, Some(&etapes[0]))?;
-    for (i, etape) in etapes.iter().enumerate() {
+    if resume_from_step >= etapes.len() {
+        return Ok(None);
+    }
+    let mut vue = voir(None, Some(&etapes[resume_from_step]))?;
+    for (i, etape) in etapes.iter().enumerate().skip(resume_from_step) {
         // L'état attendu n'est pas là : la fenêtre imprévue n'a pas surgi, on passe à la suite.
         if !vue.pret && etape.facultative {
             vue = voir(None, etapes.get(i + 1))?;
@@ -1424,5 +1438,35 @@ mod chapitres_tests {
     #[test]
     fn aucun_geste_aucun_chapitre() {
         assert!(chapitres(&[], 0.0, &[], &[], 12.0).is_empty());
+    }
+
+    #[test]
+    fn reprise_saute_les_etapes_deja_validees() {
+        let etapes: Vec<Etape> = (0..5)
+            .map(|i| Etape {
+                action: Action::LeftClick,
+                cible: format!("Bouton {i}"),
+                valeur: String::new(),
+                avant: String::new(),
+                attendu: format!("État {i}"),
+                facultative: false,
+                irreversible: false,
+            })
+            .collect();
+
+        let mut jouees = Vec::new();
+        let arret = deroule_depuis(
+            &etapes,
+            3,
+            |_faite, _suivante| Ok(Vue { pret: true, conforme: true, x: 10, y: 10, x2: 0, y2: 0, raison: String::new() }),
+            |etape, _vue| {
+                jouees.push(etape.cible.clone());
+                Ok(())
+            },
+        )
+        .unwrap();
+
+        assert!(arret.is_none());
+        assert_eq!(jouees, vec!["Bouton 3", "Bouton 4"], "les étapes 0..2 ne doivent jamais être rejouées");
     }
 }

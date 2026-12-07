@@ -629,7 +629,6 @@ fn servir(o: &Options) -> Result<bool, String> {
 
 /// Lot 11, PR 11.4 (C18) : Attend la réponse humaine (code ou décision) sur une exécution en pause,
 /// via le flux SSE temps réel avec repli automatique sur `GET /runs/{id}/pause` toutes les 5 s.
-#[allow(dead_code)]
 fn attendre_reprise(
     liaison: &Liaison,
     execution: &str,
@@ -736,10 +735,29 @@ fn traiter(
             }
         });
         // Le cadre tient le temps de l'exécution, et se retire même après une panne.
-        let r = match bureau.map(|_| habillage::Habillage::montrer(arret.clone(), habillage::Portee::Ecran)).transpose() {
+        let mut r = match bureau.map(|_| habillage::Habillage::montrer(arret.clone(), habillage::Portee::Ecran)).transpose() {
             Ok(_cadre) => executer(o, liaison, &execution, arret, poste),
             Err(e) => Err(e),
         };
+        // Lot 11, PR 11.4 (C18) : Si une exécution signale un besoin de code 2FA ou de décision
+        // (`C18:<kind>:<step>:<message>`), suspend le run côté plateforme et reprend dès la réponse humaine.
+        if let Err(ref msg) = r
+            && let Some(rest) = msg.strip_prefix("C18:")
+        {
+            let mut parts = rest.splitn(3, ':');
+            let kind = parts.next().unwrap_or("needs_decision");
+            let step: u32 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+            let prompt_pause = parts.next().unwrap_or("Intervention humaine requise.");
+            if liaison.mettre_en_pause(id, kind, prompt_pause, step, None, None).is_ok() {
+                match attendre_reprise(liaison, id, arret) {
+                    Ok(Some((_reponse, _resume_from_step))) => {
+                        r = executer(o, liaison, &execution, arret, poste);
+                    }
+                    Ok(None) => r = Ok(false),
+                    Err(e) => r = Err(e),
+                }
+            }
+        }
         fini.store(true, Ordering::Relaxed);
         r
     });

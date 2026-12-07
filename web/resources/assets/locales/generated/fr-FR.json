@@ -8854,5 +8854,7 @@
     "Cancel run": "Annuler l’exécution",
     "Cancel this paused run?": "Annuler cette exécution en pause ?",
     "The workstation will stop waiting and mark this execution as cancelled.": "Le poste arrêtera d’attendre et marquera cette exécution comme annulée.",
-    "Paused runs awaiting your action": "Exécutions en pause en attente de votre action"
+    "Paused runs awaiting your action": "Exécutions en pause en attente de votre action",
+    "Paused: verification code required to continue.": "En pause : code de vérification requis pour continuer.",
+    "Paused: your decision is required to continue.": "En pause : votre décision est requise pour continuer."
 }

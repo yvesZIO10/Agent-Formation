@@ -94,7 +94,7 @@ final class AgentRealtimePauseTest extends AgentTestCase
         self::assertSame(200, $resumed->getStatusCode(), (string) $resumed->getBody());
         self::assertSame('exploring', $this->json($resumed)['status']);
 
-        // 5. SSE stream delivers `event: resume` with the exact step_index = 3 and code.
+        // 5. SSE stream delivers `event: resume` ONCE with the exact step_index = 3 and code.
         $stream = $this->agent('GET', "/api/agent/stream?wait=0&run_id={$runId}", $wsA['token']);
         self::assertSame(200, $stream->getStatusCode());
         $sse = (string) $stream->getBody();
@@ -102,11 +102,33 @@ final class AgentRealtimePauseTest extends AgentTestCase
         self::assertStringContainsString('"response":"482910"', $sse);
         self::assertStringContainsString('"resume_from_step":3', $sse);
 
-        // 6. Fallback polling endpoint `GET /api/agent/runs/{id}/pause` agrees.
+        // 6. One-shot delivery: a 2nd SSE call MUST NOT re-emit the resume event or 2FA code.
+        $streamAgain = $this->agent('GET', "/api/agent/stream?wait=0&run_id={$runId}", $wsA['token']);
+        self::assertSame(200, $streamAgain->getStatusCode());
+        self::assertSame('', trim((string) $streamAgain->getBody()), 'Resume event must be consumed once');
+
+        // 7. Fallback polling endpoint `GET /api/agent/runs/{id}/pause` also delivers one-shot on a 2nd pause.
+        $paused2 = $this->agent('POST', "/api/agent/runs/{$runId}/pause", $wsA['token'], [
+            'kind' => 'needs_code',
+            'prompt' => 'Second code requis',
+            'step_index' => 4,
+            'step_label' => 'Confirmation',
+        ]);
+        self::assertSame(200, $paused2->getStatusCode());
+        self::assertSame(200, $this->request('POST', "/api/workspaces/{$this->c->id()}/training-requests/{$reqA}/resume", $this->c->creator, [
+            'action' => 'resume',
+            'response' => '777888',
+        ])->getStatusCode());
+
         $poll = $this->json($this->agent('GET', "/api/agent/runs/{$runId}/pause", $wsA['token']));
         self::assertSame('resumed', $poll['state']);
-        self::assertSame('482910', $poll['response']);
-        self::assertSame(3, $poll['resume_from_step']);
+        self::assertSame('777888', $poll['response']);
+        self::assertSame(4, $poll['resume_from_step']);
+
+        // 2nd poll sees running (response wiped from DB).
+        $poll2 = $this->json($this->agent('GET', "/api/agent/runs/{$runId}/pause", $wsA['token']));
+        self::assertSame('running', $poll2['state']);
+        self::assertArrayNotHasKey('response', $poll2);
     }
 
     public function testNeedsDecisionPauseCanBeCancelledByCreator(): void
