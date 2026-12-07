@@ -159,14 +159,15 @@ final class CloudCaptureEngineTest extends PaystackTestCase
         self::assertSame(4200, $record['duration_ms']);
         self::assertSame(185_000, $record['size_bytes']);
         $wsId = $this->company->id();
-        self::assertStringStartsWith("cloud-captures/{$wsId}/", (string) $record['video_key']);
+        self::assertStringStartsWith("media/{$wsId}/cloud-captures/", (string) $record['video_key']);
         self::assertStringEndsWith('/video.mp4', (string) $record['video_key']);
+        self::assertStringStartsWith("media/{$wsId}/cloud-captures/", (string) $record['poster_key']);
         self::assertStringEndsWith('/poster.png', (string) $record['poster_key']);
 
         $sentRecordPayload = $capturedRequests[1]['body'];
         self::assertSame('record', $sentRecordPayload['mode']);
         self::assertFalse($sentRecordPayload['include_inline_media']);
-        self::assertStringContainsString("cloud-captures/{$wsId}/", (string) $sentRecordPayload['upload_url']);
+        self::assertStringContainsString("media/{$wsId}/cloud-captures/", (string) $sentRecordPayload['upload_url']);
         self::assertSame('sid', $sentRecordPayload['storage_state']['cookies'][0]['name']);
     }
 
@@ -233,6 +234,53 @@ final class CloudCaptureEngineTest extends PaystackTestCase
         self::assertSame(TrainingRequestStatus::NEEDS_DECISION, $trainingRequest->getStatus());
         self::assertSame(2, $trainingRequest->getPauseStepIndex());
         self::assertSame('Enregistrer le deal', $trainingRequest->getPauseState()['step_label']);
+    }
+
+    public function testMissingElementStepFailureIsPropagatedAsOkFalse(): void
+    {
+        $session = $this->createActiveSession($this->company, 'crm.example.com', 'https://crm.example.com/deals');
+        $responses = $this->service(ResponseFactoryInterface::class);
+        $streams = $this->service(StreamFactoryInterface::class);
+        $http = new class ($responses, $streams) implements ClientInterface {
+            public function __construct(
+                private ResponseFactoryInterface $responses,
+                private StreamFactoryInterface $streams,
+            ) {
+            }
+
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                return $this->responses->createResponse(200)
+                    ->withHeader('Content-Type', 'application/json')
+                    ->withBody($this->streams->createStream(json_encode([
+                        'ok' => false,
+                        'auth_required' => false,
+                        'mode' => 'rehearse',
+                        'failed_step_index' => 0,
+                        'failed_step_label' => 'Bouton fantôme',
+                        'url' => 'https://crm.example.com/deals',
+                        'reason' => 'Élément cible introuvable pour l’étape « Bouton fantôme ».',
+                        'guide' => ['version' => 1, 'steps' => []],
+                    ], JSON_THROW_ON_ERROR)));
+            }
+        };
+
+        $runner = $this->makeRunner($http);
+        $res = $runner->run(
+            $this->company->workspace,
+            $session,
+            CloudCaptureRunner::MODE_REHEARSE,
+            ['steps' => [['action' => 'click', 'selector' => '#does-not-exist', 'label' => 'Bouton fantôme']]],
+            null,
+            $this->company->creator,
+        );
+
+        self::assertFalse($res['ok']);
+        self::assertFalse($res['auth_required']);
+        self::assertSame(0, $res['failed_step_index']);
+        self::assertSame('Bouton fantôme', $res['failed_step_label']);
+        self::assertStringContainsString('introuvable', (string) $res['reason']);
+        self::assertSame(CloudBrowserSessionEntity::STATUS_ACTIVE, $session->getStatus());
     }
 
     public function testPlanEntitlementAndCrossTenantIsolationAreEnforced(): void

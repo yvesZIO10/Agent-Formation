@@ -33,6 +33,7 @@ const ALLOWED_STEP_ACTIONS = new Set([
 const SENSITIVE_FIELD_RE = /(password|passwd|mot\s*de\s*passe|secret|token|api[_-]?key|otp|2fa|code\s*pin)/i;
 const LOGIN_PATH_RE = /\/(login|log-in|signin|sign-in|auth|oauth|sso|connexion|se-connecter|identif)(\/|$|\?)/i;
 const LOGIN_TITLE_RE = /(sign\s*in|log\s*in|connexion|se\s*connecter|authentification|s'identifier)/i;
+const SSO_HOST_RE = /(^(login|auth|sso|accounts|account|id|signin|oauth|identity)\.|auth0\.com$|okta\.com$|oktapreview\.com$|microsoftonline\.com$|accounts\.google\.com$|appleid\.apple\.com$|onelogin\.com$|pingidentity\.com$)/i;
 
 /**
  * Normalizes and bounds a list of capture steps. Never keeps raw passwords in `expected_input`.
@@ -136,6 +137,51 @@ export function detectAuthWall({
 }
 
 /**
+ * Detects whether an out-of-domain navigation during an authenticated run is an SSO / login redirect.
+ */
+export function isSsoAuthRedirect({ targetUrl = '', allowedDomains = [], isRedirect = false } = {}) {
+    let parsed;
+    try {
+        parsed = new URL(String(targetUrl || ''));
+    } catch {
+        return false;
+    }
+    const host = parsed.hostname.toLowerCase();
+    const inAllowed = Array.isArray(allowedDomains) && allowedDomains.some((d) => {
+        const clean = String(d || '').toLowerCase().trim();
+        return clean !== '' && (host === clean || host.endsWith(`.${clean}`));
+    });
+    if (inAllowed) {
+        return false;
+    }
+    return Boolean(isRedirect) || SSO_HOST_RE.test(host) || LOGIN_PATH_RE.test(parsed.pathname);
+}
+
+/**
+ * Validates that an element-targeting step actually resolved a DOM locator or viewport hotspot.
+ */
+export function validateResolvedStepTarget(step, target) {
+    const action = String(step?.action || '');
+    const label = String(step?.label || step?.selector || action);
+    if (action === 'fill' || action === 'type' || action === 'select') {
+        if (!target?.locator) {
+            return {
+                ok: false,
+                reason: `Élément de saisie introuvable pour l’étape « ${label} ».`,
+            };
+        }
+    } else if (action === 'click' || action === 'hover') {
+        if (!target?.locator && !target?.hotspotRect) {
+            return {
+                ok: false,
+                reason: `Élément cible introuvable pour l’étape « ${label} ».`,
+            };
+        }
+    }
+    return { ok: true, reason: '' };
+}
+
+/**
  * Validates that an optional presigned upload URL uses http(s) only.
  */
 export function validatePresignedUploadUrl(rawUrl) {
@@ -212,7 +258,7 @@ export function buildSyntheticCursorScript() {
         const cursor = document.createElement('div');
         cursor.id = 'demobox-synthetic-cursor';
         cursor.style.cssText = [
-            'position:fixed;left:0;top:0;width:24px;height:24px;pointer-events:none;',
+            'position:fixed;left:0;top:0;width:24px;height:24px;margin:-2.5px 0 0 -4px;pointer-events:none;',
             'transform:translate3d(640px,360px,0);transition:transform 260ms cubic-bezier(0.22,1,0.36,1);',
             'filter:drop-shadow(0 2px 4px rgba(15,23,42,0.38));opacity:0;'
         ].join('');
@@ -366,6 +412,7 @@ async function resolveStepTarget(page, step) {
     }
 
     if (locator) {
+        await locator.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
         const box = await locator.boundingBox({ timeout: 4500 }).catch(() => null);
         if (box) {
             const resolvedSelector = step.selector || await locator.evaluate((el) => {
@@ -501,13 +548,38 @@ export async function runCloudCapture({
             await context.addInitScript(buildSyntheticCursorScript());
         }
 
-        // Strict SSRF + allowedDomains guard on all top-level navigations
+        // Strict SSRF + allowedDomains guard on all top-level navigations.
+        // If an authenticated run redirects to an external public SSO/login host, capture it cleanly
+        // so we return `auth_required: true` (needs_reauth + C18) instead of a raw network error.
+        let detectedAuthRedirect = null;
         await context.route('**/*', async (route) => {
             const req = route.request();
             if (req.isNavigationRequest() && req.frame() === context.pages()[0]?.mainFrame()) {
+                const reqUrl = req.url();
+                // 1. Absolute SSRF firewall (private IPs, localhost, metadata) — never bypassed.
                 try {
-                    await validateNavigationUrl(req.url(), allowedDomains);
+                    await validateNavigationUrl(reqUrl, []);
                 } catch {
+                    await route.abort('blockedbyclient');
+                    return;
+                }
+                // 2. Domain containment check (detects external SSO auth walls when authenticated).
+                try {
+                    await validateNavigationUrl(reqUrl, allowedDomains);
+                } catch {
+                    if (
+                        expectAuthenticated
+                        && isSsoAuthRedirect({
+                            targetUrl: reqUrl,
+                            allowedDomains,
+                            isRedirect: Boolean(req.redirectedFrom()),
+                        })
+                    ) {
+                        detectedAuthRedirect = {
+                            url: reqUrl,
+                            reason: 'La session web a expiré et redirige vers un portail de connexion externe.',
+                        };
+                    }
                     await route.abort('blockedbyclient');
                     return;
                 }
@@ -520,8 +592,50 @@ export async function runCloudCapture({
             try { await dialog.accept(); } catch {}
         });
 
-        await page.goto(safeUrl, { waitUntil: 'domcontentloaded', timeout: 20_000 });
-        await page.waitForLoadState('networkidle', { timeout: 4500 }).catch(() => {});
+        try {
+            await page.goto(safeUrl, { waitUntil: 'domcontentloaded', timeout: 20_000 });
+            await page.waitForLoadState('networkidle', { timeout: 4500 }).catch(() => {});
+        } catch (navErr) {
+            if (detectedAuthRedirect) {
+                return {
+                    ok: false,
+                    auth_required: true,
+                    mode,
+                    step_index: 0,
+                    step_label: 'Authentification requise',
+                    url: detectedAuthRedirect.url,
+                    reason: detectedAuthRedirect.reason,
+                    guide: {
+                        version: 1,
+                        mode,
+                        viewport: { width, height },
+                        url: detectedAuthRedirect.url,
+                        title: '',
+                        steps: [],
+                    },
+                };
+            }
+            throw navErr;
+        }
+        if (detectedAuthRedirect) {
+            return {
+                ok: false,
+                auth_required: true,
+                mode,
+                step_index: 0,
+                step_label: 'Authentification requise',
+                url: detectedAuthRedirect.url,
+                reason: detectedAuthRedirect.reason,
+                guide: {
+                    version: 1,
+                    mode,
+                    viewport: { width, height },
+                    url: detectedAuthRedirect.url,
+                    title: await page.title().catch(() => ''),
+                    steps: [],
+                },
+            };
+        }
         const landedUrl = page.url();
         if (landedUrl && landedUrl !== 'about:blank') {
             await validateNavigationUrl(landedUrl, allowedDomains);
@@ -602,6 +716,20 @@ export async function runCloudCapture({
             }, frameIntervalMs);
         }
 
+        const stopRecordingCleanly = async () => {
+            if (ticker) {
+                clearInterval(ticker);
+                ticker = null;
+            }
+            if (ff && !ff.stdin.destroyed) {
+                ff.stdin.end();
+                await ffDone.catch(() => {});
+            }
+            if (cdp) {
+                await cdp.send('Page.stopScreencast').catch(() => {});
+            }
+        };
+
         const guideSteps = [];
         for (let i = 0; i < steps.length; i += 1) {
             if (Date.now() - startedAt >= maxDurationMs) {
@@ -610,6 +738,27 @@ export async function runCloudCapture({
             const step = steps[i];
             const timestampMs = Date.now() - startedAt;
             const target = await resolveStepTarget(page, step);
+            const targetCheck = validateResolvedStepTarget(step, target);
+            if (!targetCheck.ok) {
+                await stopRecordingCleanly();
+                return {
+                    ok: false,
+                    auth_required: false,
+                    mode,
+                    failed_step_index: i,
+                    failed_step_label: step.label,
+                    url: page.url(),
+                    reason: targetCheck.reason,
+                    guide: {
+                        version: 1,
+                        mode,
+                        viewport: { width, height },
+                        url: page.url(),
+                        title: await page.title().catch(() => ''),
+                        steps: guideSteps,
+                    },
+                };
+            }
 
             let beforeB64 = null;
             if (captureBeforeScreenshots) {
@@ -635,41 +784,105 @@ export async function runCloudCapture({
                 await page.waitForTimeout(280);
             }
 
-            if (step.action === 'wait') {
-                await page.waitForTimeout(step.ms);
-            } else if (step.action === 'scroll') {
-                await page.evaluate((dy) => window.scrollBy({ top: dy, behavior: 'smooth' }), step.dy).catch(() => {});
-                await page.waitForTimeout(450);
-            } else if (step.action === 'click') {
-                if (target.locator) {
-                    await target.locator.click({ timeout: 5000 });
-                } else if (target.hotspotRect) {
-                    await page.mouse.click(target.hotspotRect.cx, target.hotspotRect.cy);
+            try {
+                if (step.action === 'wait') {
+                    await page.waitForTimeout(step.ms);
+                } else if (step.action === 'scroll') {
+                    await page.evaluate((dy) => window.scrollBy({ top: dy, behavior: 'smooth' }), step.dy).catch(() => {});
+                    await page.waitForTimeout(450);
+                } else if (step.action === 'click') {
+                    if (target.locator) {
+                        await target.locator.click({ timeout: 5000 });
+                    } else if (target.hotspotRect) {
+                        await page.mouse.click(target.hotspotRect.cx, target.hotspotRect.cy);
+                    }
+                    await page.waitForTimeout(400);
+                } else if (step.action === 'hover') {
+                    if (target.locator) {
+                        await target.locator.hover({ timeout: 4000 });
+                    } else if (target.hotspotRect) {
+                        await page.mouse.move(target.hotspotRect.cx, target.hotspotRect.cy, { steps: 10 });
+                    }
+                    await page.waitForTimeout(250);
+                } else if ((step.action === 'fill' || step.action === 'type') && target.locator) {
+                    await target.locator.fill(step.value, { timeout: 5000 });
+                    await page.waitForTimeout(300);
+                } else if (step.action === 'select' && target.locator) {
+                    await target.locator.selectOption(step.value, { timeout: 5000 });
+                    await page.waitForTimeout(300);
+                } else if (step.action === 'press_key' && step.key && safeKeys.has(step.key)) {
+                    await page.keyboard.press(step.key);
+                    await page.waitForTimeout(250);
+                } else if (step.action === 'navigate' && step.url) {
+                    const nextSafe = await validateNavigationUrl(step.url, allowedDomains);
+                    await page.goto(nextSafe, { waitUntil: 'domcontentloaded', timeout: 15_000 });
+                    await page.waitForLoadState('networkidle', { timeout: 3500 }).catch(() => {});
+                    if (mode === 'record') {
+                        await page.evaluate(buildSyntheticCursorScript()).catch(() => {});
+                    }
                 }
-                await page.waitForTimeout(400);
-            } else if (step.action === 'hover') {
-                if (target.locator) {
-                    await target.locator.hover({ timeout: 4000 });
-                } else if (target.hotspotRect) {
-                    await page.mouse.move(target.hotspotRect.cx, target.hotspotRect.cy, { steps: 10 });
+            } catch (stepErr) {
+                await stopRecordingCleanly();
+                if (detectedAuthRedirect) {
+                    return {
+                        ok: false,
+                        auth_required: true,
+                        mode,
+                        step_index: i + 1,
+                        step_label: step.label,
+                        url: detectedAuthRedirect.url,
+                        reason: detectedAuthRedirect.reason,
+                        guide: {
+                            version: 1,
+                            mode,
+                            viewport: { width, height },
+                            url: detectedAuthRedirect.url,
+                            title: await page.title().catch(() => ''),
+                            steps: guideSteps,
+                        },
+                    };
                 }
-                await page.waitForTimeout(250);
-            } else if ((step.action === 'fill' || step.action === 'type') && target.locator) {
-                await target.locator.fill(step.value, { timeout: 5000 });
-                await page.waitForTimeout(300);
-            } else if (step.action === 'select' && target.locator) {
-                await target.locator.selectOption(step.value, { timeout: 5000 });
-                await page.waitForTimeout(300);
-            } else if (step.action === 'press_key' && step.key && safeKeys.has(step.key)) {
-                await page.keyboard.press(step.key);
-                await page.waitForTimeout(250);
-            } else if (step.action === 'navigate' && step.url) {
-                const nextSafe = await validateNavigationUrl(step.url, allowedDomains);
-                await page.goto(nextSafe, { waitUntil: 'domcontentloaded', timeout: 15_000 });
-                await page.waitForLoadState('networkidle', { timeout: 3500 }).catch(() => {});
-                if (mode === 'record') {
-                    await page.evaluate(buildSyntheticCursorScript()).catch(() => {});
+                if (stepErr && Number(stepErr.status) === 403) {
+                    throw stepErr;
                 }
+                return {
+                    ok: false,
+                    auth_required: false,
+                    mode,
+                    failed_step_index: i,
+                    failed_step_label: step.label,
+                    url: page.url(),
+                    reason: `Échec de l’étape « ${step.label} » : ${stepErr?.message || 'action impossible'}`,
+                    guide: {
+                        version: 1,
+                        mode,
+                        viewport: { width, height },
+                        url: page.url(),
+                        title: await page.title().catch(() => ''),
+                        steps: guideSteps,
+                    },
+                };
+            }
+
+            if (detectedAuthRedirect) {
+                await stopRecordingCleanly();
+                return {
+                    ok: false,
+                    auth_required: true,
+                    mode,
+                    step_index: i + 1,
+                    step_label: step.label,
+                    url: detectedAuthRedirect.url,
+                    reason: detectedAuthRedirect.reason,
+                    guide: {
+                        version: 1,
+                        mode,
+                        viewport: { width, height },
+                        url: detectedAuthRedirect.url,
+                        title: await page.title().catch(() => ''),
+                        steps: guideSteps,
+                    },
+                };
             }
 
             const currentUrl = page.url();
@@ -693,14 +906,7 @@ export async function runCloudCapture({
             if (expectAuthenticated) {
                 const midAuth = await inspectPageAuthWall(page, safeUrl);
                 if (midAuth.auth_required) {
-                    if (ticker) {
-                        clearInterval(ticker);
-                        ticker = null;
-                    }
-                    if (ff && !ff.stdin.destroyed) {
-                        ff.stdin.end();
-                        await ffDone.catch(() => {});
-                    }
+                    await stopRecordingCleanly();
                     return {
                         ok: false,
                         auth_required: true,

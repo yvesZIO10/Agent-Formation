@@ -4,8 +4,10 @@ import {
     buildGuideStep,
     buildSyntheticCursorScript,
     detectAuthWall,
+    isSsoAuthRedirect,
     normalizeCaptureSteps,
     validatePresignedUploadUrl,
+    validateResolvedStepTarget,
 } from './cloud-capture.mjs';
 
 test('normalizeCaptureSteps bounds actions and flags password/secret fields', () => {
@@ -97,9 +99,64 @@ test('validatePresignedUploadUrl accepts http(s) and rejects non-http protocols'
     assert.throws(() => validatePresignedUploadUrl('not-a-url'), /invalide/);
 });
 
-test('buildSyntheticCursorScript defines __demoboxCursor API', () => {
+test('buildSyntheticCursorScript defines __demoboxCursor API with pixel-aligned tip offset', () => {
     const script = buildSyntheticCursorScript();
     assert.ok(script.includes('window.__demoboxCursor'));
     assert.ok(script.includes('demobox-synthetic-cursor'));
     assert.ok(script.includes('demobox-synthetic-ripple'));
+    assert.ok(script.includes('margin:-2.5px 0 0 -4px;'));
+});
+
+test('validateResolvedStepTarget rejects missing DOM targets on interactive actions', () => {
+    const missingClick = validateResolvedStepTarget(
+        { action: 'click', selector: '#ghost-btn', label: 'Bouton fantôme' },
+        { locator: null, hotspotRect: null },
+    );
+    assert.equal(missingClick.ok, false);
+    assert.match(missingClick.reason, /Bouton fantôme/);
+
+    const missingFill = validateResolvedStepTarget(
+        { action: 'fill', selector: '#ghost-input', label: 'Champ nom' },
+        { locator: null, hotspotRect: { x: 10, y: 10, w: 20, h: 20, cx: 20, cy: 20 } },
+    );
+    assert.equal(missingFill.ok, false);
+
+    const validClickByCoords = validateResolvedStepTarget(
+        { action: 'click', label: 'Clic coordonnées' },
+        { locator: null, hotspotRect: { x: 10, y: 10, w: 32, h: 32, cx: 26, cy: 26 } },
+    );
+    assert.equal(validClickByCoords.ok, true);
+
+    const validWait = validateResolvedStepTarget(
+        { action: 'wait', label: 'Pause' },
+        { locator: null, hotspotRect: null },
+    );
+    assert.equal(validWait.ok, true);
+});
+
+test('isSsoAuthRedirect detects cross-domain SSO and login redirects while ignoring allowed domains', () => {
+    assert.equal(
+        isSsoAuthRedirect({
+            targetUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
+            allowedDomains: ['app.example.com'],
+            isRedirect: true,
+        }),
+        true,
+    );
+    assert.equal(
+        isSsoAuthRedirect({
+            targetUrl: 'https://login.microsoftonline.com/common/oauth2/authorize',
+            allowedDomains: ['app.example.com'],
+            isRedirect: false,
+        }),
+        true,
+    );
+    assert.equal(
+        isSsoAuthRedirect({
+            targetUrl: 'https://app.example.com/invoices',
+            allowedDomains: ['app.example.com'],
+            isRedirect: true,
+        }),
+        false,
+    );
 });

@@ -120,8 +120,9 @@ final class CloudCaptureRunner
         if ($normalizedMode === self::MODE_RECORD && $this->mediaStore->isConfigured()) {
             $runId = (string) new Id();
             $wsId = $workspace->getId()->getValue()->toString();
-            $videoKey = "cloud-captures/{$wsId}/{$runId}/video.mp4";
-            $posterKey = "cloud-captures/{$wsId}/{$runId}/poster.png";
+            // Stored under `media/{workspaceId}/...` so PurgeWorkspaceStorage & MediaPrivacyEraser clean it up automatically.
+            $videoKey = "media/{$wsId}/cloud-captures/{$runId}/video.mp4";
+            $posterKey = "media/{$wsId}/cloud-captures/{$runId}/poster.png";
             $usePublic = (bool) ($options['public_upload'] ?? false);
             $payload['upload_url'] = $this->mediaStore->putUrl($videoKey, 900, $usePublic);
             $payload['poster_upload_url'] = $this->mediaStore->putUrl($posterKey, 900, $usePublic);
@@ -131,7 +132,7 @@ final class CloudCaptureRunner
         try {
             $raw = $this->browser->runCloudCapture($payload);
         } catch (RuntimeException $e) {
-            throw new RuntimeException(ProviderNames::hide($e->getMessage()), (int) $e->getCode(), $e);
+            throw new RuntimeException(ProviderNames::hide($e->getMessage()), 502, $e);
         }
 
         $guide = self::sanitizeGuide(is_array($raw['guide'] ?? null) ? $raw['guide'] : []);
@@ -185,6 +186,46 @@ final class CloudCaptureRunner
                 'request_paused' => $paused,
                 'session' => CloudBrowserSessions::view($session),
                 'guide' => $guide,
+            ];
+        }
+
+        if (($raw['ok'] ?? true) === false) {
+            $failedStepIndex = isset($raw['failed_step_index']) ? (int) $raw['failed_step_index'] : null;
+            $failedStepLabel = is_string($raw['failed_step_label'] ?? null) ? ProviderNames::hide($raw['failed_step_label']) : null;
+            $reason = ProviderNames::hide(
+                is_string($raw['reason'] ?? null) && $raw['reason'] !== ''
+                    ? $raw['reason']
+                    : 'Une étape de capture n’a pas pu être exécutée.',
+            );
+
+            $session->markUsed();
+            $this->em->flush();
+
+            $this->audit->recordBestEffort(
+                'cloud_capture.step_failed',
+                'failure',
+                $actor !== null ? 'user' : 'system',
+                $actor !== null ? (string) $actor->getId() : 'cloud-capture',
+                'cloud_browser_session',
+                (string) $session->getId(),
+                (string) $workspace->getId(),
+                [
+                    'mode' => $normalizedMode,
+                    'domain' => $session->getDomain(),
+                    'failed_step_index' => $failedStepIndex,
+                ],
+            );
+
+            return [
+                'ok' => false,
+                'auth_required' => false,
+                'mode' => $normalizedMode,
+                'failed_step_index' => $failedStepIndex,
+                'failed_step_label' => $failedStepLabel,
+                'reason' => $reason,
+                'final_url' => is_string($raw['url'] ?? null) ? $raw['url'] : $targetUrl,
+                'guide' => $guide,
+                'session' => CloudBrowserSessions::view($session),
             ];
         }
 

@@ -120,10 +120,11 @@ class CloudBrowserSessionRunRequestHandler extends WorkspaceApi implements Reque
                 previous: $e,
             );
         } catch (RuntimeException $e) {
+            $isWorkerError = (int) $e->getCode() >= 500;
             throw new HttpException(
                 message: ProviderNames::hide($e->getMessage()),
-                statusCode: StatusCode::CONFLICT,
-                errorCode: 'cloud_capture_failed',
+                statusCode: $isWorkerError ? StatusCode::BAD_GATEWAY : StatusCode::CONFLICT,
+                errorCode: $isWorkerError ? 'cloud_capture_worker_error' : 'cloud_session_unusable',
                 previous: $e,
             );
         }
