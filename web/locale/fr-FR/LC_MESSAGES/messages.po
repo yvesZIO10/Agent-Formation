@@ -52242,3 +52242,195 @@ msgstr "Voir les plafonds"
 
 msgid "Ask to raise my cap"
 msgstr "Demander à relever mon plafond"
+
+msgid "Pro"
+msgstr "Pro"
+
+msgid "Enterprise"
+msgstr "Entreprise"
+
+msgid "Plan tier"
+msgstr "Palier fonctionnel"
+
+msgid "Cloud capture"
+msgstr "Capture cloud"
+
+msgid "Automated browser capture on platform workers."
+msgstr "Capture automatisée par navigateur sur les workers de la plateforme."
+
+msgid "Mirror N1"
+msgstr "Miroir N1"
+
+msgid "Interactive guided mirror replays."
+msgstr "Replays interactifs guidés."
+
+msgid "Mirror N2"
+msgstr "Miroir N2"
+
+msgid "Multi-step branched sandbox simulations."
+msgstr "Simulations interactives multi-étapes à embranchements."
+
+msgid "Delta recertification"
+msgstr "Recertification delta"
+
+msgid "Retrain learners only on updated chapters."
+msgstr "Recertifier les apprenants uniquement sur les chapitres modifiés."
+
+msgid "SSO"
+msgstr "SSO"
+
+msgid "Enterprise SAML / OIDC single sign-on."
+msgstr "Authentification unique SAML / OIDC d’entreprise."
+
+msgid "SCIM provisioning"
+msgstr "Provisionnement SCIM"
+
+msgid "Automatic user and team directory sync."
+msgstr "Synchronisation automatique de l’annuaire des utilisateurs et équipes."
+
+msgid "Automatic PII blur"
+msgstr "Floutage PII automatique"
+
+msgid "Auto-redact sensitive fields in recordings."
+msgstr "Masquage automatique des données sensibles dans les enregistrements."
+
+msgid "MCP server"
+msgstr "Serveur MCP"
+
+msgid "Expose workspace knowledge to external AI tools."
+msgstr "Exposer la base de connaissances aux outils IA externes."
+
+msgid "Web copilot"
+msgstr "Copilote web"
+
+msgid "In-browser guidance overlay for learners."
+msgstr "Superposition de guidage dans le navigateur pour les apprenants."
+
+msgid "Desktop copilot"
+msgstr "Copilote bureau"
+
+msgid "Native workstation guidance assistant."
+msgstr "Assistant de guidage natif sur le poste de travail."
+
+msgid "AI roleplay"
+msgstr "Jeu de rôle IA"
+
+msgid "Interactive voice and scenario practice."
+msgstr "Entraînement interactif vocal et scénarisé."
+
+msgid "Cloud capture, Mirror N1, editing and essential courses."
+msgstr "Capture cloud, Miroir N1, montage et formations essentielles."
+
+msgid "Includes Mirror N2, delta recertification, SSO, MCP server, web copilot and AI roleplay."
+msgstr "Inclut Miroir N2, recertification delta, SSO, serveur MCP, copilote web et jeu de rôle IA."
+
+msgid "Includes SCIM provisioning, automatic PII blur and desktop copilot."
+msgstr "Inclut SCIM, floutage PII automatique et copilote bureau."
+
+msgid "Included capabilities"
+msgstr "Capacités incluses"
+
+msgid "Defaults follow the selected plan tier. Toggle any capability to override it for this plan."
+msgstr "Les valeurs par défaut suivent le palier choisi. Activez ou désactivez une capacité pour la surcharger sur ce forfait."
+
+msgid "Reset to tier defaults"
+msgstr "Réinitialiser au défaut du palier"
+
+msgid "Override"
+msgstr "Surcharge"
+
+msgid "Profitability"
+msgstr "Rentabilité"
+
+msgid "Real 30-day profitability per company, net of coupons, Paystack fees and platform credit costs."
+msgstr "Rentabilité réelle sur 30 jours par entreprise, nette des coupons, frais Paystack et coûts plateforme des crédits."
+
+msgid "Provider rate increase in :days days (:date):"
+msgstr "Hausse fournisseur dans :days jour(s) (:date) :"
+
+msgid "Provider rate increase active since :date:"
+msgstr "Hausse fournisseur active depuis le :date :"
+
+msgid "Thin margin"
+msgstr "Marge faible"
+
+msgid "At a loss"
+msgstr "Déficitaire"
+
+msgid "No activity"
+msgstr "Sans activité"
+
+msgid "Net revenue (30d)"
+msgstr "Recettes nettes (30 j)"
+
+msgid "After coupons & Paystack fees"
+msgstr "Coupons et frais Paystack déduits"
+
+msgid "Estimated platform cost"
+msgstr "Coût plateforme estimé"
+
+msgid "From credits spent over 30 days"
+msgstr "D’après les crédits consommés sur 30 jours"
+
+msgid "Global net margin"
+msgstr "Marge nette globale"
+
+msgid "Set credit rates to compute"
+msgstr "Renseignez les taux de crédits pour calculer"
+
+msgid "Companies to watch"
+msgstr "Entreprises à surveiller"
+
+msgid ":loss at a loss · :thin thin margin"
+msgstr ":loss déficitaire(s) · :thin marge faible"
+
+msgid "Profitability by company (last 30 days)"
+msgstr "Rentabilité par entreprise (30 derniers jours)"
+
+msgid "Estimated net revenue (coupons applied, Paystack fees deducted, yearly plans prorated over 12.17 thirty-day periods) compared against the platform cost of credits spent."
+msgstr "Recettes nettes estimées (coupons appliqués, frais Paystack déduits, forfaits annuels ramenés sur 12,17 périodes de 30 jours) comparées au coût plateforme des crédits consommés."
+
+msgid "Filter by health status"
+msgstr "Filtrer par statut de santé"
+
+msgid "No active company."
+msgstr "Aucune entreprise active."
+
+msgid "No company matches this filter."
+msgstr "Aucune entreprise ne correspond à ce filtre."
+
+msgid "Company"
+msgstr "Entreprise"
+
+msgid "Net revenue"
+msgstr "Recettes nettes"
+
+msgid "Estimated cost"
+msgstr "Coût estimé"
+
+msgid "Net margin"
+msgstr "Marge nette"
+
+msgid "Health"
+msgstr "Santé"
+
+msgid "~:n estimated credit"
+msgstr "~:n crédit estimé"
+
+msgid "~:n estimated credits"
+msgstr "~:n crédits estimés"
+
+msgid ":pct% of available balance (:avail)"
+msgstr ":pct% du solde disponible (:avail)"
+
+msgid ":n credit"
+msgstr ":n crédit"
+
+msgid ":n credits"
+msgstr ":n crédits"
+
+msgid "Not enough credits for this estimated action."
+msgstr "Solde insuffisant pour cette action estimée."
+
+msgid "Recharge or request credits"
+msgstr "Recharger ou demander des crédits"

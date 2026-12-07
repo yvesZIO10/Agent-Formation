@@ -166,11 +166,89 @@ final class ProfitabilityAndEntitlementsTest extends PaystackTestCase
 
         self::assertNull($estimator->forToolCall($ws, 'publish_course', []));
 
+        // When per_usd is not configured, estimator must return null (no bogus 0-credit badge).
+        $unconfiguredRates = new CreditRates(
+            $this->em(),
+            $this->service(AiModels::class),
+            $this->service(OpenRouterCatalog::class),
+            null,
+            20,
+            600,
+        );
+        self::assertNull((new CreditEstimator($unconfiguredRates, $credits))->forToolCall($ws, 'make_film', ['duration_sec' => 60]));
+
         $estimate = $estimator->forToolCall($ws, 'make_film', ['duration_sec' => 60]);
         self::assertIsArray($estimate);
         self::assertGreaterThan(0.0, $estimate['estimated_credits']);
         self::assertGreaterThanOrEqual(10000.0, $estimate['available_credits']);
         self::assertIsFloat($estimate['share_pct']);
         self::assertTrue($estimate['sufficient']);
+
+        // Reserve & release round-trip.
+        $reserved = $estimator->reserveForToolCall($ws, 'make_film', ['duration_sec' => 60]);
+        self::assertSame($estimate['estimated_credits'], $reserved);
+        self::assertSame($reserved, $credits->balance($ws)['allocated']);
+        $estimator->release($ws, $reserved);
+        self::assertSame(0.0, $credits->balance($ws)['allocated']);
+    }
+
+    public function testProfitabilityDeductsCouponsAppliesPaystackFeesOnlyOnPaystackAndMarksIdle(): void
+    {
+        $idleCompany = $this->company('idle-co');
+        $couponCompany = $this->company('coupon-paystack-co');
+        $manualCompany = $this->company('manual-gateway-co');
+
+        // Configure credit rates so cost/margin are computed.
+        self::assertSame(204, $this->request('PATCH', '/admin/api/credit-rates', $this->admin, [
+            'settings' => ['per_usd' => 1000, 'default_margin' => 20, 'fcfa_per_usd' => 600],
+        ])->getStatusCode());
+
+        // Insert a 50% percentage coupon (stored in hundredths: 5000 = 50.00%).
+        $couponId = \Ramsey\Uuid\Uuid::uuid4()->getBytes();
+        $this->connection()->executeStatement(
+            "INSERT INTO coupon (id, status, title, code, cycle_count, discount_type, amount, billing_cycle, redemption_count, created_at)"
+            . " VALUES (?, 1, 'Half Off', 'HALF50', 1, 'percentage', 5000, 'monthly', 1, NOW())",
+            [$couponId],
+            [ParameterType::BINARY],
+        );
+
+        // 1. Coupon company: completed Paystack order of 20 000 FCFA with 50% coupon => 10 000 FCFA gross,
+        //    Paystack fee = 10 000 * 1.5% + 100 = 250 FCFA => 9 750 FCFA net revenue.
+        $couponOrderId = \Ramsey\Uuid\Uuid::uuid4()->getBytes();
+        $couponSnapId = $couponCompany->subscription->getPlan()->getId()->getValue()->getBytes();
+        $this->connection()->executeStatement(
+            "INSERT INTO `order` (id, currency_code, trial_period_days, payment_gateway, external_id, status, created_at, workspace_id, plan_snapshot_id, coupon_id, kind, creator_seats, learner_seats, subtotal, minutes, credits)"
+            . " VALUES (?, 'XOF', 0, 'paystack', 'ps-ref-1', 'completed', NOW(), ?, ?, ?, 'subscribe', 1, 0, 20000, 0, 0)",
+            [$couponOrderId, $couponCompany->workspace->getId()->getValue()->getBytes(), $couponSnapId, $couponId],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY],
+        );
+
+        // 2. Manual company: completed order of 10 000 FCFA with manual gateway => 0 Paystack fee => 10 000 FCFA net.
+        $manualOrderId = \Ramsey\Uuid\Uuid::uuid4()->getBytes();
+        $manualSnapId = $manualCompany->subscription->getPlan()->getId()->getValue()->getBytes();
+        $this->connection()->executeStatement(
+            "INSERT INTO `order` (id, currency_code, trial_period_days, payment_gateway, external_id, status, created_at, workspace_id, plan_snapshot_id, coupon_id, kind, creator_seats, learner_seats, subtotal, minutes, credits)"
+            . " VALUES (?, 'XOF', 0, 'manual', 'man-ref-1', 'completed', NOW(), ?, ?, NULL, 'subscribe', 1, 0, 10000, 0, 0)",
+            [$manualOrderId, $manualCompany->workspace->getId()->getValue()->getBytes(), $manualSnapId],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY],
+        );
+
+        $rows = array_column($this->service(WorkspaceProfitability::class)->summary(30), null, 'workspace_id');
+
+        $idleRow = $rows[(string) $idleCompany->workspace->getId()];
+        self::assertSame('idle', $idleRow['health']);
+        self::assertSame(0.0, $idleRow['net_revenue_fcfa']);
+
+        $couponRow = $rows[(string) $couponCompany->workspace->getId()];
+        self::assertEqualsWithDelta(10000.0, $couponRow['gross_revenue_fcfa'], 0.01);
+        self::assertEqualsWithDelta(250.0, $couponRow['paystack_fees_fcfa'], 0.01);
+        self::assertEqualsWithDelta(9750.0, $couponRow['net_revenue_fcfa'], 0.01);
+        self::assertSame('healthy', $couponRow['health']);
+
+        $manualRow = $rows[(string) $manualCompany->workspace->getId()];
+        self::assertEqualsWithDelta(10000.0, $manualRow['gross_revenue_fcfa'], 0.01);
+        self::assertEqualsWithDelta(0.0, $manualRow['paystack_fees_fcfa'], 0.01);
+        self::assertEqualsWithDelta(10000.0, $manualRow['net_revenue_fcfa'], 0.01);
+        self::assertSame('healthy', $manualRow['health']);
     }
 }

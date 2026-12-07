@@ -44,22 +44,54 @@ final class CreditEstimator
 
         $settings = $this->rates->settings();
         $perUsd = $settings['per_usd'];
-        $estimatedCredits = ($perUsd !== null && $perUsd > 0)
-            ? round(CreditRates::priced($usd, $settings['default_margin']) * $perUsd, 2)
-            : 0.0;
+        if ($perUsd === null || $perUsd <= 0.0) {
+            return null;
+        }
+
+        $estimatedCredits = round(CreditRates::priced($usd, $settings['default_margin']) * $perUsd, 2);
+        if ($estimatedCredits <= 0.0) {
+            return null;
+        }
 
         $balance = $this->credits->balance($workspace);
         $available = round((float) $balance['available'], 2);
         $sharePct = $available > 0
             ? round(min(100.0, ($estimatedCredits / $available) * 100.0), 1)
-            : ($estimatedCredits > 0 ? 100.0 : 0.0);
+            : 100.0;
 
         return [
             'estimated_credits' => $estimatedCredits,
             'available_credits' => $available,
             'share_pct' => $sharePct,
-            'sufficient' => $estimatedCredits <= 0 || $available >= $estimatedCredits,
+            'sufficient' => $available >= $estimatedCredits,
         ];
+    }
+
+    /**
+     * Reserves estimated credits before executing a confirmed long-running action.
+     * Returns the reserved amount (0.0 if the tool is non-billable or rates are not configured).
+     *
+     * @param array<string,mixed> $input
+     * @throws \Billing\Domain\Exceptions\InsufficientCreditsException
+     */
+    public function reserveForToolCall(WorkspaceEntity $workspace, string $toolName, array $input = []): float
+    {
+        $estimate = $this->forToolCall($workspace, $toolName, $input);
+        if ($estimate === null || $estimate['estimated_credits'] <= 0.0) {
+            return 0.0;
+        }
+
+        $amount = $estimate['estimated_credits'];
+        $this->credits->reserve($workspace, $amount);
+
+        return $amount;
+    }
+
+    public function release(WorkspaceEntity $workspace, float $reserved): void
+    {
+        if ($reserved > 0.0) {
+            $this->credits->release($workspace, $reserved);
+        }
     }
 
     /** @param array<string,mixed> $input */

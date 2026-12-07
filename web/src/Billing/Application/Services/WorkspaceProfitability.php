@@ -86,11 +86,15 @@ final class WorkspaceProfitability
 
         // 3. Completed paid orders in the last 365 days (monthly/one-time counted if within `$days`,
         // yearly prorated over ANNUAL_WINDOWS = 12.1667 30-day windows).
+        // Coupons are deducted (matching CouponEntity::calculateDiscountedAmount) and Paystack fees
+        // are only applied to orders actually settled through Paystack with a positive net amount.
         $yearSince = (new DateTimeImmutable('-365 days'))->format('Y-m-d H:i:s');
         $orderRows = $db->fetchAllAssociative(
-            "SELECT o.workspace_id, o.subtotal, o.created_at, ps.billing_cycle"
+            "SELECT o.workspace_id, o.subtotal, o.created_at, o.payment_gateway,"
+            . " ps.billing_cycle, c.discount_type, c.amount AS coupon_amount"
             . " FROM `order` o"
             . " LEFT JOIN plan_snapshot ps ON ps.id = o.plan_snapshot_id"
+            . " LEFT JOIN coupon c ON c.id = o.coupon_id"
             . " WHERE o.status = 'completed' AND o.subtotal > 0 AND o.created_at >= ?",
             [$yearSince],
         );
@@ -98,9 +102,23 @@ final class WorkspaceProfitability
         $fees = [];
         foreach ($orderRows as $o) {
             $wsId = Uuid::fromBytes($o['workspace_id'])->toString();
-            $total = (float) $o['subtotal'];
+            $subtotal = (float) $o['subtotal'];
+            $discountType = isset($o['discount_type']) ? (string) $o['discount_type'] : '';
+            $couponAmount = isset($o['coupon_amount']) ? (float) $o['coupon_amount'] : 0.0;
+            if ($discountType === 'percentage' && $couponAmount > 0.0) {
+                $pct = min(100.0, $couponAmount / 100.0);
+                $total = max(0.0, round($subtotal - ($subtotal * $pct / 100.0)));
+            } elseif ($discountType === 'fixed' && $couponAmount > 0.0) {
+                $total = max(0.0, $subtotal - $couponAmount);
+            } else {
+                $total = $subtotal;
+            }
+
             $cycle = (string) ($o['billing_cycle'] ?? '');
-            $orderFee = $total * ($feePct / 100.0) + $fixedFee;
+            $gateway = strtolower(trim((string) ($o['payment_gateway'] ?? '')));
+            $orderFee = ($gateway === 'paystack' && $total > 0.0)
+                ? ($total * ($feePct / 100.0) + $fixedFee)
+                : 0.0;
 
             if ($cycle === 'yearly') {
                 $revenue[$wsId] = ($revenue[$wsId] ?? 0.0) + ($total / self::ANNUAL_WINDOWS);
@@ -139,7 +157,9 @@ final class WorkspaceProfitability
                 : ($netMarginFcfa !== null && $costFcfa > 0 ? -100.0 : null);
 
             $health = 'healthy';
-            if ($netMarginFcfa !== null && $netMarginFcfa < 0) {
+            if ($netRevenueFcfa <= 0.0 && $creditsSpent <= 0.0) {
+                $health = 'idle';
+            } elseif ($netMarginFcfa !== null && $netMarginFcfa < 0) {
                 $health = 'loss';
             } elseif ($marginPct !== null && $marginPct < 20.0) {
                 $health = 'thin';

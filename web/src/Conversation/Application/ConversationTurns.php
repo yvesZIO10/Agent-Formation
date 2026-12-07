@@ -274,14 +274,32 @@ class ConversationTurns
         $cancelReason = $call->getName() === 'ask_questions'
             ? 'Le créateur a passé ces questions — avance avec tes meilleurs choix.'
             : null;
+        $conversation = $call->getConversation();
+        $reserved = 0.0;
+        if ($confirmed && $this->creditEstimator !== null) {
+            $reserved = $this->creditEstimator->reserveForToolCall(
+                $conversation->getWorkspace(),
+                $call->getName(),
+                $call->getInput(),
+            );
+        }
         if (!$call->decide($user, $confirmed, $cancelReason)) {
+            if ($reserved > 0.0 && $this->creditEstimator !== null) {
+                $this->creditEstimator->release($conversation->getWorkspace(), $reserved);
+            }
+
             return false;
         }
-        $conversation = $call->getConversation();
         if ($confirmed) {
             $isQuestions = $call->getName() === 'ask_questions';
             $toolInput = $isQuestions ? ($call->getInput() + ['_response' => $payload]) : $call->getInput();
-            [$result, $failed] = $this->toolbox->call($call->getName(), $conversation, $user, $toolInput);
+            try {
+                [$result, $failed] = $this->toolbox->call($call->getName(), $conversation, $user, $toolInput);
+            } finally {
+                if ($reserved > 0.0 && $this->creditEstimator !== null) {
+                    $this->creditEstimator->release($conversation->getWorkspace(), $reserved);
+                }
+            }
             // Claude does not see the click: said first, it does not speak of the card as still waiting.
             $call->complete($failed || $isQuestions ? $result : self::CLICKED + $result, $failed);
         }

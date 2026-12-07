@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Billing\Domain\Exceptions\InsufficientCreditsException;
 use Conversation\Application\ConversationEvents;
 use Conversation\Application\ConversationTurns;
 use Conversation\Domain\Entities\ConversationToolCallEntity;
@@ -79,6 +80,14 @@ class ConversationToolCallRequestHandler extends ConversationApi implements Requ
                 );
             }
             $answer = $this->turns->decide($call, $user, $confirmed, $payload);
+        } catch (InsufficientCreditsException $e) {
+            $this->turns->release($conversation);
+            throw new HttpException(
+                message: 'The credit of the company is used up.',
+                statusCode: StatusCode::PAYMENT_REQUIRED,
+                errorCode: 'credits_exhausted',
+                previous: $e,
+            );
         } catch (HttpException $e) {
             $this->turns->release($conversation);
             throw $e;
