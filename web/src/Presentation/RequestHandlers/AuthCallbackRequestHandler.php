@@ -18,6 +18,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\IpService;
+use User\Application\Services\TwoFactorService;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Role;
 use User\Domain\ValueObjects\Status;
@@ -40,6 +41,7 @@ class AuthCallbackRequestHandler extends AbstractRequestHandler implements
         #[Inject('option.site.user_accounts_enabled')]
         private bool $userAccountsEnabled = true,
         private ?SecurityAuditTrail $audit = null,
+        private ?TwoFactorService $twoFactor = null,
     ) {
     }
 
@@ -187,6 +189,28 @@ class AuthCallbackRequestHandler extends AbstractRequestHandler implements
         if (!$this->userAccountsEnabled && $user->getRole() !== Role::ADMIN) {
             $this->recordFailure($state, $providerKey, 'accounts_disabled');
             return (new RedirectResponse('/login'))
+                ->withAddedHeader('Set-Cookie', $cleanupCookie->toHeaderValue(true));
+        }
+
+        if ($this->twoFactor !== null && $this->twoFactor->isEnabled($user)) {
+            $challenge = $this->twoFactor->issueChallenge($user, false, 'oauth');
+            $this->audit?->recordBestEffort(
+                'auth.login',
+                'challenge',
+                'user',
+                (string) $user->getId()->getValue(),
+                'account',
+                (string) $user->getId()->getValue(),
+                (string) $user->getCurrentWorkspace()?->getId()->getValue(),
+                [
+                    'method' => 'oauth',
+                    'provider' => $this->safeProvider($providerKey),
+                    'reason' => 'totp_required',
+                ],
+            );
+
+            return (new RedirectResponse('/login?challenge=' . rawurlencode($challenge)))
+                ->withHeader('Cache-Control', 'no-store')
                 ->withAddedHeader('Set-Cookie', $cleanupCookie->toHeaderValue(true));
         }
 

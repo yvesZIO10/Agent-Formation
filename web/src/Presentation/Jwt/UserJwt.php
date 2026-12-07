@@ -63,6 +63,10 @@ class UserJwt
             JWT::$leeway = $leeway;
         }
 
+        if (isset($payload->purpose)) {
+            throw new UnexpectedValueException('Non-session JWT purpose rejected.');
+        }
+
         if (!isset($payload->exp) || !is_numeric($payload->exp)) {
             throw new UnexpectedValueException('JWT expiration claim is required.');
         }

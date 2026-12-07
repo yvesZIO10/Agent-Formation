@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Building2, CircleCheck, Copy, Database, KeyRound, Mail, Shield, SlidersHorizontal, UserRound } from 'lucide-react';
+import { Building2, CircleCheck, Copy, Database, KeyRound, Mail, RefreshCw, Shield, ShieldCheck, SlidersHorizontal, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, ErrorAlert, Field, FormError, PageHeader, SideSubMenuLayout } from '../common';
@@ -259,6 +259,269 @@ function Password() {
     );
 }
 
+function TwoFactorAuth() {
+    const { user } = useSession();
+    const [status, setStatus] = useState(null);
+    const [setup, setSetup] = useState(null);
+    const [recoveryCodes, setRecoveryCodes] = useState(null);
+    const [confirmCode, setConfirmCode] = useState('');
+    const [regenCode, setRegenCode] = useState('');
+    const [disablePassword, setDisablePassword] = useState('');
+    const [disableCode, setDisableCode] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+
+    const loadStatus = async () => {
+        try {
+            const res = await api('GET', '/api/account/two-factor');
+            setStatus(res?.data || null);
+        } catch {
+            setStatus(null);
+        }
+    };
+
+    useEffect(() => {
+        loadStatus();
+    }, []);
+
+    const startSetup = async () => {
+        setBusy(true);
+        setError('');
+        try {
+            const res = await api('POST', '/api/account/two-factor/setup');
+            setSetup(res?.data || null);
+            setRecoveryCodes(null);
+            setConfirmCode('');
+        } catch (err) {
+            setError(humanError(err));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const confirmSetup = async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setError('');
+        try {
+            const res = await api('POST', '/api/account/two-factor/confirm', { code: confirmCode });
+            setRecoveryCodes(res?.data?.recovery_codes || []);
+            setSetup(null);
+            setConfirmCode('');
+            await loadStatus();
+            toast.success('Double authentification activée.');
+        } catch (err) {
+            setError(humanError(err));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const regenerate = async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setError('');
+        try {
+            const res = await api('POST', '/api/account/two-factor/recovery-codes', { code: regenCode });
+            setRecoveryCodes(res?.data?.recovery_codes || []);
+            setRegenCode('');
+            await loadStatus();
+            toast.success('Nouveaux codes de secours générés.');
+        } catch (err) {
+            setError(humanError(err));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const disable = async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setError('');
+        try {
+            await api('DELETE', '/api/account/two-factor', {
+                ...(user.has_password ? { password: disablePassword } : {}),
+                code: disableCode,
+            });
+            setDisablePassword('');
+            setDisableCode('');
+            setRecoveryCodes(null);
+            setSetup(null);
+            await loadStatus();
+            toast.success('Double authentification désactivée.');
+        } catch (err) {
+            setError(humanError(err));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const copyCodes = () => {
+        if (!recoveryCodes?.length) return;
+        navigator.clipboard?.writeText(recoveryCodes.join('\n')).then(() => toast.success('Codes de secours copiés.'));
+    };
+
+    return (
+        <Section
+            title="Double authentification (2FA)"
+            description="Protégez votre compte avec un code temporaire à 6 chiffres généré par votre application d’authentification."
+        >
+            <div className="grid gap-4 sm:max-w-xl">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                    {status?.enabled ? (
+                        <>
+                            <Badge variant="success"><ShieldCheck className="size-3" />Activée</Badge>
+                            <span className="text-muted-foreground">
+                                {status.recovery_codes_remaining} code(s) de secours disponible(s)
+                            </span>
+                        </>
+                    ) : (
+                        <Badge variant="outline">Désactivée</Badge>
+                    )}
+                </div>
+
+                {error && <ErrorAlert>{error}</ErrorAlert>}
+
+                {recoveryCodes && (
+                    <Alert variant="warning">
+                        <div className="grid w-full gap-3">
+                            <div>
+                                <p className="font-medium">Conservez ces codes de secours en lieu sûr</p>
+                                <p className="text-xs opacity-90">Ils ne seront plus affichés. Chaque code est à usage unique en cas de perte de votre téléphone.</p>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2 rounded-md border border-hairline bg-surface p-3 font-mono text-xs sm:grid-cols-4">
+                                {recoveryCodes.map((code) => (
+                                    <span key={code} className="select-all text-center">{code}</span>
+                                ))}
+                            </div>
+                            <div>
+                                <Button type="button" variant="outline" size="sm" onClick={copyCodes}>
+                                    <Copy className="size-3.5" aria-hidden />
+                                    Copier les codes
+                                </Button>
+                            </div>
+                        </div>
+                    </Alert>
+                )}
+
+                {!status?.enabled && !setup && (
+                    <div>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            busy={busy}
+                            disabled={status !== null && !status.available}
+                            onClick={startSetup}
+                        >
+                            <Shield className="size-4" aria-hidden />
+                            Activer la double authentification
+                        </Button>
+                    </div>
+                )}
+
+                {setup && (
+                    <form className="grid gap-4 rounded-lg border border-hairline bg-ground p-4" onSubmit={confirmSetup}>
+                        <div className="grid gap-1.5">
+                            <Label>Clé secrète à ajouter dans votre application d’authentification</Label>
+                            <div className="flex gap-2">
+                                <Input readOnly value={setup.secret} className="font-mono text-xs" />
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon"
+                                    aria-label={__('Copy')}
+                                    onClick={() => navigator.clipboard?.writeText(setup.secret).then(() => toast.success(__('Copied.')))}
+                                >
+                                    <Copy className="size-4" />
+                                </Button>
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                                Vous pouvez aussi ouvrir directement le lien d’ajout dans votre application :{' '}
+                                <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" asChild>
+                                    <a href={setup.otpauth_uri}>Ajouter dans l’application</a>
+                                </Button>
+                            </p>
+                        </div>
+                        <div className="grid gap-1.5 sm:max-w-xs">
+                            <Label htmlFor="totp-confirm-code">Code à 6 chiffres généré</Label>
+                            <Input
+                                id="totp-confirm-code"
+                                value={confirmCode}
+                                onChange={(e) => setConfirmCode(e.target.value)}
+                                inputMode="numeric"
+                                autoComplete="one-time-code"
+                                placeholder="123456"
+                                maxLength={8}
+                                required
+                            />
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                            <Button type="submit" busy={busy}>Confirmer l’activation</Button>
+                            <Button type="button" variant="ghost" onClick={() => setSetup(null)}>Annuler</Button>
+                        </div>
+                    </form>
+                )}
+
+                {status?.enabled && (
+                    <div className="grid gap-4 border-t border-hairline pt-4">
+                        <form className="grid gap-3 sm:max-w-sm" onSubmit={regenerate}>
+                            <Label htmlFor="totp-regen-code">Régénérer les codes de secours (code à 6 chiffres)</Label>
+                            <div className="flex gap-2">
+                                <Input
+                                    id="totp-regen-code"
+                                    value={regenCode}
+                                    onChange={(e) => setRegenCode(e.target.value)}
+                                    inputMode="numeric"
+                                    placeholder="123456"
+                                    maxLength={8}
+                                    required
+                                />
+                                <Button type="submit" variant="outline" busy={busy}>
+                                    <RefreshCw className="size-4" aria-hidden />
+                                    Régénérer
+                                </Button>
+                            </div>
+                        </form>
+
+                        <form className="grid gap-3 border-t border-hairline pt-4 sm:max-w-sm" onSubmit={disable}>
+                            <p className="text-sm font-medium text-destructive">Désactiver la double authentification</p>
+                            {user.has_password && (
+                                <div className="grid gap-1.5">
+                                    <Label htmlFor="totp-disable-password">Mot de passe actuel</Label>
+                                    <Input
+                                        id="totp-disable-password"
+                                        type="password"
+                                        value={disablePassword}
+                                        onChange={(e) => setDisablePassword(e.target.value)}
+                                        autoComplete="current-password"
+                                        required
+                                    />
+                                </div>
+                            )}
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="totp-disable-code">Code à 6 chiffres ou code de secours</Label>
+                                <Input
+                                    id="totp-disable-code"
+                                    value={disableCode}
+                                    onChange={(e) => setDisableCode(e.target.value)}
+                                    placeholder="123456 ou XXXX-XXXX"
+                                    maxLength={16}
+                                    required
+                                />
+                            </div>
+                            <div>
+                                <Button type="submit" variant="outline" className="text-destructive" busy={busy}>
+                                    Désactiver la 2FA
+                                </Button>
+                            </div>
+                        </form>
+                    </div>
+                )}
+            </div>
+        </Section>
+    );
+}
+
 function PersonalApiKey() {
     const { user, reload } = useSession();
     const [freshKey, setFreshKey] = useState(null);
@@ -428,6 +691,7 @@ export function Account() {
                         <div className="grid gap-4">
                             <EmailAddress />
                             <Password />
+                            <TwoFactorAuth />
                             <PersonalApiKey />
                         </div>
                     )}

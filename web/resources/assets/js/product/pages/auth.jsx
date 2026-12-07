@@ -98,10 +98,73 @@ export function useCaptcha() {
 export function Login() {
     const [params] = useSearchParams();
     const captcha = useCaptcha();
+    const [challengeToken, setChallengeToken] = useState(() => params.get('challenge') || '');
+    const [useRecovery, setUseRecovery] = useState(false);
+
     const submission = useSubmit(async ({ remember, ...values }) => {
         const answer = await api('POST', '/api/auth/basic', { ...values, remember: Boolean(remember), ...captcha.field });
+        if (answer?.requires_two_factor && answer.challenge_token) {
+            setChallengeToken(answer.challenge_token);
+            setUseRecovery(false);
+            return;
+        }
         window.location.href = safeRedirect(params.get('redirect')) || (answer.is_admin ? '/admin' : '/app');
     });
+
+    const verify = useSubmit(async ({ code }) => {
+        const answer = await api('POST', '/api/auth/two-factor', {
+            challenge_token: challengeToken,
+            code,
+        });
+        window.location.href = safeRedirect(params.get('redirect')) || (answer.is_admin ? '/admin' : '/app');
+    });
+
+    if (challengeToken) {
+        return (
+            <Page
+                title="Double authentification"
+                description={useRecovery
+                    ? 'Saisissez un de vos codes de secours à usage unique.'
+                    : 'Saisissez le code à 6 chiffres généré par votre application d’authentification.'}
+            >
+                <form className="grid gap-4" onSubmit={verify.submit}>
+                    {verify.error?.status === 401
+                        ? <ErrorAlert>{verify.error?.body?.message || 'Code de vérification invalide ou expiré.'}</ErrorAlert>
+                        : <FormError submission={verify} />}
+                    <Field
+                        label={useRecovery ? 'Code de secours' : 'Code de vérification'}
+                        name="code"
+                        type="text"
+                        inputMode={useRecovery ? 'text' : 'numeric'}
+                        autoComplete="one-time-code"
+                        placeholder={useRecovery ? 'XXXX-XXXX' : '123456'}
+                        maxLength={16}
+                        required
+                        autoFocus
+                    />
+                    <Button type="submit" busy={verify.busy}>Vérifier et se connecter</Button>
+                    <div className="flex items-center justify-between gap-3 text-xs text-label-2">
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setUseRecovery((v) => !v)}
+                        >
+                            {useRecovery ? 'Utiliser l’application (6 chiffres)' : 'Utiliser un code de secours'}
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setChallengeToken('')}
+                        >
+                            Retour à la connexion
+                        </Button>
+                    </div>
+                </form>
+            </Page>
+        );
+    }
 
     return (
         <Page

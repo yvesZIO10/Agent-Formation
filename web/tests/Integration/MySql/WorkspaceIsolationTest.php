@@ -398,6 +398,11 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'PUT /api/account/password',
         'POST /api/account/rest-api-keys',
         'DELETE /api/account/rest-api-keys',
+        'GET /api/account/two-factor',
+        'POST /api/account/two-factor/setup',
+        'POST /api/account/two-factor/confirm',
+        'POST /api/account/two-factor/recovery-codes',
+        'DELETE /api/account/two-factor',
         'POST /api/account/verification',
         'POST /api/workspaces',
         'GET /app',
@@ -471,6 +476,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/market/courses/[uuid:lid]/course-files/[uuid:zid]/hls/[:name]',
         'GET /api/market/courses/[uuid:lid]/course-files/[uuid:zid]/key',
         'POST /api/auth/basic',
+        'POST /api/auth/two-factor',
         'POST /api/auth/invitation',
         'POST /api/auth/invitation/signup',
         'POST /api/auth/recovery',
@@ -481,7 +487,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /security/csp-report',
         'POST /webhooks/[:gateway]',
         // The public page of a webinar and its live room (lot 10): reached by the slug of a published webinar, with no account.
-        // What a visitor may do there is checked by the tests of the webinars, not here.
+        // Cross-tenant isolation of all public webinar & live room routes is verified in PublicWebinarIsolationTest (lot 11, PR 11.1).
         'GET /w/[:slug]',
         'GET /w/[:slug]/live',
         'GET /api/public/webinars/[:slug]',

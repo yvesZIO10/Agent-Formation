@@ -24,6 +24,7 @@ use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use User\Application\Commands\BasicAuthCommand;
 use User\Application\Services\AuthenticationRateLimiter;
 use User\Application\Services\PasswordVerificationDecoy;
+use User\Application\Services\TwoFactorService;
 use User\Domain\Entities\UserEntity;
 use User\Domain\Exceptions\InvalidPasswordException;
 use User\Domain\Exceptions\UserNotFoundException;
@@ -44,6 +45,7 @@ class BasicAuthRequestHandler extends AuthApi implements
         #[Inject('option.site.user_accounts_enabled')]
         private bool $userAccountsEnabled = true,
         private ?SecurityAuditTrail $audit = null,
+        private ?TwoFactorService $twoFactor = null,
     ) {
     }
 
@@ -112,6 +114,20 @@ class BasicAuthRequestHandler extends AuthApi implements
         }
 
         $rememberMe = filter_var($payload->remember ?? false, FILTER_VALIDATE_BOOLEAN);
+        if ($this->twoFactor !== null && $this->twoFactor->isEnabled($user)) {
+            $challenge = $this->twoFactor->issueChallenge($user, $rememberMe, 'password');
+            $this->recordUserLogin($user, 'challenge', 'totp_required');
+
+            return new JsonResponse(
+                [
+                    'authenticated' => false,
+                    'requires_two_factor' => true,
+                    'challenge_token' => $challenge,
+                ],
+                headers: ['Cache-Control' => 'no-store'],
+            );
+        }
+
         $this->recordUserLogin($user, 'success', 'authenticated');
         return new AuthResponse($user, $rememberMe);
     }

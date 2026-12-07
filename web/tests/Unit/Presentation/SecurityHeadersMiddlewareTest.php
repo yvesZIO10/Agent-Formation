@@ -50,25 +50,80 @@ final class SecurityHeadersMiddlewareTest extends TestCase
             $response->getHeaderLine('Permissions-Policy')
         );
 
-        $csp = $response->getHeaderLine('Content-Security-Policy-Report-Only');
-        self::assertStringContainsString("default-src 'self'", $csp);
-        self::assertStringContainsString("object-src 'none'", $csp);
-        self::assertStringContainsString("frame-ancestors 'self'", $csp);
-        self::assertStringContainsString("connect-src 'self' blob:", $csp);
-        self::assertStringContainsString(
-            'report-uri /security/csp-report',
-            $csp
-        );
+        self::assertFalse($response->hasHeader('Content-Security-Policy-Report-Only'));
         $enforced = $response->getHeaderLine('Content-Security-Policy');
+        self::assertStringContainsString("default-src 'self'", $enforced);
         self::assertStringContainsString("base-uri 'self'", $enforced);
         self::assertStringContainsString("object-src 'none'", $enforced);
         self::assertStringContainsString("frame-ancestors 'self'", $enforced);
         self::assertStringContainsString("form-action 'self'", $enforced);
+        self::assertStringContainsString("connect-src 'self' blob: https: wss:", $enforced);
+        self::assertStringContainsString(
+            'report-uri /security/csp-report',
+            $enforced
+        );
         self::assertSame(
             'csp-endpoint="/security/csp-report"',
             $response->getHeaderLine('Reporting-Endpoints')
         );
         self::assertTrue($response->hasHeader('Content-Security-Policy'));
+    }
+
+    public function testHttpsEnforcedCspNeverAllowsCleartextWsOrLocalHttpMediaOrigin(): void
+    {
+        $middleware = new SecurityHeadersMiddleware(null, 'http://127.0.0.1:8333');
+        $request = (new ServerRequest(['HTTPS' => 'on']))
+            ->withUri(new \Laminas\Diactoros\Uri('https://app.demobox.example/app'));
+        $handler = new class implements RequestHandlerInterface {
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                return new Response();
+            }
+        };
+
+        $response = $middleware->process($request, $handler);
+        $csp = $response->getHeaderLine('Content-Security-Policy');
+
+        self::assertStringNotContainsString(' ws:', $csp);
+        self::assertStringNotContainsString('http://127.0.0.1:8333', $csp);
+    }
+
+    public function testLocalHttpAllowsConfiguredLocalMediaOriginAndWs(): void
+    {
+        $middleware = new SecurityHeadersMiddleware(null, 'http://127.0.0.1:8333');
+        $request = (new ServerRequest())
+            ->withUri(new \Laminas\Diactoros\Uri('http://127.0.0.1:8000/app'));
+        $handler = new class implements RequestHandlerInterface {
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                return new Response();
+            }
+        };
+
+        $response = $middleware->process($request, $handler);
+        $csp = $response->getHeaderLine('Content-Security-Policy');
+
+        self::assertStringContainsString("connect-src 'self' blob: https: wss: ws: http://127.0.0.1:8333", $csp);
+        self::assertStringContainsString("media-src 'self' data: blob: https: http://127.0.0.1:8333", $csp);
+    }
+
+    public function testEmbeddablePublicWebinarRelaxesFrameAncestorsOnly(): void
+    {
+        $middleware = new SecurityHeadersMiddleware();
+        $request = (new ServerRequest(['HTTPS' => 'on']))
+            ->withUri(new \Laminas\Diactoros\Uri('https://app.demobox.example/w/demo?embed=1'))
+            ->withQueryParams(['embed' => '1']);
+        $handler = new class implements RequestHandlerInterface {
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                return new Response();
+            }
+        };
+
+        $response = $middleware->process($request, $handler);
+
+        self::assertFalse($response->hasHeader('X-Frame-Options'));
+        self::assertStringContainsString('frame-ancestors *', $response->getHeaderLine('Content-Security-Policy'));
     }
 
     public function testItPreservesStricterHandlerPolicies(): void

@@ -18,14 +18,13 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
      */
     private const HSTS = 'max-age=31536000; includeSubDomains';
 
+    /**
+     * Full Content-Security-Policy enforced on every response (Lot 11, PR 11.1).
+     * Allows `https:` / `wss:` for live voice sockets (including Google Live WebSocket),
+     * signed R2 media, and OAuth/payment callbacks; local HTTP origins are added only
+     * on non-HTTPS dev/test requests so production stays strictly TLS-only.
+     */
     private const CSP_ENFORCED = [
-        "base-uri 'self'",
-        "object-src 'none'",
-        "frame-ancestors 'self'",
-        "form-action 'self'",
-    ];
-
-    private const CSP_REPORT_ONLY = [
         "default-src 'self'",
         "base-uri 'self'",
         "object-src 'none'",
@@ -45,6 +44,7 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
 
     public function __construct(
         private ?TrustedProxies $proxies = null,
+        private ?string $localMediaOrigin = null,
     ) {
     }
 
@@ -53,11 +53,12 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
         RequestHandlerInterface $handler
     ): ResponseInterface {
         $response = $handler->handle($request);
+        $isHttps = $this->isHttps($request);
 
         // Browsers ignore HSTS received over plain HTTP, and sending it there
         // would only advertise a misconfiguration: emit it on HTTPS only,
         // as seen directly or through a trusted reverse proxy (US-031).
-        if ($this->isHttps($request)) {
+        if ($isHttps) {
             $response = $response->withHeader('Strict-Transport-Security', self::HSTS);
         }
 
@@ -65,28 +66,13 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
         $isEmbeddableDemo = str_starts_with($path, '/w/')
             && (($request->getQueryParams()['embed'] ?? '') === '1');
 
-        $cspReportOnly = self::CSP_REPORT_ONLY;
-        $cspEnforced = self::CSP_ENFORCED;
-        if ($isEmbeddableDemo) {
-            $cspReportOnly = array_map(
-                static fn(string $d): string => $d === "frame-ancestors 'self'" ? 'frame-ancestors *' : $d,
-                $cspReportOnly,
-            );
-            $cspEnforced = array_map(
-                static fn(string $d): string => $d === "frame-ancestors 'self'" ? 'frame-ancestors *' : $d,
-                $cspEnforced,
-            );
-        }
+        $cspEnforced = $this->buildCsp($isEmbeddableDemo, $isHttps);
 
         $response = $response
             ->withHeader('X-Content-Type-Options', 'nosniff')
             ->withHeader(
                 'Permissions-Policy',
                 'camera=(self), display-capture=(self), geolocation=(), microphone=(self), payment=(self), usb=()'
-            )
-            ->withHeader(
-                'Content-Security-Policy-Report-Only',
-                implode('; ', $cspReportOnly)
             )
             ->withHeader(
                 'Reporting-Endpoints',
@@ -112,6 +98,56 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
         }
 
         return $response;
+    }
+
+    /** @return list<string> */
+    private function buildCsp(bool $isEmbeddableDemo, bool $isHttps): array
+    {
+        $directives = self::CSP_ENFORCED;
+        if ($isEmbeddableDemo) {
+            $directives = array_map(
+                static fn(string $d): string => $d === "frame-ancestors 'self'" ? 'frame-ancestors *' : $d,
+                $directives,
+            );
+        }
+
+        if (!$isHttps) {
+            $extraOrigin = $this->resolveLocalHttpMediaOrigin();
+            $directives = array_map(static function (string $d) use ($extraOrigin): string {
+                if (str_starts_with($d, 'connect-src ')) {
+                    return $d . ' ws:' . ($extraOrigin !== null ? ' ' . $extraOrigin : '');
+                }
+                if ($extraOrigin !== null && (str_starts_with($d, 'media-src ') || str_starts_with($d, 'img-src '))) {
+                    return $d . ' ' . $extraOrigin;
+                }
+
+                return $d;
+            }, $directives);
+        }
+
+        return $directives;
+    }
+
+    /** In local HTTP dev/recette only, allow the configured SeaweedFS/S3 HTTP origin for uploads & HLS. */
+    private function resolveLocalHttpMediaOrigin(): ?string
+    {
+        $raw = $this->localMediaOrigin;
+        if ($raw === null) {
+            $env = getenv('MEDIA_S3_PUBLIC_ENDPOINT');
+            $raw = is_string($env) ? $env : '';
+        }
+        $raw = trim($raw);
+        if ($raw === '' || !str_starts_with(strtolower($raw), 'http://')) {
+            return null;
+        }
+        $parts = parse_url($raw);
+        if (!is_array($parts) || empty($parts['host'])) {
+            return null;
+        }
+        $host = strtolower((string) $parts['host']);
+        $port = isset($parts['port']) ? ':' . (int) $parts['port'] : '';
+
+        return 'http://' . $host . $port;
     }
 
     /**
