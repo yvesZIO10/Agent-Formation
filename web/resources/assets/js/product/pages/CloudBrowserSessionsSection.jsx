@@ -342,7 +342,10 @@ export function CloudBrowserSessionsSection({ workspace }) {
                         <Cloud className="size-4 shrink-0 text-primary" aria-hidden />
                         <h2 className="min-w-0 truncate text-lg font-semibold">{__('Cloud web sessions')}</h2>
                         {data?.quota?.discovery_mode && (
-                            <Badge variant="outline" data-testid="cloud-sessions-trial-badge">
+                            <Badge
+                                variant={(data.quota.remaining ?? 0) === 0 ? 'warning' : 'outline'}
+                                data-testid="cloud-sessions-trial-badge"
+                            >
                                 {__('Free trial: :remaining/:limit captures left', {
                                     remaining: data.quota.remaining ?? 0,
                                     limit: data.quota.monthly_limit ?? 5,

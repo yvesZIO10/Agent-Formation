@@ -2514,7 +2514,10 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                                 </button>
                             </span>
                             {cloudTargetSelected && cloudInfo?.quota?.discovery_mode && (
-                                <Badge variant="outline" data-testid="composer-cloud-trial-badge">
+                                <Badge
+                                    variant={(cloudInfo.quota.remaining ?? 0) === 0 ? 'warning' : 'outline'}
+                                    data-testid="composer-cloud-trial-badge"
+                                >
                                     {__('Free trial: :remaining/:limit captures left', {
                                         remaining: cloudInfo.quota.remaining ?? 0,
                                         limit: cloudInfo.quota.monthly_limit ?? 5,
@@ -2525,18 +2528,18 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                     )}
                     {showCloudGuide && (
                         <div
-                            className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/25 bg-fill-1/70 px-3 py-2 text-xs text-label-2"
+                            className="flex min-w-0 flex-col gap-2 rounded-lg border border-primary/25 bg-fill-1/70 px-3 py-2 text-xs text-label-2 sm:flex-row sm:items-center sm:justify-between"
                             data-testid="composer-cloud-guide"
                         >
-                            <div className="flex min-w-0 flex-1 items-center gap-2">
-                                <Cloud className="size-4 shrink-0 text-primary" aria-hidden />
-                                <span className="min-w-0">
+                            <div className="flex min-w-0 flex-1 items-start gap-2">
+                                <Cloud className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                                <span className="min-w-0 leading-relaxed">
                                     {__('No cloud web session connected yet. Connect a site once to record without installing anything.')}
                                 </span>
                             </div>
                             <Link
                                 to="/app/workstations"
-                                className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                                className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'shrink-0 self-start sm:self-auto')}
                             >
                                 {__('Connect a website')}
                             </Link>

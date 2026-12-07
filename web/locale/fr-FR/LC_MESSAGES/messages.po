@@ -52632,3 +52632,6 @@ msgstr "Essai offert : :remaining/:limit captures restantes"
 
 msgid "No cloud web session connected yet. Connect a site once to record without installing anything."
 msgstr "Aucune session web cloud connectée. Connectez un site une seule fois pour filmer sans rien installer."
+
+msgid "Cloud web capture"
+msgstr "Capture web cloud"

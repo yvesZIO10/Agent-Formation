@@ -8899,5 +8899,6 @@
     "Paired workstation (Desktop & Web)": "Poste appairé (Bureau & Web)",
     "No install · Web apps": "Sans installation · Applications web",
     "Free trial: :remaining/:limit captures left": "Essai offert : :remaining/:limit captures restantes",
-    "No cloud web session connected yet. Connect a site once to record without installing anything.": "Aucune session web cloud connectée. Connectez un site une seule fois pour filmer sans rien installer."
+    "No cloud web session connected yet. Connect a site once to record without installing anything.": "Aucune session web cloud connectée. Connectez un site une seule fois pour filmer sans rien installer.",
+    "Cloud web capture": "Capture web cloud"
 }

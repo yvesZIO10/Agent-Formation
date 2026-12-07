@@ -175,6 +175,7 @@ class StreamRequestHandler extends WorkstationApi implements RequestHandlerInter
                 'workspace' => $ws->getWorkspace(),
                 'status' => TrainingRequestStatus::waitingForARun(),
                 'requestedBy' => $owner,
+                'executionTarget' => TrainingRequestEntity::EXECUTION_TARGET_WORKSTATION,
             ],
             ['createdAt' => 'ASC', 'id.value' => 'ASC'],
             20,
