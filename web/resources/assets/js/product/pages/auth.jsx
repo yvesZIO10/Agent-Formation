@@ -128,7 +128,9 @@ export function Login() {
                     : 'Saisissez le code à 6 chiffres généré par votre application d’authentification.'}
             >
                 <form className="grid gap-4" onSubmit={verify.submit}>
-                    <FormError submission={verify} />
+                    {verify.error?.status === 401
+                        ? <ErrorAlert>{verify.error?.body?.message || 'Code de vérification invalide ou expiré.'}</ErrorAlert>
+                        : <FormError submission={verify} />}
                     <Field
                         label={useRecovery ? 'Code de secours' : 'Code de vérification'}
                         name="code"
