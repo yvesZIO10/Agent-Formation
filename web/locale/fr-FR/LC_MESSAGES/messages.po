@@ -52500,3 +52500,108 @@ msgstr "En pause : code de vérification requis pour continuer."
 
 msgid "Paused: your decision is required to continue."
 msgstr "En pause : votre décision est requise pour continuer."
+
+msgid "Cloud web sessions"
+msgstr "Sessions web cloud"
+
+msgid "No password stored · Session encrypted for 30 days · 1-click revocation."
+msgstr "Aucun mot de passe stocké · Session chiffrée 30 jours · Révocation en 1 clic."
+
+msgid "Connect a website"
+msgstr "Connecter un site web"
+
+msgid "Connect a website in the cloud"
+msgstr "Connecter un site web dans le cloud"
+
+msgid "Sign in inside the secure cloud browser"
+msgstr "Connectez-vous dans le navigateur cloud sécurisé"
+
+msgid "Sign in yourself inside the isolated cloud browser. DemoBox never stores your password — only the encrypted session cookies for 30 days."
+msgstr "Connectez-vous directement dans le navigateur cloud isolé. DemoBox ne stocke jamais votre mot de passe : seuls les cookies de session chiffrés sont conservés 30 jours."
+
+msgid "Website URL"
+msgstr "Adresse du site web"
+
+msgid "Label (optional)"
+msgstr "Libellé (optionnel)"
+
+msgid "e.g. Sales CRM"
+msgstr "ex. CRM Commercial"
+
+msgid "Open secure browser"
+msgstr "Ouvrir le navigateur sécurisé"
+
+msgid "Enter a valid website address (https://…)."
+msgstr "Saisissez une adresse web valide (https://…)."
+
+msgid "Type text into the focused field…"
+msgstr "Saisissez du texte dans le champ actif…"
+
+msgid "Send text"
+msgstr "Envoyer le texte"
+
+msgid "Press Enter"
+msgstr "Appuyer sur Entrée"
+
+msgid "Click inside the preview to focus fields, then save once signed in."
+msgstr "Cliquez dans l’aperçu pour cibler les champs, puis enregistrez une fois connecté."
+
+msgid "Save this connection"
+msgstr "Enregistrer cette connexion"
+
+msgid "Cloud web session encrypted and saved for 30 days."
+msgstr "Session web cloud chiffrée et enregistrée pour 30 jours."
+
+msgid "Connect a web application once in the isolated cloud browser to record tutorials without installing anything on your PC."
+msgstr "Connectez un logiciel web une fois dans le navigateur cloud isolé pour filmer vos tutoriels sans rien installer sur votre PC."
+
+msgid "Connecting"
+msgstr "Connexion en cours"
+
+msgid "Reconnect required"
+msgstr "Reconnexion requise"
+
+msgid "Expires on :date"
+msgstr "Expire le :date"
+
+msgid "Created on :date"
+msgstr "Créée le :date"
+
+msgid "Last used: :date"
+msgstr "Dernière utilisation : :date"
+
+msgid "Resume login"
+msgstr "Reprendre la connexion"
+
+msgid "Reconnect"
+msgstr "Reconnecter"
+
+msgid "Revoke cloud session for :domain?"
+msgstr "Révoquer la session cloud pour :domain ?"
+
+msgid "All encrypted session cookies are immediately wiped and any active cloud browser tab is closed."
+msgstr "Tous les cookies de session chiffrés sont immédiatement effacés et l’onglet navigateur cloud est fermé."
+
+msgid "Cloud web session revoked."
+msgstr "Session web cloud révoquée."
+
+msgid "Encrypting session…"
+msgstr "Chiffrement de la session…"
+
+msgid "Updating…"
+msgstr "Mise à jour…"
+
+msgid "Type password (hidden)…"
+msgstr "Saisissez le mot de passe (masqué)…"
+
+msgid "Show text"
+msgstr "Afficher le texte"
+
+msgid "Hide text (password)"
+msgstr "Masquer le texte (mot de passe)"
+
+msgid "Next field (Tab)"
+msgstr "Champ suivant (Tab)"
+
+msgid "Backspace"
+msgstr "Retour arrière"
