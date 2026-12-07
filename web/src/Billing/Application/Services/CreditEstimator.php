@@ -1,0 +1,121 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Billing\Application\Services;
+
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/**
+ * Lot 11, PR 11.3 (Brief C19) : Pre-execution credit estimator for long-running
+ * confirmed actions (recording, chapter replay, video mount, film studio).
+ * Never names AI/voice suppliers in any label or output.
+ */
+final class CreditEstimator
+{
+    /** Conservative average USD cost estimates used before execution (settled at real cost after). */
+    private const BASE_USD_ESTIMATES = [
+        'start_recording' => 0.35,
+        'start_chapter_replay' => 0.18,
+        'mount_video' => 0.08,
+        'render_2d_video' => 0.45,
+        'make_film' => 2.50,
+    ];
+
+    public function __construct(
+        private CreditRates $rates,
+        private Credits $credits,
+    ) {
+    }
+
+    /**
+     * Estimates credits and balance share for a Criterion 14 tool call before human confirmation.
+     * Returns null for non-billable or zero-cost confirmations (e.g. `publish_course`, `assign_course`).
+     *
+     * @param array<string,mixed> $input
+     * @return array{estimated_credits:float,available_credits:float,share_pct:?float,sufficient:bool}|null
+     */
+    public function forToolCall(WorkspaceEntity $workspace, string $toolName, array $input = []): ?array
+    {
+        $usd = $this->estimateUsd($toolName, $input);
+        if ($usd === null) {
+            return null;
+        }
+
+        $settings = $this->rates->settings();
+        $perUsd = $settings['per_usd'];
+        if ($perUsd === null || $perUsd <= 0.0) {
+            return null;
+        }
+
+        $estimatedCredits = round(CreditRates::priced($usd, $settings['default_margin']) * $perUsd, 2);
+        if ($estimatedCredits <= 0.0) {
+            return null;
+        }
+
+        $balance = $this->credits->balance($workspace);
+        $available = round((float) $balance['available'], 2);
+        $sharePct = $available > 0
+            ? round(min(100.0, ($estimatedCredits / $available) * 100.0), 1)
+            : 100.0;
+
+        return [
+            'estimated_credits' => $estimatedCredits,
+            'available_credits' => $available,
+            'share_pct' => $sharePct,
+            'sufficient' => $available >= $estimatedCredits,
+        ];
+    }
+
+    /**
+     * Reserves estimated credits before executing a confirmed long-running action.
+     * Returns the reserved amount (0.0 if the tool is non-billable or rates are not configured).
+     *
+     * @param array<string,mixed> $input
+     * @throws \Billing\Domain\Exceptions\InsufficientCreditsException
+     */
+    public function reserveForToolCall(WorkspaceEntity $workspace, string $toolName, array $input = []): float
+    {
+        $estimate = $this->forToolCall($workspace, $toolName, $input);
+        if ($estimate === null || $estimate['estimated_credits'] <= 0.0) {
+            return 0.0;
+        }
+
+        $amount = $estimate['estimated_credits'];
+        $this->credits->reserve($workspace, $amount);
+
+        return $amount;
+    }
+
+    public function release(WorkspaceEntity $workspace, float $reserved): void
+    {
+        if ($reserved > 0.0) {
+            $this->credits->release($workspace, $reserved);
+        }
+    }
+
+    /** @param array<string,mixed> $input */
+    private function estimateUsd(string $toolName, array $input): ?float
+    {
+        if (!isset(self::BASE_USD_ESTIMATES[$toolName])) {
+            return null;
+        }
+        $base = self::BASE_USD_ESTIMATES[$toolName];
+
+        if ($toolName === 'make_film') {
+            $duration = isset($input['duration_sec']) && is_numeric($input['duration_sec'])
+                ? max(10, min(300, (int) $input['duration_sec']))
+                : 30;
+
+            return round($base * ($duration / 30.0), 3);
+        }
+
+        if ($toolName === 'start_chapter_replay') {
+            $chapters = is_array($input['chapters'] ?? null) ? max(1, count($input['chapters'])) : 1;
+
+            return round($base * $chapters, 3);
+        }
+
+        return $base;
+    }
+}

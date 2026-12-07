@@ -11,7 +11,7 @@ import { Badge, Card } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Switch } from '../ui/switch';
 import {
-    adminApi, billingCycleLabels, orderStatusLabels, planStatusLabels, price, statusVariant, subscriptionStatusLabels, useList,
+    adminApi, billingCycleLabels, orderStatusLabels, planStatusLabels, planTierLabels, planTierVariant, price, statusVariant, subscriptionStatusLabels, useList,
 } from './lib';
 import { useAdmin } from './shell';
 
@@ -294,6 +294,9 @@ export function PlansList() {
                         badges={(
                             <>
                                 <Badge variant={plan.status === 1 ? 'success' : 'default'}>{planStatusLabels()[plan.status]}</Badge>
+                                {plan.billing_cycle !== 'one-time' && plan.tier && (
+                                    <Badge variant={planTierVariant(plan.tier)}>{planTierLabels()[plan.tier] || plan.tier}</Badge>
+                                )}
                                 {plan.is_featured && <Badge variant="outline">{__('Featured')}</Badge>}
                             </>
                         )}

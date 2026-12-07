@@ -118,6 +118,25 @@ class PlanEntity extends AbstractPlanSuperclass
         }
     }
 
+    public function setTier(string $tier): void
+    {
+        $normalized = \Billing\Application\Services\PlanEntitlements::normalizeTier($tier);
+        if ($normalized !== $this->tier) {
+            $this->tier = $normalized;
+            $this->pendingSnapshot = new PlanSnapshotEntity($this);
+        }
+    }
+
+    /** @param array<string,mixed>|null $flags */
+    public function setFeatureFlags(?array $flags): void
+    {
+        $sanitized = \Billing\Application\Services\PlanEntitlements::sanitizeFlags($flags);
+        if ($sanitized !== $this->featureFlags) {
+            $this->featureFlags = $sanitized;
+            $this->pendingSnapshot = new PlanSnapshotEntity($this);
+        }
+    }
+
     public function setCredits(int $creator, int $learner): void
     {
         if ($creator < 0 || $learner < 0) {

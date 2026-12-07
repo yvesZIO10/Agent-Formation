@@ -38,6 +38,12 @@ class UpdatePlanCommand
     /** @var array<string,?int> Only the quotas being set, by field name. */
     public array $caps = [];
 
+    public ?string $tier = null;
+
+    /** @var array<string,mixed>|null */
+    public ?array $featureFlags = null;
+    public bool $hasFeatureFlags = false;
+
     public function __construct(string $id)
     {
         $this->id = new Id($id);

@@ -95,6 +95,17 @@ class CreatePlanRequestHandler extends PlanApi implements
             $cmd->setFeatureList(...$list);
         }
 
+        if (property_exists($payload, 'tier') && is_string($payload->tier)) {
+            $cmd->tier = $payload->tier;
+        }
+
+        if (property_exists($payload, 'feature_flags')) {
+            $cmd->hasFeatureFlags = true;
+            $cmd->featureFlags = is_array($payload->feature_flags)
+                ? $payload->feature_flags
+                : (is_object($payload->feature_flags) ? (array) $payload->feature_flags : null);
+        }
+
         /** @var PlanEntity $plan */
         $plan = $this->dispatcher->dispatch($cmd);
 
@@ -127,6 +138,8 @@ class CreatePlanRequestHandler extends PlanApi implements
             'is_featured' => 'integer|in:0,1',
             'icon' => 'string',
             'features' => 'string',
+            'tier' => 'string|in:standard,pro,enterprise',
+            'feature_flags' => 'array',
             'config' => 'array',
         ]);
     }

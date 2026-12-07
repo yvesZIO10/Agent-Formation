@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Lock, Pencil } from 'lucide-react';
+import { AlertTriangle, Lock, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';
@@ -7,9 +7,9 @@ import { cn, humanError, useResource } from '../lib';
 import { Button } from '../ui/button';
 import { Dialog, DialogClose, DialogContent } from '../ui/dialog';
 import { Label, NumberInput } from '../ui/input';
-import { Badge, Card, Progress } from '../ui/misc';
+import { Alert, Badge, Card, Progress } from '../ui/misc';
 import { Switch } from '../ui/switch';
-import { adminApi, billingCycleLabels, price } from './lib';
+import { adminApi, billingCycleLabels, planTierLabels, planTierVariant, price } from './lib';
 
 /** Aikeedo's rule, as the server's CreditRates::priced(): the margin in percent. */
 const priced = (cost, margin) => {
@@ -301,10 +301,10 @@ function Lines({ lines, settings, reload }) {
     );
 }
 
-/** The most credits a seat's price buys at the founder's rates, as the server's CreditRates::plans(): a year is shared over twelve months. */
+/** The most credits a seat's price buys at the founder's rates, as the server's CreditRates::plans(): a year is 365 / 30 windows of 30 days. */
 export const seatMax = (seatPrice, cycle, settings) => (!settings?.per_usd || !settings?.fcfa_per_usd
     ? null
-    : seatPrice / (cycle === 'yearly' ? 12 : 1) / settings.fcfa_per_usd * settings.per_usd);
+    : seatPrice / (cycle === 'yearly' ? (365 / 30) : 1) / settings.fcfa_per_usd * settings.per_usd);
 
 /**
  * The margins of a seat, `used` being its credits in percent of its max. Extra: what the subscription adds, its
@@ -365,6 +365,7 @@ export function Seat({ label, seatPrice, per, credits, max, defaultMargin }) {
 
 function Plans({ plans, settings }) {
     const cycles = billingCycleLabels();
+    const tiers = planTierLabels();
     return (
         <Card className="p-5">
             <h2 className="mb-1 font-medium">{__('Plans in credits')}</h2>
@@ -376,6 +377,9 @@ function Plans({ plans, settings }) {
                         <div key={plan.id} className={cn('grid content-start gap-3 rounded-lg border border-stroke p-4', plan.status === 0 && 'opacity-60')}>
                             <div className="flex flex-wrap items-center gap-2">
                                 <span className="font-medium">{plan.title}</span>
+                                {plan.cycle !== 'one-time' && plan.tier && (
+                                    <Badge variant={planTierVariant(plan.tier)}>{tiers[plan.tier] || plan.tier}</Badge>
+                                )}
                                 <Badge variant="outline">{cycles[plan.cycle] || plan.cycle}</Badge>
                                 {plan.status === 0 && <Badge>{__('Inactive')}</Badge>}
                             </div>
@@ -455,6 +459,179 @@ function Journal({ entries, lines }) {
     );
 }
 
+function RateAlerts({ alerts }) {
+    if (!alerts?.length) return null;
+    return (
+        <div className="grid min-w-0 gap-2">
+            {alerts.map((a) => (
+                <Alert key={a.line_key + a.effective_date} variant="warning" className="min-w-0">
+                    <AlertTriangle className="size-4 shrink-0" />
+                    <div className="min-w-0 break-words text-sm">
+                        <span className="font-medium">
+                            {a.days_until > 0
+                                ? __('Provider rate increase in :days days (:date):', { days: a.days_until, date: dayOf(a.effective_date) })
+                                : __('Provider rate increase active since :date:', { date: dayOf(a.effective_date) })}
+                        </span>{' '}
+                        <span>{a.summary}</span>
+                    </div>
+                </Alert>
+            ))}
+        </div>
+    );
+}
+
+function Profitability({ rows }) {
+    const [filter, setFilter] = useState('all');
+    const tiers = planTierLabels();
+    const healthBadge = (h) => ({
+        healthy: [__('Healthy'), 'success'],
+        thin: [__('Thin margin'), 'warning'],
+        loss: [__('At a loss'), 'destructive'],
+        idle: [__('No activity'), 'default'],
+    })[h] || [h, 'default'];
+
+    const list = rows || [];
+    const totalRevenue = list.reduce((acc, r) => acc + (r.net_revenue_fcfa || 0), 0);
+    const hasCosts = list.some((r) => r.cost_fcfa !== null && r.cost_fcfa !== undefined);
+    const totalCost = list.reduce((acc, r) => acc + (r.cost_fcfa || 0), 0);
+    const totalMargin = hasCosts ? totalRevenue - totalCost : null;
+    const globalMarginPct = totalMargin !== null && totalRevenue > 0 ? (totalMargin / totalRevenue) * 100 : null;
+    const lossCount = list.filter((r) => r.health === 'loss').length;
+    const thinCount = list.filter((r) => r.health === 'thin').length;
+    const watchCount = lossCount + thinCount;
+
+    const counts = {
+        all: list.length,
+        healthy: list.filter((r) => r.health === 'healthy').length,
+        thin: thinCount,
+        loss: lossCount,
+        idle: list.filter((r) => r.health === 'idle').length,
+    };
+    const visible = filter === 'all' ? list : list.filter((r) => r.health === filter);
+
+    return (
+        <div className="grid min-w-0 gap-4">
+            <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <Card className="min-w-0 p-4">
+                    <div className="text-xs text-label-3">{__('Net revenue (30d)')}</div>
+                    <div className="mt-1 text-xl font-semibold tabular-nums">{price(Math.round(totalRevenue))}</div>
+                    <div className="mt-0.5 text-xs text-label-3">{__('After coupons & Paystack fees')}</div>
+                </Card>
+                <Card className="min-w-0 p-4">
+                    <div className="text-xs text-label-3">{__('Estimated platform cost')}</div>
+                    <div className="mt-1 text-xl font-semibold tabular-nums">{hasCosts ? price(Math.round(totalCost)) : '—'}</div>
+                    <div className="mt-0.5 text-xs text-label-3">{__('From credits spent over 30 days')}</div>
+                </Card>
+                <Card className="min-w-0 p-4">
+                    <div className="text-xs text-label-3">{__('Global net margin')}</div>
+                    <div className={cn('mt-1 text-xl font-semibold tabular-nums', totalMargin !== null && totalMargin < 0 && 'text-destructive')}>
+                        {totalMargin === null ? '—' : price(Math.round(totalMargin))}
+                    </div>
+                    <div className="mt-0.5 text-xs text-label-3 tabular-nums">
+                        {globalMarginPct !== null ? `${number(globalMarginPct, 1)}\u00A0%` : __('Set credit rates to compute')}
+                    </div>
+                </Card>
+                <Card className="min-w-0 p-4">
+                    <div className="text-xs text-label-3">{__('Companies to watch')}</div>
+                    <div className={cn('mt-1 text-xl font-semibold tabular-nums', lossCount > 0 ? 'text-destructive' : thinCount > 0 ? 'text-warning' : 'text-success')}>
+                        {watchCount}
+                    </div>
+                    <div className="mt-0.5 text-xs text-label-3">
+                        {__(':loss at a loss · :thin thin margin', { loss: lossCount, thin: thinCount })}
+                    </div>
+                </Card>
+            </div>
+
+            <Card className="min-w-0 p-5">
+                <div className="mb-4 flex min-w-0 flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                        <h2 className="font-medium">{__('Profitability by company (last 30 days)')}</h2>
+                        <p className="mt-1 max-w-3xl text-sm text-label-3">
+                            {__('Estimated net revenue (coupons applied, Paystack fees deducted, yearly plans prorated over 12.17 thirty-day periods) compared against the platform cost of credits spent.')}
+                        </p>
+                    </div>
+                    <div className="flex flex-wrap gap-1" role="group" aria-label={__('Filter by health status')}>
+                        {[
+                            ['all', __('All')],
+                            ['loss', __('At a loss')],
+                            ['thin', __('Thin margin')],
+                            ['healthy', __('Healthy')],
+                            ['idle', __('No activity')],
+                        ].map(([key, label]) => (
+                            <Button
+                                key={key}
+                                type="button"
+                                size="sm"
+                                variant={filter === key ? 'secondary' : 'ghost'}
+                                onClick={() => setFilter(key)}
+                            >
+                                {label} ({counts[key]})
+                            </Button>
+                        ))}
+                    </div>
+                </div>
+                {visible.length === 0 ? (
+                    <p className="text-sm text-label-3">{list.length === 0 ? __('No active company.') : __('No company matches this filter.')}</p>
+                ) : (
+                    <div className="max-h-[32rem] overflow-x-auto overflow-y-auto scroll-rounded rounded-lg border border-stroke">
+                        <table className="w-full text-left text-sm">
+                            <thead className="sticky top-0 bg-surface text-xs text-label-3">
+                                <tr className="border-b border-stroke">
+                                    <th className="px-3 py-2 font-medium">{__('Company')}</th>
+                                    <th className="px-3 py-2 font-medium">{__('Plan tier')}</th>
+                                    <th className="px-3 py-2 text-right font-medium">{__('Net revenue')}</th>
+                                    <th className="px-3 py-2 text-right font-medium">{__('Credits')}</th>
+                                    <th className="px-3 py-2 text-right font-medium">{__('Estimated cost')}</th>
+                                    <th className="px-3 py-2 text-right font-medium">{__('Net margin')}</th>
+                                    <th className="px-3 py-2 font-medium">{__('Health')}</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-stroke">
+                                {visible.map((row) => {
+                                    const [label, variant] = healthBadge(row.health);
+                                    return (
+                                        <tr key={row.workspace_id}>
+                                            <td className="px-3 py-2 font-medium">
+                                                <div>{row.name}</div>
+                                                {row.plan_title && <div className="text-xs text-label-3">{row.plan_title}</div>}
+                                            </td>
+                                            <td className="whitespace-nowrap px-3 py-2">
+                                                <Badge variant={planTierVariant(row.tier)}>{tiers[row.tier] || row.tier}</Badge>
+                                            </td>
+                                            <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                                                {price(Math.round(row.net_revenue_fcfa || 0))}
+                                            </td>
+                                            <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                                                {number(row.credits_spent, 2)}
+                                            </td>
+                                            <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-label-2">
+                                                {row.cost_fcfa === null ? '—' : price(Math.round(row.cost_fcfa))}
+                                            </td>
+                                            <td className={cn('whitespace-nowrap px-3 py-2 text-right tabular-nums font-medium', row.health === 'loss' && 'text-destructive')}>
+                                                {row.net_margin_fcfa === null ? '—' : (
+                                                    <>
+                                                        {price(Math.round(row.net_margin_fcfa))}
+                                                        {row.margin_pct !== null && (
+                                                            <span className="ml-1 text-xs text-label-3">({number(row.margin_pct, 1)}{'\u00A0'}%)</span>
+                                                        )}
+                                                    </>
+                                                )}
+                                            </td>
+                                            <td className="whitespace-nowrap px-3 py-2">
+                                                <Badge variant={variant}>{label}</Badge>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </Card>
+        </div>
+    );
+}
+
 /** The tab « Costs and credits » of the page Models. */
 export function CreditsScreen() {
     const { data, error, loading, reload } = useResource(() => adminApi('GET', '/credit-rates'));
@@ -466,7 +643,8 @@ export function CreditsScreen() {
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {data && (
-                <div className="grid gap-4">
+                <div className="grid min-w-0 gap-4">
+                    <RateAlerts alerts={data.rate_alerts} />
                     <Settings key={JSON.stringify(data.settings)} settings={data.settings} reload={reload} onDraft={setDraft} />
                     <Calculator settings={draft ? { per_usd: empty(draft.per_usd) ? null : Number(draft.per_usd), default_margin: empty(draft.default_margin) ? null : Number(draft.default_margin) } : data.settings} />
                     <Lines lines={data.lines} settings={data.settings} reload={reload} />
@@ -475,5 +653,24 @@ export function CreditsScreen() {
                 </div>
             )}
         </>
+    );
+}
+
+/** The tab « Profitability » of the page Models. */
+export function ProfitabilityScreen() {
+    const { data, error, loading, reload } = useResource(() => adminApi('GET', '/credit-rates'));
+
+    return (
+        <div className="min-w-0">
+            <p className="mb-4 text-sm text-label-3">{__('Real 30-day profitability per company, net of coupons, Paystack fees and platform credit costs.')}</p>
+            {loading && !data && <Loading />}
+            {error && <LoadError error={error} retry={reload} />}
+            {data && (
+                <div className="grid min-w-0 gap-4">
+                    <RateAlerts alerts={data.rate_alerts} />
+                    <Profitability rows={data.profitability} />
+                </div>
+            )}
+        </div>
     );
 }

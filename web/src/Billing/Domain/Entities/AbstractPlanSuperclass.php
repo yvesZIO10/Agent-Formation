@@ -73,6 +73,18 @@ abstract class AbstractPlanSuperclass
     #[ORM\Column(name: 'storage_cap_bytes', type: Types::BIGINT, nullable: true)]
     protected ?int $storageCapBytes = null;
 
+    /** Plan tier governing feature entitlements (`standard`, `pro`, `enterprise`) (Lot 11, PR 11.3). */
+    #[ORM\Column(name: 'tier', type: Types::STRING, length: 24, options: ['default' => 'standard'])]
+    protected string $tier = 'standard';
+
+    /**
+     * Optional per-plan capability overrides (`feature => bool`). Null inherits all defaults of `$tier`.
+     *
+     * @var array<string,bool>|null
+     */
+    #[ORM\Column(name: 'feature_flags', type: Types::JSON, nullable: true)]
+    protected ?array $featureFlags = null;
+
     /** Creation date and time of the entity */
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, name: 'created_at')]
     protected DateTimeInterface $createdAt;
@@ -145,6 +157,17 @@ abstract class AbstractPlanSuperclass
     public function getStorageCapBytes(): ?int
     {
         return $this->storageCapBytes;
+    }
+
+    public function getTier(): string
+    {
+        return $this->tier;
+    }
+
+    /** @return array<string,bool>|null */
+    public function getFeatureFlags(): ?array
+    {
+        return $this->featureFlags;
     }
 
     public function getCreatedAt(): DateTimeInterface

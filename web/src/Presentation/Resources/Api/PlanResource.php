@@ -36,6 +36,11 @@ class PlanResource implements JsonSerializable
 
             'member_cap' => $plan->getMemberCap(),
             'storage_cap_bytes' => $plan->getStorageCapBytes(),
+            'tier' => $plan->getTier(),
+            'feature_flags' => \Billing\Application\Services\PlanEntitlements::resolve(
+                $plan->getTier(),
+                $plan->getFeatureFlags(),
+            ),
             'created_at' => new DateTimeResource($plan->getCreatedAt()),
             'updated_at' => new DateTimeResource($plan->getUpdatedAt()),
             'is_featured' => $plan->getIsFeatured(),

@@ -32,6 +32,8 @@ class PlanSnapshotEntity extends AbstractPlanSuperclass
         $this->billingCycle = $plan->getBillingCycle();
         $this->memberCap = $plan->getMemberCap();
         $this->storageCapBytes = $plan->getStorageCapBytes();
+        $this->tier = $plan->getTier();
+        $this->featureFlags = $plan->getFeatureFlags();
         $this->createdAt = new DateTimeImmutable();
         $this->plan = $plan;
     }
@@ -51,6 +53,8 @@ class PlanSnapshotEntity extends AbstractPlanSuperclass
         $this->storageCapBytes = $this->plan->getStorageCapBytes();
         $this->creatorCredits = $this->plan->getCreatorCredits();
         $this->learnerCredits = $this->plan->getLearnerCredits();
+        $this->tier = $this->plan->getTier();
+        $this->featureFlags = $this->plan->getFeatureFlags();
     }
 
     public function unlink(): void

@@ -80,6 +80,14 @@ class CreatePlanCommandHandler
             );
         }
 
+        if ($cmd->tier !== null) {
+            $plan->setTier($cmd->tier);
+        }
+
+        if ($cmd->hasFeatureFlags) {
+            $plan->setFeatureFlags($cmd->featureFlags);
+        }
+
         // Add the plan to the repository
         $this->repo->add($plan);
 

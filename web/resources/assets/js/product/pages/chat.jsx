@@ -19,7 +19,7 @@ import {
     CHAT_COLUMN, ChatAssistantTurn, ChatComposer, ChatComposerPanel, ChatDictation, ChatFollowUps, ChatHeader, ChatMessageActions, ChatNoteCard, ChatQueuedPills, ChatThreadViewport, ChatUserActions, ChatUserBubble, ChatUserEditBox, exportChatMarkdown, formatChatModel,
 } from '../ui/chat-primitives';
 import { IconButton } from '../ui/icon-button';
-import { Badge, badgeLink } from '../ui/misc';
+import { Alert, Badge, badgeLink } from '../ui/misc';
 import { ARCADE_USE_CASE_PILLS } from '../templates';
 import { parsePartial } from '../canvas/scenario-doc.js';
 import { VoiceConsole, useVoice } from './VoiceMode.jsx';
@@ -846,6 +846,45 @@ function ConfirmationCard({ call, onDecide, onOpen, workspace, video }) {
                     {call.name === 'make_film' && <FilmOrderOfCard input={call.input} />}
                     {call.name === 'call_app_api' && <AppApiOfCard call={call} />}
                     {call.name === 'use_connected_tool' && <ConnectedToolOfCard input={call.input} />}
+                    {call.credit_estimate && call.credit_estimate.estimated_credits > 0 && (() => {
+                        const locale = document.documentElement.lang;
+                        const fmt = (n, digits = 2) => Number(n).toLocaleString(locale, { maximumFractionDigits: digits });
+                        const est = call.credit_estimate.estimated_credits;
+                        const avail = call.credit_estimate.available_credits;
+                        const share = call.credit_estimate.share_pct;
+                        return (
+                            <div className="grid gap-2" data-testid="credit-estimate">
+                                <div className="flex flex-wrap items-center gap-2 rounded-lg bg-fill-1/60 px-3 py-2 text-xs text-label-2">
+                                    <Badge variant={call.credit_estimate.sufficient ? 'outline' : 'warning'}>
+                                        {est === 1
+                                            ? __('~:n estimated credit', { n: fmt(est) })
+                                            : __('~:n estimated credits', { n: fmt(est) })}
+                                    </Badge>
+                                    {share !== null && (
+                                        <span className="tabular-nums text-label-3">
+                                            {__(':pct% of available balance (:avail)', { pct: fmt(share, 1), avail: avail === 1 ? __(':n credit', { n: fmt(avail) }) : __(':n credits', { n: fmt(avail) }) })}
+                                        </span>
+                                    )}
+                                </div>
+                                {!call.credit_estimate.sufficient && (
+                                    <Alert variant="warning">
+                                        <CircleAlert className="size-4 shrink-0" />
+                                        <div className="flex flex-1 flex-wrap items-center justify-between gap-2 text-xs">
+                                            <span>{__('Not enough credits for this estimated action.')}</span>
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={() => announceCreditsExhausted('credits_exhausted')}
+                                            >
+                                                {__('Recharge or request credits')}
+                                            </Button>
+                                        </div>
+                                    </Alert>
+                                )}
+                            </div>
+                        );
+                    })()}
                     <p className="text-sm text-label-2">{__('Nothing happens until you confirm. Typing yes is not enough: use the buttons.')}</p>
                     <div className="flex justify-end gap-2">
                         <Button variant="outline" size="sm" busy={busy === 'cancel'} disabled={busy !== null} onClick={() => decide('cancel')}>

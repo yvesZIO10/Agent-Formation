@@ -11,7 +11,7 @@ import { Input, Label, NumberInput, SearchField, Textarea } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Checkbox, Switch } from '../ui/switch';
-import { CreditsScreen } from './credits';
+import { CreditsScreen, ProfitabilityScreen } from './credits';
 import { adminApi } from './lib';
 import { usePlans } from './lists';
 
@@ -354,7 +354,12 @@ export function Models() {
         <>
             <PageHeader title={__('AI models')} description={__('Claude, reached directly, and the models of OpenRouter you add. The plans then say which ones their companies see.')} />
             <div className="no-scrollbar mb-4 flex max-w-full gap-1 overflow-x-auto rounded-lg bg-fill-1 p-1 sm:w-fit" role="tablist">
-                {[['added', `${__('Added models')} (${models.length})`], ['catalog', __('Catalog of OpenRouter')], ['credits', __('Costs and credits')]].map(([key, label]) => (
+                {[
+                    ['added', `${__('Added models')} (${models.length})`],
+                    ['catalog', __('Catalog of OpenRouter')],
+                    ['credits', __('Costs and credits')],
+                    ['profitability', __('Profitability')],
+                ].map(([key, label]) => (
                     <button
                         key={key}
                         type="button"
@@ -376,6 +381,7 @@ export function Models() {
             )}
             {tab === 'catalog' && <Catalog reload={reload} />}
             {tab === 'credits' && <CreditsScreen />}
+            {tab === 'profitability' && <ProfitabilityScreen />}
         </>
     );
 }

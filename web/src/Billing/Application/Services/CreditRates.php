@@ -193,13 +193,14 @@ final class CreditRates
         $rows = [];
         foreach ($this->em->getRepository(PlanEntity::class)->findBy([], ['title.value' => 'ASC']) as $plan) {
             $price = $plan->getPrice()->value;
-            // ponytail: a year is twelve months of credits; the price of a year is shared over them.
+            // Annual subscriptions renew credits every 30 days (365 / 30 = 12.1667 windows/year).
             $max = static fn(int $price): ?float => $settings['per_usd'] === null || $settings['fcfa_per_usd'] === null
                 ? null
-                : $price / ($plan->getBillingCycle() === BillingCycle::YEARLY ? 12 : 1) / $settings['fcfa_per_usd'] * $settings['per_usd'];
+                : $price / ($plan->getBillingCycle() === BillingCycle::YEARLY ? WorkspaceProfitability::ANNUAL_WINDOWS : 1.0) / $settings['fcfa_per_usd'] * $settings['per_usd'];
             $rows[] = [
                 'id' => (string) $plan->getId(),
                 'title' => $plan->getTitle()->value,
+                'tier' => $plan->getTier(),
                 'cycle' => $plan->getBillingCycle()->value,
                 'status' => $plan->getStatus()->value,
                 'price' => $price,

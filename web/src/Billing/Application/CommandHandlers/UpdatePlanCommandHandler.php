@@ -83,6 +83,14 @@ class UpdatePlanCommandHandler
             );
         }
 
+        if ($cmd->tier !== null) {
+            $plan->setTier($cmd->tier);
+        }
+
+        if ($cmd->hasFeatureFlags) {
+            $plan->setFeatureFlags($cmd->featureFlags);
+        }
+
         if ($cmd->updateSnapshots) {
             $plan->resyncSnapshots();
         }

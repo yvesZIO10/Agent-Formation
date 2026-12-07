@@ -40,6 +40,75 @@ export const orderStatusLabels = () => ({
 
 export const planStatusLabels = () => ({ 0: __('Inactive'), 1: __('Active'), 2: __('Hidden') });
 
+export const planTierLabels = () => ({
+    standard: __('Standard'),
+    pro: __('Pro'),
+    enterprise: __('Enterprise'),
+});
+
+export const planTierVariant = (tier) => ({
+    standard: 'outline',
+    pro: 'default',
+    enterprise: 'success',
+}[tier] || 'outline');
+
+/** Default capability matrix aligned with PlanEntitlements.php. */
+export const PLAN_TIER_DEFAULTS = {
+    standard: {
+        cloud_capture: true,
+        mirror_n1: true,
+        mirror_n2: false,
+        recertification_delta: false,
+        sso: false,
+        scim: false,
+        pii_auto_blur: false,
+        mcp_server: false,
+        copilot_web: false,
+        copilot_desktop: false,
+        ai_roleplay: false,
+    },
+    pro: {
+        cloud_capture: true,
+        mirror_n1: true,
+        mirror_n2: true,
+        recertification_delta: true,
+        sso: true,
+        scim: false,
+        pii_auto_blur: false,
+        mcp_server: true,
+        copilot_web: true,
+        copilot_desktop: false,
+        ai_roleplay: true,
+    },
+    enterprise: {
+        cloud_capture: true,
+        mirror_n1: true,
+        mirror_n2: true,
+        recertification_delta: true,
+        sso: true,
+        scim: true,
+        pii_auto_blur: true,
+        mcp_server: true,
+        copilot_web: true,
+        copilot_desktop: true,
+        ai_roleplay: true,
+    },
+};
+
+export const planFeatureList = () => [
+    { key: 'cloud_capture', label: __('Cloud capture'), hint: __('Automated browser capture on platform workers.') },
+    { key: 'mirror_n1', label: __('Mirror N1'), hint: __('Interactive guided mirror replays.') },
+    { key: 'mirror_n2', label: __('Mirror N2'), hint: __('Multi-step branched sandbox simulations.') },
+    { key: 'recertification_delta', label: __('Delta recertification'), hint: __('Retrain learners only on updated chapters.') },
+    { key: 'sso', label: __('SSO'), hint: __('Enterprise SAML / OIDC single sign-on.') },
+    { key: 'scim', label: __('SCIM provisioning'), hint: __('Automatic user and team directory sync.') },
+    { key: 'pii_auto_blur', label: __('Automatic PII blur'), hint: __('Auto-redact sensitive fields in recordings.') },
+    { key: 'mcp_server', label: __('MCP server'), hint: __('Expose workspace knowledge to external AI tools.') },
+    { key: 'copilot_web', label: __('Web copilot'), hint: __('In-browser guidance overlay for learners.') },
+    { key: 'copilot_desktop', label: __('Desktop copilot'), hint: __('Native workstation guidance assistant.') },
+    { key: 'ai_roleplay', label: __('AI roleplay'), hint: __('Interactive voice and scenario practice.') },
+];
+
 /** The colour a status takes in a badge. */
 export const statusVariant = (status) => ({
     active: 'success',

@@ -12,7 +12,7 @@ import { Alert, Badge, Card, Skeleton, badgeLink } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Checkbox, Switch } from '../ui/switch';
 import {
-    adminApi, billingCycleLabels, currencyCode, decimals, orderStatusLabels, planStatusLabels, price, statusVariant, subscriptionStatusLabels,
+    PLAN_TIER_DEFAULTS, adminApi, billingCycleLabels, currencyCode, decimals, orderStatusLabels, planFeatureList, planStatusLabels, planTierLabels, planTierVariant, price, statusVariant, subscriptionStatusLabels,
 } from './lib';
 import { SeatGauge, seatMax } from './credits';
 import { usePlans } from './lists';
@@ -517,6 +517,8 @@ function planModel(plan, duplicate) {
         features: plan?.features || '',
         // A copy flips the cycle and starts hidden: the usual monthly plan becomes its yearly twin.
         billing_cycle: duplicate ? (cycle === 'monthly' ? 'yearly' : 'monthly') : cycle,
+        tier: plan?.tier || 'standard',
+        feature_flags: plan?.feature_flags && typeof plan.feature_flags === 'object' ? { ...plan.feature_flags } : {},
         price: plan ? toMajor(plan.price, currencyCode()) : '',
         learner_seat_price: plan ? toMajor(plan.learner_seat_price, currencyCode()) : '0',
         member_cap: shown(plan?.member_cap),
@@ -549,6 +551,8 @@ function PlanForm({ plan, duplicate }) {
             icon: model.icon,
             features: model.features,
             billing_cycle: model.billing_cycle,
+            tier: pack ? 'standard' : model.tier,
+            feature_flags: pack || Object.keys(model.feature_flags || {}).length === 0 ? null : model.feature_flags,
             price: toMinor(model.price, code),
             // A pack sells credits only: no seat, no storage.
             learner_seat_price: pack ? 0 : toMinor(model.learner_seat_price || 0, code),
@@ -589,11 +593,11 @@ function PlanForm({ plan, duplicate }) {
                         options={Object.entries(planStatusLabels()).map(([value, label]) => ({ value, label }))}
                         hint={statusHints[model.status]}
                     />
-                    <div className="grid content-start gap-1.5">
+                    <div className="grid min-w-0 content-start gap-1.5">
                         <Label htmlFor="is_featured">{__('Featured')}</Label>
-                        <label className="flex h-9 items-center justify-between gap-3 rounded-md border border-separator bg-surface px-3 text-sm">
-                            <span className="truncate text-label-2">{__('On the page of plans')}</span>
-                            <Switch id="is_featured" checked={model.is_featured} onCheckedChange={(is_featured) => setModel({ ...model, is_featured })} />
+                        <label className="flex h-9 min-w-0 items-center justify-between gap-2 rounded-md border border-separator bg-surface px-3 text-sm">
+                            <span className="min-w-0 truncate text-label-2">{__('On the page of plans')}</span>
+                            <Switch id="is_featured" className="shrink-0" checked={model.is_featured} onCheckedChange={(is_featured) => setModel({ ...model, is_featured })} />
                         </label>
                     </div>
                     <Field label={__('Title')} name="title" value={model.title} onChange={set('title')} error={submission.error} required maxLength={255} />
@@ -619,6 +623,30 @@ function PlanForm({ plan, duplicate }) {
                         options={['monthly', 'yearly', 'one-time'].map((value) => ({ value, label: billingCycleLabels()[value] }))}
                         hint={{ monthly: __('Renews every 30 days.'), yearly: __('Renews every 365 days.'), 'one-time': __('Paid once: its credits are added to the company’s, and do not expire.') }[model.billing_cycle]}
                     />
+                    {!pack && (
+                        <Choice
+                            id="tier"
+                            label={__('Plan tier')}
+                            value={model.tier}
+                            onValueChange={(tier) => {
+                                const defaults = PLAN_TIER_DEFAULTS[tier] || PLAN_TIER_DEFAULTS.standard;
+                                const cleaned = Object.fromEntries(
+                                    Object.entries(model.feature_flags || {}).filter(([k, v]) => Boolean(v) !== Boolean(defaults[k])),
+                                );
+                                setModel({ ...model, tier, feature_flags: cleaned });
+                            }}
+                            options={[
+                                { value: 'standard', label: __('Standard') },
+                                { value: 'pro', label: __('Pro') },
+                                { value: 'enterprise', label: __('Enterprise') },
+                            ]}
+                            hint={{
+                                standard: __('Cloud capture, Mirror N1, editing and essential courses.'),
+                                pro: __('Includes Mirror N2, delta recertification, SSO, MCP server, web copilot and AI roleplay.'),
+                                enterprise: __('Includes SCIM provisioning, automatic PII blur and desktop copilot.'),
+                            }[model.tier]}
+                        />
+                    )}
                     <div className="grid gap-1.5">
                         <Label htmlFor="price">{pack ? __('Price of the pack') : __('Price per Creator seat')} ({code})</Label>
                         <input
@@ -649,6 +677,54 @@ function PlanForm({ plan, duplicate }) {
                     {!pack && <Field label={__('Credits per Learner seat, per 30 days')} name="learner_credits" type="number" min={0} step={1} value={model.learner_credits} onChange={set('learner_credits')} error={submission.error} hint={__('Given to the company every 30 days.')}>{gauge(model.learner_seat_price, model.learner_credits)}</Field>}
                 </div>
             </Section>
+            {!pack && (
+                <Section title={__('Included capabilities')}>
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs text-muted-foreground">
+                            {__('Defaults follow the selected plan tier. Toggle any capability to override it for this plan.')}
+                        </p>
+                        {Object.keys(model.feature_flags || {}).length > 0 && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setModel({ ...model, feature_flags: {} })}
+                            >
+                                {__('Reset to tier defaults')}
+                            </Button>
+                        )}
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                        {planFeatureList().map((feat) => {
+                            const tierDefaults = PLAN_TIER_DEFAULTS[model.tier] || PLAN_TIER_DEFAULTS.standard;
+                            const defaultVal = Boolean(tierDefaults[feat.key]);
+                            const hasOverride = Object.prototype.hasOwnProperty.call(model.feature_flags || {}, feat.key);
+                            const checked = hasOverride ? Boolean(model.feature_flags[feat.key]) : defaultVal;
+                            const toggle = (next) => {
+                                const updated = { ...(model.feature_flags || {}) };
+                                if (next === defaultVal) {
+                                    delete updated[feat.key];
+                                } else {
+                                    updated[feat.key] = next;
+                                }
+                                setModel({ ...model, feature_flags: updated });
+                            };
+                            return (
+                                <label key={feat.key} className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-separator bg-surface px-3 py-2 text-sm">
+                                    <span className="min-w-0">
+                                        <span className="flex items-center gap-1.5 font-medium">
+                                            <span className="truncate">{feat.label}</span>
+                                            {hasOverride && <Badge variant="outline">{__('Override')}</Badge>}
+                                        </span>
+                                        <span className="block text-xs text-muted-foreground">{feat.hint}</span>
+                                    </span>
+                                    <Switch checked={checked} onCheckedChange={toggle} />
+                                </label>
+                            );
+                        })}
+                    </div>
+                </Section>
+            )}
             {editing && !pack && (
                 <Section>
                     <label className="flex cursor-pointer items-start gap-3">
@@ -719,6 +795,9 @@ export function SnapshotScreen() {
                                 <Facts
                                     items={[
                                         [__('Plan'), snapshot.plan ? <Link key="p" to={`/admin/plans/${snapshot.plan.id}`} className={badgeLink}>{snapshot.plan.title}</Link> : __('Deleted')],
+                                        ...(snapshot.billing_cycle !== 'one-time' && snapshot.tier
+                                            ? [[__('Plan tier'), <Badge key="tier" variant={planTierVariant(snapshot.tier)}>{planTierLabels()[snapshot.tier] || snapshot.tier}</Badge>]]
+                                            : []),
                                         [__('Billing cycle'), billingCycleLabels()[snapshot.billing_cycle] || snapshot.billing_cycle],
                                         [__('Price'), price(snapshot.price)],
                                         [__('Member limit'), unlimited(snapshot.member_cap)],
