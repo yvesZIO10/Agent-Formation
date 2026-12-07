@@ -8,7 +8,7 @@ Dernière mise à jour : 07/12/2026, avec le **Lot 12 — PR 12.2** sur la branc
 
 ## 1. En un coup d'œil
 
-- **Lot 12 — PR 12.2 : Moteur `explore` / `rehearse` / `record` dans `demo-browser`** (◐, branche `feat/lot12-pr2-cloud-capture-engine`).
+- **Lot 12 — PR 12.2 : Moteur `explore` / `rehearse` / `record` dans `demo-browser`** (☑, fusionnée le 07/12).
   - **Moteur Playwright (`demo-browser/cloud-capture.mjs` + `POST /cloud-capture/run`)** : contexte Chromium isolé injectant `storageState` déchiffré sans jamais journaliser cookies/jetons, garde-fou SSRF strict sur chaque navigation, détection d'expiration de session (`auth_required: true`), curseur synthétique + onde de clic alignés sur `1280×720` capturés nativement en CDP Screencast + FFmpeg H.264 25 ips, extraction canonique `guide.json` (`hotspot_rect`, sélecteur DOM robuste, `expected_input` caviardé pour champs sensibles, capture avant action) prêt pour Lot 13 Mirror N1, et upload HTTP PUT direct vers URLs présignées R2/S3.
   - **Orchestrateur PHP & API (`CloudCaptureRunner`, `DemoBrowserClient::runCloudCapture()`, `POST /api/workspaces/{id}/cloud-sessions/{csid}/run`)** : garde `PlanEntitlements::FEATURE_CLOUD_CAPTURE`, cloisonnement `workspace_id` strict, génération d'URLs présignées scopées `media/{workspaceId}/cloud-captures/{runId}/video.mp4` & `poster.png` (couvert par la purge RGPD/DPA), bascule `needs_reauth` + pause `C18` (`needs_decision`) en cas d'expiration de session, neutralité `ProviderNames::hide()`, tests PHPUnit (`CloudCaptureEngineTest` + `WorkspaceIsolationTest`) et Node (`cloud-capture.test.mjs`).
 - **Lot 12 — PR 12.1 : `cloud_browser_session` (Cloud Capture Web sans installation)** (☑, fusionnée le 07/12, `#301`).
