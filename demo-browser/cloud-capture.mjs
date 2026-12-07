@@ -202,6 +202,8 @@ export function validatePresignedUploadUrl(rawUrl) {
 
 /**
  * Builds a canonical `guide.json` step ready for Lot 13 DemoBox Mirror N1.
+ * Strictly clamps `hotspot_rect` inside `[0..viewport.width] × [0..viewport.height]`
+ * and emits normalized `[0..1]` ratios (`norm_rect`) for HiDPI / aspect-ratio independence.
  */
 export function buildGuideStep({
     stepIndex,
@@ -209,22 +211,38 @@ export function buildGuideStep({
     selector = '',
     label = '',
     hotspotRect = null,
+    viewport = { width: 1280, height: 720 },
     expectedInput = null,
     secret = false,
     url = '',
     timestampMs = 0,
     beforeScreenshotBase64 = null,
 }) {
-    const safeRect = hotspotRect && typeof hotspotRect === 'object'
-        ? {
-            x: Math.max(0, Math.round(Number(hotspotRect.x) || 0)),
-            y: Math.max(0, Math.round(Number(hotspotRect.y) || 0)),
-            w: Math.max(1, Math.round(Number(hotspotRect.w) || 1)),
-            h: Math.max(1, Math.round(Number(hotspotRect.h) || 1)),
-            cx: Math.max(0, Math.round(Number(hotspotRect.cx) || 0)),
-            cy: Math.max(0, Math.round(Number(hotspotRect.cy) || 0)),
-        }
-        : null;
+    const vw = Math.max(1, Math.round(Number(viewport?.width) || 1280));
+    const vh = Math.max(1, Math.round(Number(viewport?.height) || 720));
+    const round4 = (v) => Math.round(Math.max(0, Math.min(1, v)) * 10000) / 10000;
+
+    let safeRect = null;
+    let normRect = null;
+    if (hotspotRect && typeof hotspotRect === 'object') {
+        const rawW = Math.max(1, Math.round(Number(hotspotRect.w) || 1));
+        const rawH = Math.max(1, Math.round(Number(hotspotRect.h) || 1));
+        const w = Math.min(vw, rawW);
+        const h = Math.min(vh, rawH);
+        const x = Math.max(0, Math.min(vw - w, Math.round(Number(hotspotRect.x) || 0)));
+        const y = Math.max(0, Math.min(vh - h, Math.round(Number(hotspotRect.y) || 0)));
+        const cx = Math.max(x, Math.min(x + w, Math.round(Number(hotspotRect.cx ?? (x + w / 2)))));
+        const cy = Math.max(y, Math.min(y + h, Math.round(Number(hotspotRect.cy ?? (y + h / 2)))));
+        safeRect = { x, y, w, h, cx, cy };
+        normRect = {
+            x: round4(x / vw),
+            y: round4(y / vh),
+            w: round4(w / vw),
+            h: round4(h / vh),
+            cx: round4(cx / vw),
+            cy: round4(cy / vh),
+        };
+    }
 
     const safeExpectedInput = secret
         ? null
@@ -236,6 +254,7 @@ export function buildGuideStep({
         selector: String(selector || ''),
         label: String(label || ''),
         hotspot_rect: safeRect,
+        norm_rect: normRect,
         expected_input: safeExpectedInput,
         url: String(url || ''),
         timestamp_ms: Math.max(0, Math.round(Number(timestampMs) || 0)),
@@ -896,6 +915,7 @@ export async function runCloudCapture({
                 selector: target.selector,
                 label: step.label,
                 hotspotRect: target.hotspotRect,
+                viewport: { width, height },
                 expectedInput: (step.action === 'fill' || step.action === 'type' || step.action === 'select') ? step.value : null,
                 secret: step.secret,
                 url: currentUrl,

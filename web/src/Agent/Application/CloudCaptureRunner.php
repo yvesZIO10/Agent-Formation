@@ -14,6 +14,7 @@ use Billing\Domain\Exceptions\FeatureNotIncludedException;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 use Learning\Application\DemoBrowserClient;
+use Learning\Application\SimulationBuilder;
 use RuntimeException;
 use Shared\Domain\ProviderNames;
 use Shared\Domain\ValueObjects\Id;
@@ -53,6 +54,7 @@ final class CloudCaptureRunner
         private SecurityAuditTrail $audit,
         private Credits $credits,
         private CreditMeter $meter,
+        private ?SimulationBuilder $simulationBuilder = null,
     ) {
     }
 
@@ -136,14 +138,15 @@ final class CloudCaptureRunner
             'expect_authenticated' => true,
         ];
 
+        $runId = (string) new Id();
+        $wsId = $workspace->getId()->getValue()->toString();
+        $runPrefix = "media/{$wsId}/cloud-captures/{$runId}";
         $videoKey = null;
         $posterKey = null;
         if ($normalizedMode === self::MODE_RECORD && $this->mediaStore->isConfigured()) {
-            $runId = (string) new Id();
-            $wsId = $workspace->getId()->getValue()->toString();
             // Stored under `media/{workspaceId}/...` so PurgeWorkspaceStorage & MediaPrivacyEraser clean it up automatically.
-            $videoKey = "media/{$wsId}/cloud-captures/{$runId}/video.mp4";
-            $posterKey = "media/{$wsId}/cloud-captures/{$runId}/poster.png";
+            $videoKey = "{$runPrefix}/video.mp4";
+            $posterKey = "{$runPrefix}/poster.png";
             $usePublic = (bool) ($options['public_upload'] ?? false);
             $payload['upload_url'] = $this->mediaStore->putUrl($videoKey, 900, $usePublic);
             $payload['poster_upload_url'] = $this->mediaStore->putUrl($posterKey, 900, $usePublic);
@@ -290,6 +293,16 @@ final class CloudCaptureRunner
             ],
         );
 
+        $simulationManifest = null;
+        if ($normalizedMode === self::MODE_RECORD && $this->simulationBuilder !== null) {
+            $simulationManifest = $this->simulationBuilder->buildFromCloudGuide(
+                $workspace,
+                $guide,
+                $runPrefix,
+                $request,
+            );
+        }
+
         return [
             'ok' => true,
             'auth_required' => false,
@@ -306,6 +319,7 @@ final class CloudCaptureRunner
             'credits_charged' => $creditsCharged,
             'quota' => $this->sessions->quotaForWorkspace($workspace),
             'guide' => $guide,
+            'simulation_manifest' => $simulationManifest,
             'discovered_elements' => is_array($raw['discovered_elements'] ?? null) ? $raw['discovered_elements'] : [],
             'session' => CloudBrowserSessions::view($session),
         ];

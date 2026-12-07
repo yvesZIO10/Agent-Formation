@@ -16,6 +16,7 @@ use DateTimeImmutable;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
+use Learning\Application\SimulationBuilder;
 use Learning\Domain\Entities\CourseEntity;
 use Learning\Domain\Entities\EnrollmentEntity;
 use Learning\Domain\Entities\LessonEntity;
@@ -44,6 +45,7 @@ final class TutorialReplays
         private MediaStore $store,
         private Notifications $notifications,
         private SecurityAuditTrail $audit,
+        private ?SimulationBuilder $simulationBuilder = null,
     ) {
     }
 
@@ -448,6 +450,8 @@ final class TutorialReplays
             if ($replay->getTargetVersion() !== null) {
                 $candidate->tagSoftwareVersion($replay->getTargetVersion());
             }
+            // Lot 13, PR 13.1: Auto-regenerate DemoBox Mirror N1 simulation manifest on Lot 8 validation.
+            $this->simulationBuilder?->buildForAsset($candidate);
             $base->archiveVersion();
 
             $swapped = $this->swapLessonsVideo($base, $candidate);

@@ -121,6 +121,15 @@ class MediaAssetEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $presentation = null;
 
+    /**
+     * Lot 13, PR 13.1: Auto-generated DemoBox Mirror N1 interactive simulation manifest
+     * (regenerated automatically on Lot 8 chapter replays).
+     *
+     * @var array<string,mixed>|null
+     */
+    #[ORM\Column(name: 'simulation_manifest', type: Types::JSON, nullable: true)]
+    private ?array $simulationManifest = null;
+
     #[ORM\Column(name: 'hls_key', type: Types::TEXT, nullable: true)]
     private ?string $hlsKey = null;
 
@@ -384,6 +393,19 @@ class MediaAssetEntity implements WorkspaceScoped
     public function getSteps(): ?array
     {
         return $this->steps;
+    }
+
+    /** @return array<string,mixed>|null */
+    public function getSimulationManifest(): ?array
+    {
+        return $this->simulationManifest;
+    }
+
+    /** @param array<string,mixed>|null $manifest */
+    public function storeSimulationManifest(?array $manifest): void
+    {
+        $this->simulationManifest = $manifest;
+        $this->updatedAt = new DateTimeImmutable();
     }
 
     /** @param array<string,array<string,mixed>> $steps */

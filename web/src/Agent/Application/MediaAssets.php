@@ -15,6 +15,7 @@ use Billing\Application\Services\QuotaService;
 use Billing\Domain\ValueObjects\Quota;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
+use Learning\Application\SimulationBuilder;
 use User\Domain\Entities\UserEntity;
 
 /**
@@ -36,6 +37,7 @@ class MediaAssets
         private EntityManagerInterface $em,
         private MediaStore $store,
         private QuotaService $quotas,
+        private ?SimulationBuilder $simulationBuilder = null,
     ) {
     }
 
@@ -250,7 +252,7 @@ class MediaAssets
      *
      * @param mixed $chapters untrusted
      * @param mixed $captures untrusted, the names announced
-     * @return array<string,array{point?:array{0:float,1:float},change?:float,before?:string,after?:string}>
+     * @return array<string,array<string,mixed>>
      */
     public static function captured(mixed $chapters, mixed $captures): array
     {
@@ -279,6 +281,31 @@ class MediaAssets
             foreach (['avant' => 'before', 'apres' => 'after'] as $from => $to) {
                 if (is_string($c[$from] ?? null) && in_array($c[$from], $names, true)) {
                     $step[$to] = $c[$from];
+                }
+            }
+            // Lot 13, PR 13.1: Enriched Mirror N1 fields from Rust agent (`viewport`, `hotspot_rect`, `expected_input`, `action`).
+            $vp = $c['viewport'] ?? null;
+            $vw = 1280;
+            $vh = 720;
+            if (is_array($vp) && count($vp) === 2 && is_numeric($vp[0] ?? null) && is_numeric($vp[1] ?? null)) {
+                $vw = max(1, min(7680, (int) $vp[0]));
+                $vh = max(1, min(4320, (int) $vp[1]));
+                $step['viewport'] = [$vw, $vh];
+            }
+            if (is_array($c['hotspot_rect'] ?? null)) {
+                [$hotspot, $norm] = SimulationBuilder::resolveRects(['hotspot_rect' => $c['hotspot_rect']], $vw, $vh);
+                if ($hotspot !== null) {
+                    $step['hotspot_rect'] = $hotspot;
+                    $step['norm_rect'] = $norm;
+                }
+            }
+            if (is_string($c['action'] ?? null) && trim($c['action']) !== '') {
+                $step['action'] = mb_substr(trim($c['action']), 0, 32);
+            }
+            if (is_string($c['expected_input'] ?? null) && trim($c['expected_input']) !== '') {
+                $safeInput = SimulationBuilder::sanitizeExpectedInput($c['expected_input']);
+                if ($safeInput !== null) {
+                    $step['expected_input'] = $safeInput;
                 }
             }
             if ($step !== []) {
@@ -318,6 +345,7 @@ class MediaAssets
             throw new MediaConflict(MediaConflict::PARTS_MISSING);
         }
         $asset->uploaded();
+        $this->simulationBuilder?->buildForAsset($asset);
         $this->em->flush();
     }
 
