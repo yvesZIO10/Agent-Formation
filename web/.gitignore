@@ -17,6 +17,7 @@ Desktop.ini
 # Environment and secrets
 .env*
 !.env.example
+!.env.workers.example
 PROD_CONNECTIONS.md
 
 # Logs

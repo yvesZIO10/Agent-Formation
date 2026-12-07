@@ -1,0 +1,106 @@
+# Node 2 — Compute Workers standalone stack (Lot 11, PR 11.2).
+# Runs `media-worker`, `demo-browser` and `film-studio` on a dedicated worker host
+# (e.g. Hetzner CPX41 / AX42) connected to Node 1 over a private network / WireGuard tunnel.
+#
+# Usage on Node 2 (from /opt/agent-formation/web):
+#   cp .env.workers.example .env.workers && chmod 600 .env.workers
+#   docker compose -f docker-compose.workers.yml --env-file .env.workers up -d --build
+#
+# Horizontal scaling: add another worker node running this same file with its own private IP.
+
+services:
+  media-worker:
+    build:
+      context: ../media-worker
+    container_name: agent_formation_media_worker
+    init: true
+    restart: unless-stopped
+    cpus: "${MEDIA_WORKER_CPUS:-4}"
+    cpu_shares: 256
+    mem_limit: "${MEDIA_WORKER_MEM_LIMIT:-4g}"
+    memswap_limit: "${MEDIA_WORKER_MEMSWAP_LIMIT:-4608m}"
+    oom_score_adj: 500
+    env_file:
+      - path: .env.media
+        required: true
+    environment:
+      PLATFORM_URL: "http://${CONTROL_PRIVATE_IP:?CONTROL_PRIVATE_IP must be set in .env.workers}:8080"
+    shm_size: 1gb
+    tmpfs:
+      - /work:size=${MEDIA_WORKER_WORK_TMPFS:-3g},mode=1777
+    networks:
+      - workers_net
+
+  demo-browser:
+    build:
+      context: ../demo-browser
+    container_name: agent_formation_demo_browser
+    init: true
+    restart: unless-stopped
+    cpus: "${DEMO_BROWSER_CPUS:-2}"
+    cpu_shares: 512
+    mem_limit: "${DEMO_BROWSER_MEM_LIMIT:-3g}"
+    memswap_limit: "${DEMO_BROWSER_MEMSWAP_LIMIT:-3584m}"
+    oom_score_adj: 400
+    shm_size: 1gb
+    # Published ONLY on Node 2's private network IP; Node 1 Nginx/PHP proxies signed viewer streams.
+    ports:
+      - "${WORKERS_PRIVATE_IP:?WORKERS_PRIVATE_IP must be set in .env.workers}:3100:3100"
+    environment:
+      PORT: "3100"
+      DEMO_BROWSER_SECRET: "${DEMO_BROWSER_SECRET:?DEMO_BROWSER_SECRET must match Node 1}"
+      DEMO_BROWSER_MAX_SESSIONS: "${DEMO_BROWSER_MAX_SESSIONS:-8}"
+      DEMO_BROWSER_ALLOW_PRIVATE_HOSTS: "${DEMO_BROWSER_ALLOW_PRIVATE_HOSTS:-false}"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3100/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 15s
+    networks:
+      - workers_net
+
+  # Optional on Node 2: start with `--profile films` when film-studio is enabled.
+  # Lives on its own isolated Docker network so it cannot reach `demo-browser` or `media-worker`.
+  film-studio:
+    profiles: ["films"]
+    build:
+      context: ../film-studio
+    image: demobox-film-studio:prod
+    container_name: agent_formation_film_studio
+    restart: unless-stopped
+    cpus: "${FILM_STUDIO_CPUS:-4}"
+    cpu_shares: 256
+    mem_limit: "${FILM_STUDIO_MEM_LIMIT:-4g}"
+    memswap_limit: "${FILM_STUDIO_MEMSWAP_LIMIT:-5g}"
+    oom_score_adj: 500
+    env_file:
+      - path: .env.film
+        required: true
+    environment:
+      PLATFORM_URL: "http://${CONTROL_PRIVATE_IP:?CONTROL_PRIVATE_IP must be set in .env.workers}:8080"
+      FILM_MAX_WORKERS: "${FILM_MAX_WORKERS:-2}"
+    shm_size: 1gb
+    volumes:
+      - film_studio_data:/data
+    networks:
+      - film_isolated
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - SETUID
+      - SETGID
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+
+networks:
+  workers_net:
+    driver: bridge
+  film_isolated:
+    driver: bridge
+
+volumes:
+  film_studio_data:

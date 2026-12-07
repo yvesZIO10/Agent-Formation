@@ -82,6 +82,9 @@ services:
         condition: service_started
       qdrant:
         condition: service_started
+    networks:
+      - default
+      - film_isolated
 
   # The search index of the assistant of the learners (lot 7): the fragments of the
   # published courses, by meaning and by words, filtered by company. MySQL keeps the
@@ -173,6 +176,20 @@ services:
     depends_on:
       app:
         condition: service_healthy
+    # Isolated from MySQL, Qdrant, SeaweedFS, webinar-relay and demo-browser:
+    # film-studio can only reach `app:8080` and public HTTPS endpoints (Lot 11, PR 11.2).
+    networks:
+      - film_isolated
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - SETUID
+      - SETGID
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
 
   # Live AI Demo Browser runner (Node 22 + Chromium + Playwright Core).
   # Never published outside the compose network; Nginx proxies only signed session streams.
@@ -351,3 +368,8 @@ volumes:
   storage_data:
   qdrant_data:
   film_studio_data:
+
+networks:
+  # Dedicated bridge for film-studio: zero reachability to db, qdrant, storage or other workers.
+  film_isolated:
+    driver: bridge
