@@ -1,0 +1,820 @@
+/**
+ * Lot 12, PR 12.2: Cloud Capture Web engine (`explore` / `rehearse` / `record`)
+ * for `demo-browser`.
+ *
+ * - Runs inside an isolated Playwright Chromium context with optional decrypted `storageState`.
+ * - Enforces strict SSRF validation on every navigation hop (`validateNavigationUrl`).
+ * - Detects expired sessions / auth walls cleanly (`auth_required: true`) so PHP triggers C18.
+ * - Injects a pixel-aligned synthetic cursor overlay (`1280x720`) captured natively by CDP screencast.
+ * - Emits a canonical `guide` payload (`hotspot_rect`, robust DOM selector, redacted `expected_input`,
+ *   before-action screenshot) ready for Lot 13 DemoBox Mirror N1.
+ * - In `record` mode, encodes CFR 25fps H.264 MP4 via FFmpeg and optionally PUTs directly to
+ *   presigned S3/R2 URLs without ever logging cookies, tokens, or secrets.
+ */
+
+import { spawn } from 'node:child_process';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+export const ALLOWED_CAPTURE_MODES = new Set(['explore', 'rehearse', 'record']);
+const ALLOWED_STEP_ACTIONS = new Set([
+    'click',
+    'fill',
+    'type',
+    'hover',
+    'scroll',
+    'press_key',
+    'wait',
+    'navigate',
+    'select',
+]);
+
+const SENSITIVE_FIELD_RE = /(password|passwd|mot\s*de\s*passe|secret|token|api[_-]?key|otp|2fa|code\s*pin)/i;
+const LOGIN_PATH_RE = /\/(login|log-in|signin|sign-in|auth|oauth|sso|connexion|se-connecter|identif)(\/|$|\?)/i;
+const LOGIN_TITLE_RE = /(sign\s*in|log\s*in|connexion|se\s*connecter|authentification|s'identifier)/i;
+
+/**
+ * Normalizes and bounds a list of capture steps. Never keeps raw passwords in `expected_input`.
+ *
+ * @param {unknown} rawSteps
+ * @returns {Array<Record<string, any>>}
+ */
+export function normalizeCaptureSteps(rawSteps) {
+    if (!Array.isArray(rawSteps)) {
+        return [];
+    }
+    const out = [];
+    for (const raw of rawSteps.slice(0, 40)) {
+        if (!raw || typeof raw !== 'object') {
+            continue;
+        }
+        const action = String(raw.action || raw.type || '').toLowerCase().trim();
+        if (!ALLOWED_STEP_ACTIONS.has(action)) {
+            continue;
+        }
+        const selector = typeof raw.selector === 'string' ? raw.selector.trim().slice(0, 400) : '';
+        const text = typeof raw.text === 'string' ? raw.text.trim().slice(0, 160) : '';
+        const label = typeof raw.label === 'string' && raw.label.trim()
+            ? raw.label.trim().slice(0, 180)
+            : (text || selector || action);
+        const isSecret = raw.secret === true
+            || SENSITIVE_FIELD_RE.test(selector)
+            || SENSITIVE_FIELD_RE.test(label);
+        const value = raw.value !== undefined && raw.value !== null
+            ? String(raw.value).slice(0, 500)
+            : '';
+
+        out.push({
+            action,
+            selector,
+            text,
+            label,
+            value,
+            secret: isSecret,
+            key: typeof raw.key === 'string' ? raw.key.trim().slice(0, 32) : '',
+            url: typeof raw.url === 'string' ? raw.url.trim().slice(0, 2048) : '',
+            x: typeof raw.x === 'number' && Number.isFinite(raw.x) ? Math.round(raw.x) : null,
+            y: typeof raw.y === 'number' && Number.isFinite(raw.y) ? Math.round(raw.y) : null,
+            dy: typeof raw.dy === 'number' && Number.isFinite(raw.dy)
+                ? Math.max(-2400, Math.min(2400, Math.round(raw.dy)))
+                : (typeof raw.delta_y === 'number' && Number.isFinite(raw.delta_y)
+                    ? Math.max(-2400, Math.min(2400, Math.round(raw.delta_y)))
+                    : 420),
+            ms: typeof raw.ms === 'number' && Number.isFinite(raw.ms)
+                ? Math.max(100, Math.min(6000, Math.round(raw.ms)))
+                : 600,
+        });
+    }
+    return out;
+}
+
+/**
+ * Pure auth-wall / expired session heuristic.
+ * Returns `{ auth_required: true, reason }` when an authenticated run lands on a login screen.
+ */
+export function detectAuthWall({
+    url = '',
+    title = '',
+    hasPasswordInput = false,
+    hasLoginForm = false,
+    initialUrl = '',
+} = {}) {
+    const currentStr = String(url || '');
+    const initialStr = String(initialUrl || '');
+    let currentPath = '';
+    let initialPath = '';
+    try {
+        currentPath = new URL(currentStr).pathname;
+    } catch {
+        currentPath = currentStr;
+    }
+    try {
+        initialPath = initialStr ? new URL(initialStr).pathname : '';
+    } catch {
+        initialPath = initialStr;
+    }
+
+    const initialWasLogin = LOGIN_PATH_RE.test(initialPath);
+    const landedOnLoginPath = LOGIN_PATH_RE.test(currentPath);
+    const titleLooksLogin = LOGIN_TITLE_RE.test(String(title || ''));
+
+    if (hasPasswordInput && !initialWasLogin && (landedOnLoginPath || hasLoginForm || titleLooksLogin)) {
+        return {
+            auth_required: true,
+            reason: 'La session web a expiré ou redirige vers un écran de connexion.',
+        };
+    }
+    if (!initialWasLogin && landedOnLoginPath && (hasLoginForm || titleLooksLogin)) {
+        return {
+            auth_required: true,
+            reason: 'Redirection détectée vers une page d’authentification.',
+        };
+    }
+
+    return { auth_required: false, reason: '' };
+}
+
+/**
+ * Validates that an optional presigned upload URL uses http(s) only.
+ */
+export function validatePresignedUploadUrl(rawUrl) {
+    if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
+        return '';
+    }
+    let parsed;
+    try {
+        parsed = new URL(rawUrl.trim());
+    } catch {
+        throw Object.assign(new Error('URL d’upload signée invalide.'), { status: 422 });
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        throw Object.assign(new Error('Protocole d’upload non autorisé.'), { status: 422 });
+    }
+    return parsed.href;
+}
+
+/**
+ * Builds a canonical `guide.json` step ready for Lot 13 DemoBox Mirror N1.
+ */
+export function buildGuideStep({
+    stepIndex,
+    action,
+    selector = '',
+    label = '',
+    hotspotRect = null,
+    expectedInput = null,
+    secret = false,
+    url = '',
+    timestampMs = 0,
+    beforeScreenshotBase64 = null,
+}) {
+    const safeRect = hotspotRect && typeof hotspotRect === 'object'
+        ? {
+            x: Math.max(0, Math.round(Number(hotspotRect.x) || 0)),
+            y: Math.max(0, Math.round(Number(hotspotRect.y) || 0)),
+            w: Math.max(1, Math.round(Number(hotspotRect.w) || 1)),
+            h: Math.max(1, Math.round(Number(hotspotRect.h) || 1)),
+            cx: Math.max(0, Math.round(Number(hotspotRect.cx) || 0)),
+            cy: Math.max(0, Math.round(Number(hotspotRect.cy) || 0)),
+        }
+        : null;
+
+    const safeExpectedInput = secret
+        ? null
+        : (typeof expectedInput === 'string' && expectedInput !== '' ? expectedInput.slice(0, 500) : null);
+
+    const entry = {
+        step_index: Math.max(0, Number(stepIndex) || 0),
+        action: String(action || ''),
+        selector: String(selector || ''),
+        label: String(label || ''),
+        hotspot_rect: safeRect,
+        expected_input: safeExpectedInput,
+        url: String(url || ''),
+        timestamp_ms: Math.max(0, Math.round(Number(timestampMs) || 0)),
+    };
+    if (typeof beforeScreenshotBase64 === 'string' && beforeScreenshotBase64.length > 0) {
+        entry.before_screenshot_base64 = beforeScreenshotBase64;
+    }
+    return entry;
+}
+
+/**
+ * Returns a DOM script that draws a crisp synthetic cursor + click ripple aligned on the viewport.
+ */
+export function buildSyntheticCursorScript() {
+    return `(() => {
+        if (window.__demoboxCursor) return;
+        const root = document.createElement('div');
+        root.id = 'demobox-synthetic-cursor-layer';
+        root.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647;overflow:hidden;';
+        const cursor = document.createElement('div');
+        cursor.id = 'demobox-synthetic-cursor';
+        cursor.style.cssText = [
+            'position:fixed;left:0;top:0;width:24px;height:24px;pointer-events:none;',
+            'transform:translate3d(640px,360px,0);transition:transform 260ms cubic-bezier(0.22,1,0.36,1);',
+            'filter:drop-shadow(0 2px 4px rgba(15,23,42,0.38));opacity:0;'
+        ].join('');
+        cursor.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 2.5L19.5 11.2L12.1 13.1L9.2 20.5L4 2.5Z" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+        const ripple = document.createElement('div');
+        ripple.id = 'demobox-synthetic-ripple';
+        ripple.style.cssText = [
+            'position:fixed;left:0;top:0;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:9999px;',
+            'border:2.5px solid #2563EB;background:rgba(37,99,235,0.18);pointer-events:none;',
+            'transform:translate3d(640px,360px,0) scale(0.4);opacity:0;transition:transform 320ms ease-out, opacity 320ms ease-out;'
+        ].join('');
+        root.appendChild(ripple);
+        root.appendChild(cursor);
+        (document.body || document.documentElement).appendChild(root);
+
+        window.__demoboxCursor = {
+            move(x, y) {
+                cursor.style.opacity = '1';
+                cursor.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0)';
+            },
+            click(x, y) {
+                this.move(x, y);
+                ripple.style.transition = 'none';
+                ripple.style.opacity = '0.95';
+                ripple.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0) scale(0.45)';
+                void ripple.offsetWidth;
+                ripple.style.transition = 'transform 320ms ease-out, opacity 320ms ease-out';
+                ripple.style.opacity = '0';
+                ripple.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0) scale(1.45)';
+            }
+        };
+    })();`;
+}
+
+/**
+ * Inspects the current page DOM to see if an auth wall / login form is displayed.
+ */
+async function inspectPageAuthWall(page, initialUrl) {
+    const info = await page.evaluate(() => {
+        const isVisible = (el) => {
+            if (!el) return false;
+            const style = window.getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) {
+                return false;
+            }
+            const rect = el.getBoundingClientRect();
+            return rect.width > 4 && rect.height > 4;
+        };
+        const pwInputs = Array.from(document.querySelectorAll('input[type="password"]'));
+        const hasPasswordInput = pwInputs.some(isVisible);
+        const forms = Array.from(document.querySelectorAll('form'));
+        const hasLoginForm = forms.some((f) => {
+            const txt = (f.innerText || '').toLowerCase();
+            const act = (f.getAttribute('action') || '').toLowerCase();
+            return /(sign\s*in|log\s*in|connexion|se\s*connecter|password|mot\s*de\s*passe)/.test(txt)
+                || /(login|signin|auth|connexion)/.test(act);
+        });
+        return {
+            url: window.location.href,
+            title: document.title || '',
+            hasPasswordInput,
+            hasLoginForm,
+        };
+    }).catch(() => ({
+        url: page.url(),
+        title: '',
+        hasPasswordInput: false,
+        hasLoginForm: false,
+    }));
+
+    return detectAuthWall({ ...info, initialUrl });
+}
+
+/**
+ * Extracts visible interactive elements with robust selectors and `hotspot_rect` for `explore` mode.
+ */
+async function discoverInteractiveElements(page, limit = 30) {
+    return page.evaluate((maxItems) => {
+        const cssEscape = (s) => (window.CSS && typeof window.CSS.escape === 'function'
+            ? window.CSS.escape(s)
+            : String(s).replace(/([^\w-])/g, '\\$1'));
+
+        const buildSelector = (el) => {
+            const testId = el.getAttribute('data-testid');
+            if (testId) return `[data-testid="${cssEscape(testId)}"]`;
+            if (el.id) return `#${cssEscape(el.id)}`;
+            const aria = el.getAttribute('aria-label');
+            if (aria && aria.trim()) {
+                return `${el.tagName.toLowerCase()}[aria-label="${cssEscape(aria.trim().slice(0, 80))}"]`;
+            }
+            const name = el.getAttribute('name');
+            if (name && name.trim()) {
+                return `${el.tagName.toLowerCase()}[name="${cssEscape(name.trim())}"]`;
+            }
+            const role = el.getAttribute('role');
+            if (role) return `${el.tagName.toLowerCase()}[role="${cssEscape(role)}"]`;
+            return el.tagName.toLowerCase();
+        };
+
+        const candidates = Array.from(document.querySelectorAll(
+            'a[href], button, input:not([type="hidden"]), select, textarea, [role="button"], [role="tab"], [role="menuitem"], [data-testid]',
+        ));
+        const items = [];
+        for (const el of candidates) {
+            if (items.length >= maxItems) break;
+            const style = window.getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) continue;
+            const r = el.getBoundingClientRect();
+            if (r.width < 8 || r.height < 8 || r.bottom < 0 || r.right < 0 || r.top > window.innerHeight || r.left > window.innerWidth) {
+                continue;
+            }
+            const tag = el.tagName.toLowerCase();
+            const type = (el.getAttribute('type') || '').toLowerCase();
+            const label = (
+                el.getAttribute('aria-label')
+                || el.getAttribute('placeholder')
+                || (el.innerText || '').trim().replace(/\s+/g, ' ')
+                || el.getAttribute('title')
+                || el.getAttribute('name')
+                || tag
+            ).slice(0, 120);
+
+            items.push({
+                tag,
+                type,
+                selector: buildSelector(el),
+                label,
+                hotspot_rect: {
+                    x: Math.round(r.left),
+                    y: Math.round(r.top),
+                    w: Math.round(r.width),
+                    h: Math.round(r.height),
+                    cx: Math.round(r.left + r.width / 2),
+                    cy: Math.round(r.top + r.height / 2),
+                },
+            });
+        }
+        return items;
+    }, limit).catch(() => []);
+}
+
+/**
+ * Resolves a step target locator and returns `{ locator, selector, hotspotRect, label }`.
+ */
+async function resolveStepTarget(page, step) {
+    let locator = null;
+    if (step.selector) {
+        locator = page.locator(step.selector).first();
+    } else if (step.text) {
+        locator = page.getByText(step.text, { exact: false }).first();
+    }
+
+    if (locator) {
+        const box = await locator.boundingBox({ timeout: 4500 }).catch(() => null);
+        if (box) {
+            const resolvedSelector = step.selector || await locator.evaluate((el) => {
+                const esc = (s) => (window.CSS && CSS.escape ? CSS.escape(s) : String(s).replace(/([^\w-])/g, '\\$1'));
+                if (el.getAttribute('data-testid')) return `[data-testid="${esc(el.getAttribute('data-testid'))}"]`;
+                if (el.id) return `#${esc(el.id)}`;
+                if (el.getAttribute('aria-label')) return `${el.tagName.toLowerCase()}[aria-label="${esc(el.getAttribute('aria-label'))}"]`;
+                return el.tagName.toLowerCase();
+            }).catch(() => step.selector || '');
+
+            return {
+                locator,
+                selector: resolvedSelector,
+                hotspotRect: {
+                    x: Math.round(box.x),
+                    y: Math.round(box.y),
+                    w: Math.round(box.width),
+                    h: Math.round(box.height),
+                    cx: Math.round(box.x + box.width / 2),
+                    cy: Math.round(box.y + box.height / 2),
+                },
+            };
+        }
+    }
+
+    if (step.x !== null && step.y !== null) {
+        return {
+            locator: null,
+            selector: step.selector || '',
+            hotspotRect: {
+                x: Math.max(0, step.x - 16),
+                y: Math.max(0, step.y - 16),
+                w: 32,
+                h: 32,
+                cx: step.x,
+                cy: step.y,
+            },
+        };
+    }
+
+    return { locator: null, selector: step.selector || '', hotspotRect: null };
+}
+
+async function uploadBufferToPresignedUrl(uploadUrl, buffer, contentType) {
+    const resp = await fetch(uploadUrl, {
+        method: 'PUT',
+        headers: {
+            'Content-Type': contentType,
+            'Content-Length': String(buffer.length),
+        },
+        body: buffer,
+    });
+    if (!resp.ok) {
+        throw Object.assign(
+            new Error(`Échec de l’upload média signé (HTTP ${resp.status}).`),
+            { status: 502 },
+        );
+    }
+}
+
+/**
+ * Runs a Cloud Capture Web workflow in `explore`, `rehearse`, or `record` mode.
+ */
+export async function runCloudCapture({
+    body,
+    getBrowser,
+    validateNavigationUrl,
+    pageGuardScript,
+    safeKeys,
+}) {
+    const mode = String(body?.mode || '').toLowerCase().trim();
+    if (!ALLOWED_CAPTURE_MODES.has(mode)) {
+        throw Object.assign(new Error('Mode de capture invalide (explore, rehearse ou record attendu).'), { status: 422 });
+    }
+
+    const rawUrl = String(body?.url || '').trim();
+    if (!rawUrl) {
+        throw Object.assign(new Error('Une URL cible est requise pour lancer la capture cloud.'), { status: 422 });
+    }
+
+    let parsedInitial;
+    try {
+        parsedInitial = new URL(rawUrl);
+    } catch {
+        throw Object.assign(new Error('URL cible invalide.'), { status: 422 });
+    }
+
+    const allowedDomains = Array.from(new Set([
+        parsedInitial.hostname.toLowerCase(),
+        ...(Array.isArray(body.allowed_domains) ? body.allowed_domains.map((d) => String(d || '').toLowerCase().trim()) : []),
+    ].filter(Boolean)));
+
+    const safeUrl = await validateNavigationUrl(rawUrl, allowedDomains);
+    const width = Math.max(480, Math.min(1920, Number(body.width || 1280))) & ~1;
+    const height = Math.max(360, Math.min(1920, Number(body.height || 720))) & ~1;
+    const fps = Math.max(15, Math.min(30, Number(body.fps || 25)));
+    const maxDurationMs = Math.max(2000, Math.min(180_000, Number(body.max_duration_ms || 90_000)));
+    const steps = normalizeCaptureSteps(body.steps);
+    const expectAuthenticated = body.expect_authenticated !== undefined
+        ? Boolean(body.expect_authenticated)
+        : Boolean(body.storage_state && typeof body.storage_state === 'object');
+    const captureBeforeScreenshots = body.capture_before_screenshots !== false;
+    const uploadUrl = validatePresignedUploadUrl(body.upload_url);
+    const posterUploadUrl = validatePresignedUploadUrl(body.poster_upload_url);
+    const includeInlineMedia = body.include_inline_media !== undefined
+        ? Boolean(body.include_inline_media)
+        : (uploadUrl === '');
+
+    const tmpDir = mode === 'record' ? await fs.mkdtemp(path.join(os.tmpdir(), 'af-cloudcap-')) : null;
+    const outMp4 = tmpDir ? path.join(tmpDir, 'capture.mp4') : null;
+    const browser = await getBrowser();
+    let context = null;
+    let cdp = null;
+    let ff = null;
+    let ffDone = null;
+    let ticker = null;
+
+    try {
+        const contextOptions = {
+            viewport: { width, height },
+            deviceScaleFactor: 1,
+            locale: typeof body.locale === 'string' && /^[a-z]{2}(-[A-Z]{2})?$/.test(body.locale) ? body.locale : 'fr-FR',
+            acceptDownloads: false,
+            ignoreHTTPSErrors: false,
+        };
+        if (body.storage_state && typeof body.storage_state === 'object') {
+            contextOptions.storageState = body.storage_state;
+        }
+
+        context = await browser.newContext(contextOptions);
+        await context.addInitScript(pageGuardScript);
+        if (mode === 'record') {
+            await context.addInitScript(buildSyntheticCursorScript());
+        }
+
+        // Strict SSRF + allowedDomains guard on all top-level navigations
+        await context.route('**/*', async (route) => {
+            const req = route.request();
+            if (req.isNavigationRequest() && req.frame() === context.pages()[0]?.mainFrame()) {
+                try {
+                    await validateNavigationUrl(req.url(), allowedDomains);
+                } catch {
+                    await route.abort('blockedbyclient');
+                    return;
+                }
+            }
+            await route.continue();
+        });
+
+        const page = await context.newPage();
+        page.on('dialog', async (dialog) => {
+            try { await dialog.accept(); } catch {}
+        });
+
+        await page.goto(safeUrl, { waitUntil: 'domcontentloaded', timeout: 20_000 });
+        await page.waitForLoadState('networkidle', { timeout: 4500 }).catch(() => {});
+        const landedUrl = page.url();
+        if (landedUrl && landedUrl !== 'about:blank') {
+            await validateNavigationUrl(landedUrl, allowedDomains);
+        }
+
+        if (expectAuthenticated) {
+            const authCheck = await inspectPageAuthWall(page, safeUrl);
+            if (authCheck.auth_required) {
+                return {
+                    ok: false,
+                    auth_required: true,
+                    mode,
+                    step_index: 0,
+                    step_label: 'Authentification requise',
+                    url: landedUrl,
+                    reason: authCheck.reason,
+                    guide: {
+                        version: 1,
+                        mode,
+                        viewport: { width, height },
+                        url: landedUrl,
+                        title: await page.title().catch(() => ''),
+                        steps: [],
+                    },
+                };
+            }
+        }
+
+        let posterBuf = null;
+        let latestJpeg = null;
+        let framesWritten = 0;
+        const startedAt = Date.now();
+
+        if (mode === 'record') {
+            await page.evaluate(buildSyntheticCursorScript()).catch(() => {});
+            posterBuf = await page.screenshot({ type: 'png' });
+            latestJpeg = await page.screenshot({ type: 'jpeg', quality: 88 });
+
+            cdp = await context.newCDPSession(page);
+            cdp.on('Page.screencastFrame', async (ev) => {
+                try {
+                    if (ev.data) {
+                        latestJpeg = Buffer.from(ev.data, 'base64');
+                    }
+                    await cdp.send('Page.screencastFrameAck', { sessionId: ev.sessionId }).catch(() => {});
+                } catch {}
+            });
+            await cdp.send('Page.startScreencast', {
+                format: 'jpeg',
+                quality: 88,
+                maxWidth: width,
+                maxHeight: height,
+                everyNthFrame: 1,
+            });
+
+            ff = spawn('ffmpeg', [
+                '-hide_banner', '-loglevel', 'error', '-y',
+                '-f', 'image2pipe', '-vcodec', 'mjpeg', '-r', String(fps), '-i', 'pipe:0',
+                '-vf', `scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2`,
+                '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19',
+                '-pix_fmt', 'yuv420p', '-an', '-movflags', '+faststart',
+                outMp4,
+            ]);
+            let ffErr = '';
+            ff.stderr.on('data', (d) => { ffErr += d.toString(); });
+            ffDone = new Promise((resolve, reject) => {
+                ff.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg capture failed (${code}): ${ffErr}`))));
+            });
+
+            const frameIntervalMs = Math.round(1000 / fps);
+            const maxFrames = Math.round((maxDurationMs / 1000) * fps);
+            ticker = setInterval(() => {
+                if (framesWritten >= maxFrames) return;
+                if (latestJpeg && ff && !ff.stdin.destroyed) {
+                    ff.stdin.write(latestJpeg);
+                    framesWritten += 1;
+                }
+            }, frameIntervalMs);
+        }
+
+        const guideSteps = [];
+        for (let i = 0; i < steps.length; i += 1) {
+            if (Date.now() - startedAt >= maxDurationMs) {
+                break;
+            }
+            const step = steps[i];
+            const timestampMs = Date.now() - startedAt;
+            const target = await resolveStepTarget(page, step);
+
+            let beforeB64 = null;
+            if (captureBeforeScreenshots) {
+                const shot = await page.screenshot({ type: 'jpeg', quality: 72 }).catch(() => null);
+                if (shot) {
+                    beforeB64 = shot.toString('base64');
+                }
+            }
+
+            if (mode === 'record' && target.hotspotRect) {
+                await page.evaluate(({ cx, cy, isClick }) => {
+                    if (!window.__demoboxCursor) return;
+                    if (isClick) {
+                        window.__demoboxCursor.click(cx, cy);
+                    } else {
+                        window.__demoboxCursor.move(cx, cy);
+                    }
+                }, {
+                    cx: target.hotspotRect.cx,
+                    cy: target.hotspotRect.cy,
+                    isClick: step.action === 'click',
+                }).catch(() => {});
+                await page.waitForTimeout(280);
+            }
+
+            if (step.action === 'wait') {
+                await page.waitForTimeout(step.ms);
+            } else if (step.action === 'scroll') {
+                await page.evaluate((dy) => window.scrollBy({ top: dy, behavior: 'smooth' }), step.dy).catch(() => {});
+                await page.waitForTimeout(450);
+            } else if (step.action === 'click') {
+                if (target.locator) {
+                    await target.locator.click({ timeout: 5000 });
+                } else if (target.hotspotRect) {
+                    await page.mouse.click(target.hotspotRect.cx, target.hotspotRect.cy);
+                }
+                await page.waitForTimeout(400);
+            } else if (step.action === 'hover') {
+                if (target.locator) {
+                    await target.locator.hover({ timeout: 4000 });
+                } else if (target.hotspotRect) {
+                    await page.mouse.move(target.hotspotRect.cx, target.hotspotRect.cy, { steps: 10 });
+                }
+                await page.waitForTimeout(250);
+            } else if ((step.action === 'fill' || step.action === 'type') && target.locator) {
+                await target.locator.fill(step.value, { timeout: 5000 });
+                await page.waitForTimeout(300);
+            } else if (step.action === 'select' && target.locator) {
+                await target.locator.selectOption(step.value, { timeout: 5000 });
+                await page.waitForTimeout(300);
+            } else if (step.action === 'press_key' && step.key && safeKeys.has(step.key)) {
+                await page.keyboard.press(step.key);
+                await page.waitForTimeout(250);
+            } else if (step.action === 'navigate' && step.url) {
+                const nextSafe = await validateNavigationUrl(step.url, allowedDomains);
+                await page.goto(nextSafe, { waitUntil: 'domcontentloaded', timeout: 15_000 });
+                await page.waitForLoadState('networkidle', { timeout: 3500 }).catch(() => {});
+                if (mode === 'record') {
+                    await page.evaluate(buildSyntheticCursorScript()).catch(() => {});
+                }
+            }
+
+            const currentUrl = page.url();
+            if (currentUrl && currentUrl !== 'about:blank') {
+                await validateNavigationUrl(currentUrl, allowedDomains);
+            }
+
+            guideSteps.push(buildGuideStep({
+                stepIndex: i,
+                action: step.action,
+                selector: target.selector,
+                label: step.label,
+                hotspotRect: target.hotspotRect,
+                expectedInput: (step.action === 'fill' || step.action === 'type' || step.action === 'select') ? step.value : null,
+                secret: step.secret,
+                url: currentUrl,
+                timestampMs,
+                beforeScreenshotBase64: beforeB64,
+            }));
+
+            if (expectAuthenticated) {
+                const midAuth = await inspectPageAuthWall(page, safeUrl);
+                if (midAuth.auth_required) {
+                    if (ticker) {
+                        clearInterval(ticker);
+                        ticker = null;
+                    }
+                    if (ff && !ff.stdin.destroyed) {
+                        ff.stdin.end();
+                        await ffDone.catch(() => {});
+                    }
+                    return {
+                        ok: false,
+                        auth_required: true,
+                        mode,
+                        step_index: i + 1,
+                        step_label: step.label,
+                        url: currentUrl,
+                        reason: midAuth.reason,
+                        guide: {
+                            version: 1,
+                            mode,
+                            viewport: { width, height },
+                            url: currentUrl,
+                            title: await page.title().catch(() => ''),
+                            steps: guideSteps,
+                        },
+                    };
+                }
+            }
+        }
+
+        const discoveredElements = mode === 'explore' ? await discoverInteractiveElements(page, 30) : [];
+        const finalUrl = page.url();
+        const title = await page.title().catch(() => '');
+        const guide = {
+            version: 1,
+            mode,
+            viewport: { width, height },
+            url: finalUrl,
+            title,
+            steps: guideSteps,
+        };
+
+        if (mode !== 'record') {
+            return {
+                ok: true,
+                auth_required: false,
+                mode,
+                width,
+                height,
+                final_url: finalUrl,
+                title,
+                guide,
+                discovered_elements: discoveredElements,
+            };
+        }
+
+        // Ensure at least 1.2s of video for short step sequences
+        const minFrames = Math.round(1.2 * fps);
+        if (Date.now() - startedAt < 1200) {
+            await page.waitForTimeout(Math.max(200, 1200 - (Date.now() - startedAt)));
+        }
+        if (ticker) {
+            clearInterval(ticker);
+            ticker = null;
+        }
+        while (framesWritten < minFrames && latestJpeg && ff && !ff.stdin.destroyed) {
+            ff.stdin.write(latestJpeg);
+            framesWritten += 1;
+        }
+        if (ff && !ff.stdin.destroyed) {
+            ff.stdin.end();
+        }
+        if (cdp) {
+            await cdp.send('Page.stopScreencast').catch(() => {});
+        }
+        await ffDone;
+
+        const mp4Buf = await fs.readFile(outMp4);
+        const durationMs = Math.max(1000, Math.round((framesWritten / fps) * 1000));
+        let uploaded = false;
+
+        if (uploadUrl) {
+            await uploadBufferToPresignedUrl(uploadUrl, mp4Buf, 'video/mp4');
+            uploaded = true;
+            if (posterUploadUrl && posterBuf) {
+                await uploadBufferToPresignedUrl(posterUploadUrl, posterBuf, 'image/png');
+            }
+        }
+
+        const result = {
+            ok: true,
+            auth_required: false,
+            mode,
+            width,
+            height,
+            duration_ms: durationMs,
+            size_bytes: mp4Buf.length,
+            uploaded,
+            final_url: finalUrl,
+            title,
+            guide,
+        };
+
+        if (includeInlineMedia) {
+            result.mp4_base64 = mp4Buf.toString('base64');
+            if (posterBuf) {
+                result.poster_png_base64 = posterBuf.toString('base64');
+            }
+        }
+
+        return result;
+    } finally {
+        if (ticker) {
+            clearInterval(ticker);
+        }
+        if (cdp) {
+            await cdp.detach().catch(() => {});
+        }
+        if (context) {
+            await context.close().catch(() => {});
+        }
+        if (tmpDir) {
+            await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+        }
+    }
+}

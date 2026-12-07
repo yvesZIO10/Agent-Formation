@@ -127,6 +127,19 @@ final class DemoBrowserClient
     }
 
     /**
+     * Lot 12, PR 12.2: Runs a Cloud Capture Web workflow (`explore`, `rehearse`, or `record`)
+     * inside an isolated Chromium context with optional decrypted `storage_state`, synthetic
+     * cursor overlay, canonical `guide.json` extraction, and optional presigned R2/S3 upload.
+     *
+     * @param array<string,mixed> $payload
+     * @return array<string,mixed>
+     */
+    public function runCloudCapture(array $payload): array
+    {
+        return $this->call('POST', '/cloud-capture/run', $payload);
+    }
+
+    /**
      * Renders self-contained editorial HTML (with optional Mermaid diagrams) into a vector PDF via headless Chromium.
      *
      * @param array<string,mixed> $payload

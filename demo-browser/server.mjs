@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { chromium } from 'playwright-core';
+import { runCloudCapture } from './cloud-capture.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -1390,6 +1391,18 @@ const server = http.createServer(async (req, res) => {
         if (method === 'POST' && pathname === '/capture/clip') {
             const body = await readJsonBody(req);
             const result = await captureClip(body);
+            return sendJson(res, 200, result);
+        }
+
+        if (method === 'POST' && pathname === '/cloud-capture/run') {
+            const body = await readJsonBody(req, 10 * 1024 * 1024);
+            const result = await runCloudCapture({
+                body,
+                getBrowser,
+                validateNavigationUrl,
+                pageGuardScript: PAGE_GUARD_SCRIPT,
+                safeKeys: SAFE_KEYS,
+            });
             return sendJson(res, 200, result);
         }
 

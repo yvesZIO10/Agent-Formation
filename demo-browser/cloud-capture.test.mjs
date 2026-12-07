@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+    buildGuideStep,
+    buildSyntheticCursorScript,
+    detectAuthWall,
+    normalizeCaptureSteps,
+    validatePresignedUploadUrl,
+} from './cloud-capture.mjs';
+
+test('normalizeCaptureSteps bounds actions and flags password/secret fields', () => {
+    const steps = normalizeCaptureSteps([
+        { action: 'click', selector: '[data-testid="new-invoice"]', label: 'Nouvelle facture' },
+        { action: 'fill', selector: 'input[name="password"]', value: 'TopSecret123!', label: 'Mot de passe' },
+        { action: 'fill', selector: '#customer-name', value: 'Acme Corp', label: 'Client' },
+        { action: 'invalid_op', selector: '#nope' },
+    ]);
+
+    assert.equal(steps.length, 3);
+    assert.equal(steps[0].action, 'click');
+    assert.equal(steps[0].secret, false);
+    assert.equal(steps[1].secret, true);
+    assert.equal(steps[2].secret, false);
+    assert.equal(steps[2].value, 'Acme Corp');
+});
+
+test('buildGuideStep emits canonical hotspot_rect and redacts secret expected_input', () => {
+    const publicStep = buildGuideStep({
+        stepIndex: 0,
+        action: 'fill',
+        selector: '#customer-name',
+        label: 'Client',
+        hotspotRect: { x: 100.4, y: 200.6, w: 240, h: 40, cx: 220, cy: 221 },
+        expectedInput: 'Acme Corp',
+        secret: false,
+        url: 'https://app.example.com/invoices/new',
+        timestampMs: 1245.7,
+        beforeScreenshotBase64: 'ZmFrZQ==',
+    });
+
+    assert.deepEqual(publicStep.hotspot_rect, { x: 100, y: 201, w: 240, h: 40, cx: 220, cy: 221 });
+    assert.equal(publicStep.expected_input, 'Acme Corp');
+    assert.equal(publicStep.before_screenshot_base64, 'ZmFrZQ==');
+    assert.equal(publicStep.timestamp_ms, 1246);
+
+    const secretStep = buildGuideStep({
+        stepIndex: 1,
+        action: 'fill',
+        selector: 'input[type="password"]',
+        label: 'Mot de passe',
+        hotspotRect: { x: 100, y: 260, w: 240, h: 40, cx: 220, cy: 280 },
+        expectedInput: 'SuperSecret!',
+        secret: true,
+        url: 'https://app.example.com/settings',
+        timestampMs: 2100,
+    });
+
+    assert.equal(secretStep.expected_input, null);
+});
+
+test('detectAuthWall catches login redirects without false positives on app pages', () => {
+    const redirected = detectAuthWall({
+        url: 'https://app.example.com/login?next=/invoices',
+        title: 'Sign in - Example',
+        hasPasswordInput: true,
+        hasLoginForm: true,
+        initialUrl: 'https://app.example.com/invoices',
+    });
+    assert.equal(redirected.auth_required, true);
+
+    const normalApp = detectAuthWall({
+        url: 'https://app.example.com/invoices',
+        title: 'Factures - Example',
+        hasPasswordInput: false,
+        hasLoginForm: false,
+        initialUrl: 'https://app.example.com/invoices',
+    });
+    assert.equal(normalApp.auth_required, false);
+
+    const alreadyOnLogin = detectAuthWall({
+        url: 'https://app.example.com/login',
+        title: 'Connexion',
+        hasPasswordInput: true,
+        hasLoginForm: true,
+        initialUrl: 'https://app.example.com/login',
+    });
+    assert.equal(alreadyOnLogin.auth_required, false);
+});
+
+test('validatePresignedUploadUrl accepts http(s) and rejects non-http protocols', () => {
+    assert.equal(validatePresignedUploadUrl(''), '');
+    assert.equal(
+        validatePresignedUploadUrl('https://r2.example.com/bucket/video.mp4?X-Amz-Signature=abc'),
+        'https://r2.example.com/bucket/video.mp4?X-Amz-Signature=abc',
+    );
+    assert.throws(() => validatePresignedUploadUrl('file:///etc/passwd'), /Protocole/);
+    assert.throws(() => validatePresignedUploadUrl('not-a-url'), /invalide/);
+});
+
+test('buildSyntheticCursorScript defines __demoboxCursor API', () => {
+    const script = buildSyntheticCursorScript();
+    assert.ok(script.includes('window.__demoboxCursor'));
+    assert.ok(script.includes('demobox-synthetic-cursor'));
+    assert.ok(script.includes('demobox-synthetic-ripple'));
+});
