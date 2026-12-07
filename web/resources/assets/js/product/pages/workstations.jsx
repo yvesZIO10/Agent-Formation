@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Cpu, HardDrive, MonitorSmartphone, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Cpu, HardDrive, MonitorSmartphone, PauseCircle, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader, useListTools } from '../common';
@@ -9,6 +9,7 @@ import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Input, Label, Textarea } from '../ui/input';
 import { Badge, Card, badgeLink } from '../ui/misc';
+import { PausedRequestCard } from '../ui/paused-request-card';
 
 const liveMeta = (liveStatus) => {
     switch (liveStatus) {
@@ -192,6 +193,36 @@ function ForbiddenActions({ workspace }) {
     );
 }
 
+function PausedRequests({ workspace }) {
+    const path = `/api/workspaces/${workspace.id}/training-requests`;
+    const { data, reload } = useResource(() => api('GET', path), `paused-${workspace.id}`);
+
+    useEffect(() => {
+        const timer = setInterval(() => reload(), 5000);
+        return () => clearInterval(timer);
+    }, [reload]);
+
+    const paused = (data?.data || []).filter((r) => r.status === 'needs_code' || r.status === 'needs_decision');
+    if (paused.length === 0) {
+        return null;
+    }
+
+    return (
+        <section className="mb-6 grid min-w-0 gap-3" data-testid="paused-requests">
+            <div className="flex min-w-0 items-center gap-2">
+                <PauseCircle className="size-4 shrink-0 text-warning" aria-hidden />
+                <h2 className="min-w-0 truncate text-base font-semibold">{__('Paused runs awaiting your action')}</h2>
+                <Badge variant="warning" className="shrink-0">{paused.length}</Badge>
+            </div>
+            <div className="grid min-w-0 gap-3">
+                {paused.map((item) => (
+                    <PausedRequestCard key={item.id} item={item} workspace={workspace} onDone={reload} />
+                ))}
+            </div>
+        </section>
+    );
+}
+
 function SupervisionStrip({ summary }) {
     if (!summary || summary.total === 0) return null;
     const stats = [
@@ -247,6 +278,7 @@ export function Workstations() {
                 </div>
             </PageHeader>
             <InstallAgent />
+            <PausedRequests workspace={workspace} />
             <SupervisionStrip summary={data?.summary} />
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}

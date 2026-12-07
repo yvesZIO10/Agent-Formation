@@ -31,6 +31,7 @@ class TrainingRequestResource implements JsonSerializable
             'application' => $this->request->getApplication(),
             'status' => $this->request->getStatus(),
             'failure_reason' => $this->request->getFailureReason(),
+            'pause' => $this->request->getStatus()->isPaused() ? $this->request->getPauseState(false) : null,
             'scenario' => $this->request->getScenario(),
             'scenario_version' => $this->request->getCurrentScenario()?->getNumber(),
             // The sample file: the agent fetches it from /api/agent/requests/{id}/file when a page asks for a file.

@@ -80,6 +80,35 @@ class TrainingRequestEntity implements WorkspaceScoped
     #[ORM\Column(name: 'failure_reason', type: Types::STRING, length: 500, nullable: true)]
     private ?string $failureReason = null;
 
+    /** Lot 11, PR 11.4 (C18): active pause state while awaiting human code or decision. */
+    #[ORM\Column(name: 'pause_kind', type: Types::STRING, length: 24, nullable: true)]
+    private ?string $pauseKind = null;
+
+    #[ORM\Column(name: 'pause_resume_status', type: Types::STRING, length: 24, nullable: true)]
+    private ?string $pauseResumeStatus = null;
+
+    #[ORM\Column(name: 'pause_prompt', type: Types::TEXT, nullable: true)]
+    private ?string $pausePrompt = null;
+
+    #[ORM\Column(name: 'pause_step_index', type: Types::INTEGER, nullable: true)]
+    private ?int $pauseStepIndex = null;
+
+    #[ORM\Column(name: 'pause_step_label', type: Types::STRING, length: 180, nullable: true)]
+    private ?string $pauseStepLabel = null;
+
+    /** @var list<string>|null */
+    #[ORM\Column(name: 'pause_options', type: Types::JSON, nullable: true)]
+    private ?array $pauseOptions = null;
+
+    #[ORM\Column(name: 'pause_response', type: Types::TEXT, nullable: true)]
+    private ?string $pauseResponse = null;
+
+    #[ORM\Column(name: 'paused_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeInterface $pausedAt = null;
+
+    #[ORM\Column(name: 'resumed_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeInterface $resumedAt = null;
+
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
     private DateTimeInterface $createdAt;
 
@@ -191,6 +220,159 @@ class TrainingRequestEntity implements WorkspaceScoped
     public function getCreatedAt(): DateTimeInterface
     {
         return $this->createdAt;
+    }
+
+    /**
+     * Pauses an active run (C18) and stores the exact step where execution stopped.
+     *
+     * @param list<string>|null $options
+     */
+    public function pauseForHuman(
+        string $kind,
+        string $prompt,
+        ?int $stepIndex = null,
+        ?string $stepLabel = null,
+        ?array $options = null,
+    ): bool {
+        if (!in_array($kind, ['needs_code', 'needs_decision'], true)) {
+            return false;
+        }
+        $activeStatuses = [
+            TrainingRequestStatus::EXPLORING,
+            TrainingRequestStatus::REHEARSING,
+            TrainingRequestStatus::RECORDING,
+            TrainingRequestStatus::RETOUCHING,
+            TrainingRequestStatus::CHECKING,
+            TrainingRequestStatus::REPLAYING,
+        ];
+        if (!in_array($this->status, $activeStatuses, true)) {
+            return false;
+        }
+
+        $this->pauseResumeStatus = $this->status->value;
+        $this->pauseKind = $kind;
+        $this->pausePrompt = mb_substr(trim($prompt), 0, 2000);
+        $this->pauseStepIndex = $stepIndex !== null ? max(0, $stepIndex) : null;
+        $this->pauseStepLabel = $stepLabel !== null && trim($stepLabel) !== ''
+            ? mb_substr(trim($stepLabel), 0, 180)
+            : null;
+        $this->pauseOptions = $options !== null && $options !== []
+            ? array_values(array_map(static fn(string $o): string => mb_substr(trim($o), 0, 160), $options))
+            : null;
+        $this->pauseResponse = null;
+        $this->pausedAt = new DateTimeImmutable();
+        $this->resumedAt = null;
+        $this->status = TrainingRequestStatus::from($kind);
+
+        return true;
+    }
+
+    /**
+     * Human resumes a paused request (C18), storing their code/decision and restoring
+     * the previous running status so the agent continues from `pauseStepIndex`.
+     */
+    public function resumeFromHuman(string $response): bool
+    {
+        if (!$this->status->isPaused()) {
+            return false;
+        }
+
+        $previous = $this->pauseResumeStatus !== null
+            ? TrainingRequestStatus::tryFrom($this->pauseResumeStatus)
+            : null;
+        $this->status = $previous ?? TrainingRequestStatus::EXPLORING;
+        $this->pauseResponse = mb_substr(trim($response), 0, 2000);
+        $this->resumedAt = new DateTimeImmutable();
+
+        return true;
+    }
+
+    /** Human cancels a paused request (C18). */
+    public function cancelPaused(?string $reason = null): bool
+    {
+        if (!$this->status->isPaused()) {
+            return false;
+        }
+
+        $this->status = TrainingRequestStatus::FAILED;
+        $this->failureReason = $reason !== null && trim($reason) !== ''
+            ? mb_substr(trim($reason), 0, 500)
+            : 'Annulé pendant la pause.';
+        $this->clearPauseState();
+
+        return true;
+    }
+
+    public function clearPauseState(): void
+    {
+        $this->pauseKind = null;
+        $this->pauseResumeStatus = null;
+        $this->pausePrompt = null;
+        $this->pauseStepIndex = null;
+        $this->pauseStepLabel = null;
+        $this->pauseOptions = null;
+        $this->pauseResponse = null;
+        $this->pausedAt = null;
+        $this->resumedAt = null;
+    }
+
+    /**
+     * One-shot consumption of the human's C18 response (2FA code or decision) once delivered
+     * to the executing workstation: wipes the secret from DB and prevents duplicate SSE frames.
+     *
+     * @return array{response:string,resume_from_step:?int}|null
+     */
+    public function consumePauseResponse(): ?array
+    {
+        if ($this->resumedAt === null || $this->pauseResponse === null) {
+            return null;
+        }
+
+        $payload = [
+            'response' => $this->pauseResponse,
+            'resume_from_step' => $this->pauseStepIndex,
+        ];
+        $this->clearPauseState();
+
+        return $payload;
+    }
+
+    /** @return array<string,mixed>|null */
+    public function getPauseState(bool $includeResponse = false): ?array
+    {
+        if (!$this->status->isPaused() && $this->resumedAt === null) {
+            return null;
+        }
+
+        $state = [
+            'kind' => $this->pauseKind,
+            'prompt' => $this->pausePrompt,
+            'step_index' => $this->pauseStepIndex,
+            'step_label' => $this->pauseStepLabel,
+            'options' => $this->pauseOptions,
+            'paused_at' => $this->pausedAt?->format(DateTimeInterface::ATOM),
+            'resumed_at' => $this->resumedAt?->format(DateTimeInterface::ATOM),
+        ];
+        if ($includeResponse) {
+            $state['response'] = $this->pauseResponse;
+        }
+
+        return $state;
+    }
+
+    public function getPauseResponse(): ?string
+    {
+        return $this->pauseResponse;
+    }
+
+    public function getPauseStepIndex(): ?int
+    {
+        return $this->pauseStepIndex;
+    }
+
+    public function getResumedAt(): ?DateTimeInterface
+    {
+        return $this->resumedAt;
     }
 
     /** @param array<mixed> $scenario */
@@ -334,6 +516,7 @@ class TrainingRequestEntity implements WorkspaceScoped
 
     public function runEnded(AgentRunStatus $status, ?string $reason = null): void
     {
+        $this->clearPauseState();
         // Postponed on the workstation (10/11): nothing was done, the request waits for a run again.
         if ($status === AgentRunStatus::POSTPONED) {
             $this->status = match ($this->status) {
@@ -371,10 +554,16 @@ class TrainingRequestEntity implements WorkspaceScoped
             $this->status === TrainingRequestStatus::RECORDING && $status === AgentRunStatus::SUCCEEDED
                 => TrainingRequestStatus::COMPLETED,
             // An exploration still here proposed nothing: nothing to offer.
-            in_array($this->status, [TrainingRequestStatus::RECORDING, TrainingRequestStatus::EXPLORING], true)
+            in_array($this->status, [
+                TrainingRequestStatus::RECORDING,
+                TrainingRequestStatus::EXPLORING,
+                TrainingRequestStatus::NEEDS_CODE,
+                TrainingRequestStatus::NEEDS_DECISION,
+            ], true)
                 => TrainingRequestStatus::FAILED,
             default => $this->status,
         };
         $this->failureReason = $this->status === TrainingRequestStatus::FAILED ? $reason : null;
+        $this->clearPauseState();
     }
 }

@@ -52434,3 +52434,69 @@ msgstr "Solde insuffisant pour cette action estimée."
 
 msgid "Recharge or request credits"
 msgstr "Recharger ou demander des crédits"
+
+msgid "Paused runs awaiting your action"
+msgstr "Exécutions en pause en attente de votre action"
+
+msgid "Verification code required"
+msgstr "Code de vérification requis"
+
+msgid "Decision required"
+msgstr "Décision requise"
+
+msgid "Stopped at step :n: :label"
+msgstr "Arrêté à l’étape :n : :label"
+
+msgid "Stopped at step :n"
+msgstr "Arrêté à l’étape :n"
+
+msgid "Suggested choices"
+msgstr "Choix proposés"
+
+msgid "Verification code"
+msgstr "Code de vérification"
+
+msgid "Your decision"
+msgstr "Votre décision"
+
+msgid "Type your instruction to resume…"
+msgstr "Indiquez votre consigne pour reprendre…"
+
+msgid "Send code and resume"
+msgstr "Envoyer le code et reprendre"
+
+msgid "Confirm decision and resume"
+msgstr "Confirmer et reprendre"
+
+msgid "Cancel run"
+msgstr "Annuler l’exécution"
+
+msgid "Cancel this paused run?"
+msgstr "Annuler cette exécution en pause ?"
+
+msgid "The workstation will stop waiting and mark this execution as cancelled."
+msgstr "Le poste arrêtera d’attendre et marquera cette exécution comme annulée."
+
+msgid "Enter the verification code to resume."
+msgstr "Saisissez le code de vérification pour reprendre."
+
+msgid "Choose or type a decision to resume."
+msgstr "Choisissez ou saisissez une décision pour reprendre."
+
+msgid "Run resumed from the last validated step."
+msgstr "Exécution reprise depuis la dernière étape validée."
+
+msgid "Unable to resume this run."
+msgstr "Impossible de reprendre cette exécution."
+
+msgid "Paused run cancelled."
+msgstr "Exécution en pause annulée."
+
+msgid "Unable to cancel this run."
+msgstr "Impossible d’annuler cette exécution."
+
+msgid "Paused: verification code required to continue."
+msgstr "En pause : code de vérification requis pour continuer."
+
+msgid "Paused: your decision is required to continue."
+msgstr "En pause : votre décision est requise pour continuer."

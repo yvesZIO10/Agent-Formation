@@ -27,7 +27,7 @@ use serde_json::{Value, json};
 use claude::{Claude, MODELE, SONNET};
 use explorer::{Demande, Rapport};
 use gestes::{Arret, Echec, Poste, horloge};
-use plateforme::Liaison;
+use plateforme::{EvenementFlux, Liaison, backoff_reconnexion_secs};
 use poste::{Reel, Surveillance};
 use rejeu::{Bilan, Essai, Etape, Guide, Tache, lire_guide, marquer_rejouable, prendre};
 
@@ -555,6 +555,8 @@ fn servir(o: &Options) -> Result<bool, String> {
     let _surveillance = Surveillance::demarrer(arret.clone())?;
     let mut poste = Reel::nouveau(arret.clone());
     let mut tours = 0u64;
+    let mut echecs_sse = 0u32;
+    let mut prochain_essai_sse = std::time::Instant::now();
     // Les demandes reportées sur ce poste, et quand : il ne les reprend qu'au bout de 10 minutes.
     let mut reportees = std::collections::HashMap::new();
     loop {
@@ -565,6 +567,46 @@ fn servir(o: &Options) -> Result<bool, String> {
             envoyer_videos(&liaison, racine);
         }
         tours += 1;
+
+        // Lot 11, PR 11.4 : Canal temps réel SSE en priorité ; si le flux coupe, repli automatique
+        // sur le polling 5 s avec backoff exponentiel avant reconnexion SSE.
+        if std::time::Instant::now() >= prochain_essai_sse {
+            match liaison.ecouter_flux(25, None) {
+                Ok(EvenementFlux::Demande(demande)) => {
+                    echecs_sse = 0;
+                    traiter(o, &liaison, &demande, &arret, &mut poste, &mut reportees)?;
+                    if arret.garde().is_err() {
+                        println!("ARRÊT demandé par Ctrl+Alt+Q");
+                        return Ok(false);
+                    }
+                    continue;
+                }
+                Ok(EvenementFlux::FinFlux) | Ok(EvenementFlux::Reprise { .. }) => {
+                    echecs_sse = 0;
+                    if arret.garde().is_err() {
+                        println!("ARRÊT demandé par Ctrl+Alt+Q");
+                        return Ok(false);
+                    }
+                    continue;
+                }
+                Ok(EvenementFlux::Revoque) => {
+                    poste::coffre_effacer(plateforme::COFFRE);
+                    return Err("ce poste a été révoqué : appairez-le à nouveau sur la page Postes".into());
+                }
+                Err(e) if e.contains("appairez") => {
+                    poste::coffre_effacer(plateforme::COFFRE);
+                    return Err(e);
+                }
+                Err(e) => {
+                    echecs_sse = echecs_sse.saturating_add(1);
+                    let attente = backoff_reconnexion_secs(echecs_sse);
+                    prochain_essai_sse = std::time::Instant::now() + std::time::Duration::from_secs(attente);
+                    eprintln!("{e} — repli polling 5 s (reconnexion SSE dans {attente} s)");
+                }
+            }
+        }
+
+        // Repli polling 5 s pendant le backoff SSE.
         match liaison.suivante() {
             Ok(Some(demande)) => traiter(o, &liaison, &demande, &arret, &mut poste, &mut reportees)?,
             Ok(None) => {}
@@ -581,6 +623,58 @@ fn servir(o: &Options) -> Result<bool, String> {
         if arret.pause(ATTENTE_DEMANDES).is_err() {
             println!("ARRÊT demandé par Ctrl+Alt+Q");
             return Ok(false);
+        }
+    }
+}
+
+/// Lot 11, PR 11.4 (C18) : Attend la réponse humaine (code ou décision) sur une exécution en pause,
+/// via le flux SSE temps réel avec repli automatique sur `GET /runs/{id}/pause` toutes les 5 s.
+fn attendre_reprise(
+    liaison: &Liaison,
+    execution: &str,
+    arret: &Arret,
+) -> Result<Option<(String, Option<u32>)>, String> {
+    let mut echecs_sse = 0u32;
+    let mut prochain_essai_sse = std::time::Instant::now();
+    loop {
+        if arret.garde().is_err() {
+            return Ok(None);
+        }
+        if std::time::Instant::now() >= prochain_essai_sse {
+            match liaison.ecouter_flux(25, Some(execution)) {
+                Ok(EvenementFlux::Reprise { action, response, resume_from_step, .. }) => {
+                    if action == "resume" {
+                        return Ok(Some((response.unwrap_or_default(), resume_from_step)));
+                    }
+                    return Ok(None);
+                }
+                Ok(EvenementFlux::FinFlux) => {
+                    echecs_sse = 0;
+                    continue;
+                }
+                Ok(EvenementFlux::Revoque) => return Ok(None),
+                Ok(EvenementFlux::Demande(_)) => {}
+                Err(e) => {
+                    echecs_sse = echecs_sse.saturating_add(1);
+                    let attente = backoff_reconnexion_secs(echecs_sse);
+                    prochain_essai_sse = std::time::Instant::now() + std::time::Duration::from_secs(attente);
+                    eprintln!("reprise SSE ({e}) — repli polling 5 s");
+                }
+            }
+        }
+        if let Ok(etat) = liaison.etat_pause(execution) {
+            match etat["state"].as_str() {
+                Some("resumed") => {
+                    let rep = etat["response"].as_str().unwrap_or_default().to_string();
+                    let etape = etat["resume_from_step"].as_u64().map(|n| n as u32);
+                    return Ok(Some((rep, etape)));
+                }
+                Some("cancelled") | Some("stopped") | Some("failed") => return Ok(None),
+                _ => {}
+            }
+        }
+        if arret.pause(ATTENTE_DEMANDES).is_err() {
+            return Ok(None);
         }
     }
 }
@@ -641,10 +735,29 @@ fn traiter(
             }
         });
         // Le cadre tient le temps de l'exécution, et se retire même après une panne.
-        let r = match bureau.map(|_| habillage::Habillage::montrer(arret.clone(), habillage::Portee::Ecran)).transpose() {
+        let mut r = match bureau.map(|_| habillage::Habillage::montrer(arret.clone(), habillage::Portee::Ecran)).transpose() {
             Ok(_cadre) => executer(o, liaison, &execution, arret, poste),
             Err(e) => Err(e),
         };
+        // Lot 11, PR 11.4 (C18) : Si une exécution signale un besoin de code 2FA ou de décision
+        // (`C18:<kind>:<step>:<message>`), suspend le run côté plateforme et reprend dès la réponse humaine.
+        if let Err(ref msg) = r
+            && let Some(rest) = msg.strip_prefix("C18:")
+        {
+            let mut parts = rest.splitn(3, ':');
+            let kind = parts.next().unwrap_or("needs_decision");
+            let step: u32 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+            let prompt_pause = parts.next().unwrap_or("Intervention humaine requise.");
+            if liaison.mettre_en_pause(id, kind, prompt_pause, step, None, None).is_ok() {
+                match attendre_reprise(liaison, id, arret) {
+                    Ok(Some((_reponse, _resume_from_step))) => {
+                        r = executer(o, liaison, &execution, arret, poste);
+                    }
+                    Ok(None) => r = Ok(false),
+                    Err(e) => r = Err(e),
+                }
+            }
+        }
         fini.store(true, Ordering::Relaxed);
         r
     });

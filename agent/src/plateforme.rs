@@ -1,5 +1,6 @@
 //! La plateforme (lot 2, étape 5) : appairage, demandes, exécutions et relais Claude. Contrat : `docs/notes/api-agent.md`.
 use std::fs;
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -15,6 +16,45 @@ const PAQUET_JOURNAL: usize = 100;
 /// Le nom du fichier que la vidéo montre dans la barre de titre du logiciel.
 pub const NOM_DOCUMENT: &str = "Document";
 const DELAI: Duration = Duration::from_secs(30);
+
+/// Lot 11, PR 11.4 : Événement reçu sur le canal temps réel SSE (`/api/agent/stream`).
+#[derive(Debug, PartialEq)]
+pub enum EvenementFlux {
+    Demande(Value),
+    Reprise {
+        run_id: String,
+        action: String,
+        response: Option<String>,
+        resume_from_step: Option<u32>,
+    },
+    Revoque,
+    FinFlux,
+}
+
+/// Backoff exponentiel borné à 30 s entre deux tentatives de reconnexion SSE.
+pub fn backoff_reconnexion_secs(echecs: u32) -> u64 {
+    if echecs == 0 {
+        return 0;
+    }
+    let shift = echecs.saturating_sub(1).min(5);
+    (1u64 << shift).min(30)
+}
+
+/// Décode une trame SSE (`event:` + `data:`) en événement typé.
+pub fn parser_trame_sse(event: &str, data: &str) -> Option<EvenementFlux> {
+    let payload: Value = serde_json::from_str(data).ok()?;
+    match event {
+        "request" => Some(EvenementFlux::Demande(payload)),
+        "resume" => Some(EvenementFlux::Reprise {
+            run_id: payload["run_id"].as_str().unwrap_or_default().to_string(),
+            action: payload["action"].as_str().unwrap_or("cancel").to_string(),
+            response: payload["response"].as_str().map(String::from),
+            resume_from_step: payload["resume_from_step"].as_u64().map(|n| n as u32),
+        }),
+        "revoked" => Some(EvenementFlux::Revoque),
+        _ => None,
+    }
+}
 
 pub struct Liaison {
     pub adresse: String,
@@ -55,6 +95,96 @@ impl Liaison {
             (204, _) => Ok(None),
             (200, corps) => Ok(Some(corps)),
             (statut, corps) => Err(erreur(statut, &corps)),
+        }
+    }
+
+    /// Lot 11, PR 11.4 : Écoute le flux temps réel SSE (`/api/agent/stream`) jusqu'au premier
+    /// événement (`request`, `resume`, `revoked`) ou jusqu'à la fin de la fenêtre `wait_secs`.
+    pub fn ecouter_flux(&self, wait_secs: u64, run_id: Option<&str>) -> Result<EvenementFlux, String> {
+        let mut url = format!("{}/api/agent/stream?wait={wait_secs}", self.adresse);
+        if let Some(id) = run_id {
+            url.push_str("&run_id=");
+            url.push_str(id);
+        }
+        let client = claude::http(Duration::from_secs(wait_secs.saturating_add(15)));
+        let reponse = client
+            .get(&url)
+            .header("authorization", &format!("Bearer {}", self.jeton))
+            .header("accept", "text/event-stream")
+            .header("x-agent-version", env!("CARGO_PKG_VERSION"))
+            .call()
+            .map_err(|e| format!("flux temps réel injoignable : {e}"))?;
+        let statut = reponse.status().as_u16();
+        if statut == 401 || statut == 403 {
+            return Err("jeton refusé : appairez à nouveau ce poste sur la page Postes".into());
+        }
+        if statut != 200 {
+            return Err(format!("flux temps réel refusé (HTTP {statut})"));
+        }
+
+        let reader = BufReader::new(reponse.into_body().into_reader());
+        let mut event = String::new();
+        let mut data = String::new();
+        for ligne in reader.lines() {
+            let ligne = ligne.map_err(|e| format!("flux temps réel interrompu (injoignable) : {e}"))?;
+            if ligne.is_empty() {
+                if !event.is_empty() && !data.is_empty() {
+                    if let Some(ev) = parser_trame_sse(&event, &data) {
+                        return Ok(ev);
+                    }
+                }
+                event.clear();
+                data.clear();
+                continue;
+            }
+            if ligne.starts_with(':') {
+                continue;
+            }
+            if let Some(rest) = ligne.strip_prefix("event:") {
+                event = rest.trim().to_string();
+            } else if let Some(rest) = ligne.strip_prefix("data:") {
+                if !data.is_empty() {
+                    data.push('\n');
+                }
+                data.push_str(rest.trim());
+            }
+        }
+        if !event.is_empty() && !data.is_empty() {
+            if let Some(ev) = parser_trame_sse(&event, &data) {
+                return Ok(ev);
+            }
+        }
+        Ok(EvenementFlux::FinFlux)
+    }
+
+    /// Lot 11, PR 11.4 (C18) : Met l'exécution en pause (`needs_code` ou `needs_decision`) à l'étape donnée.
+    pub fn mettre_en_pause(
+        &self,
+        execution: &str,
+        kind: &str,
+        prompt: &str,
+        step_index: u32,
+        step_label: Option<&str>,
+        options: Option<&[String]>,
+    ) -> Result<Value, String> {
+        let corps = json!({
+            "kind": kind,
+            "prompt": prompt,
+            "step_index": step_index,
+            "step_label": step_label,
+            "options": options,
+        });
+        match self.appel("POST", &format!("/runs/{execution}/pause"), Some(corps))? {
+            (200, reponse) => Ok(reponse),
+            (statut, reponse) => Err(erreur(statut, &reponse)),
+        }
+    }
+
+    /// Lot 11, PR 11.4 (C18) : Repli polling pour connaître l'issue d'une pause si le flux SSE est coupé.
+    pub fn etat_pause(&self, execution: &str) -> Result<Value, String> {
+        match self.appel("GET", &format!("/runs/{execution}/pause"), None)? {
+            (200, reponse) => Ok(reponse),
+            (statut, reponse) => Err(erreur(statut, &reponse)),
         }
     }
 
@@ -611,5 +741,57 @@ mod tests {
     fn code_refuse_dit_quoi_faire() {
         let (base, _) = faux_serveur(vec![(404, json!({"code": "pairing_code_invalid"}).to_string())]);
         assert!(Liaison::appairer(&base, "X").unwrap_err().contains("page Postes"));
+    }
+
+    #[test]
+    fn backoff_reconnexion_borne_a_trente_secondes() {
+        assert_eq!(backoff_reconnexion_secs(0), 0);
+        assert_eq!(backoff_reconnexion_secs(1), 1);
+        assert_eq!(backoff_reconnexion_secs(2), 2);
+        assert_eq!(backoff_reconnexion_secs(3), 4);
+        assert_eq!(backoff_reconnexion_secs(4), 8);
+        assert_eq!(backoff_reconnexion_secs(5), 16);
+        assert_eq!(backoff_reconnexion_secs(6), 30);
+        assert_eq!(backoff_reconnexion_secs(12), 30);
+    }
+
+    #[test]
+    fn sse_recoit_demande_et_reprise_c18() {
+        let trame_demande = "retry: 2000\n\n: ping\n\nevent: request\ndata: {\"id\":\"req-1\",\"title\":\"Facture\"}\n\n".to_string();
+        let trame_reprise = "event: resume\ndata: {\"run_id\":\"run-1\",\"action\":\"resume\",\"response\":\"482910\",\"resume_from_step\":3}\n\n".to_string();
+        let (base, recues) = faux_serveur(vec![(200, trame_demande), (200, trame_reprise), (200, ": ping\n\n".into())]);
+        let l = Liaison::nouvelle(&base, "jeton".into());
+
+        assert_eq!(l.ecouter_flux(5, None).unwrap(), EvenementFlux::Demande(json!({"id": "req-1", "title": "Facture"})));
+        assert_eq!(
+            l.ecouter_flux(5, Some("run-1")).unwrap(),
+            EvenementFlux::Reprise {
+                run_id: "run-1".into(),
+                action: "resume".into(),
+                response: Some("482910".into()),
+                resume_from_step: Some(3),
+            }
+        );
+        assert_eq!(l.ecouter_flux(5, None).unwrap(), EvenementFlux::FinFlux);
+        let recues = recues.lock().unwrap();
+        assert!(recues[0].starts_with("GET /api/agent/stream?wait=5 HTTP/1.1"));
+        assert!(recues[1].starts_with("GET /api/agent/stream?wait=5&run_id=run-1 HTTP/1.1"));
+    }
+
+    #[test]
+    fn pause_et_sondage_c18() {
+        let (base, recues) = faux_serveur(vec![
+            (200, json!({"run_id": "r1", "status": "needs_code"}).to_string()),
+            (200, json!({"state": "resumed", "response": "123456", "resume_from_step": 4}).to_string()),
+        ]);
+        let l = Liaison::nouvelle(&base, "jeton".into());
+        let p = l.mettre_en_pause("r1", "needs_code", "Saisir le code SMS", 4, Some("Connexion ERP"), None).unwrap();
+        assert_eq!(p["status"], "needs_code");
+        let etat = l.etat_pause("r1").unwrap();
+        assert_eq!(etat["state"], "resumed");
+        assert_eq!(etat["resume_from_step"], 4);
+        let recues = recues.lock().unwrap();
+        assert!(recues[0].starts_with("POST /api/agent/runs/r1/pause HTTP/1.1"));
+        assert!(recues[1].starts_with("GET /api/agent/runs/r1/pause HTTP/1.1"));
     }
 }
