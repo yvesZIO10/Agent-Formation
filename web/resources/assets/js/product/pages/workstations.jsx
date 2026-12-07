@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Cpu, HardDrive, MonitorSmartphone, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Cpu, HardDrive, KeyRound, MonitorSmartphone, PauseCircle, Play, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader, useListTools } from '../common';
@@ -8,7 +8,7 @@ import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Input, Label, Textarea } from '../ui/input';
-import { Badge, Card, badgeLink } from '../ui/misc';
+import { Alert, Badge, Card, badgeLink } from '../ui/misc';
 
 const liveMeta = (liveStatus) => {
     switch (liveStatus) {
@@ -192,6 +192,164 @@ function ForbiddenActions({ workspace }) {
     );
 }
 
+function PausedRequestCard({ item, workspace, onDone }) {
+    const isCode = item.status === 'needs_code';
+    const pause = item.pause || {};
+    const options = Array.isArray(pause.options) ? pause.options : [];
+    const [response, setResponse] = useState(options[0] || '');
+    const [busy, setBusy] = useState(null);
+    const [error, setError] = useState(null);
+
+    const resume = async (event) => {
+        event.preventDefault();
+        const trimmed = response.trim();
+        if (!trimmed) {
+            setError(isCode ? __('Enter the verification code to resume.') : __('Choose or type a decision to resume.'));
+            return;
+        }
+        setBusy('resume');
+        setError(null);
+        try {
+            await api('POST', `/api/workspaces/${workspace.id}/training-requests/${item.id}/resume`, {
+                action: 'resume',
+                response: trimmed,
+            });
+            toast.success(__('Run resumed from the last validated step.'));
+            await onDone();
+        } catch (err) {
+            setError(err?.message || __('Unable to resume this run.'));
+        } finally {
+            setBusy(null);
+        }
+    };
+
+    const cancel = async () => {
+        setBusy('cancel');
+        setError(null);
+        try {
+            await api('POST', `/api/workspaces/${workspace.id}/training-requests/${item.id}/resume`, {
+                action: 'cancel',
+            });
+            toast.success(__('Paused run cancelled.'));
+            await onDone();
+        } catch (err) {
+            setError(err?.message || __('Unable to cancel this run.'));
+        } finally {
+            setBusy(null);
+        }
+    };
+
+    const stepText = pause.step_index !== null && pause.step_index !== undefined
+        ? (pause.step_label
+            ? __('Stopped at step :n: :label', { n: pause.step_index, label: pause.step_label })
+            : __('Stopped at step :n', { n: pause.step_index }))
+        : null;
+
+    return (
+        <Card className="min-w-0 border-warning/40 p-4" data-testid={`paused-request-${item.id}`}>
+            <div className="grid min-w-0 gap-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <Badge variant="warning" className="gap-1">
+                        {isCode ? <KeyRound className="size-3" aria-hidden /> : <PauseCircle className="size-3" aria-hidden />}
+                        {isCode ? __('Verification code required') : __('Decision required')}
+                    </Badge>
+                    <p className="min-w-0 flex-1 truncate text-sm font-semibold text-label-1">{item.title || item.prompt}</p>
+                    {stepText && <Badge variant="outline">{stepText}</Badge>}
+                </div>
+
+                {pause.prompt && (
+                    <Alert variant="warning" className="min-w-0">
+                        <AlertTriangle className="size-4 shrink-0" aria-hidden />
+                        <div className="min-w-0 break-words text-sm">{pause.prompt}</div>
+                    </Alert>
+                )}
+
+                {!isCode && options.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5" role="group" aria-label={__('Suggested choices')}>
+                        {options.map((opt) => (
+                            <Button
+                                key={opt}
+                                type="button"
+                                size="sm"
+                                variant={response === opt ? 'default' : 'outline'}
+                                onClick={() => setResponse(opt)}
+                            >
+                                {opt}
+                            </Button>
+                        ))}
+                    </div>
+                )}
+
+                <form className="grid min-w-0 gap-3 sm:flex sm:flex-wrap sm:items-end" onSubmit={resume}>
+                    <div className="grid min-w-0 flex-1 gap-1.5">
+                        <Label htmlFor={`pause-input-${item.id}`}>
+                            {isCode ? __('Verification code') : __('Your decision')}
+                        </Label>
+                        <Input
+                            id={`pause-input-${item.id}`}
+                            type="text"
+                            inputMode={isCode ? 'numeric' : 'text'}
+                            autoComplete={isCode ? 'one-time-code' : 'off'}
+                            value={response}
+                            onChange={(e) => setResponse(e.target.value)}
+                            placeholder={isCode ? '123456' : __('Type your instruction to resume…')}
+                        />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button type="submit" size="sm" busy={busy === 'resume'} disabled={busy !== null}>
+                            <Play className="size-3.5" aria-hidden />
+                            {isCode ? __('Send code and resume') : __('Confirm decision and resume')}
+                        </Button>
+                        <ConfirmDialog
+                            trigger={(
+                                <Button type="button" size="sm" variant="outline" className="text-destructive" disabled={busy !== null}>
+                                    {__('Cancel run')}
+                                </Button>
+                            )}
+                            title={__('Cancel this paused run?')}
+                            description={__('The workstation will stop waiting and mark this execution as cancelled.')}
+                            confirm={__('Cancel run')}
+                            onConfirm={cancel}
+                        />
+                    </div>
+                </form>
+
+                {error && <p className="text-xs text-destructive">{error}</p>}
+            </div>
+        </Card>
+    );
+}
+
+function PausedRequests({ workspace }) {
+    const path = `/api/workspaces/${workspace.id}/training-requests`;
+    const { data, reload } = useResource(() => api('GET', path), `paused-${workspace.id}`);
+
+    useEffect(() => {
+        const timer = setInterval(() => reload(), 5000);
+        return () => clearInterval(timer);
+    }, [reload]);
+
+    const paused = (data?.data || []).filter((r) => r.status === 'needs_code' || r.status === 'needs_decision');
+    if (paused.length === 0) {
+        return null;
+    }
+
+    return (
+        <section className="mb-6 grid min-w-0 gap-3" data-testid="paused-requests">
+            <div className="flex flex-wrap items-center gap-2">
+                <PauseCircle className="size-4 text-warning" aria-hidden />
+                <h2 className="text-base font-semibold">{__('Paused runs awaiting your action')}</h2>
+                <Badge variant="warning">{paused.length}</Badge>
+            </div>
+            <div className="grid min-w-0 gap-3">
+                {paused.map((item) => (
+                    <PausedRequestCard key={item.id} item={item} workspace={workspace} onDone={reload} />
+                ))}
+            </div>
+        </section>
+    );
+}
+
 function SupervisionStrip({ summary }) {
     if (!summary || summary.total === 0) return null;
     const stats = [
@@ -247,6 +405,7 @@ export function Workstations() {
                 </div>
             </PageHeader>
             <InstallAgent />
+            <PausedRequests workspace={workspace} />
             <SupervisionStrip summary={data?.summary} />
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}

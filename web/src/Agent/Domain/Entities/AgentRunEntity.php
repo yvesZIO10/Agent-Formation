@@ -106,7 +106,22 @@ class AgentRunEntity implements WorkspaceScoped
 
     public function isRunning(): bool
     {
-        return $this->status === AgentRunStatus::RUNNING;
+        return in_array($this->status, [AgentRunStatus::RUNNING, AgentRunStatus::PAUSED], true);
+    }
+
+    public function isPaused(): bool
+    {
+        return $this->status === AgentRunStatus::PAUSED;
+    }
+
+    public function pause(): void
+    {
+        $this->status = AgentRunStatus::PAUSED;
+    }
+
+    public function resume(): void
+    {
+        $this->status = AgentRunStatus::RUNNING;
     }
 
     public function getDurationSeconds(): ?int

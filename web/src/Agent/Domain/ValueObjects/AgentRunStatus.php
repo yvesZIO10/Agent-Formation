@@ -13,4 +13,6 @@ enum AgentRunStatus: string
     case STOPPED = 'stopped';
     /** « Reporter » clicked on the workstation before the agent took its mouse: the request waits again. */
     case POSTPONED = 'postponed';
+    /** Lot 11, PR 11.4 (C18): paused mid-run awaiting human code or decision. */
+    case PAUSED = 'paused';
 }

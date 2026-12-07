@@ -34,6 +34,10 @@ enum TrainingRequestStatus: string
     case CHECKING = 'checking';
     case REPLAY_QUEUED = 'replay_queued';
     case REPLAYING = 'replaying';
+    /** Lot 11, PR 11.4 (C18): agent paused waiting for an OTP/verification code from a human. */
+    case NEEDS_CODE = 'needs_code';
+    /** Lot 11, PR 11.4 (C18): agent paused waiting for a human decision before continuing. */
+    case NEEDS_DECISION = 'needs_decision';
 
     /** The kind of run that can start from here, if any. */
     public function nextRun(): ?AgentRunKind
@@ -75,5 +79,11 @@ enum TrainingRequestStatus: string
     public function isCorrectable(): bool
     {
         return in_array($this, [self::PROPOSED, self::VALIDATED], true);
+    }
+
+    /** Whether the request is paused waiting for a human intervention (C18). */
+    public function isPaused(): bool
+    {
+        return in_array($this, [self::NEEDS_CODE, self::NEEDS_DECISION], true);
     }
 }
