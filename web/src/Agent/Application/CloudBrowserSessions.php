@@ -6,7 +6,6 @@ namespace Agent\Application;
 
 use Agent\Domain\Entities\CloudBrowserSessionEntity;
 use Billing\Application\Services\PlanEntitlements;
-use DateTimeInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 use Learning\Application\DemoBrowserClient;
@@ -60,6 +59,7 @@ final class CloudBrowserSessions
         $live = $this->browser->startSession([
             'target_url' => $targetUrl,
             'allowed_domains' => [$domain],
+            'allow_auth_redirects' => true,
             'locale' => 'fr-FR',
         ]);
 
@@ -236,10 +236,10 @@ final class CloudBrowserSessions
             'status' => $session->getStatus(),
             'is_live' => $session->getLiveBrowserSessionId() !== null,
             'cookie_count' => $session->getCookieCount(),
-            'expires_at' => $session->getExpiresAt()?->format(DateTimeInterface::ATOM),
-            'last_used_at' => $session->getLastUsedAt()?->format(DateTimeInterface::ATOM),
-            'revoked_at' => $session->getRevokedAt()?->format(DateTimeInterface::ATOM),
-            'created_at' => $session->getCreatedAt()->format(DateTimeInterface::ATOM),
+            'expires_at' => $session->getExpiresAt()?->getTimestamp(),
+            'last_used_at' => $session->getLastUsedAt()?->getTimestamp(),
+            'revoked_at' => $session->getRevokedAt()?->getTimestamp(),
+            'created_at' => $session->getCreatedAt()->getTimestamp(),
         ];
     }
 
@@ -248,9 +248,25 @@ final class CloudBrowserSessions
         $trimmed = trim($url);
         $parts = parse_url($trimmed);
         $scheme = strtolower((string) ($parts['scheme'] ?? ''));
-        $host = strtolower((string) ($parts['host'] ?? ''));
+        $host = strtolower(trim((string) ($parts['host'] ?? ''), '[]'));
         if (!in_array($scheme, ['http', 'https'], true) || $host === '') {
             throw new InvalidArgumentException('Veuillez indiquer une adresse web valide (https://…).');
+        }
+
+        if (
+            $host === 'localhost'
+            || str_ends_with($host, '.localhost')
+            || str_ends_with($host, '.local')
+            || str_ends_with($host, '.internal')
+        ) {
+            throw new InvalidArgumentException('Les adresses locales ou privées ne sont pas autorisées dans le navigateur cloud.');
+        }
+
+        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+            $isPublic = filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+            if (!$isPublic) {
+                throw new InvalidArgumentException('Les adresses IP locales, privées ou de métadonnées ne sont pas autorisées.');
+            }
         }
 
         return $host;

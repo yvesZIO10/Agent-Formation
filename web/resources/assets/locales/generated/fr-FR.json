@@ -8883,5 +8883,12 @@
     "Resume login": "Reprendre la connexion",
     "Revoke cloud session for :domain?": "Révoquer la session cloud pour :domain ?",
     "All encrypted session cookies are immediately wiped and any active cloud browser tab is closed.": "Tous les cookies de session chiffrés sont immédiatement effacés et l’onglet navigateur cloud est fermé.",
-    "Cloud web session revoked.": "Session web cloud révoquée."
+    "Cloud web session revoked.": "Session web cloud révoquée.",
+    "Encrypting session…": "Chiffrement de la session…",
+    "Updating…": "Mise à jour…",
+    "Type password (hidden)…": "Saisissez le mot de passe (masqué)…",
+    "Show text": "Afficher le texte",
+    "Hide text (password)": "Masquer le texte (mot de passe)",
+    "Next field (Tab)": "Champ suivant (Tab)",
+    "Backspace": "Retour arrière"
 }

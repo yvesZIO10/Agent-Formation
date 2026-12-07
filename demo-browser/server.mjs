@@ -451,10 +451,13 @@ async function createSession(body) {
         throw Object.assign(new Error('URL produit invalide.'), { status: 422 });
     }
 
-    const allowedDomains = Array.from(new Set([
-        normalizeHost(targetParsed.hostname),
-        ...(Array.isArray(body.allowed_domains) ? body.allowed_domains.map(normalizeHost) : []),
-    ].filter(Boolean)));
+    const allowAuthRedirects = body.allow_auth_redirects === true;
+    const allowedDomains = allowAuthRedirects
+        ? []
+        : Array.from(new Set([
+            normalizeHost(targetParsed.hostname),
+            ...(Array.isArray(body.allowed_domains) ? body.allowed_domains.map(normalizeHost) : []),
+        ].filter(Boolean)));
 
     const safeUrl = await validateNavigationUrl(rawUrl, allowedDomains);
     const browser = await getBrowser();

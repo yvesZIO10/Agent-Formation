@@ -52584,3 +52584,24 @@ msgstr "Tous les cookies de session chiffrés sont immédiatement effacés et l�
 
 msgid "Cloud web session revoked."
 msgstr "Session web cloud révoquée."
+
+msgid "Encrypting session…"
+msgstr "Chiffrement de la session…"
+
+msgid "Updating…"
+msgstr "Mise à jour…"
+
+msgid "Type password (hidden)…"
+msgstr "Saisissez le mot de passe (masqué)…"
+
+msgid "Show text"
+msgstr "Afficher le texte"
+
+msgid "Hide text (password)"
+msgstr "Masquer le texte (mot de passe)"
+
+msgid "Next field (Tab)"
+msgstr "Champ suivant (Tab)"
+
+msgid "Backspace"
+msgstr "Retour arrière"

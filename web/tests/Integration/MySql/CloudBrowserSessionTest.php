@@ -69,6 +69,8 @@ final class CloudBrowserSessionTest extends PaystackTestCase
         self::assertCount(1, $items);
         self::assertSame('erp.example.com', $items[0]['domain']);
         self::assertSame('active', $items[0]['status']);
+        self::assertIsInt($items[0]['created_at']);
+        self::assertIsInt($items[0]['expires_at']);
 
         // Cross-tenant isolation: another workspace cannot see or revoke this session.
         $other = $this->company('intruder-cloud');
@@ -146,5 +148,16 @@ final class CloudBrowserSessionTest extends PaystackTestCase
         ]);
         self::assertSame(403, $res->getStatusCode(), (string) $res->getBody());
         self::assertSame('feature_not_included', $this->json($res)['code']);
+    }
+
+    public function testPrivateAndLoopbackUrlsAreRejectedWith422(): void
+    {
+        foreach (['http://127.0.0.1:8000', 'http://localhost:8000', 'http://169.254.169.254/latest/meta-data/'] as $badUrl) {
+            $res = $this->request('POST', "/api/workspaces/{$this->company->id()}/cloud-sessions", $this->company->creator, [
+                'target_url' => $badUrl,
+            ]);
+            self::assertSame(422, $res->getStatusCode(), "Expected 422 for {$badUrl}: " . $res->getBody());
+            self::assertSame('invalid_url', $this->json($res)['code']);
+        }
     }
 }

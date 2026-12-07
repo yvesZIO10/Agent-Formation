@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Cloud, CornerDownLeft, Globe, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
+import { Cloud, CornerDownLeft, Delete, Eye, EyeOff, Globe, Loader2, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, LoadError, Loading } from '../common';
@@ -8,6 +8,7 @@ import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Input, Label } from '../ui/input';
 import { Alert, Badge, Card } from '../ui/misc';
+import { Tooltip } from '../ui/tooltip';
 
 const statusMeta = (status) => ({
     active: { label: __('Active'), variant: 'success' },
@@ -17,11 +18,26 @@ const statusMeta = (status) => ({
     revoked: { label: __('Revoked'), variant: 'outline' },
 }[status] || { label: status, variant: 'default' });
 
-function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, initialSession, onSaved }) {
+const formatSafeDate = (value, withTime = false) => {
+    if (value === null || value === undefined || value === '') return '—';
+    const ts = typeof value === 'number'
+        ? value
+        : (Number.isFinite(Number(value)) ? Number(value) : Math.floor(Date.parse(String(value)) / 1000));
+    if (!Number.isFinite(ts) || ts <= 0) return '—';
+    try {
+        return withTime ? dateTimeOf(ts) : dateOf(ts);
+    } catch {
+        return '—';
+    }
+};
+
+function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, initialLabel, initialSession, onSaved }) {
     const [url, setUrl] = useState(initialUrl || '');
-    const [label, setLabel] = useState('');
+    const [label, setLabel] = useState(initialLabel || '');
     const [session, setSession] = useState(initialSession || null);
     const [typed, setTyped] = useState('');
+    const [masked, setMasked] = useState(false);
+    const [clickMarker, setClickMarker] = useState(null);
     const [frameTick, setFrameTick] = useState(0);
     const [busy, setBusy] = useState(null);
     const [error, setError] = useState(null);
@@ -30,12 +46,14 @@ function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, initialSes
     useEffect(() => {
         if (open) {
             setUrl(initialUrl || '');
-            setLabel('');
+            setLabel(initialLabel || '');
             setSession(initialSession || null);
             setTyped('');
+            setMasked(false);
+            setClickMarker(null);
             setError(null);
         }
-    }, [open, initialUrl, initialSession]);
+    }, [open, initialUrl, initialLabel, initialSession]);
 
     useEffect(() => {
         if (!open || !session?.id || !session?.is_live) {
@@ -44,6 +62,13 @@ function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, initialSes
         const timer = setInterval(() => setFrameTick((t) => t + 1), 1500);
         return () => clearInterval(timer);
     }, [open, session]);
+
+    const handleOpenChange = (next) => {
+        if (!next && session) {
+            onSaved?.();
+        }
+        onOpenChange(next);
+    };
 
     const start = async (event) => {
         event.preventDefault();
@@ -62,6 +87,7 @@ function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, initialSes
             });
             setSession(res.data);
             setFrameTick((t) => t + 1);
+            onSaved?.();
         } catch (err) {
             setError(humanError(err));
         } finally {
@@ -85,11 +111,15 @@ function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, initialSes
 
     const handleViewportClick = (event) => {
         const el = imgRef.current;
-        if (!el) return;
+        if (!el || busy !== null) return;
         const rect = el.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return;
-        const x = Math.round(((event.clientX - rect.left) / rect.width) * 1280);
-        const y = Math.round(((event.clientY - rect.top) / rect.height) * 720);
+        const xPct = ((event.clientX - rect.left) / rect.width) * 100;
+        const yPct = ((event.clientY - rect.top) / rect.height) * 100;
+        setClickMarker({ xPct, yPct });
+        setTimeout(() => setClickMarker(null), 500);
+        const x = Math.round((xPct / 100) * 1280);
+        const y = Math.round((yPct / 100) * 720);
         sendAction({ action: 'click', x, y });
     };
 
@@ -122,8 +152,9 @@ function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, initialSes
         : null;
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
+        <Dialog open={open} onOpenChange={handleOpenChange}>
             <DialogContent
+                className={session ? 'max-w-4xl' : undefined}
                 title={session ? __('Sign in inside the secure cloud browser') : __('Connect a website in the cloud')}
                 description={__('No password stored · Session encrypted for 30 days · 1-click revocation.')}
             >
@@ -159,7 +190,7 @@ function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, initialSes
                         </div>
                         {error && <p className="text-xs text-destructive">{error}</p>}
                         <div className="flex flex-wrap justify-end gap-2">
-                            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{__('Cancel')}</Button>
+                            <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>{__('Cancel')}</Button>
                             <Button type="submit" busy={busy === 'start'}>{__('Open secure browser')}</Button>
                         </div>
                     </form>
@@ -173,43 +204,96 @@ function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, initialSes
                                 onClick={handleViewportClick}
                                 className="aspect-video w-full cursor-pointer object-contain"
                             />
+                            {clickMarker && (
+                                <span
+                                    className="pointer-events-none absolute size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-primary bg-primary/25"
+                                    style={{ left: `${clickMarker.xPct}%`, top: `${clickMarker.yPct}%` }}
+                                    aria-hidden
+                                />
+                            )}
+                            {busy !== null && (
+                                <div className="pointer-events-none absolute right-2 top-2 inline-flex items-center gap-1.5 rounded-full bg-surface/90 px-2.5 py-1 text-xs font-medium text-label-1 shadow-sm">
+                                    <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                                    {busy === 'capture' ? __('Encrypting session…') : __('Updating…')}
+                                </div>
+                            )}
                         </div>
                         <form className="flex flex-wrap items-center gap-2" onSubmit={handleType}>
                             <Input
+                                type={masked ? 'password' : 'text'}
                                 value={typed}
                                 onChange={(e) => setTyped(e.target.value)}
-                                placeholder={__('Type text into the focused field…')}
-                                className="min-w-0 flex-1"
+                                placeholder={masked ? __('Type password (hidden)…') : __('Type text into the focused field…')}
+                                className="min-w-[12rem] flex-1"
                                 autoComplete="off"
                             />
+                            <Tooltip label={masked ? __('Show text') : __('Hide text (password)')}>
+                                <Button
+                                    type="button"
+                                    variant={masked ? 'secondary' : 'outline'}
+                                    size="icon"
+                                    onClick={() => setMasked((m) => !m)}
+                                    aria-label={masked ? __('Show text') : __('Hide text (password)')}
+                                >
+                                    {masked ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+                                </Button>
+                            </Tooltip>
                             <Button type="submit" variant="outline" disabled={busy !== null || !typed}>
                                 {__('Send text')}
                             </Button>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                disabled={busy !== null}
-                                onClick={() => sendAction({ action: 'press_key', key: 'Enter' })}
-                                aria-label={__('Press Enter')}
-                            >
-                                <CornerDownLeft className="size-4" aria-hidden />
-                            </Button>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                disabled={busy !== null}
-                                onClick={() => setFrameTick((t) => t + 1)}
-                                aria-label={__('Refresh')}
-                            >
-                                <RefreshCw className="size-4" aria-hidden />
-                            </Button>
+                            <Tooltip label={__('Next field (Tab)')}>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    disabled={busy !== null}
+                                    onClick={() => sendAction({ action: 'press_key', key: 'Tab' })}
+                                    aria-label={__('Next field (Tab)')}
+                                >
+                                    Tab
+                                </Button>
+                            </Tooltip>
+                            <Tooltip label={__('Backspace')}>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon"
+                                    disabled={busy !== null}
+                                    onClick={() => sendAction({ action: 'press_key', key: 'Backspace' })}
+                                    aria-label={__('Backspace')}
+                                >
+                                    <Delete className="size-4" aria-hidden />
+                                </Button>
+                            </Tooltip>
+                            <Tooltip label={__('Press Enter')}>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon"
+                                    disabled={busy !== null}
+                                    onClick={() => sendAction({ action: 'press_key', key: 'Enter' })}
+                                    aria-label={__('Press Enter')}
+                                >
+                                    <CornerDownLeft className="size-4" aria-hidden />
+                                </Button>
+                            </Tooltip>
+                            <Tooltip label={__('Refresh')}>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    disabled={busy !== null}
+                                    onClick={() => setFrameTick((t) => t + 1)}
+                                    aria-label={__('Refresh')}
+                                >
+                                    <RefreshCw className="size-4" aria-hidden />
+                                </Button>
+                            </Tooltip>
                         </form>
                         {error && <p className="text-xs text-destructive">{error}</p>}
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                            <span className="text-xs text-label-3">{__('Click inside the preview to focus fields, then save once signed in.')}</span>
-                            <div className="flex flex-wrap gap-2">
-                                <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{__('Close')}</Button>
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                            <span className="min-w-0 flex-1 text-xs text-label-3">{__('Click inside the preview to focus fields, then save once signed in.')}</span>
+                            <div className="ml-auto flex flex-wrap gap-2">
+                                <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>{__('Close')}</Button>
                                 <Button type="button" busy={busy === 'capture'} disabled={busy !== null} onClick={capture}>
                                     <ShieldCheck className="size-4" aria-hidden />
                                     {__('Save this connection')}
@@ -231,18 +315,21 @@ export function CloudBrowserSessionsSection({ workspace }) {
     const { data, error, loading, reload } = useResource(() => api('GET', path), `cloud-sessions-${workspace.id}`);
     const [dialogOpen, setDialogOpen] = useState(false);
     const [prefillUrl, setPrefillUrl] = useState('');
+    const [prefillLabel, setPrefillLabel] = useState('');
     const [resumeSession, setResumeSession] = useState(null);
 
     const sessions = data?.data || [];
 
-    const openNew = (url = '') => {
+    const openNew = (url = '', lbl = '') => {
         setResumeSession(null);
         setPrefillUrl(url);
+        setPrefillLabel(lbl);
         setDialogOpen(true);
     };
 
     const openLive = (session) => {
         setPrefillUrl(session.target_url);
+        setPrefillLabel(session.label || '');
         setResumeSession(session);
         setDialogOpen(true);
     };
@@ -259,7 +346,7 @@ export function CloudBrowserSessionsSection({ workspace }) {
                         {__('No password stored · Session encrypted for 30 days · 1-click revocation.')}
                     </p>
                 </div>
-                <Button type="button" onClick={() => openNew('')} data-testid="connect-cloud-site">
+                <Button type="button" onClick={() => openNew('', '')} data-testid="connect-cloud-site">
                     <Globe className="size-4" aria-hidden />
                     {__('Connect a website')}
                 </Button>
@@ -292,9 +379,9 @@ export function CloudBrowserSessionsSection({ workspace }) {
                                         </div>
                                         <p className="mt-1 text-xs text-muted-foreground">
                                             {item.expires_at && item.status === 'active'
-                                                ? __('Expires on :date', { date: dateOf(item.expires_at) })
-                                                : __('Created on :date', { date: dateTimeOf(item.created_at) })}
-                                            {item.last_used_at && ` · ${__('Last used: :date', { date: dateTimeOf(item.last_used_at) })}`}
+                                                ? __('Expires on :date', { date: formatSafeDate(item.expires_at, false) })
+                                                : __('Created on :date', { date: formatSafeDate(item.created_at, true) })}
+                                            {item.last_used_at && ` · ${__('Last used: :date', { date: formatSafeDate(item.last_used_at, true) })}`}
                                         </p>
                                     </div>
                                     <div className="flex flex-wrap items-center gap-2">
@@ -304,7 +391,7 @@ export function CloudBrowserSessionsSection({ workspace }) {
                                             </Button>
                                         )}
                                         {(item.status === 'needs_reauth' || item.status === 'expired') && (
-                                            <Button type="button" variant="outline" onClick={() => openNew(item.target_url)}>
+                                            <Button type="button" variant="outline" onClick={() => openNew(item.target_url, item.label || '')}>
                                                 {__('Reconnect')}
                                             </Button>
                                         )}
@@ -344,6 +431,7 @@ export function CloudBrowserSessionsSection({ workspace }) {
                 onOpenChange={setDialogOpen}
                 workspace={workspace}
                 initialUrl={prefillUrl}
+                initialLabel={prefillLabel}
                 initialSession={resumeSession}
                 onSaved={reload}
             />
