@@ -8,7 +8,7 @@ Dernière mise à jour : 07/12/2026, avec le **Lot 12 — PR 12.1** sur la branc
 
 ## 1. En un coup d'œil
 
-- **Lot 12 — PR 12.1 : `cloud_browser_session` (Cloud Capture Web sans installation)** (◐, branche `feat/lot12-pr1-cloud-browser-session`).
+- **Lot 12 — PR 12.1 : `cloud_browser_session` (Cloud Capture Web sans installation)** (☑, fusionnée le 07/12).
   - **Chiffrement & sécurité** : table `cloud_browser_session` (migration `Version20261207203000`, classée dans `PrivacyDatabaseEraser`) stockant uniquement l'état `storageState` (cookies/localStorage, **zéro mot de passe stocké**), chiffré par enveloppe `WrappedDek` (`XChaCha20-Poly1305` + AAD liée au workspace), TTL 30 jours, révocation en 1 clic effaçant instantanément les blobs chiffrés et fermant la session live côté `demo-browser`, garde serveur `PlanEntitlements::FEATURE_CLOUD_CAPTURE`, neutralité `ProviderNames::hide()`.
   - **Passerelle `demo-browser` & API** : ajout de `GET /sessions/:id/storage-state` et support `storage_state` à l'ouverture dans `demo-browser/server.mjs` + `DemoBrowserClient::exportStorageState()` / `fetchFrame()` ; 5 endpoints workspace `/api/workspaces/{id}/cloud-sessions*` (liste, ouverture connexion live, gestes interactifs, capture chiffrée, proxy aperçu JPEG, révocation 1 clic).
   - **UX créateur (`/app/workstations`)** : section dédiée **Sessions web cloud** (`CloudBrowserSessionsSection.jsx`) avec bouton « Connecter un site web », bandeau de réassurance, modale de connexion live interactive, statut + date d'expiration et révocation 1 clic via `ConfirmDialog` (100 % primitives UI + i18n `messages.po` & `fr-FR.json`).
