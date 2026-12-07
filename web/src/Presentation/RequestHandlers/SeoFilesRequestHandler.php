@@ -9,6 +9,7 @@ use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use Laminas\Diactoros\Stream;
+use Presentation\Content\SiteResources;
 use Presentation\Response\Response;
 use Presentation\Security\CanonicalPublicUrl;
 use Psr\Http\Message\ResponseInterface;
@@ -38,10 +39,15 @@ class SeoFilesRequestHandler extends AbstractRequestHandler implements RequestHa
         '/solutions/rh-qualite',
         '/solutions/erp-comptabilite',
         '/solutions/ventes',
+        '/aide',
+        '/guides',
+        '/nouveautes',
+        '/webinaires',
     ];
 
     public function __construct(
         private CanonicalPublicUrl $urls,
+        private SiteResources $resources,
         #[Inject('option.site.search_engines')]
         private mixed $searchEngines = null,
     ) {
@@ -52,7 +58,7 @@ class SeoFilesRequestHandler extends AbstractRequestHandler implements RequestHa
         if ($request->getUri()->getPath() === '/sitemap.xml') {
             $urls = array_map(
                 fn (string $path): string => '  <url><loc>' . htmlspecialchars($this->urls->forPath($path), ENT_XML1) . '</loc></url>',
-                self::PAGES,
+                [...self::PAGES, ...$this->articles()],
             );
 
             return $this->text(
@@ -68,6 +74,23 @@ class SeoFilesRequestHandler extends AbstractRequestHandler implements RequestHa
                 : "User-agent: *\nDisallow: /\n",
             'text/plain',
         );
+    }
+
+    /**
+     * The help articles and the guides, each at its own address.
+     *
+     * @return list<string>
+     */
+    private function articles(): array
+    {
+        $paths = [];
+        foreach (['aide', 'guides'] as $section) {
+            foreach ($this->resources->all($section) as $item) {
+                $paths[] = '/' . $section . '/' . $item['slug'];
+            }
+        }
+
+        return $paths;
     }
 
     private function text(string $body, string $type): ResponseInterface

@@ -70,6 +70,7 @@
     },
     links: option.links|default({})|filter(v => v),
     policy_page: policy_page|default(null),
+    resource_page: resource_page|default(null),
   }|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP'))|raw }}</script>
 </head>
 

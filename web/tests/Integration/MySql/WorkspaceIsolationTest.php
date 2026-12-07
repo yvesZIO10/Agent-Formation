@@ -446,6 +446,8 @@ final class WorkspaceIsolationTest extends HttpTestCase
         // The product pages of the public site: no data, the page drawn by React (ProductPageRequestHandler).
         'GET /[locale:locale]?/produit/[agents-live|sop-studio|capsules|formations|apprenants:slug]',
         'GET /[locale:locale]?/solutions/[integration|rh-qualite|erp-comptabilite|ventes:slug]',
+        'GET /[locale:locale]?/[aide|guides|nouveautes|webinaires:section]',
+        'GET /[locale:locale]?/[aide|guides:section]/[:slug]',
         // The public shop window: only the courses put online, their lessons open to all (MarketTest).
         'GET /[locale:locale]?/formations',
         'GET /[locale:locale]?/formations/[uuid:id]',
