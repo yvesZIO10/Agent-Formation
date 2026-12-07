@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace Ai\Application\Voice;
 
 use Ai\Infrastructure\Voice\ElevenLabsVoice;
+use Ai\Infrastructure\Voice\GoogleVoice;
 use Ai\Infrastructure\Voice\OpenAiVoice;
 use Ai\Infrastructure\Voice\PiperVoice;
 use Easy\Container\Attributes\Inject;
 
 /**
  * The voice-over providers and the one in use: OpenAI by default (the
- * founder, 09/11), ElevenLabs and Piper to choose in the back office.
+ * founder, 09/11), ElevenLabs, Google (06/12) and Piper to choose in the back office.
  */
 class Voices
 {
@@ -29,10 +30,11 @@ class Voices
         OpenAiVoice $openAi,
         ElevenLabsVoice $elevenLabs,
         PiperVoice $piper,
+        GoogleVoice $google,
         #[Inject('option.voice.provider')]
         private ?string $provider = null,
     ) {
-        $this->providers = [$openAi->key() => $openAi, $elevenLabs->key() => $elevenLabs, $piper->key() => $piper];
+        $this->providers = [$openAi->key() => $openAi, $elevenLabs->key() => $elevenLabs, $google->key() => $google, $piper->key() => $piper];
     }
 
     /** @return array<string,VoiceSynthesizer> */

@@ -733,9 +733,10 @@ export function formatChatModel(key, models = null) {
         return known;
     }
     return {
-        'claude-haiku-5-5': 'Claude Haiku',
-        'claude-sonnet-5-5': 'Claude Sonnet',
-        'claude-opus-5-5': 'Claude Opus',
+        // The names the back office gives the models come first; these never name the supplier (07/12).
+        'claude-haiku-5-5': 'Rapide',
+        'claude-sonnet-5-5': 'Équilibré',
+        'claude-opus-5-5': 'Approfondi',
         'gpt-live-1.1': 'Vocal en direct',
     }[key] || key;
 }

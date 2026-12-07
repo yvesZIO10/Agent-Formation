@@ -74,7 +74,7 @@ const toolLabels = () => ({
     fetch_stock_media: 'Banque photo préparée',
     capture_product_visual: 'Visuel produit capturé',
     import_media_to_project: 'Médias importés dans le projet',
-    prepare_voiceover: 'Voix off & timings Whisper prêts',
+    prepare_voiceover: 'Voix off et minutage prêts',
     generate_music: 'Bande-son composée',
     generate_scene_videos: 'Plans vidéo générés',
     generate_scene_images: 'Visuels studio générés',

@@ -407,7 +407,7 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                             <div className="min-w-0">
                                 <h2 className="text-base font-semibold text-label-1">{__('Raise hand & live microphone guardrails')}</h2>
                                 <p className="mt-0.5 text-xs text-muted-foreground">
-                                    {__('One shared GPT-Live host speaks to all attendees. Raising a hand grants priority microphone access with automatic anti-abuse safeguards.')}
+                                    {'Un seul présentateur parle en direct à tous les participants. Lever la main donne la priorité au micro, avec des garde-fous automatiques.'}
                                 </p>
                             </div>
                         </div>

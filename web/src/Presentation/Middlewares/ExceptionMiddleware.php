@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\Middlewares;
 
+use Shared\Domain\ProviderNames;
 use Billing\Domain\Exceptions\InsufficientCreditsException;
 use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\StatusCode;
@@ -89,7 +90,7 @@ class ExceptionMiddleware implements MiddlewareInterface
             return $resp;
         } catch (HttpException $th) {
             $payload = [
-                'message' => $this->translate($th->getMessage()),
+                'message' => $this->forCustomer($request, $this->translate($th->getMessage())),
                 'param' => $th->param,
             ];
             if ($th->errorCode !== null) {
@@ -212,6 +213,12 @@ class ExceptionMiddleware implements MiddlewareInterface
         }
 
         return bin2hex(random_bytes(16));
+    }
+
+    /** A customer never reads the name of a supplier of the platform (07/12); the back office does. */
+    private function forCustomer(ServerRequestInterface $request, string $message): string
+    {
+        return str_starts_with($request->getUri()->getPath(), '/admin') ? $message : ProviderNames::hide($message);
     }
 
     private function isApiRequest(ServerRequestInterface $request): bool

@@ -105,17 +105,19 @@ final class VoiceModeTest extends AgentTestCase
         self::assertArrayHasKey('parameters', $brain['tools'][0]);
     }
 
-    public function testWithoutAnOfferNothingIsOpened(): void
+    public function testWithoutAnOfferNothingIsOpenedButWhoSpeaksIsSaid(): void
     {
         $id = $this->thread();
 
+        // The first call of the browser asks who speaks (06/12): OpenAI, which then waits for its WebRTC offer.
         $response = $this->request('POST', "$this->base/$id/voice/session", $this->c->creator, []);
 
-        self::assertSame(400, $response->getStatusCode(), (string) $response->getBody());
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        self::assertSame(['provider' => 'openai'], $this->json($response));
         self::assertSame([], $this->openAi->requests);
     }
 
-    public function testWithoutAnOpenAiKeyTheMessageIsClear(): void
+    public function testWithoutAKeyTheMessageNamesNoSupplier(): void
     {
         $this->realtime($this->openAi, null);
         $id = $this->thread();
@@ -124,7 +126,8 @@ final class VoiceModeTest extends AgentTestCase
 
         self::assertSame(503, $response->getStatusCode());
         self::assertSame('voice_unavailable', $this->json($response)['code']);
-        self::assertStringContainsString('clé OpenAI', $this->json($response)['message']);
+        // The supplier is never named to a customer (07/12): the back office alone reads the real message.
+        self::assertSame(\Shared\Domain\ProviderNames::NEUTRAL, $this->json($response)['message']);
         self::assertSame([], $this->openAi->requests);
     }
 

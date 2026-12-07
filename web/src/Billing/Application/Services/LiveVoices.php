@@ -84,7 +84,9 @@ class LiveVoices
                 return;
             }
             $user = $row['user_id'] === null ? null : $this->em->find(UserEntity::class, new Id(Uuid::fromBytes($row['user_id'])->toString()));
-            $this->meter->charge('voice', ["openai/{$row['model']}:minute" => max(0.0, (float) $row['minutes'])], "voice:$id", $workspace, $user);
+            // A model named with its provider (« google/… ») keeps it; one without is OpenAI's, as before Google.
+            $line = (str_contains((string) $row['model'], '/') ? $row['model'] : "openai/{$row['model']}") . ':minute';
+            $this->meter->charge('voice', [$line => max(0.0, (float) $row['minutes'])], "voice:$id", $workspace, $user);
             if (!$end) {
                 $this->credits->assertCanConsume($workspace, null, $user?->getId());
             }

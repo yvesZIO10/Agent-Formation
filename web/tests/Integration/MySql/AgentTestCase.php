@@ -6,6 +6,7 @@ namespace Tests\Integration\MySql;
 
 use Ai\Application\Voice\Voices;
 use Ai\Infrastructure\Voice\ElevenLabsVoice;
+use Ai\Infrastructure\Voice\GoogleVoice;
 use Ai\Infrastructure\Voice\OpenAiVoice;
 use Ai\Infrastructure\Voice\PiperVoice;
 use Doctrine\DBAL\ParameterType;
@@ -62,6 +63,7 @@ abstract class AgentTestCase extends HttpTestCase
         $providers->setValue($voices, [
             'openai' => new OpenAiVoice($openAi, $requests, $streams, $configured ? 'sk-test-voice' : null, model: 'gpt-4o-mini-tts'),
             'elevenlabs' => new ElevenLabsVoice(new FakeGuardedClient([]), $requests, $streams),
+            'google' => new GoogleVoice(new FakeGuardedClient([]), $requests, $streams),
             'piper' => new PiperVoice($this->service(ClientInterface::class), $requests, $streams),
         ]);
         $provider->setValue($voices, 'openai');

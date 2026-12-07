@@ -1018,7 +1018,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
 
     const startLive = useCallback(async (attempt = 0) => {
         if (!room?.voice_available) {
-            const msg = __('Live AI voice is not configured on this environment (OpenAI key missing). You can continue in text mode.');
+            const msg = 'La voix en direct n’est pas disponible pour le moment. Vous pouvez continuer à l’écrit.';
             setLiveError(msg);
             setPrepError(msg);
             return;

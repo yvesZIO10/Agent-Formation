@@ -238,7 +238,7 @@ function formOf(fields, values) {
 
 // The voices of the Realtime models (gpt-realtime-2.1-mini), the default since OpenAI stops its speech models on 6 January 2027.
 const OPENAI_VOICES = ['alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse', 'marin', 'cedar'];
-const VOICE_FIELD = { openai: 'openai.voice', elevenlabs: 'elevenlabs.voice_id' };
+const VOICE_FIELD = { openai: 'openai.voice', elevenlabs: 'elevenlabs.voice_id', google: 'google.voice' };
 
 /**
  * The same lines read by each voice of the providers that have a key: a
@@ -858,7 +858,7 @@ const PAGES = () => ({
                         type: 'select',
                         label: __('Provider used'),
                         default: 'openai',
-                        options: opts([['openai', 'OpenAI'], ['elevenlabs', 'ElevenLabs'], ['piper', __('Piper (local, on the platform)')]]),
+                        options: opts([['openai', 'OpenAI'], ['elevenlabs', 'ElevenLabs'], ['google', 'Google (Gemini)'], ['piper', __('Piper (local, on the platform)')]]),
                         wide: true,
                     },
                 ],
@@ -891,6 +891,18 @@ const PAGES = () => ({
                 fields: [
                     secret('elevenlabs.api_key', __('ElevenLabs API key')),
                     txt('elevenlabs.voice_id', __('Voice'), { hint: __('Its identifier, chosen below once the key is saved.') }),
+                ],
+            },
+            {
+                // Google next to OpenAI, never instead of it (the founder, 06/12): its voices for the voice-overs.
+                title: 'Google (Gemini)',
+                fields: [
+                    secret('google.api_key', 'Clé API Google (AI Studio)', { hint: 'Créée sur aistudio.google.com, offre payante : sur l’offre gratuite, Google se sert des données pour s’améliorer.' }),
+                    txt('google.tts_model', 'Modèle de voix off', { placeholder: 'gemini-3.8-flash-tts', hint: 'Vide : gemini-3.8-flash-tts. La version « lite » coûte un tiers de moins.' }),
+                    txt('google.voice', 'Voix', { placeholder: 'Kore', hint: 'Choisie à l’écoute ci-dessous, une fois la clé enregistrée.' }),
+                    { key: 'live.chat', type: 'select', label: 'Vocal en direct du chat', default: 'openai', options: opts([['openai', 'OpenAI (GPT-Live)'], ['google', 'Google (Gemini Live)']]), hint: 'Qui parle quand un créateur appelle l’agent depuis le chat. OpenAI reste le choix par défaut.' },
+                    txt('google.live_model', 'Modèle du vocal en direct', { placeholder: 'gemini-4-live' }),
+                    txt('google.live_voice', 'Voix du vocal en direct', { placeholder: 'Kore', hint: 'Une des 30 voix Google (Kore, Puck, Charon…).' }),
                 ],
             },
             {
