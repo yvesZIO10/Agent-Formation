@@ -1,0 +1,333 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Agent\Application;
+
+use Agent\Domain\Entities\CloudBrowserSessionEntity;
+use Agent\Domain\Entities\TrainingRequestEntity;
+use Agent\Infrastructure\MediaStore;
+use Billing\Application\Services\PlanEntitlements;
+use Doctrine\ORM\EntityManagerInterface;
+use InvalidArgumentException;
+use Learning\Application\DemoBrowserClient;
+use RuntimeException;
+use Shared\Domain\ProviderNames;
+use Shared\Domain\ValueObjects\Id;
+use Shared\Infrastructure\Audit\SecurityAuditTrail;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/**
+ * Lot 12, PR 12.2: Orchestrates Cloud Capture Web runs (`explore`, `rehearse`, `record`)
+ * against `demo-browser` using a workspace's encrypted `CloudBrowserSessionEntity`.
+ *
+ * - Enforces `PlanEntitlements::FEATURE_CLOUD_CAPTURE` and strict `workspace_id` isolation.
+ * - Decrypts `storageState` only in memory for the single run; never logs or persists cookies.
+ * - Issues workspace-scoped presigned S3/R2 PUT URLs in `record` mode so `demo-browser`
+ *   uploads MP4 + poster directly without holding bucket credentials.
+ * - Detects expired sessions (`auth_required: true`), marks the session `needs_reauth`,
+ *   and triggers C18 pause on the linked `TrainingRequestEntity` when active.
+ */
+final class CloudCaptureRunner
+{
+    public const MODE_EXPLORE = 'explore';
+    public const MODE_REHEARSE = 'rehearse';
+    public const MODE_RECORD = 'record';
+
+    private const ALLOWED_MODES = [
+        self::MODE_EXPLORE,
+        self::MODE_REHEARSE,
+        self::MODE_RECORD,
+    ];
+
+    public function __construct(
+        private EntityManagerInterface $em,
+        private CloudBrowserSessions $sessions,
+        private DemoBrowserClient $browser,
+        private MediaStore $mediaStore,
+        private PlanEntitlements $entitlements,
+        private SecurityAuditTrail $audit,
+    ) {
+    }
+
+    /**
+     * @param array{
+     *   url?: string,
+     *   steps?: list<array<string,mixed>>,
+     *   width?: int,
+     *   height?: int,
+     *   fps?: int,
+     *   max_duration_ms?: int,
+     *   capture_before_screenshots?: bool,
+     *   public_upload?: bool,
+     * } $options
+     * @return array<string,mixed>
+     */
+    public function run(
+        WorkspaceEntity $workspace,
+        CloudBrowserSessionEntity $session,
+        string $mode,
+        array $options = [],
+        ?TrainingRequestEntity $request = null,
+        ?UserEntity $actor = null,
+    ): array {
+        $normalizedMode = strtolower(trim($mode));
+        if (!in_array($normalizedMode, self::ALLOWED_MODES, true)) {
+            throw new InvalidArgumentException('Mode de capture invalide (explore, rehearse ou record attendu).');
+        }
+
+        if (!$session->getWorkspace()->getId()->equals($workspace->getId())) {
+            throw new InvalidArgumentException('Session navigateur cloud introuvable dans cet espace.');
+        }
+
+        if ($request !== null && !$request->getWorkspace()->getId()->equals($workspace->getId())) {
+            throw new InvalidArgumentException('Demande de formation introuvable dans cet espace.');
+        }
+
+        $this->entitlements->assertEnabled($workspace, PlanEntitlements::FEATURE_CLOUD_CAPTURE);
+
+        $targetUrl = trim((string) ($options['url'] ?? $request?->getUrl() ?? $session->getTargetUrl()));
+        if ($targetUrl === '') {
+            $targetUrl = $session->getTargetUrl();
+        }
+        $targetDomain = CloudBrowserSessions::extractDomain($targetUrl);
+
+        $storageState = $this->sessions->decryptState($session);
+
+        $steps = isset($options['steps'])
+            ? array_values($options['steps'])
+            : self::extractStepsFromRequest($request);
+
+        $allowedDomains = array_values(array_unique([$session->getDomain(), $targetDomain]));
+
+        $payload = [
+            'mode' => $normalizedMode,
+            'url' => $targetUrl,
+            'allowed_domains' => $allowedDomains,
+            'storage_state' => $storageState,
+            'steps' => $steps,
+            'width' => isset($options['width']) ? (int) $options['width'] : 1280,
+            'height' => isset($options['height']) ? (int) $options['height'] : 720,
+            'fps' => isset($options['fps']) ? (int) $options['fps'] : 25,
+            'max_duration_ms' => isset($options['max_duration_ms']) ? (int) $options['max_duration_ms'] : 90_000,
+            'capture_before_screenshots' => $options['capture_before_screenshots'] ?? true,
+            'expect_authenticated' => true,
+        ];
+
+        $videoKey = null;
+        $posterKey = null;
+        if ($normalizedMode === self::MODE_RECORD && $this->mediaStore->isConfigured()) {
+            $runId = (string) new Id();
+            $wsId = $workspace->getId()->getValue()->toString();
+            // Stored under `media/{workspaceId}/...` so PurgeWorkspaceStorage & MediaPrivacyEraser clean it up automatically.
+            $videoKey = "media/{$wsId}/cloud-captures/{$runId}/video.mp4";
+            $posterKey = "media/{$wsId}/cloud-captures/{$runId}/poster.png";
+            $usePublic = (bool) ($options['public_upload'] ?? false);
+            $payload['upload_url'] = $this->mediaStore->putUrl($videoKey, 900, $usePublic);
+            $payload['poster_upload_url'] = $this->mediaStore->putUrl($posterKey, 900, $usePublic);
+            $payload['include_inline_media'] = false;
+        }
+
+        try {
+            $raw = $this->browser->runCloudCapture($payload);
+        } catch (RuntimeException $e) {
+            throw new RuntimeException(ProviderNames::hide($e->getMessage()), 502, $e);
+        }
+
+        $guide = self::sanitizeGuide(is_array($raw['guide'] ?? null) ? $raw['guide'] : []);
+
+        if (($raw['auth_required'] ?? false) === true) {
+            $session->markNeedsReauth();
+            $stepIndex = isset($raw['step_index']) ? (int) $raw['step_index'] : 0;
+            $stepLabel = is_string($raw['step_label'] ?? null) ? $raw['step_label'] : null;
+            $reason = ProviderNames::hide(
+                is_string($raw['reason'] ?? null) && $raw['reason'] !== ''
+                    ? $raw['reason']
+                    : 'La session web cloud a expiré. Reconnectez le site pour reprendre.',
+            );
+
+            $paused = false;
+            if ($request !== null) {
+                $paused = $request->pauseForHuman(
+                    'needs_decision',
+                    $reason,
+                    $stepIndex,
+                    $stepLabel,
+                    ['Reconnecter la session cloud', 'Annuler la capture'],
+                );
+            }
+
+            $this->em->flush();
+
+            $this->audit->recordBestEffort(
+                'cloud_capture.auth_required',
+                'failure',
+                $actor !== null ? 'user' : 'system',
+                $actor !== null ? (string) $actor->getId() : 'cloud-capture',
+                'cloud_browser_session',
+                (string) $session->getId(),
+                (string) $workspace->getId(),
+                [
+                    'mode' => $normalizedMode,
+                    'domain' => $session->getDomain(),
+                    'step_index' => $stepIndex,
+                    'request_paused' => $paused,
+                ],
+            );
+
+            return [
+                'ok' => false,
+                'auth_required' => true,
+                'mode' => $normalizedMode,
+                'step_index' => $stepIndex,
+                'step_label' => $stepLabel,
+                'reason' => $reason,
+                'request_paused' => $paused,
+                'session' => CloudBrowserSessions::view($session),
+                'guide' => $guide,
+            ];
+        }
+
+        if (($raw['ok'] ?? true) === false) {
+            $failedStepIndex = isset($raw['failed_step_index']) ? (int) $raw['failed_step_index'] : null;
+            $failedStepLabel = is_string($raw['failed_step_label'] ?? null) ? ProviderNames::hide($raw['failed_step_label']) : null;
+            $reason = ProviderNames::hide(
+                is_string($raw['reason'] ?? null) && $raw['reason'] !== ''
+                    ? $raw['reason']
+                    : 'Une étape de capture n’a pas pu être exécutée.',
+            );
+
+            $session->markUsed();
+            $this->em->flush();
+
+            $this->audit->recordBestEffort(
+                'cloud_capture.step_failed',
+                'failure',
+                $actor !== null ? 'user' : 'system',
+                $actor !== null ? (string) $actor->getId() : 'cloud-capture',
+                'cloud_browser_session',
+                (string) $session->getId(),
+                (string) $workspace->getId(),
+                [
+                    'mode' => $normalizedMode,
+                    'domain' => $session->getDomain(),
+                    'failed_step_index' => $failedStepIndex,
+                ],
+            );
+
+            return [
+                'ok' => false,
+                'auth_required' => false,
+                'mode' => $normalizedMode,
+                'failed_step_index' => $failedStepIndex,
+                'failed_step_label' => $failedStepLabel,
+                'reason' => $reason,
+                'final_url' => is_string($raw['url'] ?? null) ? $raw['url'] : $targetUrl,
+                'guide' => $guide,
+                'session' => CloudBrowserSessions::view($session),
+            ];
+        }
+
+        $session->markUsed();
+        $this->em->flush();
+
+        $uploaded = (bool) ($raw['uploaded'] ?? false);
+        $stepCount = is_array($guide['steps'] ?? null) ? count($guide['steps']) : 0;
+
+        $this->audit->recordBestEffort(
+            'cloud_capture.completed',
+            'success',
+            $actor !== null ? 'user' : 'system',
+            $actor !== null ? (string) $actor->getId() : 'cloud-capture',
+            'cloud_browser_session',
+            (string) $session->getId(),
+            (string) $workspace->getId(),
+            [
+                'mode' => $normalizedMode,
+                'domain' => $session->getDomain(),
+                'step_count' => $stepCount,
+                'uploaded' => $uploaded,
+                'video_key' => $uploaded ? $videoKey : null,
+            ],
+        );
+
+        return [
+            'ok' => true,
+            'auth_required' => false,
+            'mode' => $normalizedMode,
+            'final_url' => is_string($raw['final_url'] ?? null) ? $raw['final_url'] : $targetUrl,
+            'title' => is_string($raw['title'] ?? null) ? ProviderNames::hide($raw['title']) : '',
+            'width' => isset($raw['width']) ? (int) $raw['width'] : 1280,
+            'height' => isset($raw['height']) ? (int) $raw['height'] : 720,
+            'duration_ms' => isset($raw['duration_ms']) ? (int) $raw['duration_ms'] : null,
+            'size_bytes' => isset($raw['size_bytes']) ? (int) $raw['size_bytes'] : null,
+            'uploaded' => $uploaded,
+            'video_key' => $uploaded ? $videoKey : null,
+            'poster_key' => $uploaded ? $posterKey : null,
+            'guide' => $guide,
+            'discovered_elements' => is_array($raw['discovered_elements'] ?? null) ? $raw['discovered_elements'] : [],
+            'session' => CloudBrowserSessions::view($session),
+        ];
+    }
+
+    /**
+     * Extracts runnable steps from a `TrainingRequestEntity` scenario when present.
+     *
+     * @return list<array<string,mixed>>
+     */
+    private static function extractStepsFromRequest(?TrainingRequestEntity $request): array
+    {
+        if ($request === null) {
+            return [];
+        }
+        $scenario = $request->getScenario();
+        if (!is_array($scenario)) {
+            return [];
+        }
+        $raw = $scenario['steps'] ?? $scenario['etapes'] ?? null;
+        if (!is_array($raw)) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($raw as $item) {
+            if (is_array($item)) {
+                $out[] = $item;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Strips any sensitive keys and ensures supplier neutrality in returned `guide` JSON.
+     *
+     * @param array<mixed> $guide
+     * @return array<string,mixed>
+     */
+    private static function sanitizeGuide(array $guide): array
+    {
+        unset($guide['cookies'], $guide['storage_state'], $guide['storageState'], $guide['origins']);
+        if (is_string($guide['title'] ?? null)) {
+            $guide['title'] = ProviderNames::hide($guide['title']);
+        }
+
+        $cleanSteps = [];
+        if (is_array($guide['steps'] ?? null)) {
+            foreach ($guide['steps'] as $step) {
+                if (!is_array($step)) {
+                    continue;
+                }
+                unset($step['cookies'], $step['storage_state'], $step['storageState']);
+                if (is_string($step['label'] ?? null)) {
+                    $step['label'] = ProviderNames::hide($step['label']);
+                }
+                $cleanSteps[] = $step;
+            }
+        }
+        $guide['steps'] = $cleanSteps;
+
+        return $guide;
+    }
+}

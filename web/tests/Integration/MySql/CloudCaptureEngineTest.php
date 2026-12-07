@@ -1,0 +1,387 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration\MySql;
+
+use Agent\Application\CloudBrowserSessions;
+use Agent\Application\CloudCaptureRunner;
+use Agent\Domain\Entities\CloudBrowserSessionEntity;
+use Agent\Domain\Entities\TrainingRequestEntity;
+use Agent\Domain\ValueObjects\TrainingRequestStatus;
+use Agent\Domain\ValueObjects\TrainingSoftware;
+use Agent\Infrastructure\MediaStore;
+use Billing\Application\Services\PlanEntitlements;
+use Billing\Domain\Exceptions\FeatureNotIncludedException;
+use Doctrine\DBAL\ParameterType;
+use InvalidArgumentException;
+use Learning\Application\DemoBrowserClient;
+use Psr\Http\Client\ClientInterface;
+use Psr\Http\Message\RequestFactoryInterface;
+use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseFactoryInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\StreamFactoryInterface;
+use Shared\Infrastructure\Audit\SecurityAuditTrail;
+
+/**
+ * Lot 12, PR 12.2: Cloud Capture Web engine (`explore`, `rehearse`, `record`) orchestration:
+ * - Decrypted `storageState` injection & strict zero-leak guide sanitization
+ * - Canonical `guide.json` (`hotspot_rect`, DOM selector, before-action screenshot)
+ * - Workspace-scoped presigned S3/R2 PUT URLs in `record` mode
+ * - Auth-wall detection (`auth_required: true`) -> `needs_reauth` + C18 pause on active request
+ * - `PlanEntitlements::FEATURE_CLOUD_CAPTURE` guard & cross-tenant isolation
+ */
+final class CloudCaptureEngineTest extends PaystackTestCase
+{
+    private Company $company;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->company = $this->company('cloud-engine-co');
+    }
+
+    public function testExploreAndRecordModesGenerateGuideAndPresignedUploadUrls(): void
+    {
+        $session = $this->createActiveSession($this->company, 'erp.example.com', 'https://erp.example.com/invoices');
+
+        $capturedRequests = [];
+        $responses = $this->service(ResponseFactoryInterface::class);
+        $streams = $this->service(StreamFactoryInterface::class);
+        $http = new class ($capturedRequests, $responses, $streams) implements ClientInterface {
+            /** @param list<array{method:string,uri:string,body:array<string,mixed>}> $captured */
+            public function __construct(
+                public array &$captured,
+                private ResponseFactoryInterface $responses,
+                private StreamFactoryInterface $streams,
+            ) {
+            }
+
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                $body = json_decode((string) $request->getBody(), true);
+                $this->captured[] = [
+                    'method' => $request->getMethod(),
+                    'uri' => (string) $request->getUri(),
+                    'body' => is_array($body) ? $body : [],
+                ];
+
+                $mode = $body['mode'] ?? 'explore';
+                $payload = [
+                    'ok' => true,
+                    'auth_required' => false,
+                    'mode' => $mode,
+                    'width' => 1280,
+                    'height' => 720,
+                    'final_url' => 'https://erp.example.com/invoices',
+                    'title' => 'Factures OpenAI ERP',
+                    'duration_ms' => $mode === 'record' ? 4200 : null,
+                    'size_bytes' => $mode === 'record' ? 185_000 : null,
+                    'uploaded' => $mode === 'record' && !empty($body['upload_url']),
+                    'guide' => [
+                        'version' => 1,
+                        'mode' => $mode,
+                        'cookies' => [['name' => 'should_be_stripped', 'value' => 'secret']],
+                        'viewport' => ['width' => 1280, 'height' => 720],
+                        'url' => 'https://erp.example.com/invoices',
+                        'title' => 'Factures OpenAI ERP',
+                        'steps' => [
+                            [
+                                'step_index' => 0,
+                                'action' => 'click',
+                                'selector' => '[data-testid="new-invoice"]',
+                                'label' => 'Nouvelle facture',
+                                'hotspot_rect' => ['x' => 120, 'y' => 84, 'w' => 164, 'h' => 38, 'cx' => 202, 'cy' => 103],
+                                'expected_input' => null,
+                                'url' => 'https://erp.example.com/invoices',
+                                'timestamp_ms' => 410,
+                                'before_screenshot_base64' => 'ZmFrZS1qcGVn',
+                            ],
+                        ],
+                    ],
+                    'discovered_elements' => $mode === 'explore'
+                        ? [['tag' => 'button', 'selector' => '[data-testid="new-invoice"]', 'label' => 'Nouvelle facture']]
+                        : [],
+                ];
+
+                return $this->responses->createResponse(200)
+                    ->withHeader('Content-Type', 'application/json')
+                    ->withBody($this->streams->createStream(json_encode($payload, JSON_THROW_ON_ERROR)));
+            }
+        };
+
+        $mediaStore = new class () extends MediaStore {
+            public function __construct()
+            {
+                parent::__construct('http://storage:8333', 'http://localhost:8333', 'test-bucket', 'ak', 'sk');
+            }
+
+            public function putUrl(string $key, int $seconds, bool $public = false): string
+            {
+                return 'https://r2.example.com/test-bucket/' . $key . '?X-Amz-Expires=' . $seconds;
+            }
+        };
+
+        $runner = $this->makeRunner($http, $mediaStore);
+
+        // 1. Explore mode
+        $explore = $runner->run(
+            $this->company->workspace,
+            $session,
+            CloudCaptureRunner::MODE_EXPLORE,
+            ['steps' => [['action' => 'click', 'selector' => '[data-testid="new-invoice"]', 'label' => 'Nouvelle facture']]],
+            null,
+            $this->company->creator,
+        );
+
+        self::assertTrue($explore['ok']);
+        self::assertFalse($explore['auth_required']);
+        self::assertSame('explore', $explore['mode']);
+        self::assertArrayNotHasKey('cookies', $explore['guide']);
+        self::assertStringNotContainsString('OpenAI', (string) $explore['title']);
+        self::assertCount(1, $explore['guide']['steps']);
+        self::assertSame(202, $explore['guide']['steps'][0]['hotspot_rect']['cx']);
+        self::assertNotNull($session->getLastUsedAt());
+
+        // 2. Record mode: generates workspace-scoped presigned PUT URLs for video + poster
+        $record = $runner->run(
+            $this->company->workspace,
+            $session,
+            CloudCaptureRunner::MODE_RECORD,
+            ['steps' => [['action' => 'click', 'selector' => '[data-testid="new-invoice"]', 'label' => 'Nouvelle facture']]],
+            null,
+            $this->company->creator,
+        );
+
+        self::assertTrue($record['ok']);
+        self::assertTrue($record['uploaded']);
+        self::assertSame(4200, $record['duration_ms']);
+        self::assertSame(185_000, $record['size_bytes']);
+        $wsId = $this->company->id();
+        self::assertStringStartsWith("media/{$wsId}/cloud-captures/", (string) $record['video_key']);
+        self::assertStringEndsWith('/video.mp4', (string) $record['video_key']);
+        self::assertStringStartsWith("media/{$wsId}/cloud-captures/", (string) $record['poster_key']);
+        self::assertStringEndsWith('/poster.png', (string) $record['poster_key']);
+
+        $sentRecordPayload = $capturedRequests[1]['body'];
+        self::assertSame('record', $sentRecordPayload['mode']);
+        self::assertFalse($sentRecordPayload['include_inline_media']);
+        self::assertStringContainsString("media/{$wsId}/cloud-captures/", (string) $sentRecordPayload['upload_url']);
+        self::assertSame('sid', $sentRecordPayload['storage_state']['cookies'][0]['name']);
+    }
+
+    public function testAuthRequiredMarksSessionNeedsReauthAndPausesRequestInC18(): void
+    {
+        $session = $this->createActiveSession($this->company, 'crm.example.com', 'https://crm.example.com/deals');
+
+        // Create an active training request in EXPLORING state so C18 pause engages.
+        $trainingRequest = new TrainingRequestEntity(
+            $this->company->workspace,
+            $this->company->creator,
+            'Créer une opportunité',
+            TrainingSoftware::WEB,
+            'https://crm.example.com/deals',
+        );
+        $this->em()->persist($trainingRequest);
+        $this->em()->flush();
+        $this->connection()->executeStatement(
+            'UPDATE training_request SET status = ? WHERE id = ?',
+            [TrainingRequestStatus::EXPLORING->value, $trainingRequest->getId()->getValue()->getBytes()],
+        );
+        $this->em()->refresh($trainingRequest);
+
+        $responses = $this->service(ResponseFactoryInterface::class);
+        $streams = $this->service(StreamFactoryInterface::class);
+        $http = new class ($responses, $streams) implements ClientInterface {
+            public function __construct(
+                private ResponseFactoryInterface $responses,
+                private StreamFactoryInterface $streams,
+            ) {
+            }
+
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                return $this->responses->createResponse(200)
+                    ->withHeader('Content-Type', 'application/json')
+                    ->withBody($this->streams->createStream(json_encode([
+                        'ok' => false,
+                        'auth_required' => true,
+                        'mode' => 'rehearse',
+                        'step_index' => 2,
+                        'step_label' => 'Enregistrer le deal',
+                        'url' => 'https://crm.example.com/login',
+                        'reason' => 'La session web a expiré.',
+                        'guide' => ['version' => 1, 'steps' => []],
+                    ], JSON_THROW_ON_ERROR)));
+            }
+        };
+
+        $runner = $this->makeRunner($http);
+        $res = $runner->run(
+            $this->company->workspace,
+            $session,
+            CloudCaptureRunner::MODE_REHEARSE,
+            [],
+            $trainingRequest,
+            $this->company->creator,
+        );
+
+        self::assertFalse($res['ok']);
+        self::assertTrue($res['auth_required']);
+        self::assertTrue($res['request_paused']);
+        self::assertSame(CloudBrowserSessionEntity::STATUS_NEEDS_REAUTH, $session->getStatus());
+        self::assertSame(TrainingRequestStatus::NEEDS_DECISION, $trainingRequest->getStatus());
+        self::assertSame(2, $trainingRequest->getPauseStepIndex());
+        self::assertSame('Enregistrer le deal', $trainingRequest->getPauseState()['step_label']);
+    }
+
+    public function testMissingElementStepFailureIsPropagatedAsOkFalse(): void
+    {
+        $session = $this->createActiveSession($this->company, 'crm.example.com', 'https://crm.example.com/deals');
+        $responses = $this->service(ResponseFactoryInterface::class);
+        $streams = $this->service(StreamFactoryInterface::class);
+        $http = new class ($responses, $streams) implements ClientInterface {
+            public function __construct(
+                private ResponseFactoryInterface $responses,
+                private StreamFactoryInterface $streams,
+            ) {
+            }
+
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                return $this->responses->createResponse(200)
+                    ->withHeader('Content-Type', 'application/json')
+                    ->withBody($this->streams->createStream(json_encode([
+                        'ok' => false,
+                        'auth_required' => false,
+                        'mode' => 'rehearse',
+                        'failed_step_index' => 0,
+                        'failed_step_label' => 'Bouton fantôme',
+                        'url' => 'https://crm.example.com/deals',
+                        'reason' => 'Élément cible introuvable pour l’étape « Bouton fantôme ».',
+                        'guide' => ['version' => 1, 'steps' => []],
+                    ], JSON_THROW_ON_ERROR)));
+            }
+        };
+
+        $runner = $this->makeRunner($http);
+        $res = $runner->run(
+            $this->company->workspace,
+            $session,
+            CloudCaptureRunner::MODE_REHEARSE,
+            ['steps' => [['action' => 'click', 'selector' => '#does-not-exist', 'label' => 'Bouton fantôme']]],
+            null,
+            $this->company->creator,
+        );
+
+        self::assertFalse($res['ok']);
+        self::assertFalse($res['auth_required']);
+        self::assertSame(0, $res['failed_step_index']);
+        self::assertSame('Bouton fantôme', $res['failed_step_label']);
+        self::assertStringContainsString('introuvable', (string) $res['reason']);
+        self::assertSame(CloudBrowserSessionEntity::STATUS_ACTIVE, $session->getStatus());
+    }
+
+    public function testPlanEntitlementAndCrossTenantIsolationAreEnforced(): void
+    {
+        $session = $this->createActiveSession($this->company, 'erp.example.com', 'https://erp.example.com');
+        $other = $this->company('intruder-engine');
+
+        // Cross-tenant HTTP route returns 404.
+        $crossRes = $this->request(
+            'POST',
+            "/api/workspaces/{$other->id()}/cloud-sessions/{$session->getId()}/run",
+            $other->creator,
+            ['mode' => 'explore'],
+        );
+        self::assertSame(404, $crossRes->getStatusCode());
+
+        // Cross-tenant service call throws InvalidArgumentException.
+        $responses = $this->service(ResponseFactoryInterface::class);
+        $streams = $this->service(StreamFactoryInterface::class);
+        $http = new class ($responses, $streams) implements ClientInterface {
+            public function __construct(
+                private ResponseFactoryInterface $responses,
+                private StreamFactoryInterface $streams,
+            ) {
+            }
+
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                return $this->responses->createResponse(200)
+                    ->withHeader('Content-Type', 'application/json')
+                    ->withBody($this->streams->createStream('{"ok":true}'));
+            }
+        };
+        $runner = $this->makeRunner($http);
+
+        $threwIsolation = false;
+        try {
+            $runner->run($other->workspace, $session, CloudCaptureRunner::MODE_EXPLORE);
+        } catch (InvalidArgumentException) {
+            $threwIsolation = true;
+        }
+        self::assertTrue($threwIsolation);
+
+        // Plan without FEATURE_CLOUD_CAPTURE throws PlanEntitlementException.
+        $snapId = $this->company->subscription->getPlan()->getId()->getValue()->getBytes();
+        $this->connection()->executeStatement(
+            'UPDATE plan_snapshot SET feature_flags = ? WHERE id = ?',
+            [json_encode([PlanEntitlements::FEATURE_CLOUD_CAPTURE => false]), $snapId],
+            [ParameterType::STRING, ParameterType::BINARY],
+        );
+        $this->em()->clear();
+        $reloadedWorkspace = $this->em()->find(\Workspace\Domain\Entities\WorkspaceEntity::class, $this->company->workspace->getId()->getValue());
+        $reloadedSession = $this->em()->find(CloudBrowserSessionEntity::class, $session->getId()->getValue());
+        self::assertNotNull($reloadedWorkspace);
+        self::assertNotNull($reloadedSession);
+
+        $threwPlan = false;
+        try {
+            $runner->run($reloadedWorkspace, $reloadedSession, CloudCaptureRunner::MODE_EXPLORE);
+        } catch (FeatureNotIncludedException) {
+            $threwPlan = true;
+        }
+        self::assertTrue($threwPlan);
+    }
+
+    private function createActiveSession(Company $co, string $domain, string $url): CloudBrowserSessionEntity
+    {
+        $service = $this->service(CloudBrowserSessions::class);
+        $session = new CloudBrowserSessionEntity($co->workspace, $co->creator, $domain, $url, 'Test App');
+        $service->encryptAndStore(
+            $session,
+            [
+                'cookies' => [['name' => 'sid', 'value' => 'opaque-session-token', 'domain' => $domain]],
+                'origins' => [],
+            ],
+            1,
+            30,
+        );
+        $this->em()->persist($session);
+        $this->em()->flush();
+
+        return $session;
+    }
+
+    private function makeRunner(ClientInterface $http, ?MediaStore $mediaStore = null): CloudCaptureRunner
+    {
+        $browser = new DemoBrowserClient(
+            $http,
+            $this->service(RequestFactoryInterface::class),
+            $this->service(StreamFactoryInterface::class),
+            'http://demo-browser:3100',
+            'test-secret',
+        );
+
+        return new CloudCaptureRunner(
+            $this->em(),
+            $this->service(CloudBrowserSessions::class),
+            $browser,
+            $mediaStore ?? new MediaStore('', '', 'test', '', ''),
+            $this->service(PlanEntitlements::class),
+            $this->service(SecurityAuditTrail::class),
+        );
+    }
+}
