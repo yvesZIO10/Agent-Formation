@@ -61,6 +61,10 @@ class ConversationEntity implements WorkspaceScoped
     #[ORM\Column(name: 'creation_mode', type: Types::STRING, length: 16, nullable: true)]
     private ?string $creationMode = null;
 
+    /** Lot 12, PR 12.3: Selected execution target for tutorials (`workstation` | `cloud`). */
+    #[ORM\Column(name: 'execution_target', type: Types::STRING, length: 16, options: ['default' => 'workstation'])]
+    private string $executionTarget = 'workstation';
+
     /** Selected video aspect ratio (16:9 | 1:1 | 9:16), or null for automatic. */
     #[ORM\Column(name: 'aspect_ratio', type: Types::STRING, length: 12, nullable: true)]
     private ?string $aspectRatio = null;
@@ -226,6 +230,17 @@ class ConversationEntity implements WorkspaceScoped
     {
         $clean = is_string($mode) ? strtolower(trim($mode)) : null;
         $this->creationMode = in_array($clean, ['tutorial', 'capsule', 'webinar', 'course'], true) ? $clean : null;
+    }
+
+    public function getExecutionTarget(): string
+    {
+        return $this->executionTarget;
+    }
+
+    public function useExecutionTarget(?string $target): void
+    {
+        $clean = is_string($target) ? strtolower(trim($target)) : null;
+        $this->executionTarget = in_array($clean, ['workstation', 'cloud'], true) ? $clean : 'workstation';
     }
 
     public function getAspectRatio(): ?string

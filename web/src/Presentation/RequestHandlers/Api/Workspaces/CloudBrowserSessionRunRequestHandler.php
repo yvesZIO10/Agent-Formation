@@ -8,6 +8,7 @@ use Agent\Application\CloudCaptureRunner;
 use Agent\Domain\Entities\CloudBrowserSessionEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
 use Billing\Domain\Exceptions\FeatureNotIncludedException;
+use Billing\Domain\Exceptions\InsufficientCreditsException;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
@@ -110,6 +111,13 @@ class CloudBrowserSessionRunRequestHandler extends WorkspaceApi implements Reque
                 message: $e->getMessage(),
                 statusCode: StatusCode::FORBIDDEN,
                 errorCode: 'feature_not_included',
+                previous: $e,
+            );
+        } catch (InsufficientCreditsException $e) {
+            throw new HttpException(
+                message: $e->getMessage(),
+                statusCode: StatusCode::PAYMENT_REQUIRED,
+                errorCode: $e->member ? 'member_credit_cap' : 'credits_exhausted',
                 previous: $e,
             );
         } catch (InvalidArgumentException $e) {

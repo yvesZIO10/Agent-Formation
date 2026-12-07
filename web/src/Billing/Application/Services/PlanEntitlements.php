@@ -19,6 +19,9 @@ final class PlanEntitlements
     public const TIER_ENTERPRISE = 'enterprise';
     public const TIERS = [self::TIER_STANDARD, self::TIER_PRO, self::TIER_ENTERPRISE];
 
+    /** Lot 12, PR 12.3 (Brief C13): Monthly discovery quota for Cloud Capture Web on Standard tier. */
+    public const CLOUD_CAPTURE_STANDARD_MONTHLY_QUOTA = 5;
+
     public const FEATURE_CLOUD_CAPTURE = 'cloud_capture';
     public const FEATURE_MIRROR_N1 = 'mirror_n1';
     public const FEATURE_MIRROR_N2 = 'mirror_n2';
@@ -172,6 +175,21 @@ final class PlanEntitlements
     public function enabled(WorkspaceEntity $workspace, string $feature): bool
     {
         return $this->features($workspace)[$feature] ?? false;
+    }
+
+    /**
+     * Lot 12, PR 12.3 (Brief C13): Returns the monthly discovery quota of Cloud Capture Web
+     * runs on Standard tier (`5`), or `null` (unlimited within credits) on Pro/Enterprise.
+     */
+    public function cloudCaptureMonthlyQuota(WorkspaceEntity $workspace): ?int
+    {
+        if (!$this->enabled($workspace, self::FEATURE_CLOUD_CAPTURE)) {
+            return 0;
+        }
+
+        return $this->tierOf($workspace) === self::TIER_STANDARD
+            ? self::CLOUD_CAPTURE_STANDARD_MONTHLY_QUOTA
+            : null;
     }
 
     /** @throws FeatureNotIncludedException */

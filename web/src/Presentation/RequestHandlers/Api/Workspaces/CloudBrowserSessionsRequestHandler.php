@@ -51,6 +51,7 @@ class CloudBrowserSessionsRequestHandler extends WorkspaceApi implements Request
 
             return new JsonResponse([
                 'data' => array_map([CloudBrowserSessions::class, 'view'], $list),
+                'quota' => $this->sessions->quotaForWorkspace($workspace),
             ]);
         }
 

@@ -277,10 +277,11 @@ class ConversationTurns
         $conversation = $call->getConversation();
         $reserved = 0.0;
         if ($confirmed && $this->creditEstimator !== null) {
+            $estimateInput = $this->enrichToolEstimateInput($conversation, $call->getName(), $call->getInput());
             $reserved = $this->creditEstimator->reserveForToolCall(
                 $conversation->getWorkspace(),
                 $call->getName(),
-                $call->getInput(),
+                $estimateInput,
             );
         }
         if (!$call->decide($user, $confirmed, $cancelReason)) {
@@ -550,7 +551,7 @@ class ConversationTurns
     {
         $memorySummary = $this->memoryTool?->promptSummary($conversation->getWorkspace()) ?? '';
         $knowledgeSummary = $this->workspaceKnowledge?->promptSummary($conversation->getWorkspace()) ?? '';
-        $modeNote = self::creationModeNote($conversation->getCreationMode());
+        $modeNote = self::creationModeNote($conversation->getCreationMode(), $conversation->getExecutionTarget());
         $formatNote = self::videoFormatNote($conversation);
         $stylesNote = self::companyFilmStylesNote($conversation);
         $brandKitNote = \Workspace\Application\BrandKitExtractor::promptSummary($conversation->getWorkspace());
@@ -1560,10 +1561,11 @@ class ConversationTurns
             $view['api_action'] = AppApiPolicy::describeFromInput($call->getConversation(), $call->getInput());
         }
         if ($call->isPending() && $this->creditEstimator !== null) {
+            $estimateInput = $this->enrichToolEstimateInput($call->getConversation(), $call->getName(), $call->getInput());
             $estimate = $this->creditEstimator->forToolCall(
                 $call->getConversation()->getWorkspace(),
                 $call->getName(),
-                $call->getInput(),
+                $estimateInput,
             );
             if ($estimate !== null) {
                 $view['credit_estimate'] = $estimate;
@@ -1670,14 +1672,36 @@ class ConversationTurns
             . ' Une date donnée sans année est la prochaine à venir : jamais une date passée.';
     }
 
-    private static function creationModeNote(?string $mode): string
+    /**
+     * Enriches C19 pre-estimation input with thread execution_target (`cloud` vs `workstation`)
+     * so `start_recording` estimates include `browser:cloud_capture:minute` when targeting cloud.
+     *
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
+    private function enrichToolEstimateInput(ConversationEntity $conversation, string $toolName, array $input): array
     {
+        if ($toolName === 'start_recording' && !isset($input['execution_target'])) {
+            $target = $conversation->getTrainingRequest()?->getExecutionTarget()
+                ?? $conversation->getExecutionTarget();
+            $input['execution_target'] = $target;
+        }
+
+        return $input;
+    }
+
+    private static function creationModeNote(?string $mode, string $executionTarget = 'workstation'): string
+    {
+        $cloudHint = $executionTarget === 'cloud'
+            ? "\n\n# Cible d'exécution choisie : Navigateur cloud (sans installation)\n\nLe créateur souhaite filmer une application web dans le navigateur cloud isolé. Passe `execution_target=\"cloud\"` dans `create_training_request` (avec `software=\"web\"` et l'URL cible) et dans `start_recording`. Si aucune session web cloud active n'est connectée pour ce domaine, guide le créateur vers Postes › Sessions web cloud pour se connecter en 1 clic sans installer d'application sur son PC."
+            : '';
+
         return match ($mode) {
-            'tutorial' => "\n\n# Point de départ choisi : Tuto logiciel (orchestration libre)\n\nLe créateur démarre avec l'objectif d'un tuto logiciel (`create_training_request`, scénario, répétition, enregistrement). Tu restes libre de combiner toutes les capacités utiles de la plateforme : inspecter la vidéo enregistrée (`inspect_recorded_video`) pour y ajouter des effets pédagogiques (flèches, encarts, zooms, flous, ondes de clic, SFX) via `edit_video` → `mount_video`, consulter la base de connaissances/SOP (`search_knowledge_base`), ou intégrer le tuto dans une formation.",
+            'tutorial' => "\n\n# Point de départ choisi : Tuto logiciel (orchestration libre)\n\nLe créateur démarre avec l'objectif d'un tuto logiciel (`create_training_request`, scénario, répétition, enregistrement). Tu restes libre de combiner toutes les capacités utiles de la plateforme : inspecter la vidéo enregistrée (`inspect_recorded_video`) pour y ajouter des effets pédagogiques (flèches, encarts, zooms, flous, ondes de clic, SFX) via `edit_video` → `mount_video`, consulter la base de connaissances/SOP (`search_knowledge_base`), ou intégrer le tuto dans une formation." . $cloudHint,
             'capsule' => "\n\n# Point de départ choisi : Film (orchestration libre)\n\nLe créateur démarre sur un film : une vidéo animée qui ne filme pas un logiciel, faite par l'atelier de films (`make_film`), scénario d'abord, puis fabrication à son clic. Si montrer le vrai produit renforce le film, réunis d'abord de vrais écrans ou clips (`capture_product_visual`), des tutos déjà tournés, des pièces jointes ou les logos et visuels de l'entreprise (`import_media_to_project`, `use_knowledge_asset`), des photos (`fetch_stock_media`) ou des visuels et plans générés (`generate_scene_images`, `generate_scene_videos`) : l'atelier les reçoit tous et les incruste dans le film.",
             'webinar' => "\n\n# Point de départ choisi : Agent Live / Webinaire (orchestration libre)\n\nLe créateur démarre sur un Agent Live ou Webinaire (`draft_webinar` : titre, promesse, conducteur, consignes et page /w/slug, puis `navigate_app(page=\"webinars\", item_id=...)`). Appuie-toi librement sur la base de connaissances/SOP (`search_knowledge_base`), les tutos existants (`find_tutorials`), les retours des sessions précédentes (`synthesize_webinar_insights`) ou une capture produit live (`capture_product_visual`) pour enrichir la démo.",
             'course' => "\n\n# Point de départ choisi : Formation complète E-Learning (orchestration libre)\n\nLe créateur veut bâtir ou compléter une formation E-Learning entière : commence par `find_tutorials` (tutos/vidéos prêts, Agents Live/Onboarding, formations existantes), `search_knowledge_base` (SOP/docs) et si pertinent `learner_questions` / `synthesize_webinar_insights`. Propose un programme structuré mélangeant vidéos prêtes (`tutorial`), fiches écrites (`text`), quiz (`quiz`), Agents Live/Onboarding (`webinar`) et emplacements « à produire » (`planned` avec `brief`), puis crée le brouillon avec `build_course` (ou mets à jour via `manage_course_lessons`). Si le créateur arrive depuis une leçon « à produire » ciblée (`course_id` + `lesson_id`), produis le contenu (tuto filmé, vidéo 2D avec vraies captures produit, ou fiche) puis remplis directement cette leçon avec `manage_course_lessons(action=\"fill_lesson\")`.",
-            default => '',
+            default => $cloudHint,
         };
     }
 }

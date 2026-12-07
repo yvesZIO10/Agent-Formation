@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowUpRight, AudioLines, BookOpen, Box, Brain, Building2, Captions, Check, Clapperboard, Clock, Download, Film, GraduationCap, Layers, ListOrdered, MessageSquare, Palette, PauseCircle, Play, RectangleHorizontal, RectangleVertical, Square, Upload, ChevronDown, CircleAlert, CircleCheck, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, MonitorSmartphone, PanelRight, Paperclip, Plus, Radio, RotateCcw, Sparkles, WifiOff, X } from 'lucide-react';
+import { ArrowUpRight, AudioLines, BookOpen, Box, Brain, Building2, Captions, Check, Clapperboard, Clock, Cloud, Download, Film, GraduationCap, Layers, ListOrdered, MessageSquare, Monitor, Palette, PauseCircle, Play, RectangleHorizontal, RectangleVertical, Square, Upload, ChevronDown, CircleAlert, CircleCheck, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, MonitorSmartphone, PanelRight, Paperclip, Plus, Radio, RotateCcw, Sparkles, WifiOff, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -11,7 +11,7 @@ import { EmptyState, Forbidden, LoadError, Loading } from '../common';
 import { announceCreditsExhausted, api, cn, humanError, upload, useResource } from '../lib';
 import { ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
 import { ArtifactCard } from '../ui/artifact-card';
-import { Button } from '../ui/button';
+import { Button, buttonVariants } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Input } from '../ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
@@ -821,10 +821,16 @@ function ConfirmationCard({ call, onDecide, onOpen, workspace, video }) {
 
     return (
         <div className="mt-3 grid gap-3 rounded-xl border border-primary/25 bg-surface p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] first:mt-0" data-testid="confirmation">
-            <div className="flex items-center gap-2 text-sm">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
                 <CircleAlert className="size-[18px] text-primary" />
                 <p className="font-semibold">{toolLabel(call.name)}</p>
                 {call.input?.version && <Badge variant="outline">{__('Version :n', { n: call.input.version })}</Badge>}
+                {call.name === 'start_recording' && call.input?.execution_target === 'cloud' && (
+                    <Badge variant="outline" data-testid="confirmation-cloud-target">
+                        <Cloud className="mr-1 size-3" aria-hidden />
+                        {__('Cloud browser')}
+                    </Badge>
+                )}
                 {!pending && (
                     <Badge variant={call.status === 'done' ? 'success' : 'outline'} className="ml-auto">
                         {call.status === 'done' ? __('Confirmed') : call.status === 'cancelled' ? __('Cancelled') : __('Failed')}
@@ -1945,6 +1951,58 @@ function BrandKitDotPicker({ workspace }) {
     );
 }
 
+/** Lot 12, PR 12.3: Execution target picker shown only in Software tutorial mode (Windows PC vs Cloud browser). */
+function ExecutionTargetPicker({ value = 'workstation', onChange }) {
+    const isCloud = value === 'cloud';
+    const Icon = isCloud ? Cloud : Monitor;
+    return (
+        <DropdownMenu>
+            <Tooltip label={isCloud ? __('Execution target: Cloud browser') : __('Execution target: Windows PC')} side="top">
+                <DropdownMenuTrigger
+                    className={cn(COMPOSER_TRIGGER, isCloud && 'text-primary')}
+                    aria-label={__('Execution target')}
+                    data-testid="composer-execution-target"
+                >
+                    <Icon className="size-4 shrink-0" aria-hidden />
+                    <span className="hidden @[440px]:inline">
+                        {isCloud ? __('Cloud browser') : __('Windows PC')}
+                    </span>
+                </DropdownMenuTrigger>
+            </Tooltip>
+            <DropdownMenuContent align="start" side="top" className="w-max min-w-64 max-w-[min(22rem,calc(100vw-2rem))]" data-testid="composer-execution-target-menu">
+                <DropdownMenuItem
+                    onSelect={() => onChange?.('workstation')}
+                    className="gap-2.5"
+                    data-testid="execution-target-workstation"
+                >
+                    <Monitor className="size-4 shrink-0 text-label-2" aria-hidden />
+                    <span className="grid min-w-0 flex-1">
+                        <span className="font-medium text-label-1">{__('Windows PC')}</span>
+                        <span className="text-xs text-label-3">{__('Paired workstation (Desktop & Web)')}</span>
+                    </span>
+                    <span className="ml-2 grid size-4 shrink-0 place-items-center">
+                        {!isCloud && <Check className="size-4 text-primary" />}
+                    </span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                    onSelect={() => onChange?.('cloud')}
+                    className="gap-2.5"
+                    data-testid="execution-target-cloud"
+                >
+                    <Cloud className="size-4 shrink-0 text-primary" aria-hidden />
+                    <span className="grid min-w-0 flex-1">
+                        <span className="font-medium text-label-1">{__('Cloud browser')}</span>
+                        <span className="text-xs text-label-3">{__('No install · Web apps')}</span>
+                    </span>
+                    <span className="ml-2 grid size-4 shrink-0 place-items-center">
+                        {isCloud && <Check className="size-4 text-primary" />}
+                    </span>
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
 /** Arcade-style Aspect Ratio inline ghost trigger (16:9, 1:1, 9:16, Auto). */
 function AspectRatioPicker({ value, onChange }) {
     const current = ASPECT_RATIOS.find((r) => r.key === value) || null;
@@ -2242,7 +2300,7 @@ function ArcadeChatHome({ user, workspace, currentThreadId, composer, onPickTemp
     );
 }
 
-export function Composer({ text, setText, onSend, onStop, running = false, sending = false, models, model, effort, setModel, creationMode, setCreationMode, aspectRatio = null, setAspectRatio = null, targetDurationS = null, setTargetDurationS = null, selectedTemplate = null, onSelectTemplate = null, workspace, files = [], onFiles, onRemoveFile, onZoomFile, onEditLast, queued = [], onRemoveQueued, folder = null, onVoice, quote = '', onClearQuote = null, placeholderOverride = null, textareaRef = null }) {
+export function Composer({ text, setText, onSend, onStop, running = false, sending = false, models, model, effort, setModel, creationMode, setCreationMode, executionTarget = 'workstation', setExecutionTarget = null, aspectRatio = null, setAspectRatio = null, targetDurationS = null, setTargetDurationS = null, selectedTemplate = null, onSelectTemplate = null, workspace, files = [], onFiles, onRemoveFile, onZoomFile, onEditLast, queued = [], onRemoveQueued, folder = null, onVoice, quote = '', onClearQuote = null, placeholderOverride = null, textareaRef = null }) {
     const innerArea = useRef(null);
     const area = textareaRef || innerArea;
     const picker = useRef(null);
@@ -2251,10 +2309,31 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
     const [kbOpen, setKbOpen] = useState(false);
     const [active, setActive] = useState(-1);
     const [localTemplate, setLocalTemplate] = useState(null);
+    const [cloudInfo, setCloudInfo] = useState(null);
     const activeTemplate = onSelectTemplate ? selectedTemplate : localTemplate;
     const setActiveTemplate = onSelectTemplate || setLocalTemplate;
     const activeModeObj = creationMode ? CREATION_MODES().find((m) => m.key === creationMode) : null;
     const videoFormat = usesVideoFormat(creationMode);
+    const showExecutionTarget = creationMode === 'tutorial' && Boolean(setExecutionTarget);
+    const cloudTargetSelected = showExecutionTarget && executionTarget === 'cloud';
+
+    useEffect(() => {
+        if (!cloudTargetSelected || !workspace?.id) return;
+        let alive = true;
+        api('GET', `/api/workspaces/${workspace.id}/cloud-sessions`)
+            .then((res) => {
+                if (!alive) return;
+                const list = Array.isArray(res?.data) ? res.data : [];
+                setCloudInfo({
+                    activeCount: list.filter((s) => s.status === 'active').length,
+                    quota: res?.quota || null,
+                });
+            })
+            .catch(() => {
+                if (alive) setCloudInfo({ activeCount: 0, quota: null });
+            });
+        return () => { alive = false; };
+    }, [cloudTargetSelected, workspace?.id]);
 
     // A "/" at the start lists the Arcade video templates that match what follows it, without blocking paths like /memories.
     const slash = text.startsWith('/') && !text.includes('\n') ? text.slice(1).toLowerCase() : null;
@@ -2324,7 +2403,8 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
     const hasContent = text.trim() !== '' || files.length > 0;
     const ready = hasContent && !sending && !uploading;
     const showModeChip = Boolean(activeModeObj) && !activeTemplate;
-    const hasTopTray = Boolean(activeTemplate) || showModeChip || files.length > 0 || queued.length > 0;
+    const showCloudGuide = cloudTargetSelected && cloudInfo !== null && cloudInfo.activeCount === 0;
+    const hasTopTray = Boolean(activeTemplate) || showModeChip || showCloudGuide || files.length > 0 || queued.length > 0;
 
     return (
         <>
@@ -2420,7 +2500,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                         </div>
                     )}
                     {showModeChip && (
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                             <span className="inline-flex h-7 items-center gap-1.5 rounded-md border border-hairline bg-fill-1 pl-2.5 pr-1 text-xs font-medium text-label-1">
                                 <activeModeObj.icon className="size-3.5 text-label-2" aria-hidden />
                                 <span>{activeModeObj.label}</span>
@@ -2433,6 +2513,33 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                                     <X className="size-3" />
                                 </button>
                             </span>
+                            {cloudTargetSelected && cloudInfo?.quota?.discovery_mode && (
+                                <Badge variant="outline" data-testid="composer-cloud-trial-badge">
+                                    {__('Free trial: :remaining/:limit captures left', {
+                                        remaining: cloudInfo.quota.remaining ?? 0,
+                                        limit: cloudInfo.quota.monthly_limit ?? 5,
+                                    })}
+                                </Badge>
+                            )}
+                        </div>
+                    )}
+                    {showCloudGuide && (
+                        <div
+                            className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/25 bg-fill-1/70 px-3 py-2 text-xs text-label-2"
+                            data-testid="composer-cloud-guide"
+                        >
+                            <div className="flex min-w-0 flex-1 items-center gap-2">
+                                <Cloud className="size-4 shrink-0 text-primary" aria-hidden />
+                                <span className="min-w-0">
+                                    {__('No cloud web session connected yet. Connect a site once to record without installing anything.')}
+                                </span>
+                            </div>
+                            <Link
+                                to="/app/workstations"
+                                className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                            >
+                                {__('Connect a website')}
+                            </Link>
                         </div>
                     )}
                     {files.length > 0 && (
@@ -2460,6 +2567,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                         <Plus className={cn('transition-transform duration-150', plus && 'rotate-45')} />
                     </IconButton>
                     {workspace?.id && <BrandKitDotPicker workspace={workspace} />}
+                    {showExecutionTarget && <ExecutionTargetPicker value={executionTarget} onChange={setExecutionTarget} />}
                     {videoFormat && setAspectRatio && <AspectRatioPicker value={aspectRatio} onChange={setAspectRatio} />}
                     {videoFormat && setTargetDurationS && <DurationPicker value={targetDurationS} onChange={setTargetDurationS} />}
                     {folder}
@@ -2612,6 +2720,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     const [model, setModel] = useState(DEFAULT_MODEL);
     const [effort, setEffort] = useState(null);
     const [creationMode, setCreationMode] = useState(() => location.state?.creationMode || null);
+    const [executionTarget, setExecutionTarget] = useState(() => location.state?.executionTarget || 'workstation');
     const [aspectRatio, setAspectRatio] = useState(() => location.state?.aspectRatio || null);
     const [targetDurationS, setTargetDurationS] = useState(() => location.state?.durationS || null);
     const [selectedTemplate, setSelectedTemplate] = useState(() => location.state?.template || null);
@@ -2777,6 +2886,8 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             cursor.current = thread.last_event;
             setModel(thread.model || DEFAULT_MODEL);
             setEffort(thread.effort || null);
+            if (thread.creation_mode) setCreationMode(thread.creation_mode);
+            if (thread.execution_target) setExecutionTarget(thread.execution_target);
             if (thread.aspect_ratio) setAspectRatio(thread.aspect_ratio);
             if (thread.target_duration_s) setTargetDurationS(thread.target_duration_s);
             setRunning(thread.running);
@@ -2813,6 +2924,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 model: offered?.key,
                 effort: chosen || undefined,
                 creation_mode: creationMode || undefined,
+                execution_target: creationMode === 'tutorial' ? executionTarget : undefined,
                 aspect_ratio: usesVideoFormat(creationMode) ? aspectRatio ?? null : null,
                 target_duration_s: usesVideoFormat(creationMode) ? targetDurationS ?? null : null,
                 files: attached.map((f) => f.id),
@@ -3097,6 +3209,8 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 setModel={(key, e) => { setModel(key); setEffort(e || null); }}
                 creationMode={creationMode}
                 setCreationMode={setCreationMode}
+                executionTarget={executionTarget}
+                setExecutionTarget={setExecutionTarget}
                 aspectRatio={aspectRatio}
                 setAspectRatio={setAspectRatio}
                 targetDurationS={targetDurationS}

@@ -7,7 +7,10 @@ namespace Agent\Application;
 use Agent\Domain\Entities\CloudBrowserSessionEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Infrastructure\MediaStore;
+use Billing\Application\Services\CreditMeter;
+use Billing\Application\Services\Credits;
 use Billing\Application\Services\PlanEntitlements;
+use Billing\Domain\Exceptions\FeatureNotIncludedException;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 use Learning\Application\DemoBrowserClient;
@@ -48,6 +51,8 @@ final class CloudCaptureRunner
         private MediaStore $mediaStore,
         private PlanEntitlements $entitlements,
         private SecurityAuditTrail $audit,
+        private Credits $credits,
+        private CreditMeter $meter,
     ) {
     }
 
@@ -86,6 +91,22 @@ final class CloudCaptureRunner
         }
 
         $this->entitlements->assertEnabled($workspace, PlanEntitlements::FEATURE_CLOUD_CAPTURE);
+
+        // Lot 12, PR 12.3 (Brief C13): Enforce monthly discovery quota on Standard tier.
+        $quota = $this->sessions->quotaForWorkspace($workspace);
+        if ($quota['monthly_limit'] !== null && ($quota['remaining'] ?? 0) <= 0) {
+            throw new FeatureNotIncludedException(
+                PlanEntitlements::FEATURE_CLOUD_CAPTURE,
+                PlanEntitlements::TIER_PRO,
+                sprintf(
+                    'Votre quota découverte Cloud Capture (%d captures / 30 jours sur le forfait Standard) est atteint. Passez au forfait Pro pour des captures cloud illimitées.',
+                    $quota['monthly_limit'],
+                ),
+            );
+        }
+
+        // Unified Credits pre-check (throws InsufficientCreditsException for credits_exhausted or member_credit_cap).
+        $this->credits->assertCanConsume($workspace, null, $actor?->getId());
 
         $targetUrl = trim((string) ($options['url'] ?? $request?->getUrl() ?? $session->getTargetUrl()));
         if ($targetUrl === '') {
@@ -129,11 +150,13 @@ final class CloudCaptureRunner
             $payload['include_inline_media'] = false;
         }
 
+        $startedAt = microtime(true);
         try {
             $raw = $this->browser->runCloudCapture($payload);
         } catch (RuntimeException $e) {
             throw new RuntimeException(ProviderNames::hide($e->getMessage()), 502, $e);
         }
+        $elapsedMs = (int) round((microtime(true) - $startedAt) * 1000);
 
         $guide = self::sanitizeGuide(is_array($raw['guide'] ?? null) ? $raw['guide'] : []);
 
@@ -232,6 +255,20 @@ final class CloudCaptureRunner
         $session->markUsed();
         $this->em->flush();
 
+        // Unified Credits metering on `browser:cloud_capture:minute`.
+        $billableMs = isset($raw['duration_ms']) && is_numeric($raw['duration_ms']) && (int) $raw['duration_ms'] > 0
+            ? (int) $raw['duration_ms']
+            : max(1000, $elapsedMs);
+        $minFloor = $normalizedMode === self::MODE_RECORD ? 0.25 : 0.1;
+        $billableMinutes = max($minFloor, round($billableMs / 60_000, 4));
+        $creditsCharged = $this->meter->charge(
+            'browser',
+            ['browser:cloud_capture:minute' => $billableMinutes],
+            (string) $session->getId(),
+            $workspace,
+            $actor,
+        );
+
         $uploaded = (bool) ($raw['uploaded'] ?? false);
         $stepCount = is_array($guide['steps'] ?? null) ? count($guide['steps']) : 0;
 
@@ -249,6 +286,7 @@ final class CloudCaptureRunner
                 'step_count' => $stepCount,
                 'uploaded' => $uploaded,
                 'video_key' => $uploaded ? $videoKey : null,
+                'credits_charged' => $creditsCharged,
             ],
         );
 
@@ -265,6 +303,8 @@ final class CloudCaptureRunner
             'uploaded' => $uploaded,
             'video_key' => $uploaded ? $videoKey : null,
             'poster_key' => $uploaded ? $posterKey : null,
+            'credits_charged' => $creditsCharged,
+            'quota' => $this->sessions->quotaForWorkspace($workspace),
             'guide' => $guide,
             'discovered_elements' => is_array($raw['discovered_elements'] ?? null) ? $raw['discovered_elements'] : [],
             'session' => CloudBrowserSessions::view($session),

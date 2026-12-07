@@ -6,6 +6,7 @@ namespace Agent\Application;
 
 use Agent\Domain\Entities\CloudBrowserSessionEntity;
 use Billing\Application\Services\PlanEntitlements;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 use Learning\Application\DemoBrowserClient;
@@ -38,6 +39,68 @@ final class CloudBrowserSessions
             ['createdAt' => 'DESC'],
             50,
         );
+    }
+
+    /** Finds the newest usable cloud session in `$workspace` matching `$domain` (or any active session if `$domain` is null). */
+    public function findActiveForDomain(WorkspaceEntity $workspace, ?string $domain = null): ?CloudBrowserSessionEntity
+    {
+        $cleanDomain = $domain !== null ? strtolower(trim($domain)) : null;
+        foreach ($this->listForWorkspace($workspace) as $session) {
+            if (!$session->isUsable()) {
+                continue;
+            }
+            if ($cleanDomain === null || $cleanDomain === '' || $session->getDomain() === $cleanDomain) {
+                return $session;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Lot 12, PR 12.3 (Brief C13): Returns Cloud Capture Web entitlement + monthly discovery
+     * quota status for a workspace (`standard` tier = 5 runs / 30 days; `pro`/`enterprise` = unlimited).
+     *
+     * @return array{tier:string,enabled:bool,discovery_mode:bool,monthly_limit:?int,monthly_used:int,remaining:?int}
+     */
+    public function quotaForWorkspace(WorkspaceEntity $workspace): array
+    {
+        $tier = $this->entitlements->tierOf($workspace);
+        $enabled = $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_CLOUD_CAPTURE);
+        $limit = $this->entitlements->cloudCaptureMonthlyQuota($workspace);
+
+        $used = 0;
+        if ($enabled && $limit !== null && $limit > 0) {
+            try {
+                $companies = array_values($this->audit->pseudonyms('workspace', 'workspace', (string) $workspace->getId()));
+                if ($companies !== []) {
+                    $since = (new \DateTimeImmutable('-30 days'))->format('Y-m-d H:i:s');
+                    $count = $this->em->getConnection()->fetchOne(
+                        "SELECT COUNT(*) FROM security_audit_log
+                         WHERE event_type = 'cloud_capture.completed'
+                           AND workspace_ref IN (:companies)
+                           AND occurred_at >= :since",
+                        [
+                            'companies' => $companies,
+                            'since' => $since,
+                        ],
+                        ['companies' => ArrayParameterType::STRING],
+                    );
+                    $used = max(0, (int) $count);
+                }
+            } catch (\Throwable) {
+                $used = 0;
+            }
+        }
+
+        return [
+            'tier' => $tier,
+            'enabled' => $enabled,
+            'discovery_mode' => $enabled && $limit !== null && $limit > 0,
+            'monthly_limit' => $limit,
+            'monthly_used' => $used,
+            'remaining' => $limit === null ? null : max(0, $limit - $used),
+        ];
     }
 
     /**

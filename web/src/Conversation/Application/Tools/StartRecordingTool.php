@@ -23,6 +23,7 @@ final class StartRecordingTool extends TrainingTool
                 . "étape irréversible comprise. Ne dis jamais que l'enregistrement a commencé avant le résultat de cet outil.",
             'input_schema' => $this->schema([
                 'version' => ['type' => 'integer', 'description' => 'Le numéro de la version validée.'],
+                'execution_target' => ['type' => 'string', 'enum' => ['workstation', 'cloud'], 'description' => "Cible d'enregistrement ('workstation' ou 'cloud')."],
             ], ['version']),
         ];
     }

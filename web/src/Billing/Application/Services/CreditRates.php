@@ -72,6 +72,7 @@ final class CreditRates
         'real:film' => ['media', 'Films de l’atelier (coût réel facturé)', 1, '$ facturé', 1.0, null],
         'storage:gb_month' => ['platform', 'Stockage des fichiers', 1, 'Go par mois', 0.015, null],
         'email:message' => ['platform', 'E-mails envoyés', 1000, 'e-mails', null, null],
+        'browser:cloud_capture:minute' => ['platform', 'Capture web cloud (navigateur isolé)', 1, 'minute', 0.04, '2026-12-07'],
     ];
 
     public function __construct(

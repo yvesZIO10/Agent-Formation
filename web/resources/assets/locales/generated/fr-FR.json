@@ -8890,5 +8890,14 @@
     "Show text": "Afficher le texte",
     "Hide text (password)": "Masquer le texte (mot de passe)",
     "Next field (Tab)": "Champ suivant (Tab)",
-    "Backspace": "Retour arrière"
+    "Backspace": "Retour arrière",
+    "Cloud browser": "Navigateur cloud",
+    "Windows PC": "Poste Windows",
+    "Execution target": "Cible d’exécution",
+    "Execution target: Cloud browser": "Cible d’exécution : Navigateur cloud",
+    "Execution target: Windows PC": "Cible d’exécution : Poste Windows",
+    "Paired workstation (Desktop & Web)": "Poste appairé (Bureau & Web)",
+    "No install · Web apps": "Sans installation · Applications web",
+    "Free trial: :remaining/:limit captures left": "Essai offert : :remaining/:limit captures restantes",
+    "No cloud web session connected yet. Connect a site once to record without installing anything.": "Aucune session web cloud connectée. Connectez un site une seule fois pour filmer sans rien installer."
 }
