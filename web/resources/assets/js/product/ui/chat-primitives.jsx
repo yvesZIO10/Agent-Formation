@@ -5,7 +5,7 @@ import {
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToProductHtml } from '../../base/markdown';
-import { cn, api, humanError, upload } from '../lib';
+import { cn, api, humanError, meterVoice, upload } from '../lib';
 import { Button } from './button';
 import { createRealtimeBuffer, isRealtimeQuotaOrAuthError, joinDictation, localeForSpeechRecognition, shortLanguageCode } from './dictation-helpers';
 import { IconButton } from './icon-button';
@@ -1372,6 +1372,7 @@ export function ChatDictation({
             }
             try { dc.onclose = null; dc.onmessage = null; dc.close(); } catch { /* ignore */ }
             try { pc.onconnectionstatechange = null; pc.close(); } catch { /* ignore */ }
+            session.endVoice?.();
             session.dc = null;
             session.pc = null;
 
@@ -1476,6 +1477,8 @@ export function ChatDictation({
         }
 
         await pc.setRemoteDescription({ type: 'answer', sdp: answer.sdp });
+        // Crédit unifié: paid by the minute; the credit used up, the dictation goes on with the local Whisper.
+        session.endVoice = meterVoice(answer.voice_id, () => escalateToLocalWhisper('credits_exhausted'));
         await opened;
         if (session.disposed || session.stopping) {
             throw new Error('aborted');
@@ -1598,6 +1601,7 @@ export function ChatDictation({
                 try { this.recognition?.abort(); } catch { /* ignore */ }
                 try { this.dc?.close(); } catch { /* ignore */ }
                 try { this.pc?.close(); } catch { /* ignore */ }
+                this.endVoice?.();
                 try { this.audioCtx?.close(); } catch { /* ignore */ }
                 this.stream?.getTracks().forEach((t) => t.stop());
                 this.stream = null;
@@ -1617,6 +1621,7 @@ export function ChatDictation({
             }
             try { session.dc?.close(); } catch { /* ignore */ }
             try { session.pc?.close(); } catch { /* ignore */ }
+            session.endVoice?.();
             session.dc = null;
             session.pc = null;
         }

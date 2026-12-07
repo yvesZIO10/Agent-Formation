@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Billing\Application\Services\Credits;
+use Billing\Application\Services\LiveVoices;
 use Assistant\Application\LearnerAssistant;
 use Conversation\Infrastructure\LiveSessions;
 use Doctrine\DBAL\Connection;
@@ -39,6 +40,7 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
         private LiveSessions $sessions,
         private Connection $db,
         private Credits $credits,
+        private LiveVoices $voices,
     ) {
     }
 
@@ -71,12 +73,12 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
         $ctx = $this->assistant->voiceContext($workspace, $user, $courses, $course, $lesson);
 
         try {
-            return new JsonResponse($this->sessions->openLearner(
+            $session = $this->sessions->openLearner(
                 (string) $body['sdp'],
                 $ctx['history'],
                 $ctx['reading'],
                 $ctx['extracts'],
-            ));
+            );
         } catch (RuntimeException $e) {
             throw new HttpException(
                 message: $e->getMessage(),
@@ -84,6 +86,9 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
                 errorCode: 'voice_unavailable',
             );
         }
+        $session['voice_id'] = $this->voices->open($workspace, $user, $session['model']);
+
+        return new JsonResponse($session);
     }
 
     /**

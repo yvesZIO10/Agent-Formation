@@ -51953,3 +51953,6 @@ msgstr "opérationnels sans attendre."
 
 msgid "The credit of the company is used up."
 msgstr "Le crédit de l’entreprise est épuisé."
+
+msgid "The live voice is no longer available. Continue in text mode."
+msgstr "La voix en direct n’est plus disponible. Continuez par écrit."

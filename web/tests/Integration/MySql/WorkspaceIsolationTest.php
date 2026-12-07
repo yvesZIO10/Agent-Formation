@@ -494,6 +494,8 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/public/webinars/[:slug]/live/questions/[uuid:qid]/upvote',
         'POST /api/public/webinars/[:slug]/live/questions/answer-next',
         'POST /api/public/webinars/[:slug]/live/session',
+        // Crédit unifié, PR 3d: a live voice's signal; its secret id names the call and its company.
+        'POST /api/voice/[uuid:vid]',
         'POST /api/public/webinars/[:slug]/live/tools',
         'POST /api/public/webinars/[:slug]/live/turns',
         'POST /api/public/webinars/[:slug]/live/polls/[uuid:sid]/vote',

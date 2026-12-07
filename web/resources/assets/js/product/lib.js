@@ -79,6 +79,42 @@ export async function api(method, path, body) {
     return data;
 }
 
+/**
+ * Crédit unifié (PR 3d): a live voice (the voice mode, the dictation, an Agent Live) signals each minute it lasts, then
+ * its end; the server pays the minutes. `onExhausted` runs when the company's credit is used up: the caller hangs up.
+ * Returns `end`, to call when the call stops, once or more.
+ */
+export function meterVoice(voiceId, onExhausted) {
+    if (!voiceId) return () => {};
+    const path = `/api/voice/${voiceId}`;
+    let ended = false;
+    const timer = setInterval(() => {
+        api('POST', path, {}).catch((error) => {
+            if (error.code === 'credits_exhausted' && !ended) {
+                end();
+                onExhausted?.(error);
+            }
+        });
+    }, 60000);
+    function end() {
+        if (ended) return;
+        ended = true;
+        clearInterval(timer);
+        window.removeEventListener('pagehide', end);
+        const csrf = getCsrfToken();
+        // keepalive: the signal leaves even when the page closes.
+        fetch(path, {
+            method: 'POST',
+            keepalive: true,
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', ...(csrf ? { 'X-CSRF-Token': decodeURIComponent(csrf) } : {}) },
+            body: JSON.stringify({ end: true }),
+        }).catch(() => {});
+    }
+    window.addEventListener('pagehide', end);
+    return end;
+}
+
 /** The message a person can act on, for every error the API can give. */
 export function humanError(error) {
     const codes = {

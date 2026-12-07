@@ -13,6 +13,7 @@ use InvalidArgumentException;
 use Laminas\Diactoros\Stream;
 use Learning\Application\WebinarBroadcastService;
 use Learning\Application\WebinarLiveSessions;
+use Billing\Application\Services\LiveVoices;
 use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\Exceptions\UnauthorizedException;
@@ -56,6 +57,7 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
         private WebinarLiveSessions $live,
         private WebinarBroadcastService $broadcast,
         private PersistentRateLimiter $limiter,
+        private LiveVoices $voices,
     ) {
     }
 
@@ -175,8 +177,11 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
                 }
                 // RFC 4566 / Pion WebRTC requires a trailing newline on the SDP offer.
                 $sdp = str_ends_with($rawSdp, "\n") ? $rawSdp : ($rawSdp . "\r\n");
+                $session = $this->live->openLiveSession($ctx, $sdp);
+                // Crédit unifié: the company of the Agent Live pays its minutes.
+                $session['voice_id'] = $this->voices->open($ctx['workspace'], null, $session['model']);
 
-                return new JsonResponse($this->live->openLiveSession($ctx, $sdp), headers: ['Cache-Control' => 'no-store']);
+                return new JsonResponse($session, headers: ['Cache-Control' => 'no-store']);
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/live/tools')) {

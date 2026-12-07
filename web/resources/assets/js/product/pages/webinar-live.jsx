@@ -6,7 +6,7 @@ import {
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, Loading } from '../common';
-import { api, boot, cn, humanError } from '../lib';
+import { api, boot, cn, humanError, meterVoice } from '../lib';
 import { WebinarRelayClient } from '../lib/webinar-relay-client';
 import { UnfoldSidebar, accentStyle, useSession } from '../shell';
 import { Button } from '../ui/button';
@@ -528,6 +528,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
         rt.mic?.getTracks().forEach((t) => t.stop());
         try { rt.dc?.close(); } catch { /* ignore */ }
         try { rt.pc?.close(); } catch { /* ignore */ }
+        rt.endVoice?.();
         if (rt.audio) {
             rt.audio.srcObject = null;
         }
@@ -1322,6 +1323,11 @@ export function WebinarLiveRoom({ dryRun = false }) {
             });
             if (rt.disposed) return;
             await pc.setRemoteDescription({ type: 'answer', sdp: answer.sdp });
+            // Crédit unifié: the company pays the minutes; its credit used up, the voice stops and the text goes on.
+            rt.endVoice = meterVoice(answer.voice_id, () => {
+                stopLive();
+                setLiveError(__('The live voice is no longer available. Continue in text mode.'));
+            });
         } catch (err) {
             if (!rt.disposed) {
                 const msg = err?.code === 'voice_unavailable' && err?.message ? err.message : humanError(err);
