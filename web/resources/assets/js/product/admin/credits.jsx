@@ -462,11 +462,11 @@ function Journal({ entries, lines }) {
 function RateAlerts({ alerts }) {
     if (!alerts?.length) return null;
     return (
-        <div className="grid gap-2">
+        <div className="grid min-w-0 gap-2">
             {alerts.map((a) => (
-                <Alert key={a.line_key + a.effective_date} variant="warning">
+                <Alert key={a.line_key + a.effective_date} variant="warning" className="min-w-0">
                     <AlertTriangle className="size-4 shrink-0" />
-                    <div className="text-sm">
+                    <div className="min-w-0 break-words text-sm">
                         <span className="font-medium">
                             {a.days_until > 0
                                 ? __('Provider rate increase in :days days (:date):', { days: a.days_until, date: dayOf(a.effective_date) })
@@ -510,19 +510,19 @@ function Profitability({ rows }) {
     const visible = filter === 'all' ? list : list.filter((r) => r.health === filter);
 
     return (
-        <div className="grid gap-4">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <Card className="p-4">
+        <div className="grid min-w-0 gap-4">
+            <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <Card className="min-w-0 p-4">
                     <div className="text-xs text-label-3">{__('Net revenue (30d)')}</div>
                     <div className="mt-1 text-xl font-semibold tabular-nums">{price(Math.round(totalRevenue))}</div>
                     <div className="mt-0.5 text-xs text-label-3">{__('After coupons & Paystack fees')}</div>
                 </Card>
-                <Card className="p-4">
+                <Card className="min-w-0 p-4">
                     <div className="text-xs text-label-3">{__('Estimated platform cost')}</div>
                     <div className="mt-1 text-xl font-semibold tabular-nums">{hasCosts ? price(Math.round(totalCost)) : '—'}</div>
                     <div className="mt-0.5 text-xs text-label-3">{__('From credits spent over 30 days')}</div>
                 </Card>
-                <Card className="p-4">
+                <Card className="min-w-0 p-4">
                     <div className="text-xs text-label-3">{__('Global net margin')}</div>
                     <div className={cn('mt-1 text-xl font-semibold tabular-nums', totalMargin !== null && totalMargin < 0 && 'text-destructive')}>
                         {totalMargin === null ? '—' : price(Math.round(totalMargin))}
@@ -531,7 +531,7 @@ function Profitability({ rows }) {
                         {globalMarginPct !== null ? `${number(globalMarginPct, 1)}\u00A0%` : __('Set credit rates to compute')}
                     </div>
                 </Card>
-                <Card className="p-4">
+                <Card className="min-w-0 p-4">
                     <div className="text-xs text-label-3">{__('Companies to watch')}</div>
                     <div className={cn('mt-1 text-xl font-semibold tabular-nums', lossCount > 0 ? 'text-destructive' : thinCount > 0 ? 'text-warning' : 'text-success')}>
                         {watchCount}
@@ -542,9 +542,9 @@ function Profitability({ rows }) {
                 </Card>
             </div>
 
-            <Card className="p-5">
-                <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-                    <div>
+            <Card className="min-w-0 p-5">
+                <div className="mb-4 flex min-w-0 flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
                         <h2 className="font-medium">{__('Profitability by company (last 30 days)')}</h2>
                         <p className="mt-1 max-w-3xl text-sm text-label-3">
                             {__('Estimated net revenue (coupons applied, Paystack fees deducted, yearly plans prorated over 12.17 thirty-day periods) compared against the platform cost of credits spent.')}
@@ -643,7 +643,7 @@ export function CreditsScreen() {
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {data && (
-                <div className="grid gap-4">
+                <div className="grid min-w-0 gap-4">
                     <RateAlerts alerts={data.rate_alerts} />
                     <Settings key={JSON.stringify(data.settings)} settings={data.settings} reload={reload} onDraft={setDraft} />
                     <Calculator settings={draft ? { per_usd: empty(draft.per_usd) ? null : Number(draft.per_usd), default_margin: empty(draft.default_margin) ? null : Number(draft.default_margin) } : data.settings} />
@@ -661,16 +661,16 @@ export function ProfitabilityScreen() {
     const { data, error, loading, reload } = useResource(() => adminApi('GET', '/credit-rates'));
 
     return (
-        <>
+        <div className="min-w-0">
             <p className="mb-4 text-sm text-label-3">{__('Real 30-day profitability per company, net of coupons, Paystack fees and platform credit costs.')}</p>
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {data && (
-                <div className="grid gap-4">
+                <div className="grid min-w-0 gap-4">
                     <RateAlerts alerts={data.rate_alerts} />
                     <Profitability rows={data.profitability} />
                 </div>
             )}
-        </>
+        </div>
     );
 }

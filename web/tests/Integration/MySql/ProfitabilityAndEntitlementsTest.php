@@ -102,6 +102,19 @@ final class ProfitabilityAndEntitlementsTest extends PaystackTestCase
         self::assertTrue($entitlements->enabled($ws, PlanEntitlements::FEATURE_PII_AUTO_BLUR));
         self::assertFalse($entitlements->enabled($ws, PlanEntitlements::FEATURE_SCIM));
 
+        // Admin snapshot resource must expose tier, feature_flags and resolved_features.
+        $snapRes = $this->request(
+            'GET',
+            '/admin/api/plan-snapshots/' . $this->company->subscription->getPlan()->getId(),
+            $this->admin,
+        );
+        self::assertSame(200, $snapRes->getStatusCode(), (string) $snapRes->getBody());
+        $snapBody = $this->json($snapRes);
+        self::assertSame('pro', $snapBody['tier']);
+        self::assertSame(['pii_auto_blur' => true], $snapBody['feature_flags']);
+        self::assertTrue($snapBody['resolved_features']['pii_auto_blur']);
+        self::assertFalse($snapBody['resolved_features']['scim']);
+
         $this->expectException(FeatureNotIncludedException::class);
         $entitlements->assertEnabled($ws, PlanEntitlements::FEATURE_SCIM);
     }

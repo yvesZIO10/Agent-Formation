@@ -52421,7 +52421,7 @@ msgid "~:n estimated credits"
 msgstr "~:n crédits estimés"
 
 msgid ":pct% of available balance (:avail)"
-msgstr ":pct% du solde disponible (:avail)"
+msgstr ":pct % du solde disponible (:avail)"
 
 msgid ":n credit"
 msgstr ":n crédit"

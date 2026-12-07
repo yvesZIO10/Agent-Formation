@@ -862,7 +862,7 @@ function ConfirmationCard({ call, onDecide, onOpen, workspace, video }) {
                                     </Badge>
                                     {share !== null && (
                                         <span className="tabular-nums text-label-3">
-                                            {__(':pct% of available balance (:avail)', { pct: `${fmt(share, 1)}\u00A0`, avail: avail === 1 ? __(':n credit', { n: fmt(avail) }) : __(':n credits', { n: fmt(avail) }) })}
+                                            {__(':pct% of available balance (:avail)', { pct: fmt(share, 1), avail: avail === 1 ? __(':n credit', { n: fmt(avail) }) : __(':n credits', { n: fmt(avail) }) })}
                                         </span>
                                     )}
                                 </div>

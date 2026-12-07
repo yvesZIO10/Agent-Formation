@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\Resources\Admin\Api;
 
+use Billing\Application\Services\PlanEntitlements;
 use Billing\Domain\Entities\PlanSnapshotEntity;
 use JsonSerializable;
 use Presentation\Resources\DateTimeResource;
@@ -29,6 +30,9 @@ class PlanSnapshotResource implements JsonSerializable
             'creator_credits' => $plan->getCreatorCredits(),
             'learner_credits' => $plan->getLearnerCredits(),
             'billing_cycle' => $plan->getBillingCycle(),
+            'tier' => $plan->getTier(),
+            'feature_flags' => $plan->getFeatureFlags(),
+            'resolved_features' => PlanEntitlements::resolve($plan->getTier(), $plan->getFeatureFlags()),
             'member_cap' => $plan->getMemberCap(),
             'storage_cap_bytes' => $plan->getStorageCapBytes(),
             'created_at' => new DateTimeResource($plan->getCreatedAt()),

@@ -593,11 +593,11 @@ function PlanForm({ plan, duplicate }) {
                         options={Object.entries(planStatusLabels()).map(([value, label]) => ({ value, label }))}
                         hint={statusHints[model.status]}
                     />
-                    <div className="grid content-start gap-1.5">
+                    <div className="grid min-w-0 content-start gap-1.5">
                         <Label htmlFor="is_featured">{__('Featured')}</Label>
-                        <label className="flex h-9 items-center justify-between gap-3 rounded-md border border-separator bg-surface px-3 text-sm">
-                            <span className="truncate text-label-2">{__('On the page of plans')}</span>
-                            <Switch id="is_featured" checked={model.is_featured} onCheckedChange={(is_featured) => setModel({ ...model, is_featured })} />
+                        <label className="flex h-9 min-w-0 items-center justify-between gap-2 rounded-md border border-separator bg-surface px-3 text-sm">
+                            <span className="min-w-0 truncate text-label-2">{__('On the page of plans')}</span>
+                            <Switch id="is_featured" className="shrink-0" checked={model.is_featured} onCheckedChange={(is_featured) => setModel({ ...model, is_featured })} />
                         </label>
                     </div>
                     <Field label={__('Title')} name="title" value={model.title} onChange={set('title')} error={submission.error} required maxLength={255} />
@@ -628,7 +628,13 @@ function PlanForm({ plan, duplicate }) {
                             id="tier"
                             label={__('Plan tier')}
                             value={model.tier}
-                            onValueChange={(tier) => setModel({ ...model, tier })}
+                            onValueChange={(tier) => {
+                                const defaults = PLAN_TIER_DEFAULTS[tier] || PLAN_TIER_DEFAULTS.standard;
+                                const cleaned = Object.fromEntries(
+                                    Object.entries(model.feature_flags || {}).filter(([k, v]) => Boolean(v) !== Boolean(defaults[k])),
+                                );
+                                setModel({ ...model, tier, feature_flags: cleaned });
+                            }}
                             options={[
                                 { value: 'standard', label: __('Standard') },
                                 { value: 'pro', label: __('Pro') },
