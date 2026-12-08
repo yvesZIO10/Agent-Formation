@@ -46,9 +46,7 @@ class Validator
     ) {
         // The shared password policy, usable as `uncommon_password` in any rule (C2-03).
         $this->factory->addRule('uncommon_password', new UncommonPassword());
-        foreach (self::FRENCH_MESSAGES as $rule => $msg) {
-            $this->factory->messages()->add('en', $rule, $msg);
-        }
+        $this->factory->messages()->add('en', self::FRENCH_MESSAGES);
     }
 
     /**
