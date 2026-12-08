@@ -219,7 +219,7 @@ final class RoleplayStudioTest extends HttpTestCase
         self::assertSame($sopId->toString(), $draftBody['source_sop_id'] ?? null);
         self::assertNotEmpty($draftBody['rubric'] ?? []);
 
-        // Cross-workspace SOP ID MUST be rejected (422)
+        // Cross-workspace SOP ID MUST be rejected (422) on draft endpoint AND on save endpoint
         $draftCross = $this->request(
             'POST',
             '/api/workspaces/' . $this->entCompany->id() . '/courses/' . $entCourse['course_id'] . '/roleplay-draft',
@@ -228,7 +228,46 @@ final class RoleplayStudioTest extends HttpTestCase
         );
         self::assertSame(422, $draftCross->getStatusCode());
 
-        // 7. Chat tool `draft_roleplay_from_sop` is registered and builds draft without publishing
+        $saveCrossSop = $this->request(
+            'PUT',
+            '/api/workspaces/' . $this->entCompany->id() . '/courses/' . $entCourse['course_id'] . '/lessons/' . $entLessonId . '/roleplay',
+            $this->entCompany->owner,
+            $this->sampleRoleplay(true) + ['source_sop_id' => $sopId->toString()],
+        );
+        self::assertSame(422, $saveCrossSop->getStatusCode());
+
+        // 7. Duplicate criterion IDs are automatically deduplicated on save
+        $dupPayload = $this->sampleRoleplay(false);
+        $dupPayload['rubric'][1]['id'] = $dupPayload['rubric'][0]['id'];
+        $dupPut = $this->request(
+            'PUT',
+            '/api/workspaces/' . $this->proCompany->id() . '/courses/' . $proCourse['course_id'] . '/lessons/' . $createdLessonId . '/roleplay',
+            $this->proCompany->owner,
+            $dupPayload,
+        );
+        self::assertSame(200, $dupPut->getStatusCode());
+        $savedRubric = json_decode((string) $dupPut->getBody(), true)['data']['scenario']['rubric'] ?? [];
+        $savedIds = array_column($savedRubric, 'id');
+        self::assertSame(count($savedIds), count(array_unique($savedIds)));
+
+        // 8. Course view exposes roleplay_entitlements per plan tier
+        $stdView = $this->request('GET', '/api/workspaces/' . $this->stdCompany->id() . '/courses/' . $stdCourse['course_id'], $this->stdCompany->owner, []);
+        self::assertSame(200, $stdView->getStatusCode());
+        $stdEnt = json_decode((string) $stdView->getBody(), true)['data']['roleplay_entitlements'] ?? [];
+        self::assertFalse($stdEnt['entitled_roleplay'] ?? true);
+        self::assertFalse($stdEnt['entitled_custom_compliance'] ?? true);
+
+        $proView = $this->request('GET', '/api/workspaces/' . $this->proCompany->id() . '/courses/' . $proCourse['course_id'], $this->proCompany->owner, []);
+        $proEnt = json_decode((string) $proView->getBody(), true)['data']['roleplay_entitlements'] ?? [];
+        self::assertTrue($proEnt['entitled_roleplay'] ?? false);
+        self::assertFalse($proEnt['entitled_custom_compliance'] ?? true);
+
+        $entView = $this->request('GET', '/api/workspaces/' . $this->entCompany->id() . '/courses/' . $entCourse['course_id'], $this->entCompany->owner, []);
+        $entEnt = json_decode((string) $entView->getBody(), true)['data']['roleplay_entitlements'] ?? [];
+        self::assertTrue($entEnt['entitled_roleplay'] ?? false);
+        self::assertTrue($entEnt['entitled_custom_compliance'] ?? false);
+
+        // 9. Chat tool `draft_roleplay_from_sop` is registered and builds draft without publishing
         $tool = $this->service(DraftRoleplayFromSopTool::class);
         self::assertSame('draft_roleplay_from_sop', $tool->name());
     }

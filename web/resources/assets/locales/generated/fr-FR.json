@@ -9259,5 +9259,19 @@
   "Remove criterion": "Supprimer le critère",
   "Criterion title (e.g. Verified client identity)": "Intitulé du critère (ex. Identité du client vérifiée)",
   "Weight": "Poids",
-  "Expected observable behavior during the oral exchange (optional)": "Comportement observable attendu pendant l’échange oral (facultatif)"
+  "Expected observable behavior during the oral exchange (optional)": "Comportement observable attendu pendant l’échange oral (facultatif)",
+  "Mise en situation orale": "Mise en situation orale",
+  "Oral roleplay": "Mise en situation orale",
+  "Benevolent": "Bienveillant",
+  "Realistic": "Réaliste",
+  "Demanding": "Exigeant",
+  "Certifying": "Certifiant",
+  "Formative": "Formatif",
+  ":count criteria": ":count critères",
+  "Pass threshold": "Seuil de réussite",
+  "Max duration": "Durée max",
+  "Creator preview: learners will launch the live oral roleplay session directly from this screen.": "Aperçu créateur : les apprenants lanceront la mise en situation orale en direct depuis cet écran.",
+  "The live oral roleplay session starts directly from this screen.": "La mise en situation orale en direct se lance directement depuis cet écran.",
+  "No scenario configured yet for this roleplay lesson.": "Aucun scénario n’est encore configuré pour cette mise en situation orale.",
+  "Minimum score to pass": "Score minimal pour réussir"
 }

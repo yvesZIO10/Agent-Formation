@@ -45,7 +45,7 @@ const defaultRubric = () => [
 ];
 
 /** Normalizes API or empty data into controlled editor state. */
-export function roleplayValue(raw) {
+export function roleplayValue(raw, entitlements = null) {
     const s = raw?.scenario ?? raw ?? null;
     const rubric = Array.isArray(s?.rubric) && s.rubric.length > 0
         ? s.rubric.map((c, idx) => ({
@@ -71,8 +71,8 @@ export function roleplayValue(raw) {
         max_attempts: whole(s?.max_attempts, 3),
         custom_compliance: Boolean(s?.custom_compliance),
         rubric,
-        entitled_roleplay: raw?.entitled_roleplay ?? true,
-        entitled_custom_compliance: raw?.entitled_custom_compliance ?? true,
+        entitled_roleplay: raw?.entitled_roleplay ?? entitlements?.entitled_roleplay ?? true,
+        entitled_custom_compliance: raw?.entitled_custom_compliance ?? entitlements?.entitled_custom_compliance ?? false,
     };
 }
 
@@ -122,12 +122,17 @@ export function RoleplayEditor({ value, onChange, onDraftFromSop }) {
 
     const addCriterion = () => {
         if (rubric.length >= 12) return;
+        const usedIds = new Set(rubric.map((c) => c.id));
+        let seq = rubric.length + 1;
+        while (usedIds.has(`crit_${seq}`)) {
+            seq += 1;
+        }
         set({
             rubric: [
                 ...rubric,
                 {
                     key: nextKey(),
-                    id: `crit_${rubric.length + 1}`,
+                    id: `crit_${seq}`,
                     label: '',
                     description: '',
                     weight: 20,
@@ -158,7 +163,9 @@ export function RoleplayEditor({ value, onChange, onDraftFromSop }) {
                 toast.success(__('Roleplay draft generated from procedure. Review and adjust before saving.'));
             }
         } catch (err) {
-            const msg = err?.body?.message || humanError(err);
+            const msg = err?.body?.message
+                || (err?.status >= 400 && err?.status < 500 && err?.message ? err.message : null)
+                || humanError(err);
             toast.error(msg);
         } finally {
             setDrafting(false);
@@ -299,9 +306,9 @@ export function RoleplayEditor({ value, onChange, onDraftFromSop }) {
 
             {/* Session limits & Enterprise compliance switch */}
             <div className="grid min-w-0 gap-3 rounded-lg border border-stroke p-3.5">
-                <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="grid min-w-0 grid-cols-1 items-start gap-3 sm:grid-cols-3">
                     <div className="grid min-w-0 gap-1.5">
-                        <Label htmlFor="roleplay-pass">{__('Pass threshold (%)')}</Label>
+                        <Label htmlFor="roleplay-pass" className="truncate">{__('Pass threshold (%)')}</Label>
                         <NumberInput
                             id="roleplay-pass"
                             min={1}
@@ -310,9 +317,10 @@ export function RoleplayEditor({ value, onChange, onDraftFromSop }) {
                             onChange={(e) => set({ pass_percent: whole(e.target.value, 80) })}
                             data-testid="roleplay-pass"
                         />
+                        <span className="text-xs text-label-3">{__('Minimum score to pass')}</span>
                     </div>
                     <div className="grid min-w-0 gap-1.5">
-                        <Label htmlFor="roleplay-minutes">{__('Max duration (min)')}</Label>
+                        <Label htmlFor="roleplay-minutes" className="truncate">{__('Max duration (min)')}</Label>
                         <NumberInput
                             id="roleplay-minutes"
                             min={1}
@@ -324,7 +332,7 @@ export function RoleplayEditor({ value, onChange, onDraftFromSop }) {
                         <span className="text-xs text-label-3">{__('Up to 5 min per session')}</span>
                     </div>
                     <div className="grid min-w-0 gap-1.5">
-                        <Label htmlFor="roleplay-attempts">{__('Max attempts')}</Label>
+                        <Label htmlFor="roleplay-attempts" className="truncate">{__('Max attempts')}</Label>
                         <NumberInput
                             id="roleplay-attempts"
                             min={1}

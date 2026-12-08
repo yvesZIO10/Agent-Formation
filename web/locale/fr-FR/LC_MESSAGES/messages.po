@@ -53703,3 +53703,45 @@ msgstr "Poids"
 
 msgid "Expected observable behavior during the oral exchange (optional)"
 msgstr "Comportement observable attendu pendant l’échange oral (facultatif)"
+
+msgid "Mise en situation orale"
+msgstr "Mise en situation orale"
+
+msgid "Oral roleplay"
+msgstr "Mise en situation orale"
+
+msgid "Benevolent"
+msgstr "Bienveillant"
+
+msgid "Realistic"
+msgstr "Réaliste"
+
+msgid "Demanding"
+msgstr "Exigeant"
+
+msgid "Certifying"
+msgstr "Certifiant"
+
+msgid "Formative"
+msgstr "Formatif"
+
+msgid ":count criteria"
+msgstr ":count critères"
+
+msgid "Pass threshold"
+msgstr "Seuil de réussite"
+
+msgid "Max duration"
+msgstr "Durée max"
+
+msgid "Creator preview: learners will launch the live oral roleplay session directly from this screen."
+msgstr "Aperçu créateur : les apprenants lanceront la mise en situation orale en direct depuis cet écran."
+
+msgid "The live oral roleplay session starts directly from this screen."
+msgstr "La mise en situation orale en direct se lance directement depuis cet écran."
+
+msgid "No scenario configured yet for this roleplay lesson."
+msgstr "Aucun scénario n’est encore configuré pour cette mise en situation orale."
+
+msgid "Minimum score to pass"
+msgstr "Score minimal pour réussir"

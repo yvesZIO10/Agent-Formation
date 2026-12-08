@@ -762,6 +762,10 @@ class Courses
             'level' => $course->getLevel(),
             'language' => $course->getLanguage(),
             'progressive' => $course->isProgressive(),
+            'roleplay_entitlements' => [
+                'entitled_roleplay' => $this->roleplays->canUseRoleplay($course->getWorkspace()),
+                'entitled_custom_compliance' => $this->roleplays->canUseCustomCompliance($course->getWorkspace()),
+            ],
             'sections' => array_map(fn(CourseSectionEntity $s): array => [
                 'id' => (string) $s->getId(),
                 'title' => $s->getTitle(),

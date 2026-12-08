@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, Banknote, CircleAlert, CircleCheck, Clapperboard, Clock, Copy, Download, Eye, File, Search, FileText, FileVideo, Globe, GripVertical, Headphones, ImagePlus, Link2, ListChecks, Megaphone, MousePointerClick, Paperclip, Pencil, Plus, Radio, RefreshCw, ShieldCheck, Sparkles, Star, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Banknote, CircleAlert, CircleCheck, Clapperboard, Clock, Copy, Download, Eye, File, Search, FileText, FileVideo, Globe, GripVertical, Headphones, ImagePlus, Link2, ListChecks, Megaphone, Mic, MousePointerClick, Paperclip, Pencil, Plus, Radio, RefreshCw, ShieldCheck, Sparkles, Star, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading, SideSubMenuLayout } from '../common';
@@ -41,7 +41,7 @@ const lessonTypes = () => ({
     audio: { label: __('Audio'), icon: Headphones },
     document: { label: __('PDF document'), icon: File },
     quiz: { label: __('Quiz'), icon: ListChecks },
-    roleplay: { label: __('AI oral roleplay'), icon: Headphones },
+    roleplay: { label: __('AI oral roleplay'), icon: Mic },
     webinar: { label: __('Live webinar'), icon: Radio },
     planned: { label: __('À produire'), icon: Clock },
 });
@@ -372,12 +372,13 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
 
     // Lot 17, PR 17.1: AI Oral Roleplay scenario & weighted rubric loaded on demand in the editor.
     const isRoleplay = activeType === 'roleplay';
-    const [roleplay, setRoleplay] = useState(isRoleplay && (fresh || wasPlanned) ? roleplayValue(null) : null);
+    const roleplayEntitlements = course?.roleplay_entitlements ?? null;
+    const [roleplay, setRoleplay] = useState(isRoleplay && (fresh || wasPlanned) ? roleplayValue(null, roleplayEntitlements) : null);
     useEffect(() => {
         if (isRoleplay && !fresh && !wasPlanned) {
-            api('GET', `${coursePath}/lessons/${lesson.id}/roleplay`).then(({ data }) => setRoleplay(roleplayValue(data)), (error) => toast.error(humanError(error)));
+            api('GET', `${coursePath}/lessons/${lesson.id}/roleplay`).then(({ data }) => setRoleplay(roleplayValue(data, roleplayEntitlements)), (error) => toast.error(humanError(error)));
         } else if (isRoleplay && (fresh || wasPlanned) && !roleplay) {
-            setRoleplay(roleplayValue(null));
+            setRoleplay(roleplayValue(null, roleplayEntitlements));
         }
     }, [isRoleplay, fresh, wasPlanned, coursePath, lesson.id]); // eslint-disable-line react-hooks/exhaustive-deps
     // The files sent in this dialog and not yet kept by a save: removed if it closes without one.
@@ -454,7 +455,7 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
             <DialogContent
                 flush
                 title={fresh ? type.label : (wasPlanned ? __('Remplir ou modifier la leçon à produire') : __('Edit the lesson'))}
-                className={cn('flex flex-col', activeType === 'text' || isQuiz ? 'max-w-3xl' : 'max-w-lg')}
+                className={cn('flex flex-col', activeType === 'text' || isQuiz || isRoleplay ? 'max-w-3xl' : 'max-w-lg')}
                 headerClassName="shrink-0 border-b border-hairline px-6 py-4 pr-12"
                 closeClassName="right-4 top-4"
             >
@@ -699,7 +700,7 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
                     </div>
                     <div className="flex shrink-0 items-center justify-end gap-2 border-t border-hairline bg-surface px-6 py-3">
                         <Button type="button" variant="ghost" onClick={onClose}>{__('Cancel')}</Button>
-                        <Button type="submit" busy={save.busy} disabled={(activeType === 'tutorial' && picked.length === 0) || (withFile && !file) || (isQuiz && !quiz) || (isRoleplay && !roleplay) || (activeType === 'webinar' && !webinarId)}>
+                        <Button type="submit" busy={save.busy} disabled={(activeType === 'tutorial' && picked.length === 0) || (withFile && !file) || (isQuiz && !quiz) || (isRoleplay && (!roleplay || roleplay.entitled_roleplay === false)) || (activeType === 'webinar' && !webinarId)}>
                             {many ? __('Add :count lessons', { count: picked.length }) : fresh ? __('Add the lesson') : (wasPlanned && activeType !== 'planned' ? __('Remplir la leçon') : __('Save'))}
                         </Button>
                     </div>
@@ -860,7 +861,15 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                                     <span className="min-w-0 flex-1">
                                         <span className="block truncate">{lesson.title}</span>
                                         {lesson.type === 'planned' && lesson.brief && <span className="block truncate text-xs text-label-3">{lesson.brief}</span>}
+                                        {lesson.type === 'roleplay' && lesson.roleplay && (
+                                            <span className="block truncate text-xs text-label-3">
+                                                {lesson.roleplay.persona_name} · {__(':count criteria', { count: lesson.roleplay.criteria_count })} · {lesson.roleplay.max_minutes} min
+                                            </span>
+                                        )}
                                     </span>
+                                    {lesson.type === 'roleplay' && lesson.roleplay?.mode === 'certifying' && (
+                                        <Badge variant="outline">{__('Certifying')}</Badge>
+                                    )}
                                     {lesson.type === 'planned' && (
                                         <>
                                             <Badge variant="warning">{__('À produire')}</Badge>

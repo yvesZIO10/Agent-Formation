@@ -96,7 +96,11 @@ class CourseRoleplayRequestHandler extends WorkspaceApi implements RequestHandle
                 StatusCode::FORBIDDEN,
             );
         } catch (InvalidArgumentException $e) {
-            throw new HttpException(ProviderNames::hide($e->getMessage()), StatusCode::UNPROCESSABLE_ENTITY);
+            throw new HttpException(
+                message: ProviderNames::hide($e->getMessage()),
+                statusCode: StatusCode::UNPROCESSABLE_ENTITY,
+                errorCode: 'invalid_roleplay',
+            );
         }
     }
 

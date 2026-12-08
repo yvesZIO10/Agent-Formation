@@ -38,6 +38,11 @@ class Roleplays
         return $found instanceof RoleplayScenarioEntity ? $found : null;
     }
 
+    public function canUseRoleplay(WorkspaceEntity $workspace): bool
+    {
+        return $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_AI_ROLEPLAY);
+    }
+
     public function canUseCustomCompliance(WorkspaceEntity $workspace): bool
     {
         return $this->entitlements->tierOf($workspace) === PlanEntitlements::TIER_ENTERPRISE;
@@ -126,6 +131,22 @@ class Roleplays
             ? (int) $input['max_attempts']
             : RoleplayScenarioEntity::MAX_ATTEMPTS_CAP;
         $sourceSopId = is_string($input['source_sop_id'] ?? null) ? trim($input['source_sop_id']) : null;
+        if ($sourceSopId === '') {
+            $sourceSopId = null;
+        }
+        if ($sourceSopId !== null) {
+            if (!Uuid::isValid($sourceSopId)) {
+                throw new InvalidArgumentException('L’identifiant de la procédure source est invalide.');
+            }
+            $sopExists = $this->em->getConnection()->fetchOne(
+                'SELECT 1 FROM kb_item WHERE id = ? AND workspace_id = ?',
+                [Uuid::fromString($sourceSopId)->getBytes(), $workspace->getId()->getValue()->getBytes()],
+                [ParameterType::BINARY, ParameterType::BINARY],
+            );
+            if ($sopExists === false) {
+                throw new InvalidArgumentException('La procédure source sélectionnée est introuvable dans cette entreprise.');
+            }
+        }
 
         $rubric = self::normalizeRubric(is_array($input['rubric'] ?? null) ? $input['rubric'] : []);
 
@@ -201,7 +222,7 @@ class Roleplays
             $orig->getPassPercent(),
             $orig->getMaxMinutes(),
             $orig->getMaxAttempts(),
-            $orig->isCustomCompliance(),
+            $orig->isCustomCompliance() && $this->canUseCustomCompliance($target->getWorkspace()),
             $orig->getRubric(),
             $orig->getSourceSopId(),
         );
@@ -346,6 +367,8 @@ class Roleplays
     public static function normalizeRubric(array $raw): array
     {
         $out = [];
+        $seenIds = [];
+        $nextSeq = 1;
         foreach (array_values($raw) as $i => $entry) {
             if (!is_array($entry)) {
                 continue;
@@ -358,12 +381,20 @@ class Roleplays
             if ($weight < 1 || $weight > 100) {
                 throw new InvalidArgumentException('Le poids de chaque critère doit être compris entre 1 et 100.');
             }
-            $id = is_string($entry['id'] ?? null) && trim($entry['id']) !== ''
-                ? preg_replace('/[^a-zA-Z0-9_-]/', '', trim($entry['id'])) ?: ('crit_' . ($i + 1))
-                : 'crit_' . ($i + 1);
+            $candidate = is_string($entry['id'] ?? null) && trim($entry['id']) !== ''
+                ? (preg_replace('/[^a-zA-Z0-9_-]/', '', trim($entry['id'])) ?: '')
+                : '';
+            $id = mb_substr($candidate, 0, 40);
+            if ($id === '' || isset($seenIds[$id])) {
+                do {
+                    $id = 'crit_' . $nextSeq;
+                    $nextSeq++;
+                } while (isset($seenIds[$id]));
+            }
+            $seenIds[$id] = true;
 
             $out[] = [
-                'id' => mb_substr($id, 0, 40),
+                'id' => $id,
                 'label' => mb_substr($label, 0, 140),
                 'description' => mb_substr(ProviderNames::hide(trim((string) ($entry['description'] ?? ''))), 0, 500),
                 'weight' => $weight,
