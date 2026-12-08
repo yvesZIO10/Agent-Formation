@@ -162,6 +162,9 @@ final class RoleplayLiveTest extends HttpTestCase
         self::assertSame(4, (int) $storedCap);
         self::assertTrue($voices->signal($voiceId, true));
 
+        // 4b. Open a voice session owned by another workspace/user and verify learner's /finish CANNOT close it (P0 #4)
+        $otherVoiceId = $voices->open($this->otherCompany->workspace, $this->otherCompany->learner, 'gpt-live-1.1', 5);
+
         // 5. Simulate an in-progress attempt and test finishAttempt (sanitization, duration cap, user isolation)
         $scenario = $this->em()->getRepository(RoleplayScenarioEntity::class)->findOneBy([
             'workspace' => $this->proCompany->workspace,
@@ -191,13 +194,14 @@ final class RoleplayLiveTest extends HttpTestCase
         );
         self::assertSame(422, $wrongUser->getStatusCode());
 
-        // Learner finishes attempt: duration is clamped to max_minutes*60 (240s) and provider names are hidden
+        // Learner finishes attempt passing ANOTHER workspace's voice_id: duration is clamped and foreign voice_id stays open!
         $finish = $this->request(
             'POST',
             $basePath . '/attempts/' . $attempt1Id . '/finish',
             $this->proCompany->learner,
             [
                 'duration_seconds' => 999,
+                'voice_id' => $otherVoiceId,
                 'transcript' => [
                     ['role' => 'persona', 'text' => 'Bonjour, ma commande est en retard.', 't_sec' => 2],
                     ['role' => 'learner', 'text' => 'Je comprends, je vérifie tout de suite.', 't_sec' => 10],
@@ -205,6 +209,13 @@ final class RoleplayLiveTest extends HttpTestCase
             ],
         );
         self::assertSame(200, $finish->getStatusCode());
+        $otherEndedAt = $this->connection()->fetchOne(
+            'SELECT ended_at FROM live_voice WHERE id = ?',
+            [Uuid::fromString($otherVoiceId)->getBytes()],
+            [ParameterType::BINARY],
+        );
+        self::assertNull($otherEndedAt, 'A learner must never be able to close another workspace/user live_voice session.');
+        self::assertTrue($voices->signalForOwner($otherVoiceId, $this->otherCompany->workspace, $this->otherCompany->learner, true));
         $finData = json_decode((string) $finish->getBody(), true)['data'] ?? [];
         self::assertSame(240, $finData['attempt']['duration_seconds'] ?? null);
         self::assertSame('completed', $finData['attempt']['status'] ?? null);

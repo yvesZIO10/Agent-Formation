@@ -53838,3 +53838,6 @@ msgstr "Voir la transcription"
 
 msgid "Interlocutor"
 msgstr "Interlocuteur"
+
+msgid "The audio connection was interrupted. Your exchange has been saved."
+msgstr "La connexion audio a été interrompue. Votre échange a été enregistré."

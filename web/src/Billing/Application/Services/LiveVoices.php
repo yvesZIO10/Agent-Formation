@@ -57,17 +57,39 @@ class LiveVoices
      */
     public function signal(string $id, bool $end): bool
     {
+        return $this->settleSignal($id, $end, null, null);
+    }
+
+    /**
+     * Lot 17, PR 17.2: Scoped signal used by authenticated learner endpoints (e.g. roleplay `/finish`)
+     * so a caller can only close a `live_voice` row belonging to their own `(workspace_id, user_id)`.
+     */
+    public function signalForOwner(string $id, WorkspaceEntity $workspace, UserEntity $user, bool $end): bool
+    {
+        return $this->settleSignal($id, $end, $workspace, $user);
+    }
+
+    private function settleSignal(string $id, bool $end, ?WorkspaceEntity $ownerWorkspace, ?UserEntity $ownerUser): bool
+    {
         $db = $this->em->getConnection();
         $bytes = Uuid::fromString($id)->getBytes();
-        $row = $db->transactional(static function () use ($db, $bytes, $end): ?array {
-            $row = $db->fetchAssociative(
-                'SELECT workspace_id, user_id, model, max_minutes,'
-                    . ' TIMESTAMPDIFF(MICROSECOND, paid_until, LEAST(NOW(3), started_at + INTERVAL max_minutes MINUTE)) / 60e6 AS minutes,'
-                    . ' (NOW(3) >= started_at + INTERVAL max_minutes MINUTE) AS cap_reached'
-                    . ' FROM live_voice WHERE id = ? AND ended_at IS NULL FOR UPDATE',
-                [$bytes],
-                [ParameterType::BINARY],
-            );
+        $row = $db->transactional(static function () use ($db, $bytes, $end, $ownerWorkspace, $ownerUser): ?array {
+            $sql = 'SELECT workspace_id, user_id, model, max_minutes,'
+                . ' TIMESTAMPDIFF(MICROSECOND, paid_until, LEAST(NOW(3), started_at + INTERVAL max_minutes MINUTE)) / 60e6 AS minutes,'
+                . ' (NOW(3) >= started_at + INTERVAL max_minutes MINUTE) AS cap_reached'
+                . ' FROM live_voice WHERE id = ? AND ended_at IS NULL';
+            $params = [$bytes];
+            $types = [ParameterType::BINARY];
+            if ($ownerWorkspace !== null && $ownerUser !== null) {
+                $sql .= ' AND workspace_id = ? AND user_id = ?';
+                $params[] = $ownerWorkspace->getId()->getValue()->getBytes();
+                $params[] = $ownerUser->getId()->getValue()->getBytes();
+                $types[] = ParameterType::BINARY;
+                $types[] = ParameterType::BINARY;
+            }
+            $sql .= ' FOR UPDATE';
+
+            $row = $db->fetchAssociative($sql, $params, $types);
             if ($row === false) {
                 return null;
             }
@@ -83,7 +105,7 @@ class LiveVoices
             return $row;
         });
         if ($row === null) {
-            return true;
+            return $ownerWorkspace === null;
         }
         $ended = (bool) $row['should_end'];
         // A visitor of an Agent Live signs in to nothing: the call is settled within its company.

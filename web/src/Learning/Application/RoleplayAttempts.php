@@ -218,7 +218,7 @@ class RoleplayAttempts
 
         if ($voiceId !== null && trim($voiceId) !== '') {
             try {
-                $this->voices->signal(trim($voiceId), true);
+                $this->voices->signalForOwner(trim($voiceId), $course->getWorkspace(), $user, true);
             } catch (\Throwable) {
                 // Best-effort settlement: never lose the learner's recorded transcript.
             }

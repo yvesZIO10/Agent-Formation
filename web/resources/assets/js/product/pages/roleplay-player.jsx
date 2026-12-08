@@ -37,7 +37,10 @@ function statusMeta(status) {
  */
 export function RoleplayPlayer({ lesson, courseId, base, preview = false, onCourseUpdated }) {
     const endpoint = `${base}/catalogue/${courseId}/lessons/${lesson.id}/roleplay`;
-    const { data, error, loading, reload } = useResource(() => api('GET', endpoint), `${endpoint}`);
+    const { data, error, loading, reload } = useResource(
+        () => api('GET', endpoint).then((res) => res?.data ?? null),
+        `${endpoint}`,
+    );
 
     const [phase, setPhase] = useState('idle'); // idle | connecting | live | saving | done
     const [muted, setMuted] = useState(false);
@@ -61,6 +64,7 @@ export function RoleplayPlayer({ lesson, courseId, base, preview = false, onCour
     const voiceIdRef = useRef(null);
     const transcriptRef = useRef([]);
     const googleBufRef = useRef({ learner: '', persona: '' });
+    const webrtcBufRef = useRef({ learner: '', persona: '' });
     const finishingRef = useRef(false);
 
     const pushTurn = useCallback((role, text) => {
@@ -74,14 +78,16 @@ export function RoleplayPlayer({ lesson, courseId, base, preview = false, onCour
         setTranscript(next);
     }, []);
 
-    const flushGoogleBuffers = useCallback(() => {
-        if (googleBufRef.current.learner.trim()) {
-            pushTurn('learner', googleBufRef.current.learner);
-            googleBufRef.current.learner = '';
-        }
-        if (googleBufRef.current.persona.trim()) {
-            pushTurn('persona', googleBufRef.current.persona);
-            googleBufRef.current.persona = '';
+    const flushBuffers = useCallback(() => {
+        for (const buf of [googleBufRef.current, webrtcBufRef.current]) {
+            if (buf.learner.trim()) {
+                pushTurn('learner', buf.learner);
+                buf.learner = '';
+            }
+            if (buf.persona.trim()) {
+                pushTurn('persona', buf.persona);
+                buf.persona = '';
+            }
         }
     }, [pushTurn]);
 
@@ -120,7 +126,7 @@ export function RoleplayPlayer({ lesson, courseId, base, preview = false, onCour
     const finishSession = useCallback(async ({ cancelled = false, notice = null } = {}) => {
         if (finishingRef.current) return;
         finishingRef.current = true;
-        flushGoogleBuffers();
+        flushBuffers();
 
         const attemptId = activeAttemptRef.current;
         const voiceId = voiceIdRef.current;
@@ -170,7 +176,7 @@ export function RoleplayPlayer({ lesson, courseId, base, preview = false, onCour
         } finally {
             finishingRef.current = false;
         }
-    }, [endpoint, flushGoogleBuffers, onCourseUpdated, reload, teardownMedia]);
+    }, [endpoint, flushBuffers, onCourseUpdated, reload, teardownMedia]);
 
     // Cleanup on unmount if learner navigates away mid-session.
     useEffect(() => () => {
@@ -197,6 +203,7 @@ export function RoleplayPlayer({ lesson, courseId, base, preview = false, onCour
         setTranscript([]);
         transcriptRef.current = [];
         googleBufRef.current = { learner: '', persona: '' };
+        webrtcBufRef.current = { learner: '', persona: '' };
         finishingRef.current = false;
         setPhase('connecting');
 
@@ -234,11 +241,36 @@ export function RoleplayPlayer({ lesson, courseId, base, preview = false, onCour
                         audioElRef.current.play().catch(() => {});
                     }
                 };
+                pc.onconnectionstatechange = () => {
+                    if ((pc.connectionState === 'failed' || pc.connectionState === 'disconnected') && activeAttemptRef.current && !finishingRef.current) {
+                        finishSession({
+                            cancelled: false,
+                            notice: {
+                                variant: 'warning',
+                                text: __('The audio connection was interrupted. Your exchange has been saved.'),
+                            },
+                        });
+                    }
+                };
                 const dc = pc.createDataChannel('oai-events');
                 dc.onmessage = (event) => {
                     let msg;
                     try { msg = JSON.parse(event.data); } catch { return; }
-                    if (msg.type === 'response.audio.delta' || msg.type === 'response.output_audio.delta') {
+                    if (msg.type === 'session.input_transcript.delta' && msg.delta) {
+                        webrtcBufRef.current.learner += msg.delta;
+                    } else if (msg.type === 'session.input_transcript.done') {
+                        const text = msg.transcript || webrtcBufRef.current.learner;
+                        webrtcBufRef.current.learner = '';
+                        if (text) pushTurn('learner', text);
+                    } else if (msg.type === 'session.output_transcript.delta' && msg.delta) {
+                        setSpeaking(true);
+                        webrtcBufRef.current.persona += msg.delta;
+                    } else if (msg.type === 'session.output_transcript.done') {
+                        setSpeaking(false);
+                        const text = msg.transcript || webrtcBufRef.current.persona;
+                        webrtcBufRef.current.persona = '';
+                        if (text) pushTurn('persona', text);
+                    } else if (msg.type === 'response.audio.delta' || msg.type === 'response.output_audio.delta') {
                         setSpeaking(true);
                     } else if (msg.type === 'response.done' || msg.type === 'response.audio.done' || msg.type === 'response.output_audio.done') {
                         setSpeaking(false);
@@ -270,6 +302,9 @@ export function RoleplayPlayer({ lesson, courseId, base, preview = false, onCour
                 const AudioCtx = window.AudioContext || window.webkitAudioContext;
                 const ctx = new AudioCtx();
                 audioCtxRef.current = ctx;
+                if (ctx.state === 'suspended') {
+                    await ctx.resume().catch(() => {});
+                }
                 const liveSock = await openGoogleLive({
                     socket: started.connection.socket,
                     token: started.connection.token,
@@ -281,16 +316,25 @@ export function RoleplayPlayer({ lesson, courseId, base, preview = false, onCour
                             setSpeaking(true);
                         } else if (type === 'interrupted') {
                             setSpeaking(false);
-                            flushGoogleBuffers();
+                            flushBuffers();
                         } else if (type === 'heard' && payload) {
                             googleBufRef.current.learner += payload;
                         } else if (type === 'said' && payload) {
                             googleBufRef.current.persona += payload;
                         } else if (type === 'turn') {
                             setSpeaking(false);
-                            flushGoogleBuffers();
+                            flushBuffers();
                         } else if (type === 'error' || type === 'closed') {
                             setSpeaking(false);
+                            if (activeAttemptRef.current && !finishingRef.current) {
+                                finishSession({
+                                    cancelled: false,
+                                    notice: {
+                                        variant: 'warning',
+                                        text: __('The audio connection was interrupted. Your exchange has been saved.'),
+                                    },
+                                });
+                            }
                         }
                     },
                 });
@@ -344,23 +388,35 @@ export function RoleplayPlayer({ lesson, courseId, base, preview = false, onCour
                 }, 60000);
             }
         } catch (err) {
-            teardownMedia();
-            setPhase('idle');
+            let notice;
             if (err?.status === 402) {
-                setSessionNotice({
+                notice = {
                     variant: 'destructive',
                     text: err?.message || __('Your company credit balance is exhausted. Contact your administrator to top up.'),
-                });
+                };
             } else if (err?.status === 403 || err?.status === 422) {
-                setSessionNotice({
+                notice = {
                     variant: 'warning',
                     text: err?.message || humanError(err),
-                });
+                };
+            } else if (err?.code === 'roleplay_voice_unavailable' || err?.status === 503) {
+                notice = {
+                    variant: 'warning',
+                    text: err?.message || humanError(err),
+                };
             } else {
-                setSessionNotice({
+                notice = {
                     variant: 'destructive',
                     text: humanError(err),
-                });
+                };
+            }
+
+            if (activeAttemptRef.current || voiceIdRef.current) {
+                await finishSession({ cancelled: true, notice });
+            } else {
+                teardownMedia();
+                setPhase('idle');
+                setSessionNotice(notice);
             }
         }
     };
