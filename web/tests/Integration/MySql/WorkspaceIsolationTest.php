@@ -104,6 +104,10 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/mcp-tokens',
         'POST /api/workspaces/[uuid:id]/mcp-tokens',
         'DELETE /api/workspaces/[uuid:id]/mcp-tokens/[uuid:tid]',
+        // Lot 16, PR 16.1: Workspace Copilot C6 friction insights & unanswered gaps.
+        'GET /api/workspaces/[uuid:id]/copilot/insights',
+        'POST /api/workspaces/[uuid:id]/copilot/gaps/[uuid:gid]/dismiss',
+        'POST /api/workspaces/[uuid:id]/copilot/gaps/[uuid:gid]/convert-draft',
         'PUT /api/workspaces/[uuid:id]/courses/[uuid:kid]/programme',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/sections',
         'PATCH /api/workspaces/[uuid:id]/courses/[uuid:kid]/sections/[uuid:nid]',
@@ -419,6 +423,9 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/billing/topup',
         'PUT /api/billing/caps',
         'DELETE /api/billing/subscription',
+        // Lot 16, PR 16.1: Live In-The-Flow Copilot resolution & step feedback (scoped via active workspace header).
+        'POST /api/copilot/resolve',
+        'POST /api/copilot/feedback',
     ];
 
     /** B is named in the body. */

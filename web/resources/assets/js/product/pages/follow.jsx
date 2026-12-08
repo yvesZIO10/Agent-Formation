@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarClock, ChartNoAxesColumn, Download, Flag, MessageCircleQuestion, ShieldCheck, TrendingUp } from 'lucide-react';
+import { CalendarClock, ChartNoAxesColumn, Compass, Download, Flag, MessageCircleQuestion, ShieldCheck, TrendingUp } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { Forbidden, PageHeader, SideSubMenuLayout } from '../common';
 import { api, canFollow, canManage, canSeeTeams, useResource } from '../lib';
@@ -13,6 +13,7 @@ import { ModerationPanel } from './moderation';
 import { QuestionsPanel } from './questions';
 import { TrackingPanel } from './tracking';
 import { ValueDashboardPanel } from './value-dashboard';
+import { CopilotInsightsPanel } from './copilot-insights';
 
 /**
  * Unified learner-follow & operations hub combining Tracking, Assignments,
@@ -31,7 +32,7 @@ export function FollowHub({ activeTab = 'tracking' }) {
 
     const allowedHere = activeTab === 'certificates'
         ? allowManage
-        : activeTab === 'questions' || activeTab === 'moderation' || activeTab === 'value'
+        : activeTab === 'questions' || activeTab === 'moderation' || activeTab === 'value' || activeTab === 'copilot'
             ? allowStaff
             : allowFollow;
 
@@ -137,6 +138,16 @@ export function FollowHub({ activeTab = 'tracking' }) {
             tone: 'neutral',
             badgeTooltip: null,
         },
+        allowStaff && {
+            key: 'copilot',
+            to: '/app/copilot',
+            icon: Compass,
+            label: __('Copilot'),
+            loaded: false,
+            count: null,
+            tone: 'neutral',
+            badgeTooltip: null,
+        },
     ].filter(Boolean), [
         allowFollow, allowStaff, allowManage,
         trackingRes.data, lateCount, followedCount,
@@ -157,7 +168,9 @@ export function FollowHub({ activeTab = 'tracking' }) {
                         ? __('Certificates')
                         : activeTab === 'value'
                             ? __('Value & Audit')
-                            : __('Tracking');
+                            : activeTab === 'copilot'
+                                ? __('Copilot')
+                                : __('Tracking');
         return <><PageHeader title={forbiddenTitle} /><Forbidden /></>;
     }
 
@@ -272,6 +285,9 @@ export function FollowHub({ activeTab = 'tracking' }) {
                     )}
                     {activeTab === 'value' && (
                         <ValueDashboardPanel base={base} />
+                    )}
+                    {activeTab === 'copilot' && (
+                        <CopilotInsightsPanel base={base} />
                     )}
                 </div>
             </SideSubMenuLayout>
