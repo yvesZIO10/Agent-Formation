@@ -58,6 +58,10 @@ class WorkspaceEntity
     #[ORM\Column(name: 'kind_review_required', type: Types::BOOLEAN, options: ['default' => false])]
     private bool $kindReviewRequired = false;
 
+    /** Lot 14, PR 14.4: Opt-in automatic PII blur on local agent & Cloud Capture (Enterprise tier, default OFF). */
+    #[ORM\Column(name: 'auto_pii_blur', type: Types::BOOLEAN, options: ['default' => false])]
+    private bool $autoPiiBlur = false;
+
     /** Where the logo of the company is kept in the media bucket (lot 5, D), or null. */
     #[ORM\Column(name: 'logo_key', type: Types::STRING, length: 255, nullable: true)]
     private ?string $logoKey = null;
@@ -155,6 +159,18 @@ class WorkspaceEntity
     public function getAuthzVersion(): int
     {
         return $this->authzVersion;
+    }
+
+    public function isAutoPiiBlur(): bool
+    {
+        return $this->autoPiiBlur;
+    }
+
+    public function setAutoPiiBlur(bool $enabled): self
+    {
+        $this->autoPiiBlur = $enabled;
+
+        return $this;
     }
 
     public function revokeAuthorizations(): void

@@ -37,6 +37,7 @@ class TrainingRequestResource implements JsonSerializable
             // The sample file: the agent fetches it from /api/agent/requests/{id}/file when a page asks for a file.
             'fichier' => ($sample = $this->request->getSample()) === null ? null : ['nom' => $sample->getName(), 'taille' => $sample->getSize()],
             'is_rehearsed' => $this->request->isRehearsed(),
+            'auto_pii_blur' => $this->request->getWorkspace()->isAutoPiiBlur(),
             'created_at' => new DateTimeResource($this->request->getCreatedAt()),
         ] + ($this->video === null ? [] : [
             'video' => ['id' => (string) $this->video->getId(), 'status' => $this->video->getStatus()],

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Check, Copy, KeyRound, Lock, Plus, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
+import { Check, Copy, EyeOff, KeyRound, Lock, Plus, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';
@@ -44,15 +44,19 @@ export function IdentityProvisioningSection({ base }) {
     const [ruleDueDays, setRuleDueDays] = useState('14');
     const [creatingRule, setCreatingRule] = useState(false);
 
+    const [privacy, setPrivacy] = useState(null);
+    const [savingPrivacy, setSavingPrivacy] = useState(false);
+
     const loadAll = useCallback(async () => {
         setLoading(true);
         setError(null);
         try {
-            const [ssoRes, scimRes, rulesRes, choicesRes] = await Promise.all([
+            const [ssoRes, scimRes, rulesRes, choicesRes, privacyRes] = await Promise.all([
                 api('GET', `${base}/sso`),
                 api('GET', `${base}/scim/tokens`),
                 api('GET', `${base}/onboarding-rules`),
                 api('GET', `${base}/assignments/choices`).catch(() => ({ data: { items: [], teams: [] } })),
+                api('GET', `${base}/privacy`),
             ]);
             const s = ssoRes.data;
             setSso(s);
@@ -65,6 +69,7 @@ export function IdentityProvisioningSection({ base }) {
 
             setScim(scimRes.data);
             setRules(rulesRes.data || []);
+            setPrivacy(privacyRes.data);
             const ch = choicesRes.data || { items: [], teams: [] };
             setChoices(ch);
             if (!ruleItem && ch.items?.length > 0) {
@@ -193,6 +198,19 @@ export function IdentityProvisioningSection({ base }) {
             await loadAll();
         } catch (err) {
             toast.error(humanError(err));
+        }
+    };
+
+    const toggleAutoPiiBlur = async (checked) => {
+        setSavingPrivacy(true);
+        try {
+            const res = await api('PUT', `${base}/privacy`, { auto_pii_blur: Boolean(checked) });
+            setPrivacy(res.data);
+            toast.success(checked ? __('Automatic PII blur enabled.') : __('Automatic PII blur disabled.'));
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setSavingPrivacy(false);
         }
     };
 
@@ -461,6 +479,44 @@ export function IdentityProvisioningSection({ base }) {
                             </li>
                         ))}
                     </ul>
+                )}
+            </Card>
+            {/* 4. Automatic PII Blur (Opt-in, Enterprise) */}
+            <Card className="grid min-w-0 gap-4 p-5 sm:p-6" data-testid="pii-blur-card">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                        <EyeOff className="size-4 shrink-0 text-primary" aria-hidden />
+                        <h2 className="text-base font-semibold text-label-1">{__('Automatic PII blur (opt-in)')}</h2>
+                    </div>
+                    <Badge variant={privacy?.auto_pii_blur ? 'success' : 'neutral'} data-testid="pii-blur-status-badge">
+                        {privacy?.auto_pii_blur ? __('Enabled') : __('Disabled')}
+                    </Badge>
+                </div>
+                <p className="text-sm text-label-2">
+                    {__('Detect and blur sensitive fields, email addresses, IBANs, payment cards (Luhn-checked), phone numbers and tokens locally on the desktop agent and cloud browser before upload.')}
+                </p>
+
+                {!privacy?.entitled ? (
+                    <Alert variant="warning" className="min-w-0" data-testid="pii-blur-upgrade-notice">
+                        <Lock className="size-4 shrink-0 text-warning" aria-hidden />
+                        <p className="min-w-0 flex-1 text-sm text-label-1">
+                            {__('Automatic local PII blurring before upload is included in the Enterprise plan.')}
+                        </p>
+                    </Alert>
+                ) : (
+                    <label className="flex items-start gap-3 rounded-lg border border-stroke p-3 text-sm">
+                        <Switch
+                            checked={Boolean(privacy?.auto_pii_blur)}
+                            disabled={savingPrivacy}
+                            onCheckedChange={toggleAutoPiiBlur}
+                            className="mt-0.5"
+                            data-testid="pii-blur-switch"
+                        />
+                        <span>
+                            <span className="font-medium text-label-1">{__('Blur personal data automatically before upload')}</span>
+                            <span className="block text-xs text-label-3">{__('Off by default. When enabled, PII is masked locally on both Windows captures and Cloud Capture Web before any media or guide is stored.')}</span>
+                        </span>
+                    </label>
                 )}
             </Card>
         </div>

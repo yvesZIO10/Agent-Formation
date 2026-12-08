@@ -17,6 +17,7 @@ use InvalidArgumentException;
 use Learning\Application\DemoBrowserClient;
 use Learning\Application\SimulationBuilder;
 use RuntimeException;
+use Shared\Domain\PiiRedactor;
 use Shared\Domain\ProviderNames;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
@@ -125,6 +126,9 @@ final class CloudCaptureRunner
 
         $allowedDomains = array_values(array_unique([$session->getDomain(), $targetDomain]));
 
+        $autoPiiBlur = $workspace->isAutoPiiBlur()
+            && $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_PII_AUTO_BLUR);
+
         $payload = [
             'mode' => $normalizedMode,
             'url' => $targetUrl,
@@ -137,6 +141,7 @@ final class CloudCaptureRunner
             'max_duration_ms' => isset($options['max_duration_ms']) ? (int) $options['max_duration_ms'] : 90_000,
             'capture_before_screenshots' => $options['capture_before_screenshots'] ?? true,
             'expect_authenticated' => true,
+            'auto_pii_blur' => $autoPiiBlur,
         ];
 
         $runId = (string) new Id();
@@ -163,6 +168,9 @@ final class CloudCaptureRunner
         $elapsedMs = (int) round((microtime(true) - $startedAt) * 1000);
 
         $guide = self::sanitizeGuide(is_array($raw['guide'] ?? null) ? $raw['guide'] : []);
+        if ($autoPiiBlur) {
+            $guide = PiiRedactor::redactGuide($guide);
+        }
 
         if (($raw['auth_required'] ?? false) === true) {
             $session->markNeedsReauth();

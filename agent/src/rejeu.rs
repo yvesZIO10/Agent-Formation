@@ -354,7 +354,7 @@ pub fn saisie_attendue_sure(etape: &Etape) -> Option<String> {
         return None;
     }
     let val = etape.valeur.trim();
-    if val.is_empty() {
+    if val.is_empty() || crate::pii::contient_pii(val) {
         return None;
     }
     Some(val.chars().take(500).collect())

@@ -12,6 +12,7 @@ mod journal;
 mod jpeg;
 mod mcp;
 mod navigateur;
+mod pii;
 mod plateforme;
 mod poste;
 mod rejeu;

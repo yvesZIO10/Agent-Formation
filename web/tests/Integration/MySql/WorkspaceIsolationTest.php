@@ -97,6 +97,9 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/onboarding-rules',
         'POST /api/workspaces/[uuid:id]/onboarding-rules',
         'DELETE /api/workspaces/[uuid:id]/onboarding-rules/[uuid:rid]',
+        // Lot 14, PR 14.4: Workspace privacy opt-in automatic PII blur.
+        'GET /api/workspaces/[uuid:id]/privacy',
+        'PUT /api/workspaces/[uuid:id]/privacy',
         'PUT /api/workspaces/[uuid:id]/courses/[uuid:kid]/programme',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/sections',
         'PATCH /api/workspaces/[uuid:id]/courses/[uuid:kid]/sections/[uuid:nid]',

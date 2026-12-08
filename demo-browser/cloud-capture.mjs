@@ -16,6 +16,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { applyLocalPiiBlur, redactGuideSteps } from './pii-blur.mjs';
 
 export const ALLOWED_CAPTURE_MODES = new Set(['explore', 'rehearse', 'record']);
 const ALLOWED_STEP_ACTIONS = new Set([
@@ -717,10 +718,15 @@ export async function runCloudCapture({
             }
         }
 
+        const autoPiiBlur = body.auto_pii_blur === true;
         let posterBuf = null;
         let latestJpeg = null;
         let framesWritten = 0;
         const startedAt = Date.now();
+
+        if (autoPiiBlur) {
+            await applyLocalPiiBlur(page);
+        }
 
         if (mode === 'record') {
             await page.evaluate(buildSyntheticCursorScript()).catch(() => {});
@@ -813,6 +819,10 @@ export async function runCloudCapture({
                 };
             }
 
+            if (autoPiiBlur) {
+                await applyLocalPiiBlur(page);
+            }
+
             let beforeB64 = null;
             if (captureBeforeScreenshots) {
                 const shot = await page.screenshot({ type: 'jpeg', quality: 72 }).catch(() => null);
@@ -870,6 +880,9 @@ export async function runCloudCapture({
                     const nextSafe = await validateNavigationUrl(step.url, allowedDomains);
                     await page.goto(nextSafe, { waitUntil: 'domcontentloaded', timeout: 15_000 });
                     await page.waitForLoadState('networkidle', { timeout: 3500 }).catch(() => {});
+                    if (autoPiiBlur) {
+                        await applyLocalPiiBlur(page);
+                    }
                     if (mode === 'record') {
                         await page.evaluate(buildSyntheticCursorScript()).catch(() => {});
                     }
@@ -991,7 +1004,8 @@ export async function runCloudCapture({
             viewport: { width, height },
             url: finalUrl,
             title,
-            steps: guideSteps,
+            auto_pii_blur: autoPiiBlur,
+            steps: autoPiiBlur ? redactGuideSteps(guideSteps) : guideSteps,
         };
 
         if (mode !== 'record') {
