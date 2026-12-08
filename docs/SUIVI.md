@@ -8,7 +8,7 @@ Dernière mise à jour : 08/12/2026, avec la **PR 15.2** (Lot 15 clôturé — O
 
 ## 1. En un coup d'œil
 
-- **Lot 17 — PR 17.2 : 5e surface vocale `'roleplay'` (`LiveSessions` OpenAI WebRTC + Google Gemini Live), plafond `max_minutes` par session (`LiveVoices`) et écran vocal apprenant neutre (`RoleplayPlayer`)** (◐, branche `feat/lot17-pr2-roleplay-live`, en cours de validation QA).
+- **Lot 17 — PR 17.2 : 5e surface vocale `'roleplay'` (`LiveSessions` OpenAI WebRTC + Google Gemini Live), plafond `max_minutes` par session (`LiveVoices`) et écran vocal apprenant neutre (`RoleplayPlayer`)** (☑, validée QA et fusionnée le 08/12).
   - **Runtime vocal & Crédit Unifié (`Version20261208120000`, `LiveVoices`, `LiveSessions`, `RoleplayAttempts`, `CatalogueRoleplayRequestHandler`)** : ajout de `live_voice.max_minutes` pour imposer le coupe-circuit serveur (<= 5 min), 5e surface `'roleplay'` (`option.live.roleplay` dans `admin/settings.jsx`), pré-contrôle crédit unifié (`402 credits_exhausted` / `member_credit_cap`), plafond `max_attempts <= 3`, neutralité stricte (`ProviderNames::hide()`), en-têtes `Cache-Control: no-store, private` et routes classées dans `WorkspaceIsolationTest`.
   - **Écran apprenant neutre (`roleplay-player.jsx` dans `course-preview.jsx`)** : brief persona/contexte/objectif, console vocale compatible WebRTC et `googleLive.js`, minuterie décomptée avec arrêt automatique, heartbeat crédit 60 s, transcription horodatée en direct et historique des essais.
 - **Lot 17 — PR 17.1 : Mises en situation Orales IA — Socle (`LessonEntity::ROLEPLAY`, tables `roleplay_scenario` / `roleplay_attempt`), outil `draft_roleplay_from_sop` et éditeur de grille créateur** (☑, validée QA et fusionnée le 08/12, `#316`).
