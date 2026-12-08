@@ -33,18 +33,26 @@ export const Skeleton = ({ className, ...props }) => (
     <div className={cn('animate-pulse rounded-md bg-muted', className)} {...props} />
 );
 
-export const Progress = ({ value, className, ...props }) => (
-    <ProgressPrimitive.Root
-        value={Math.min(value || 0, 100)}
-        className={cn('h-1.5 w-full overflow-hidden rounded-full bg-muted', className)}
-        {...props}
-    >
-        <ProgressPrimitive.Indicator
-            className={cn('h-full w-full transition-transform', value >= 100 ? 'bg-destructive' : value >= 80 ? 'bg-warning' : 'bg-primary')}
-            style={{ transform: `translateX(-${100 - Math.min(value || 0, 100)}%)` }}
-        />
-    </ProgressPrimitive.Root>
-);
+export const Progress = ({ value, tone = 'quota', className, ...props }) => {
+    const pct = Math.min(value || 0, 100);
+    const barTone = tone === 'positive'
+        ? (pct >= 100 ? 'bg-success' : 'bg-primary')
+        : tone === 'warning'
+            ? 'bg-warning'
+            : (pct >= 100 ? 'bg-destructive' : pct >= 80 ? 'bg-warning' : 'bg-primary');
+    return (
+        <ProgressPrimitive.Root
+            value={pct}
+            className={cn('h-1.5 w-full overflow-hidden rounded-full bg-muted', className)}
+            {...props}
+        >
+            <ProgressPrimitive.Indicator
+                className={cn('h-full w-full transition-transform', barTone)}
+                style={{ transform: `translateX(-${100 - pct}%)` }}
+            />
+        </ProgressPrimitive.Root>
+    );
+};
 
 const alert = cva('flex gap-3 rounded-md border p-3 text-sm [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0', {
     variants: {

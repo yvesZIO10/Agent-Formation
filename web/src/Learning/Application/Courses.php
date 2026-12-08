@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Learning\Application;
 
 use Agent\Application\MediaPlayback;
+use Agent\Domain\Entities\MediaAssetEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Infrastructure\MediaStore;
 use Doctrine\ORM\EntityManagerInterface;
@@ -499,9 +500,21 @@ class Courses
         }
         $type = is_string($input['type'] ?? null) ? $input['type'] : '';
         $title = is_string($input['title'] ?? null) ? trim($input['title']) : '';
-        // A tutorial lesson takes the title of its tutorial when none is given.
-        if ($title === '' && $type === LessonEntity::TUTORIAL) {
-            $title = $this->tutorialTitle($this->request($input['request_id'] ?? null, $course->getWorkspace()));
+        // A tutorial or simulation lesson takes the title of its tutorial when none is given.
+        if ($title === '' && in_array($type, [LessonEntity::TUTORIAL, LessonEntity::SIMULATION], true)) {
+            if ($type === LessonEntity::SIMULATION && is_string($input['asset_id'] ?? null) && trim($input['asset_id']) !== '') {
+                try {
+                    $asset = $this->em->find(MediaAssetEntity::class, new Id(trim($input['asset_id'])));
+                    if ($asset !== null && $asset->getWorkspace()->getId()->equals($course->getWorkspace()->getId())) {
+                        $title = $this->tutorialTitle($asset->getTrainingRequest());
+                    }
+                } catch (InvalidArgumentException) {
+                    // Fall through to request_id lookup below.
+                }
+            }
+            if ($title === '') {
+                $title = $this->tutorialTitle($this->request($input['request_id'] ?? null, $course->getWorkspace()));
+            }
         }
         if ($title === '' && $type === LessonEntity::QUIZ) {
             $title = 'Quiz';
@@ -798,6 +811,34 @@ class Courses
                     $lesson->show($this->library->latest($request) ?? throw new InvalidArgumentException('This tutorial has no video ready.'));
                 }
                 break;
+            case LessonEntity::SIMULATION:
+                if ($new || $given('request_id') || $given('asset_id')) {
+                    $asset = null;
+                    if (is_string($input['asset_id'] ?? null) && trim($input['asset_id']) !== '') {
+                        try {
+                            $candidate = $this->em->find(MediaAssetEntity::class, new Id(trim($input['asset_id'])));
+                            if ($candidate !== null && $candidate->getWorkspace()->getId()->equals($lesson->getWorkspace()->getId())) {
+                                $asset = $candidate;
+                            }
+                        } catch (InvalidArgumentException) {
+                            $asset = null;
+                        }
+                    }
+                    if ($asset === null) {
+                        $request = $this->request($input['request_id'] ?? null, $lesson->getWorkspace());
+                        $asset = $this->library->latest($request);
+                    }
+                    if ($asset === null) {
+                        throw new InvalidArgumentException('Ce tutoriel n’a pas encore d’enregistrement prêt pour une simulation.');
+                    }
+                    $pass = isset($input['pass_percent']) && is_numeric($input['pass_percent'])
+                        ? (int) $input['pass_percent']
+                        : $lesson->getSimulationPassPercent();
+                    $lesson->showSimulation($asset, $pass);
+                } elseif ($given('pass_percent') && is_numeric($input['pass_percent'])) {
+                    $lesson->setSimulationPassPercent((int) $input['pass_percent']);
+                }
+                break;
             case LessonEntity::TEXT:
                 if ($given('body')) {
                     $lesson->write(is_string($input['body']) ? $input['body'] : throw new InvalidArgumentException('body is a text.'));
@@ -992,6 +1033,14 @@ class Courses
             LessonEntity::WEBINAR => [
                 'webinar_id' => $lesson->getWebinarId(),
                 'webinar' => $this->webinars->lmsSummary($lesson->getWorkspace(), $lesson->getWebinarId()),
+            ],
+            LessonEntity::SIMULATION => [
+                'request_id' => $video === null ? null : (string) $video->getTrainingRequest()->getId(),
+                'video_id' => $video === null ? null : (string) $video->getId(),
+                'pass_percent' => $lesson->getSimulationPassPercent(),
+                'step_count' => is_array($video?->getSimulationManifest()['steps'] ?? null)
+                    ? count($video->getSimulationManifest()['steps'])
+                    : 0,
             ],
             default => [],
         });

@@ -36,11 +36,13 @@ class LessonEntity implements WorkspaceScoped
     public const QUIZ = 'quiz';
     /** A live AI webinar (and its post-session replay) embedded in a course (lot 10, PR 4). */
     public const WEBINAR = 'webinar';
+    /** Lot 13, PR 13.2: Interactive clickable simulation (DemoBox Mirror Niveau 1). */
+    public const SIMULATION = 'simulation';
     /** A planned placeholder lesson (« à produire ») that blocks publication until fulfilled (PR 4). */
     public const PLANNED = 'planned';
-    public const TYPES = [self::TUTORIAL, self::TEXT, self::LINK, self::AUDIO, self::DOCUMENT, self::VIDEO, self::QUIZ, self::WEBINAR, self::PLANNED];
+    public const TYPES = [self::TUTORIAL, self::TEXT, self::LINK, self::AUDIO, self::DOCUMENT, self::VIDEO, self::QUIZ, self::WEBINAR, self::SIMULATION, self::PLANNED];
     /** Concrete (non-planned) lesson kinds a planned slot can be fulfilled into. */
-    public const CONCRETE_TYPES = [self::TUTORIAL, self::TEXT, self::LINK, self::AUDIO, self::DOCUMENT, self::VIDEO, self::QUIZ, self::WEBINAR];
+    public const CONCRETE_TYPES = [self::TUTORIAL, self::TEXT, self::LINK, self::AUDIO, self::DOCUMENT, self::VIDEO, self::QUIZ, self::WEBINAR, self::SIMULATION];
     /** The kinds whose content is a file the creator sent. */
     public const WITH_FILE = [self::AUDIO, self::DOCUMENT, self::VIDEO];
 
@@ -89,6 +91,10 @@ class LessonEntity implements WorkspaceScoped
     /** The live webinar (and its replay) linked to a webinar lesson (lot 10, PR 4). */
     #[ORM\Column(name: 'webinar_id', type: Types::STRING, length: 36, nullable: true)]
     private ?string $webinarId = null;
+
+    /** Minimum pass percentage (1..100) for Evaluation mode on `SIMULATION` lessons (default 80). */
+    #[ORM\Column(name: 'simulation_pass_percent', type: Types::SMALLINT, nullable: true)]
+    private ?int $simulationPassPercent = null;
 
     /** Whether a learner may take the file of the lesson away: read in the page only, by default. */
     #[ORM\Column(type: Types::BOOLEAN)]
@@ -172,6 +178,28 @@ class LessonEntity implements WorkspaceScoped
     public function getWebinarId(): ?string
     {
         return $this->webinarId;
+    }
+
+    public function getSimulationPassPercent(): int
+    {
+        return $this->simulationPassPercent ?? 80;
+    }
+
+    public function setSimulationPassPercent(?int $percent): void
+    {
+        $this->simulationPassPercent = $percent === null ? 80 : max(1, min(100, $percent));
+        $this->updatedAt = new DateTimeImmutable();
+    }
+
+    public function showSimulation(MediaAssetEntity $video, ?int $passPercent = 80): void
+    {
+        $this->video = $video;
+        $this->body = null;
+        $this->url = null;
+        $this->file = null;
+        $this->webinarId = null;
+        $this->simulationPassPercent = $passPercent === null ? 80 : max(1, min(100, $passPercent));
+        $this->updatedAt = new DateTimeImmutable();
     }
 
     public function isDownloadable(): bool

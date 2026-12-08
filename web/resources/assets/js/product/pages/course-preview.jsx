@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Award, BookOpen, Calendar, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Clock, Download, ExternalLink, Eye, File, FileText, FileVideo, GraduationCap, Headphones, Link2, ListChecks, ListOrdered, ListVideo, Lock, Maximize2, MessageSquare, Minimize2, Paperclip, Radio, Sparkles, StickyNote, X } from 'lucide-react';
+import { ArrowLeft, Award, BookOpen, Calendar, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Clock, Download, ExternalLink, Eye, File, FileText, FileVideo, GraduationCap, Headphones, Link2, ListChecks, ListOrdered, ListVideo, Lock, Maximize2, MessageSquare, Minimize2, MousePointerClick, Paperclip, Radio, Sparkles, StickyNote, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -21,6 +21,7 @@ import { CourseReviews, RatingLine } from './reviews';
 import { LessonNotes } from './lesson-notes';
 import { LessonQuestions } from './questions';
 import { QuizPlayer, previewQuiz } from './quiz-player';
+import { SimulationPlayer } from './simulation-player';
 import { LearnerChat } from './assistant';
 
 const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.Player })));
@@ -29,10 +30,10 @@ const LessonGuide = lazy(() => import('../media/Player.jsx').then((m) => ({ defa
 const VideoFile = lazy(() => import('../media/VideoFile.jsx').then((m) => ({ default: m.VideoFile })));
 const PdfViewer = lazy(() => import('../media/PdfViewer.jsx').then((m) => ({ default: m.PdfViewer })));
 
-const icons = { tutorial: FileVideo, text: FileText, link: Link2, video: Clapperboard, audio: Headphones, document: File, quiz: ListChecks, webinar: Radio, planned: Clock };
+const icons = { tutorial: FileVideo, simulation: MousePointerClick, text: FileText, link: Link2, video: Clapperboard, audio: Headphones, document: File, quiz: ListChecks, webinar: Radio, planned: Clock };
 
 /** What a lesson is, in the words of who learns. */
-const kinds = () => ({ tutorial: __('Video'), video: __('Video'), audio: __('Audio'), document: __('PDF'), text: __('Reading'), link: __('Link'), quiz: __('Quiz'), webinar: __('Live webinar'), planned: __('À produire') });
+const kinds = () => ({ tutorial: __('Video'), simulation: __('Interactive simulation'), video: __('Video'), audio: __('Audio'), document: __('PDF'), text: __('Reading'), link: __('Link'), quiz: __('Quiz'), webinar: __('Live webinar'), planned: __('À produire') });
 
 /** « 3 lessons · 12 min », for a section. */
 function sectionLine(lessons) {
@@ -429,6 +430,8 @@ function LessonContent({ lesson, courseId, workspace, base, startAt = 0, onTime,
             );
         case 'quiz':
             return <QuizPlayer quizOf={quizOf} lessonId={lesson.id} />;
+        case 'simulation':
+            return <SimulationPlayer lesson={lesson} courseId={courseId} base={base} onCourseUpdated={onCourseUpdated} preview={preview} />;
         case 'webinar':
             return <WebinarLessonView lesson={lesson} courseId={courseId} base={base} onCourseUpdated={onCourseUpdated} preview={preview} onSale={onSale} />;
         case 'planned':
@@ -1015,18 +1018,18 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
     const hasRightColumn = showDockedAssistant ? railOpen : true;
 
     const lessonColumn = (
-        <div ref={top} className={cn('grid min-w-0 content-start gap-4', split ? 'mx-auto w-full max-w-5xl scroll-mt-6 px-4 py-5 sm:px-6 lg:py-7' : 'scroll-mt-20')}>
+        <div ref={top} className={cn('grid min-w-0 max-w-full content-start gap-4', split ? 'mx-auto w-full max-w-5xl scroll-mt-6 px-4 py-5 sm:px-6 lg:py-7' : 'scroll-mt-20')}>
             {split && <UnfoldSidebar className="-mt-2 mb-1" />}
             {banner}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <nav aria-label={__('You are here')} className="flex min-w-0 items-center gap-1 text-sm text-label-2">
+            <div className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-2">
+                <nav aria-label={__('You are here')} className="flex min-w-0 max-w-full flex-1 items-center gap-1 overflow-hidden text-sm text-label-2">
                     {crumb && (
                         <>
                             <Link to={crumb.to} className="shrink-0 hover:text-label-1">{crumb.label}</Link>
                             <ChevronRight className="size-3.5 shrink-0 text-label-3" aria-hidden />
                         </>
                     )}
-                    <button type="button" onClick={() => openLesson(null)} className="truncate hover:text-label-1">{course.title}</button>
+                    <button type="button" onClick={() => openLesson(null)} className="min-w-0 truncate text-left hover:text-label-1">{course.title}</button>
                 </nav>
                 {showDockedAssistant && !railOpen && (
                     <div className="flex items-center gap-1.5">
@@ -1050,9 +1053,9 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                     </div>
                 )}
             </div>
-            <div>
+            <div className="min-w-0">
                 <p className="text-xs font-medium text-label-3">{__('Lesson :n of :total', { n: index + 1, total: lessons.length })}</p>
-                <h1 className="text-2xl font-semibold tracking-tight">{lesson.title}</h1>
+                <h1 className="break-words text-2xl font-semibold tracking-tight">{lesson.title}</h1>
             </div>
             {finished}
             {lesson.locked
@@ -1070,7 +1073,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                     </div>
                 )
                 : <LessonContent key={`${lesson.id}:${asked?.n ?? 0}`} lesson={lesson} courseId={course.id} workspace={workspace} base={base} startAt={startAt} onTime={onTime || undefined} quizOf={quizOf} onCourseUpdated={onCourseUpdated} preview={!onRecord} onSale={Boolean(course.on_sale)} onMediaState={handleMediaState} onOpenSteps={openStepsTab} />}
-            {progress && !lesson.locked && !plays(lesson) && lesson.type !== 'quiz' && (
+            {progress && !lesson.locked && !plays(lesson) && lesson.type !== 'quiz' && lesson.type !== 'simulation' && (
                 mine?.completed
                     ? <p className="flex items-center gap-2 text-sm text-primary" data-testid="lesson-completed"><CheckCircle2 className="size-4" />{__('Lesson completed')}</p>
                     : <Button variant="outline" className="justify-self-start" onClick={() => onRecord(lesson.id, { completed: true })} data-testid="lesson-complete"><Check />{__('Mark as completed')}</Button>
@@ -1260,8 +1263,8 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
 
     if (split) {
         return (
-            <div ref={splitRef} className="subtle-scroll flex h-full min-h-0 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden" data-testid="lesson-preview">
-                <div className="subtle-scroll min-w-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">{lessonColumn}</div>
+            <div ref={splitRef} className="subtle-scroll flex h-full min-h-0 w-full max-w-full flex-col overflow-x-hidden overflow-y-auto lg:flex-row lg:overflow-hidden" data-testid="lesson-preview">
+                <div className="subtle-scroll min-w-0 max-w-full lg:min-h-0 lg:flex-1 lg:overflow-y-auto">{lessonColumn}</div>
                 {showDockedAssistant && railOpen && (
                     <RailResizeHandle
                         resizing={railResizing}

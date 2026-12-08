@@ -446,6 +446,45 @@ final class XapiConnector
         );
     }
 
+    /**
+     * Lot 13, PR 13.2: Records a DemoBox Mirror N1 interactive simulation evaluation attempt.
+     */
+    public function recordSimulationCompleted(
+        CourseEntity $course,
+        LessonEntity $lesson,
+        UserEntity $user,
+        int $scorePercent,
+        bool $passed,
+    ): void {
+        $score = max(0, min(100, $scorePercent));
+        $this->enqueueBestEffort(
+            $course->getWorkspace(),
+            $user->getEmail()->value,
+            $this->userName($user),
+            $passed ? 'passed' : 'failed',
+            $lesson->getTitle(),
+            [
+                'objectType' => 'Activity',
+                'id' => $this->activityIri("/xapi/courses/{$course->getId()}/simulations/{$lesson->getId()}"),
+                'definition' => [
+                    'type' => 'http://adlnet.gov/expapi/activities/simulation',
+                    'name' => ['fr-FR' => $lesson->getTitle()],
+                ],
+            ],
+            [
+                'score' => [
+                    'scaled' => round($score / 100, 4),
+                    'raw' => $score,
+                    'min' => 0,
+                    'max' => 100,
+                ],
+                'success' => $passed,
+                'completion' => true,
+            ],
+            $this->courseParentContext($course),
+        );
+    }
+
     /** Best-effort enqueue when a certificate is issued for a finished course or learning path. */
     public function recordCertificateEarned(
         WorkspaceEntity $workspace,

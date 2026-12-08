@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, Banknote, CircleAlert, CircleCheck, Clapperboard, Clock, Copy, Download, Eye, File, Search, FileText, FileVideo, Globe, GripVertical, Headphones, ImagePlus, Link2, ListChecks, Megaphone, Paperclip, Pencil, Plus, Radio, RefreshCw, Sparkles, Star, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Banknote, CircleAlert, CircleCheck, Clapperboard, Clock, Copy, Download, Eye, File, Search, FileText, FileVideo, Globe, GripVertical, Headphones, ImagePlus, Link2, ListChecks, Megaphone, MousePointerClick, Paperclip, Pencil, Plus, Radio, RefreshCw, Sparkles, Star, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading, SideSubMenuLayout } from '../common';
@@ -13,7 +13,7 @@ import { useSession } from '../shell';
 import { Button, buttonVariants } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
-import { Label, SearchField, Textarea } from '../ui/input';
+import { Label, NumberInput, SearchField, Textarea } from '../ui/input';
 import { Badge, badgeLink } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Switch } from '../ui/switch';
@@ -31,6 +31,7 @@ const NONE = 'none';
 
 const lessonTypes = () => ({
     tutorial: { label: __('Tutorial of the agent'), icon: FileVideo },
+    simulation: { label: __('Interactive simulation'), icon: MousePointerClick },
     text: { label: __('Written text'), icon: FileText },
     link: { label: __('Link or embed'), icon: Link2 },
     video: { label: __('Uploaded video'), icon: Clapperboard },
@@ -345,6 +346,7 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
     const withFile = WITH_FILE.includes(activeType);
     // A new tutorial lesson may take several tutorials, one lesson each; a lesson changed shows one.
     const [picked, setPicked] = useState(lesson.request_id ? [{ request_id: lesson.request_id, title: lesson.title }] : []);
+    const [passPercent, setPassPercent] = useState(lesson.pass_percent ?? 80);
     const [webinarId, setWebinarId] = useState(lesson.webinar_id ?? '');
     const many = fresh && activeType === 'tutorial' && picked.length > 1;
     const [title, setTitle] = useState(lesson.title ?? '');
@@ -385,6 +387,7 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
         }
         const content = {
             tutorial: { request_id: picked[0]?.request_id },
+            simulation: { request_id: picked[0]?.request_id, pass_percent: Number(passPercent) || 80 },
             text: { body },
             planned: { brief },
             link: { url },
@@ -454,12 +457,12 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
                             <p className="text-xs text-muted-foreground">{__('Choose a concrete type (video tutorial, text, quiz…) to fill this slot and unlock publication.')}</p>
                         </div>
                     )}
-                    {activeType === 'tutorial' && (
+                    {(activeType === 'tutorial' || activeType === 'simulation') && (
                         <>
                             <TutorialPicker
                                 tutorials={tutorials}
                                 chosen={picked}
-                                multiple={fresh}
+                                multiple={fresh && activeType === 'tutorial'}
                                 onChange={(list) => {
                                     setPicked(list);
                                     // The title follows the tutorial until the creator writes their own.
@@ -468,6 +471,22 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
                                     }
                                 }}
                             />
+                            {activeType === 'simulation' && (
+                                <div className="grid gap-1.5">
+                                    <Label htmlFor="simulation-pass-percent">{__('Minimum pass score (%)')}</Label>
+                                    <NumberInput
+                                        id="simulation-pass-percent"
+                                        min={1}
+                                        max={100}
+                                        value={passPercent}
+                                        onChange={(event) => setPassPercent(event.target.value)}
+                                        data-testid="simulation-pass-percent"
+                                    />
+                                    <p className="text-xs text-muted-foreground">
+                                        {__('Learners validate this lesson once they reach this score in Evaluation mode.')}
+                                    </p>
+                                </div>
+                            )}
                             {lesson.newer_video && (
                                 <p className="flex items-center gap-2 rounded-md bg-warning/15 px-3 py-2 text-xs text-warning">
                                     <RefreshCw className="size-3.5" aria-hidden />{__('This tutorial was filmed again. Save to take its new version.')}
@@ -843,7 +862,7 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                                     <ConfirmDialog
                                         trigger={<Button variant="ghost" size="icon-sm" aria-label={__('Delete :name', { name: lesson.title })}><Trash2 /></Button>}
                                         title={__('Delete :name?', { name: lesson.title })}
-                                        description={lesson.type === 'tutorial' ? __('The tutorial stays in your library.') : __('What this lesson holds is lost, its files too.')}
+                                        description={lesson.type === 'tutorial' || lesson.type === 'simulation' ? __('The tutorial stays in your library.') : __('What this lesson holds is lost, its files too.')}
                                         confirm={__('Delete')}
                                         onConfirm={() => call('DELETE', `/lessons/${lesson.id}`)}
                                     />
