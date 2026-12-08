@@ -51,7 +51,7 @@ class RevokeAdminWorkstationRequestHandler extends AdminApi implements RequestHa
             'workstation',
             (string) $ws->getId()->getValue(),
             (string) $ws->getWorkspace()->getId()->getValue(),
-            ['name' => mb_substr($ws->getName(), 0, 120)],
+            ['name' => mb_substr((string) $ws->getName()->value, 0, 120)],
         );
 
         return new JsonResponse(['data' => ['id' => $id, 'status' => 'revoked']]);
