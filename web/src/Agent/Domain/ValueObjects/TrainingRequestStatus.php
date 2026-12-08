@@ -17,6 +17,8 @@ namespace Agent\Domain\ValueObjects;
  */
 enum TrainingRequestStatus: string
 {
+    /** Lot 15, PR 15.1 (Criteria 14): draft submitted by external MCP client, awaiting human validation (never picked up by agents). */
+    case DRAFT = 'draft';
     case SUBMITTED = 'submitted';
     case EXPLORING = 'exploring';
     case PROPOSED = 'proposed';

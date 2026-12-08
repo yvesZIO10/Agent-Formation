@@ -521,7 +521,7 @@ export function IdentityProvisioningSection({ base }) {
                 )}
             </Card>
             {/* 5. DemoBox External MCP Server (Lot 15, PR 15.1) */}
-            <McpServerCard company={company} />
+            <McpServerCard base={base} />
         </div>
     );
 }

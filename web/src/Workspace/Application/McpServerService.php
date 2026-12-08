@@ -498,7 +498,7 @@ final class McpServerService
             : null;
 
         $actor = $token->getCreatedBy() ?? $workspace->getOwner();
-        $req = $this->trainingRequests->create($workspace, $actor, $prompt, $software, $url, $application);
+        $req = $this->trainingRequests->create($workspace, $actor, $prompt, $software, $url, $application, draft: true);
         $this->em->flush();
 
         return [

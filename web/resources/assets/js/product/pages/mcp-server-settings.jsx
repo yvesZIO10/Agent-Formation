@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Copy, KeyRound, Lock, Plug, Plus, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Copy, KeyRound, Lock, Plug, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';
@@ -13,10 +13,10 @@ import { Switch } from '../ui/switch';
  * Lot 15, PR 15.1: DemoBox external MCP Server settings card (`/mcp` Streamable HTTP,
  * workspace-scoped SHA-256 hashed tokens with `read` / `draft` scopes).
  */
-export function McpServerCard({ company }) {
+export function McpServerCard({ base }) {
     const mcpRes = useResource(
-        () => api('GET', `/api/workspaces/${company.id}/mcp-tokens`),
-        `ws-mcp-${company.id}`,
+        () => api('GET', `${base}/mcp-tokens`),
+        `ws-mcp-${base}`,
     );
 
     const [label, setLabel] = useState('');
@@ -26,11 +26,12 @@ export function McpServerCard({ company }) {
     const [copiedEndpoint, setCopiedEndpoint] = useState(false);
     const [copiedSecret, setCopiedSecret] = useState(false);
     const [copiedConfig, setCopiedConfig] = useState(false);
+    const [showConfigPreview, setShowConfigPreview] = useState(false);
 
-    if (mcpRes.loading) {
+    if (mcpRes.loading && !mcpRes.data) {
         return <Loading />;
     }
-    if (mcpRes.error) {
+    if (mcpRes.error && !mcpRes.data) {
         return <LoadError error={mcpRes.error} retry={mcpRes.reload} />;
     }
 
@@ -47,6 +48,14 @@ export function McpServerCard({ company }) {
             },
         },
     }, null, 2);
+
+    const exposedTools = [
+        __('Knowledge base'),
+        __('Courses'),
+        __('Tutorials'),
+        __('Value report'),
+        ...(data.can_draft ? [__('Draft requests')] : []),
+    ];
 
     const copyText = async (text, onDone) => {
         try {
@@ -69,7 +78,7 @@ export function McpServerCard({ company }) {
         setCreating(true);
         try {
             const scopes = allowDraft && data.can_draft ? ['read', 'draft'] : ['read'];
-            const res = await api('POST', `/api/workspaces/${company.id}/mcp-tokens`, {
+            const res = await api('POST', `${base}/mcp-tokens`, {
                 label: clean,
                 scopes,
             });
@@ -87,7 +96,7 @@ export function McpServerCard({ company }) {
 
     const revokeToken = async (tid) => {
         try {
-            await api('DELETE', `/api/workspaces/${company.id}/mcp-tokens/${tid}`);
+            await api('DELETE', `${base}/mcp-tokens/${tid}`);
             if (freshToken?.id === tid) {
                 setFreshToken(null);
             }
@@ -105,31 +114,33 @@ export function McpServerCard({ company }) {
                     <Plug className="size-4 shrink-0 text-primary" aria-hidden />
                     <h2 className="text-base font-semibold text-label-1">{__('DemoBox MCP Server')}</h2>
                 </div>
-                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    <Badge variant="neutral" className="max-w-full truncate font-mono text-xs" data-testid="mcp-endpoint-url">
-                        {endpointUrl}
-                    </Badge>
-                    <Button
-                        type="button"
-                        size="xs"
-                        variant="outline"
-                        onClick={() => copyText(endpointUrl, setCopiedEndpoint)}
-                        data-testid="copy-mcp-endpoint-btn"
-                    >
-                        {copiedEndpoint ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
-                        {copiedEndpoint ? __('Copied') : __('Copy')}
-                    </Button>
-                    <Button
-                        type="button"
-                        size="xs"
-                        variant="outline"
-                        onClick={() => copyText(clientConfigJson, setCopiedConfig)}
-                        data-testid="copy-mcp-config-btn"
-                    >
-                        {copiedConfig ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
-                        {copiedConfig ? __('Config copied') : __('Copy config')}
-                    </Button>
-                </div>
+                {data.entitled && (
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <Badge variant="default" className="max-w-full truncate font-mono text-xs" data-testid="mcp-endpoint-url">
+                            {endpointUrl}
+                        </Badge>
+                        <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            onClick={() => copyText(endpointUrl, setCopiedEndpoint)}
+                            data-testid="copy-mcp-endpoint-btn"
+                        >
+                            {copiedEndpoint ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+                            {copiedEndpoint ? __('Copied') : __('Copy')}
+                        </Button>
+                        <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            onClick={() => copyText(clientConfigJson, setCopiedConfig)}
+                            data-testid="copy-mcp-config-btn"
+                        >
+                            {copiedConfig ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+                            {copiedConfig ? __('Config copied') : __('Copy config')}
+                        </Button>
+                    </div>
+                )}
             </div>
 
             <p className="text-sm text-label-2">
@@ -145,6 +156,38 @@ export function McpServerCard({ company }) {
                 </Alert>
             ) : (
                 <>
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-label-3" data-testid="mcp-exposed-tools">
+                        <span className="font-medium text-label-2">{__('Exposed tools:')}</span>
+                        {exposedTools.map((toolLabel) => (
+                            <Badge key={toolLabel} variant="outline">{toolLabel}</Badge>
+                        ))}
+                    </div>
+
+                    <div className="grid min-w-0 gap-2">
+                        <div>
+                            <Button
+                                type="button"
+                                size="xs"
+                                variant="ghost"
+                                onClick={() => setShowConfigPreview((prev) => !prev)}
+                                data-testid="toggle-mcp-config-preview-btn"
+                            >
+                                {showConfigPreview
+                                    ? <ChevronUp className="size-3.5" aria-hidden />
+                                    : <ChevronDown className="size-3.5" aria-hidden />}
+                                {showConfigPreview ? __('Hide JSON configuration') : __('View JSON configuration')}
+                            </Button>
+                        </div>
+                        {showConfigPreview && (
+                            <pre
+                                className="max-w-full overflow-x-auto rounded-lg border border-stroke bg-fill-1 p-3 font-mono text-xs text-label-1"
+                                data-testid="mcp-config-preview"
+                            >
+                                {clientConfigJson}
+                            </pre>
+                        )}
+                    </div>
+
                     {freshToken?.token && (
                         <Alert variant="warning" className="min-w-0" data-testid="mcp-fresh-token">
                             <KeyRound className="size-4 shrink-0 text-warning" aria-hidden />
@@ -222,41 +265,42 @@ export function McpServerCard({ company }) {
                         </div>
                     ) : (
                         <ul className="grid min-w-0 gap-2" data-testid="mcp-token-list">
-                            {tokens.map((t) => (
-                                <li
-                                    key={t.id}
-                                    className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-stroke px-3.5 py-2.5 text-sm"
-                                >
-                                    <div className="min-w-0 flex-1">
-                                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                                            <p className="truncate font-medium text-label-1">{t.label}</p>
-                                            {(t.scopes || []).map((sc) => (
-                                                <Badge key={sc} variant={sc === 'draft' ? 'primary' : 'neutral'}>
-                                                    {sc === 'draft' ? __('Drafts') : __('Read-only')}
+                            {tokens.map((t) => {
+                                const hasDraft = Array.isArray(t.scopes) && t.scopes.includes('draft');
+                                return (
+                                    <li
+                                        key={t.id}
+                                        className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-stroke px-3.5 py-2.5 text-sm"
+                                    >
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                                                <p className="truncate font-medium text-label-1">{t.label}</p>
+                                                <Badge variant={hasDraft ? 'warning' : 'default'}>
+                                                    {hasDraft ? __('Read & drafts') : __('Read-only')}
                                                 </Badge>
-                                            ))}
+                                            </div>
+                                            <p className="font-mono text-xs text-label-3">
+                                                {`${t.prefix} · ${__('Created :date', { date: dateTimeOf(t.created_at) })}`}
+                                                {t.last_used_at ? ` · ${__('Last used :date', { date: dateTimeOf(t.last_used_at) })}` : ''}
+                                            </p>
                                         </div>
-                                        <p className="font-mono text-xs text-label-3">
-                                            {`${t.prefix} · ${__('Created :date', { date: dateTimeOf(t.created_at) })}`}
-                                            {t.last_used_at ? ` · ${__('Last used :date', { date: dateTimeOf(t.last_used_at) })}` : ''}
-                                        </p>
-                                    </div>
-                                    {!t.active ? (
-                                        <Badge variant="destructive">{__('Revoked')}</Badge>
-                                    ) : (
-                                        <Button
-                                            type="button"
-                                            size="xs"
-                                            variant="outline"
-                                            onClick={() => revokeToken(t.id)}
-                                            data-testid={`revoke-mcp-${t.id}`}
-                                        >
-                                            <Trash2 className="size-3.5" aria-hidden />
-                                            {__('Revoke')}
-                                        </Button>
-                                    )}
-                                </li>
-                            ))}
+                                        {!t.active ? (
+                                            <Badge variant="destructive">{__('Revoked')}</Badge>
+                                        ) : (
+                                            <Button
+                                                type="button"
+                                                size="xs"
+                                                variant="outline"
+                                                onClick={() => revokeToken(t.id)}
+                                                data-testid={`revoke-mcp-${t.id}`}
+                                            >
+                                                <Trash2 className="size-3.5" aria-hidden />
+                                                {__('Revoke')}
+                                            </Button>
+                                        )}
+                                    </li>
+                                );
+                            })}
                         </ul>
                     )}
                 </>

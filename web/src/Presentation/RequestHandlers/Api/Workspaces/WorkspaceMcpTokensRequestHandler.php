@@ -52,7 +52,7 @@ class WorkspaceMcpTokensRequestHandler extends WorkspaceApi implements RequestHa
                 $authority = $uri->getAuthority();
                 $endpointUrl = $authority !== '' ? sprintf('%s://%s/mcp', $scheme, $authority) : '/mcp';
 
-                return new JsonResponse([
+                return (new JsonResponse([
                     'data' => [
                         'entitled' => $this->mcp->isEntitled($workspace),
                         'can_draft' => $this->mcp->canDraft($workspace),
@@ -60,7 +60,9 @@ class WorkspaceMcpTokensRequestHandler extends WorkspaceApi implements RequestHa
                         'protocol_version' => McpServerService::PROTOCOL_VERSION,
                         'tokens' => $this->mcp->listTokens($workspace),
                     ],
-                ]);
+                ]))
+                    ->withHeader('Cache-Control', 'no-store, private')
+                    ->withHeader('X-Content-Type-Options', 'nosniff');
             }
 
             if ($method === RequestMethod::POST->value) {
@@ -68,7 +70,9 @@ class WorkspaceMcpTokensRequestHandler extends WorkspaceApi implements RequestHa
                 $scopes = is_array($payload['scopes'] ?? null) ? $payload['scopes'] : ['read'];
                 $created = $this->mcp->createToken($workspace, $user, $label, $scopes);
 
-                return new JsonResponse(['data' => $created], StatusCode::CREATED);
+                return (new JsonResponse(['data' => $created], StatusCode::CREATED))
+                    ->withHeader('Cache-Control', 'no-store, private')
+                    ->withHeader('X-Content-Type-Options', 'nosniff');
             }
 
             if ($method === RequestMethod::DELETE->value) {
@@ -77,7 +81,9 @@ class WorkspaceMcpTokensRequestHandler extends WorkspaceApi implements RequestHa
                     throw new HttpException('Jeton MCP introuvable.', StatusCode::NOT_FOUND);
                 }
 
-                return new Response('php://memory', StatusCode::NO_CONTENT);
+                return (new Response('php://memory', StatusCode::NO_CONTENT))
+                    ->withHeader('Cache-Control', 'no-store, private')
+                    ->withHeader('X-Content-Type-Options', 'nosniff');
             }
         } catch (FeatureNotIncludedException $e) {
             return new JsonResponse(

@@ -209,6 +209,12 @@ class TrainingRequestEntity implements WorkspaceScoped
         return $this->status;
     }
 
+    /** Lot 15, PR 15.1 (Criteria 14): Keeps an MCP-submitted request as a human-reviewed draft, never queued for execution. */
+    public function markAsDraft(): void
+    {
+        $this->status = TrainingRequestStatus::DRAFT;
+    }
+
     /** @return array<mixed>|null */
     public function getScenario(): ?array
     {

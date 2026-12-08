@@ -53,6 +53,7 @@ final class TrainingRequests
         ?string $application = null,
         string $executionTarget = TrainingRequestEntity::EXECUTION_TARGET_WORKSTATION,
         ?CloudBrowserSessionEntity $cloudSession = null,
+        bool $draft = false,
     ): TrainingRequestEntity {
         if ($software === TrainingSoftware::WEB && ($url === null || trim($url) === '')) {
             throw new InvalidArgumentException('The address of the page is required for a website.');
@@ -67,10 +68,14 @@ final class TrainingRequests
         if ($cloudSession !== null) {
             $request->useCloudSession($cloudSession);
         }
+        if ($draft) {
+            $request->markAsDraft();
+        }
         $this->em->persist($request);
         $this->journal('agent.request.created', $user, $request, [
             'software' => $software->value,
             'execution_target' => $request->getExecutionTarget(),
+            'draft' => $draft,
         ]);
 
         return $request;

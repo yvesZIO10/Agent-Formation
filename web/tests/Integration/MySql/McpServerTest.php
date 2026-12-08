@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\MySql;
 
+use Agent\Domain\Entities\WorkstationEntity;
 use Billing\Application\Services\CreditRates;
 use Billing\Application\Services\Credits;
 use Billing\Application\Services\PlanEntitlements;
@@ -16,6 +17,7 @@ use Doctrine\DBAL\ParameterType;
 use Learning\Domain\Entities\CourseEntity;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use Workspace\Domain\ValueObjects\Name;
 
 /**
  * Lot 15, PR 15.1: Integration tests for the external DemoBox MCP Server (`/mcp`):
@@ -84,12 +86,15 @@ final class McpServerTest extends HttpTestCase
         self::assertSame(403, $proDraft['status']);
         self::assertSame('feature_not_included', $proDraft['body']['code'] ?? null);
 
-        $proRead = $this->api('POST', "/api/workspaces/{$this->proCompany->id()}/mcp-tokens", $this->proCompany->owner, [
+        $proRead = $this->request('POST', "/api/workspaces/{$this->proCompany->id()}/mcp-tokens", $this->proCompany->owner, [
             'label' => 'Pro Reader',
             'scopes' => ['read'],
         ]);
-        self::assertSame(201, $proRead['status']);
-        $proSecret = (string) ($proRead['body']['data']['token'] ?? '');
+        self::assertSame(201, $proRead->getStatusCode());
+        self::assertSame('no-store, private', $proRead->getHeaderLine('Cache-Control'));
+        self::assertSame('nosniff', $proRead->getHeaderLine('X-Content-Type-Options'));
+        $proReadBody = json_decode((string) $proRead->getBody(), true);
+        $proSecret = (string) ($proReadBody['data']['token'] ?? '');
         self::assertStringStartsWith('dbx_mcp_', $proSecret);
 
         // Raw secret is never stored in DB (only SHA-256 hash)
@@ -137,7 +142,7 @@ final class McpServerTest extends HttpTestCase
         self::assertNotContains('start_recording', $proNames);
 
         // 6. Revocation immediately invalidates the token
-        $proTid = (string) $proRead['body']['data']['id'];
+        $proTid = (string) $proReadBody['data']['id'];
         $revoke = $this->api('DELETE', "/api/workspaces/{$this->proCompany->id()}/mcp-tokens/{$proTid}", $this->proCompany->owner);
         self::assertSame(204, $revoke['status']);
 
@@ -207,7 +212,7 @@ final class McpServerTest extends HttpTestCase
         ]);
         self::assertSame(-32602, $denied['body']['error']['code'] ?? null);
 
-        // draft_training_request creates a draft awaiting human validation
+        // draft_training_request creates a DRAFT (Criteria 14) awaiting human validation — NEVER picked up by desktop agents
         $draft = $this->mcpCall($entSecret, [
             'jsonrpc' => '2.0',
             'id' => 14,
@@ -226,6 +231,26 @@ final class McpServerTest extends HttpTestCase
         self::assertSame('draft', $draftData['status'] ?? null);
         self::assertTrue($draftData['requires_human_validation'] ?? false);
         self::assertNotEmpty($draftData['training_request_id'] ?? null);
+
+        // Verify persisted DB status is 'draft' and desktop agent polling NEVER picks it up
+        $persistedStatus = $this->connection()->fetchOne(
+            'SELECT status FROM training_request WHERE workspace_id = ? ORDER BY created_at DESC LIMIT 1',
+            [$this->entCompany->workspace->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY],
+        );
+        self::assertSame('draft', $persistedStatus);
+
+        $station = new WorkstationEntity(
+            $this->em()->find(WorkspaceEntity::class, $this->entCompany->workspace->getId()),
+            new Name('PC-MCP-Draft-Check'),
+            $this->em()->find(UserEntity::class, $this->entCompany->owner->getId()),
+        );
+        $agentToken = (string) $station->getToken();
+        $this->em()->persist($station);
+        $this->em()->flush();
+
+        $nextForAgent = $this->request('GET', '/api/agent/requests/next', null, [], ['Authorization' => 'Bearer ' . $agentToken]);
+        self::assertSame(204, $nextForAgent->getStatusCode(), 'MCP draft training request must NEVER be picked up by agents without human validation');
 
         // Verify security_audit_log recorded mcp.tool.called
         $auditCount = (int) $this->connection()->fetchOne(

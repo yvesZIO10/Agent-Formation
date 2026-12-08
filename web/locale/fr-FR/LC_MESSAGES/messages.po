@@ -53256,3 +53256,21 @@ msgstr "Copier la config"
 
 msgid "No MCP tokens yet. Generate a read-only token above, then click Copy config to connect your external assistant safely."
 msgstr "Aucun jeton MCP pour le moment. Générez un jeton en lecture seule ci-dessus, puis cliquez sur Copier la config pour connecter votre assistant externe en toute sécurité."
+
+msgid "Exposed tools:"
+msgstr "Outils exposés :"
+
+msgid "Value report"
+msgstr "Rapport de valeur"
+
+msgid "Draft requests"
+msgstr "Brouillons de demandes"
+
+msgid "View JSON configuration"
+msgstr "Voir la configuration JSON"
+
+msgid "Hide JSON configuration"
+msgstr "Masquer la configuration JSON"
+
+msgid "Read & drafts"
+msgstr "Lecture & brouillons"
