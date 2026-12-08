@@ -84,6 +84,8 @@ class AuditJournalRequestHandler extends AdminApi implements RequestHandlerInter
             };
             $lines = ['id,occurred_at,event_type,outcome,actor_type,actor_name,subject_type,subject_name,company,metadata'];
             foreach ($page['data'] as $row) {
+                $company = $row['company'] ?? '';
+                $companyName = is_array($company) ? (string) ($company['name'] ?? '') : (string) $company;
                 $lines[] = implode(',', [
                     $safe((string) ($row['id'] ?? '')),
                     $safe((string) ($row['at'] ?? '')),
@@ -93,7 +95,7 @@ class AuditJournalRequestHandler extends AdminApi implements RequestHandlerInter
                     $safe((string) ($row['actor']['name'] ?? '')),
                     $safe((string) ($row['subject']['type'] ?? '')),
                     $safe((string) ($row['subject']['name'] ?? '')),
-                    $safe((string) ($row['company'] ?? '')),
+                    $safe($companyName),
                     $safe(json_encode($row['metadata'] ?? [], JSON_UNESCAPED_UNICODE) ?: '{}'),
                 ]);
             }

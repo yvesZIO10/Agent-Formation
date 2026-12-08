@@ -13,7 +13,7 @@ use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use Ramsey\Uuid\Uuid;
+use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use User\Domain\Entities\UserEntity;
 
@@ -35,7 +35,7 @@ class RevokeAdminWorkstationRequestHandler extends AdminApi implements RequestHa
         $admin = $request->getAttribute(UserEntity::class);
         $id = (string) $request->getAttribute('id');
 
-        $ws = $this->em->find(WorkstationEntity::class, Uuid::fromString($id)->getBytes());
+        $ws = $this->em->find(WorkstationEntity::class, new Id($id));
         if (!$ws instanceof WorkstationEntity) {
             throw new NotFoundException(param: 'id');
         }
