@@ -104,10 +104,12 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/mcp-tokens',
         'POST /api/workspaces/[uuid:id]/mcp-tokens',
         'DELETE /api/workspaces/[uuid:id]/mcp-tokens/[uuid:tid]',
-        // Lot 16, PR 16.1 & 16.2: Workspace Copilot C6 friction insights, unanswered gaps & domain allowlist.
+        // Lot 16, PR 16.1, 16.2 & 16.3: Workspace Copilot C6 friction insights, gaps, domain allowlist & desktop settings.
         'GET /api/workspaces/[uuid:id]/copilot/insights',
         'GET /api/workspaces/[uuid:id]/copilot/domains',
         'PUT /api/workspaces/[uuid:id]/copilot/domains',
+        'GET /api/workspaces/[uuid:id]/copilot/desktop-settings',
+        'PUT /api/workspaces/[uuid:id]/copilot/desktop-settings',
         'POST /api/workspaces/[uuid:id]/copilot/gaps/[uuid:gid]/dismiss',
         'POST /api/workspaces/[uuid:id]/copilot/gaps/[uuid:gid]/convert-draft',
         'PUT /api/workspaces/[uuid:id]/courses/[uuid:kid]/programme',

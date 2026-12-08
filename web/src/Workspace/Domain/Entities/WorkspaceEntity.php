@@ -66,6 +66,10 @@ class WorkspaceEntity
     #[ORM\Column(name: 'copilot_allowed_domains', type: Types::JSON, nullable: true)]
     private ?array $copilotAllowedDomains = null;
 
+    /** Lot 16, PR 16.3: Opt-in on-demand visual capture on explicit learner click for Windows Desktop Copilot (Enterprise, default OFF). */
+    #[ORM\Column(name: 'copilot_desktop_visual_opt_in', type: Types::BOOLEAN, options: ['default' => false])]
+    private bool $copilotDesktopVisualOptIn = false;
+
     /** Where the logo of the company is kept in the media bucket (lot 5, D), or null. */
     #[ORM\Column(name: 'logo_key', type: Types::STRING, length: 255, nullable: true)]
     private ?string $logoKey = null;
@@ -198,6 +202,18 @@ class WorkspaceEntity
     public function setCopilotAllowedDomains(array $domains): self
     {
         $this->copilotAllowedDomains = $domains === [] ? null : array_values($domains);
+
+        return $this;
+    }
+
+    public function isCopilotDesktopVisualOptIn(): bool
+    {
+        return $this->copilotDesktopVisualOptIn;
+    }
+
+    public function setCopilotDesktopVisualOptIn(bool $enabled): self
+    {
+        $this->copilotDesktopVisualOptIn = $enabled;
 
         return $this;
     }

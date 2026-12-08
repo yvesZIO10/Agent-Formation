@@ -56,11 +56,16 @@ class CopilotExtensionRequestHandler implements RequestHandlerInterface
         $path = $request->getUri()->getPath();
 
         if (str_ends_with($path, '/ext/config')) {
+            $desktopEnabled = $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_COPILOT_DESKTOP);
+
             return $this->json([
                 'data' => [
                     'workspace_id' => (string) $workspace->getId()->getValue(),
                     'workspace_name' => $workspace->getName()->value,
                     'plan_enabled' => $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_COPILOT_WEB),
+                    'desktop_enabled' => $desktopEnabled,
+                    'desktop_visual_opt_in' => $desktopEnabled && $workspace->isCopilotDesktopVisualOptIn(),
+                    'auto_pii_blur' => $workspace->isAutoPiiBlur(),
                     'allowed_domains' => $workspace->getCopilotAllowedDomains(),
                     'token_label' => $token->getLabel(),
                 ],
@@ -89,7 +94,27 @@ class CopilotExtensionRequestHandler implements RequestHandlerInterface
                 return $this->json(['data' => ['recorded' => true]]);
             }
 
-            // Extension channel is always web and strictly enforces enterprise domain allowlist
+            $channel = strtolower(trim((string) ($payload['channel'] ?? 'web')));
+            if ($channel === 'desktop') {
+                // Lot 16, PR 16.3: Windows Learner MSIX profile (`Alt+Espace`, process/title first).
+                // Visual capture is strictly forbidden unless the learner explicitly clicked AND enterprise opt-in is ON.
+                if (!empty($payload['visual_capture_explicit']) && !$workspace->isCopilotDesktopVisualOptIn()) {
+                    return $this->json(
+                        [
+                            'message' => 'La capture visuelle sur clic explicite n’est pas activée pour votre entreprise.',
+                            'code' => 'visual_capture_not_enabled',
+                        ],
+                        StatusCode::FORBIDDEN,
+                    );
+                }
+
+                $payload['channel'] = 'desktop';
+                $result = $this->resolver->resolve($workspace, $user, $payload);
+
+                return $this->json(['data' => $result]);
+            }
+
+            // Browser extension channel strictly enforces enterprise domain allowlist
             $payload['channel'] = 'web';
             $result = $this->resolver->resolveForExtension($workspace, $user, $payload);
 

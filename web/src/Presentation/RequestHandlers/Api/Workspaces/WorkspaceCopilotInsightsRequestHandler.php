@@ -32,6 +32,8 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/[uuid:id]/copilot/insights', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/copilot/domains', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/copilot/domains', method: RequestMethod::PUT)]
+#[Route(path: '/[uuid:id]/copilot/desktop-settings', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/copilot/desktop-settings', method: RequestMethod::PUT)]
 #[Route(path: '/[uuid:id]/copilot/gaps/[uuid:gid]/dismiss', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/copilot/gaps/[uuid:gid]/convert-draft', method: RequestMethod::POST)]
 class WorkspaceCopilotInsightsRequestHandler extends WorkspaceApi implements RequestHandlerInterface
@@ -55,6 +57,62 @@ class WorkspaceCopilotInsightsRequestHandler extends WorkspaceApi implements Req
 
         if (str_ends_with($path, '/copilot/insights')) {
             return $this->json(['data' => $this->resolver->insights($workspace)]);
+        }
+
+        if (str_ends_with($path, '/copilot/desktop-settings')) {
+            $canManage = $this->ac->canManageWorkspace($user, $workspace);
+            $entitledDesktop = $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_COPILOT_DESKTOP);
+
+            if ($method === RequestMethod::GET->value) {
+                return $this->json([
+                    'data' => [
+                        'entitled_desktop' => $entitledDesktop,
+                        'desktop_visual_opt_in' => $entitledDesktop && $workspace->isCopilotDesktopVisualOptIn(),
+                        'auto_pii_blur' => $workspace->isAutoPiiBlur(),
+                        'can_manage' => $canManage,
+                    ],
+                ]);
+            }
+
+            if (!$canManage) {
+                throw new HttpException(
+                    'Seul un administrateur de l’entreprise peut modifier les réglages du Copilote Bureau Windows.',
+                    StatusCode::FORBIDDEN,
+                );
+            }
+
+            try {
+                $this->entitlements->assertEnabled($workspace, PlanEntitlements::FEATURE_COPILOT_DESKTOP);
+                $body = json_decode((string) json_encode($request->getParsedBody()), true);
+                $optIn = !empty($body['desktop_visual_opt_in']);
+                $workspace->setCopilotDesktopVisualOptIn($optIn);
+                $this->em->flush();
+
+                $this->audit->recordBestEffort(
+                    'copilot.desktop.visual_opt_in.updated',
+                    'success',
+                    'user',
+                    (string) $user->getId()->getValue(),
+                    'workspace',
+                    (string) $workspace->getId()->getValue(),
+                    (string) $workspace->getId()->getValue(),
+                    ['desktop_visual_opt_in' => $optIn],
+                );
+
+                return $this->json([
+                    'data' => [
+                        'entitled_desktop' => true,
+                        'desktop_visual_opt_in' => $optIn,
+                        'auto_pii_blur' => $workspace->isAutoPiiBlur(),
+                        'can_manage' => true,
+                    ],
+                ]);
+            } catch (FeatureNotIncludedException $e) {
+                return $this->json(
+                    ['message' => ProviderNames::hide($e->getMessage()), 'code' => 'feature_not_included'],
+                    StatusCode::FORBIDDEN,
+                );
+            }
         }
 
         if (str_ends_with($path, '/copilot/domains')) {

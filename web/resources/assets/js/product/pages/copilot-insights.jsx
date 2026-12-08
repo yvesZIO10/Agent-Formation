@@ -23,6 +23,7 @@ import { api, dateTimeOf, humanError, useResource } from '../lib';
 import { Button } from '../ui/button';
 import { Input, Label } from '../ui/input';
 import { Alert, Badge, Card } from '../ui/misc';
+import { Switch } from '../ui/switch';
 
 function errorMessageOf(err) {
     if (err && typeof err.status === 'number' && err.status >= 400 && err.status < 500) {
@@ -516,8 +517,141 @@ function CopilotDomainsCard({ base, entitledWeb }) {
 }
 
 /**
- * Lot 16, PR 16.1 & 16.2 (C6): In-The-Flow Copilot analytics, friction points, unanswered queries,
- * enterprise domain allowlist, and Chrome/Edge extension setup (`/app/copilot`).
+ * Lot 16, PR 16.3: Windows Desktop MSIX Learner profile (`Poste Apprenant — Copilote seul`)
+ * configuration card with explicit enterprise opt-in for on-demand visual capture.
+ */
+function CopilotDesktopCard({ base }) {
+    const res = useResource(
+        () => api('GET', `${base}/copilot/desktop-settings`),
+        `copilot-desktop-settings-${base}`,
+    );
+    const [saving, setSaving] = useState(false);
+
+    const payload = res.data?.data ?? {};
+    const entitledDesktop = Boolean(payload.entitled_desktop);
+    const visualOptIn = Boolean(payload.desktop_visual_opt_in);
+    const autoPiiBlur = Boolean(payload.auto_pii_blur);
+    const canManage = Boolean(payload.can_manage);
+    const isInitialLoading = res.loading && !res.data;
+    const originUrl = typeof window !== 'undefined' ? window.location.origin : '';
+    const cliSnippet = `agent-formation copilote --serveur ${originUrl || 'https://votre-demobox.com'} --cle <votre_cle_dbx_cop> --profil apprenant`;
+
+    const toggleOptIn = async (next) => {
+        setSaving(true);
+        try {
+            await api('PUT', `${base}/copilot/desktop-settings`, { desktop_visual_opt_in: next });
+            await res.reload();
+            toast.success(
+                next
+                    ? __('Explicit visual capture enabled for Windows Desktop Copilot.')
+                    : __('Explicit visual capture disabled for Windows Desktop Copilot.'),
+            );
+        } catch (err) {
+            toast.error(errorMessageOf(err));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const copyCli = async () => {
+        try {
+            await navigator.clipboard.writeText(cliSnippet);
+            toast.success(__('Command copied.'));
+        } catch {
+            toast.error(__('Unable to copy automatically.'));
+        }
+    };
+
+    return (
+        <Card className="grid min-w-0 content-start gap-4 p-5 sm:p-6" data-testid="copilot-desktop-card">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                    <Monitor className="size-4 shrink-0 text-primary" aria-hidden />
+                    <h2 className="text-base font-semibold text-label-1">
+                        {__('Windows Desktop Copilot (Learner PC)')}
+                    </h2>
+                </div>
+                {!isInitialLoading && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant={entitledDesktop ? 'success' : 'outline'}>
+                            {entitledDesktop ? __('Enterprise included') : __('Enterprise plan')}
+                        </Badge>
+                        {autoPiiBlur && (
+                            <Badge variant="success">{__('Auto PII blur active')}</Badge>
+                        )}
+                    </div>
+                )}
+            </div>
+
+            <p className="text-sm text-label-2">
+                {__('Deploy the read-only MSIX Learner profile on Windows PCs. Learners press Alt+Space to get step-by-step guidance: only the active software name and window title are read, with zero background screenshots and non-blocking click-through highlights.')}
+            </p>
+
+            {isInitialLoading ? (
+                <p className="text-sm text-label-3">{__('Loading Windows Desktop settings…')}</p>
+            ) : (
+                <>
+                    {!entitledDesktop && (
+                        <Alert variant="warning" className="min-w-0" data-testid="copilot-desktop-upgrade-notice">
+                            <Lock className="size-4 shrink-0 text-warning" aria-hidden />
+                            <p className="min-w-0 flex-1 text-sm text-label-1">
+                                {__('The Windows Desktop Copilot (MSIX Learner profile) is included in the Enterprise plan.')}
+                            </p>
+                        </Alert>
+                    )}
+
+                    <div className="flex min-w-0 items-start justify-between gap-4 rounded-lg border border-stroke px-4 py-3">
+                        <div className="min-w-0 flex-1">
+                            <p className="text-sm font-medium text-label-1">
+                                {__('Allow on-demand visual capture on explicit click')}
+                            </p>
+                            <p className="mt-0.5 text-xs text-label-2">
+                                {__('Off by default. Even when enabled, the agent never captures the screen in the background: a visual capture is only taken if the learner explicitly clicks to ask for visual help.')}
+                            </p>
+                            {!canManage && entitledDesktop && (
+                                <p className="mt-1 text-xs text-label-3">
+                                    {__('Only a company administrator can change this setting.')}
+                                </p>
+                            )}
+                        </div>
+                        <Switch
+                            checked={visualOptIn}
+                            disabled={!entitledDesktop || !canManage || saving}
+                            onCheckedChange={toggleOptIn}
+                            aria-label={__('Allow on-demand visual capture on explicit click')}
+                            data-testid="copilot-desktop-visual-switch"
+                        />
+                    </div>
+
+                    <div className="grid min-w-0 gap-1.5 rounded-lg border border-stroke bg-fill-1/40 px-4 py-3">
+                        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-medium text-label-2">
+                                {__('Launch command (MSIX Learner profile)')}
+                            </span>
+                            <Button
+                                type="button"
+                                size="xs"
+                                variant="ghost"
+                                onClick={copyCli}
+                                data-testid="copilot-desktop-copy-cli"
+                            >
+                                <Copy className="size-3" aria-hidden />
+                                {__('Copy')}
+                            </Button>
+                        </div>
+                        <code className="block min-w-0 break-all font-mono text-xs text-label-1">
+                            {cliSnippet}
+                        </code>
+                    </div>
+                </>
+            )}
+        </Card>
+    );
+}
+
+/**
+ * Lot 16, PR 16.1, 16.2 & 16.3 (C6): In-The-Flow Copilot analytics, friction points, unanswered queries,
+ * enterprise domain allowlist, Chrome/Edge extension, and Windows Desktop MSIX Learner profile (`/app/copilot`).
  */
 export function CopilotInsightsPanel({ base }) {
     const res = useResource(
@@ -597,10 +731,11 @@ export function CopilotInsightsPanel({ base }) {
                 </Card>
             </div>
 
-            {/* Enterprise Domain Allowlist & Chrome/Edge Extension Setup */}
+            {/* Enterprise Domain Allowlist, Chrome/Edge Extension & Windows Desktop MSIX Learner Setup */}
             <div className="grid min-w-0 gap-5">
                 <CopilotDomainsCard base={base} entitledWeb={Boolean(data.entitled_web)} />
                 <CopilotExtensionCard scope="workspace" base={base} entitledWeb={Boolean(data.entitled_web)} />
+                <CopilotDesktopCard base={base} />
             </div>
 
             {/* C6 Per-Step Friction Points */}

@@ -9196,5 +9196,19 @@
   "Authorized tools:": "Outils autorisés :",
   "No domain authorized yet by your administrator.": "Aucun domaine n’a encore été autorisé par votre administrateur.",
   "Loading authorized domains…": "Chargement des domaines autorisés…",
-  "Only a company administrator can edit allowed business domains.": "Seul un administrateur de l’entreprise peut modifier les domaines métier autorisés."
+  "Only a company administrator can edit allowed business domains.": "Seul un administrateur de l’entreprise peut modifier les domaines métier autorisés.",
+  "Explicit visual capture enabled for Windows Desktop Copilot.": "Capture visuelle sur clic explicite activée pour le Copilote Bureau Windows.",
+  "Explicit visual capture disabled for Windows Desktop Copilot.": "Capture visuelle sur clic explicite désactivée pour le Copilote Bureau Windows.",
+  "Command copied.": "Commande copiée.",
+  "Windows Desktop Copilot (Learner PC)": "Copilote Bureau Windows (Poste Apprenant)",
+  "Enterprise included": "Inclus Entreprise",
+  "Enterprise plan": "Forfait Entreprise",
+  "Auto PII blur active": "Floutage PII auto actif",
+  "Deploy the read-only MSIX Learner profile on Windows PCs. Learners press Alt+Space to get step-by-step guidance: only the active software name and window title are read, with zero background screenshots and non-blocking click-through highlights.": "Déployez le profil MSIX « Poste Apprenant (Copilote seul) » en lecture seule sur vos PC Windows. L’apprenant appuie sur Alt+Espace pour être guidé pas à pas : seuls le nom du logiciel actif et le titre de fenêtre sont lus, sans aucune capture d’écran en arrière-plan et avec un surlignage transparent aux clics.",
+  "Loading Windows Desktop settings…": "Chargement des réglages Bureau Windows…",
+  "The Windows Desktop Copilot (MSIX Learner profile) is included in the Enterprise plan.": "Le Copilote Bureau Windows (profil MSIX Poste Apprenant) est inclus dans le forfait Entreprise.",
+  "Allow on-demand visual capture on explicit click": "Autoriser la capture visuelle sur clic explicite",
+  "Off by default. Even when enabled, the agent never captures the screen in the background: a visual capture is only taken if the learner explicitly clicks to ask for visual help.": "Désactivée par défaut. Même activée, l’agent ne capture jamais l’écran en arrière-plan : une capture visuelle n’est prise que si l’apprenant clique explicitement pour demander une aide visuelle.",
+  "Only a company administrator can change this setting.": "Seul un administrateur de l’entreprise peut modifier ce réglage.",
+  "Launch command (MSIX Learner profile)": "Commande de lancement (profil MSIX Poste Apprenant)"
 }
