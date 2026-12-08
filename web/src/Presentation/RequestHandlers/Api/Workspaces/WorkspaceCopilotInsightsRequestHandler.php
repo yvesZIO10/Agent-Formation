@@ -59,7 +59,11 @@ class WorkspaceCopilotInsightsRequestHandler extends WorkspaceApi implements Req
         }
 
         if (str_ends_with($path, '/convert-draft')) {
-            $created = $this->resolver->convertGapToDraft($workspace, $user, $gid);
+            try {
+                $created = $this->resolver->convertGapToDraft($workspace, $user, $gid);
+            } catch (\InvalidArgumentException $e) {
+                throw new HttpException($e->getMessage(), StatusCode::CONFLICT);
+            }
             if ($created === null) {
                 throw new HttpException('Question sans réponse introuvable.', StatusCode::NOT_FOUND);
             }

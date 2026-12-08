@@ -7,6 +7,8 @@ namespace Agent\Application;
 use Agent\Domain\Entities\CloudBrowserSessionEntity;
 use Agent\Domain\Entities\MediaAssetEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
+use Assistant\Application\CopilotResolver;
+use Assistant\Domain\Entities\CopilotStepSignatureEntity;
 use Agent\Infrastructure\MediaStore;
 use Billing\Application\Services\CreditMeter;
 use Billing\Application\Services\Credits;
@@ -57,6 +59,7 @@ final class CloudCaptureRunner
         private Credits $credits,
         private CreditMeter $meter,
         private ?SimulationBuilder $simulationBuilder = null,
+        private ?CopilotResolver $copilotResolver = null,
     ) {
     }
 
@@ -310,6 +313,13 @@ final class CloudCaptureRunner
                 $guide,
                 $runPrefix,
                 $request,
+            );
+            $this->copilotResolver?->indexFromGuide(
+                $workspace,
+                $guide,
+                $request !== null ? (string) $request->getId()->getValue() : null,
+                null,
+                CopilotStepSignatureEntity::CHANNEL_WEB,
             );
 
             // Replace raw `before_screenshot_base64` with S3/R2 `before_image_key` in returned `$guide`.

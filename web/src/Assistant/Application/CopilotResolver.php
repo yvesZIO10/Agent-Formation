@@ -9,8 +9,11 @@ use Agent\Domain\ValueObjects\TrainingSoftware;
 use Assistant\Domain\Entities\CopilotStepSignatureEntity;
 use Assistant\Domain\Entities\CopilotUnansweredGapEntity;
 use Billing\Application\Services\PlanEntitlements;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
+use Ramsey\Uuid\Uuid;
+use Shared\Domain\PiiRedactor;
 use Shared\Domain\ProviderNames;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -132,25 +135,28 @@ final class CopilotResolver
             ];
         }
 
-        // 2. Verified fallback on `WorkspaceKnowledge` (published company KB & SOPs only)
+        // 2. Verified fallback on `WorkspaceKnowledge` (ONLY active, learner_visible=1 items & published SOPs)
         $searchQuery = $query !== '' ? $query : trim(($windowTitle ?? '') . ' ' . ($domHint !== '' ? $domHint : ($urlNorm['path'] ?? '')));
         if ($searchQuery !== '' && $searchQuery !== '/') {
-            $kb = $this->knowledge->search($workspace, $searchQuery, ['kind' => 'all'], 4);
-            $chunks = $kb['chunks'];
-            if ($chunks !== []) {
-                $hits = array_map(static fn(array $c): array => [
-                    'title' => ProviderNames::hide((string) ($c['title'] ?? $c['item_title'] ?? '')),
-                    'excerpt' => ProviderNames::hide((string) ($c['text'] ?? $c['content'] ?? '')),
-                    'kind' => (string) ($c['kind'] ?? 'knowledge'),
-                ], array_slice($chunks, 0, 4));
+            $visibleIds = $this->learnerVisibleItemIds($workspace);
+            if ($visibleIds !== []) {
+                $kb = $this->knowledge->search($workspace, $searchQuery, ['kind' => 'all', 'item_ids' => $visibleIds], 4);
+                $chunks = $kb['chunks'];
+                if ($chunks !== []) {
+                    $hits = array_map(static fn(array $c): array => [
+                        'title' => ProviderNames::hide((string) ($c['title'] ?? $c['item_title'] ?? '')),
+                        'excerpt' => ProviderNames::hide((string) ($c['text'] ?? $c['content'] ?? '')),
+                        'kind' => (string) ($c['kind'] ?? 'knowledge'),
+                    ], array_slice($chunks, 0, 4));
 
-                return [
-                    'resolved' => true,
-                    'source' => 'knowledge',
-                    'channel' => $channel,
-                    'steps' => [],
-                    'knowledge_hits' => $hits,
-                ];
+                    return [
+                        'resolved' => true,
+                        'source' => 'knowledge',
+                        'channel' => $channel,
+                        'steps' => [],
+                        'knowledge_hits' => $hits,
+                    ];
+                }
             }
         }
 
@@ -182,14 +188,97 @@ final class CopilotResolver
     }
 
     /**
-     * Records learner step feedback (C6: friction vs completed) for a step signature in this workspace.
+     * Lot 16, PR 16.1: Idempotently indexes steps from a Cloud Capture or Windows guide
+     * into `copilot_step_signature` (normalized URL without PII + redacted labels/instructions).
+     *
+     * @param array<string,mixed> $guide
+     */
+    public function indexFromGuide(
+        WorkspaceEntity $workspace,
+        array $guide,
+        ?string $trainingRequestId = null,
+        ?string $courseId = null,
+        string $channel = CopilotStepSignatureEntity::CHANNEL_WEB,
+    ): int {
+        $steps = is_array($guide['steps'] ?? null) ? $guide['steps'] : (is_array($guide['etapes'] ?? null) ? $guide['etapes'] : []);
+        if ($steps === []) {
+            return 0;
+        }
+
+        // Remove previous signatures for this trainingRequestId to stay idempotent on re-runs
+        if ($trainingRequestId !== null && Uuid::isValid($trainingRequestId)) {
+            $this->em->getConnection()->executeStatement(
+                'DELETE FROM copilot_step_signature WHERE workspace_id = ? AND training_request_id = ?',
+                [$workspace->getId()->getValue()->getBytes(), Uuid::fromString($trainingRequestId)->getBytes()],
+                [ParameterType::BINARY, ParameterType::BINARY],
+            );
+        }
+
+        $managedWorkspace = $this->em->contains($workspace)
+            ? $workspace
+            : ($this->em->find(WorkspaceEntity::class, $workspace->getId()->getValue()) ?? $workspace);
+
+        $fallbackUrl = is_string($guide['url'] ?? null) ? $guide['url'] : null;
+        $indexed = 0;
+        foreach (array_values($steps) as $i => $step) {
+            if (!is_array($step)) {
+                continue;
+            }
+            $stepIndex = isset($step['step_index']) && is_numeric($step['step_index'])
+                ? max(1, (int) $step['step_index'] + 1)
+                : ($i + 1);
+            $rawLabel = trim((string) ($step['label'] ?? $step['cible'] ?? $step['title'] ?? ''));
+            $rawInstruction = trim((string) ($step['instruction'] ?? $step['attendu'] ?? $rawLabel));
+            if ($rawLabel === '' && $rawInstruction === '') {
+                continue;
+            }
+            $label = ProviderNames::hide(PiiRedactor::redactText($rawLabel !== '' ? $rawLabel : "Étape {$stepIndex}"));
+            $instruction = ProviderNames::hide(PiiRedactor::redactText($rawInstruction !== '' ? $rawInstruction : $label));
+            $urlNorm = self::normalizeUrl(is_string($step['url'] ?? null) ? $step['url'] : $fallbackUrl);
+            $selector = is_string($step['selector'] ?? null) && trim($step['selector']) !== '' ? trim($step['selector']) : null;
+            $processName = is_string($step['process_name'] ?? null) ? trim($step['process_name']) : null;
+            $windowTitle = is_string($step['window_title'] ?? null) ? PiiRedactor::redactText(trim($step['window_title'])) : null;
+
+            $sig = new CopilotStepSignatureEntity(
+                $managedWorkspace,
+                $stepIndex,
+                $label,
+                $instruction,
+                $channel,
+                $urlNorm['host'],
+                $urlNorm['path'],
+                $processName,
+                $windowTitle,
+                $selector,
+                $trainingRequestId !== null && Uuid::isValid($trainingRequestId) ? $trainingRequestId : null,
+                $courseId !== null && Uuid::isValid($courseId) ? $courseId : null,
+            );
+            $this->em->persist($sig);
+            $indexed++;
+        }
+
+        if ($indexed > 0) {
+            $this->em->flush();
+        }
+
+        return $indexed;
+    }
+
+    /**
+     * Records learner step feedback (C6: friction vs completed) for a step signature in this workspace,
+     * strictly enforcing plan entitlements (`FEATURE_COPILOT_WEB` / `FEATURE_COPILOT_DESKTOP`).
      */
     public function recordStepFeedback(WorkspaceEntity $workspace, string $signatureId, bool $stuck): bool
     {
+        $this->entitlements->assertEnabled($workspace, PlanEntitlements::FEATURE_COPILOT_WEB);
+
         /** @var list<CopilotStepSignatureEntity> $all */
         $all = $this->em->getRepository(CopilotStepSignatureEntity::class)->findBy(['workspace' => $workspace]);
         foreach ($all as $sig) {
             if ((string) $sig->getId()->getValue() === $signatureId) {
+                if ($sig->getChannel() === CopilotStepSignatureEntity::CHANNEL_DESKTOP) {
+                    $this->entitlements->assertEnabled($workspace, PlanEntitlements::FEATURE_COPILOT_DESKTOP);
+                }
                 if ($stuck) {
                     $sig->recordFriction();
                 } else {
@@ -296,7 +385,8 @@ final class CopilotResolver
     }
 
     /**
-     * Converts an unanswered Copilot gap into a `TrainingRequestStatus::DRAFT` tutorial request.
+     * Converts an open unanswered Copilot gap into a `TrainingRequestStatus::DRAFT` tutorial request.
+     * Idempotent: refuses re-conversion if the gap is no longer `open`.
      *
      * @return array{training_request_id:string,status:string}|null
      */
@@ -306,12 +396,18 @@ final class CopilotResolver
         if ($gap === null) {
             return null;
         }
-        $isDesktop = $gap->getChannel() === CopilotStepSignatureEntity::CHANNEL_DESKTOP;
-        $software = $isDesktop ? TrainingSoftware::APPLICATION : TrainingSoftware::WEB;
-        $url = !$isDesktop && $gap->getUrlHost() !== null
+        if ($gap->getStatus() !== CopilotUnansweredGapEntity::STATUS_OPEN) {
+            throw new InvalidArgumentException('Cette question sans réponse a déjà été traitée.');
+        }
+
+        $hasWebHost = $gap->getChannel() === CopilotStepSignatureEntity::CHANNEL_WEB && $gap->getUrlHost() !== null;
+        $software = $hasWebHost ? TrainingSoftware::WEB : TrainingSoftware::APPLICATION;
+        $url = $hasWebHost
             ? 'https://' . $gap->getUrlHost() . ($gap->getUrlPath() ?? '/')
-            : (!$isDesktop ? 'https://app.example.com' : null);
-        $application = $isDesktop ? ($gap->getProcessName() ?? 'Application') : null;
+            : null;
+        $application = $hasWebHost
+            ? null
+            : ($gap->getProcessName() ?? ($gap->getChannel() === CopilotStepSignatureEntity::CHANNEL_WEB ? 'Application web' : 'Application'));
 
         $req = $this->trainingRequests->create(
             $workspace,
@@ -418,7 +514,8 @@ final class CopilotResolver
         ?string $processName,
         ?string $windowTitle,
     ): CopilotUnansweredGapEntity {
-        $cleanQuery = mb_substr(trim($queryText), 0, 500);
+        $cleanQuery = mb_substr(PiiRedactor::redactText(trim($queryText)), 0, 500);
+        $cleanWindowTitle = $windowTitle !== null ? mb_substr(PiiRedactor::redactText(trim($windowTitle)), 0, 255) : null;
         /** @var list<CopilotUnansweredGapEntity> $existing */
         $existing = $this->em->getRepository(CopilotUnansweredGapEntity::class)->findBy([
             'workspace' => $workspace,
@@ -447,12 +544,36 @@ final class CopilotResolver
             $urlHost,
             $urlPath,
             $processName,
-            $windowTitle,
+            $cleanWindowTitle,
         );
         $this->em->persist($gap);
         $this->em->flush();
 
         return $gap;
+    }
+
+    /**
+     * Returns UUID strings of `kb_item` rows that are strictly active, `learner_visible = 1`,
+     * and published (for SOPs, `published_version > 0`) in this workspace.
+     *
+     * @return list<string>
+     */
+    private function learnerVisibleItemIds(WorkspaceEntity $workspace): array
+    {
+        $rows = $this->em->getConnection()->fetchFirstColumn(
+            "SELECT id FROM kb_item WHERE workspace_id = ? AND active = 1 AND learner_visible = 1 AND (kind <> 'sop' OR published_version > 0)",
+            [$workspace->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY],
+        );
+
+        $ids = [];
+        foreach ($rows as $raw) {
+            if (is_string($raw) && strlen($raw) === 16) {
+                $ids[] = Uuid::fromBytes($raw)->toString();
+            }
+        }
+
+        return $ids;
     }
 
     private function findGap(WorkspaceEntity $workspace, string $gapId): ?CopilotUnansweredGapEntity

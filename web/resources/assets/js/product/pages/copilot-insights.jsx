@@ -127,18 +127,18 @@ export function CopilotInsightsPanel({ base }) {
                             return (
                                 <li
                                     key={step.id}
-                                    className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-stroke px-3.5 py-2.5 text-sm"
+                                    className="flex min-w-0 flex-col gap-2 rounded-lg border border-stroke px-3.5 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between"
                                 >
                                     <div className="min-w-0 flex-1">
                                         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                                             <Badge variant="outline">{__('Step :n', { n: step.step_index })}</Badge>
-                                            <p className="truncate font-medium text-label-1">{step.step_label}</p>
+                                            <p className="font-medium text-label-1 break-words">{step.step_label}</p>
                                             <Badge variant="default">
                                                 {step.channel === 'desktop' ? __('Windows') : __('Web')}
                                             </Badge>
                                         </div>
                                         {step.context && (
-                                            <p className="mt-0.5 truncate font-mono text-xs text-label-3">{step.context}</p>
+                                            <p className="mt-0.5 break-all font-mono text-xs text-label-3">{step.context}</p>
                                         )}
                                     </div>
                                     <div className="flex shrink-0 flex-wrap items-center gap-1.5">
@@ -206,10 +206,11 @@ export function CopilotInsightsPanel({ base }) {
                                             )}
                                         </Badge>
                                     </div>
-                                    <p className="mt-0.5 truncate font-mono text-xs text-label-3">
-                                        {gap.context ? `${gap.context} · ` : ''}
-                                        {__('Last seen :date', { date: dateTimeOf(gap.last_seen_at) })}
-                                    </p>
+                                    <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-xs text-label-3">
+                                        {gap.context && <span className="break-all">{gap.context}</span>}
+                                        {gap.context && <span aria-hidden>·</span>}
+                                        <span className="whitespace-nowrap">{__('Last seen :date', { date: dateTimeOf(gap.last_seen_at) })}</span>
+                                    </div>
                                 </div>
                                 <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                                     <Button

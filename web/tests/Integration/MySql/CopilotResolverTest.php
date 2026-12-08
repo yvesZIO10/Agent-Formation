@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\MySql;
 
+use Assistant\Application\CopilotResolver;
 use Assistant\Domain\Entities\CopilotStepSignatureEntity;
 use Billing\Application\Services\PlanEntitlements;
 use Billing\Domain\Entities\PlanEntity;
@@ -12,6 +13,8 @@ use Billing\Domain\ValueObjects\BillingCycle;
 use Billing\Domain\ValueObjects\Price;
 use Billing\Domain\ValueObjects\Title;
 use Doctrine\DBAL\ParameterType;
+use Ramsey\Uuid\Uuid;
+use Shared\Domain\PiiRedactor;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -169,7 +172,7 @@ final class CopilotResolverTest extends HttpTestCase
         self::assertSame(1, $ins['kpis']['open_gaps_count'] ?? null);
         self::assertSame(2, $ins['unanswered_gaps'][0]['occurrences'] ?? null);
 
-        // 8. Creator converts unanswered gap into a TrainingRequestStatus::DRAFT tutorial request
+        // 8. Creator converts unanswered gap into a TrainingRequestStatus::DRAFT tutorial request (and double-conversion is refused 409)
         $convert = $this->request(
             'POST',
             "/api/workspaces/{$this->proCompany->id()}/copilot/gaps/{$gapId}/convert-draft",
@@ -180,7 +183,93 @@ final class CopilotResolverTest extends HttpTestCase
         self::assertSame('draft', $convData['status'] ?? null);
         self::assertNotEmpty($convData['training_request_id'] ?? null);
 
-        // 9. Enterprise desktop channel works cleanly
+        $convertAgain = $this->request(
+            'POST',
+            "/api/workspaces/{$this->proCompany->id()}/copilot/gaps/{$gapId}/convert-draft",
+            $this->proCompany->creator,
+        );
+        self::assertSame(409, $convertAgain->getStatusCode());
+
+        // 9. POST /api/copilot/feedback is plan-gated (403 on Standard tier)
+        $stdFeedback = $this->request(
+            'POST',
+            '/api/copilot/feedback',
+            $this->stdCompany->learner,
+            ['signature_id' => (string) $proSig->getId()->getValue(), 'stuck' => true],
+            ['X-Workspace-Id' => $this->stdCompany->id()],
+        );
+        self::assertSame(403, $stdFeedback->getStatusCode());
+
+        // 10. Auto-indexing a guide via CopilotResolver::indexFromGuide() is idempotent and immediately resolvable
+        $resolver = $this->service(CopilotResolver::class);
+        $reqId = Uuid::uuid7()->toString();
+        $guide = [
+            'url' => 'https://crm.acme.com/deals/44812/pipeline?utm=1',
+            'steps' => [
+                [
+                    'step_index' => 0,
+                    'label' => 'Cliquer sur Clôturer affaire pour awa@corp.ci',
+                    'selector' => 'button[data-test="close-deal"]',
+                    'url' => 'https://crm.acme.com/deals/44812/pipeline?token=secret',
+                ],
+            ],
+        ];
+        self::assertSame(1, $resolver->indexFromGuide($proWs, $guide, $reqId));
+        self::assertSame(1, $resolver->indexFromGuide($proWs, $guide, $reqId)); // idempotent re-index
+
+        $indexedResolve = $this->request(
+            'POST',
+            '/api/copilot/resolve',
+            $this->proCompany->learner,
+            ['channel' => 'web', 'url' => 'https://crm.acme.com/deals/99999/pipeline'],
+            ['X-Workspace-Id' => $this->proCompany->id()],
+        );
+        self::assertSame(200, $indexedResolve->getStatusCode());
+        $idxData = json_decode((string) $indexedResolve->getBody(), true)['data'] ?? [];
+        self::assertTrue($idxData['resolved'] ?? false);
+        self::assertCount(1, $idxData['steps'] ?? []);
+        self::assertStringNotContainsString('awa@corp.ci', (string) ($idxData['steps'][0]['step_label'] ?? ''));
+        self::assertStringContainsString(PiiRedactor::MASK, (string) ($idxData['steps'][0]['step_label'] ?? ''));
+
+        // 11. Private KB items (learner_visible = 0) are NEVER leaked to learners via /api/copilot/resolve
+        $privItemId = Uuid::uuid7()->getBytes();
+        $privChunkId = Uuid::uuid7()->getBytes();
+        $now = (new \DateTimeImmutable())->format('Y-m-d H:i:s');
+        $this->connection()->executeStatement(
+            "INSERT INTO kb_item (id, workspace_id, kind, title, active, learner_visible, published_version, rag_status, chunk_count, pinned, created_at, updated_at) VALUES (?, ?, 'text', 'Grille Salaires Direction Confidentielle', 1, 0, 1, 'ready', 1, 0, ?, ?)",
+            [$privItemId, $proWs->getId()->getValue()->getBytes(), $now, $now],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::STRING, ParameterType::STRING],
+        );
+        $body = 'Salaire confidentiel ZXQ-9918 direction générale.';
+        $this->connection()->executeStatement(
+            'INSERT INTO kb_chunk (id, workspace_id, item_id, position, label, body, hash, indexed, created_at) VALUES (?, ?, ?, 0, ?, ?, ?, 1, ?)',
+            [$privChunkId, $proWs->getId()->getValue()->getBytes(), $privItemId, 'Grille Salaires', $body, hash('sha256', $body), $now],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING],
+        );
+
+        $privResolve = $this->request(
+            'POST',
+            '/api/copilot/resolve',
+            $this->proCompany->learner,
+            ['channel' => 'web', 'url' => 'https://hr.acme.com/unknown', 'query' => 'Salaire confidentiel ZXQ-9918 pour jean@corp.ci'],
+            ['X-Workspace-Id' => $this->proCompany->id()],
+        );
+        self::assertSame(200, $privResolve->getStatusCode());
+        $privData = json_decode((string) $privResolve->getBody(), true)['data'] ?? [];
+        self::assertFalse($privData['resolved'] ?? true, 'learner_visible=0 KB items must NEVER be returned to learners');
+
+        // Verify PII in the recorded unanswered gap was redacted
+        $privGapId = (string) ($privData['gap_id'] ?? '');
+        self::assertNotSame('', $privGapId);
+        $storedGap = (string) $this->connection()->fetchOne(
+            'SELECT query_text FROM copilot_unanswered_gap WHERE id = ?',
+            [Uuid::fromString($privGapId)->getBytes()],
+            [ParameterType::BINARY],
+        );
+        self::assertStringNotContainsString('jean@corp.ci', $storedGap);
+        self::assertStringContainsString(PiiRedactor::MASK, $storedGap);
+
+        // 12. Enterprise desktop channel works cleanly
         $entDesktop = $this->request(
             'POST',
             '/api/copilot/resolve',
