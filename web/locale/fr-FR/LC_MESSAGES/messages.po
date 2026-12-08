@@ -53325,3 +53325,75 @@ msgstr "Jetons MCP manuels"
 
 msgid "Expired"
 msgstr "Expiré"
+
+msgid "Copilot"
+msgstr "Copilote"
+
+msgid "Draft tutorial request created."
+msgstr "Brouillon de demande de tutoriel créé."
+
+msgid "Unanswered question dismissed."
+msgstr "Question sans réponse ignorée."
+
+msgid "The In-The-Flow Web Copilot is included in the Pro plan, and the hybrid Web + Windows Desktop Copilot is included in the Enterprise plan."
+msgstr "Le Copilote Web intégré est inclus dans le forfait Pro, et le Copilote hybride Web + Bureau Windows est inclus dans le forfait Entreprise."
+
+msgid "Guided helps"
+msgstr "Aides fournies"
+
+msgid "Coverage rate"
+msgstr "Taux de couverture"
+
+msgid "Friction points"
+msgstr "Points de friction"
+
+msgid "Unanswered questions"
+msgstr "Questions sans réponse"
+
+msgid "Steps with highest friction"
+msgstr "Étapes qui bloquent le plus"
+
+msgid "Web Copilot"
+msgstr "Copilote Web"
+
+msgid "Windows Desktop"
+msgstr "Bureau Windows"
+
+msgid "Identify the exact software steps where learners repeatedly ask for help or get stuck, so you can clarify or re-record only what matters."
+msgstr "Identifiez les étapes exactes de vos logiciels où les apprenants demandent de l’aide ou bloquent, afin de clarifier ou ré-enregistrer uniquement l’essentiel."
+
+msgid "No step friction recorded yet. As learners use the In-The-Flow Copilot on your web apps or Windows software, the most challenging steps will surface here automatically."
+msgstr "Aucun point de friction enregistré pour le moment. Dès que vos équipes utiliseront le Copilote sur vos applications web ou Windows, les étapes les plus délicates remonteront ici automatiquement."
+
+msgid "Step :n"
+msgstr "Étape :n"
+
+msgid "Windows"
+msgstr "Windows"
+
+msgid "Web"
+msgstr "Web"
+
+msgid ":n helps"
+msgstr ":n aides"
+
+msgid ":n% friction"
+msgstr ":n % de friction"
+
+msgid "Unanswered Copilot questions"
+msgstr "Questions sans réponse du Copilote"
+
+msgid "Screens and questions where no verified procedure matched yet. Turn recurring needs into a draft tutorial request in one click."
+msgstr "Écrans et questions sans procédure vérifiée correspondante. Transformez les besoins récurrents en brouillon de tutoriel en un clic."
+
+msgid "No unanswered Copilot questions right now. Every recurring gap detected in the field will appear here for your creators."
+msgstr "Aucune question sans réponse pour le moment. Chaque manque récurrent détecté sur le terrain apparaîtra ici pour vos créateurs."
+
+msgid ":n× requested"
+msgstr ":n× demandée"
+
+msgid "Last seen :date"
+msgstr "Dernière demande le :date"
+
+msgid "Create draft tutorial"
+msgstr "Créer un brouillon"
