@@ -53322,3 +53322,6 @@ msgstr "Autorisée le :date"
 
 msgid "Manual MCP tokens"
 msgstr "Jetons MCP manuels"
+
+msgid "Expired"
+msgstr "Expiré"

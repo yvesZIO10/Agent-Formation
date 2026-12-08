@@ -294,7 +294,11 @@ export function McpServerCard({ base }) {
                                                 </p>
                                             </div>
                                             {!t.active ? (
-                                                <Badge variant="destructive">{__('Revoked')}</Badge>
+                                                !t.revoked_at ? (
+                                                    <Badge variant="outline">{__('Expired')}</Badge>
+                                                ) : (
+                                                    <Badge variant="destructive">{__('Revoked')}</Badge>
+                                                )
                                             ) : (
                                                 <Button
                                                     type="button"
@@ -346,7 +350,11 @@ export function McpServerCard({ base }) {
                                                 </p>
                                             </div>
                                             {!t.active ? (
-                                                <Badge variant="destructive">{__('Revoked')}</Badge>
+                                                !t.revoked_at ? (
+                                                    <Badge variant="outline">{__('Expired')}</Badge>
+                                                ) : (
+                                                    <Badge variant="destructive">{__('Revoked')}</Badge>
+                                                )
                                             ) : (
                                                 <Button
                                                     type="button"

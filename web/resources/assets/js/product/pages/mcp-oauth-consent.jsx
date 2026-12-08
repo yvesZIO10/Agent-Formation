@@ -178,7 +178,7 @@ export function McpOAuthConsent() {
                 </div>
 
                 {/* Criteria 14 guardrail */}
-                <Alert variant="info" className="min-w-0" data-testid="mcp-oauth-guardrail">
+                <Alert variant="default" className="min-w-0 border-stroke bg-fill-1/40" data-testid="mcp-oauth-guardrail">
                     <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden />
                     <p className="min-w-0 flex-1 text-xs text-label-2">
                         {__('DemoBox safety guarantee: external assistants can never launch recordings, modify published courses, or access other companies. You can revoke this access at any time from Security & access.')}

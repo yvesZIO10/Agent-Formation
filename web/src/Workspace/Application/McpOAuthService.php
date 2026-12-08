@@ -6,6 +6,8 @@ namespace Workspace\Application;
 
 use Billing\Application\Services\PlanEntitlements;
 use Billing\Domain\Exceptions\FeatureNotIncludedException;
+use DateTimeImmutable;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
@@ -258,9 +260,17 @@ final class McpOAuthService
         $workspace = $codeEntity->getWorkspace();
         $this->scope->enterAsWorkstation($workspace);
 
-        // Mark code used immediately (single-use)
+        // Atomic single-use consumption in DB to prevent concurrent replay races
+        $now = (new DateTimeImmutable())->format('Y-m-d H:i:s');
+        $consumed = $this->em->getConnection()->executeStatement(
+            'UPDATE mcp_oauth_code SET used_at = ? WHERE id = ? AND used_at IS NULL',
+            [$now, $codeEntity->getId()->getValue()->getBytes()],
+            [ParameterType::STRING, ParameterType::BINARY],
+        );
+        if ($consumed !== 1) {
+            throw new InvalidArgumentException('Code d’autorisation expiré ou déjà utilisé.');
+        }
         $codeEntity->markUsed();
-        $this->em->flush();
 
         $issued = $this->mcp->issueOAuthToken(
             $workspace,
