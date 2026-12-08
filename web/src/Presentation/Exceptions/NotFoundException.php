@@ -21,7 +21,7 @@ class NotFoundException extends HttpException
         ?Throwable $previous = null
     ) {
         parent::__construct(
-            $message,
+            $message ?? 'Resource not found.',
             StatusCode::NOT_FOUND,
             $param,
             $previous,

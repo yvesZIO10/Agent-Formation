@@ -9460,5 +9460,7 @@
   "Audit dossier export": "Export dossier d’audit",
   "PDF and CSV compliance audit reports and Value dashboard.": "Rapports d’audit PDF/CSV et tableau de bord de la Valeur.",
   "Approval workflow": "Circuit d’approbation",
-  "Formal reviewer sign-off required before course publication.": "Validation formelle requise avant la publication d’une formation."
+  "Formal reviewer sign-off required before course publication.": "Validation formelle requise avant la publication d’une formation.",
+  "You are not authorized to access this resource.": "Vous n’êtes pas autorisé à accéder à cette ressource.",
+  "The name of the software is required.": "Le nom du logiciel est obligatoire."
 }

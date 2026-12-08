@@ -50414,3 +50414,9 @@ msgstr "Circuit d’approbation"
 
 msgid "Formal reviewer sign-off required before course publication."
 msgstr "Validation formelle requise avant la publication d’une formation."
+
+msgid "You are not authorized to access this resource."
+msgstr "Vous n’êtes pas autorisé à accéder à cette ressource."
+
+msgid "The name of the software is required."
+msgstr "Le nom du logiciel est obligatoire."

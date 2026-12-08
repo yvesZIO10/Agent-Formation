@@ -1777,10 +1777,7 @@ export function KnowledgeBase() {
                                         onClick={() => openItem(item)}
                                         className="grid min-w-0 flex-1 gap-0.5 text-left focus-visible:outline-none"
                                     >
-                                        <span
-                                            title={item.title}
-                                            className="truncate text-[14px] font-medium leading-snug text-label-1 transition-colors group-hover:text-primary"
-                                        >
+                                        <span className="truncate text-[14px] font-medium leading-snug text-label-1 transition-colors group-hover:text-primary">
                                             {decodeHtmlEntities(item.title)}
                                         </span>
                                         <span className="flex items-center gap-1.5 truncate text-[12px] text-label-3">
@@ -1836,10 +1833,7 @@ export function KnowledgeBase() {
                                         <span className="grid min-w-0 flex-1 gap-0.5 overflow-hidden">
                                             <span className="flex min-w-0 items-center gap-1.5">
                                                 {item.pinned && <Pin className="size-3 shrink-0 text-primary" aria-hidden />}
-                                                <span
-                                                    title={item.title}
-                                                    className="min-w-0 truncate text-[13.5px] font-medium text-label-1 group-hover:text-primary"
-                                                >
+                                                <span className="min-w-0 truncate text-[13.5px] font-medium text-label-1 group-hover:text-primary">
                                                     {decodeHtmlEntities(item.title)}
                                                 </span>
                                             </span>

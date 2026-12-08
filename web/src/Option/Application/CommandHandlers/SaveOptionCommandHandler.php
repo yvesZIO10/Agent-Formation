@@ -57,6 +57,7 @@ class SaveOptionCommandHandler
 
         // Dispatch the event
         $this->dispatcher->dispatch($event);
+        \Option\Infrastructure\OptionModuleBootstrapper::invalidateVerificationCache();
 
         return $option;
     }

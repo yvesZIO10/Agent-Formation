@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, Cpu, HardDrive, MonitorSmartphone, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { EmptyState, LoadError, Loading, PageHeader } from '../common';
-import { api, cn, dateTimeOf, useResource } from '../lib';
+import { ConfirmDialog, EmptyState, LoadError, Loading, PageHeader } from '../common';
+import { api, cn, dateTimeOf, humanError, useResource } from '../lib';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
@@ -37,8 +38,22 @@ const badgeFor = (status) => {
 export function AdminWorkstations() {
     const [status, setStatus] = useState('all');
     const [search, setSearch] = useState('');
+    const [revoking, setRevoking] = useState(null);
     const query = status === 'all' ? '' : `?status=${encodeURIComponent(status)}`;
     const { data, error, loading, reload } = useResource(() => api('GET', `/admin/api/workstations${query}`), status);
+
+    const revokeWorkstation = async (ws) => {
+        setRevoking(ws.id);
+        try {
+            await api('POST', `/admin/api/workstations/${ws.id}/revoke`);
+            toast.success('Poste révoqué avec succès.');
+            await reload();
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setRevoking(null);
+        }
+    };
 
     useEffect(() => {
         const timer = setInterval(() => reload(), 15000);
@@ -142,6 +157,16 @@ export function AdminWorkstations() {
                                         <div className="flex flex-wrap items-center gap-2 text-xs">
                                             {w.queued_requests > 0 && <Badge variant="outline">{__(':n queued', { n: w.queued_requests })}</Badge>}
                                             {w.runs_7d > 0 && <Badge variant="outline">{w.success_rate_7d}% ({w.runs_7d})</Badge>}
+                                            {w.live_status !== 'revoked' && (
+                                                <ConfirmDialog
+                                                    trigger={<Button size="xs" variant="destructive" busy={revoking === w.id}>Révoquer</Button>}
+                                                    title={`Révoquer le poste « ${w.name} » ?`}
+                                                    description="Le poste sera immédiatement déconnecté et ne pourra plus exécuter d’actions."
+                                                    confirmLabel="Révoquer"
+                                                    destructive
+                                                    onConfirm={() => revokeWorkstation(w)}
+                                                />
+                                            )}
                                         </div>
                                     </div>
                                     <p className="text-xs text-label-2">

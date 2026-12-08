@@ -53,6 +53,11 @@ for (const entry of fs.readdirSync(jsRoot, { recursive: true })) {
             errors.push(`${entry}:${lineNum}: ad-hoc border-radius override on <Button> — keep the canonical rounded-md (8px) button primitive shape`);
         }
     }
+    const htmlTitleRe = /<(button|a|span|div|p|li|h[1-6])\b[^>]*?\btitle=/g;
+    while ((m = htmlTitleRe.exec(content))) {
+        const lineNum = content.slice(0, m.index).split('\n').length;
+        errors.push(`${entry}:${lineNum}: native HTML title= attribute on <${m[1]}> — use <Tooltip> (ui/tooltip.jsx) or aria-label instead`);
+    }
 }
 
 if (errors.length > 0) {

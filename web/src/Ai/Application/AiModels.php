@@ -86,9 +86,14 @@ class AiModels
             return self::PUBLIC_ALIASES[$key][1];
         }
 
-        $hidden = trim(ProviderNames::hide($model->getLabel()));
-        if ($hidden === '' || str_contains(mb_strtolower($hidden), 'le service')) {
-            return sprintf('Profil avancé %d', $fallbackIndex);
+        $raw = $model->getLabel();
+        if (ProviderNames::named($raw)) {
+            return sprintf('DemoBox Modèle #%d', $fallbackIndex);
+        }
+
+        $hidden = trim(ProviderNames::hide($raw));
+        if ($hidden === '' || $hidden === ProviderNames::NEUTRAL) {
+            return sprintf('DemoBox Modèle #%d', $fallbackIndex);
         }
 
         return $hidden;

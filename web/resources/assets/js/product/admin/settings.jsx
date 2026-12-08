@@ -684,6 +684,8 @@ const PAGES = () => ({
                     sw('billing.negative_balance_enabled', __('Negative balance'), __('On, an action already started may end below zero; nothing new starts until the debt is paid.')),
                     { key: 'billing.paystack_fee_pct', type: 'number', min: 0, max: 15, step: '0.01', default: '2.9', label: 'Frais Paystack (%)', hint: 'Pourcentage prélevé par Paystack sur chaque encaissement (utilisé pour la rentabilité).' },
                     { key: 'billing.paystack_fixed_fee', type: 'number', min: 0, step: '1', default: '0', label: 'Frais fixe Paystack', hint: 'Montant fixe prélevé par Paystack par transaction (en unité mineure).' },
+                    { key: 'limits.cloud_capture_standard_monthly_quota', type: 'number', min: 1, max: 500, step: '1', default: '5', label: 'Quota mensuel Capture Cloud (Standard)', hint: 'Nombre de captures cloud découverte autorisées par mois sur le forfait Standard.' },
+                    { key: 'limits.roleplay_max_minutes', type: 'number', min: 1, max: 15, step: '1', default: '5', label: 'Durée maximale mise en situation orale (min)', hint: 'Plafond serveur par session vocale de mise en situation (en minutes).' },
                 ],
             },
             {

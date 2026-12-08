@@ -273,7 +273,7 @@ final class WebinarFunnel
             $ics = $this->buildIcs($row, $liveUrl);
             $this->emails->sendTemplate(
                 $email,
-                'webinar.twig',
+                '@emails/webinar.twig',
                 [
                     'locale' => 'fr-FR',
                     'subject' => 'Votre lien d’accès au webinaire : ' . $row['title'],
@@ -337,7 +337,7 @@ final class WebinarFunnel
         // Best-effort confirmation email with `.ics` invitation.
         $this->emails->sendTemplate(
             $email,
-            'webinar.twig',
+            '@emails/webinar.twig',
             [
                 'locale' => 'fr-FR',
                 'subject' => 'Votre inscription au webinaire : ' . $row['title'],
@@ -599,7 +599,7 @@ final class WebinarFunnel
             $publicUrl = $this->urls->forPath('/w/' . (string) $row['slug']);
 
             if ($status === Webinars::ENDED && is_string($row['replay_json']) && $row['replay_json'] !== '' && ($mask & self::MASK_REPLAY) === 0) {
-                $this->emails->sendTemplate((string) $row['email'], 'webinar.twig', [
+                $this->emails->sendTemplate((string) $row['email'], '@emails/webinar.twig', [
                     'locale' => 'fr-FR',
                     'subject' => 'Le replay est disponible : ' . $row['title'],
                     'heading' => 'Revoyez le webinaire et ses questions-réponses',
@@ -627,7 +627,7 @@ final class WebinarFunnel
                     ['id' => ParameterType::BINARY],
                 );
                 $directLiveUrl = $this->urls->forPath('/w/' . (string) $row['slug'] . '/live') . '?token=' . $freshToken;
-                $this->emails->sendTemplate((string) $row['email'], 'webinar.twig', [
+                $this->emails->sendTemplate((string) $row['email'], '@emails/webinar.twig', [
                     'locale' => 'fr-FR',
                     'subject' => 'C’est parti : ' . $row['title'],
                     'heading' => 'Le webinaire démarre maintenant',
@@ -646,7 +646,7 @@ final class WebinarFunnel
                     ['id' => ParameterType::BINARY],
                 );
                 $directLiveUrl = $this->urls->forPath('/w/' . (string) $row['slug'] . '/live') . '?token=' . $freshToken;
-                $this->emails->sendTemplate((string) $row['email'], 'webinar.twig', [
+                $this->emails->sendTemplate((string) $row['email'], '@emails/webinar.twig', [
                     'locale' => 'fr-FR',
                     'subject' => 'Dans 10 minutes : ' . $row['title'],
                     'heading' => 'Votre webinaire commence dans 10 minutes',
@@ -657,7 +657,7 @@ final class WebinarFunnel
                 $this->setMask((string) $row['reg_id'], $mask | self::MASK_TEN_MIN);
                 $stats['ten_min']++;
             } elseif ($deltaSec <= 3600 && $deltaSec > 600 && ($mask & self::MASK_HOUR_BEFORE) === 0) {
-                $this->emails->sendTemplate((string) $row['email'], 'webinar.twig', [
+                $this->emails->sendTemplate((string) $row['email'], '@emails/webinar.twig', [
                     'locale' => 'fr-FR',
                     'subject' => 'Dans 1 heure : ' . $row['title'],
                     'heading' => 'Votre webinaire commence dans 1 heure',
@@ -668,7 +668,7 @@ final class WebinarFunnel
                 $this->setMask((string) $row['reg_id'], $mask | self::MASK_HOUR_BEFORE);
                 $stats['hour_before']++;
             } elseif ($deltaSec <= 86400 && $deltaSec > 3600 && ($mask & self::MASK_DAY_BEFORE) === 0) {
-                $this->emails->sendTemplate((string) $row['email'], 'webinar.twig', [
+                $this->emails->sendTemplate((string) $row['email'], '@emails/webinar.twig', [
                     'locale' => 'fr-FR',
                     'subject' => 'Demain : ' . $row['title'],
                     'heading' => 'Votre webinaire a lieu demain',
