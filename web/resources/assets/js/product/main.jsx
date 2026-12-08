@@ -24,6 +24,7 @@ const Signup = page(() => import('./pages/auth'), 'Signup');
 const ConfigurationLayout = page(() => import('./pages/configuration'), 'ConfigurationLayout');
 const Home = page(() => import('./pages/home'), 'Home');
 const Account = page(() => import('./pages/account'), 'Account');
+const McpOAuthConsent = page(() => import('./pages/mcp-oauth-consent'), 'McpOAuthConsent');
 const Company = page(() => import('./pages/company'), 'Company');
 const Integrations = page(() => import('./pages/company'), 'Integrations');
 const PeopleHub = page(() => import('./pages/members'), 'PeopleHub');
@@ -169,6 +170,7 @@ function App() {
                     <Route path="chat" element={<Chat />} />
                     <Route path="chat/folders/:folderId" element={<FolderPage />} />
                     <Route path="chat/:id" element={<Chat />} />
+                    <Route path="oauth/mcp/authorize" element={<McpOAuthConsent />} />
                     {/* Configuration (the founder, 03/12): one page, a tab for each of these. */}
                     <Route element={<ConfigurationLayout />}>
                         <Route path="members" element={<PeopleHub activeTab="members" />} />

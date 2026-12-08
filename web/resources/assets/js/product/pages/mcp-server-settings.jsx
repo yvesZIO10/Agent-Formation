@@ -38,6 +38,8 @@ export function McpServerCard({ base }) {
     const data = mcpRes.data?.data ?? {};
     const endpointUrl = data.endpoint_url || `${window.location.origin}/mcp`;
     const tokens = Array.isArray(data.tokens) ? data.tokens : [];
+    const oauthApps = tokens.filter((t) => t.grant_type === 'oauth');
+    const manualTokens = tokens.filter((t) => t.grant_type !== 'oauth');
     const clientConfigJson = JSON.stringify({
         mcpServers: {
             demobox: {
@@ -256,53 +258,121 @@ export function McpServerCard({ base }) {
                         )}
                     </form>
 
-                    {tokens.length === 0 ? (
-                        <div
-                            className="rounded-lg border border-dashed border-stroke bg-fill-1/40 px-4 py-3 text-sm text-label-2"
-                            data-testid="mcp-empty-state"
-                        >
-                            {__('No MCP tokens yet. Generate a read-only token above, then click Copy config to connect your external assistant safely.')}
+                    {/* Connected OAuth 2.1 applications (Lot 15, PR 15.2) */}
+                    <div className="grid min-w-0 gap-2 pt-1" data-testid="mcp-oauth-apps-section">
+                        <div className="flex min-w-0 items-center justify-between gap-2">
+                            <h3 className="text-sm font-medium text-label-1">{__('Connected applications (OAuth 2.1)')}</h3>
+                            <Badge variant="outline">{oauthApps.filter((a) => a.active).length}</Badge>
                         </div>
-                    ) : (
-                        <ul className="grid min-w-0 gap-2" data-testid="mcp-token-list">
-                            {tokens.map((t) => {
-                                const hasDraft = Array.isArray(t.scopes) && t.scopes.includes('draft');
-                                return (
-                                    <li
-                                        key={t.id}
-                                        className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-stroke px-3.5 py-2.5 text-sm"
-                                    >
-                                        <div className="min-w-0 flex-1">
-                                            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                                                <p className="truncate font-medium text-label-1">{t.label}</p>
-                                                <Badge variant={hasDraft ? 'warning' : 'default'}>
-                                                    {hasDraft ? __('Read & drafts') : __('Read-only')}
-                                                </Badge>
+                        {oauthApps.length === 0 ? (
+                            <div
+                                className="rounded-lg border border-dashed border-stroke bg-fill-1/40 px-4 py-3 text-sm text-label-2"
+                                data-testid="mcp-oauth-empty-state"
+                            >
+                                {__('No OAuth 2.1 applications connected yet. Compatible assistants automatically discover this server via OAuth 2.1 + PKCE.')}
+                            </div>
+                        ) : (
+                            <ul className="grid min-w-0 gap-2" data-testid="mcp-oauth-apps-list">
+                                {oauthApps.map((t) => {
+                                    const hasDraft = Array.isArray(t.scopes) && t.scopes.includes('draft');
+                                    return (
+                                        <li
+                                            key={t.id}
+                                            className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-stroke px-3.5 py-2.5 text-sm"
+                                        >
+                                            <div className="min-w-0 flex-1">
+                                                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                                                    <p className="truncate font-medium text-label-1">{t.client_name || t.label}</p>
+                                                    <Badge variant="outline">OAuth 2.1</Badge>
+                                                    <Badge variant={hasDraft ? 'warning' : 'default'}>
+                                                        {hasDraft ? __('Read & drafts') : __('Read-only')}
+                                                    </Badge>
+                                                </div>
+                                                <p className="font-mono text-xs text-label-3">
+                                                    {__('Authorized :date', { date: dateTimeOf(t.created_at) })}
+                                                    {t.last_used_at ? ` · ${__('Last used :date', { date: dateTimeOf(t.last_used_at) })}` : ''}
+                                                </p>
                                             </div>
-                                            <p className="font-mono text-xs text-label-3">
-                                                {`${t.prefix} · ${__('Created :date', { date: dateTimeOf(t.created_at) })}`}
-                                                {t.last_used_at ? ` · ${__('Last used :date', { date: dateTimeOf(t.last_used_at) })}` : ''}
-                                            </p>
-                                        </div>
-                                        {!t.active ? (
-                                            <Badge variant="destructive">{__('Revoked')}</Badge>
-                                        ) : (
-                                            <Button
-                                                type="button"
-                                                size="xs"
-                                                variant="outline"
-                                                onClick={() => revokeToken(t.id)}
-                                                data-testid={`revoke-mcp-${t.id}`}
-                                            >
-                                                <Trash2 className="size-3.5" aria-hidden />
-                                                {__('Revoke')}
-                                            </Button>
-                                        )}
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    )}
+                                            {!t.active ? (
+                                                !t.revoked_at ? (
+                                                    <Badge variant="outline">{__('Expired')}</Badge>
+                                                ) : (
+                                                    <Badge variant="destructive">{__('Revoked')}</Badge>
+                                                )
+                                            ) : (
+                                                <Button
+                                                    type="button"
+                                                    size="xs"
+                                                    variant="outline"
+                                                    onClick={() => revokeToken(t.id)}
+                                                    data-testid={`revoke-mcp-oauth-${t.id}`}
+                                                >
+                                                    <Trash2 className="size-3.5" aria-hidden />
+                                                    {__('Revoke')}
+                                                </Button>
+                                            )}
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        )}
+                    </div>
+
+                    {/* Manual bearer tokens */}
+                    <div className="grid min-w-0 gap-2 pt-1">
+                        <h3 className="text-sm font-medium text-label-1">{__('Manual MCP tokens')}</h3>
+                        {manualTokens.length === 0 ? (
+                            <div
+                                className="rounded-lg border border-dashed border-stroke bg-fill-1/40 px-4 py-3 text-sm text-label-2"
+                                data-testid="mcp-empty-state"
+                            >
+                                {__('No MCP tokens yet. Generate a read-only token above, then click Copy config to connect your external assistant safely.')}
+                            </div>
+                        ) : (
+                            <ul className="grid min-w-0 gap-2" data-testid="mcp-token-list">
+                                {manualTokens.map((t) => {
+                                    const hasDraft = Array.isArray(t.scopes) && t.scopes.includes('draft');
+                                    return (
+                                        <li
+                                            key={t.id}
+                                            className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-stroke px-3.5 py-2.5 text-sm"
+                                        >
+                                            <div className="min-w-0 flex-1">
+                                                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                                                    <p className="truncate font-medium text-label-1">{t.label}</p>
+                                                    <Badge variant={hasDraft ? 'warning' : 'default'}>
+                                                        {hasDraft ? __('Read & drafts') : __('Read-only')}
+                                                    </Badge>
+                                                </div>
+                                                <p className="font-mono text-xs text-label-3">
+                                                    {`${t.prefix} · ${__('Created :date', { date: dateTimeOf(t.created_at) })}`}
+                                                    {t.last_used_at ? ` · ${__('Last used :date', { date: dateTimeOf(t.last_used_at) })}` : ''}
+                                                </p>
+                                            </div>
+                                            {!t.active ? (
+                                                !t.revoked_at ? (
+                                                    <Badge variant="outline">{__('Expired')}</Badge>
+                                                ) : (
+                                                    <Badge variant="destructive">{__('Revoked')}</Badge>
+                                                )
+                                            ) : (
+                                                <Button
+                                                    type="button"
+                                                    size="xs"
+                                                    variant="outline"
+                                                    onClick={() => revokeToken(t.id)}
+                                                    data-testid={`revoke-mcp-${t.id}`}
+                                                >
+                                                    <Trash2 className="size-3.5" aria-hidden />
+                                                    {__('Revoke')}
+                                                </Button>
+                                            )}
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        )}
+                    </div>
                 </>
             )}
         </Card>

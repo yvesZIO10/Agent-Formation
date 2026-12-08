@@ -26,6 +26,8 @@ class McpTokenEntity implements WorkspaceScoped
     public const SCOPE_READ = 'read';
     public const SCOPE_DRAFT = 'draft';
     public const ALLOWED_SCOPES = [self::SCOPE_READ, self::SCOPE_DRAFT];
+    public const GRANT_PAT = 'pat';
+    public const GRANT_OAUTH = 'oauth';
 
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]
     private Id $id;
@@ -47,6 +49,12 @@ class McpTokenEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::JSON)]
     private array $scopes;
 
+    #[ORM\Column(name: 'grant_type', type: Types::STRING, length: 16)]
+    private string $grantType = self::GRANT_PAT;
+
+    #[ORM\Column(name: 'client_name', type: Types::STRING, length: 120, nullable: true)]
+    private ?string $clientName = null;
+
     #[ORM\ManyToOne(targetEntity: UserEntity::class)]
     #[ORM\JoinColumn(name: 'created_by_id', nullable: true, onDelete: 'SET NULL')]
     private ?UserEntity $createdBy;
@@ -56,6 +64,9 @@ class McpTokenEntity implements WorkspaceScoped
 
     #[ORM\Column(name: 'last_used_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?DateTimeInterface $lastUsedAt = null;
+
+    #[ORM\Column(name: 'expires_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeInterface $expiresAt = null;
 
     #[ORM\Column(name: 'revoked_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?DateTimeInterface $revokedAt = null;
@@ -70,6 +81,9 @@ class McpTokenEntity implements WorkspaceScoped
         string $tokenHash,
         string $tokenPrefix,
         array $scopes = [self::SCOPE_READ],
+        string $grantType = self::GRANT_PAT,
+        ?string $clientName = null,
+        ?DateTimeInterface $expiresAt = null,
     ) {
         $clean = trim($label);
         if ($clean === '' || mb_strlen($clean) > self::LABEL_MAX) {
@@ -87,6 +101,9 @@ class McpTokenEntity implements WorkspaceScoped
         $this->tokenHash = $tokenHash;
         $this->tokenPrefix = mb_substr($tokenPrefix, 0, 20);
         $this->scopes = $normalized;
+        $this->grantType = $grantType === self::GRANT_OAUTH ? self::GRANT_OAUTH : self::GRANT_PAT;
+        $this->clientName = $clientName !== null && trim($clientName) !== '' ? mb_substr(trim($clientName), 0, 120) : null;
+        $this->expiresAt = $expiresAt;
         $this->createdAt = new DateTimeImmutable();
     }
 
@@ -166,6 +183,26 @@ class McpTokenEntity implements WorkspaceScoped
     public function getRevokedAt(): ?DateTimeInterface
     {
         return $this->revokedAt;
+    }
+
+    public function getGrantType(): string
+    {
+        return $this->grantType;
+    }
+
+    public function getClientName(): ?string
+    {
+        return $this->clientName;
+    }
+
+    public function getExpiresAt(): ?DateTimeInterface
+    {
+        return $this->expiresAt;
+    }
+
+    public function isExpired(): bool
+    {
+        return $this->expiresAt !== null && $this->expiresAt <= new DateTimeImmutable();
     }
 
     public function isRevoked(): bool
