@@ -19,25 +19,25 @@ const rows = () => [
         af: __('Only the chapters it touched, filmed again'),
     },
     {
-        label: __('Video, guide and quiz'),
+        label: __('Video, guide, simulation & roleplay'),
         pdf: __('The guide only'),
         video: __('The video only'),
         trainer: __('Prepared separately'),
-        af: __('Together, from one request'),
+        af: __('Video, guide, clickable simulation, quiz & oral roleplay together'),
     },
     {
-        label: __('When your teams have a question'),
+        label: __('When your teams are stuck in the tool'),
         pdf: __('They search'),
         video: __('They watch it again'),
         trainer: __('At the next session'),
-        af: __('The assistant answers, at any hour'),
+        af: __('The In-The-Flow Copilot & assistant guide them live'),
     },
     {
         label: __('Proof that they were trained'),
         pdf: '—',
         video: '—',
         trainer: __('An attendance sheet'),
-        af: __('A certificate anyone can check'),
+        af: __('Verifiable certificate, delta recertification & 1-click audit dossier'),
     },
 ];
 

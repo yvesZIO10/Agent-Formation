@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Activity, ArrowUpRight, Building2, Check, DatabaseBackup, FileText, KeyRound, LockKeyhole, Server, ShieldCheck } from 'lucide-react';
+import { Activity, ArrowUpRight, Building2, Check, Compass, DatabaseBackup, EyeOff, FileText, KeyRound, LockKeyhole, Server, ShieldCheck, UserCheck } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { boot, cn } from '../lib';
 import { Badge } from '../ui/misc';
@@ -44,18 +44,36 @@ const protections = () => [
         icon: DatabaseBackup,
         title: __('Encrypted backups, every night'),
         text: __('The database and the files are backed up every night, encrypted, in a storage apart. Each backup is erased after 30 days: the data of a deleted company leaves the platform at once, and the backups within 30 days. A restore checks the backup before replacing anything.'),
-        proof: 'AES-256 · 30 j',
+        proof: __('AES-256 · 30 d'),
     },
     {
         icon: Activity,
-        title: __('A server watched over'),
-        text: __('A server in Germany, closed by a firewall, reached by key only and updated every night. The platform checks its database, its storage, its videos and the last backup, and every serious error alerts the team.'),
-        proof: __('Hosted in Germany'),
+        title: __('Two isolated servers in Germany'),
+        text: __('Two dedicated nodes in Germany: one for the web platform and encrypted database, and a second isolated worker node on a private network for video rendering and film synthesis. Monitored continuously.'),
+        proof: __('2 nodes · Germany'),
+    },
+    {
+        icon: EyeOff,
+        title: __('Automatic PII blurring'),
+        text: __('Sensitive personal data (names, e-mails, phone numbers, IBANs and amounts) are automatically detected and blurred on captures before publication, with zero manual editing.'),
+        proof: __('Auto PII blur'),
+    },
+    {
+        icon: UserCheck,
+        title: __('SSO SAML 2.0 / OIDC & SCIM 2.0'),
+        text: __('Connect your corporate identity provider for single sign-on, automatic user and team provisioning, and instant access revocation when an employee leaves.'),
+        proof: 'SSO · SCIM 2.0',
+    },
+    {
+        icon: Compass,
+        title: __('MCP OAuth 2.1 & zero-capture Copilot'),
+        text: __('External AI assistants connect via OAuth 2.1 + PKCE S256 with strict draft-only safeguards. The In-The-Flow Copilot matches URLs and context without taking screenshots by default, restricted to your domain allowlist.'),
+        proof: 'OAuth 2.1 · PKCE',
     },
 ];
 
 /** What the isolation test reaches, as another company would try it (WorkspaceIsolationTest). */
-const attempts = () => [__('Courses'), __('Videos'), __('Teams'), __('Certificates'), __('Subscription')];
+const attempts = () => [__('Courses'), __('Videos'), __('Interactive simulations'), __('Copilot'), __('Oral roleplays'), __('MCP Server'), __('Certificates')];
 
 /** The isolation test, played as a console: each attempt of another company is refused, one line after the other. */
 function IsolationConsole() {

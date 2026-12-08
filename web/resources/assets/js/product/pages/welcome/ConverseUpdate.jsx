@@ -44,6 +44,7 @@ export function ConverseUpdate() {
                     <ul className="grid gap-2">
                         {tick(__('No tutorial left wrong after an update.'))}
                         {tick(__('Nothing is published without you: every chapter filmed again waits for your review.'))}
+                        {tick(__('Delta recertification: teams only retake the lessons that changed, with a 1-click audit dossier.'))}
                     </ul>
                 </div>
 

@@ -24,7 +24,7 @@ const SCENES = {
     integration: [ImportScene, BuildScene, FollowScene, AnswerScene],
     'rh-qualite': [ImportScene, TogetherScene, PublishScene, CertificateScene],
     'erp-comptabilite': [DescribeScene, OutlineScene, BuildScene, AnswerScene],
-    ventes: [ScriptScene, LiveScene, ReplayScene, DemoScene],
+    ventes: [ScriptScene, LiveScene, ReplayScene, AnswerScene, DemoScene],
 };
 
 /** The icon of each product page, as the Product menu shows it (welcome.jsx). */
@@ -111,7 +111,8 @@ export function SolutionPage({ notFound }) {
         window.scrollTo(0, 0);
     }, [page]);
     if (!page) return notFound;
-    const steps = page.story.map((step, i) => ({ ...step, Scene: SCENES[page.slug][i] }));
+    const scenes = SCENES[page.slug] ?? [];
+    const steps = page.story.map((step, i) => ({ ...step, Scene: scenes[i] ?? scenes[scenes.length - 1] }));
     const others = solutionPages().filter((p) => p.slug !== page.slug);
 
     return (
