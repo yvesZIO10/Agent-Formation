@@ -122,13 +122,15 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/quiz',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/sections/[uuid:nid]/quiz-draft',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/quiz/check',
-        // Lot 17, PR 17.1 & PR 17.2: AI Oral Roleplay creator rubric & learner live runtime endpoints.
+        // Lot 17, PR 17.1, PR 17.2 & PR 17.3: AI Oral Roleplay creator rubric, learner runtime & trainer review endpoints.
         'GET /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/roleplay',
         'PUT /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/roleplay',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/roleplay-draft',
         'GET /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/roleplay',
         'POST /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/roleplay/start',
         'POST /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/roleplay/attempts/[uuid:aid]/finish',
+        'GET /api/workspaces/[uuid:id]/roleplay-attempts',
+        'POST /api/workspaces/[uuid:id]/roleplay-attempts/[uuid:aid]/review',
         'GET /api/workspaces/[uuid:id]/paths',
         'POST /api/workspaces/[uuid:id]/paths',
         'GET /api/workspaces/[uuid:id]/paths/[uuid:pid]',

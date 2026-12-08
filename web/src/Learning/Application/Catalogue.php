@@ -40,6 +40,7 @@ class Catalogue
         private Webinars $webinars,
         private ?Simulations $simulations = null,
         private ?CourseVersions $courseVersions = null,
+        private ?RoleplayAttempts $roleplayAttempts = null,
     ) {
     }
 
@@ -274,6 +275,7 @@ class Catalogue
         $byButton = match ($lesson->getType()) {
             LessonEntity::QUIZ => $this->attempts->passed($lesson, $user),
             LessonEntity::SIMULATION => $this->simulations?->passed($lesson, $user) ?? false,
+            LessonEntity::ROLEPLAY => $this->roleplayAttempts?->passed($lesson, $user) ?? false,
             default => $done,
         };
         $completedNow = $length !== null
