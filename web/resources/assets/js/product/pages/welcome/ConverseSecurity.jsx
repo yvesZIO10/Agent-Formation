@@ -7,13 +7,13 @@ const guarantees = () => [
         icon: HardDrive,
         title: __('The recordings stay on the PC — PII blurred'),
         text: __('Local raw recordings never leave the workstation, and Enterprise Cloud captures automatically blur personal data (PII) before publication.'),
-        proof: [__('Raw recording'), __('Local & PII-safe')],
+        proof: [__('Local raw'), __('Local & PII-safe')],
     },
     {
         icon: MousePointerClick,
         title: __('Nothing irreversible without your click'),
         text: __('Publishing, assigning or sending to your teams asks for your click on a confirmation card. Even external MCP assistants can only prepare drafts.'),
-        proof: [__('Publish the course'), __('Click required')],
+        proof: [__('Publishing'), __('Click required')],
     },
     {
         icon: Ban,
@@ -59,8 +59,8 @@ export function ConverseSecurity() {
                                     <p className="text-sm leading-6 text-label-2 dark:text-label-2">{text}</p>
                                 </div>
                             </div>
-                            <div className="flex items-center justify-between gap-3 rounded-lg border border-hairline bg-ground px-3 py-2 font-mono text-[11px] dark:border-white/[0.08] dark:bg-black/20">
-                                <span className="truncate text-label-1 dark:text-white">{proof[0]}</span>
+                            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg border border-hairline bg-ground px-3 py-2 font-mono text-[11px] dark:border-white/[0.08] dark:bg-black/20">
+                                <span className="text-label-1 dark:text-white">{proof[0]}</span>
                                 <span className="shrink-0 text-[#FA5D19]">{proof[1]}</span>
                             </div>
                         </article>

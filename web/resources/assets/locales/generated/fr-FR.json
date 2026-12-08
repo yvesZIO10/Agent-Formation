@@ -9436,5 +9436,10 @@
   "Videos are streamed encrypted by signed links. SSO SAML/OIDC and SCIM 2.0 keep every workspace strictly isolated and revocable in one click.": "Les vidéos sont diffusées chiffrées par liens signés. SSO SAML/OIDC et SCIM 2.0 maintiennent chaque espace strictement isolé et révocable en un clic.",
   "Isolation": "Isolation",
   "SSO · SCIM 2.0": "SSO · SCIM 2.0",
-  "Delta recertification: teams only retake the lessons that changed, with a 1-click audit dossier.": "Recertification delta : vos équipes ne repassent que les leçons modifiées, avec dossier d’audit en 1 clic."
+  "Delta recertification: teams only retake the lessons that changed, with a 1-click audit dossier.": "Recertification delta : vos équipes ne repassent que les leçons modifiées, avec dossier d’audit en 1 clic.",
+  "AES-256 · 30 d": "AES-256 · 30 j",
+  "5 / month": "5 / mois",
+  "Tiers": "Forfaits",
+  "Local raw": "Rushs locaux",
+  "Publishing": "Publication"
 }

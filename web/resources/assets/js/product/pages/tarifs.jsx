@@ -3,6 +3,7 @@ import { ArrowRight, Check, CreditCard, FileText, Minus } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { price } from '../admin/lib';
 import { boot, cn } from '../lib';
+import { Button } from '../ui/button';
 import { Badge } from '../ui/misc';
 import { PublicFrame } from '../ui/public-frame';
 import { landingCta, landingFrame } from './welcome';
@@ -44,7 +45,7 @@ const questions = () => [
 
 /** Exact 3-tier capability matrix aligned with server-side `PlanEntitlements`. */
 const tierMatrix = () => [
-    { label: __('Cloud Capture (web apps, no install)'), std: true, pro: true, ent: true },
+    { label: __('Cloud Capture (web apps, no install)'), std: __('5 / month'), pro: true, ent: true },
     { label: __('Interactive clickable simulations (Mirror)'), std: true, pro: true, ent: true },
     { label: __('Isolated sandbox environments'), std: false, pro: true, ent: true },
     { label: __('Delta recertification & 1-click audit dossier'), std: false, pro: true, ent: true },
@@ -155,11 +156,17 @@ function TierCell({ value }) {
 
 function TiersComparison() {
     const rows = tierMatrix();
+    const [mobileTier, setMobileTier] = useState('pro');
+    const tiers = [
+        { key: 'std', label: 'Standard' },
+        { key: 'pro', label: 'Pro' },
+        { key: 'ent', label: __('Enterprise') },
+    ];
     return (
         <section className="bg-surface-2/40 text-label-1" data-testid="tarifs-tiers-matrix">
             <div className={cn(wrap, 'flex flex-col gap-10')}>
                 <Reveal className="flex max-w-2xl flex-col gap-5">
-                    <BracketBadge>{__('Plans')}</BracketBadge>
+                    <BracketBadge>{__('Tiers')}</BracketBadge>
                     <h2 className={h2}>
                         {__('Standard, Pro or Enterprise:')}{' '}
                         <span className="text-[#FA5D19]">{__('grow at your pace.')}</span>
@@ -168,29 +175,65 @@ function TiersComparison() {
                         {__('Every plan includes filmed tutorials, courses, verifiable certificates and unified credits. Pro and Enterprise unlock advanced governance, Copilot, MCP and AI Oral Roleplay.')}
                     </p>
                 </Reveal>
-                <div className={cn(card, 'overflow-hidden')}>
-                    <div className="no-scrollbar overflow-x-auto">
-                        <table className="w-full min-w-[640px] border-collapse text-left">
-                            <thead>
-                                <tr className="border-b border-hairline dark:border-white/[0.08]">
-                                    <th className="w-[46%] px-5 py-4 text-xs font-semibold uppercase tracking-wide text-label-3">{__('Capabilities')}</th>
-                                    <th className="w-[18%] border-l border-hairline px-4 py-4 text-center text-sm font-semibold text-label-1 dark:border-white/[0.08]">Standard</th>
-                                    <th className="w-[18%] border-l border-[#FA5D19]/25 bg-[#FA5D19]/[0.05] px-4 py-4 text-center text-sm font-semibold text-[#FA5D19]">Pro</th>
-                                    <th className="w-[18%] border-l border-hairline px-4 py-4 text-center text-sm font-semibold text-label-1 dark:border-white/[0.08]">{__('Enterprise')}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {rows.map((row) => (
-                                    <tr key={row.label} className="border-b border-hairline last:border-b-0 dark:border-white/[0.08]">
-                                        <td className="px-5 py-3.5 text-sm text-label-1">{row.label}</td>
-                                        <td className="border-l border-hairline px-4 py-3.5 text-center dark:border-white/[0.08]"><TierCell value={row.std} /></td>
-                                        <td className="border-l border-[#FA5D19]/20 bg-[#FA5D19]/[0.03] px-4 py-3.5 text-center"><TierCell value={row.pro} /></td>
-                                        <td className="border-l border-hairline px-4 py-3.5 text-center dark:border-white/[0.08]"><TierCell value={row.ent} /></td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
+
+                {/* Mobile (< md): clean tier switcher + full capability list without horizontal clipping */}
+                <div className="grid gap-4 md:hidden" data-testid="tarifs-tiers-mobile">
+                    <div className="grid grid-cols-3 gap-2">
+                        {tiers.map((t) => (
+                            <Button
+                                key={t.key}
+                                type="button"
+                                size="sm"
+                                variant={mobileTier === t.key ? 'default' : 'outline'}
+                                onClick={() => setMobileTier(t.key)}
+                            >
+                                {t.label}
+                            </Button>
+                        ))}
                     </div>
+                    <ul className={cn(card, 'divide-y divide-hairline dark:divide-white/[0.08]')}>
+                        {rows.map((row) => {
+                            const val = row[mobileTier];
+                            return (
+                                <li key={row.label} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                                    <span className="min-w-0 flex-1 text-label-1">{row.label}</span>
+                                    <span className="shrink-0">
+                                        {val === true ? (
+                                            <Badge variant="success">{__('Included')}</Badge>
+                                        ) : val === false ? (
+                                            <Minus className="size-4 text-label-4" aria-label={__('Not included')} />
+                                        ) : (
+                                            <Badge variant="outline">{val}</Badge>
+                                        )}
+                                    </span>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </div>
+
+                {/* Desktop (>= md): full 4-column comparison matrix */}
+                <div className={cn(card, 'hidden overflow-hidden md:block')}>
+                    <table className="w-full border-collapse text-left">
+                        <thead>
+                            <tr className="border-b border-hairline dark:border-white/[0.08]">
+                                <th className="w-[46%] px-5 py-4 text-xs font-semibold uppercase tracking-wide text-label-3">{__('Capabilities')}</th>
+                                <th className="w-[18%] border-l border-hairline px-4 py-4 text-center text-sm font-semibold text-label-1 dark:border-white/[0.08]">Standard</th>
+                                <th className="w-[18%] border-l border-[#FA5D19]/25 bg-[#FA5D19]/[0.05] px-4 py-4 text-center text-sm font-semibold text-[#FA5D19]">Pro</th>
+                                <th className="w-[18%] border-l border-hairline px-4 py-4 text-center text-sm font-semibold text-label-1 dark:border-white/[0.08]">{__('Enterprise')}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {rows.map((row) => (
+                                <tr key={row.label} className="border-b border-hairline last:border-b-0 dark:border-white/[0.08]">
+                                    <td className="px-5 py-3.5 text-sm text-label-1">{row.label}</td>
+                                    <td className="border-l border-hairline px-4 py-3.5 text-center dark:border-white/[0.08]"><TierCell value={row.std} /></td>
+                                    <td className="border-l border-[#FA5D19]/20 bg-[#FA5D19]/[0.03] px-4 py-3.5 text-center"><TierCell value={row.pro} /></td>
+                                    <td className="border-l border-hairline px-4 py-3.5 text-center dark:border-white/[0.08]"><TierCell value={row.ent} /></td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </section>

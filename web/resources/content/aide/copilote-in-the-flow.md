@@ -7,8 +7,8 @@ Le **Copilote *In-The-Flow*** apporte les réponses issues de vos formations et 
 
 ## Extension navigateur Chrome / Edge (forfaits Pro & Entreprise)
 
-1. Un administrateur ouvre **Suivi & opérations › Copilote** (`/app/copilot`) et ajoute les **domaines métier autorisés** (ex. `erp.monentreprise.com`, `*.crm.fr`).
-2. Chaque collaborateur ouvre **Mon compte › Sécurité & accès** pour créer sa clé personnelle Copilote (`dbx_cop_…`), affichée une seule fois et révocable à tout moment.
+1. Un administrateur ouvre **Suivi & pilotage › Copilote** (`/app/copilot`) et ajoute les **domaines métier autorisés** (ex. `erp.monentreprise.com`, `*.crm.fr`).
+2. Chaque collaborateur ouvre **Mon compte › Sécurité et accès** pour créer sa clé personnelle Copilote (`dbx_cop_…`), affichée une seule fois et révocable à tout moment.
 3. Installez l'extension Chrome/Edge DemoBox Copilote et collez la clé : le panneau latéral affiche les étapes pas à pas correspondant à l'écran ouvert, sans aucune capture d'écran.
 
 ## Copilote Bureau Windows `Alt+Espace` (forfait Entreprise)

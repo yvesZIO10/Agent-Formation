@@ -8,7 +8,7 @@ Le **Serveur MCP DemoBox** (`/mcp`, disponible sur les forfaits **Pro** et **Ent
 ## Connexion sécurisée
 
 1. **Via OAuth 2.1 + PKCE (`S256`)** : indiquez l'URL `https://votre-domaine/mcp` dans votre client MCP compatible. Une page de consentement scopée par entreprise s'ouvre pour autoriser l'accès.
-2. **Via clé dédiée** : depuis **Configuration › Sécurité & accès (SSO / SCIM / MCP)**, créez une clé `dbx_mcp_…` hachée en base, affichée une seule fois et révocable instantanément.
+2. **Via clé dédiée** : depuis **Réglages de l’entreprise › Sécurité et accès**, créez une clé `dbx_mcp_…` hachée en base, affichée une seule fois et révocable instantanément.
 
 ## Garanties de sécurité
 

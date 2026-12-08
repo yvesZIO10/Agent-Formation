@@ -54228,3 +54228,15 @@ msgstr "SSO · SCIM 2.0"
 
 msgid "Delta recertification: teams only retake the lessons that changed, with a 1-click audit dossier."
 msgstr "Recertification delta : vos équipes ne repassent que les leçons modifiées, avec dossier d’audit en 1 clic."
+
+msgid "AES-256 · 30 d"
+msgstr "AES-256 · 30 j"
+
+msgid "5 / month"
+msgstr "5 / mois"
+
+msgid "Tiers"
+msgstr "Forfaits"
+
+msgid "Local raw"
+msgstr "Rushs locaux"
