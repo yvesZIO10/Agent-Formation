@@ -66,6 +66,9 @@ class MirrorSandboxSessionEntity implements WorkspaceScoped
     #[ORM\Column(name: 'steps_total', type: Types::INTEGER)]
     private int $stepsTotal;
 
+    #[ORM\Column(name: 'step_actions_count', type: Types::INTEGER)]
+    private int $stepActionsCount = 0;
+
     #[ORM\Column(name: 'billed_minutes', type: Types::INTEGER)]
     private int $billedMinutes = 0;
 
@@ -199,6 +202,17 @@ class MirrorSandboxSessionEntity implements WorkspaceScoped
         return $this->stepsTotal;
     }
 
+    public function getStepActionsCount(): int
+    {
+        return $this->stepActionsCount;
+    }
+
+    public function recordStepAction(): void
+    {
+        $this->stepActionsCount++;
+        $this->updatedAt = new DateTimeImmutable();
+    }
+
     public function getBilledMinutes(): int
     {
         return $this->billedMinutes;
@@ -232,6 +246,7 @@ class MirrorSandboxSessionEntity implements WorkspaceScoped
     public function advanceStep(): void
     {
         $this->stepsVerified++;
+        $this->stepActionsCount = 0;
         if ($this->currentStepIndex + 1 < $this->stepsTotal) {
             $this->currentStepIndex++;
         }

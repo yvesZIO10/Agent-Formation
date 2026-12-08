@@ -123,6 +123,8 @@ final class Simulations
                 'hotspot_rect' => is_array($step['hotspot_rect'] ?? null) ? $step['hotspot_rect'] : null,
                 'norm_rect' => is_array($step['norm_rect'] ?? null) ? $step['norm_rect'] : null,
                 'expected_input' => is_string($step['expected_input'] ?? null) ? $step['expected_input'] : null,
+                'expected_selector' => is_string($step['expected_selector'] ?? null) && trim($step['expected_selector']) !== '' ? trim($step['expected_selector']) : null,
+                'expected_url_contains' => is_string($step['expected_url_contains'] ?? null) && trim($step['expected_url_contains']) !== '' ? trim($step['expected_url_contains']) : null,
                 'interactive' => (bool) ($step['interactive'] ?? false),
             ];
         }

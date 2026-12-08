@@ -6,6 +6,7 @@ import { api, cn, humanError } from '../lib';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Alert, Badge, Card, Progress } from '../ui/misc';
+import { Tooltip } from '../ui/tooltip';
 
 function formatClock(totalSeconds) {
     const clamped = Math.max(0, Math.floor(totalSeconds || 0));
@@ -54,6 +55,7 @@ export function MirrorSandboxPanel({ base, courseId, lessonId, maxSeconds = 600,
             setRemaining((prev) => {
                 if (prev <= 1) {
                     clearInterval(timer);
+                    api('DELETE', `${sessionsUrl}/${session.id}`).catch(() => {});
                     setSession((cur) => (cur ? { ...cur, status: 'expired' } : cur));
                     setFeedback({ ok: false, text: __('10-minute time limit reached: the ephemeral sandbox was closed automatically.') });
                     return 0;
@@ -315,21 +317,27 @@ export function MirrorSandboxPanel({ base, courseId, lessonId, maxSeconds = 600,
                                 value={typedText}
                                 onChange={(e) => setTypedText(e.target.value)}
                                 placeholder={__('Type text into the live app…')}
-                                className="min-w-0 flex-1"
+                                className="w-full sm:min-w-0 sm:flex-1"
                             />
                             <div className="flex flex-wrap items-center gap-1.5">
-                                <Button type="submit" size="sm" variant="outline" disabled={acting || !typedText.trim()}>
+                                <Button type="submit" size="default" variant="outline" disabled={acting || !typedText.trim()}>
                                     {__('Send text')}
                                 </Button>
-                                <Button type="button" size="sm" variant="ghost" onClick={() => sendAction({ action: 'press_key', key: 'Enter' })} aria-label={__('Press Enter')}>
-                                    <CornerDownLeft className="size-3.5" aria-hidden />
-                                </Button>
-                                <Button type="button" size="sm" variant="ghost" onClick={() => sendAction({ action: 'press_key', key: 'Backspace' })} aria-label={__('Backspace')}>
-                                    <Delete className="size-3.5" aria-hidden />
-                                </Button>
-                                <Button type="button" size="sm" variant="ghost" onClick={() => sendAction({ action: 'back' })} aria-label={__('Back')}>
-                                    <ArrowLeft className="size-3.5" aria-hidden />
-                                </Button>
+                                <Tooltip label={__('Press Enter')}>
+                                    <Button type="button" size="icon" variant="ghost" onClick={() => sendAction({ action: 'press_key', key: 'Enter' })} aria-label={__('Press Enter')}>
+                                        <CornerDownLeft className="size-4" aria-hidden />
+                                    </Button>
+                                </Tooltip>
+                                <Tooltip label={__('Backspace')}>
+                                    <Button type="button" size="icon" variant="ghost" onClick={() => sendAction({ action: 'press_key', key: 'Backspace' })} aria-label={__('Backspace')}>
+                                        <Delete className="size-4" aria-hidden />
+                                    </Button>
+                                </Tooltip>
+                                <Tooltip label={__('Back')}>
+                                    <Button type="button" size="icon" variant="ghost" onClick={() => sendAction({ action: 'back' })} aria-label={__('Back')}>
+                                        <ArrowLeft className="size-4" aria-hidden />
+                                    </Button>
+                                </Tooltip>
                             </div>
                         </form>
                     )}

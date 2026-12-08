@@ -228,6 +228,7 @@ final class SimulationBuilder
                 'hotspot_rect' => $hotspotRect,
                 'norm_rect' => $normRect,
                 'expected_input' => $expectedInput,
+                'expected_selector' => $selector !== '' ? $selector : null,
                 'interactive' => $interactive,
             ];
         }

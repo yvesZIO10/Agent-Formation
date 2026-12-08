@@ -173,6 +173,10 @@ class MirrorSandbox
         try {
             return $this->browser->fetchFrame($session->getBrowserSessionId(), $session->getStreamToken());
         } catch (Throwable $e) {
+            if ($e->getCode() === 410) {
+                $this->close($session, true);
+                throw new MirrorSandboxExpiredException('Plafond de 10 minutes atteint : la session bac à sable a été fermée automatiquement.', 410, $e);
+            }
             throw new RuntimeException(ProviderNames::hide($e->getMessage()), 0, $e);
         }
     }
@@ -225,12 +229,22 @@ class MirrorSandbox
         try {
             $res = $this->browser->action($session->getBrowserSessionId(), $clean);
         } catch (Throwable $e) {
+            if ($e->getCode() === 410) {
+                $this->close($session, true);
+                throw new MirrorSandboxExpiredException('Plafond de 10 minutes atteint : la session bac à sable a été fermée automatiquement.', 410, $e);
+            }
             throw new RuntimeException(ProviderNames::hide($e->getMessage()), 0, $e);
+        }
+
+        if ($action !== 'observe') {
+            $session->recordStepAction();
+            $this->em->flush();
         }
 
         return [
             'ok' => (bool) ($res['ok'] ?? true),
             'remaining_seconds' => $session->remainingSeconds(),
+            'step_actions_count' => $session->getStepActionsCount(),
             'url' => is_string($res['observation']['url'] ?? null) ? $res['observation']['url'] : null,
             'title' => is_string($res['observation']['title'] ?? null) ? $res['observation']['title'] : null,
         ];
@@ -287,6 +301,10 @@ class MirrorSandbox
         try {
             $domRes = $this->browser->verifyStep($session->getBrowserSessionId(), $criteria);
         } catch (Throwable $e) {
+            if ($e->getCode() === 410) {
+                $this->close($session, true);
+                throw new MirrorSandboxExpiredException('Plafond de 10 minutes atteint : la session bac à sable a été fermée automatiquement.', 410, $e);
+            }
             throw new RuntimeException(ProviderNames::hide($e->getMessage()), 0, $e);
         }
 
@@ -296,19 +314,27 @@ class MirrorSandbox
         $verified = $domMatched;
 
         // Hybrid fallback: when the step had no deterministic DOM assertion (e.g. visual click step
-        // without selector/text criteria), verify that the live sandbox navigated or rendered a live frame.
+        // without selector/text criteria), REQUIRE at least one real learner interaction on this step!
+        $noInteractionYet = false;
         if (!$verified && $checks === 0) {
             $verifier = 'hybrid';
-            $hasLiveState = is_string($domRes['url'] ?? null) && trim($domRes['url']) !== ''
-                && (is_string($domRes['screenshot_jpeg_base64'] ?? null) || (bool) ($domRes['ok'] ?? false));
-            $verified = $hasLiveState && (bool) ($clientHints['confirm_visual'] ?? true);
+            if ($session->getStepActionsCount() <= 0) {
+                $verified = false;
+                $noInteractionYet = true;
+            } else {
+                $hasLiveState = is_string($domRes['url'] ?? null) && trim($domRes['url']) !== ''
+                    && (is_string($domRes['screenshot_jpeg_base64'] ?? null) || (bool) ($domRes['ok'] ?? false));
+                $verified = $hasLiveState && (bool) ($clientHints['confirm_visual'] ?? true);
+            }
         }
 
         if (!$verified) {
             $missing = is_array($domRes['missing_signals'] ?? null) ? $domRes['missing_signals'] : [];
-            $hint = is_string($step['expected_input'] ?? null) && trim($step['expected_input']) !== ''
-                ? 'Vérifiez la saisie attendue dans le formulaire puis relancez la vérification.'
-                : 'L’état attendu n’est pas encore détecté à l’écran. Poursuivez l’action puis réessayez.';
+            $hint = $noInteractionYet
+                ? 'Interagissez d’abord avec l’application dans le bac à sable (clic ou saisie) avant de vérifier cette étape.'
+                : (is_string($step['expected_input'] ?? null) && trim($step['expected_input']) !== ''
+                    ? 'Vérifiez la saisie attendue dans le formulaire puis relancez la vérification.'
+                    : 'L’état attendu n’est pas encore détecté à l’écran. Poursuivez l’action puis réessayez.');
 
             return [
                 'verified' => false,
@@ -494,16 +520,26 @@ class MirrorSandbox
 
     private function resolveTargetUrl(LessonEntity $lesson, ?string $override): ?string
     {
-        if (is_string($override) && trim($override) !== '') {
-            return trim($override);
-        }
         $video = $lesson->getVideo();
-        $url = $video?->getTrainingRequest()->getUrl();
-        if (is_string($url) && trim($url) !== '') {
-            return trim($url);
+        $lessonUrl = $video?->getTrainingRequest()->getUrl();
+        $canonical = is_string($lessonUrl) && trim($lessonUrl) !== '' ? trim($lessonUrl) : null;
+        if ($canonical === null) {
+            return null;
         }
 
-        return null;
+        if (is_string($override) && trim($override) !== '') {
+            $candidate = trim($override);
+            $safeCandidate = self::validatePublicUrl($candidate);
+            $canonicalHost = strtolower((string) parse_url($canonical, PHP_URL_HOST));
+            $candidateHost = strtolower((string) parse_url($safeCandidate, PHP_URL_HOST));
+            if ($canonicalHost === '' || $candidateHost !== $canonicalHost) {
+                throw new InvalidArgumentException('L’URL demandée doit rester sur le domaine de l’application de cette leçon.');
+            }
+
+            return $safeCandidate;
+        }
+
+        return $canonical;
     }
 
     /**

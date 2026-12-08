@@ -297,25 +297,29 @@ export function SimulationPlayer({ lesson, courseId, base, onCourseUpdated, prev
                 </div>
 
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <Badge variant="outline" data-testid="simulation-step-counter">
-                        {__('Step :current / :total', { current: Math.min(stepIdx + 1, total), total })}
-                    </Badge>
+                    {mode !== 'sandbox' && (
+                        <Badge variant="outline" data-testid="simulation-step-counter">
+                            {__('Step :current / :total', { current: Math.min(stepIdx + 1, total), total })}
+                        </Badge>
+                    )}
                     {data.summary?.passed && (
                         <Badge variant="success" data-testid="simulation-passed-badge">
                             <CheckCircle2 className="mr-1 size-3" aria-hidden />
                             {__('Passed · :score%', { score: data.summary.best_score ?? 100 })}
                         </Badge>
                     )}
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => resetRun(mode)}
-                        aria-label={__('Restart simulation')}
-                    >
-                        <RotateCcw className="size-4" aria-hidden />
-                        <span className="hidden sm:inline">{__('Restart')}</span>
-                    </Button>
+                    {mode !== 'sandbox' && (
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => resetRun(mode)}
+                            aria-label={__('Restart simulation')}
+                        >
+                            <RotateCcw className="size-4" aria-hidden />
+                            <span className="hidden sm:inline">{__('Restart')}</span>
+                        </Button>
+                    )}
                 </div>
             </div>
 

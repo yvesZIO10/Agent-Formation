@@ -110,7 +110,7 @@ final class DemoBrowserClient
             throw new RuntimeException('Aperçu du navigateur cloud indisponible.', 0, $e);
         }
         if ($response->getStatusCode() >= 400) {
-            throw new RuntimeException('Aperçu du navigateur cloud non prêt.');
+            throw new RuntimeException('Aperçu du navigateur cloud non prêt.', $response->getStatusCode());
         }
 
         return (string) $response->getBody();

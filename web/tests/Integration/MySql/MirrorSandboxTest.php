@@ -113,6 +113,15 @@ final class MirrorSandboxTest extends HttpTestCase
             ['target_url' => 'http://169.254.169.254/latest/meta-data/'],
         );
         self::assertSame(422, $ssrfMeta['status'], json_encode($ssrfMeta));
+
+        // 3. Cross-domain target_url override (different host from the lesson's app) MUST be rejected (HTTP 422)!
+        $crossHost = $this->api(
+            'POST',
+            "/api/workspaces/{$this->proCompany->id()}/catalogue/{$proCourseId}/lessons/{$proLessonId}/mirror-n2/sessions",
+            $this->proCompany->learner,
+            ['target_url' => 'https://unrelated-external-site.example.org/watch'],
+        );
+        self::assertSame(422, $crossHost['status'], json_encode($crossHost));
     }
 
     public function testEndToEndMirrorN2IsolationVerificationHard10MinCapAndCertificates(): void
@@ -328,6 +337,129 @@ final class MirrorSandboxTest extends HttpTestCase
         }
     }
 
+    public function testHybridFallbackRequiresRealStepInteractionAndPropagatesDemoBrowser410(): void
+    {
+        [$courseId, $lessonId] = $this->createPublishedSimulationCourse($this->proCompany, false);
+
+        $return410 = false;
+        $fakeHttp = new class ($return410) implements ClientInterface {
+            public function __construct(public bool &$expired)
+            {
+            }
+
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                $method = $request->getMethod();
+                $path = $request->getUri()->getPath();
+                $streams = new StreamFactory();
+
+                if ($method === 'POST' && $path === '/sessions') {
+                    return new Response($streams->createStream((string) json_encode([
+                        'session_id' => 'browser-sess-hybrid-1',
+                        'stream_token' => 'tok-hybrid',
+                        'viewport' => ['width' => 1280, 'height' => 720],
+                        'max_duration_seconds' => 600,
+                    ])), 201, ['Content-Type' => 'application/json']);
+                }
+
+                if ($this->expired && $method !== 'DELETE') {
+                    return new Response($streams->createStream('{"error":"Session expirée"}'), 410, ['Content-Type' => 'application/json']);
+                }
+
+                if ($method === 'POST' && str_ends_with($path, '/action')) {
+                    return new Response($streams->createStream('{"ok":true,"observation":{"url":"https://crm.example.com","title":"CRM"}}'), 200, ['Content-Type' => 'application/json']);
+                }
+
+                if ($method === 'POST' && str_ends_with($path, '/verify-step')) {
+                    return new Response($streams->createStream((string) json_encode([
+                        'ok' => true,
+                        'url' => 'https://crm.example.com',
+                        'title' => 'CRM',
+                        'dom_matched' => false,
+                        'confidence' => 0.0,
+                        'checks' => 0,
+                        'matched_signals' => [],
+                        'missing_signals' => [],
+                    ])), 200, ['Content-Type' => 'application/json']);
+                }
+
+                if ($method === 'DELETE') {
+                    return new Response($streams->createStream('{"closed":true}'), 200, ['Content-Type' => 'application/json']);
+                }
+
+                return new Response($streams->createStream('{"error":"not found"}'), 404, ['Content-Type' => 'application/json']);
+            }
+        };
+
+        $client = $this->service(DemoBrowserClient::class);
+        $httpProp = new \ReflectionProperty(DemoBrowserClient::class, 'http');
+        $origHttp = $httpProp->getValue($client);
+        $httpProp->setValue($client, $fakeHttp);
+
+        try {
+            $started = $this->api(
+                'POST',
+                "/api/workspaces/{$this->proCompany->id()}/catalogue/{$courseId}/lessons/{$lessonId}/mirror-n2/sessions",
+                $this->proCompany->learner,
+                [],
+            );
+            self::assertSame(201, $started['status']);
+            $sid = (string) $started['body']['data']['id'];
+
+            // 1. Verify at 0 interactions: hybrid fallback MUST refuse (`verified: false`)!
+            $zeroAct = $this->api(
+                'POST',
+                "/api/workspaces/{$this->proCompany->id()}/catalogue/{$courseId}/lessons/{$lessonId}/mirror-n2/sessions/{$sid}/verify",
+                $this->proCompany->learner,
+                [],
+            );
+            self::assertSame(200, $zeroAct['status'], json_encode($zeroAct));
+            self::assertFalse($zeroAct['body']['data']['verified']);
+            self::assertFalse($zeroAct['body']['data']['completed']);
+
+            // 2. Perform a real click action -> now hybrid verify succeeds!
+            $click = $this->api(
+                'POST',
+                "/api/workspaces/{$this->proCompany->id()}/catalogue/{$courseId}/lessons/{$lessonId}/mirror-n2/sessions/{$sid}/action",
+                $this->proCompany->learner,
+                ['action' => 'click', 'x' => 200, 'y' => 150],
+            );
+            self::assertSame(200, $click['status']);
+            self::assertSame(1, $click['body']['data']['step_actions_count']);
+
+            $afterAct = $this->api(
+                'POST',
+                "/api/workspaces/{$this->proCompany->id()}/catalogue/{$courseId}/lessons/{$lessonId}/mirror-n2/sessions/{$sid}/verify",
+                $this->proCompany->learner,
+                [],
+            );
+            self::assertSame(200, $afterAct['status'], json_encode($afterAct));
+            self::assertTrue($afterAct['body']['data']['verified']);
+            self::assertTrue($afterAct['body']['data']['completed']);
+
+            // 3. Propagate HTTP 410 from demo-browser -> HTTP 410 `mirror_sandbox_expired` (not 502!).
+            $started2 = $this->api(
+                'POST',
+                "/api/workspaces/{$this->proCompany->id()}/catalogue/{$courseId}/lessons/{$lessonId}/mirror-n2/sessions",
+                $this->proCompany->learner,
+                [],
+            );
+            self::assertSame(201, $started2['status']);
+            $sid2 = (string) $started2['body']['data']['id'];
+
+            $return410 = true;
+            $frame410 = $this->api(
+                'GET',
+                "/api/workspaces/{$this->proCompany->id()}/catalogue/{$courseId}/lessons/{$lessonId}/mirror-n2/sessions/{$sid2}/frame",
+                $this->proCompany->learner,
+            );
+            self::assertSame(410, $frame410['status'], json_encode($frame410));
+            self::assertSame('mirror_sandbox_expired', $frame410['body']['code'] ?? null);
+        } finally {
+            $httpProp->setValue($client, $origHttp);
+        }
+    }
+
     /**
      * @param array<string,mixed> $body
      * @return array{status:int,body:array<string,mixed>}
@@ -378,7 +510,7 @@ final class MirrorSandboxTest extends HttpTestCase
     }
 
     /** @return array{0:string,1:string} */
-    private function createPublishedSimulationCourse(Company $company): array
+    private function createPublishedSimulationCourse(Company $company, bool $typingStep = true): array
     {
         $scope = $this->service(WorkspaceScope::class);
         $ws = $this->em()->find(WorkspaceEntity::class, $company->workspace->getId());
@@ -406,7 +538,9 @@ final class MirrorSandboxTest extends HttpTestCase
 
         $request->propose([
             'etapes' => [
-                ['action' => 'type', 'cible' => 'Nom du client', 'valeur' => 'Acme Corp', 'avant' => '', 'attendu' => 'Nom saisi'],
+                $typingStep
+                    ? ['action' => 'type', 'cible' => 'Nom du client', 'valeur' => 'Acme Corp', 'avant' => '', 'attendu' => 'Nom saisi']
+                    : ['action' => 'left_click', 'cible' => 'Bouton Nouveau client', 'valeur' => '', 'avant' => '', 'attendu' => 'Formulaire ouvert'],
             ],
         ]);
         $this->em()->flush();
@@ -414,7 +548,9 @@ final class MirrorSandboxTest extends HttpTestCase
         $scenarioSteps = $request->getCurrentScenario()?->getScenario()['etapes'] ?? [];
         $captured = MediaAssets::captured(
             [
-                ['step' => 1, 'avant' => 'avant_1.jpg', 'action' => 'type', 'expected_input' => 'Acme Corp'],
+                $typingStep
+                    ? ['step' => 1, 'avant' => 'avant_1.jpg', 'action' => 'type', 'expected_input' => 'Acme Corp']
+                    : ['step' => 1, 'avant' => 'avant_1.jpg', 'action' => 'left_click', 'point' => [0.25, 0.5]],
             ],
             ['avant_1.jpg'],
             is_array($scenarioSteps) ? $scenarioSteps : [],
