@@ -30,6 +30,11 @@ class CourseEntity implements WorkspaceScoped
     public const ARCHIVED = 'archived';
     public const STATUSES = [self::DRAFT, self::PUBLISHED, self::ARCHIVED];
 
+    public const APPROVAL_NONE = 'none';
+    public const APPROVAL_PENDING = 'pending';
+    public const APPROVAL_APPROVED = 'approved';
+    public const APPROVAL_REJECTED = 'rejected';
+
     public const LEVELS = ['all', 'beginner', 'intermediate', 'advanced'];
 
     public const TITLE_MAX = 120;
@@ -116,6 +121,25 @@ class CourseEntity implements WorkspaceScoped
     /** Lot 14, PR 14.1: Last explicit version publication timestamp (for C16 freshness badge). */
     #[ORM\Column(name: 'last_versioned_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?DateTimeInterface $lastVersionedAt = null;
+
+    /** Lot 14, PR 14.2: Scheduled compliance review due date. */
+    #[ORM\Column(name: 'review_due_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeInterface $reviewDueAt = null;
+
+    /** Lot 14, PR 14.2: Optional recurring review cadence in days (e.g. 90, 180, 365). */
+    #[ORM\Column(name: 'review_interval_days', type: Types::INTEGER, nullable: true)]
+    private ?int $reviewIntervalDays = null;
+
+    /** Lot 14, PR 14.2: Formal Enterprise approval status (`none` | `pending` | `approved` | `rejected`). */
+    #[ORM\Column(name: 'approval_status', type: Types::STRING, length: 24, options: ['default' => self::APPROVAL_NONE])]
+    private string $approvalStatus = self::APPROVAL_NONE;
+
+    #[ORM\Column(name: 'approved_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeInterface $approvedAt = null;
+
+    #[ORM\ManyToOne(targetEntity: UserEntity::class)]
+    #[ORM\JoinColumn(name: 'approved_by_id', nullable: true, onDelete: 'SET NULL')]
+    private ?UserEntity $approvedBy = null;
 
     public function __construct(WorkspaceEntity $workspace, UserEntity $by, string $title, string $language)
     {
@@ -360,6 +384,100 @@ class CourseEntity implements WorkspaceScoped
     public function touch(): void
     {
         $this->updatedAt = new DateTimeImmutable();
+    }
+
+    public function getReviewDueAt(): ?DateTimeInterface
+    {
+        return $this->reviewDueAt;
+    }
+
+    public function getReviewIntervalDays(): ?int
+    {
+        return $this->reviewIntervalDays;
+    }
+
+    public function scheduleReview(?DateTimeInterface $dueAt, ?int $intervalDays): void
+    {
+        if ($intervalDays !== null && ($intervalDays < 1 || $intervalDays > 3650)) {
+            throw new InvalidArgumentException('La périodicité de revue doit être comprise entre 1 et 3650 jours.');
+        }
+        $this->reviewDueAt = $dueAt;
+        $this->reviewIntervalDays = $intervalDays;
+        $this->touch();
+    }
+
+    public function getApprovalStatus(): string
+    {
+        return $this->approvalStatus;
+    }
+
+    public function getApprovedAt(): ?DateTimeInterface
+    {
+        return $this->approvedAt;
+    }
+
+    public function getApprovedBy(): ?UserEntity
+    {
+        return $this->approvedBy;
+    }
+
+    public function markApprovalPending(): void
+    {
+        $this->approvalStatus = self::APPROVAL_PENDING;
+        $this->touch();
+    }
+
+    public function markApproved(UserEntity $by): void
+    {
+        $this->approvalStatus = self::APPROVAL_APPROVED;
+        $this->approvedAt = new DateTimeImmutable();
+        $this->approvedBy = $by;
+        if ($this->reviewIntervalDays !== null && $this->reviewIntervalDays > 0) {
+            $now = new DateTimeImmutable();
+            if ($this->reviewDueAt === null || $this->reviewDueAt <= $now) {
+                $this->reviewDueAt = $now->modify('+' . $this->reviewIntervalDays . ' days');
+            }
+        }
+        $this->touch();
+    }
+
+    public function markRejected(): void
+    {
+        $this->approvalStatus = self::APPROVAL_REJECTED;
+        $this->touch();
+    }
+
+    /**
+     * Lot 14, PR 14.2: Governance & approval metadata payload (all dates as Unix timestamps in seconds).
+     *
+     * @return array{
+     *     review_due_at:?int,
+     *     review_overdue:bool,
+     *     review_interval_days:?int,
+     *     approval_status:string,
+     *     approved_at:?int,
+     *     approved_by_name:?string
+     * }
+     */
+    public function governance(): array
+    {
+        $now = new DateTimeImmutable();
+        $approverName = null;
+        if ($this->approvedBy !== null) {
+            $approverName = trim($this->approvedBy->getFirstName()->value . ' ' . $this->approvedBy->getLastName()->value);
+            if ($approverName === '') {
+                $approverName = $this->approvedBy->getEmail()->value;
+            }
+        }
+
+        return [
+            'review_due_at' => $this->reviewDueAt?->getTimestamp(),
+            'review_overdue' => $this->reviewDueAt !== null && $this->reviewDueAt < $now,
+            'review_interval_days' => $this->reviewIntervalDays,
+            'approval_status' => $this->approvalStatus,
+            'approved_at' => $this->approvedAt?->getTimestamp(),
+            'approved_by_name' => $approverName,
+        ];
     }
 
     /**

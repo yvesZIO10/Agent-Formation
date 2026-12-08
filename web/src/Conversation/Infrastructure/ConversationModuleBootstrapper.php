@@ -44,6 +44,7 @@ use Conversation\Application\Tools\DraftWebinarTool;
 use Conversation\Application\Tools\FetchStockMediaTool;
 use Conversation\Application\Tools\GenerateMusicTool;
 use Conversation\Application\Tools\GenerateSimulationTool;
+use Conversation\Application\Tools\GetValueReportTool;
 use Conversation\Application\Tools\GenerateSceneImagesTool;
 use Conversation\Application\Tools\GenerateSceneVideosTool;
 use Conversation\Application\Tools\MakeFilmTool;
@@ -110,6 +111,7 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         BuildPathTool::class,
         AssignCourseTool::class,
         WhoIsLateTool::class,
+        GetValueReportTool::class,
         PostAnnouncementTool::class,
         OpenQuestionsTool::class,
         // The questions the assistant of the learners could not answer (lot 7, PR 3).

@@ -181,6 +181,7 @@ function App() {
                         <Route path="questions" element={<FollowHub activeTab="questions" />} />
                         <Route path="moderation" element={<FollowHub activeTab="moderation" />} />
                         <Route path="certificates/company" element={<FollowHub activeTab="certificates" />} />
+                        <Route path="value" element={<FollowHub activeTab="value" />} />
                         <Route path="sales" element={<Sales />} />
                         <Route path="company" element={<Company />} />
                         <Route path="integrations" element={<Integrations />} />

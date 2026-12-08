@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarClock, ChartNoAxesColumn, Download, Flag, MessageCircleQuestion, ShieldCheck } from 'lucide-react';
+import { CalendarClock, ChartNoAxesColumn, Download, Flag, MessageCircleQuestion, ShieldCheck, TrendingUp } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { Forbidden, PageHeader, SideSubMenuLayout } from '../common';
 import { api, canFollow, canManage, canSeeTeams, useResource } from '../lib';
@@ -12,6 +12,7 @@ import { CompanyCertificatesPanel } from './certificates';
 import { ModerationPanel } from './moderation';
 import { QuestionsPanel } from './questions';
 import { TrackingPanel } from './tracking';
+import { ValueDashboardPanel } from './value-dashboard';
 
 /**
  * Unified learner-follow & operations hub combining Tracking, Assignments,
@@ -30,7 +31,7 @@ export function FollowHub({ activeTab = 'tracking' }) {
 
     const allowedHere = activeTab === 'certificates'
         ? allowManage
-        : activeTab === 'questions' || activeTab === 'moderation'
+        : activeTab === 'questions' || activeTab === 'moderation' || activeTab === 'value'
             ? allowStaff
             : allowFollow;
 
@@ -126,6 +127,16 @@ export function FollowHub({ activeTab = 'tracking' }) {
             tone: 'neutral',
             badgeTooltip: null,
         },
+        allowStaff && {
+            key: 'value',
+            to: '/app/value',
+            icon: TrendingUp,
+            label: __('Value & Audit'),
+            loaded: false,
+            count: null,
+            tone: 'neutral',
+            badgeTooltip: null,
+        },
     ].filter(Boolean), [
         allowFollow, allowStaff, allowManage,
         trackingRes.data, lateCount, followedCount,
@@ -144,7 +155,9 @@ export function FollowHub({ activeTab = 'tracking' }) {
                     ? __('To moderate')
                     : activeTab === 'certificates'
                         ? __('Certificates')
-                        : __('Tracking');
+                        : activeTab === 'value'
+                            ? __('Value & Audit')
+                            : __('Tracking');
         return <><PageHeader title={forbiddenTitle} /><Forbidden /></>;
     }
 
@@ -256,6 +269,9 @@ export function FollowHub({ activeTab = 'tracking' }) {
                             reload={certificatesRes.reload}
                             base={base}
                         />
+                    )}
+                    {activeTab === 'value' && (
+                        <ValueDashboardPanel base={base} />
                     )}
                 </div>
             </SideSubMenuLayout>

@@ -232,6 +232,76 @@ final class StudioPdfRenderer
     }
 
     /**
+     * Lot 14, PR 14.2: Renders a workspace Compliance Audit Dossier PDF (`resources/guide/audit-dossier.php`)
+     * via Chromium HTML→PDF with Brand Kit accent & logo, falling back cleanly to `GuidePdf` if Chromium is unavailable.
+     *
+     * @param array<string,mixed> $auditData Payload from `AuditDossier::collect()`
+     */
+    public function renderAuditDossier(WorkspaceEntity $workspace, array $auditData): string
+    {
+        $accent = $this->resolveAccent($workspace);
+        $company = PdfText::cleanPlain($workspace->getName()->value) ?: 'DemoBox';
+        $logoUri = $this->logoDataUri($workspace);
+
+        $doc = $auditData + [
+            'accent' => $accent,
+            'company' => $company,
+            'logo_uri' => $logoUri,
+        ];
+        $html = GuidePages::template('audit-dossier', ['doc' => $doc]);
+
+        try {
+            return $this->browser->renderPdf([
+                'html' => $html,
+                'accent' => $accent,
+                'format' => 'A4',
+                'landscape' => false,
+                'prefer_css_page_size' => true,
+                'display_header_footer' => false,
+            ]);
+        } catch (Throwable) {
+            $summary = is_array($auditData['summary'] ?? null) ? $auditData['summary'] : [];
+            $intro = sprintf(
+                "Formations auditées : %d · Attestations valides : %d · Recertifications Delta terminées : %d · Revues échues : %d.",
+                (int) ($summary['courses_count'] ?? 0),
+                (int) ($summary['certificates_valid'] ?? 0),
+                (int) ($summary['deltas_completed'] ?? 0),
+                (int) ($summary['reviews_overdue'] ?? 0),
+            );
+            $steps = [];
+            foreach (is_array($auditData['courses'] ?? null) ? $auditData['courses'] : [] as $c) {
+                $statusFr = match ((string) ($c['approval_status'] ?? 'none')) {
+                    'approved' => 'Approuvée',
+                    'pending' => 'En attente',
+                    'rejected' => 'Rejetée',
+                    default => 'Aucune',
+                };
+                $steps[] = [
+                    'title' => PdfText::cleanPlain((string) ($c['title'] ?? 'Formation')) . ' (' . (string) ($c['version_label'] ?? 'v1.0') . ')',
+                    'comment' => sprintf(
+                        'Approbation : %s · Inscrits : %d · Terminés : %d · Attestations : %d',
+                        $statusFr,
+                        (int) ($c['enrolled'] ?? 0),
+                        (int) ($c['completed'] ?? 0),
+                        (int) ($c['certificates'] ?? 0),
+                    ),
+                    'image' => null,
+                ];
+            }
+
+            return $this->fallback->render(
+                "Dossier d'audit conformité",
+                $company,
+                $intro,
+                $steps,
+                'Document confidentiel — ' . $company,
+                $this->logos->jpeg($workspace),
+                (new DateTimeImmutable())->format('d/m/Y'),
+            );
+        }
+    }
+
+    /**
      * Splits raw Markdown into clean numbered sections (`##` headings), decoding entities and converting
      * every section's body to editorial HTML (with GFM tables, checklists, images, and Mermaid blocks).
      *

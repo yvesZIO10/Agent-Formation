@@ -52890,3 +52890,183 @@ msgstr "Cette leçon a été mise à jour en v:to. Validez-la pour finaliser vot
 
 msgid "Validate this update"
 msgstr "Valider cette mise à jour"
+
+msgid "Pending approval"
+msgstr "En attente d’approbation"
+
+msgid "Not submitted"
+msgstr "Non soumise"
+
+msgid "Review schedule saved."
+msgstr "Calendrier de revue enregistré."
+
+msgid "Approval request submitted."
+msgstr "Demande d’approbation soumise."
+
+msgid "A reason is required to reject an approval request."
+msgstr "Un motif est obligatoire pour rejeter une demande d’approbation."
+
+msgid "Course approved."
+msgstr "Formation approuvée."
+
+msgid "Approval request rejected."
+msgstr "Demande d’approbation rejetée."
+
+msgid "Scheduled review"
+msgstr "Revue programmée"
+
+msgid "Review overdue (:date)"
+msgstr "Revue échue (:date)"
+
+msgid "Next review: :date"
+msgstr "Prochaine revue : :date"
+
+msgid "Set a compliance review date and optional recurrence so outdated procedures are flagged before an audit."
+msgstr "Définissez une date de revue conformité et une périodicité optionnelle pour repérer les procédures obsolètes avant un audit."
+
+msgid "Next review date"
+msgstr "Date de prochaine revue"
+
+msgid "Review cadence"
+msgstr "Périodicité de revue"
+
+msgid "No automatic cadence"
+msgstr "Aucune périodicité automatique"
+
+msgid "Every 90 days (quarterly)"
+msgstr "Tous les 90 jours (trimestrielle)"
+
+msgid "Every 180 days (semi-annual)"
+msgstr "Tous les 180 jours (semestrielle)"
+
+msgid "Every 365 days (annual)"
+msgstr "Tous les 365 jours (annuelle)"
+
+msgid "Save review schedule"
+msgstr "Enregistrer la revue"
+
+msgid "Formal approval workflow"
+msgstr "Circuit d’approbation formelle"
+
+msgid "Last approved on :date by :name."
+msgstr "Dernière approbation le :date par :name."
+
+msgid "Formal approval workflows with immutable sign-off logs are included in the Enterprise plan."
+msgstr "Le circuit d’approbation formelle avec journal immuable est inclus dans le forfait Entreprise."
+
+msgid "Note for the approver (optional)"
+msgstr "Note pour l’approbateur (optionnelle)"
+
+msgid "Summary of changes or compliance scope to verify…"
+msgstr "Résumé des changements ou périmètre de conformité à vérifier…"
+
+msgid "Submit for approval"
+msgstr "Soumettre pour approbation"
+
+msgid "Immutable approval log"
+msgstr "Journal immuable des approbations"
+
+msgid "No approval request has been submitted yet."
+msgstr "Aucune demande d’approbation n’a encore été soumise."
+
+msgid "Requested by :name"
+msgstr "Demandée par :name"
+
+msgid "Approved by :name on :date"
+msgstr "Approuvée par :name le :date"
+
+msgid "Rejected by :name on :date"
+msgstr "Rejetée par :name le :date"
+
+msgid "Comment (required if rejecting)…"
+msgstr "Commentaire (obligatoire en cas de rejet)…"
+
+msgid "Waiting for a workspace administrator to review this request."
+msgstr "En attente de validation par un administrateur de l’entreprise."
+
+msgid "Governance"
+msgstr "Gouvernance"
+
+msgid "Value & Audit"
+msgstr "Valeur & Audit"
+
+msgid "Value & compliance dashboard"
+msgstr "Tableau de bord Valeur & conformité"
+
+msgid "Estimated hours saved, compliance posture and exportable audit dossier."
+msgstr "Heures économisées estimées, état de conformité et dossier d’audit exportable."
+
+msgid "Analysis period"
+msgstr "Période d’analyse"
+
+msgid "Last 90 days"
+msgstr "90 derniers jours"
+
+msgid "Last 12 months"
+msgstr "12 derniers mois"
+
+msgid "Hours saved"
+msgstr "Heures économisées"
+
+msgid "Authoring :a h · Support :s h"
+msgstr "Production :a h · Support :s h"
+
+msgid "Compliance rate"
+msgstr "Taux de conformité"
+
+msgid ":done of :total completions"
+msgstr ":done sur :total terminées"
+
+msgid "Delta completed: :done · pending: :pending"
+msgstr "Delta terminés : :done · en attente : :pending"
+
+msgid "Catalogue freshness"
+msgstr "Fraîcheur du catalogue"
+
+msgid "Overdue reviews: :n · Pending approvals: :p"
+msgstr "Revues échues : :n · Approbations en attente : :p"
+
+msgid "Compliance audit dossier"
+msgstr "Dossier d’audit conformité"
+
+msgid "Download a complete proof package including course versions, review schedules, immutable approval logs, Delta recertifications and valid certificates."
+msgstr "Téléchargez un dossier de preuves complet incluant les versions de cours, dates de revue, approbations immuables, recertifications Delta et attestations valides."
+
+msgid "Export PDF"
+msgstr "Exporter en PDF"
+
+msgid "PDF and CSV compliance audit dossiers are included starting with the Pro plan."
+msgstr "Les dossiers d’audit conformité PDF et CSV sont inclus à partir du forfait Pro."
+
+msgid "Only workspace administrators and owners can download the full compliance audit dossier."
+msgstr "Seuls les administrateurs et propriétaires de l’entreprise peuvent télécharger le dossier d’audit complet."
+
+msgid "Production & support impact"
+msgstr "Impact production & support"
+
+msgid "Tutorials produced"
+msgstr "Tutoriels produits"
+
+msgid "Interactive simulations"
+msgstr "Simulations interactives"
+
+msgid "Questions answered"
+msgstr "Questions résolues"
+
+msgid "Open knowledge gaps"
+msgstr "Lacunes de connaissance ouvertes"
+
+msgid "Top courses"
+msgstr "Formations principales"
+
+msgid "No course activity recorded yet."
+msgstr "Aucune activité de formation enregistrée pour le moment."
+
+msgid "Updated on :date"
+msgstr "Mis à jour le :date"
+
+msgid "Value & compliance report"
+msgstr "Rapport Valeur & conformité"
+
+msgid "See Value & Audit"
+msgstr "Voir Valeur & Audit"

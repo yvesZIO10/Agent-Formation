@@ -17,12 +17,16 @@ final class PlanEntitlementsTest extends TestCase
         self::assertTrue($standard[PlanEntitlements::FEATURE_CLOUD_CAPTURE]);
         self::assertTrue($standard[PlanEntitlements::FEATURE_MIRROR_N1]);
         self::assertFalse($standard[PlanEntitlements::FEATURE_MIRROR_N2]);
+        self::assertFalse($standard[PlanEntitlements::FEATURE_AUDIT_EXPORT]);
+        self::assertFalse($standard[PlanEntitlements::FEATURE_APPROVAL_WORKFLOW]);
         self::assertFalse($standard[PlanEntitlements::FEATURE_SSO]);
         self::assertFalse($standard[PlanEntitlements::FEATURE_SCIM]);
 
         $pro = PlanEntitlements::resolve(PlanEntitlements::TIER_PRO);
         self::assertTrue($pro[PlanEntitlements::FEATURE_MIRROR_N2]);
         self::assertTrue($pro[PlanEntitlements::FEATURE_RECERTIFICATION_DELTA]);
+        self::assertTrue($pro[PlanEntitlements::FEATURE_AUDIT_EXPORT]);
+        self::assertFalse($pro[PlanEntitlements::FEATURE_APPROVAL_WORKFLOW]);
         self::assertTrue($pro[PlanEntitlements::FEATURE_SSO]);
         self::assertTrue($pro[PlanEntitlements::FEATURE_COPILOT_WEB]);
         self::assertFalse($pro[PlanEntitlements::FEATURE_SCIM]);
@@ -76,6 +80,8 @@ final class PlanEntitlementsTest extends TestCase
     {
         self::assertSame(PlanEntitlements::TIER_STANDARD, PlanEntitlements::requiredTierFor(PlanEntitlements::FEATURE_CLOUD_CAPTURE));
         self::assertSame(PlanEntitlements::TIER_PRO, PlanEntitlements::requiredTierFor(PlanEntitlements::FEATURE_SSO));
+        self::assertSame(PlanEntitlements::TIER_PRO, PlanEntitlements::requiredTierFor(PlanEntitlements::FEATURE_AUDIT_EXPORT));
+        self::assertSame(PlanEntitlements::TIER_ENTERPRISE, PlanEntitlements::requiredTierFor(PlanEntitlements::FEATURE_APPROVAL_WORKFLOW));
         self::assertSame(PlanEntitlements::TIER_PRO, PlanEntitlements::requiredTierFor(PlanEntitlements::FEATURE_COPILOT_WEB));
         self::assertSame(PlanEntitlements::TIER_ENTERPRISE, PlanEntitlements::requiredTierFor(PlanEntitlements::FEATURE_SCIM));
         self::assertSame(PlanEntitlements::TIER_ENTERPRISE, PlanEntitlements::requiredTierFor(PlanEntitlements::FEATURE_PII_AUTO_BLUR));
