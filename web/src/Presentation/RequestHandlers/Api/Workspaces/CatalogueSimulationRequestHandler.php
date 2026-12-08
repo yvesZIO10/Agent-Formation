@@ -73,10 +73,6 @@ class CatalogueSimulationRequestHandler extends WorkspaceApi implements RequestH
         try {
             if ($isGet) {
                 $view = $this->simulations->viewForLearner($course, $lesson, $user);
-                if (!$previewDraft) {
-                    // Opening the simulation enrolls the learner & records xAPI `experienced`.
-                    $this->catalogue->record($course, $lesson, $user, null, false);
-                }
 
                 return new JsonResponse(['data' => $view], headers: ['Cache-Control' => 'no-store']);
             }

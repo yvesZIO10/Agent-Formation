@@ -17,6 +17,7 @@ use Learning\Domain\Entities\LearningPathItemEntity;
 use Learning\Domain\Entities\LessonEntity;
 use Learning\Domain\Entities\LessonProgressEntity;
 use Learning\Domain\Entities\LessonResourceEntity;
+use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -206,8 +207,29 @@ class Catalogue
     {
         $enrollment = $this->enrollment($course, $user);
         if ($enrollment === null) {
-            $enrollment = new EnrollmentEntity($course, $user);
-            $this->em->persist($enrollment);
+            // Concurrent-safe enrollment creation (prevents HTTP 500 Duplicate entry 1062 on parallel opens).
+            $this->em->getConnection()->executeStatement(
+                'INSERT IGNORE INTO enrollment (id, workspace_id, course_id, user_id, started_at) VALUES (?, ?, ?, ?, ?)',
+                [
+                    (new Id())->getValue()->getBytes(),
+                    $course->getWorkspace()->getId()->getValue()->getBytes(),
+                    $course->getId()->getValue()->getBytes(),
+                    $user->getId()->getValue()->getBytes(),
+                    (new DateTimeImmutable())->format('Y-m-d H:i:s'),
+                ],
+                [
+                    ParameterType::BINARY,
+                    ParameterType::BINARY,
+                    ParameterType::BINARY,
+                    ParameterType::BINARY,
+                    ParameterType::STRING,
+                ],
+            );
+            $enrollment = $this->enrollment($course, $user);
+            if ($enrollment === null) {
+                $enrollment = new EnrollmentEntity($course, $user);
+                $this->em->persist($enrollment);
+            }
         }
         $wasCourseCompleted = $enrollment->getCompletedAt() !== null;
         $enrollment->open($lesson);
@@ -215,8 +237,29 @@ class Catalogue
         $progress = $this->em->getRepository(LessonProgressEntity::class)->findOneBy(['lesson' => $lesson, 'user' => $user]);
         $wasNewProgress = $progress === null;
         if ($progress === null) {
-            $progress = new LessonProgressEntity($lesson, $user);
-            $this->em->persist($progress);
+            // Concurrent-safe lesson_progress creation (prevents HTTP 500 Duplicate entry 1062 on parallel opens).
+            $this->em->getConnection()->executeStatement(
+                'INSERT IGNORE INTO lesson_progress (id, workspace_id, lesson_id, user_id, position_ms, reached_ms, updated_at) VALUES (?, ?, ?, ?, 0, 0, ?)',
+                [
+                    (new Id())->getValue()->getBytes(),
+                    $lesson->getWorkspace()->getId()->getValue()->getBytes(),
+                    $lesson->getId()->getValue()->getBytes(),
+                    $user->getId()->getValue()->getBytes(),
+                    (new DateTimeImmutable())->format('Y-m-d H:i:s'),
+                ],
+                [
+                    ParameterType::BINARY,
+                    ParameterType::BINARY,
+                    ParameterType::BINARY,
+                    ParameterType::BINARY,
+                    ParameterType::STRING,
+                ],
+            );
+            $progress = $this->em->getRepository(LessonProgressEntity::class)->findOneBy(['lesson' => $lesson, 'user' => $user]);
+            if ($progress === null) {
+                $progress = new LessonProgressEntity($lesson, $user);
+                $this->em->persist($progress);
+            }
         }
         $wasLessonCompleted = $progress->getCompletedAt() !== null;
         if ($positionMs !== null) {
