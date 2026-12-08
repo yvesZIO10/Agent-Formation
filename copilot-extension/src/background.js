@@ -1,0 +1,220 @@
+import { isHostAllowed, sanitizeUrlForCopilot } from './policy.js';
+
+const STORAGE_KEY = 'demobox_copilot_config_v1';
+
+// Open the side panel when the user clicks the toolbar icon
+if (chrome?.sidePanel?.setPanelBehavior) {
+  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+}
+
+async function loadConfig() {
+  const res = await chrome.storage.local.get(STORAGE_KEY);
+  return res[STORAGE_KEY] || null;
+}
+
+async function saveConfig(cfg) {
+  await chrome.storage.local.set({ [STORAGE_KEY]: cfg });
+}
+
+async function clearConfig() {
+  await chrome.storage.local.remove(STORAGE_KEY);
+}
+
+function normalizeServerUrl(raw) {
+  const trimmed = String(raw || '').trim().replace(/\/+$/, '');
+  const parsed = new URL(trimmed);
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error('L’adresse DemoBox doit commencer par https:// ou http://.');
+  }
+  return `${parsed.protocol}//${parsed.host}`;
+}
+
+async function fetchRemoteConfig(serverUrl, token) {
+  const resp = await fetch(`${serverUrl}/api/copilot/ext/config`, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json',
+    },
+  });
+  const body = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    const msg = body?.message || 'Clé invalide, révoquée ou forfait Pro/Entreprise requis.';
+    const err = new Error(msg);
+    err.status = resp.status;
+    throw err;
+  }
+  return body.data;
+}
+
+async function getActiveTab() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  return tab || null;
+}
+
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  (async () => {
+    try {
+      switch (message?.type) {
+        case 'GET_STATE': {
+          const cfg = await loadConfig();
+          const tab = await getActiveTab();
+          const sanitized = sanitizeUrlForCopilot(tab?.url || '');
+          const allowed = cfg ? isHostAllowed(sanitized?.host, cfg.allowedDomains || []) : false;
+          sendResponse({
+            ok: true,
+            connected: Boolean(cfg?.token),
+            config: cfg ? {
+              serverUrl: cfg.serverUrl,
+              workspaceName: cfg.workspaceName,
+              tokenLabel: cfg.tokenLabel,
+              allowedDomains: cfg.allowedDomains || [],
+              syncedAt: cfg.syncedAt || null,
+            } : null,
+            tab: {
+              id: tab?.id ?? null,
+              host: sanitized?.host ?? null,
+              path: sanitized?.path ?? null,
+              sanitizedUrl: sanitized?.sanitizedUrl ?? null,
+              allowed,
+            },
+          });
+          return;
+        }
+
+        case 'CONNECT': {
+          const serverUrl = normalizeServerUrl(message.serverUrl);
+          const token = String(message.token || '').trim();
+          if (!token.startsWith('dbx_cop_')) {
+            throw new Error('La clé Copilote doit commencer par « dbx_cop_ ».');
+          }
+          const remote = await fetchRemoteConfig(serverUrl, token);
+          const cfg = {
+            serverUrl,
+            token,
+            workspaceId: remote.workspace_id,
+            workspaceName: remote.workspace_name || 'DemoBox',
+            tokenLabel: remote.token_label || 'Extension navigateur',
+            allowedDomains: Array.isArray(remote.allowed_domains) ? remote.allowed_domains : [],
+            syncedAt: Date.now(),
+          };
+          await saveConfig(cfg);
+          sendResponse({ ok: true, config: cfg });
+          return;
+        }
+
+        case 'REFRESH_CONFIG': {
+          const cfg = await loadConfig();
+          if (!cfg?.token) {
+            sendResponse({ ok: false, error: 'Non connecté.' });
+            return;
+          }
+          const remote = await fetchRemoteConfig(cfg.serverUrl, cfg.token);
+          const next = {
+            ...cfg,
+            workspaceName: remote.workspace_name || cfg.workspaceName,
+            allowedDomains: Array.isArray(remote.allowed_domains) ? remote.allowed_domains : [],
+            syncedAt: Date.now(),
+          };
+          await saveConfig(next);
+          sendResponse({ ok: true, config: next });
+          return;
+        }
+
+        case 'DISCONNECT': {
+          await clearConfig();
+          sendResponse({ ok: true });
+          return;
+        }
+
+        case 'RESOLVE_TAB': {
+          const cfg = await loadConfig();
+          if (!cfg?.token) {
+            sendResponse({ ok: false, error: 'Connectez d’abord votre clé DemoBox.' });
+            return;
+          }
+          const tab = await getActiveTab();
+          const sanitized = sanitizeUrlForCopilot(tab?.url || '');
+          // Strictly enforce enterprise allowlist client-side BEFORE any network request
+          if (!sanitized || !isHostAllowed(sanitized.host, cfg.allowedDomains || [])) {
+            sendResponse({
+              ok: true,
+              data: {
+                resolved: false,
+                source: 'domain_not_allowed',
+                steps: [],
+                knowledge_hits: [],
+                message: (cfg.allowedDomains || []).length === 0
+                  ? 'Aucun domaine métier n’est encore autorisé par votre entreprise.'
+                  : 'Ce site ne fait pas partie des outils autorisés par votre entreprise. Aucune donnée n’a été envoyée.',
+              },
+            });
+            return;
+          }
+
+          const resp = await fetch(`${cfg.serverUrl}/api/copilot/ext/resolve`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${cfg.token}`,
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+            },
+            body: JSON.stringify({
+              url: sanitized.sanitizedUrl,
+              query: typeof message.query === 'string' ? message.query.trim().slice(0, 500) : '',
+            }),
+          });
+          const body = await resp.json().catch(() => ({}));
+          if (resp.status === 401) {
+            sendResponse({
+              ok: false,
+              authExpired: true,
+              error: body?.message || 'Votre clé a été révoquée ou n’est plus valide. Reconnectez-vous.',
+            });
+            return;
+          }
+          if (!resp.ok) {
+            sendResponse({ ok: false, error: body?.message || 'Impossible d’interroger DemoBox.' });
+            return;
+          }
+          sendResponse({ ok: true, data: body.data, tabId: tab?.id ?? null });
+          return;
+        }
+
+        case 'SEND_FEEDBACK': {
+          const cfg = await loadConfig();
+          if (!cfg?.token) {
+            sendResponse({ ok: false, error: 'Non connecté.' });
+            return;
+          }
+          const resp = await fetch(`${cfg.serverUrl}/api/copilot/ext/feedback`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${cfg.token}`,
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+            },
+            body: JSON.stringify({
+              signature_id: String(message.signatureId || ''),
+              stuck: Boolean(message.stuck),
+            }),
+          });
+          if (!resp.ok) {
+            const body = await resp.json().catch(() => ({}));
+            sendResponse({ ok: false, error: body?.message || 'Échec de l’envoi du retour.' });
+            return;
+          }
+          sendResponse({ ok: true });
+          return;
+        }
+
+        default:
+          sendResponse({ ok: false, error: 'Action inconnue.' });
+      }
+    } catch (err) {
+      sendResponse({ ok: false, error: err?.message || 'Erreur inattendue.' });
+    }
+  })();
+
+  return true; // keep async message channel open
+});

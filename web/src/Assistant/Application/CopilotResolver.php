@@ -51,14 +51,23 @@ final class CopilotResolver
             return ['host' => null, 'path' => null];
         }
         $host = strtolower((string) $parts['host']);
-        $path = (string) ($parts['path'] ?? '/');
-        $path = preg_replace(
-            '#[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}#',
-            ':id',
-            $path,
-        ) ?? $path;
-        $path = preg_replace('#/\d+(?=/|$)#', '/:id', $path) ?? $path;
-        $path = '/' . trim($path, '/');
+        $rawPath = (string) ($parts['path'] ?? '/');
+        $segments = array_values(array_filter(explode('/', $rawPath), static fn (string $s): bool => $s !== ''));
+        $normalized = [];
+        foreach ($segments as $seg) {
+            $decoded = rawurldecode($seg);
+            if (
+                preg_match('/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/', $decoded) === 1
+                || preg_match('/^\d+$/', $decoded) === 1
+                || preg_match('/^[^@\s\/]+@[^@\s\/]+\.[^@\s\/]+$/', $decoded) === 1
+                || preg_match('/^[A-Za-z0-9_-]{24,}$/', $decoded) === 1
+            ) {
+                $normalized[] = ':id';
+            } else {
+                $normalized[] = mb_substr(PiiRedactor::redactText($decoded), 0, 64);
+            }
+        }
+        $path = '/' . implode('/', $normalized);
 
         return [
             'host' => mb_substr($host, 0, 191),
@@ -96,6 +105,21 @@ final class CopilotResolver
 
         if ($urlNorm['host'] === null && $processName === null && $windowTitle === null && $query === '') {
             throw new InvalidArgumentException('Un contexte (URL, fenêtre, processus ou question) est requis.');
+        }
+
+        // Lot 16, PR 16.2: Enforce enterprise domain allowlist when configured on web channel
+        if ($channel === CopilotStepSignatureEntity::CHANNEL_WEB && $urlNorm['host'] !== null) {
+            $allowedDomains = $workspace->getCopilotAllowedDomains();
+            if ($allowedDomains !== [] && !CopilotDomainPolicy::isHostAllowed($urlNorm['host'], $allowedDomains)) {
+                return [
+                    'resolved' => false,
+                    'source' => 'domain_not_allowed',
+                    'channel' => $channel,
+                    'steps' => [],
+                    'knowledge_hits' => [],
+                    'message' => 'Ce domaine ne figure pas dans la liste des outils autorisés par votre entreprise.',
+                ];
+            }
         }
 
         // 1. Deterministic matching on workspace `copilot_step_signature`
@@ -185,6 +209,38 @@ final class CopilotResolver
             'knowledge_hits' => [],
             'message' => 'Aucune procédure vérifiée ne couvre encore cet écran. Votre demande a été transmise aux créateurs.',
         ];
+    }
+
+    /**
+     * Lot 16, PR 16.2: Strict browser-extension entry point.
+     * Requires a non-empty enterprise domain allowlist AND a matching URL host (never runs on
+     * unapproved domains, even if the allowlist is not yet configured).
+     *
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
+    public function resolveForExtension(WorkspaceEntity $workspace, UserEntity $user, array $input): array
+    {
+        $this->entitlements->assertEnabled($workspace, PlanEntitlements::FEATURE_COPILOT_WEB);
+
+        $urlNorm = self::normalizeUrl(is_string($input['url'] ?? null) ? $input['url'] : null);
+        $allowedDomains = $workspace->getCopilotAllowedDomains();
+        if ($urlNorm['host'] === null || $allowedDomains === [] || !CopilotDomainPolicy::isHostAllowed($urlNorm['host'], $allowedDomains)) {
+            return [
+                'resolved' => false,
+                'source' => 'domain_not_allowed',
+                'channel' => CopilotStepSignatureEntity::CHANNEL_WEB,
+                'steps' => [],
+                'knowledge_hits' => [],
+                'message' => $allowedDomains === []
+                    ? 'Aucun domaine métier n’est encore autorisé par votre entreprise. Demandez à un administrateur d’ajouter vos outils dans DemoBox.'
+                    : 'Ce domaine ne figure pas dans la liste des outils autorisés par votre entreprise.',
+            ];
+        }
+
+        $input['channel'] = CopilotStepSignatureEntity::CHANNEL_WEB;
+
+        return $this->resolve($workspace, $user, $input);
     }
 
     /**
@@ -515,6 +571,7 @@ final class CopilotResolver
         ?string $windowTitle,
     ): CopilotUnansweredGapEntity {
         $cleanQuery = mb_substr(PiiRedactor::redactText(trim($queryText)), 0, 500);
+        $cleanUrlPath = $urlPath !== null ? mb_substr(PiiRedactor::redactText($urlPath), 0, 255) : null;
         $cleanWindowTitle = $windowTitle !== null ? mb_substr(PiiRedactor::redactText(trim($windowTitle)), 0, 255) : null;
         /** @var list<CopilotUnansweredGapEntity> $existing */
         $existing = $this->em->getRepository(CopilotUnansweredGapEntity::class)->findBy([
@@ -542,7 +599,7 @@ final class CopilotResolver
             $channel,
             $cleanQuery,
             $urlHost,
-            $urlPath,
+            $cleanUrlPath,
             $processName,
             $cleanWindowTitle,
         );

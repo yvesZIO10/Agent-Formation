@@ -53397,3 +53397,123 @@ msgstr "Dernière demande le :date"
 
 msgid "Create draft tutorial"
 msgstr "Créer un brouillon"
+
+msgid "Allowed domains saved."
+msgstr "Domaines autorisés enregistrés."
+
+msgid "Browser extension"
+msgstr "Extension navigateur"
+
+msgid "Copilot extension key created."
+msgstr "Clé d’extension Copilote générée."
+
+msgid "Copilot extension key revoked."
+msgstr "Clé d’extension Copilote révoquée."
+
+msgid "Allowed business domains"
+msgstr "Domaines métier autorisés"
+
+msgid "No domain"
+msgstr "Aucun domaine"
+
+msgid "1 domain"
+msgstr "1 domaine"
+
+msgid ":n domains"
+msgstr ":n domaines"
+
+msgid "List only the web addresses of your business tools (for example crm.company.com or *.salesforce.com). The extension stays completely inactive on all other sites, with zero screenshots."
+msgstr "Indiquez uniquement les adresses de vos outils métier (par exemple crm.entreprise.com ou *.salesforce.com). L’extension reste totalement inactive sur tous les autres sites, sans aucune capture d’écran."
+
+msgid "Business domain"
+msgstr "Domaine métier"
+
+msgid "e.g. crm.company.com or *.salesforce.com"
+msgstr "ex. crm.entreprise.com ou *.salesforce.com"
+
+msgid "No domain authorized yet. Add at least one business tool domain so the browser extension can guide your teams."
+msgstr "Aucun domaine autorisé pour l’instant. Ajoutez au moins un outil métier pour que l’extension puisse guider vos équipes."
+
+msgid "Remove :domain"
+msgstr "Retirer :domain"
+
+msgid "Changes apply immediately to connected extensions."
+msgstr "Les changements s’appliquent immédiatement aux extensions connectées."
+
+msgid "Save domains"
+msgstr "Enregistrer les domaines"
+
+msgid "Chrome & Edge extension"
+msgstr "Extension Chrome & Edge"
+
+msgid "No screenshot"
+msgstr "Sans capture d’écran"
+
+msgid "Open chrome://extensions (or edge://extensions), enable Developer mode, and load the copilot-extension folder."
+msgstr "Ouvrez chrome://extensions (ou edge://extensions), activez le mode développeur et chargez le dossier copilot-extension."
+
+msgid "Generate a personal Copilot key below and copy it (it is shown only once)."
+msgstr "Générez une clé personnelle Copilote ci-dessous puis copiez-la (elle ne s’affiche qu’une seule fois)."
+
+msgid "Paste your DemoBox address and personal key in the extension side panel."
+msgstr "Collez l’adresse de votre espace DemoBox et votre clé dans le panneau latéral de l’extension."
+
+msgid "DemoBox address copied."
+msgstr "Adresse DemoBox copiée."
+
+msgid "Copy address"
+msgstr "Copier l’adresse"
+
+msgid "Extension key name"
+msgstr "Nom de la clé d’extension"
+
+msgid "Key name (e.g. Office Chrome)"
+msgstr "Nom de la clé (ex. Chrome Bureau)"
+
+msgid "Generate key"
+msgstr "Générer une clé"
+
+msgid "Copy this key now — it will never be shown again."
+msgstr "Copiez cette clé maintenant — elle ne sera plus jamais affichée."
+
+msgid "Copilot key copied."
+msgstr "Clé Copilote copiée."
+
+msgid "No extension key generated yet."
+msgstr "Aucune clé d’extension générée pour le moment."
+
+msgid "Never used"
+msgstr "Jamais utilisée"
+
+msgid "1 help"
+msgstr "1 aide"
+
+msgid "Please enter a business domain (e.g. crm.company.com)."
+msgstr "Veuillez saisir un domaine métier (ex. crm.entreprise.com)."
+
+msgid "Invalid domain address. Example: crm.company.com or *.salesforce.com."
+msgstr "Adresse de domaine invalide. Exemple : crm.entreprise.com ou *.salesforce.com."
+
+msgid "IP addresses are not allowed. Use a domain name such as crm.company.com."
+msgstr "Les adresses IP ne sont pas autorisées. Utilisez un nom de domaine comme crm.entreprise.com."
+
+msgid "Enter a full domain name (e.g. crm.company.com or *.salesforce.com)."
+msgstr "Indiquez un nom de domaine complet (ex. crm.entreprise.com ou *.salesforce.com)."
+
+msgid "Loading extension settings…"
+msgstr "Chargement des paramètres de l’extension…"
+
+msgid "The In-The-Flow Web Copilot is included in the Pro and Enterprise plans. Ask your administrator to enable it for your company."
+msgstr "Le Copilote Web en temps réel est inclus dans les forfaits Pro et Entreprise. Demandez à votre administrateur de l’activer pour votre entreprise."
+
+msgid "Authorized tools:"
+msgstr "Outils autorisés :"
+
+msgid "No domain authorized yet by your administrator."
+msgstr "Aucun domaine n’a encore été autorisé par votre administrateur."
+
+msgid "Loading authorized domains…"
+msgstr "Chargement des domaines autorisés…"
+
+msgid "Only a company administrator can edit allowed business domains."
+msgstr "Seul un administrateur de l’entreprise peut modifier les domaines métier autorisés."
