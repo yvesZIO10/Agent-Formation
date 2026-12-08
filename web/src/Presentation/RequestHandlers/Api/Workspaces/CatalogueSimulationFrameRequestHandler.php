@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Billing\Domain\Exceptions\FeatureNotIncludedException;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
@@ -83,7 +84,16 @@ class CatalogueSimulationFrameRequestHandler extends WorkspaceApi implements Req
         }
 
         $stepIndex = (int) $request->getAttribute('step');
-        $frame = $this->simulations->streamFrame($lesson, $stepIndex);
+        try {
+            $frame = $this->simulations->streamFrame($lesson, $stepIndex);
+        } catch (FeatureNotIncludedException $e) {
+            throw new HttpException(
+                message: $e->getMessage(),
+                statusCode: StatusCode::FORBIDDEN,
+                errorCode: 'feature_not_included',
+                previous: $e,
+            );
+        }
         if ($frame === null) {
             throw new NotFoundException(param: 'step');
         }

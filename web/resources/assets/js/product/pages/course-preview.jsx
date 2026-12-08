@@ -1018,18 +1018,18 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
     const hasRightColumn = showDockedAssistant ? railOpen : true;
 
     const lessonColumn = (
-        <div ref={top} className={cn('grid min-w-0 content-start gap-4', split ? 'mx-auto w-full max-w-5xl scroll-mt-6 px-4 py-5 sm:px-6 lg:py-7' : 'scroll-mt-20')}>
+        <div ref={top} className={cn('grid min-w-0 max-w-full content-start gap-4', split ? 'mx-auto w-full max-w-5xl scroll-mt-6 px-4 py-5 sm:px-6 lg:py-7' : 'scroll-mt-20')}>
             {split && <UnfoldSidebar className="-mt-2 mb-1" />}
             {banner}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <nav aria-label={__('You are here')} className="flex min-w-0 items-center gap-1 text-sm text-label-2">
+            <div className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-2">
+                <nav aria-label={__('You are here')} className="flex min-w-0 max-w-full flex-1 items-center gap-1 overflow-hidden text-sm text-label-2">
                     {crumb && (
                         <>
                             <Link to={crumb.to} className="shrink-0 hover:text-label-1">{crumb.label}</Link>
                             <ChevronRight className="size-3.5 shrink-0 text-label-3" aria-hidden />
                         </>
                     )}
-                    <button type="button" onClick={() => openLesson(null)} className="truncate hover:text-label-1">{course.title}</button>
+                    <button type="button" onClick={() => openLesson(null)} className="min-w-0 truncate text-left hover:text-label-1">{course.title}</button>
                 </nav>
                 {showDockedAssistant && !railOpen && (
                     <div className="flex items-center gap-1.5">
@@ -1053,9 +1053,9 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                     </div>
                 )}
             </div>
-            <div>
+            <div className="min-w-0">
                 <p className="text-xs font-medium text-label-3">{__('Lesson :n of :total', { n: index + 1, total: lessons.length })}</p>
-                <h1 className="text-2xl font-semibold tracking-tight">{lesson.title}</h1>
+                <h1 className="break-words text-2xl font-semibold tracking-tight">{lesson.title}</h1>
             </div>
             {finished}
             {lesson.locked
@@ -1263,8 +1263,8 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
 
     if (split) {
         return (
-            <div ref={splitRef} className="subtle-scroll flex h-full min-h-0 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden" data-testid="lesson-preview">
-                <div className="subtle-scroll min-w-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">{lessonColumn}</div>
+            <div ref={splitRef} className="subtle-scroll flex h-full min-h-0 w-full max-w-full flex-col overflow-x-hidden overflow-y-auto lg:flex-row lg:overflow-hidden" data-testid="lesson-preview">
+                <div className="subtle-scroll min-w-0 max-w-full lg:min-h-0 lg:flex-1 lg:overflow-y-auto">{lessonColumn}</div>
                 {showDockedAssistant && railOpen && (
                     <RailResizeHandle
                         resizing={railResizing}

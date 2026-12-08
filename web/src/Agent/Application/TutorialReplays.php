@@ -604,17 +604,22 @@ final class TutorialReplays
             'video' => $from,
         ]);
         $courses = [];
+        $swapped = 0;
         foreach ($lessons as $lesson) {
-            if ($lesson->getType() !== LessonEntity::TUTORIAL) {
+            if ($lesson->getType() === LessonEntity::TUTORIAL) {
+                $lesson->show($to);
+            } elseif ($lesson->getType() === LessonEntity::SIMULATION) {
+                $lesson->showSimulation($to, $lesson->getSimulationPassPercent());
+            } else {
                 continue;
             }
-            $lesson->show($to);
+            $swapped++;
             $course = $lesson->getSection()->getCourse();
             $courses[(string) $course->getId()] = $course;
         }
 
         return [
-            'swapped_lessons' => count($lessons),
+            'swapped_lessons' => $swapped,
             'courses' => array_values($courses),
         ];
     }

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Tests\Integration\MySql;
 
 use Agent\Application\MediaAssets;
+use Agent\Application\TutorialReplays;
 use Agent\Domain\Entities\MediaAssetEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
+use Agent\Domain\Entities\TutorialReplayEntity;
 use Agent\Domain\ValueObjects\TrainingRequestStatus;
 use Agent\Domain\ValueObjects\TrainingSoftware;
 use Agent\Infrastructure\MediaStore;
@@ -189,6 +191,26 @@ final class SimulationPlayerTest extends HttpTestCase
         self::assertLessThan(80, $failedEval['body']['data']['score_percent']);
         self::assertFalse((bool) ($failedEval['body']['course']['progress'][$lessonId]['completed'] ?? false));
 
+        // 8b. Anti-bypass click without coordinates: posting `completed: true` without `click_nx`/`click_ny`
+        // on a captured click step MUST NOT validate that step!
+        $noCoordsBypass = $this->api(
+            'POST',
+            "/api/workspaces/{$this->company->id()}/catalogue/{$courseId}/lessons/{$lessonId}/simulation/attempts",
+            $this->company->learner,
+            [
+                'mode' => SimulationAttemptEntity::MODE_EVALUATION,
+                'steps' => [
+                    ['step_index' => 0, 'completed' => true, 'mistakes' => 0, 'hint_used' => false],
+                    ['step_index' => 1, 'mistakes' => 0, 'hint_used' => false],
+                    ['step_index' => 2, 'typed_value' => 'Acme Corp', 'mistakes' => 0, 'hint_used' => false],
+                ],
+            ],
+        );
+        self::assertSame(200, $noCoordsBypass['status'], json_encode($noCoordsBypass));
+        self::assertFalse($noCoordsBypass['body']['data']['passed']);
+        self::assertSame(2, $noCoordsBypass['body']['data']['steps_correct']);
+        self::assertFalse((bool) ($noCoordsBypass['body']['course']['progress'][$lessonId]['completed'] ?? false));
+
         // 9. Evaluation mode with valid normalized click + redacted password step + exact typed input:
         // passes server-side, marks lesson completed, completes course & issues certificate!
         $passedEval = $this->api(
@@ -214,7 +236,7 @@ final class SimulationPlayerTest extends HttpTestCase
         $scope = $this->service(WorkspaceScope::class);
         $scope->enter($this->company->workspace, $this->company->learner);
         $attempts = $this->em()->getRepository(SimulationAttemptEntity::class)->findAll();
-        self::assertCount(3, $attempts);
+        self::assertCount(4, $attempts);
 
         $progressRows = $this->em()->getRepository(LessonProgressEntity::class)->findAll();
         self::assertNotEmpty($progressRows);
@@ -355,6 +377,89 @@ final class SimulationPlayerTest extends HttpTestCase
             $crossBlocked = true;
         }
         self::assertTrue($crossBlocked, 'Cross-workspace asset must be refused by GenerateSimulationTool.');
+    }
+
+    public function testCreateSimulationLessonByAssetIdWithoutTitleAndLot8ReplaySwapsSimulationLessons(): void
+    {
+        [$request, $oldAsset] = $this->createReadyWorkstationAsset($this->company);
+
+        // 1. Create a course & add a SIMULATION lesson using `asset_id` alone with empty `title` (no `request_id`).
+        $created = $this->api(
+            'POST',
+            "/api/workspaces/{$this->company->id()}/courses",
+            $this->company->creator,
+            ['title' => 'Cours Lot 8 Simulation'],
+        );
+        self::assertSame(201, $created['status']);
+        $courseId = (string) $created['body']['data']['id'];
+        $sectionId = (string) $created['body']['data']['sections'][0]['id'];
+
+        $added = $this->api(
+            'POST',
+            "/api/workspaces/{$this->company->id()}/courses/{$courseId}/sections/{$sectionId}/lessons",
+            $this->company->creator,
+            [
+                'type' => LessonEntity::SIMULATION,
+                'title' => '',
+                'asset_id' => (string) $oldAsset->getId(),
+                'pass_percent' => 85,
+            ],
+        );
+        self::assertSame(201, $added['status'], json_encode($added));
+        $lessonRow = $added['body']['data']['sections'][0]['lessons'][0];
+        self::assertNotSame('', trim((string) $lessonRow['title']));
+        self::assertSame(85, $lessonRow['pass_percent']);
+        $lessonId = (string) $lessonRow['id'];
+
+        // 2. Lot 8 replay validation swaps `LessonEntity::SIMULATION` to the new asset while preserving pass_percent.
+        $ws = $this->em()->find(\Workspace\Domain\Entities\WorkspaceEntity::class, $this->company->workspace->getId());
+        $creator = $this->em()->find(UserEntity::class, $this->company->creator->getId());
+        $managedReq = $this->em()->find(TrainingRequestEntity::class, $request->getId());
+        $managedOld = $this->em()->find(MediaAssetEntity::class, $oldAsset->getId());
+        self::assertNotNull($ws);
+        self::assertNotNull($creator);
+        self::assertNotNull($managedReq);
+        self::assertNotNull($managedOld);
+
+        $scope = $this->service(WorkspaceScope::class);
+        $scope->enter($ws, $creator);
+
+        $newAsset = new MediaAssetEntity(
+            null,
+            2048,
+            str_repeat('b', 64),
+            4000,
+            [['step' => 1, 'start_ms' => 0, 'end_ms' => 4000]],
+            $managedReq,
+        );
+        $newAsset->uploaded();
+        $newAsset->ready([], '', 4000);
+        $newAsset->markPendingValidation();
+        $this->em()->persist($newAsset);
+
+        $replay = new TutorialReplayEntity(
+            $managedReq,
+            $managedOld,
+            $creator,
+            '2.0',
+            TutorialReplayEntity::STATUS_READY_FOR_VALIDATION,
+            [1],
+        );
+        $replay->attachCandidate($newAsset);
+        $replay->markReadyForValidation();
+        $this->em()->persist($replay);
+        $this->em()->flush();
+
+        $replays = $this->service(TutorialReplays::class);
+        $summary = $replays->validate($replay, $creator);
+        self::assertSame(1, $summary['swapped_lessons']);
+
+        $this->em()->clear();
+        $scope->enter($ws, $creator);
+        $reloadedLesson = $this->em()->find(LessonEntity::class, new \Shared\Domain\ValueObjects\Id($lessonId));
+        self::assertNotNull($reloadedLesson);
+        self::assertSame((string) $newAsset->getId(), (string) $reloadedLesson->getVideo()?->getId());
+        self::assertSame(85, $reloadedLesson->getSimulationPassPercent());
     }
 
     /**

@@ -149,6 +149,7 @@ final class Simulations
         if ($lesson->getType() !== LessonEntity::SIMULATION || $stepIndex < 0) {
             return null;
         }
+        $this->entitlements->assertEnabled($lesson->getWorkspace(), PlanEntitlements::FEATURE_MIRROR_N1);
         $manifest = $this->resolveManifest($lesson);
         $step = $manifest['steps'][$stepIndex] ?? null;
         if (!is_array($step) || !is_string($step['before_image_key'] ?? null) || trim($step['before_image_key']) === '') {
@@ -241,7 +242,9 @@ final class Simulations
                 $typed = is_string($res['typed_value'] ?? null) ? trim($res['typed_value']) : '';
                 $stepPassed = mb_strtolower($typed) === mb_strtolower($expectedInput);
             } else {
-                // Click hotspot step: verify normalized click coordinates if provided, else accept `completed: true`.
+                // Click hotspot step: when a before-action capture exists, normalized click coordinates
+                // inside `norm_rect +/- 1.5%` are REQUIRED (cannot bypass via `completed: true`).
+                $hasCapture = is_string($mStep['before_image_key'] ?? null) && trim($mStep['before_image_key']) !== '';
                 if (isset($res['click_nx'], $res['click_ny']) && is_numeric($res['click_nx']) && is_numeric($res['click_ny'])) {
                     $nr = $mStep['norm_rect'];
                     $nx = (float) $res['click_nx'];
@@ -252,8 +255,10 @@ final class Simulations
                         && $nx <= ((float) $nr['x'] + (float) $nr['w'] + $pad)
                         && $ny >= ((float) $nr['y'] - $pad)
                         && $ny <= ((float) $nr['y'] + (float) $nr['h'] + $pad);
-                } else {
+                } elseif (!$hasCapture) {
                     $stepPassed = (bool) ($res['completed'] ?? false);
+                } else {
+                    $stepPassed = false;
                 }
             }
 

@@ -31,6 +31,23 @@ export function SimulationPlayer({ lesson, courseId, base, onCourseUpdated, prev
     const [submitting, setSubmitting] = useState(false);
     const [outcome, setOutcome] = useState(null);
     const stageRef = useRef(null);
+    const advanceTimerRef = useRef(null);
+    const rippleTimerRef = useRef(null);
+    const advancingRef = useRef(false);
+
+    const clearPendingTimers = () => {
+        if (advanceTimerRef.current) {
+            clearTimeout(advanceTimerRef.current);
+            advanceTimerRef.current = null;
+        }
+        if (rippleTimerRef.current) {
+            clearTimeout(rippleTimerRef.current);
+            rippleTimerRef.current = null;
+        }
+        advancingRef.current = false;
+    };
+
+    useEffect(() => () => clearPendingTimers(), []);
 
     const endpoint = `${base}/catalogue/${courseId}/lessons/${lesson.id}/simulation`;
 
@@ -46,6 +63,7 @@ export function SimulationPlayer({ lesson, courseId, base, onCourseUpdated, prev
     };
 
     useEffect(() => {
+        clearPendingTimers();
         setStepIdx(0);
         setTyped('');
         setHintVisible(false);
@@ -59,6 +77,7 @@ export function SimulationPlayer({ lesson, courseId, base, onCourseUpdated, prev
     }, [endpoint]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const resetRun = (nextMode = mode) => {
+        clearPendingTimers();
         setMode(nextMode);
         setStepIdx(0);
         setTyped('');
@@ -153,7 +172,7 @@ export function SimulationPlayer({ lesson, courseId, base, onCourseUpdated, prev
     };
 
     const handleStageClick = (e) => {
-        if (!isClickStep || outcome || submitting) return;
+        if (!isClickStep || outcome || submitting || advancingRef.current) return;
         const rect = stageRef.current?.getBoundingClientRect();
         if (!rect || rect.width <= 0 || rect.height <= 0) return;
 
@@ -166,9 +185,14 @@ export function SimulationPlayer({ lesson, courseId, base, onCourseUpdated, prev
             && ny <= (norm.y + norm.h + HIT_PAD);
 
         setRipple({ xPct: nx * 100, yPct: ny * 100, ok: hit, key: Date.now() });
-        setTimeout(() => setRipple(null), 650);
+        if (rippleTimerRef.current) clearTimeout(rippleTimerRef.current);
+        rippleTimerRef.current = setTimeout(() => {
+            rippleTimerRef.current = null;
+            setRipple(null);
+        }, 650);
 
         if (hit) {
+            advancingRef.current = true;
             setFeedback({ ok: true, text: __('Great! Moving to the next step…') });
             const entry = {
                 step_index: step.step_index,
@@ -178,7 +202,11 @@ export function SimulationPlayer({ lesson, courseId, base, onCourseUpdated, prev
                 mistakes: stepMistakes,
                 hint_used: stepHintUsed,
             };
-            setTimeout(() => advanceStep(entry), 280);
+            advanceTimerRef.current = setTimeout(() => {
+                advanceTimerRef.current = null;
+                advancingRef.current = false;
+                advanceStep(entry);
+            }, 280);
         } else {
             setStepMistakes((m) => m + 1);
             setFeedback({
@@ -192,10 +220,11 @@ export function SimulationPlayer({ lesson, courseId, base, onCourseUpdated, prev
 
     const handleTypingSubmit = (e) => {
         e.preventDefault();
-        if (!isTypingStep || outcome || submitting) return;
+        if (!isTypingStep || outcome || submitting || advancingRef.current) return;
         const expected = step.expected_input.trim().toLowerCase();
         const actual = typed.trim().toLowerCase();
         if (actual === expected) {
+            advancingRef.current = true;
             setFeedback({ ok: true, text: __('Exact input! Moving to the next step…') });
             const entry = {
                 step_index: step.step_index,
@@ -204,7 +233,11 @@ export function SimulationPlayer({ lesson, courseId, base, onCourseUpdated, prev
                 mistakes: stepMistakes,
                 hint_used: stepHintUsed,
             };
-            setTimeout(() => advanceStep(entry), 240);
+            advanceTimerRef.current = setTimeout(() => {
+                advanceTimerRef.current = null;
+                advancingRef.current = false;
+                advanceStep(entry);
+            }, 240);
         } else {
             setStepMistakes((m) => m + 1);
             setFeedback({
@@ -273,7 +306,11 @@ export function SimulationPlayer({ lesson, courseId, base, onCourseUpdated, prev
                 </div>
             </div>
 
-            <Progress value={progressPct} aria-label={__('Simulation progress')} />
+            <Progress
+                value={progressPct}
+                tone={outcome && outcome.mode === 'evaluation' && !outcome.passed ? 'warning' : 'positive'}
+                aria-label={__('Simulation progress')}
+            />
 
             {outcome ? (
                 <Card className="grid min-w-0 gap-4 p-5 sm:p-6" data-testid="simulation-outcome">
@@ -401,7 +438,7 @@ export function SimulationPlayer({ lesson, courseId, base, onCourseUpdated, prev
 
                                 {showHotspot && (
                                     <span
-                                        className="pointer-events-none absolute rounded-md border-2 border-primary bg-primary/20 shadow-[0_0_0_4px_rgba(37,99,235,0.22)] animate-pulse"
+                                        className="pointer-events-none absolute flex items-center justify-center rounded-md border-[2.5px] border-[#2563EB] bg-[#2563EB]/15 shadow-[0_0_0_2px_rgba(255,255,255,0.95),0_4px_14px_rgba(37,99,235,0.45)]"
                                         style={{
                                             left: `${norm.x * 100}%`,
                                             top: `${norm.y * 100}%`,
@@ -410,7 +447,9 @@ export function SimulationPlayer({ lesson, courseId, base, onCourseUpdated, prev
                                         }}
                                         data-testid="simulation-hotspot"
                                         aria-hidden
-                                    />
+                                    >
+                                        <span className="size-2.5 rounded-full bg-[#2563EB] ring-2 ring-white animate-ping" />
+                                    </span>
                                 )}
 
                                 {ripple && (

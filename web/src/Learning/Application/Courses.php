@@ -502,7 +502,19 @@ class Courses
         $title = is_string($input['title'] ?? null) ? trim($input['title']) : '';
         // A tutorial or simulation lesson takes the title of its tutorial when none is given.
         if ($title === '' && in_array($type, [LessonEntity::TUTORIAL, LessonEntity::SIMULATION], true)) {
-            $title = $this->tutorialTitle($this->request($input['request_id'] ?? null, $course->getWorkspace()));
+            if ($type === LessonEntity::SIMULATION && is_string($input['asset_id'] ?? null) && trim($input['asset_id']) !== '') {
+                try {
+                    $asset = $this->em->find(MediaAssetEntity::class, new Id(trim($input['asset_id'])));
+                    if ($asset !== null && $asset->getWorkspace()->getId()->equals($course->getWorkspace()->getId())) {
+                        $title = $this->tutorialTitle($asset->getTrainingRequest());
+                    }
+                } catch (InvalidArgumentException) {
+                    // Fall through to request_id lookup below.
+                }
+            }
+            if ($title === '') {
+                $title = $this->tutorialTitle($this->request($input['request_id'] ?? null, $course->getWorkspace()));
+            }
         }
         if ($title === '' && $type === LessonEntity::QUIZ) {
             $title = 'Quiz';
