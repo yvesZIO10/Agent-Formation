@@ -16,7 +16,9 @@ use Learning\Domain\Entities\RoleplayAttemptEntity;
 use Learning\Domain\Entities\RoleplayScenarioEntity;
 use Shared\Domain\ProviderNames;
 use Shared\Domain\ValueObjects\Id;
+use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
  * Lot 17, PR 17.2: Learner runtime for AI Oral Roleplay (`LessonEntity::ROLEPLAY`).
@@ -36,6 +38,9 @@ class RoleplayAttempts
         private Credits $credits,
         private LiveSessions $live,
         private LiveVoices $voices,
+        private RoleplayEvaluator $evaluator,
+        private XapiConnector $xapi,
+        private SecurityAuditTrail $audit,
     ) {
     }
 
@@ -231,10 +236,25 @@ class RoleplayAttempts
         if ($attempt->getStatus() === RoleplayAttemptEntity::STATUS_IN_PROGRESS) {
             if ($cancelled) {
                 $attempt->cancel($clampedDuration, $transcript);
+                $this->em->flush();
             } else {
                 $attempt->complete($clampedDuration, $transcript);
+                $evaluation = $this->evaluator->evaluate($scenario, $transcript, $clampedDuration);
+                $attempt->recordEvaluation(
+                    $evaluation['score_percent'],
+                    $evaluation['passed'],
+                    $evaluation,
+                );
+                $this->em->flush();
+                $this->xapi->recordRoleplayCompleted(
+                    $course,
+                    $lesson,
+                    $user,
+                    $evaluation['score_percent'],
+                    $evaluation['passed'],
+                    false,
+                );
             }
-            $this->em->flush();
         }
 
         $maxAttempts = min($scenario->getMaxAttempts(), RoleplayScenarioEntity::MAX_ATTEMPTS_CAP);
@@ -244,6 +264,152 @@ class RoleplayAttempts
             'attempt' => $this->serializeAttempt($attempt),
             'attempts_used' => count($attempts),
             'attempts_remaining' => max(0, $maxAttempts - count($attempts)),
+            'lesson_passed' => $this->passed($lesson, $user),
+        ];
+    }
+
+    /**
+     * Lot 17, PR 17.3: Server-side completion predicate used by `Catalogue::record()`.
+     * For Enterprise certifying custom compliance scenarios, explicit trainer sign-off (`STATUS_REVIEWED`) is required.
+     */
+    public function passed(LessonEntity $lesson, UserEntity $user): bool
+    {
+        $scenario = $this->roleplays->of($lesson);
+        if ($scenario === null) {
+            return false;
+        }
+        $requiresSignoff = $scenario->isCustomCompliance()
+            && $scenario->getMode() === RoleplayScenarioEntity::MODE_CERTIFYING;
+
+        foreach ($this->attemptsFor($scenario, $user) as $attempt) {
+            if ($attempt->isPassed() !== true) {
+                continue;
+            }
+            if ($requiresSignoff && $attempt->getStatus() !== RoleplayAttemptEntity::STATUS_REVIEWED) {
+                continue;
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Lot 17, PR 17.3: Trainer review queue — lists workspace-scoped roleplay attempts with full context.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function listWorkspaceAttempts(WorkspaceEntity $workspace, ?string $statusFilter = null): array
+    {
+        $criteria = ['workspace' => $workspace];
+        $allowedStatuses = [
+            RoleplayAttemptEntity::STATUS_EVALUATED,
+            RoleplayAttemptEntity::STATUS_REVIEWED,
+            RoleplayAttemptEntity::STATUS_COMPLETED,
+        ];
+        if (in_array($statusFilter, $allowedStatuses, true)) {
+            $criteria['status'] = $statusFilter;
+        }
+
+        /** @var list<RoleplayAttemptEntity> $attempts */
+        $attempts = $this->em->getRepository(RoleplayAttemptEntity::class)->findBy(
+            $criteria,
+            ['startedAt' => 'DESC'],
+            100,
+        );
+
+        $rows = [];
+        foreach ($attempts as $attempt) {
+            $scenario = $attempt->getScenario();
+            $lesson = $scenario->getLesson();
+            $course = $lesson->getSection()->getCourse();
+            $learner = $attempt->getUser();
+            $learnerName = trim($learner->getFirstName()->value . ' ' . $learner->getLastName()->value);
+            if ($learnerName === '') {
+                $learnerName = $learner->getEmail()->value;
+            }
+
+            $rows[] = $this->serializeAttempt($attempt) + [
+                'course_id' => (string) $course->getId()->getValue(),
+                'course_title' => ProviderNames::hide($course->getTitle()),
+                'lesson_id' => (string) $lesson->getId()->getValue(),
+                'lesson_title' => ProviderNames::hide($lesson->getTitle()),
+                'persona_name' => ProviderNames::hide($scenario->getPersonaName()),
+                'mode' => $scenario->getMode(),
+                'pass_percent' => $scenario->getPassPercent(),
+                'custom_compliance' => $scenario->isCustomCompliance(),
+                'learner_id' => (string) $learner->getId()->getValue(),
+                'learner_name' => $learnerName,
+                'learner_email' => $learner->getEmail()->value,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Lot 17, PR 17.3: Trainer manual review override — updates score/passed/note, records HMAC audit
+     * (`roleplay.attempt.reviewed`) and emits xAPI statement. Returns attempt + course/lesson/learner entities
+     * so the caller can trigger `Catalogue::record()` (Tracking + Certificates).
+     *
+     * @return array{attempt:array<string,mixed>,course:CourseEntity,lesson:LessonEntity,learner:UserEntity}
+     */
+    public function reviewAttempt(
+        WorkspaceEntity $workspace,
+        string $attemptId,
+        UserEntity $reviewer,
+        int $scorePercent,
+        bool $passed,
+        ?string $note,
+    ): array {
+        $attempt = $this->em->getRepository(RoleplayAttemptEntity::class)->findOneBy([
+            'id.value' => (new Id($attemptId))->getValue(),
+            'workspace' => $workspace,
+        ]);
+        if (!$attempt instanceof RoleplayAttemptEntity) {
+            throw new InvalidArgumentException('Tentative introuvable dans cette entreprise.');
+        }
+
+        $cleanScore = max(0, min(100, $scorePercent));
+        $cleanNote = $note !== null ? ProviderNames::hide(trim($note)) : null;
+        $attempt->review($reviewer, $cleanScore, $passed, $cleanNote);
+        $this->em->flush();
+
+        $scenario = $attempt->getScenario();
+        $lesson = $scenario->getLesson();
+        $course = $lesson->getSection()->getCourse();
+        $learner = $attempt->getUser();
+
+        $this->audit->recordBestEffort(
+            'roleplay.attempt.reviewed',
+            'success',
+            'user',
+            (string) $reviewer->getId()->getValue(),
+            'roleplay_attempt',
+            (string) $attempt->getId()->getValue(),
+            (string) $workspace->getId()->getValue(),
+            [
+                'score_percent' => $cleanScore,
+                'validated' => $passed,
+                'custom_compliance' => $scenario->isCustomCompliance(),
+            ],
+        );
+
+        $this->xapi->recordRoleplayCompleted(
+            $course,
+            $lesson,
+            $learner,
+            $cleanScore,
+            $passed,
+            true,
+        );
+
+        return [
+            'attempt' => $this->serializeAttempt($attempt),
+            'course' => $course,
+            'lesson' => $lesson,
+            'learner' => $learner,
         ];
     }
 
@@ -299,13 +465,31 @@ class RoleplayAttempts
      */
     private function serializeAttempt(RoleplayAttemptEntity $attempt): array
     {
+        $scenario = $attempt->getScenario();
+        $requiresSignoff = $scenario->isCustomCompliance()
+            && $scenario->getMode() === RoleplayScenarioEntity::MODE_CERTIFYING;
+        $reviewer = $attempt->getReviewer();
+        $reviewerName = $reviewer !== null
+            ? trim($reviewer->getFirstName()->value . ' ' . $reviewer->getLastName()->value)
+            : null;
+        if ($reviewerName === '') {
+            $reviewerName = $reviewer?->getEmail()->value;
+        }
+
         return [
             'id' => (string) $attempt->getId()->getValue(),
             'status' => $attempt->getStatus(),
             'duration_seconds' => $attempt->getDurationSeconds(),
             'score_percent' => $attempt->getScorePercent(),
             'passed' => $attempt->isPassed(),
+            'awaiting_signoff' => $requiresSignoff
+                && $attempt->getStatus() === RoleplayAttemptEntity::STATUS_EVALUATED
+                && $attempt->isPassed() === true,
             'transcript' => $attempt->getTranscript() ?? [],
+            'evaluation' => $attempt->getEvaluation(),
+            'reviewer_name' => $reviewerName,
+            'reviewer_note' => $attempt->getReviewerNote() !== null ? ProviderNames::hide($attempt->getReviewerNote()) : null,
+            'reviewed_at' => $attempt->getReviewedAt()?->getTimestamp(),
             'started_at' => $attempt->getStartedAt()->getTimestamp(),
             'completed_at' => $attempt->getCompletedAt()?->getTimestamp(),
         ];

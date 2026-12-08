@@ -53841,3 +53841,72 @@ msgstr "Interlocuteur"
 
 msgid "The audio connection was interrupted. Your exchange has been saved."
 msgstr "La connexion audio a été interrompue. Votre échange a été enregistré."
+
+msgid "Oral roleplays"
+msgstr "Mises en situation"
+
+msgid "Met"
+msgstr "Acquis"
+
+msgid "Missed"
+msgstr "Non acquis"
+
+msgid "Needs practice"
+msgstr "À retravailler"
+
+msgid "Awaiting trainer validation"
+msgstr "En attente de validation formateur"
+
+msgid "Reviewed by :name"
+msgstr "Révisé par :name"
+
+msgid "Hide details"
+msgstr "Masquer le détail"
+
+msgid "Trainer review saved."
+msgstr "Révision formateur enregistrée."
+
+msgid "Manual trainer review"
+msgstr "Révision manuelle formateur"
+
+msgid "Final score (%)"
+msgstr "Score final (%)"
+
+msgid "Validate this attempt"
+msgstr "Valider cette tentative"
+
+msgid "Trainer feedback (visible to learner)"
+msgstr "Commentaire du formateur (visible par l’apprenant)"
+
+msgid "Add your observation, strengths, or compliance sign-off note…"
+msgstr "Ajoutez votre observation, vos points forts ou votre note de conformité…"
+
+msgid "Save review"
+msgstr "Enregistrer la révision"
+
+msgid "Oral roleplay reviews"
+msgstr "Révision des mises en situation orales"
+
+msgid "Review timestamped transcripts, verify weighted rubric criteria, and validate certifying compliance attempts."
+msgstr "Consultez les transcriptions horodatées, vérifiez les grilles pondérées et validez les essais certifiants."
+
+msgid "Total attempts"
+msgstr "Total des tentatives"
+
+msgid "Pending review"
+msgstr "À valider"
+
+msgid "Reviewed"
+msgstr "Révisées"
+
+msgid "No oral roleplay attempts to review yet."
+msgstr "Aucune mise en situation orale à réviser pour le moment."
+
+msgid "Completed learner sessions will appear here with their timestamped transcripts and rubric scores."
+msgstr "Les échanges terminés par vos apprenants apparaîtront ici avec leur transcription horodatée et leur score sur grille."
+
+msgid "Evaluated rubric"
+msgstr "Grille évaluée"
+
+msgid "Timestamped transcript"
+msgstr "Transcription horodatée"

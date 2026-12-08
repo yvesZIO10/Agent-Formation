@@ -100,17 +100,22 @@ class CatalogueRoleplayRequestHandler extends WorkspaceApi implements RequestHan
             $voiceId = is_string($payload['voice_id'] ?? null) ? $payload['voice_id'] : null;
             $cancelled = !empty($payload['cancelled']);
 
+            $result = $this->attempts->finishAttempt(
+                $course,
+                $lesson,
+                $user,
+                $attemptId,
+                $transcript,
+                $duration,
+                $voiceId,
+                $cancelled,
+            );
+            // Passing roleplay finishes the lesson & triggers Certificates / xAPI course completion.
+            $this->catalogue->record($course, $lesson, $user, null, false);
+
             return $this->json([
-                'data' => $this->attempts->finishAttempt(
-                    $course,
-                    $lesson,
-                    $user,
-                    $attemptId,
-                    $transcript,
-                    $duration,
-                    $voiceId,
-                    $cancelled,
-                ),
+                'data' => $result,
+                'course' => $this->catalogue->view($course, $user),
             ]);
         } catch (FeatureNotIncludedException $e) {
             return $this->json(

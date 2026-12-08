@@ -485,6 +485,51 @@ final class XapiConnector
         );
     }
 
+    /**
+     * Lot 17, PR 17.3: Records an AI Oral Roleplay evaluation or trainer manual review.
+     */
+    public function recordRoleplayCompleted(
+        CourseEntity $course,
+        LessonEntity $lesson,
+        UserEntity $user,
+        int $scorePercent,
+        bool $passed,
+        bool $reviewedByTrainer = false,
+    ): void {
+        $score = max(0, min(100, $scorePercent));
+        $this->enqueueBestEffort(
+            $course->getWorkspace(),
+            $user->getEmail()->value,
+            $this->userName($user),
+            $passed ? 'passed' : 'failed',
+            $lesson->getTitle(),
+            [
+                'objectType' => 'Activity',
+                'id' => $this->activityIri("/xapi/courses/{$course->getId()}/roleplays/{$lesson->getId()}"),
+                'definition' => [
+                    'type' => 'http://adlnet.gov/expapi/activities/assessment',
+                    'name' => ['fr-FR' => $lesson->getTitle()],
+                    'description' => [
+                        'fr-FR' => $reviewedByTrainer
+                            ? 'Mise en situation orale validée par un formateur.'
+                            : 'Mise en situation orale évaluée sur grille pondérée.',
+                    ],
+                ],
+            ],
+            [
+                'score' => [
+                    'scaled' => round($score / 100, 4),
+                    'raw' => $score,
+                    'min' => 0,
+                    'max' => 100,
+                ],
+                'success' => $passed,
+                'completion' => true,
+            ],
+            $this->courseParentContext($course),
+        );
+    }
+
     /** Best-effort enqueue when a certificate is issued for a finished course or learning path. */
     public function recordCertificateEarned(
         WorkspaceEntity $workspace,

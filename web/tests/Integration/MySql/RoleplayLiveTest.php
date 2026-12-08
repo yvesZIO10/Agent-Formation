@@ -218,7 +218,7 @@ final class RoleplayLiveTest extends HttpTestCase
         self::assertTrue($voices->signalForOwner($otherVoiceId, $this->otherCompany->workspace, $this->otherCompany->learner, true));
         $finData = json_decode((string) $finish->getBody(), true)['data'] ?? [];
         self::assertSame(240, $finData['attempt']['duration_seconds'] ?? null);
-        self::assertSame('completed', $finData['attempt']['status'] ?? null);
+        self::assertSame('evaluated', $finData['attempt']['status'] ?? null);
         self::assertSame(1, $finData['attempts_used'] ?? null);
         self::assertSame(1, $finData['attempts_remaining'] ?? null);
 

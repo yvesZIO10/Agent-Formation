@@ -185,6 +185,7 @@ function App() {
                         <Route path="certificates/company" element={<FollowHub activeTab="certificates" />} />
                         <Route path="value" element={<FollowHub activeTab="value" />} />
                         <Route path="copilot" element={<FollowHub activeTab="copilot" />} />
+                        <Route path="roleplay-reviews" element={<FollowHub activeTab="roleplays" />} />
                         <Route path="sales" element={<Sales />} />
                         <Route path="company" element={<Company />} />
                         <Route path="integrations" element={<Integrations />} />

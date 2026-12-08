@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarClock, ChartNoAxesColumn, Compass, Download, Flag, MessageCircleQuestion, ShieldCheck, TrendingUp } from 'lucide-react';
+import { CalendarClock, ChartNoAxesColumn, Compass, Download, Flag, MessageCircleQuestion, Mic, ShieldCheck, TrendingUp } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { Forbidden, PageHeader, SideSubMenuLayout } from '../common';
 import { api, canFollow, canManage, canSeeTeams, useResource } from '../lib';
@@ -14,6 +14,7 @@ import { QuestionsPanel } from './questions';
 import { TrackingPanel } from './tracking';
 import { ValueDashboardPanel } from './value-dashboard';
 import { CopilotInsightsPanel } from './copilot-insights';
+import { RoleplayReviewsPanel } from './roleplay-reviews';
 
 /**
  * Unified learner-follow & operations hub combining Tracking, Assignments,
@@ -32,7 +33,7 @@ export function FollowHub({ activeTab = 'tracking' }) {
 
     const allowedHere = activeTab === 'certificates'
         ? allowManage
-        : activeTab === 'questions' || activeTab === 'moderation' || activeTab === 'value' || activeTab === 'copilot'
+        : activeTab === 'questions' || activeTab === 'moderation' || activeTab === 'value' || activeTab === 'copilot' || activeTab === 'roleplays'
             ? allowStaff
             : allowFollow;
 
@@ -148,6 +149,16 @@ export function FollowHub({ activeTab = 'tracking' }) {
             tone: 'neutral',
             badgeTooltip: null,
         },
+        allowStaff && {
+            key: 'roleplays',
+            to: '/app/roleplay-reviews',
+            icon: Mic,
+            label: __('Oral roleplays'),
+            loaded: false,
+            count: null,
+            tone: 'neutral',
+            badgeTooltip: null,
+        },
     ].filter(Boolean), [
         allowFollow, allowStaff, allowManage,
         trackingRes.data, lateCount, followedCount,
@@ -170,7 +181,9 @@ export function FollowHub({ activeTab = 'tracking' }) {
                             ? __('Value & Audit')
                             : activeTab === 'copilot'
                                 ? __('Copilot')
-                                : __('Tracking');
+                                : activeTab === 'roleplays'
+                                    ? __('Oral roleplays')
+                                    : __('Tracking');
         return <><PageHeader title={forbiddenTitle} /><Forbidden /></>;
     }
 
@@ -288,6 +301,9 @@ export function FollowHub({ activeTab = 'tracking' }) {
                     )}
                     {activeTab === 'copilot' && (
                         <CopilotInsightsPanel base={base} />
+                    )}
+                    {activeTab === 'roleplays' && (
+                        <RoleplayReviewsPanel base={base} />
                     )}
                 </div>
             </SideSubMenuLayout>

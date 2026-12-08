@@ -30,6 +30,111 @@ function statusMeta(status) {
     }
 }
 
+function criterionStatusMeta(status) {
+    switch (status) {
+        case 'met':
+            return { label: __('Met'), variant: 'success' };
+        case 'partial':
+            return { label: __('Partial'), variant: 'warning' };
+        default:
+            return { label: __('Missed'), variant: 'destructive' };
+    }
+}
+
+/**
+ * Lot 17, PR 17.3: Structured rubric evaluation breakdown with timestamped citations and trainer review note.
+ */
+function EvaluationBreakdown({ attempt }) {
+    const evalData = attempt?.evaluation;
+    if (!evalData && attempt?.status !== 'reviewed') {
+        return null;
+    }
+    const criteria = Array.isArray(evalData?.criteria) ? evalData.criteria : [];
+
+    return (
+        <div className="grid min-w-0 gap-3 rounded-lg border border-hairline bg-fill-1/40 p-3.5 text-xs" data-testid="roleplay-evaluation-card">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                    {attempt.score_percent !== null && attempt.score_percent !== undefined && (
+                        <Badge variant={attempt.passed ? 'success' : 'warning'} data-testid="roleplay-score-badge">
+                            {attempt.score_percent}%
+                        </Badge>
+                    )}
+                    {attempt.passed === true && (
+                        <Badge variant="success">{__('Passed')}</Badge>
+                    )}
+                    {attempt.passed === false && (
+                        <Badge variant="destructive">{__('Needs practice')}</Badge>
+                    )}
+                    {attempt.awaiting_signoff && (
+                        <Badge variant="warning">{__('Awaiting trainer validation')}</Badge>
+                    )}
+                </div>
+                {evalData?.total_weight > 0 && (
+                    <span className="tabular-nums text-label-3">
+                        {evalData.earned_weight} / {evalData.total_weight} pts
+                    </span>
+                )}
+            </div>
+
+            {evalData?.summary && (
+                <p className="min-w-0 text-sm text-label-1">{evalData.summary}</p>
+            )}
+
+            {criteria.length > 0 && (
+                <ul className="grid min-w-0 gap-2">
+                    {criteria.map((c) => {
+                        const meta = criterionStatusMeta(c.status);
+                        return (
+                            <li key={c.id} className="grid min-w-0 gap-1.5 rounded-md border border-hairline bg-surface p-2.5">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                                        <span className="font-medium text-label-1">{c.label}</span>
+                                        {c.mandatory && <Badge variant="outline">{__('Mandatory')}</Badge>}
+                                    </div>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                        <span className="tabular-nums text-label-3">{c.earned_weight} / {c.weight} pts</span>
+                                        <Badge variant={meta.variant}>{meta.label}</Badge>
+                                    </div>
+                                </div>
+                                {c.citation?.quote && (
+                                    <p className="min-w-0 break-words rounded border-l-2 border-primary/50 bg-fill-1/50 px-2.5 py-1 text-label-2">
+                                        <span className="font-medium tabular-nums text-label-3">{formatClock(c.citation.t_sec)}</span>
+                                        {' — « '}
+                                        {c.citation.quote}
+                                        {' »'}
+                                    </p>
+                                )}
+                                {c.feedback && (
+                                    <p className="min-w-0 text-label-2">{c.feedback}</p>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
+
+            {attempt.status === 'reviewed' && (
+                <div className="grid min-w-0 gap-1 rounded-md border border-primary/30 bg-primary/5 p-3" data-testid="roleplay-trainer-note">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-label-1">
+                            {attempt.reviewer_name
+                                ? __('Reviewed by :name', { name: attempt.reviewer_name })
+                                : __('Reviewed by trainer')}
+                        </span>
+                        {attempt.reviewed_at ? (
+                            <span className="text-label-3">{dateTimeOf(attempt.reviewed_at)}</span>
+                        ) : null}
+                    </div>
+                    {attempt.reviewer_note && (
+                        <p className="min-w-0 whitespace-pre-wrap text-label-1">{attempt.reviewer_note}</p>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+}
+
 /**
  * Lot 17, PR 17.2: Neutral live oral roleplay runner for learners.
  * Supports both WebRTC and real-time audio socket sessions transparently without exposing any supplier name.
@@ -163,7 +268,7 @@ export function RoleplayPlayer({ lesson, courseId, base, preview = false, onCour
                 toast.success(__('Oral exchange saved.'));
             }
             reload();
-            if (onCourseUpdated) onCourseUpdated();
+            if (onCourseUpdated) onCourseUpdated(res?.course);
         } catch (err) {
             setPhase('idle');
             setSessionNotice({
@@ -625,22 +730,25 @@ export function RoleplayPlayer({ lesson, courseId, base, preview = false, onCour
                                 {__('Saving your oral exchange…')}
                             </div>
                         ) : (
-                            <div className="flex flex-wrap items-center gap-3">
-                                <Button
-                                    type="button"
-                                    onClick={startSession}
-                                    disabled={preview || !data?.can_start}
-                                    data-testid="roleplay-start-btn"
-                                >
-                                    <Mic className="size-4" />
-                                    {attempts.length > 0 ? __('Start a new attempt') : __('Start the oral roleplay')}
-                                </Button>
-                                {lastAttempt && (
-                                    <span className="flex items-center gap-1.5 text-xs font-medium text-primary" data-testid="roleplay-saved-badge">
-                                        <CheckCircle2 className="size-4" aria-hidden />
-                                        {__('Exchange saved (:duration)', { duration: formatClock(lastAttempt.duration_seconds) })}
-                                    </span>
-                                )}
+                            <div className="grid min-w-0 gap-3">
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <Button
+                                        type="button"
+                                        onClick={startSession}
+                                        disabled={preview || !data?.can_start}
+                                        data-testid="roleplay-start-btn"
+                                    >
+                                        <Mic className="size-4" />
+                                        {attempts.length > 0 ? __('Start a new attempt') : __('Start the oral roleplay')}
+                                    </Button>
+                                    {lastAttempt && (
+                                        <span className="flex items-center gap-1.5 text-xs font-medium text-primary" data-testid="roleplay-saved-badge">
+                                            <CheckCircle2 className="size-4" aria-hidden />
+                                            {__('Exchange saved (:duration)', { duration: formatClock(lastAttempt.duration_seconds) })}
+                                        </span>
+                                    )}
+                                </div>
+                                {lastAttempt && <EvaluationBreakdown attempt={lastAttempt} />}
                             </div>
                         )}
                     </>
@@ -667,34 +775,42 @@ export function RoleplayPlayer({ lesson, courseId, base, preview = false, onCour
                                                 {__('Attempt :n', { n: attempts.length - idx })}
                                             </span>
                                             <Badge variant={meta.variant}>{meta.label}</Badge>
+                                            {att.score_percent !== null && att.score_percent !== undefined && (
+                                                <Badge variant={att.passed ? 'success' : 'warning'}>{att.score_percent}%</Badge>
+                                            )}
                                             <span className="text-xs tabular-nums text-label-3">{formatClock(att.duration_seconds)}</span>
                                             {att.started_at ? (
                                                 <span className="text-xs text-label-3">{dateTimeOf(att.started_at)}</span>
                                             ) : null}
                                         </div>
-                                        {turns.length > 0 && (
+                                        {(turns.length > 0 || att.evaluation || att.status === 'reviewed') && (
                                             <Button
                                                 type="button"
                                                 size="xs"
                                                 variant="ghost"
                                                 onClick={() => setExpandedAttempt(open ? null : att.id)}
                                             >
-                                                {open ? __('Hide transcript') : __('View transcript')}
+                                                {open ? __('Hide details') : __('View details')}
                                             </Button>
                                         )}
                                     </div>
-                                    {open && turns.length > 0 && (
-                                        <ul className="grid min-w-0 gap-1.5 rounded-md border border-hairline bg-fill-1/40 p-3 text-xs">
-                                            {turns.map((turn, tIdx) => (
-                                                <li key={tIdx} className="min-w-0">
-                                                    <span className="font-medium text-label-2">
-                                                        {turn.role === 'persona' ? (scenario?.persona_name || __('Interlocutor')) : __('You')}
-                                                    </span>{' '}
-                                                    <span className="tabular-nums text-label-3">({formatClock(turn.t_sec)})</span>
-                                                    <span className="text-label-1"> : {turn.text}</span>
-                                                </li>
-                                            ))}
-                                        </ul>
+                                    {open && (
+                                        <div className="grid min-w-0 gap-2.5">
+                                            <EvaluationBreakdown attempt={att} />
+                                            {turns.length > 0 && (
+                                                <ul className="grid min-w-0 gap-1.5 rounded-md border border-hairline bg-fill-1/40 p-3 text-xs">
+                                                    {turns.map((turn, tIdx) => (
+                                                        <li key={tIdx} className="min-w-0">
+                                                            <span className="font-medium text-label-2">
+                                                                {turn.role === 'persona' ? (scenario?.persona_name || __('Interlocutor')) : __('You')}
+                                                            </span>{' '}
+                                                            <span className="tabular-nums text-label-3">({formatClock(turn.t_sec)})</span>
+                                                            <span className="text-label-1"> : {turn.text}</span>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            )}
+                                        </div>
                                     )}
                                 </li>
                             );
