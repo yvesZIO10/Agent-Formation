@@ -37,6 +37,7 @@ class Catalogue
         private Reviews $reviews,
         private XapiConnector $xapi,
         private Webinars $webinars,
+        private ?Simulations $simulations = null,
     ) {
     }
 
@@ -114,12 +115,18 @@ class Catalogue
         // A lesson still closed shows its title and kind only: what it holds comes once it opens.
         $locked = $this->locked($course, $user);
         $view = $this->courses->view($course);
+        $lessonsById = [];
+        foreach ($this->courses->lessons($course) as $l) {
+            $lessonsById[(string) $l->getId()] = $l;
+        }
         foreach ($view['sections'] as &$section) {
             foreach ($section['lessons'] as &$lesson) {
                 if (isset($locked[$lesson['id']])) {
                     $lesson = array_intersect_key($lesson, array_flip(['id', 'type', 'title', 'duration_ms'])) + ['locked' => true];
                 } elseif (($lesson['type'] ?? null) === LessonEntity::WEBINAR && is_string($lesson['webinar_id'] ?? null)) {
                     $lesson['webinar'] = $this->webinars->lmsSummary($course->getWorkspace(), $lesson['webinar_id'], $user);
+                } elseif (($lesson['type'] ?? null) === LessonEntity::SIMULATION && $this->simulations !== null && isset($lessonsById[$lesson['id']])) {
+                    $lesson['simulation'] = $this->simulations->summaryForLearner($lessonsById[$lesson['id']], $user);
                 }
             }
             unset($lesson);
@@ -217,8 +224,12 @@ class Catalogue
         }
         $length = $this->lengthOf($lesson);
         // ponytail: the furthest point reached stands for « seen »; a jump to the end counts. Count the seconds played if that matters.
-        // A quiz is finished by being passed (palier 3, PR 3), never by the button.
-        $byButton = $lesson->getType() === LessonEntity::QUIZ ? $this->attempts->passed($lesson, $user) : $done;
+        // A quiz or Mirror N1 simulation is finished only once passed server-side, never by a manual button.
+        $byButton = match ($lesson->getType()) {
+            LessonEntity::QUIZ => $this->attempts->passed($lesson, $user),
+            LessonEntity::SIMULATION => $this->simulations?->passed($lesson, $user) ?? false,
+            default => $done,
+        };
         if ($length !== null ? $progress->getReachedMs() >= self::DONE_AT * $length : $byButton) {
             $progress->finish();
         }

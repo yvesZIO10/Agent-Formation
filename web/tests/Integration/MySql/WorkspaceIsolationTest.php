@@ -161,6 +161,10 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/quiz',
         'POST /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/quiz/attempts',
         'POST /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/quiz/attempts/[uuid:aid]',
+        // Lot 13, PR 13.2: DemoBox Mirror Niveau 1 interactive simulations.
+        'GET /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/simulation',
+        'POST /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/simulation/attempts',
+        'GET /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/simulation-frame/[i:step]',
         'GET /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/notes',
         'POST /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/notes',
         'PATCH /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/notes/[uuid:nid]',

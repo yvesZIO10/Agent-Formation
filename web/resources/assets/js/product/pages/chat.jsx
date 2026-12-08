@@ -51,6 +51,7 @@ const toolLabels = () => ({
     start_rehearsal: __('Rehearsal'),
     validate_scenario: __('Validate the scenario'),
     start_recording: __('Start the recording'),
+    generate_simulation: __('Interactive simulation generated'),
     find_tutorials: __('Library searched'),
     build_course: __('Build the course'),
     manage_course_lessons: __('Programme mis à jour'),
@@ -550,7 +551,7 @@ function CourseOfCard({ call, workspace }) {
     }
     const tutorialsMap = known?.tutorials || {};
     const webinarsMap = known?.webinars || {};
-    const lessonBadge = { planned: __('À produire'), text: __('Texte'), quiz: __('Quiz'), link: __('Lien'), tutorial: __('Vidéo'), webinar: __('Live agent') };
+    const lessonBadge = { planned: __('À produire'), text: __('Texte'), quiz: __('Quiz'), link: __('Lien'), tutorial: __('Vidéo'), simulation: __('Simulation'), webinar: __('Live agent') };
     return (
         <div className="grid gap-2 text-sm" data-testid="course-plan">
             <p className="font-medium text-label-1">{call.input?.title}</p>
