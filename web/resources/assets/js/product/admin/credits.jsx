@@ -331,7 +331,7 @@ export function SeatGauge({ credits, max, defaultMargin }) {
             <div className="flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-xs tabular-nums">
                 <span className="flex gap-3">
                     <span className={cn('font-medium', extraTone)}>{__('Extra margin :n %', { n: number(extra, 0) })}</span>
-                    {real !== null && <span className={cn('font-medium', realTone)} title={realHint()}>{__('Real margin :n %', { n: number(real, 0) })}</span>}
+                    {real !== null && <span className={cn('font-medium', realTone)} aria-label={realHint()}>{__('Real margin :n %', { n: number(real, 0) })}</span>}
                 </span>
                 <span className="text-label-3">{number(credits, 0)} {__('/ :max credits at most', { max: number(max, 0) })}</span>
             </div>
@@ -350,7 +350,7 @@ export function Seat({ label, seatPrice, per, credits, max, defaultMargin }) {
         <div className="grid gap-2 rounded-md bg-fill-1 p-3">
             <div className="flex items-center justify-between gap-2">
                 <span className="whitespace-nowrap text-sm font-medium">{label}</span>
-                {!free && real !== null && <span className={cn('shrink-0 text-sm font-semibold tabular-nums', realTone)} title={realHint()}>{__('Real margin :n %', { n: number(real, 0) })}</span>}
+                {!free && real !== null && <span className={cn('shrink-0 text-sm font-semibold tabular-nums', realTone)} aria-label={realHint()}>{__('Real margin :n %', { n: number(real, 0) })}</span>}
             </div>
             <div className="text-xs text-label-3">{free ? __('Not charged') : `${price(seatPrice)} ${per}`}</div>
             <div className="flex flex-wrap items-baseline gap-x-1.5 tabular-nums">

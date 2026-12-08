@@ -46,7 +46,7 @@ final class CsrfMiddleware implements MiddlewareInterface
             || !$this->isSameOrigin($request)
         ) {
             return new JsonResponse(
-                ['message' => 'The request could not be verified.'],
+                ['message' => function_exists('__') ? __('The request could not be verified.') : 'La requête n’a pas pu être vérifiée.'],
                 StatusCode::FORBIDDEN,
                 ['Cache-Control' => 'no-store']
             );

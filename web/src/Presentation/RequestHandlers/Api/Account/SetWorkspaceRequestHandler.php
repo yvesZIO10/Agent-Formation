@@ -8,6 +8,7 @@ use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
+use Presentation\Exceptions\NotFoundException;
 use Presentation\Resources\Api\UserResource;
 use Presentation\Response\JsonResponse;
 use Presentation\Validation\Validator;
@@ -17,6 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use User\Domain\Entities\UserEntity;
 use Workspace\Application\Commands\SetCurrentWorkspaceCommand;
+use Workspace\Domain\Exceptions\WorkspaceNotFoundException;
 
 #[Route(path: '/workspace', method: RequestMethod::PUT)]
 #[Route(path: '/workspace', method: RequestMethod::POST)]
@@ -42,10 +44,17 @@ class SetWorkspaceRequestHandler extends AccountApi implements
 
         $this->ac->denyUnlessGranted(Permission::WORKSPACE_READ, $user, $payload->id);
 
-        $this->dispatcher->dispatch(new SetCurrentWorkspaceCommand(
-            $user,
-            $payload->id
-        ));
+        try {
+            $this->dispatcher->dispatch(new SetCurrentWorkspaceCommand(
+                $user,
+                $payload->id
+            ));
+        } catch (WorkspaceNotFoundException $th) {
+            throw new NotFoundException(
+                param: 'id',
+                previous: $th,
+            );
+        }
 
         return new JsonResponse(new UserResource(
             $user,

@@ -45,7 +45,7 @@ class ConversationVoiceSessionRequestHandler extends ConversationApi implements 
         $offer = trim((string) ($request->getParsedBody()->sdp ?? ''));
         // Without an offer the browser asks who speaks: Google opens at once, OpenAI waits for its WebRTC offer.
         if ($offer === '' && !$this->sessions->usesGoogle()) {
-            return new JsonResponse(['provider' => 'openai']);
+            return new JsonResponse(['transport' => 'webrtc']);
         }
         try {
             $session = $this->sessions->usesGoogle()
@@ -60,6 +60,6 @@ class ConversationVoiceSessionRequestHandler extends ConversationApi implements 
         }
         $session['voice_id'] = $this->voices->open($workspace, $request->getAttribute(\User\Domain\Entities\UserEntity::class), LiveSessions::meteredModel($session));
 
-        return new JsonResponse($session);
+        return new JsonResponse(LiveSessions::toClientPayload($session));
     }
 }

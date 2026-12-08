@@ -71,7 +71,7 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
         $google = $this->sessions->usesGoogle('assistant');
         // Without an offer the browser asks who speaks: Google opens at once, OpenAI waits for its WebRTC offer.
         if (trim((string) ($body['sdp'] ?? '')) === '' && !$google) {
-            return new JsonResponse(['provider' => 'openai']);
+            return new JsonResponse(['transport' => 'webrtc']);
         }
         $courses = $this->assistant->readableIn($workspace, $user);
         [$course, $lesson] = $this->resolveScope($body, $courses, $workspace);
@@ -90,7 +90,7 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
         }
         $session['voice_id'] = $this->voices->open($workspace, $user, LiveSessions::meteredModel($session));
 
-        return new JsonResponse($session);
+        return new JsonResponse(LiveSessions::toClientPayload($session));
     }
 
     /**

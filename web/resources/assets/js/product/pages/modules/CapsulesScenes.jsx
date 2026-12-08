@@ -26,9 +26,9 @@ function Vignette({ k, style, className, big = false, redo = 0 }) {
     return (
         <div className={cn('relative flex aspect-video items-center justify-center overflow-hidden rounded-lg transition-colors duration-500', style.box, className)}>
             {Icon && <Icon className={cn('transition-all duration-500', big ? 'size-16' : 'size-9', style.icon)} strokeWidth={style.stroke} aria-hidden />}
-            {k === 4 && <span className={cn('flex items-center justify-center rounded-lg bg-[#FA5D19] font-bold text-white transition-all duration-500', redo ? 'size-14 text-2xl' : 'size-9 text-base')}>A</span>}
+            {k === 4 && <span className={cn('flex items-center justify-center rounded-lg bg-[#FA5D19] font-semibold text-white transition-all duration-500', redo ? 'size-14 text-2xl' : 'size-9 text-base')}>A</span>}
             {style.brand && <span className="absolute inset-x-0 bottom-0 h-[16%] bg-[#FA5D19]" />}
-            {style.brand && k !== 4 && <span className="absolute right-2 top-2 flex size-5 items-center justify-center rounded bg-[#FA5D19] text-[10px] font-bold text-white">A</span>}
+            {style.brand && k !== 4 && <span className="absolute right-2 top-2 flex size-5 items-center justify-center rounded bg-[#FA5D19] text-[10px] font-semibold text-white">A</span>}
         </div>
     );
 }

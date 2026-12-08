@@ -421,7 +421,7 @@ export function RoleplayPlayer({ lesson, courseId, base, preview = false, onCour
                 const liveSock = await openGoogleLive({
                     socket: started.connection.socket,
                     token: started.connection.token,
-                    model: started.connection.model,
+                    handshake: started.connection.handshake,
                     mic,
                     context: ctx,
                     onEvent: (type, payload) => {

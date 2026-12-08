@@ -26,10 +26,10 @@ use Psr\Http\Server\RequestHandlerInterface;
 #[Route(path: '/[uuid:id]/conversations/[uuid:cid]/events', method: RequestMethod::GET)]
 class ConversationEventsRequestHandler extends ConversationApi implements RequestHandlerInterface
 {
-    /** Under fastcgi_read_timeout; the browser comes back for the rest. */
-    private const MAX_WAIT = 25;
-    private const POLL_MICROSECONDS = 150_000;
-    private const PING_SECONDS = 10;
+    /** Kept short so PHP-FPM workers are released rapidly under concurrent streams. */
+    private const MAX_WAIT = 12;
+    private const POLL_MICROSECONDS = 350_000;
+    private const PING_SECONDS = 8;
 
     public function __construct(
         private WorkspaceAccessControl $ac,

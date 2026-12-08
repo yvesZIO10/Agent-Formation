@@ -439,7 +439,7 @@ function UploadFilesDialog({ open, onOpenChange, base, folders, defaultFolderId,
                         <ul className="chat-scroll grid max-h-40 min-w-0 gap-1.5 overflow-y-auto rounded-xl border border-hairline bg-fill-1/30 p-2">
                             {files.map((f, idx) => (
                                 <li key={`${f.name}-${idx}`} className="flex min-w-0 items-center justify-between gap-2 overflow-hidden rounded-lg bg-surface px-2.5 py-1.5 text-xs ring-1 ring-hairline">
-                                    <span title={f.name} className="min-w-0 flex-1 truncate font-medium text-label-1">{f.name}</span>
+                                    <span className="min-w-0 flex-1 truncate font-medium text-label-1">{f.name}</span>
                                     <span className="shrink-0 whitespace-nowrap tabular-nums text-label-3">{formatBytes(f.size)}</span>
                                     <button
                                         type="button"
@@ -636,7 +636,7 @@ function RagPlaygroundDialog({ open, onOpenChange, base, onOpenItem }) {
                                                 </span>
                                             )}
                                             <span className="grid min-w-0 flex-1 gap-0.5 overflow-hidden">
-                                                <span title={asset.title} className="truncate text-xs font-medium text-label-1">{asset.title}</span>
+                                                <span className="truncate text-xs font-medium text-label-1">{asset.title}</span>
                                                 <span className="truncate text-[11px] text-label-3">
                                                     {[asset.width && asset.height ? `${asset.width}×${asset.height}` : null, asset.tags?.join(', ')].filter(Boolean).join(' · ')}
                                                 </span>
@@ -658,7 +658,7 @@ function RagPlaygroundDialog({ open, onOpenChange, base, onOpenItem }) {
                                         className="grid min-w-0 w-full gap-1.5 overflow-hidden rounded-xl border border-stroke bg-surface p-3 text-left transition-colors hover:border-primary/40 hover:bg-fill-1/60"
                                     >
                                         <div className="flex min-w-0 items-center justify-between gap-2">
-                                            <span title={chunk.label} className="min-w-0 flex-1 truncate text-xs font-semibold text-label-1">{chunk.label}</span>
+                                            <span className="min-w-0 flex-1 truncate text-xs font-semibold text-label-1">{chunk.label}</span>
                                             <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium tabular-nums text-primary">
                                                 {Math.round(Math.min(1, chunk.score) * 100)}%
                                             </span>
@@ -772,7 +772,7 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat 
                 className="w-full max-w-xl overflow-hidden border-l border-stroke bg-surface"
             >
                 <div className="min-w-0 border-b border-hairline px-6 py-4 pr-14">
-                    <h2 title={item?.title || undefined} className="truncate text-base font-semibold text-label-1">
+                    <h2 className="truncate text-base font-semibold text-label-1">
                         {item?.title || __('Details')}
                     </h2>
                     {item && (
@@ -964,7 +964,7 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat 
                                 ) : item.chunks.map((chunk) => (
                                     <div key={chunk.id} className="grid min-w-0 gap-1 overflow-hidden rounded-xl border border-hairline bg-fill-1/40 p-3">
                                         <div className="flex min-w-0 items-center justify-between gap-2 text-[11px]">
-                                            <span title={chunk.label} className="min-w-0 flex-1 truncate font-semibold text-label-1">
+                                            <span className="min-w-0 flex-1 truncate font-semibold text-label-1">
                                                 #{chunk.position + 1} · {chunk.label}
                                             </span>
                                             <Badge variant={chunk.indexed ? 'success' : 'outline'} className="shrink-0 whitespace-nowrap">
@@ -1659,7 +1659,7 @@ export function KnowledgeBase() {
                                     <Folder className="size-4" aria-hidden />
                                 </span>
                                 <span className="grid min-w-0 flex-1 overflow-hidden">
-                                    <span title={folder.name} className="truncate text-[13.5px] font-medium text-label-1">{folder.name}</span>
+                                    <span className="truncate text-[13.5px] font-medium text-label-1">{folder.name}</span>
                                     <span className="truncate text-[11.5px] text-label-3">
                                         {folder.items_count === 1 ? '1 élément' : `${folder.items_count} éléments`}
                                     </span>

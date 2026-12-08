@@ -1206,7 +1206,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
 
             const asked = await api('POST', `${apiPrefix}/session`, { ...(dryRun ? {} : { token }) }).catch(() => null);
             if (rt.disposed) return;
-            if (asked?.provider === 'google') {
+            if (asked?.transport === 'ws_live') {
                 rt.endVoice = meterVoice(asked.voice_id, () => {
                     stopLive();
                     setLiveError(__('The live voice is no longer available. Continue in text mode.'));
@@ -1214,7 +1214,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                 rt.google = await openGoogleLive({
                     socket: asked.socket,
                     token: asked.token,
-                    model: asked.model,
+                    handshake: asked.handshake,
                     handle: attempt > 0 ? googleHandleRef.current : null,
                     mic,
                     context: rt.audioCtx,

@@ -100,13 +100,13 @@ const toolLabels = () => ({
 
 const toolLabel = (name) => toolLabels()[name] || name;
 
-/** What Claude, direct, is for: the three are always on top of the picker. */
+/** What the primary profiles are for: the three are always on top of the picker. */
 const claudeModes = () => ({
-    'claude-haiku-5-5': [__('Fast'), __('Short answers, at the lowest cost')],
-    'claude-sonnet-5-5': [__('Standard'), __('The balance, by default')],
-    'claude-opus-5-5': [__('Deep'), __('For complex software and long scenarios')],
+    'demobox-fast': [__('Fast'), __('Short answers, at the lowest cost')],
+    'demobox-standard': [__('Standard'), __('The balance, by default')],
+    'demobox-deep': [__('Deep'), __('For complex software and long scenarios')],
 });
-const DEFAULT_MODEL = 'claude-sonnet-5-5';
+const DEFAULT_MODEL = 'demobox-standard';
 
 const effortLabels = () => ({
     none: __('None'),
@@ -158,9 +158,8 @@ function ModelPicker({ models, value, effort, onChange }) {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger
-                title={`${current.name}${chosenEffort ? ` · ${effortLabels()[chosenEffort] || chosenEffort}` : ''}`}
                 className="flex h-8 min-w-0 max-w-[120px] items-center gap-1 rounded-md px-1.5 text-[13px] transition-colors duration-150 hover:bg-fill-1 @[460px]:max-w-[168px] @[520px]:h-9 @[520px]:px-2 @[520px]:text-sm @[580px]:max-w-none"
-                aria-label={__('Choose the model')}
+                aria-label={`${__('Choose the model')} (${current.name}${chosenEffort ? ` · ${effortLabels()[chosenEffort] || chosenEffort}` : ''})`}
             >
                 <span className="min-w-0 truncate text-label-1">{current.name}</span>
                 {chosenEffort && <span className="hidden shrink-0 text-label-3 @[580px]:inline">{effortLabels()[chosenEffort] || chosenEffort}</span>}
@@ -1914,7 +1913,7 @@ function BrandKitDotPicker({ workspace }) {
                                     {colors.slice(0, 6).map((c) => (
                                         <span
                                             key={c.id || c.hex}
-                                            title={`${c.name || c.hex} (${c.hex})`}
+                                            aria-label={`${c.name || c.hex} (${c.hex})`}
                                             className="size-6 rounded-sm ring-1 ring-inset ring-black/10"
                                             style={{ backgroundColor: c.hex }}
                                         />

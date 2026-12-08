@@ -142,7 +142,7 @@ RUN sed -i -E 's/^(user|group) = www-data$/;\1 = www-data/' /usr/local/etc/php-f
 # A turn of Claude keeps its worker after the response, and an open thread
 # holds one for its events (lot 3): 5 workers would leave the agents waiting.
 # ponytail: a queue and workers when many creators talk at once.
-RUN sed -i -E 's/^pm.max_children = .*/pm.max_children = 24/; s/^pm.start_servers = .*/pm.start_servers = 4/; s/^pm.min_spare_servers = .*/pm.min_spare_servers = 2/; s/^pm.max_spare_servers = .*/pm.max_spare_servers = 6/' /usr/local/etc/php-fpm.d/www.conf
+RUN sed -i -E 's/^pm.max_children = .*/pm.max_children = 64/; s/^pm.start_servers = .*/pm.start_servers = 8/; s/^pm.min_spare_servers = .*/pm.min_spare_servers = 4/; s/^pm.max_spare_servers = .*/pm.max_spare_servers = 16/' /usr/local/etc/php-fpm.d/www.conf
 
 # Ensure storage directories exist with correct permissions, and give the
 # unprivileged web user its Nginx working directories.

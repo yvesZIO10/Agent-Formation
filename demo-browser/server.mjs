@@ -18,8 +18,41 @@ const CHROMIUM_PATH = process.env.CHROMIUM_PATH || '/usr/bin/chromium';
 const CONTROL_SECRET = (process.env.DEMO_BROWSER_SECRET || '').trim();
 const ALLOW_PRIVATE_HOSTS = String(process.env.DEMO_BROWSER_ALLOW_PRIVATE_HOSTS || 'false').toLowerCase() === 'true';
 const MAX_SESSIONS = Math.max(1, Number(process.env.DEMO_BROWSER_MAX_SESSIONS || 8));
+const MAX_HEAVY_CONCURRENCY = Math.max(1, Number(process.env.DEMO_BROWSER_MAX_HEAVY || 4));
+const MAX_HEAVY_QUEUE = Math.max(4, Number(process.env.DEMO_BROWSER_MAX_HEAVY_QUEUE || 24));
 const SESSION_TTL_MS = Math.max(60_000, Number(process.env.DEMO_BROWSER_SESSION_TTL_MS || 15 * 60 * 1000));
 const VIEWPORT = { width: 1280, height: 720 };
+
+let heavyActive = 0;
+const heavyQueue = [];
+
+function withHeavySlot(fn) {
+    return new Promise((resolve, reject) => {
+        const run = async () => {
+            heavyActive++;
+            try {
+                resolve(await fn());
+            } catch (err) {
+                reject(err);
+            } finally {
+                heavyActive--;
+                const next = heavyQueue.shift();
+                if (next) next();
+            }
+        };
+        if (heavyActive < MAX_HEAVY_CONCURRENCY) {
+            run();
+            return;
+        }
+        if (heavyQueue.length >= MAX_HEAVY_QUEUE) {
+            const err = new Error('Serveur de rendu occupé, réessayez dans quelques secondes.');
+            err.statusCode = 503;
+            reject(err);
+            return;
+        }
+        heavyQueue.push(run);
+    });
+}
 
 /** Inject into every demo page: keep links/popups in the single streamed tab and block print dialogs. */
 const PAGE_GUARD_SCRIPT = `(() => {
@@ -1413,31 +1446,31 @@ const server = http.createServer(async (req, res) => {
 
         if (method === 'POST' && pathname === '/capture/screenshot') {
             const body = await readJsonBody(req);
-            const result = await captureScreenshot(body);
+            const result = await withHeavySlot(() => captureScreenshot(body));
             return sendJson(res, 200, result);
         }
 
         if (method === 'POST' && pathname === '/capture/clip') {
             const body = await readJsonBody(req);
-            const result = await captureClip(body);
+            const result = await withHeavySlot(() => captureClip(body));
             return sendJson(res, 200, result);
         }
 
         if (method === 'POST' && pathname === '/cloud-capture/run') {
             const body = await readJsonBody(req, 10 * 1024 * 1024);
-            const result = await runCloudCapture({
+            const result = await withHeavySlot(() => runCloudCapture({
                 body,
                 getBrowser,
                 validateNavigationUrl,
                 pageGuardScript: PAGE_GUARD_SCRIPT,
                 safeKeys: SAFE_KEYS,
-            });
+            }));
             return sendJson(res, 200, result);
         }
 
         if (method === 'POST' && pathname === '/render/pdf') {
             const body = await readJsonBody(req, 25 * 1024 * 1024);
-            const pdfBuf = await renderPdfDocument(body);
+            const pdfBuf = await withHeavySlot(() => renderPdfDocument(body));
             res.writeHead(200, {
                 'Content-Type': 'application/pdf',
                 'Cache-Control': 'no-store',

@@ -672,7 +672,7 @@ export function Webinars() {
                                                     <ModeIcon className="size-4" />
                                                 </span>
                                                 <span className="grid min-w-0 flex-1 gap-0.5 overflow-hidden">
-                                                    <span title={w.title} className="truncate text-[13.5px] font-medium text-label-1 group-hover:text-primary">
+                                                    <span className="truncate text-[13.5px] font-medium text-label-1 group-hover:text-primary">
                                                         {w.title}
                                                     </span>
                                                     <span className="flex items-center gap-1.5 truncate text-[12px] text-label-3">

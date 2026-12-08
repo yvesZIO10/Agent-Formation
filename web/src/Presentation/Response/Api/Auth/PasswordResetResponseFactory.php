@@ -22,7 +22,7 @@ final class PasswordResetResponseFactory
     public function crossOrigin(): JsonResponse
     {
         return new JsonResponse(
-            ['message' => 'The request could not be verified.'],
+            ['message' => function_exists('__') ? __('The request could not be verified.') : 'La requête n’a pas pu être vérifiée.'],
             StatusCode::FORBIDDEN,
             self::sensitiveHeaders(),
         );
@@ -31,7 +31,7 @@ final class PasswordResetResponseFactory
     public function invalid(string $userId): JsonResponse
     {
         return new JsonResponse(
-            ['message' => 'The recovery request is invalid or expired.'],
+            ['message' => function_exists('__') ? __('The recovery request is invalid or expired.') : 'La demande de réinitialisation est invalide ou expirée.'],
             StatusCode::NOT_FOUND,
             [
                 ...self::sensitiveHeaders(),
@@ -65,7 +65,7 @@ final class PasswordResetResponseFactory
     private function throttled(int $retryAfter): JsonResponse
     {
         return new JsonResponse(
-            ['message' => 'Too many requests. Please try again later.'],
+            ['message' => function_exists('__') ? __('Too many requests. Please try again later.') : 'Trop de tentatives. Veuillez réessayer plus tard.'],
             StatusCode::TOO_MANY_REQUESTS,
             [
                 ...self::sensitiveHeaders(),

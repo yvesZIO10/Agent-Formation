@@ -2513,7 +2513,7 @@ export function SopStudioPage() {
                                         <li key={`${idx}-${h.text}`} className="min-w-0">
                                             <button
                                                 type="button"
-                                                title={h.text}
+                                                aria-label={h.text}
                                                 onClick={() => scrollToHeading(h.text, idx)}
                                                 className={cn(
                                                     'block w-full min-w-0 truncate rounded-md px-2 py-1.5 text-left text-[13px] text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1',
@@ -2537,7 +2537,7 @@ export function SopStudioPage() {
                             onSubmit={(e) => handleCreateComment(e, null)}
                             style={{ top: `${floatingComment.top}px` }}
                             data-testid="sop-floating-comment-card"
-                            className="absolute right-4 z-30 w-[300px] rounded-xl border border-stroke bg-surface p-3 shadow-float"
+                            className="absolute right-4 z-30 w-[300px] max-w-[calc(100vw-2rem)] rounded-xl border border-stroke bg-surface p-3 shadow-float"
                         >
                             <div className="mb-2 flex items-center justify-between gap-2">
                                 <div className="flex min-w-0 items-center gap-2">
