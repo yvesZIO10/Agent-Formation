@@ -15,14 +15,22 @@ const seats = () => [
         key: 'creator',
         title: __('Creator seat'),
         text: __('For those who make the courses.'),
-        includes: [__('The chat with the agent'), __('Filmed tutorials, capsules and live agents'), __('Courses, quizzes, reminders and tracking')],
+        includes: [
+            __('The chat with the agent, Cloud Capture & unified credits'),
+            __('Filmed tutorials, interactive simulations, capsules, live agents & oral roleplays'),
+            __('Courses, quizzes, governance, reminders and tracking'),
+        ],
         max: 50,
     },
     {
         key: 'learner',
         title: __('Learner seat'),
         text: __('For those who learn, at a small price.'),
-        includes: [__('The whole catalogue of the company'), __('The assistant that answers their questions'), __('Verifiable certificates')],
+        includes: [
+            __('The whole catalogue, clickable simulations & oral roleplays'),
+            __('The assistant & In-The-Flow Copilot'),
+            __('Verifiable certificates'),
+        ],
         max: 5000,
     },
 ];

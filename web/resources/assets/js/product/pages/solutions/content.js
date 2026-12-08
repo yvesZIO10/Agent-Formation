@@ -25,7 +25,7 @@ export const solutionPages = () => [
             { title: __('Your procedures, written once'), text: __('Drop your existing documents: the steps and who does them come out, ready to correct and publish.') },
             { title: __('A welcome course'), text: __('The tutorials of your software filmed by the agent, the lessons and the quizzes, gathered module by module.') },
             { title: __('Assigned on arrival'), text: __('To the new hire or the team, with a due date and reminders: you see who started and who finished.') },
-            { title: __('Their questions, answered'), text: __('The assistant answers from your courses and procedures, and opens the video at the right moment.') },
+            { title: __('Their questions, answered in the tool'), text: __('The In-The-Flow Copilot (Chrome/Edge & Windows Alt+Space) and assistant guide new hires directly inside your software.') },
         ],
         modules: ['formations', 'sop-studio', 'apprenants', 'agents-live'],
         faq: [
@@ -52,7 +52,7 @@ export const solutionPages = () => [
             { title: __('Import or describe'), text: __('A Word or PDF file keeps its structure; or the agent writes a first draft as you describe.') },
             { title: __('Correct it together'), text: __('Live editing, comments and roles: each step says who does it.') },
             { title: __('Publish'), text: __('Every publication is a version, with its history; your teams read the new one.') },
-            { title: __('Prove it is known'), text: __('Put the procedure in a course with a quiz and a pass mark: each certificate can be checked online.') },
+            { title: __('Prove it is known, audit-ready'), text: __('Add quizzes, oral compliance roleplays with trainer sign-off, delta recertification on updates, and export a 1-click audit dossier.') },
         ],
         modules: ['sop-studio', 'formations', 'capsules', 'apprenants'],
         faq: [
@@ -79,7 +79,7 @@ export const solutionPages = () => [
             { title: __('Describe the task'), text: __('The software, the task and the audience; or drop an existing procedure.') },
             { title: __('Validate the outline'), text: __('The modules and the lessons the agent proposes, to correct in one sentence.') },
             { title: __('The agent films it'), text: __('The filmed tutorials, the lessons and the quizzes, module by module.') },
-            { title: __('Their questions, answered'), text: __('The assistant answers from your courses and procedures, and opens the video at the right moment.') },
+            { title: __('Practice safely before production'), text: __('Learners rehearse on clickable Mirror simulations and isolated sandboxes, and get live help from the In-The-Flow Copilot.') },
         ],
         modules: ['formations', 'apprenants', 'sop-studio', 'agents-live'],
         faq: [
@@ -106,6 +106,7 @@ export const solutionPages = () => [
             { title: __('A capsule for each offer'), text: __('Describe the message and approve the script, scene by scene: the agent animates, voices and edits the film in your style.') },
             { title: __('The agent hosts it live'), text: __('It speaks and listens; raised hands get the floor one at a time.') },
             { title: __('The replay stays'), text: __('For those who missed the session, on the same page.') },
+            { title: __('AI Oral Roleplay for objections'), text: __('Sales reps rehearse real calls aloud against demanding AI personas and get deterministic rubric feedback with timestamped citations.') },
             { title: __('Demo mode'), text: __('The agent shows your product on screen while it talks, and answers your prospects.') },
         ],
         modules: ['capsules', 'agents-live', 'formations', 'apprenants'],

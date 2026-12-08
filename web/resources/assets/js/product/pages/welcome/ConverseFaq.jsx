@@ -31,11 +31,15 @@ const questions = () => [
     },
     {
         q: __('Is there anything to install?'),
-        a: __('A small program on the Windows PC that films, paired with your space in one click. Your learners install nothing: they follow their courses in the browser, on a computer or a phone.'),
+        a: __('For web apps, Cloud Capture lets you film directly from the browser with zero installation. For Windows desktop software, a small agent pairs in one click. Learners install nothing (and can optionally add the Chrome/Edge Copilot extension or the read-only Windows Alt+Space Copilot).'),
+    },
+    {
+        q: __('Can we connect DemoBox to our company AI assistants?'),
+        a: __('Yes: on Pro and Enterprise plans, the built-in MCP Server (OAuth 2.1 + PKCE) lets external assistants search your verified courses and procedures and prepare drafts without ever publishing automatically.'),
     },
     {
         q: __('How do we pay?'),
-        a: __('By the seat and by the month, in CFA francs, with Paystack. A Creator seat for those who make the courses, a Learner seat at a small price for those who follow them.'),
+        a: __('By the seat (Standard, Pro or Enterprise), in CFA francs with Paystack or by purchase order. Every Creator seat includes monthly unified credits, rechargeable anytime.'),
     },
     {
         q: __('Who helps us get started?'),

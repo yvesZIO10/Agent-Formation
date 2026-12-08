@@ -53928,3 +53928,303 @@ msgstr "Décision finale du formateur : :score % — tentative validée."
 
 msgid "Final trainer decision: :score% — attempt not validated, further practice required."
 msgstr "Décision finale du formateur : :score % — tentative non validée, un nouvel entraînement est recommandé."
+
+msgid "Two isolated servers in Germany"
+msgstr "Deux serveurs isolés en Allemagne"
+
+msgid "Two dedicated nodes in Germany: one for the web platform and encrypted database, and a second isolated worker node on a private network for video rendering and film synthesis. Monitored continuously."
+msgstr "Deux nœuds dédiés en Allemagne : l’un pour la plateforme web et la base chiffrée, le second isolé sur réseau privé pour le rendu vidéo et la synthèse de films. Surveillés en continu."
+
+msgid "2 nodes · Germany"
+msgstr "2 nœuds · Allemagne"
+
+msgid "Automatic PII blurring"
+msgstr "Floutage PII automatique"
+
+msgid "Sensitive personal data (names, e-mails, phone numbers, IBANs and amounts) are automatically detected and blurred on captures before publication, with zero manual editing."
+msgstr "Les données personnelles sensibles (noms, e-mails, téléphones, IBAN et montants) sont détectées et floutées automatiquement sur les captures avant publication, sans montage manuel."
+
+msgid "Auto PII blur"
+msgstr "Floutage PII auto"
+
+msgid "SSO SAML 2.0 / OIDC & SCIM 2.0"
+msgstr "SSO SAML 2.0 / OIDC & SCIM 2.0"
+
+msgid "Connect your corporate identity provider for single sign-on, automatic user and team provisioning, and instant access revocation when an employee leaves."
+msgstr "Reliez votre fournisseur d’identité d’entreprise pour la connexion unique, le provisionnement automatique des équipes et la révocation instantanée en cas de départ."
+
+msgid "MCP OAuth 2.1 & zero-capture Copilot"
+msgstr "MCP OAuth 2.1 & Copilote sans capture"
+
+msgid "External AI assistants connect via OAuth 2.1 + PKCE S256 with strict draft-only safeguards. The In-The-Flow Copilot matches URLs and context without taking screenshots by default, restricted to your domain allowlist."
+msgstr "Les assistants IA externes se connectent via OAuth 2.1 + PKCE S256 avec garde brouillon seul. Le Copilote In-The-Flow reconnaît les URL et le contexte sans capture d’écran par défaut, limité à vos domaines autorisés."
+
+msgid "MCP Server"
+msgstr "Serveur MCP"
+
+msgid "How do unified credits work?"
+msgstr "Comment fonctionne le Crédit Unifié ?"
+
+msgid "Each Creator seat includes monthly unified credits covering AI chat, voice-overs, live voice sessions, capsules and MCP calls. You can top up anytime or set a 30-day cap per member."
+msgstr "Chaque siège Créateur inclut des crédits unifiés mensuels couvrant le chat IA, les voix off, le vocal en direct, les capsules et les appels MCP. Vous pouvez recharger à tout moment ou fixer un plafond sur 30 jours par membre."
+
+msgid "Cloud Capture (web apps, no install)"
+msgstr "Capture Cloud (applications web, sans installation)"
+
+msgid "Interactive clickable simulations (Mirror)"
+msgstr "Simulations interactives cliquables (Mirror)"
+
+msgid "Isolated sandbox environments"
+msgstr "Environnements bac à sable isolés"
+
+msgid "Delta recertification & 1-click audit dossier"
+msgstr "Recertification delta & dossier d’audit en 1 clic"
+
+msgid "Formal approval workflow & periodic review"
+msgstr "Circuit d’approbation formelle & revue périodique"
+
+msgid "SSO (SAML 2.0 / OIDC)"
+msgstr "SSO (SAML 2.0 / OIDC)"
+
+msgid "Automatic SCIM 2.0 provisioning"
+msgstr "Provisionnement automatique SCIM 2.0"
+
+msgid "Automatic PII blurring on captures"
+msgstr "Floutage PII automatique sur les captures"
+
+msgid "MCP Server (OAuth 2.1 + PKCE)"
+msgstr "Serveur MCP (OAuth 2.1 + PKCE)"
+
+msgid "In-The-Flow Copilot (Chrome / Edge extension)"
+msgstr "Copilote In-The-Flow (extension Chrome / Edge)"
+
+msgid "Desktop Copilot (Windows Alt+Space)"
+msgstr "Copilote Bureau (Windows Alt+Espace)"
+
+msgid "AI Oral Roleplay with weighted rubric"
+msgstr "Mises en situation orales IA sur grille pondérée"
+
+msgid "+ Compliance"
+msgstr "+ Conformité"
+
+msgid "Unified credits included with each seat, rechargeable on demand."
+msgstr "Crédits unifiés inclus avec chaque siège, rechargeables à la demande."
+
+msgid "Standard, Pro or Enterprise:"
+msgstr "Standard, Pro ou Entreprise :"
+
+msgid "grow at your pace."
+msgstr "évoluez à votre rythme."
+
+msgid "Every plan includes filmed tutorials, courses, verifiable certificates and unified credits. Pro and Enterprise unlock advanced governance, Copilot, MCP and AI Oral Roleplay."
+msgstr "Chaque forfait inclut les tutoriels filmés, les formations, les attestations vérifiables et le Crédit Unifié. Pro et Entreprise débloquent la gouvernance avancée, le Copilote, le Serveur MCP et les mises en situation orales IA."
+
+msgid "Clickable simulations"
+msgstr "Simulations cliquables"
+
+msgid "Certificate & audit dossier"
+msgstr "Attestation & dossier d’audit"
+
+msgid "SCORM & xAPI"
+msgstr "SCORM & xAPI"
+
+msgid "Updated by chapter & delta recertification"
+msgstr "Mise à jour par chapitre & recertification delta"
+
+msgid "At each new version of your software, only the chapters whose screen changed are filmed again. Learners only validate the modified lessons."
+msgstr "À chaque nouvelle version de votre logiciel, seuls les chapitres dont l’écran a changé sont refilmés. Les apprenants ne valident que les leçons modifiées."
+
+msgid "Interactive simulations & sandbox (Mirror)"
+msgstr "Simulations interactives & bac à sable (Mirror)"
+
+msgid "Turn any filmed tutorial into a clickable guided or graded simulation, or let learners practice in an isolated sandbox without risking production data."
+msgstr "Transformez chaque tutoriel filmé en simulation cliquable guidée ou notée, ou laissez vos équipes s’entraîner dans un bac à sable isolé sans risque pour la production."
+
+msgid "AI Oral Roleplay"
+msgstr "Mises en situation orales IA"
+
+msgid "Practice real-life calls and procedures aloud against an AI persona, graded deterministically on a weighted rubric with timestamped citations and optional trainer sign-off."
+msgstr "Entraînez vos équipes à voix haute face à un interlocuteur IA, avec évaluation déterministe sur grille pondérée, citations horodatées et validation formateur optionnelle."
+
+msgid "Governance, approval & 1-click audit dossier"
+msgstr "Gouvernance, approbation & dossier d’audit en 1 clic"
+
+msgid "Course versioning, formal approval workflow, periodic review reminders, ROI Value dashboard and 1-click exportable audit dossier."
+msgstr "Versionnage des formations, circuit d’approbation formelle, rappels de revue périodique, tableau de valeur ROI et dossier d’audit exportable en 1 clic."
+
+msgid "Cloud Capture & Brand Kit"
+msgstr "Capture Cloud & Brand Kit"
+
+msgid "Film web apps directly in the cloud with zero install, automatic PII blurring (Enterprise) and your company Brand Kit."
+msgstr "Filmez vos applications web directement dans le cloud sans installation, avec floutage PII automatique (Entreprise) et votre Brand Kit d’entreprise."
+
+msgid "Paths, quizzes and assignments"
+msgstr "Parcours, quiz et assignations"
+
+msgid "Group courses into paths with pass marks, attempts, due dates, reminders and team tracking."
+msgstr "Regroupez vos formations en parcours avec seuils de réussite, essais, échéances, rappels et suivi par équipe."
+
+msgid "Verifiable certificates, SCORM & xAPI"
+msgstr "Attestations vérifiables, SCORM & xAPI"
+
+msgid "Every certificate is verifiable online by code; export SCORM 1.2 or stream xAPI statements to your LRS."
+msgstr "Chaque attestation se vérifie en ligne par son code ; exportez en SCORM 1.2 ou envoyez les résultats xAPI vers votre LRS."
+
+msgid "MCP Server (OAuth 2.1)"
+msgstr "Serveur MCP (OAuth 2.1)"
+
+msgid "Connect your company AI tools to your verified knowledge base for cited answers and draft-only training requests."
+msgstr "Connectez les outils IA de votre entreprise à votre base vérifiée pour des réponses sourcées et des demandes de formation en brouillon uniquement."
+
+msgid "In-The-Flow Copilot"
+msgstr "Copilote In-The-Flow"
+
+msgid "Interactive simulations & roleplays"
+msgstr "Simulations interactives & mises en situation"
+
+msgid "In-The-Flow Copilot (Web & Windows)"
+msgstr "Copilote In-The-Flow (Web & Windows)"
+
+msgid "Right inside their business software, the Chrome/Edge extension or Windows Alt+Space Copilot guides learners step by step without screenshots by default."
+msgstr "Directement dans leur logiciel métier, l’extension Chrome/Edge ou le Copilote Windows Alt+Espace guide vos équipes étape par étape, sans capture d’écran par défaut."
+
+msgid "It answers only from the published courses and procedures of your company, opens the video at the exact second, and says so when it does not know."
+msgstr "Il répond uniquement à partir des formations et procédures publiées de votre entreprise, ouvre la vidéo à la bonne seconde et le dit quand il ne sait pas."
+
+msgid "Practice by clicking & speaking"
+msgstr "S’entraîner au clic et à l’oral"
+
+msgid "Learners rehearse in clickable simulations (Mirror) and live AI oral roleplays with timestamped rubric feedback."
+msgstr "Les apprenants s’exercent sur des simulations cliquables (Mirror) et des mises en situation orales IA avec retour horodaté sur grille."
+
+msgid "Friction insights & unanswered gaps"
+msgstr "Points de friction & questions sans réponse"
+
+msgid "Steps that block teams and unanswered questions surface automatically to creators as 1-click tutorial drafts."
+msgstr "Les étapes qui bloquent vos équipes et les questions sans réponse remontent automatiquement aux créateurs sous forme de brouillons de tutos en 1 clic."
+
+msgid "The catalogue & delta updates"
+msgstr "Le catalogue & les mises à jour delta"
+
+msgid "All company courses by category, software and level, with targeted delta recertification when a procedure evolves."
+msgstr "Toutes les formations de l’entreprise par catégorie, logiciel et niveau, avec recertification ciblée quand une procédure évolue."
+
+msgid "Community & team tracking"
+msgstr "Communauté & suivi d’équipe"
+
+msgid "Notes, forum, moderation, and team-scoped progress tracking for managers."
+msgstr "Notes, forum, modération et suivi de progression cloisonné par équipe pour les managers."
+
+msgid "Delivered automatically once quizzes, simulations and roleplays are validated, each with its public verification link."
+msgstr "Délivrées automatiquement dès que les quiz, simulations et mises en situation sont validés, chacune avec son lien public de vérification."
+
+msgid "On computer or mobile"
+msgstr "Sur ordinateur ou mobile"
+
+msgid "Learners follow courses in any browser with SSO SAML/OIDC sign-in."
+msgstr "Les apprenants suivent leurs formations depuis n’importe quel navigateur avec connexion unique SSO SAML/OIDC."
+
+msgid "Their questions, answered in the tool"
+msgstr "Leurs questions, résolues dans l’outil"
+
+msgid "The In-The-Flow Copilot (Chrome/Edge & Windows Alt+Space) and assistant guide new hires directly inside your software."
+msgstr "Le Copilote In-The-Flow (Chrome/Edge & Windows Alt+Espace) et l’assistant guident les nouveaux arrivants directement dans vos logiciels."
+
+msgid "Prove it is known, audit-ready"
+msgstr "Prouver la maîtrise, prêt pour l’audit"
+
+msgid "Add quizzes, oral compliance roleplays with trainer sign-off, delta recertification on updates, and export a 1-click audit dossier."
+msgstr "Ajoutez des quiz, des mises en situation orales de conformité avec validation formateur, la recertification delta et exportez un dossier d’audit en 1 clic."
+
+msgid "Practice safely before production"
+msgstr "S’entraîner sans risque avant la production"
+
+msgid "Learners rehearse on clickable Mirror simulations and isolated sandboxes, and get live help from the In-The-Flow Copilot."
+msgstr "Les apprenants s’entraînent sur des simulations cliquables Mirror et des bacs à sable isolés, avec l’aide en direct du Copilote In-The-Flow."
+
+msgid "AI Oral Roleplay for objections"
+msgstr "Mises en situation orales IA pour les objections"
+
+msgid "Sales reps rehearse real calls aloud against demanding AI personas and get deterministic rubric feedback with timestamped citations."
+msgstr "Les commerciaux répètent leurs appels à voix haute face à des interlocuteurs IA exigeants et reçoivent un retour déterministe sur grille avec citations horodatées."
+
+msgid "Video, guide, simulation & roleplay"
+msgstr "Vidéo, guide, simulation & mise en situation"
+
+msgid "Video, guide, clickable simulation, quiz & oral roleplay together"
+msgstr "Vidéo, guide, simulation cliquable, quiz & mise en situation orale ensemble"
+
+msgid "When your teams are stuck in the tool"
+msgstr "Quand vos équipes bloquent dans l’outil"
+
+msgid "The In-The-Flow Copilot & assistant guide them live"
+msgstr "Le Copilote In-The-Flow & l’assistant les guident en direct"
+
+msgid "Verifiable certificate, delta recertification & 1-click audit dossier"
+msgstr "Attestation vérifiable, recertification delta & dossier d’audit en 1 clic"
+
+msgid "For web apps, Cloud Capture lets you film directly from the browser with zero installation. For Windows desktop software, a small agent pairs in one click. Learners install nothing (and can optionally add the Chrome/Edge Copilot extension or the read-only Windows Alt+Space Copilot)."
+msgstr "Pour les applications web, la Capture Cloud permet de filmer directement depuis le navigateur sans rien installer. Pour les logiciels de bureau Windows, un petit agent s’appaire en un clic. Les apprenants n’installent rien (et peuvent ajouter l’extension Copilote Chrome/Edge ou le Copilote Windows Alt+Espace en lecture seule)."
+
+msgid "Can we connect DemoBox to our company AI assistants?"
+msgstr "Peut-on connecter DemoBox aux assistants IA de notre entreprise ?"
+
+msgid "Yes: on Pro and Enterprise plans, the built-in MCP Server (OAuth 2.1 + PKCE) lets external assistants search your verified courses and procedures and prepare drafts without ever publishing automatically."
+msgstr "Oui : sur les forfaits Pro et Entreprise, le Serveur MCP intégré (OAuth 2.1 + PKCE) permet aux assistants externes d’interroger vos formations et procédures vérifiées et de préparer des brouillons sans jamais publier automatiquement."
+
+msgid "By the seat (Standard, Pro or Enterprise), in CFA francs with Paystack or by purchase order. Every Creator seat includes monthly unified credits, rechargeable anytime."
+msgstr "Au siège (Standard, Pro ou Entreprise), en francs CFA par Paystack ou sur bon de commande. Chaque siège Créateur inclut des crédits unifiés mensuels, rechargeables à tout moment."
+
+msgid "The chat with the agent, Cloud Capture & unified credits"
+msgstr "Le chat avec l’agent, la Capture Cloud & le Crédit Unifié"
+
+msgid "Filmed tutorials, interactive simulations, capsules, live agents & oral roleplays"
+msgstr "Tutos filmés, simulations interactives, capsules, agents live & mises en situation orales"
+
+msgid "Courses, quizzes, governance, reminders and tracking"
+msgstr "Formations, quiz, gouvernance, rappels et suivi"
+
+msgid "The whole catalogue, clickable simulations & oral roleplays"
+msgstr "Tout le catalogue, simulations cliquables & mises en situation orales"
+
+msgid "The assistant & In-The-Flow Copilot"
+msgstr "L’assistant & le Copilote In-The-Flow"
+
+msgid "The recordings stay on the PC — PII blurred"
+msgstr "Les rushs restent sur le PC — PII floutées"
+
+msgid "Local raw recordings never leave the workstation, and Enterprise Cloud captures automatically blur personal data (PII) before publication."
+msgstr "Les rushs locaux ne quittent jamais le poste, et les captures Cloud Entreprise floutent automatiquement les données personnelles (PII) avant publication."
+
+msgid "Local & PII-safe"
+msgstr "Local & sans PII"
+
+msgid "Publishing, assigning or sending to your teams asks for your click on a confirmation card. Even external MCP assistants can only prepare drafts."
+msgstr "Publier, assigner ou envoyer à vos équipes demande votre clic sur une carte de confirmation. Même les assistants MCP externes ne préparent que des brouillons."
+
+msgid "Forbidden actions & chained HMAC log"
+msgstr "Actions interdites & journal HMAC chaîné"
+
+msgid "You list what the agent must never do, software by software. Every sensitive action is written in a chained HMAC audit log where any tampering shows."
+msgstr "Vous listez ce que l’agent ne doit jamais faire, logiciel par logiciel. Chaque action sensible est inscrite dans un journal d’audit HMAC chaîné où toute altération se voit."
+
+msgid "Audit ledger"
+msgstr "Journal d’audit"
+
+msgid "HMAC signed"
+msgstr "Signé HMAC"
+
+msgid "Each company apart, SSO & SCIM ready"
+msgstr "Chaque entreprise à part, prêt SSO & SCIM"
+
+msgid "Videos are streamed encrypted by signed links. SSO SAML/OIDC and SCIM 2.0 keep every workspace strictly isolated and revocable in one click."
+msgstr "Les vidéos sont diffusées chiffrées par liens signés. SSO SAML/OIDC et SCIM 2.0 maintiennent chaque espace strictement isolé et révocable en un clic."
+
+msgid "Isolation"
+msgstr "Isolation"
+
+msgid "SSO · SCIM 2.0"
+msgstr "SSO · SCIM 2.0"
+
+msgid "Delta recertification: teams only retake the lessons that changed, with a 1-click audit dossier."
+msgstr "Recertification delta : vos équipes ne repassent que les leçons modifiées, avec dossier d’audit en 1 clic."

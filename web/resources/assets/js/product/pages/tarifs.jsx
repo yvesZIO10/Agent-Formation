@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, CreditCard, FileText } from 'lucide-react';
+import { ArrowRight, Check, CreditCard, FileText, Minus } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { price } from '../admin/lib';
 import { boot, cn } from '../lib';
@@ -33,9 +33,29 @@ const questions = () => [
         a: __('Ask for a quote with the number of seats you need: we send it to you, ready for your purchasing department.'),
     },
     {
+        q: __('How do unified credits work?'),
+        a: __('Each Creator seat includes monthly unified credits covering AI chat, voice-overs, live voice sessions, capsules and MCP calls. You can top up anytime or set a 30-day cap per member.'),
+    },
+    {
         q: __('In which currency?'),
         a: __('In CFA francs, paid with Paystack.'),
     },
+];
+
+/** Exact 3-tier capability matrix aligned with server-side `PlanEntitlements`. */
+const tierMatrix = () => [
+    { label: __('Cloud Capture (web apps, no install)'), std: true, pro: true, ent: true },
+    { label: __('Interactive clickable simulations (Mirror)'), std: true, pro: true, ent: true },
+    { label: __('Isolated sandbox environments'), std: false, pro: true, ent: true },
+    { label: __('Delta recertification & 1-click audit dossier'), std: false, pro: true, ent: true },
+    { label: __('Formal approval workflow & periodic review'), std: false, pro: false, ent: true },
+    { label: __('SSO (SAML 2.0 / OIDC)'), std: false, pro: true, ent: true },
+    { label: __('Automatic SCIM 2.0 provisioning'), std: false, pro: false, ent: true },
+    { label: __('Automatic PII blurring on captures'), std: false, pro: false, ent: true },
+    { label: __('MCP Server (OAuth 2.1 + PKCE)'), std: false, pro: __('Read-only'), ent: __('Read & drafts') },
+    { label: __('In-The-Flow Copilot (Chrome / Edge extension)'), std: false, pro: true, ent: true },
+    { label: __('Desktop Copilot (Windows Alt+Space)'), std: false, pro: false, ent: true },
+    { label: __('AI Oral Roleplay with weighted rubric'), std: false, pro: true, ent: __('+ Compliance') },
 ];
 
 /** The two ways to pay, each told in three steps that the platform really takes. */
@@ -115,11 +135,65 @@ function Ticket() {
                     <span className="text-sm text-label-2">{yearly ? __('per year') : __('per month')}</span>
                     <span className="font-editorial text-4xl tabular-nums tracking-[-0.02em] text-label-1" aria-live="polite">{plan ? price(shown) : '—'}</span>
                 </div>
-                {plan?.minute != null && (
-                    <p className="px-6 pb-5 pt-3 text-xs text-label-3">{__('Each extra minute of film: :price.', { price: price(plan.minute) })}</p>
-                )}
+                <p className="px-6 pb-5 pt-3 text-xs text-label-3">
+                    {__('Unified credits included with each seat, rechargeable on demand.')}
+                </p>
             </div>
         </div>
+    );
+}
+
+function TierCell({ value }) {
+    if (value === true) {
+        return <Check className="mx-auto size-4 text-[#FA5D19]" aria-label={__('Included')} />;
+    }
+    if (value === false) {
+        return <Minus className="mx-auto size-4 text-label-4" aria-label={__('Not included')} />;
+    }
+    return <span className="inline-block text-xs font-medium text-label-1">{value}</span>;
+}
+
+function TiersComparison() {
+    const rows = tierMatrix();
+    return (
+        <section className="bg-surface-2/40 text-label-1" data-testid="tarifs-tiers-matrix">
+            <div className={cn(wrap, 'flex flex-col gap-10')}>
+                <Reveal className="flex max-w-2xl flex-col gap-5">
+                    <BracketBadge>{__('Plans')}</BracketBadge>
+                    <h2 className={h2}>
+                        {__('Standard, Pro or Enterprise:')}{' '}
+                        <span className="text-[#FA5D19]">{__('grow at your pace.')}</span>
+                    </h2>
+                    <p className="text-sm leading-7 text-label-2 sm:text-base">
+                        {__('Every plan includes filmed tutorials, courses, verifiable certificates and unified credits. Pro and Enterprise unlock advanced governance, Copilot, MCP and AI Oral Roleplay.')}
+                    </p>
+                </Reveal>
+                <div className={cn(card, 'overflow-hidden')}>
+                    <div className="no-scrollbar overflow-x-auto">
+                        <table className="w-full min-w-[640px] border-collapse text-left">
+                            <thead>
+                                <tr className="border-b border-hairline dark:border-white/[0.08]">
+                                    <th className="w-[46%] px-5 py-4 text-xs font-semibold uppercase tracking-wide text-label-3">{__('Capabilities')}</th>
+                                    <th className="w-[18%] border-l border-hairline px-4 py-4 text-center text-sm font-semibold text-label-1 dark:border-white/[0.08]">Standard</th>
+                                    <th className="w-[18%] border-l border-[#FA5D19]/25 bg-[#FA5D19]/[0.05] px-4 py-4 text-center text-sm font-semibold text-[#FA5D19]">Pro</th>
+                                    <th className="w-[18%] border-l border-hairline px-4 py-4 text-center text-sm font-semibold text-label-1 dark:border-white/[0.08]">{__('Enterprise')}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {rows.map((row) => (
+                                    <tr key={row.label} className="border-b border-hairline last:border-b-0 dark:border-white/[0.08]">
+                                        <td className="px-5 py-3.5 text-sm text-label-1">{row.label}</td>
+                                        <td className="border-l border-hairline px-4 py-3.5 text-center dark:border-white/[0.08]"><TierCell value={row.std} /></td>
+                                        <td className="border-l border-[#FA5D19]/20 bg-[#FA5D19]/[0.03] px-4 py-3.5 text-center"><TierCell value={row.pro} /></td>
+                                        <td className="border-l border-hairline px-4 py-3.5 text-center dark:border-white/[0.08]"><TierCell value={row.ent} /></td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
     );
 }
 
@@ -152,6 +226,9 @@ export function TarifsPage() {
 
             <HatchDivider />
             <ConversePricing primaryCta={cta} detailed />
+
+            <HatchDivider />
+            <TiersComparison />
 
             <HatchDivider />
             <section className="bg-surface text-label-1">

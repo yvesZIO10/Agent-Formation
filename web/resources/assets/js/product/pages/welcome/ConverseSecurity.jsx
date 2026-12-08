@@ -5,27 +5,27 @@ import { BracketBadge, BracketIcon } from './ConversePrimitives';
 const guarantees = () => [
     {
         icon: HardDrive,
-        title: __('The recordings stay on the PC'),
-        text: __('The raw recordings never leave the workstation. Only the video you validated goes up to the platform.'),
-        proof: [__('Raw recording'), __('On the PC')],
+        title: __('The recordings stay on the PC — PII blurred'),
+        text: __('Local raw recordings never leave the workstation, and Enterprise Cloud captures automatically blur personal data (PII) before publication.'),
+        proof: [__('Raw recording'), __('Local & PII-safe')],
     },
     {
         icon: MousePointerClick,
         title: __('Nothing irreversible without your click'),
-        text: __('Publishing, assigning or sending to your teams asks for your click on a confirmation card. A written « yes » is not enough.'),
+        text: __('Publishing, assigning or sending to your teams asks for your click on a confirmation card. Even external MCP assistants can only prepare drafts.'),
         proof: [__('Publish the course'), __('Click required')],
     },
     {
         icon: Ban,
-        title: __('Forbidden actions, software by software'),
-        text: __('You list what the agent must never do: validate a payment, delete, send. Every action it takes is written in a signed log, where any change shows.'),
-        proof: [__('Validate a payment'), __('Forbidden')],
+        title: __('Forbidden actions & chained HMAC log'),
+        text: __('You list what the agent must never do, software by software. Every sensitive action is written in a chained HMAC audit log where any tampering shows.'),
+        proof: [__('Audit ledger'), __('HMAC signed')],
     },
     {
         icon: Lock,
-        title: __('Each company apart'),
-        text: __('The videos are streamed encrypted, by signed links. A company only ever sees its own courses and its own people.'),
-        proof: [__('Videos'), __('Encrypted')],
+        title: __('Each company apart, SSO & SCIM ready'),
+        text: __('Videos are streamed encrypted by signed links. SSO SAML/OIDC and SCIM 2.0 keep every workspace strictly isolated and revocable in one click.'),
+        proof: [__('Isolation'), __('SSO · SCIM 2.0')],
     },
 ];
 
