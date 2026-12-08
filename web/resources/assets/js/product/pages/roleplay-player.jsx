@@ -15,12 +15,14 @@ function formatClock(seconds) {
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-function statusMeta(status) {
+function statusMeta(status, passed = null) {
     switch (status) {
         case 'evaluated':
             return { label: __('Evaluated'), variant: 'success' };
         case 'reviewed':
-            return { label: __('Reviewed by trainer'), variant: 'success' };
+            return passed === false
+                ? { label: __('Not validated by trainer'), variant: 'destructive' }
+                : { label: __('Validated by trainer'), variant: 'success' };
         case 'completed':
             return { label: __('Recorded'), variant: 'default' };
         case 'cancelled':
@@ -35,7 +37,7 @@ function criterionStatusMeta(status) {
         case 'met':
             return { label: __('Met'), variant: 'success' };
         case 'partial':
-            return { label: __('Partial'), variant: 'warning' };
+            return { label: __('Partially met'), variant: 'warning' };
         default:
             return { label: __('Missed'), variant: 'destructive' };
     }
@@ -77,9 +79,15 @@ function EvaluationBreakdown({ attempt }) {
                 )}
             </div>
 
-            {evalData?.summary && (
+            {attempt.status === 'reviewed' ? (
+                <p className="min-w-0 text-sm text-label-1">
+                    {attempt.passed
+                        ? __('Final trainer decision: :score% — attempt validated.', { score: attempt.score_percent ?? 0 })
+                        : __('Final trainer decision: :score% — attempt not validated, further practice required.', { score: attempt.score_percent ?? 0 })}
+                </p>
+            ) : evalData?.summary ? (
                 <p className="min-w-0 text-sm text-label-1">{evalData.summary}</p>
-            )}
+            ) : null}
 
             {criteria.length > 0 && (
                 <ul className="grid min-w-0 gap-2">
@@ -268,7 +276,7 @@ export function RoleplayPlayer({ lesson, courseId, base, preview = false, onCour
                 toast.success(__('Oral exchange saved.'));
             }
             reload();
-            if (onCourseUpdated) onCourseUpdated(res?.course);
+            if (res?.course && onCourseUpdated) onCourseUpdated(res.course);
         } catch (err) {
             setPhase('idle');
             setSessionNotice({
@@ -764,7 +772,7 @@ export function RoleplayPlayer({ lesson, courseId, base, preview = false, onCour
                     </h3>
                     <ul className="grid min-w-0 divide-y divide-hairline">
                         {attempts.map((att, idx) => {
-                            const meta = statusMeta(att.status);
+                            const meta = statusMeta(att.status, att.passed);
                             const open = expandedAttempt === att.id;
                             const turns = Array.isArray(att.transcript) ? att.transcript : [];
                             return (

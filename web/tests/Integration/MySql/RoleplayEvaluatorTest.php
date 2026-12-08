@@ -147,10 +147,11 @@ final class RoleplayEvaluatorTest extends HttpTestCase
         self::assertInstanceOf(RoleplayScenarioEntity::class, $scenario);
 
         $evaluator = new RoleplayEvaluator();
-        // Learner hits the 80% non-mandatory criterion (`avoir` + `délai` + `48h`) but MISSES the 20% mandatory criterion (`référence facture`)!
+        // Learner hits the 80% non-mandatory criterion (`avoir` + `délai` + `48h`) and mentions numeric refs (`1 200 €`, `FAC-2026-8841`)
+        // without triggering PHP int-key TypeError, while MISSING the 20% mandatory criterion (`référence facture`).
         $eval = $evaluator->evaluate($scenario, [
-            ['role' => 'persona', 'text' => 'Bonjour, j’ai un souci sur ma commande.', 't_sec' => 2],
-            ['role' => 'learner', 'text' => 'Je vais confirmer la proposition d’avoir immédiatement avec un délai précis de 48h.', 't_sec' => 14],
+            ['role' => 'persona', 'text' => 'Bonjour, j’ai un souci sur ma commande de 1 200 €.', 't_sec' => 2],
+            ['role' => 'learner', 'text' => 'Je vais confirmer la proposition d’avoir de 1 200 € (dossier 2026-8841) avec un délai précis de 48h.', 't_sec' => 14],
         ], 45);
 
         self::assertSame(80, $eval['score_percent']);
@@ -175,6 +176,19 @@ final class RoleplayEvaluatorTest extends HttpTestCase
         $this->em()->persist($attempt);
         $this->em()->flush();
         $attemptId = (string) $attempt->getId()->getValue();
+
+        // 0. An in_progress attempt MUST NOT appear in trainer review queue and CANNOT be reviewed (422)
+        $emptyQueue = $this->request('GET', '/api/workspaces/' . $this->entCompany->id() . '/roleplay-attempts', $this->entCompany->owner, []);
+        self::assertSame(200, $emptyQueue->getStatusCode());
+        self::assertCount(0, json_decode((string) $emptyQueue->getBody(), true)['data'] ?? []);
+
+        $earlyReview = $this->request(
+            'POST',
+            '/api/workspaces/' . $this->entCompany->id() . '/roleplay-attempts/' . $attemptId . '/review',
+            $this->entCompany->owner,
+            ['score_percent' => 100, 'passed' => true, 'note' => 'Trop tôt'],
+        );
+        self::assertSame(422, $earlyReview->getStatusCode());
 
         // 1. Learner finishes with a complete passing transcript -> evaluated with score 100%, awaiting trainer sign-off!
         $finishPath = '/api/workspaces/' . $this->entCompany->id() . '/catalogue/' . $created['course_id'] . '/lessons/' . $created['lesson_id'] . '/roleplay/attempts/' . $attemptId . '/finish';

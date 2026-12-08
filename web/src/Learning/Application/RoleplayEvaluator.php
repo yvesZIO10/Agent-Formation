@@ -105,10 +105,10 @@ final class RoleplayEvaluator
             $allLearnerTokens = [];
             foreach ($learnerTurns as $turn) {
                 foreach ($turn['tokens'] as $tok) {
-                    $allLearnerTokens[$tok] = true;
+                    $allLearnerTokens[$tok] = $tok;
                 }
             }
-            $globalHits = $this->matchScore($keywords, array_keys($allLearnerTokens));
+            $globalHits = $this->matchScore($keywords, array_values($allLearnerTokens));
             $globalRatio = $keywords === [] ? 0.0 : ($globalHits / count($keywords));
 
             if ($learnerTurns === []) {
@@ -277,10 +277,10 @@ final class RoleplayEvaluator
             if (strlen($p) < 3 || in_array($p, self::STOP_WORDS, true)) {
                 continue;
             }
-            $tokens[$p] = true;
+            $tokens[$p] = $p;
         }
 
-        return array_keys($tokens);
+        return array_values($tokens);
     }
 
     /**

@@ -511,7 +511,9 @@ final class XapiConnector
                     'name' => ['fr-FR' => $lesson->getTitle()],
                     'description' => [
                         'fr-FR' => $reviewedByTrainer
-                            ? 'Mise en situation orale validée par un formateur.'
+                            ? ($passed
+                                ? 'Mise en situation orale validée par un formateur.'
+                                : 'Mise en situation orale révisée (non validée) par un formateur.')
                             : 'Mise en situation orale évaluée sur grille pondérée.',
                     ],
                 ],

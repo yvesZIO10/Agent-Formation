@@ -8107,7 +8107,7 @@
   "To pay now: :amount.": "À payer maintenant : :amount.",
   "To read the plans in credits.": "Pour lire les forfaits en crédits.",
   "To resume": "À reprendre",
-  "To review": "À vérifier",
+  "To review": "À réviser",
   "To revisit": "À reprendre",
   "To set up": "À configurer",
   "To the new hire or the team, with a due date and reminders: you see who started and who finished.": "Au nouvel arrivant ou à l'équipe, avec une échéance et des relances : vous voyez qui a commencé et qui a fini.",
@@ -9329,5 +9329,11 @@
   "No oral roleplay attempts to review yet.": "Aucune mise en situation orale à réviser pour le moment.",
   "Completed learner sessions will appear here with their timestamped transcripts and rubric scores.": "Les échanges terminés par vos apprenants apparaîtront ici avec leur transcription horodatée et leur score sur grille.",
   "Evaluated rubric": "Grille évaluée",
-  "Timestamped transcript": "Transcription horodatée"
+  "Timestamped transcript": "Transcription horodatée",
+  "Not validated by trainer": "Non validé par le formateur",
+  "Validated by trainer": "Validé par le formateur",
+  "Partially met": "Partiel",
+  "All attempts": "Toutes",
+  "Final trainer decision: :score% — attempt validated.": "Décision finale du formateur : :score % — tentative validée.",
+  "Final trainer decision: :score% — attempt not validated, further practice required.": "Décision finale du formateur : :score % — tentative non validée, un nouvel entraînement est recommandé."
 }

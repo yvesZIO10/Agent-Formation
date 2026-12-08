@@ -302,15 +302,15 @@ class RoleplayAttempts
      */
     public function listWorkspaceAttempts(WorkspaceEntity $workspace, ?string $statusFilter = null): array
     {
-        $criteria = ['workspace' => $workspace];
         $allowedStatuses = [
             RoleplayAttemptEntity::STATUS_EVALUATED,
             RoleplayAttemptEntity::STATUS_REVIEWED,
             RoleplayAttemptEntity::STATUS_COMPLETED,
         ];
-        if (in_array($statusFilter, $allowedStatuses, true)) {
-            $criteria['status'] = $statusFilter;
-        }
+        $criteria = [
+            'workspace' => $workspace,
+            'status' => in_array($statusFilter, $allowedStatuses, true) ? $statusFilter : $allowedStatuses,
+        ];
 
         /** @var list<RoleplayAttemptEntity> $attempts */
         $attempts = $this->em->getRepository(RoleplayAttemptEntity::class)->findBy(
@@ -369,6 +369,15 @@ class RoleplayAttempts
         ]);
         if (!$attempt instanceof RoleplayAttemptEntity) {
             throw new InvalidArgumentException('Tentative introuvable dans cette entreprise.');
+        }
+
+        $reviewableStatuses = [
+            RoleplayAttemptEntity::STATUS_COMPLETED,
+            RoleplayAttemptEntity::STATUS_EVALUATED,
+            RoleplayAttemptEntity::STATUS_REVIEWED,
+        ];
+        if (!in_array($attempt->getStatus(), $reviewableStatuses, true)) {
+            throw new InvalidArgumentException('Seule une tentative terminée peut être révisée.');
         }
 
         $cleanScore = max(0, min(100, $scorePercent));

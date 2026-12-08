@@ -16,6 +16,17 @@ function formatClock(seconds) {
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+function criterionStatusMeta(status) {
+    switch (status) {
+        case 'met':
+            return { label: __('Met'), variant: 'success' };
+        case 'partial':
+            return { label: __('Partially met'), variant: 'warning' };
+        default:
+            return { label: __('Missed'), variant: 'destructive' };
+    }
+}
+
 function ReviewForm({ attempt, base, onReviewed }) {
     const [score, setScore] = useState(
         attempt.score_percent !== null && attempt.score_percent !== undefined ? Number(attempt.score_percent) : 80,
@@ -147,11 +158,11 @@ export function RoleplayReviewsPanel({ base }) {
                     <span className="text-2xl font-semibold tabular-nums text-label-1">{rows.length}</span>
                 </div>
                 <div className="grid min-w-0 gap-1 rounded-xl border border-stroke bg-surface p-4">
-                    <span className="text-xs text-label-3">{__('Pending review')}</span>
+                    <span className="text-xs text-label-3">{__('To review')}</span>
                     <span className="text-2xl font-semibold tabular-nums text-label-1">{pendingCount}</span>
                 </div>
                 <div className="grid min-w-0 gap-1 rounded-xl border border-stroke bg-surface p-4">
-                    <span className="text-xs text-label-3">{__('Reviewed by trainer')}</span>
+                    <span className="text-xs text-label-3">{__('Reviewed')}</span>
                     <span className="text-2xl font-semibold tabular-nums text-label-1">{reviewedCount}</span>
                 </div>
             </div>
@@ -159,7 +170,7 @@ export function RoleplayReviewsPanel({ base }) {
             {/* Filter controls */}
             <div className="flex flex-wrap items-center gap-2">
                 <Button type="button" size="sm" variant={filter === 'all' ? 'default' : 'outline'} onClick={() => setFilter('all')}>
-                    {__('All')} ({rows.length})
+                    {__('All attempts')} ({rows.length})
                 </Button>
                 <Button type="button" size="sm" variant={filter === 'pending' ? 'default' : 'outline'} onClick={() => setFilter('pending')}>
                     {__('To review')} ({pendingCount})
@@ -190,7 +201,7 @@ export function RoleplayReviewsPanel({ base }) {
                                             <span className="font-semibold text-label-1">{att.learner_name}</span>
                                             <span className="text-xs text-label-3">{att.learner_email}</span>
                                         </div>
-                                        <p className="min-w-0 truncate text-xs text-label-2">
+                                        <p className="min-w-0 break-words text-xs text-label-2">
                                             {att.course_title} · {att.lesson_title} ({att.persona_name})
                                         </p>
                                         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
@@ -206,7 +217,11 @@ export function RoleplayReviewsPanel({ base }) {
                                             {att.score_percent !== null && att.score_percent !== undefined && (
                                                 <Badge variant={att.passed ? 'success' : 'warning'}>{att.score_percent}%</Badge>
                                             )}
-                                            {att.status === 'reviewed' && <Badge variant="success">{__('Reviewed by trainer')}</Badge>}
+                                            {att.status === 'reviewed' && (
+                                                att.passed === false
+                                                    ? <Badge variant="destructive">{__('Not validated by trainer')}</Badge>
+                                                    : <Badge variant="success">{__('Validated by trainer')}</Badge>
+                                            )}
                                             {att.awaiting_signoff && <Badge variant="warning">{__('Awaiting trainer validation')}</Badge>}
                                             <span className="inline-flex items-center gap-1 text-xs tabular-nums text-label-3">
                                                 <Clock className="size-3" aria-hidden />
@@ -237,25 +252,31 @@ export function RoleplayReviewsPanel({ base }) {
                                                     {__('Evaluated rubric')}
                                                 </p>
                                                 <ul className="grid min-w-0 gap-2 text-xs">
-                                                    {criteria.map((c) => (
-                                                        <li key={c.id} className="grid min-w-0 gap-1 rounded-md border border-hairline bg-fill-1/40 p-2.5">
-                                                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                                                <span className="font-medium text-label-1">
-                                                                    {c.label}
-                                                                    {c.mandatory ? ` (${__('Mandatory')})` : ''}
-                                                                </span>
-                                                                <span className="tabular-nums text-label-2">{c.earned_weight} / {c.weight} pts</span>
-                                                            </div>
-                                                            {c.citation?.quote && (
-                                                                <p className="min-w-0 break-words text-label-2">
-                                                                    <span className="tabular-nums text-label-3">{formatClock(c.citation.t_sec)}</span>
-                                                                    {' — « '}
-                                                                    {c.citation.quote}
-                                                                    {' »'}
-                                                                </p>
-                                                            )}
-                                                        </li>
-                                                    ))}
+                                                    {criteria.map((c) => {
+                                                        const cMeta = criterionStatusMeta(c.status);
+                                                        return (
+                                                            <li key={c.id} className="grid min-w-0 gap-1 rounded-md border border-hairline bg-fill-1/40 p-2.5">
+                                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                                    <span className="font-medium text-label-1">
+                                                                        {c.label}
+                                                                        {c.mandatory ? ` (${__('Mandatory')})` : ''}
+                                                                    </span>
+                                                                    <div className="flex items-center gap-1.5 shrink-0">
+                                                                        <span className="tabular-nums text-label-2">{c.earned_weight} / {c.weight} pts</span>
+                                                                        <Badge variant={cMeta.variant}>{cMeta.label}</Badge>
+                                                                    </div>
+                                                                </div>
+                                                                {c.citation?.quote && (
+                                                                    <p className="min-w-0 break-words text-label-2">
+                                                                        <span className="tabular-nums text-label-3">{formatClock(c.citation.t_sec)}</span>
+                                                                        {' — « '}
+                                                                        {c.citation.quote}
+                                                                        {' »'}
+                                                                    </p>
+                                                                )}
+                                                            </li>
+                                                        );
+                                                    })}
                                                 </ul>
                                             </div>
                                         )}

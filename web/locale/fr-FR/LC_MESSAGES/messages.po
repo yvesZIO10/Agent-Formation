@@ -9185,7 +9185,7 @@ msgid "À vérifier"
 msgstr "À vérifier"
 
 msgid "To review"
-msgstr "À vérifier"
+msgstr "À réviser"
 
 #: /resources/views/templates/admin/affiliates/accounts.twig:9
 #: /resources/views/templates/admin/settings/affiliates.twig:5
@@ -53910,3 +53910,21 @@ msgstr "Grille évaluée"
 
 msgid "Timestamped transcript"
 msgstr "Transcription horodatée"
+
+msgid "Not validated by trainer"
+msgstr "Non validé par le formateur"
+
+msgid "Validated by trainer"
+msgstr "Validé par le formateur"
+
+msgid "Partially met"
+msgstr "Partiel"
+
+msgid "All attempts"
+msgstr "Toutes"
+
+msgid "Final trainer decision: :score% — attempt validated."
+msgstr "Décision finale du formateur : :score % — tentative validée."
+
+msgid "Final trainer decision: :score% — attempt not validated, further practice required."
+msgstr "Décision finale du formateur : :score % — tentative non validée, un nouvel entraînement est recommandé."
