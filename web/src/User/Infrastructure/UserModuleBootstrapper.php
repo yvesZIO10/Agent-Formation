@@ -16,6 +16,7 @@ use User\Infrastructure\SSO\IdentityProviderFactory;
 use User\Infrastructure\SSO\IdentityProviderFactoryInterface;
 use User\Infrastructure\SSO\OidcTokenVerifier;
 use User\Infrastructure\SSO\OidcTokenVerifierInterface;
+use User\Infrastructure\SSO\IdentityProviders\EntraIdIdentityProvider;
 use User\Infrastructure\SSO\IdentityProviders\GithubIdentityProvider;
 use User\Infrastructure\SSO\IdentityProviders\GoogleIdentityProvider;
 use User\Infrastructure\SSO\IdentityProviders\LinkedInIdentityProvider;
@@ -33,6 +34,8 @@ class UserModuleBootstrapper implements BootstrapperInterface
         private bool $isLinkedInSSOEnabled = false,
         #[Inject('option.github.is_sso_enabled')]
         private bool $isGithubSSOEnabled = false,
+        #[Inject('option.microsoft.is_sso_enabled')]
+        private bool $isMicrosoftSSOEnabled = false,
     ) {
     }
 
@@ -79,6 +82,13 @@ class UserModuleBootstrapper implements BootstrapperInterface
             $this->factory->register(
                 'github',
                 GithubIdentityProvider::class
+            );
+        }
+
+        if ($this->isMicrosoftSSOEnabled) {
+            $this->factory->register(
+                'microsoft',
+                EntraIdIdentityProvider::class
             );
         }
 

@@ -53070,3 +53070,120 @@ msgstr "Rapport Valeur & conformité"
 
 msgid "See Value & Audit"
 msgstr "Voir Valeur & Audit"
+
+msgid "SSO settings saved."
+msgstr "Paramètres SSO enregistrés."
+
+msgid "Give this SCIM token a name."
+msgstr "Donnez un libellé à ce jeton SCIM."
+
+msgid "SCIM token created. Copy it now — it will not be shown again."
+msgstr "Jeton SCIM créé. Copiez-le maintenant — il ne sera plus affiché."
+
+msgid "SCIM token revoked."
+msgstr "Jeton SCIM révoqué."
+
+msgid "Choose a published course or path."
+msgstr "Choisissez une formation ou un parcours publié."
+
+msgid "Onboarding rule added."
+msgstr "Règle d’onboarding ajoutée."
+
+msgid "Onboarding rule removed."
+msgstr "Règle d’onboarding supprimée."
+
+msgid "Enterprise SSO (Entra ID & Google Workspace)"
+msgstr "SSO Entreprise (Entra ID & Google Workspace)"
+
+msgid "Microsoft Entra ID and Google Workspace SSO are included starting with the Pro plan."
+msgstr "Le SSO Microsoft Entra ID et Google Workspace est inclus à partir du forfait Pro."
+
+msgid "Enable SSO for this workspace"
+msgstr "Activer le SSO pour cet espace de travail"
+
+msgid "Allow team members to sign in with their corporate Microsoft Entra ID or Google Workspace account."
+msgstr "Permettez à vos équipes de se connecter avec leur compte professionnel Microsoft Entra ID ou Google Workspace."
+
+msgid "Identity provider"
+msgstr "Fournisseur d’identité"
+
+msgid "Default role on first sign-in"
+msgstr "Rôle par défaut à la première connexion"
+
+msgid "Entra Tenant ID (UUID)"
+msgstr "Identifiant de locataire Entra (UUID)"
+
+msgid "Google Workspace domain"
+msgstr "Domaine Google Workspace"
+
+msgid "Allowed corporate domains"
+msgstr "Domaines professionnels autorisés"
+
+msgid "Require SSO sign-in"
+msgstr "Exiger la connexion par SSO"
+
+msgid "Members with a matching domain sign in exclusively through your identity provider."
+msgstr "Les membres dont le domaine correspond se connectent exclusivement via votre fournisseur d’identité."
+
+msgid "Save SSO settings"
+msgstr "Enregistrer le SSO"
+
+msgid "SCIM 2.0 directory sync"
+msgstr "Synchronisation annuaire SCIM 2.0"
+
+msgid "Automatically synchronize users and groups from Entra ID or Okta. Deactivated members are suspended reversibly without ever erasing compliance history."
+msgstr "Synchronisez automatiquement utilisateurs et groupes depuis Entra ID ou Okta. Les membres désactivés sont suspendus de façon réversible sans jamais effacer l’historique de conformité."
+
+msgid "SCIM 2.0 user and group provisioning is included in the Enterprise plan."
+msgstr "Le provisionnement SCIM 2.0 des utilisateurs et groupes est inclus dans le forfait Entreprise."
+
+msgid "Copy your SCIM bearer token now — it will never be displayed again."
+msgstr "Copiez votre jeton Bearer SCIM maintenant — il ne sera plus jamais affiché."
+
+msgid "New SCIM token label"
+msgstr "Libellé du nouveau jeton SCIM"
+
+msgid "e.g. Entra ID Production"
+msgstr "ex. Entra ID Production"
+
+msgid "Generate token"
+msgstr "Générer un jeton"
+
+msgid "Created :date"
+msgstr "Créé le :date"
+
+msgid "Last used :date"
+msgstr "Dernière utilisation le :date"
+
+msgid "Automatic onboarding rules"
+msgstr "Règles d’onboarding automatiques"
+
+msgid "Automatically assign published courses or learning paths whenever a member joins the company or a SCIM group."
+msgstr "Attribuez automatiquement des formations ou parcours publiés dès qu’un membre rejoint l’entreprise ou un groupe SCIM."
+
+msgid "Target group / team"
+msgstr "Groupe / équipe cible"
+
+msgid "All new members"
+msgstr "Tous les nouveaux membres"
+
+msgid "Published course or path"
+msgstr "Formation ou parcours publié"
+
+msgid "Choose a course or path"
+msgstr "Choisir une formation ou un parcours"
+
+msgid "Due in (days)"
+msgstr "Échéance (jours)"
+
+msgid "Add onboarding rule"
+msgstr "Ajouter la règle"
+
+msgid "No onboarding rule configured yet."
+msgstr "Aucune règle d’onboarding configurée pour le moment."
+
+msgid "Team: :team"
+msgstr "Équipe : :team"
+
+msgid "Due in :n days"
+msgstr "Échéance : :n jours"

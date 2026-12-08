@@ -33,6 +33,9 @@ final class PrivacyDatabaseEraser
     private const PURGED_WORKSPACE_TABLES = [
         'workspace_invitation',
         'workspace_membership',
+        'workspace_sso_config',
+        'scim_token',
+        'onboarding_rule',
         'team',
         'team_membership',
         'workspace_usage',
