@@ -100,6 +100,10 @@ final class WorkspaceIsolationTest extends HttpTestCase
         // Lot 14, PR 14.4: Workspace privacy opt-in automatic PII blur.
         'GET /api/workspaces/[uuid:id]/privacy',
         'PUT /api/workspaces/[uuid:id]/privacy',
+        // Lot 15, PR 15.1: Workspace MCP server token management.
+        'GET /api/workspaces/[uuid:id]/mcp-tokens',
+        'POST /api/workspaces/[uuid:id]/mcp-tokens',
+        'DELETE /api/workspaces/[uuid:id]/mcp-tokens/[uuid:tid]',
         'PUT /api/workspaces/[uuid:id]/courses/[uuid:kid]/programme',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/sections',
         'PATCH /api/workspaces/[uuid:id]/courses/[uuid:kid]/sections/[uuid:nid]',
@@ -473,6 +477,10 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'PUT /scim/v2/Groups/[uuid:gid]',
         'PATCH /scim/v2/Groups/[uuid:gid]',
         'DELETE /scim/v2/Groups/[uuid:gid]',
+        // Lot 15, PR 15.1: External DemoBox MCP Server (Bearer-authenticated; cross-tenant isolation verified in McpServerTest).
+        'GET /mcp',
+        'POST /mcp',
+        'DELETE /mcp',
         'GET /*',
         'GET /[locale:locale]?',
         'GET /[locale:locale]?/login',

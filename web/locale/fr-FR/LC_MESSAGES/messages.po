@@ -53208,3 +53208,69 @@ msgstr "Flouter automatiquement les données personnelles avant envoi"
 
 msgid "Off by default. When enabled, PII is masked locally on both Windows captures and Cloud Capture Web before any media or guide is stored."
 msgstr "Désactivé par défaut. Une fois activé, les données personnelles sont masquées localement sur les captures Windows et Cloud Capture Web avant tout stockage média ou guide."
+
+msgid "Unable to copy automatically."
+msgstr "Impossible de copier automatiquement."
+
+msgid "Enter a label for the MCP token."
+msgstr "Saisissez un libellé pour le jeton MCP."
+
+msgid "MCP token created."
+msgstr "Jeton MCP créé."
+
+msgid "MCP token revoked."
+msgstr "Jeton MCP révoqué."
+
+msgid "DemoBox MCP Server"
+msgstr "Serveur MCP DemoBox"
+
+msgid "Connect external AI assistants via Streamable HTTP MCP to search verified company knowledge, courses and tutorials. External clients can never start recordings or publish courses without human approval."
+msgstr "Connectez des assistants IA externes via MCP Streamable HTTP pour rechercher dans vos connaissances vérifiées, formations et tutoriels. Les clients externes ne peuvent jamais lancer d’enregistrement ni publier de formation sans validation humaine."
+
+msgid "The DemoBox MCP Server is included in the Pro and Enterprise plans."
+msgstr "Le serveur MCP DemoBox est inclus dans les forfaits Pro et Entreprise."
+
+msgid "Copy your MCP bearer token now — it will never be displayed again."
+msgstr "Copiez votre jeton MCP maintenant — il ne sera plus jamais affiché."
+
+msgid "New MCP token label"
+msgstr "Libellé du nouveau jeton MCP"
+
+msgid "e.g. Internal Assistant Read-Only"
+msgstr "ex. Assistant interne (lecture seule)"
+
+msgid "Generate MCP token"
+msgstr "Générer un jeton MCP"
+
+msgid "Allow tutorial request drafts"
+msgstr "Autoriser les brouillons de demandes de tutoriel"
+
+msgid "Lets this token submit draft tutorial requests awaiting human review (never records or publishes automatically)."
+msgstr "Permet à ce jeton de soumettre des brouillons de demandes de tutoriel en attente de validation humaine (n’enregistre ni ne publie jamais automatiquement)."
+
+msgid "Config copied"
+msgstr "Config copiée"
+
+msgid "Copy config"
+msgstr "Copier la config"
+
+msgid "No MCP tokens yet. Generate a read-only token above, then click Copy config to connect your external assistant safely."
+msgstr "Aucun jeton MCP pour le moment. Générez un jeton en lecture seule ci-dessus, puis cliquez sur Copier la config pour connecter votre assistant externe en toute sécurité."
+
+msgid "Exposed tools:"
+msgstr "Outils exposés :"
+
+msgid "Value report"
+msgstr "Rapport de valeur"
+
+msgid "Draft requests"
+msgstr "Brouillons de demandes"
+
+msgid "View JSON configuration"
+msgstr "Voir la configuration JSON"
+
+msgid "Hide JSON configuration"
+msgstr "Masquer la configuration JSON"
+
+msgid "Read & drafts"
+msgstr "Lecture & brouillons"

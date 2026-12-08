@@ -149,6 +149,35 @@ final readonly class CapabilityProfile
         );
     }
 
+    /**
+     * Lot 15, PR 15.1 (Critère 14): External MCP server capability profile.
+     * Strictly limited to verified read-only workspace tools and optional `draft_training_request`
+     * (never executes recordings, never publishes courses, never bypasses human confirmation).
+     *
+     * @param list<string> $scopes
+     */
+    public static function mcpExternal(array $scopes = ['read']): self
+    {
+        $tools = [
+            'search_knowledge',
+            'list_courses',
+            'read_course',
+            'find_tutorials',
+            'get_value_report',
+        ];
+        if (in_array('draft', $scopes, true)) {
+            $tools[] = 'draft_training_request';
+        }
+
+        return new self(
+            name: 'mcp_external',
+            modelRole: LlmGateway::ROLE_FAST,
+            maxRounds: 1,
+            allowAnthropicServerTools: false,
+            allowedTools: $tools,
+        );
+    }
+
     public function allows(string $toolName): bool
     {
         if (in_array($toolName, $this->excludedTools, true)) {
