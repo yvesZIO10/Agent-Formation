@@ -8,6 +8,7 @@ use Agent\Application\TrainingRequests;
 use Agent\Domain\ValueObjects\TrainingSoftware;
 use Assistant\Domain\Entities\CopilotStepSignatureEntity;
 use Assistant\Domain\Entities\CopilotUnansweredGapEntity;
+use Assistant\Domain\Exceptions\VisualCaptureNotEnabledException;
 use Billing\Application\Services\PlanEntitlements;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
@@ -91,6 +92,17 @@ final class CopilotResolver
             ? PlanEntitlements::FEATURE_COPILOT_DESKTOP
             : PlanEntitlements::FEATURE_COPILOT_WEB;
         $this->entitlements->assertEnabled($workspace, $requiredFeature);
+
+        // Lot 16, PR 16.3: Central strict guard on explicit visual capture across ALL channels & entry points.
+        if (!empty($input['visual_capture_explicit'])) {
+            if ($channel !== CopilotStepSignatureEntity::CHANNEL_DESKTOP || !$workspace->isCopilotDesktopVisualOptIn()) {
+                throw new VisualCaptureNotEnabledException(
+                    $channel !== CopilotStepSignatureEntity::CHANNEL_DESKTOP
+                        ? 'La capture visuelle n’est jamais autorisée sur le canal Web.'
+                        : 'La capture visuelle sur clic explicite n’est pas activée pour votre entreprise.',
+                );
+            }
+        }
 
         $urlNorm = self::normalizeUrl(is_string($input['url'] ?? null) ? $input['url'] : null);
         $processName = is_string($input['process_name'] ?? null) && trim($input['process_name']) !== ''

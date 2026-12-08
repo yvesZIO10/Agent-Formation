@@ -62,13 +62,15 @@ class WorkspaceCopilotInsightsRequestHandler extends WorkspaceApi implements Req
         if (str_ends_with($path, '/copilot/desktop-settings')) {
             $canManage = $this->ac->canManageWorkspace($user, $workspace);
             $entitledDesktop = $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_COPILOT_DESKTOP);
+            $autoPiiBlur = $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_PII_AUTO_BLUR)
+                && $workspace->isAutoPiiBlur();
 
             if ($method === RequestMethod::GET->value) {
                 return $this->json([
                     'data' => [
                         'entitled_desktop' => $entitledDesktop,
                         'desktop_visual_opt_in' => $entitledDesktop && $workspace->isCopilotDesktopVisualOptIn(),
-                        'auto_pii_blur' => $workspace->isAutoPiiBlur(),
+                        'auto_pii_blur' => $autoPiiBlur,
                         'can_manage' => $canManage,
                     ],
                 ]);
@@ -103,7 +105,7 @@ class WorkspaceCopilotInsightsRequestHandler extends WorkspaceApi implements Req
                     'data' => [
                         'entitled_desktop' => true,
                         'desktop_visual_opt_in' => $optIn,
-                        'auto_pii_blur' => $workspace->isAutoPiiBlur(),
+                        'auto_pii_blur' => $autoPiiBlur,
                         'can_manage' => true,
                     ],
                 ]);

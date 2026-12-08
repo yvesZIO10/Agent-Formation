@@ -6,6 +6,7 @@ namespace Presentation\RequestHandlers\Api;
 
 use Assistant\Application\CopilotResolver;
 use Assistant\Application\CopilotTokenService;
+use Assistant\Domain\Exceptions\VisualCaptureNotEnabledException;
 use Billing\Application\Services\PlanEntitlements;
 use Billing\Domain\Exceptions\FeatureNotIncludedException;
 use Easy\Http\Message\RequestMethod;
@@ -57,6 +58,8 @@ class CopilotExtensionRequestHandler implements RequestHandlerInterface
 
         if (str_ends_with($path, '/ext/config')) {
             $desktopEnabled = $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_COPILOT_DESKTOP);
+            $autoPiiBlur = $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_PII_AUTO_BLUR)
+                && $workspace->isAutoPiiBlur();
 
             return $this->json([
                 'data' => [
@@ -65,7 +68,7 @@ class CopilotExtensionRequestHandler implements RequestHandlerInterface
                     'plan_enabled' => $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_COPILOT_WEB),
                     'desktop_enabled' => $desktopEnabled,
                     'desktop_visual_opt_in' => $desktopEnabled && $workspace->isCopilotDesktopVisualOptIn(),
-                    'auto_pii_blur' => $workspace->isAutoPiiBlur(),
+                    'auto_pii_blur' => $autoPiiBlur,
                     'allowed_domains' => $workspace->getCopilotAllowedDomains(),
                     'token_label' => $token->getLabel(),
                 ],
@@ -96,29 +99,22 @@ class CopilotExtensionRequestHandler implements RequestHandlerInterface
 
             $channel = strtolower(trim((string) ($payload['channel'] ?? 'web')));
             if ($channel === 'desktop') {
-                // Lot 16, PR 16.3: Windows Learner MSIX profile (`Alt+Espace`, process/title first).
-                // Visual capture is strictly forbidden unless the learner explicitly clicked AND enterprise opt-in is ON.
-                if (!empty($payload['visual_capture_explicit']) && !$workspace->isCopilotDesktopVisualOptIn()) {
-                    return $this->json(
-                        [
-                            'message' => 'La capture visuelle sur clic explicite n’est pas activée pour votre entreprise.',
-                            'code' => 'visual_capture_not_enabled',
-                        ],
-                        StatusCode::FORBIDDEN,
-                    );
-                }
-
                 $payload['channel'] = 'desktop';
                 $result = $this->resolver->resolve($workspace, $user, $payload);
 
                 return $this->json(['data' => $result]);
             }
 
-            // Browser extension channel strictly enforces enterprise domain allowlist
+            // Browser extension channel strictly enforces enterprise domain allowlist (and forbids visual capture)
             $payload['channel'] = 'web';
             $result = $this->resolver->resolveForExtension($workspace, $user, $payload);
 
             return $this->json(['data' => $result]);
+        } catch (VisualCaptureNotEnabledException $e) {
+            return $this->json(
+                ['message' => ProviderNames::hide($e->getMessage()), 'code' => 'visual_capture_not_enabled'],
+                StatusCode::FORBIDDEN,
+            );
         } catch (FeatureNotIncludedException $e) {
             return $this->json(
                 ['message' => ProviderNames::hide($e->getMessage()), 'code' => 'feature_not_included'],

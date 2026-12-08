@@ -53559,3 +53559,6 @@ msgstr "Seul un administrateur de l’entreprise peut modifier ce réglage."
 
 msgid "Launch command (MSIX Learner profile)"
 msgstr "Commande de lancement (profil MSIX Poste Apprenant)"
+
+msgid "This same personal key also connects the Windows Desktop Copilot (Alt+Space)."
+msgstr "Cette même clé personnelle permet aussi de connecter le Copilote Bureau Windows (Alt+Espace)."

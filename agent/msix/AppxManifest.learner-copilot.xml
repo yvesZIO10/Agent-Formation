@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Lot 16, PR 16.3 : Profil MSIX « Poste Apprenant (Copilote seul) ».
-  Lance uniquement `agent-formation.exe copilote` (lecture processus/titre sur Alt+Espace,
+  Lance le binaire dédié `demobox-copilote.exe` (lecture processus/titre sur Alt+Espace,
   surlignage click-through, zéro enregistrement vidéo, zéro pilotage souris/clavier).
 -->
 <Package
@@ -35,7 +35,7 @@
   <Applications>
     <Application
       Id="DemoBoxCopilotLearner"
-      Executable="agent-formation.exe"
+      Executable="demobox-copilote.exe"
       EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="DemoBox Copilote"
@@ -46,7 +46,7 @@
       <Extensions>
         <uap5:Extension
           Category="windows.startupTask"
-          Executable="agent-formation.exe"
+          Executable="demobox-copilote.exe"
           EntryPoint="Windows.FullTrustApplication">
           <uap5:StartupTask
             TaskId="DemoBoxCopilotLearnerStartup"

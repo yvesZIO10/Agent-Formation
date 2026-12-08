@@ -187,6 +187,49 @@ final class CopilotDesktopTest extends HttpTestCase
             json_decode((string) $visBlocked->getBody(), true)['code'] ?? null,
         );
 
+        // 5b. Session-authenticated /api/copilot/resolve ALSO refuses visual_capture_explicit when opt-in is OFF
+        $sessionVisBlocked = $this->request(
+            'POST',
+            '/api/copilot/resolve',
+            $this->entCompany->learner,
+            [
+                'channel' => 'desktop',
+                'process_name' => 'EXCEL.EXE',
+                'window_title' => 'Clôture mensuelle',
+                'visual_capture_explicit' => true,
+            ],
+            ['X-Workspace-Id' => $this->entCompany->id()],
+        );
+        self::assertSame(403, $sessionVisBlocked->getStatusCode());
+        self::assertSame(
+            'visual_capture_not_enabled',
+            json_decode((string) $sessionVisBlocked->getBody(), true)['code'] ?? null,
+        );
+
+        // 5c. Web channel NEVER accepts visual_capture_explicit (even when domain is allowlisted)
+        $this->request(
+            'PUT',
+            '/api/workspaces/' . $this->entCompany->id() . '/copilot/domains',
+            $this->entCompany->owner,
+            ['allowed_domains' => ['erp.ent.fr']],
+        );
+        $webVisBlocked = $this->request(
+            'POST',
+            '/api/copilot/ext/resolve',
+            null,
+            [
+                'channel' => 'web',
+                'url' => 'https://erp.ent.fr/invoices',
+                'visual_capture_explicit' => true,
+            ],
+            ['Authorization' => 'Bearer ' . $entSecret],
+        );
+        self::assertSame(403, $webVisBlocked->getStatusCode());
+        self::assertSame(
+            'visual_capture_not_enabled',
+            json_decode((string) $webVisBlocked->getBody(), true)['code'] ?? null,
+        );
+
         // 6. Enterprise admin enables opt-in -> audit log written & explicit visual capture allowed
         $entPut = $this->request(
             'PUT',

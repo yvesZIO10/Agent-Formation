@@ -94,6 +94,7 @@ export function CopilotExtensionCard({ scope = 'personal', base = '', entitledWe
     const payload = tokensRes.data?.data ?? {};
     const tokens = Array.isArray(payload.tokens) ? payload.tokens : [];
     const entitledWeb = entitledProp !== undefined ? Boolean(entitledProp) : Boolean(payload.plan_enabled);
+    const desktopEnabled = Boolean(payload.desktop_enabled);
     const allowedDomains = Array.isArray(payload.allowed_domains) ? payload.allowed_domains : [];
     const originUrl = typeof window !== 'undefined' ? window.location.origin : '';
     const isInitialLoading = tokensRes.loading && !tokensRes.data;
@@ -197,6 +198,12 @@ export function CopilotExtensionCard({ scope = 'personal', base = '', entitledWe
                                 ))
                             )}
                         </div>
+                    )}
+
+                    {scope === 'personal' && entitledWeb && desktopEnabled && (
+                        <p className="text-xs text-label-2" data-testid="copilot-personal-desktop-note">
+                            {__('This same personal key also connects the Windows Desktop Copilot (Alt+Space).')}
+                        </p>
                     )}
 
                     {entitledWeb && (
@@ -534,7 +541,7 @@ function CopilotDesktopCard({ base }) {
     const canManage = Boolean(payload.can_manage);
     const isInitialLoading = res.loading && !res.data;
     const originUrl = typeof window !== 'undefined' ? window.location.origin : '';
-    const cliSnippet = `agent-formation copilote --serveur ${originUrl || 'https://votre-demobox.com'} --cle <votre_cle_dbx_cop> --profil apprenant`;
+    const cliSnippet = `demobox-copilote --serveur ${originUrl || 'https://votre-demobox.com'} --cle <votre_cle_dbx_cop>`;
 
     const toggleOptIn = async (next) => {
         setSaving(true);
@@ -639,9 +646,11 @@ function CopilotDesktopCard({ base }) {
                                 {__('Copy')}
                             </Button>
                         </div>
-                        <code className="block min-w-0 break-all font-mono text-xs text-label-1">
-                            {cliSnippet}
-                        </code>
+                        <div className="min-w-0 overflow-x-auto pb-1">
+                            <code className="block whitespace-pre font-mono text-xs text-label-1">
+                                {cliSnippet}
+                            </code>
+                        </div>
                     </div>
                 </>
             )}
