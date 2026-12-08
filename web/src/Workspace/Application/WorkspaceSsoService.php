@@ -6,19 +6,29 @@ namespace Workspace\Application;
 
 use Billing\Application\Services\PlanEntitlements;
 use Doctrine\ORM\EntityManagerInterface;
+use Learning\Application\OnboardingRules;
+use Shared\Infrastructure\Tenancy\WorkspaceScope;
+use User\Domain\Entities\FederatedIdentityEntity;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use Workspace\Domain\Entities\WorkspaceMembershipEntity;
 use Workspace\Domain\Entities\WorkspaceSsoConfigEntity;
+use Workspace\Domain\ValueObjects\WorkspaceMembershipOrigin;
+use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
+use Workspace\Domain\ValueObjects\WorkspaceMembershipStatus;
 
 /**
- * Lot 14, PR 14.3: Per-workspace SSO configuration (Microsoft Entra ID / Google Workspace)
- * gated by `PlanEntitlements::FEATURE_SSO` (Pro & Enterprise tiers).
+ * Lot 14, PR 14.3: Per-workspace SSO configuration (Microsoft Entra ID / Google Workspace),
+ * password-login enforcement (`enforce_sso` with owner break-glass), and federated login
+ * auto-provisioning (`allowed_domains`, `tenant_id`, `default_role` + C3 onboarding rules).
  */
 final class WorkspaceSsoService
 {
     public function __construct(
         private EntityManagerInterface $em,
         private PlanEntitlements $entitlements,
+        private WorkspaceScope $scope,
+        private OnboardingRules $onboardingRules,
     ) {
     }
 
@@ -75,5 +85,137 @@ final class WorkspaceSsoService
         $this->em->flush();
 
         return $this->read($workspace);
+    }
+
+    /**
+     * Checks whether password login must be rejected for `$user` because a workspace they belong to
+     * (or whose verified `allowed_domains` match their email) enforces SSO (`enforce_sso = true`).
+     * Workspace owners retain break-glass password access to prevent accidental lockout.
+     */
+    public function isPasswordLoginBlocked(UserEntity $user): ?string
+    {
+        $email = strtolower(trim($user->getEmail()->value));
+        $domain = str_contains($email, '@') ? substr($email, strpos($email, '@') + 1) : '';
+
+        return $this->scope->global(function () use ($user, $domain): ?string {
+            /** @var list<WorkspaceSsoConfigEntity> $configs */
+            $configs = $this->em->getRepository(WorkspaceSsoConfigEntity::class)->findBy([
+                'enabled' => true,
+                'enforceSso' => true,
+            ]);
+
+            foreach ($configs as $config) {
+                $ws = $config->getWorkspace();
+                // Owner break-glass: never lock the workspace owner out of their own account.
+                if ($ws->getOwner()->getId()->equals($user->getId())) {
+                    continue;
+                }
+                if (!$this->entitlements->enabled($ws, PlanEntitlements::FEATURE_SSO)) {
+                    continue;
+                }
+
+                $domainMatches = $domain !== '' && in_array($domain, $config->getAllowedDomains(), true);
+                $isMember = false;
+                if (!$domainMatches) {
+                    $m = $this->em->getRepository(WorkspaceMembershipEntity::class)->findOneBy([
+                        'workspace' => $ws,
+                        'user' => $user,
+                        'status' => WorkspaceMembershipStatus::ACTIVE,
+                    ]);
+                    $isMember = $m !== null;
+                }
+
+                if ($domainMatches || $isMember) {
+                    $providerName = $config->getProvider() === WorkspaceSsoConfigEntity::PROVIDER_GOOGLE
+                        ? 'Google Workspace'
+                        : 'Microsoft Entra ID';
+
+                    return "La connexion par SSO ({$providerName}) est exigée par votre organisation.";
+                }
+            }
+
+            return null;
+        });
+    }
+
+    /**
+     * Auto-provisions `$user` into any SSO-enabled workspace matching `$provider`, `allowed_domains`
+     * (and Entra `tenant_id` when configured), assigns `default_role`, and triggers C3 onboarding rules.
+     *
+     * @return int Number of workspaces joined or updated
+     */
+    public function applyOnFederatedLogin(UserEntity $user, string $provider, ?string $tenantId = null): int
+    {
+        $prov = strtolower(trim($provider));
+        if (!in_array($prov, WorkspaceSsoConfigEntity::PROVIDERS, true)) {
+            return 0;
+        }
+        $email = strtolower(trim($user->getEmail()->value));
+        $domain = str_contains($email, '@') ? substr($email, strpos($email, '@') + 1) : '';
+        if ($domain === '') {
+            return 0;
+        }
+
+        return $this->scope->global(function () use ($user, $prov, $domain, $tenantId): int {
+            $resolvedTid = $tenantId;
+            if ($prov === WorkspaceSsoConfigEntity::PROVIDER_MICROSOFT && $resolvedTid === null) {
+                $fed = $this->em->getRepository(FederatedIdentityEntity::class)->findOneBy([
+                    'provider' => 'microsoft',
+                    'user' => $user,
+                ]);
+                if ($fed !== null && str_contains($fed->getSubject(), ':')) {
+                    $resolvedTid = explode(':', $fed->getSubject(), 2)[0];
+                }
+            }
+
+            /** @var list<WorkspaceSsoConfigEntity> $configs */
+            $configs = $this->em->getRepository(WorkspaceSsoConfigEntity::class)->findBy([
+                'provider' => $prov,
+                'enabled' => true,
+            ]);
+
+            $joined = 0;
+            foreach ($configs as $config) {
+                $ws = $config->getWorkspace();
+                if (!$this->entitlements->enabled($ws, PlanEntitlements::FEATURE_SSO)) {
+                    continue;
+                }
+                if (!in_array($domain, $config->getAllowedDomains(), true)) {
+                    continue;
+                }
+                if (
+                    $prov === WorkspaceSsoConfigEntity::PROVIDER_MICROSOFT
+                    && $config->getTenantId() !== null
+                    && ($resolvedTid === null || !hash_equals($config->getTenantId(), $resolvedTid))
+                ) {
+                    continue;
+                }
+
+                $membership = $this->em->getRepository(WorkspaceMembershipEntity::class)->findOneBy([
+                    'workspace' => $ws,
+                    'user' => $user,
+                ]);
+                if ($membership === null) {
+                    $role = $config->getDefaultRole() === 'creator'
+                        ? WorkspaceMembershipRole::CREATOR
+                        : WorkspaceMembershipRole::LEARNER;
+                    $origin = $prov === WorkspaceSsoConfigEntity::PROVIDER_MICROSOFT
+                        ? WorkspaceMembershipOrigin::MICROSOFT
+                        : WorkspaceMembershipOrigin::LOCAL;
+                    $membership = new WorkspaceMembershipEntity($ws, $user, $role, $origin);
+                    $this->em->persist($membership);
+                    $user->setCurrentWorkspace($ws);
+                    $this->em->flush();
+                    $joined++;
+                } elseif ($membership->getStatus() !== WorkspaceMembershipStatus::ACTIVE) {
+                    // Suspended/revoked user stays blocked until reactivated by admin/SCIM.
+                    continue;
+                }
+
+                $this->onboardingRules->applyForUser($ws, $user, null);
+            }
+
+            return $joined;
+        });
     }
 }

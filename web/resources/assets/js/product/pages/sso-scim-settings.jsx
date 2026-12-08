@@ -33,7 +33,9 @@ export function IdentityProvisioningSection({ base }) {
     const [tokenLabel, setTokenLabel] = useState('');
     const [creatingToken, setCreatingToken] = useState(false);
     const [freshToken, setFreshToken] = useState(null);
+    const [freshTokenId, setFreshTokenId] = useState(null);
     const [copiedToken, setCopiedToken] = useState(false);
+    const [copiedEndpoint, setCopiedEndpoint] = useState(false);
 
     const [rules, setRules] = useState([]);
     const [choices, setChoices] = useState({ items: [], teams: [] });
@@ -114,6 +116,7 @@ export function IdentityProvisioningSection({ base }) {
         try {
             const res = await api('POST', `${base}/scim/tokens`, { label: tokenLabel.trim() });
             setFreshToken(res.data.token);
+            setFreshTokenId(res.data.id);
             setTokenLabel('');
             toast.success(__('SCIM token created. Copy it now — it will not be shown again.'));
             await loadAll();
@@ -127,10 +130,24 @@ export function IdentityProvisioningSection({ base }) {
     const revokeToken = async (id) => {
         try {
             await api('DELETE', `${base}/scim/tokens/${id}`);
+            if (id === freshTokenId) {
+                setFreshToken(null);
+                setFreshTokenId(null);
+            }
             toast.success(__('SCIM token revoked.'));
             await loadAll();
         } catch (err) {
             toast.error(humanError(err));
+        }
+    };
+
+    const copyEndpoint = async () => {
+        try {
+            await navigator.clipboard.writeText(scimEndpoint);
+            setCopiedEndpoint(true);
+            setTimeout(() => setCopiedEndpoint(false), 2000);
+        } catch {
+            // Clipboard blocked
         }
     };
 
@@ -289,7 +306,13 @@ export function IdentityProvisioningSection({ base }) {
                         <KeyRound className="size-4 shrink-0 text-primary" aria-hidden />
                         <h2 className="text-base font-semibold text-label-1">{__('SCIM 2.0 directory sync')}</h2>
                     </div>
-                    <Badge variant="neutral">{scimEndpoint}</Badge>
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <Badge variant="neutral" className="max-w-full truncate font-mono text-xs">{scimEndpoint}</Badge>
+                        <Button type="button" size="xs" variant="outline" onClick={copyEndpoint} data-testid="copy-scim-endpoint-btn">
+                            {copiedEndpoint ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+                            {copiedEndpoint ? __('Copied') : __('Copy')}
+                        </Button>
+                    </div>
                 </div>
                 <p className="text-sm text-label-2">
                     {__('Automatically synchronize users and groups from Entra ID or Okta. Deactivated members are suspended reversibly without ever erasing compliance history.')}
@@ -320,7 +343,7 @@ export function IdentityProvisioningSection({ base }) {
                             </Alert>
                         )}
 
-                        <form onSubmit={generateToken} className="flex min-w-0 flex-wrap items-end gap-2">
+                        <form onSubmit={generateToken} className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end">
                             <div className="grid min-w-0 flex-1 gap-1.5">
                                 <Label htmlFor="scim-token-label">{__('New SCIM token label')}</Label>
                                 <Input
@@ -331,7 +354,7 @@ export function IdentityProvisioningSection({ base }) {
                                     maxLength={120}
                                 />
                             </div>
-                            <Button type="submit" busy={creatingToken} data-testid="create-scim-token-btn">
+                            <Button type="submit" busy={creatingToken} className="w-full sm:w-auto" data-testid="create-scim-token-btn">
                                 <Plus className="size-4" aria-hidden />
                                 {__('Generate token')}
                             </Button>
@@ -407,7 +430,7 @@ export function IdentityProvisioningSection({ base }) {
                             min={1}
                             max={365}
                             value={ruleDueDays}
-                            onChange={(v) => setRuleDueDays(String(v ?? ''))}
+                            onChange={(e) => setRuleDueDays(e?.target ? e.target.value : String(e ?? ''))}
                         />
                     </div>
                     <div className="sm:col-span-3">

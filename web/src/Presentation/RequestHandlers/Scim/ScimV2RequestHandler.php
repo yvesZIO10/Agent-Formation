@@ -23,6 +23,7 @@ use Workspace\Application\ScimService;
  * Authenticated strictly via workspace-scoped SHA-256 hashed Bearer tokens (Enterprise tier).
  */
 #[Middleware(SecurityHeadersMiddleware::class)]
+#[Route(path: '/scim/v2/ServiceProviderConfig', method: RequestMethod::GET)]
 #[Route(path: '/scim/v2/Users', method: RequestMethod::GET)]
 #[Route(path: '/scim/v2/Users', method: RequestMethod::POST)]
 #[Route(path: '/scim/v2/Users/[uuid:uid]', method: RequestMethod::GET)]
@@ -32,6 +33,7 @@ use Workspace\Application\ScimService;
 #[Route(path: '/scim/v2/Groups', method: RequestMethod::GET)]
 #[Route(path: '/scim/v2/Groups', method: RequestMethod::POST)]
 #[Route(path: '/scim/v2/Groups/[uuid:gid]', method: RequestMethod::GET)]
+#[Route(path: '/scim/v2/Groups/[uuid:gid]', method: RequestMethod::PUT)]
 #[Route(path: '/scim/v2/Groups/[uuid:gid]', method: RequestMethod::PATCH)]
 #[Route(path: '/scim/v2/Groups/[uuid:gid]', method: RequestMethod::DELETE)]
 class ScimV2RequestHandler implements RequestHandlerInterface
@@ -64,6 +66,10 @@ class ScimV2RequestHandler implements RequestHandlerInterface
         $payload = is_array($decoded) ? $decoded : [];
 
         try {
+            if (str_ends_with($path, '/scim/v2/ServiceProviderConfig')) {
+                return $this->scimJson($this->scim->serviceProviderConfig());
+            }
+
             if (str_contains($path, '/scim/v2/Users')) {
                 $uid = $request->getAttribute('uid');
                 if ($uid === null) {
@@ -111,6 +117,9 @@ class ScimV2RequestHandler implements RequestHandlerInterface
                     status: StatusCode::NO_CONTENT,
                     headers: ['Cache-Control' => 'no-store, private'],
                 );
+            }
+            if ($method === RequestMethod::PUT->value) {
+                return $this->scimJson($this->scim->replaceGroup($workspace, $groupId, $payload));
             }
 
             return $this->scimJson($this->scim->patchGroup($workspace, $groupId, $payload));

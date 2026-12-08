@@ -30,6 +30,7 @@ use User\Domain\Exceptions\InvalidPasswordException;
 use User\Domain\Exceptions\UserNotFoundException;
 use User\Domain\ValueObjects\Role;
 use User\Domain\ValueObjects\Status;
+use Workspace\Application\WorkspaceSsoService;
 
 #[Middleware(CaptchaMiddleware::class)]
 #[Middleware(ClientIpMiddleware::class)]
@@ -46,6 +47,7 @@ class BasicAuthRequestHandler extends AuthApi implements
         private bool $userAccountsEnabled = true,
         private ?SecurityAuditTrail $audit = null,
         private ?TwoFactorService $twoFactor = null,
+        private ?WorkspaceSsoService $sso = null,
     ) {
     }
 
@@ -105,6 +107,16 @@ class BasicAuthRequestHandler extends AuthApi implements
         if ($user->getStatus() !== Status::ACTIVE) {
             $this->recordUserLogin($user, 'denied', 'inactive');
             return new EmptyResponse(StatusCode::UNAUTHORIZED);
+        }
+
+        // Lot 14, PR 14.3: Enforce workspace SSO policy (workspace owners retain break-glass access).
+        $ssoBlock = $this->sso?->isPasswordLoginBlocked($user);
+        if ($ssoBlock !== null) {
+            $this->recordUserLogin($user, 'denied', 'sso_enforced');
+            return new JsonResponse(
+                ['code' => 'sso_enforced', 'message' => $ssoBlock],
+                StatusCode::FORBIDDEN,
+            );
         }
 
         // If user accounts are disabled, only admins can login

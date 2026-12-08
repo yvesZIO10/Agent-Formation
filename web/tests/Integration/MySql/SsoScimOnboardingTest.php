@@ -14,6 +14,7 @@ use Doctrine\DBAL\ParameterType;
 use Learning\Domain\Entities\AssignmentEntity;
 use Learning\Domain\Entities\LessonEntity;
 use User\Domain\Entities\UserEntity;
+use Workspace\Application\WorkspaceSsoService;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Entities\WorkspaceMembershipEntity;
 use Workspace\Domain\ValueObjects\WorkspaceMembershipStatus;
@@ -207,7 +208,69 @@ final class SsoScimOnboardingTest extends HttpTestCase
         $crossGroup = $this->scim('GET', "/scim/v2/Groups/{$groupId}", $otherRawToken);
         self::assertSame(404, $crossGroup['status']);
 
-        // 9. Revoking the SCIM token immediately invalidates it (401).
+        // 9. QA regression checks: ServiceProviderConfig, PUT Group, Entra string boolean "False", owner protection,
+        //    SSO enforce_sso (blocks learner, allows owner break-glass), federated auto-provisioning & C3 manual team add.
+        $spc = $this->scim('GET', '/scim/v2/ServiceProviderConfig', $rawToken);
+        self::assertSame(200, $spc['status']);
+        self::assertTrue($spc['body']['patch']['supported'] ?? false);
+
+        $putGrp = $this->scim('PUT', "/scim/v2/Groups/{$groupId}", $rawToken, [
+            'displayName' => 'Finance & Audit',
+            'members' => [['value' => $scimUserId]],
+        ]);
+        self::assertSame(200, $putGrp['status']);
+        self::assertSame('Finance & Audit', $putGrp['body']['displayName']);
+
+        // Entra ID sends string "False" on PUT -> must suspend (not coerce to true!).
+        $strFalse = $this->scim('PUT', "/scim/v2/Users/{$scimUserId}", $rawToken, ['active' => 'False']);
+        self::assertSame(200, $strFalse['status']);
+        self::assertFalse($strFalse['body']['active'], 'String "False" must suspend user, never coerce to true');
+
+        // Owner cannot be suspended via SCIM (400).
+        $ownerSuspend = $this->scim('DELETE', "/scim/v2/Users/{$this->entCompany->owner->getId()}", $rawToken);
+        self::assertSame(400, $ownerSuspend['status']);
+
+        // Configure SSO on entCompany with enforce_sso=true and test password block + owner break-glass + federated join.
+        $entSso = $this->api('PUT', "/api/workspaces/{$this->entCompany->id()}/sso", $this->entCompany->owner, [
+            'provider' => 'microsoft',
+            'enabled' => true,
+            'tenant_id' => 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+            'allowed_domains' => ['sso-ent.test'],
+            'enforce_sso' => true,
+            'default_role' => 'creator',
+        ]);
+        self::assertSame(200, $entSso['status']);
+
+        $ssoSvc = $this->service(WorkspaceSsoService::class);
+        $entLearner = $this->em()->find(UserEntity::class, $this->entCompany->learner->getId());
+        $entOwner = $this->em()->find(UserEntity::class, $this->entCompany->owner->getId());
+        self::assertNotNull($entLearner);
+        self::assertNotNull($entOwner);
+        self::assertNotNull($ssoSvc->isPasswordLoginBlocked($entLearner), 'Learner must be blocked when enforce_sso=true');
+        self::assertNull($ssoSvc->isPasswordLoginBlocked($entOwner), 'Workspace owner retains break-glass password access');
+
+        // Federated login auto-provisions domain user with default_role='creator' when tenant_id matches.
+        $fedUser = $this->user('koffi@sso-ent.test');
+        $this->em()->flush();
+        self::assertSame(0, $ssoSvc->applyOnFederatedLogin($fedUser, 'microsoft', '99999999-0000-0000-0000-000000000000'), 'Wrong tenant_id must not join');
+        self::assertSame(1, $ssoSvc->applyOnFederatedLogin($fedUser, 'microsoft', 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'), 'Matching domain+tenant must join');
+
+        // Manual team add triggers C3 onboarding rule for the added member.
+        $addTeam = $this->api(
+            'POST',
+            "/api/workspaces/{$this->entCompany->id()}/teams/{$groupId}/members",
+            $this->entCompany->owner,
+            ['user_id' => (string) $fedUser->getId()],
+        );
+        self::assertSame(200, $addTeam['status'], json_encode($addTeam));
+        $this->em()->clear();
+        $fedAssignments = $this->em()->getRepository(AssignmentEntity::class)->findBy([
+            'workspace' => $this->entCompany->workspace->getId(),
+            'user' => $fedUser->getId(),
+        ]);
+        self::assertCount(1, $fedAssignments, 'Manual team add must trigger C3 onboarding rule');
+
+        // 10. Revoking the SCIM token immediately invalidates it (401).
         $rev = $this->api('DELETE', "/api/workspaces/{$this->entCompany->id()}/scim/tokens/{$tokenId}", $this->entCompany->owner);
         self::assertSame(200, $rev['status']);
 

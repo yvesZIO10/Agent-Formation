@@ -39,6 +39,7 @@ final class ScimService
     public const SCHEMA_GROUP = 'urn:ietf:params:scim:schemas:core:2.0:Group';
     public const SCHEMA_LIST = 'urn:ietf:params:scim:api:messages:2.0:ListResponse';
     public const SCHEMA_ERROR = 'urn:ietf:params:scim:api:messages:2.0:Error';
+    public const SCHEMA_SPC = 'urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig';
 
     public function __construct(
         private EntityManagerInterface $em,
@@ -216,14 +217,20 @@ final class ScimService
         if ($last === '') {
             $last = 'SCIM';
         }
-        $active = !array_key_exists('active', $payload) || (bool) $payload['active'];
+        $active = !array_key_exists('active', $payload) || self::parseScimBool($payload['active'], true);
 
+        $isNewUser = false;
         $user = $this->em->getRepository(UserEntity::class)->findOneBy(['email.value' => strtolower($emailStr)]);
         if ($user === null) {
             $cmd = new CreateUserCommand(strtolower($emailStr), $first, $last);
             $cmd->setIsEmailVerified(true);
             /** @var UserEntity $user */
             $user = $this->dispatcher->dispatch($cmd);
+            $isNewUser = true;
+        }
+
+        if (!$active && $workspace->getOwner()->getId()->equals($user->getId())) {
+            throw new InvalidArgumentException('Le propriétaire de l’espace de travail ne peut pas être suspendu via SCIM.');
         }
 
         $membership = $this->em->getRepository(WorkspaceMembershipEntity::class)->findOneBy([
@@ -239,6 +246,10 @@ final class ScimService
                 WorkspaceMembershipOrigin::SCIM,
             );
             $this->em->persist($membership);
+        }
+
+        if ($isNewUser) {
+            $user->setCurrentWorkspace($workspace);
         }
 
         if ($active) {
@@ -263,6 +274,22 @@ final class ScimService
      */
     public function updateUser(WorkspaceEntity $workspace, string $userId, array $payload): array
     {
+        if (Uuid::isValid($userId) && $workspace->getOwner()->getId()->equals(new Id($userId))) {
+            $incomingActive = null;
+            if (array_key_exists('active', $payload)) {
+                $incomingActive = self::parseScimBool($payload['active'], true);
+            } elseif (isset($payload['Operations']) && is_array($payload['Operations'])) {
+                foreach ($payload['Operations'] as $op) {
+                    if (is_array($op) && strtolower(trim((string) ($op['path'] ?? ''))) === 'active') {
+                        $incomingActive = self::parseScimBool($op['value'] ?? true, true);
+                    }
+                }
+            }
+            if ($incomingActive === false) {
+                throw new InvalidArgumentException('Le propriétaire de l’espace de travail ne peut pas être suspendu via SCIM.');
+            }
+        }
+
         $membership = $this->findMembership($workspace, $userId);
         $user = $membership->getUser();
 
@@ -280,7 +307,7 @@ final class ScimService
                 $val = $op['value'] ?? null;
                 if ($path === 'active' || ($path === '' && is_array($val) && array_key_exists('active', $val))) {
                     $rawActive = $path === 'active' ? $val : $val['active'];
-                    $active = is_bool($rawActive) ? $rawActive : filter_var($rawActive, FILTER_VALIDATE_BOOLEAN);
+                    $active = self::parseScimBool($rawActive, true);
                 }
                 if ($path === 'name.givenname' && is_string($val)) {
                     $given = trim($val);
@@ -299,7 +326,7 @@ final class ScimService
             }
         } else {
             if (array_key_exists('active', $payload)) {
-                $active = (bool) $payload['active'];
+                $active = self::parseScimBool($payload['active'], true);
             }
             if (is_array($payload['name'] ?? null)) {
                 if (is_string($payload['name']['givenName'] ?? null)) {
@@ -311,11 +338,22 @@ final class ScimService
             }
         }
 
-        if ($given !== null && $given !== '') {
-            $user->setFirstName(new FirstName($given));
+        if ($active === false && $workspace->getOwner()->getId()->equals($user->getId())) {
+            throw new InvalidArgumentException('Le propriétaire de l’espace de travail ne peut pas être suspendu via SCIM.');
         }
-        if ($family !== null && $family !== '') {
-            $user->setLastName(new LastName($family));
+
+        // Cross-tenant profile protection: only mutate global UserEntity name if SCIM-provisioned and exclusive to this workspace.
+        if (($given !== null && $given !== '') || ($family !== null && $family !== '')) {
+            $canMutateGlobalProfile = $membership->getOrigin() === WorkspaceMembershipOrigin::SCIM
+                && !$this->hasOtherActiveWorkspaceMembership($user, $workspace);
+            if ($canMutateGlobalProfile) {
+                if ($given !== null && $given !== '') {
+                    $user->setFirstName(new FirstName($given));
+                }
+                if ($family !== null && $family !== '') {
+                    $user->setLastName(new LastName($family));
+                }
+            }
         }
 
         if ($active === false) {
@@ -339,9 +377,65 @@ final class ScimService
      */
     public function deactivateUser(WorkspaceEntity $workspace, string $userId): void
     {
+        if (Uuid::isValid($userId) && $workspace->getOwner()->getId()->equals(new Id($userId))) {
+            throw new InvalidArgumentException('Le propriétaire de l’espace de travail ne peut pas être suspendu via SCIM.');
+        }
         $membership = $this->findMembership($workspace, $userId);
         $membership->suspend();
         $this->em->flush();
+    }
+
+    /**
+     * RFC 7643 §5: ServiceProviderConfig discovery document (required by Entra ID & Okta test connections).
+     *
+     * @return array<string,mixed>
+     */
+    public function serviceProviderConfig(): array
+    {
+        return [
+            'schemas' => [self::SCHEMA_SPC],
+            'patch' => ['supported' => true],
+            'bulk' => ['supported' => false, 'maxOperations' => 0, 'maxPayloadSize' => 0],
+            'filter' => ['supported' => true, 'maxResults' => 100],
+            'changePassword' => ['supported' => false],
+            'sort' => ['supported' => false],
+            'etag' => ['supported' => false],
+            'authenticationSchemes' => [
+                [
+                    'type' => 'oauthbearertoken',
+                    'name' => 'OAuth Bearer Token',
+                    'description' => 'Authentication scheme using a workspace-scoped SCIM Bearer token.',
+                    'primary' => true,
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * Replaces a SCIM Group (`PUT /scim/v2/Groups/{id}`) including `displayName` and full `members` set.
+     *
+     * @param array<string,mixed> $payload
+     * @return array<string,mixed>
+     */
+    public function replaceGroup(WorkspaceEntity $workspace, string $groupId, array $payload): array
+    {
+        $team = $this->findTeam($workspace, $groupId);
+        if (is_string($payload['displayName'] ?? null) && trim($payload['displayName']) !== '') {
+            $team->rename(new Name(trim($payload['displayName'])));
+        }
+        $addedUsers = $this->syncGroupMembers(
+            $workspace,
+            $team,
+            is_array($payload['members'] ?? null) ? $payload['members'] : [],
+            'replace',
+        );
+        $this->em->flush();
+
+        foreach ($addedUsers as $u) {
+            $this->onboardingRules->applyForUser($workspace, $u, $team);
+        }
+
+        return $this->scimGroupResource($team);
     }
 
     /** @return array<string,mixed> */
@@ -573,6 +667,34 @@ final class ScimService
         }
 
         return '';
+    }
+
+    private static function parseScimBool(mixed $value, bool $default = true): bool
+    {
+        if (is_bool($value)) {
+            return $value;
+        }
+        $parsed = filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+
+        return $parsed ?? $default;
+    }
+
+    private function hasOtherActiveWorkspaceMembership(UserEntity $user, WorkspaceEntity $currentWorkspace): bool
+    {
+        return (bool) $this->scope->global(function () use ($user, $currentWorkspace): bool {
+            /** @var list<WorkspaceMembershipEntity> $all */
+            $all = $this->em->getRepository(WorkspaceMembershipEntity::class)->findBy([
+                'user' => $user,
+                'status' => WorkspaceMembershipStatus::ACTIVE,
+            ]);
+            foreach ($all as $m) {
+                if (!$m->getWorkspace()->getId()->equals($currentWorkspace->getId())) {
+                    return true;
+                }
+            }
+
+            return false;
+        });
     }
 
     /** @return array<string,mixed> */

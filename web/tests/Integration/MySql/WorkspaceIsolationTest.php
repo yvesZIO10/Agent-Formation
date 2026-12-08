@@ -457,6 +457,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
     /** Nothing of a company behind them: catalog, health, login, callbacks. */
     private const OUTSIDE = [
         // Lot 14, PR 14.3: SCIM 2.0 Bearer-authenticated provisioning endpoints (cross-tenant isolation verified in SsoScimOnboardingTest).
+        'GET /scim/v2/ServiceProviderConfig',
         'GET /scim/v2/Users',
         'POST /scim/v2/Users',
         'GET /scim/v2/Users/[uuid:uid]',
@@ -466,6 +467,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /scim/v2/Groups',
         'POST /scim/v2/Groups',
         'GET /scim/v2/Groups/[uuid:gid]',
+        'PUT /scim/v2/Groups/[uuid:gid]',
         'PATCH /scim/v2/Groups/[uuid:gid]',
         'DELETE /scim/v2/Groups/[uuid:gid]',
         'GET /*',
