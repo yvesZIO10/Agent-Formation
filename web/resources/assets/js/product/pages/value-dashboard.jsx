@@ -97,7 +97,9 @@ export function ValueDashboardPanel({ base }) {
                         <ShieldCheck className="size-3.5 text-primary" aria-hidden />
                         {__('Compliance rate')}
                     </span>
-                    <p className="text-2xl font-semibold tabular-nums text-label-1">{`${compliance.compliance_rate ?? 0} %`}</p>
+                    <p className="text-2xl font-semibold tabular-nums text-label-1">
+                        {compliance.compliance_rate === null || compliance.compliance_rate === undefined ? '—' : `${compliance.compliance_rate} %`}
+                    </p>
                     <p className="text-xs text-label-3">
                         {__(':done of :total completions', { done: learning.completions ?? 0, total: learning.enrollments ?? 0 })}
                     </p>

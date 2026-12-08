@@ -101,11 +101,16 @@ final class CourseGovernanceAuditValueTest extends HttpTestCase
         self::assertSame(200, $done['status']);
         $this->service(Certificates::class)->deliver();
 
+        $mine = $this->api('GET', "/api/workspaces/{$this->proCompany->id()}/certificates/mine", $this->proCompany->learner);
+        self::assertSame(200, $mine['status']);
+        self::assertCount(1, $mine['body']['data'] ?? [], 'A real certificate must be issued before audit export');
+        $certCode = (string) $mine['body']['data'][0]['code'];
+
         // Creator (non-manager) cannot download Audit Dossier (403).
         $creatorCsv = $this->request('GET', "/api/workspaces/{$this->proCompany->id()}/audit-dossier.csv", $this->proCompany->creator);
         self::assertSame(403, $creatorCsv->getStatusCode());
 
-        // Owner downloads CSV -> 200, security headers, formula cell prefixed with single quote.
+        // Owner downloads CSV -> 200, security headers, formula cell prefixed with single quote, real certificate present, French statuses.
         $csvRes = $this->request('GET', "/api/workspaces/{$this->proCompany->id()}/audit-dossier.csv", $this->proCompany->owner);
         self::assertSame(200, $csvRes->getStatusCode());
         self::assertStringContainsString('text/csv', $csvRes->getHeaderLine('Content-Type'));
@@ -113,13 +118,16 @@ final class CourseGovernanceAuditValueTest extends HttpTestCase
         self::assertSame('nosniff', $csvRes->getHeaderLine('X-Content-Type-Options'));
         $csvBody = (string) $csvRes->getBody();
         self::assertStringContainsString("'=CMD|", $csvBody);
+        self::assertStringContainsString($certCode, $csvBody);
+        self::assertStringContainsString('Aucune / À jour', $csvBody);
 
-        // Unit check on all dangerous CSV prefixes
+        // Unit check on all dangerous CSV prefixes (including leading newline)
         self::assertSame("'=1+1", AuditDossier::sanitizeCsvCell('=1+1'));
         self::assertSame("'+1+1", AuditDossier::sanitizeCsvCell('+1+1'));
         self::assertSame("'-2+3", AuditDossier::sanitizeCsvCell('-2+3'));
         self::assertSame("'@SUM(A1:A2)", AuditDossier::sanitizeCsvCell('@SUM(A1:A2)'));
         self::assertSame("'\tcmd", AuditDossier::sanitizeCsvCell("\tcmd"));
+        self::assertSame("'\n=CMD()", AuditDossier::sanitizeCsvCell("\n=CMD()"));
         self::assertSame('Normal text', AuditDossier::sanitizeCsvCell('Normal text'));
 
         // Owner downloads PDF -> 200, valid %PDF header, security headers.
@@ -299,7 +307,7 @@ final class CourseGovernanceAuditValueTest extends HttpTestCase
         self::assertSame(201, $add1['status'], json_encode($add1));
         $lessonId = (string) $add1['body']['data']['sections'][0]['lessons'][0]['id'];
 
-        $pub = $this->api('POST', "/api/workspaces/{$company->id()}/courses/{$courseId}/publish", $company->creator);
+        $pub = $this->api('PATCH', "/api/workspaces/{$company->id()}/courses/{$courseId}", $company->creator, ['status' => 'published']);
         self::assertSame(200, $pub['status'], json_encode($pub));
 
         return [$courseId, $lessonId];

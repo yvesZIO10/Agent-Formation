@@ -58,7 +58,7 @@ final class GetValueReportTool implements ConversationTool, AgentToolInterface
         }
         $period = is_string($input['period'] ?? null) ? $input['period'] : '90d';
 
-        return $this->dashboard->report($context->workspace, $period);
+        return $this->dashboard->report($context->workspace, $period) + ['url' => '/app/value'];
     }
 
     public function call(ConversationEntity $conversation, UserEntity $user, array $input): array
@@ -69,6 +69,6 @@ final class GetValueReportTool implements ConversationTool, AgentToolInterface
         }
         $period = is_string($input['period'] ?? null) ? $input['period'] : '90d';
 
-        return $this->dashboard->report($conversation->getWorkspace(), $period);
+        return $this->dashboard->report($conversation->getWorkspace(), $period) + ['url' => '/app/value'];
     }
 }

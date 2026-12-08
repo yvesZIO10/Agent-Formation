@@ -53064,3 +53064,9 @@ msgstr "Aucune activité de formation enregistrée pour le moment."
 
 msgid "Updated on :date"
 msgstr "Mis à jour le :date"
+
+msgid "Value & compliance report"
+msgstr "Rapport Valeur & conformité"
+
+msgid "See Value & Audit"
+msgstr "Voir Valeur & Audit"

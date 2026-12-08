@@ -157,7 +157,7 @@ final class AuditDossier
                 'learner_name' => $learner,
                 'learner_email' => (string) ($r['email'] ?? ''),
                 'version_number' => (int) ($r['version_number'] ?? 1),
-                'issued_at' => isset($r['issued_at']) ? (new DateTimeImmutable((string) $r['issued_at']))->getTimestamp() : null,
+                'issued_at' => self::toUnixTimestamp($r['issued_at'] ?? null),
                 'revoked' => $r['revoked_at'] !== null,
             ];
         }
@@ -246,7 +246,7 @@ final class AuditDossier
                 'FORMATION',
                 $c['title'],
                 $c['version_label'],
-                $c['approval_status'] . ' / ' . $c['freshness_status'],
+                self::approvalLabelFr((string) $c['approval_status']) . ' / ' . self::freshnessLabelFr((string) $c['freshness_status']),
                 $c['approved_by_name'] ?? '',
                 sprintf('%d cert. · %d/%d delta', $c['certificates'], $c['deltas_completed'], $c['deltas_completed'] + $c['deltas_pending']),
                 $c['review_due_at'] ? date('Y-m-d', (int) $c['review_due_at']) : '',
@@ -268,14 +268,15 @@ final class AuditDossier
         }
 
         foreach ($data['approvals'] as $app) {
+            $statusFr = self::approvalLabelFr((string) $app['status']);
             $writeRow([
                 'APPROBATION',
                 $app['course_title'],
                 'v' . $app['version_number'],
-                $app['status'],
+                $statusFr,
                 ($app['requested_by'] !== '' ? 'Demande: ' . $app['requested_by'] : '')
                     . ($app['decided_by'] ? ' · Décision: ' . $app['decided_by'] : ''),
-                $app['status'],
+                $statusFr,
                 $app['decided_at']
                     ? date('Y-m-d H:i', (int) $app['decided_at'])
                     : ($app['requested_at'] ? date('Y-m-d H:i', (int) $app['requested_at']) : ''),
@@ -301,7 +302,7 @@ final class AuditDossier
     }
 
     /**
-     * Neutralizes spreadsheet Formula Injection (`=`, `+`, `-`, `@`, `\t`, `\r`) in CSV cells.
+     * Neutralizes spreadsheet Formula Injection (`=`, `+`, `-`, `@`, `\t`, `\r`, `\n`) in CSV cells.
      */
     public static function sanitizeCsvCell(string $value): string
     {
@@ -310,12 +311,44 @@ final class AuditDossier
             return '';
         }
         $first = $clean[0];
-        $trimmedFirst = ltrim($clean, ' ')[0] ?? '';
+        $trimmedFirst = ltrim($clean, " \t\r\n")[0] ?? '';
         $dangerous = ['=', '+', '-', '@', "\t", "\r"];
         if (in_array($first, $dangerous, true) || in_array($trimmedFirst, $dangerous, true)) {
             return "'" . $clean;
         }
 
         return $clean;
+    }
+
+    private static function toUnixTimestamp(mixed $raw): ?int
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+        if (is_int($raw) || (is_string($raw) && ctype_digit($raw))) {
+            return (int) $raw;
+        }
+
+        return (new DateTimeImmutable((string) $raw))->getTimestamp();
+    }
+
+    private static function approvalLabelFr(string $status): string
+    {
+        return match ($status) {
+            'approved' => 'Approuvée',
+            'pending' => 'En attente',
+            'rejected' => 'Rejetée',
+            default => 'Aucune',
+        };
+    }
+
+    private static function freshnessLabelFr(string $status): string
+    {
+        return match ($status) {
+            'fresh' => 'À jour',
+            'aging' => 'À revoir',
+            'stale' => 'Obsolète',
+            default => $status,
+        };
     }
 }

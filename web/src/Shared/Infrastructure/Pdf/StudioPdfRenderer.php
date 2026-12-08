@@ -270,11 +270,17 @@ final class StudioPdfRenderer
             );
             $steps = [];
             foreach (is_array($auditData['courses'] ?? null) ? $auditData['courses'] : [] as $c) {
+                $statusFr = match ((string) ($c['approval_status'] ?? 'none')) {
+                    'approved' => 'Approuvée',
+                    'pending' => 'En attente',
+                    'rejected' => 'Rejetée',
+                    default => 'Aucune',
+                };
                 $steps[] = [
                     'title' => PdfText::cleanPlain((string) ($c['title'] ?? 'Formation')) . ' (' . (string) ($c['version_label'] ?? 'v1.0') . ')',
                     'comment' => sprintf(
                         'Approbation : %s · Inscrits : %d · Terminés : %d · Attestations : %d',
-                        (string) ($c['approval_status'] ?? 'none'),
+                        $statusFr,
                         (int) ($c['enrolled'] ?? 0),
                         (int) ($c['completed'] ?? 0),
                         (int) ($c['certificates'] ?? 0),

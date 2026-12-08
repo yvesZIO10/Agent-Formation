@@ -1218,6 +1218,7 @@ class ConversationTurns
             'manage_course_lessons' => 'Mise à jour du programme de formation…',
             'write_quiz' => 'Création du quiz…',
             'who_is_late' => 'Vérification du suivi des apprenants…',
+            'get_value_report' => 'Calcul du tableau de bord Valeur & conformité…',
             'open_questions', 'list_learner_questions' => 'Lecture des questions des apprenants…',
             'list_app_endpoints' => 'Vérification des actions disponibles dans l\'application…',
             'navigate_app' => 'Ouverture de la page demandée…',

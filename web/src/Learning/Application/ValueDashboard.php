@@ -110,11 +110,18 @@ final class ValueDashboard
             $enrollTypes,
         );
 
+        $certParams = [$wsBin];
+        $certTypes = [ParameterType::BINARY];
+        $certDateClause = '';
+        if ($since !== null) {
+            $certDateClause = ' AND issued_at >= ?';
+            $certParams[] = $since->getTimestamp();
+            $certTypes[] = ParameterType::INTEGER;
+        }
         $certsIssued = (int) $conn->fetchOne(
-            'SELECT COUNT(*) FROM certificate WHERE workspace_id = ? AND revoked_at IS NULL'
-            . ($sinceStr !== null ? ' AND issued_at >= ?' : ''),
-            $enrollParams,
-            $enrollTypes,
+            'SELECT COUNT(*) FROM certificate WHERE workspace_id = ? AND revoked_at IS NULL' . $certDateClause,
+            $certParams,
+            $certTypes,
         );
 
         // 3. Delta recertification & assignments compliance
@@ -131,27 +138,27 @@ final class ValueDashboard
         $deltasPending = $deltasTotal - $deltasCompleted;
 
         $complianceRate = $enrollments > 0
-            ? (int) round(($completions / $enrollments) * 100)
-            : ($deltasTotal > 0 ? (int) round(($deltasCompleted / $deltasTotal) * 100) : 100);
+            ? min(100, (int) round(($completions / $enrollments) * 100))
+            : ($deltasTotal > 0 ? min(100, (int) round(($deltasCompleted / $deltasTotal) * 100)) : null);
 
         // 4. Authoring & Support hours saved (Brief C1)
         $tutorialsProduced = (int) $conn->fetchOne(
-            'SELECT COUNT(*) FROM media_asset WHERE workspace_id = ?'
+            "SELECT COUNT(*) FROM media_asset WHERE workspace_id = ? AND status = 'ready'"
             . ($sinceStr !== null ? ' AND created_at >= ?' : ''),
             $enrollParams,
             $enrollTypes,
         );
         $simulationsCount = (int) $conn->fetchOne(
-            "SELECT COUNT(*) FROM lesson l INNER JOIN course_section cs ON cs.id = l.section_id INNER JOIN course c ON c.id = cs.course_id WHERE c.workspace_id = ? AND l.type = 'simulation'",
+            "SELECT COUNT(*) FROM lesson WHERE workspace_id = ? AND type = 'simulation'",
             [$wsBin],
             [ParameterType::BINARY],
         );
 
         $schemaManager = $conn->createSchemaManager();
         $sopCount = 0;
-        if ($schemaManager->tablesExist(['kb_document'])) {
+        if ($schemaManager->tablesExist(['kb_item'])) {
             $sopCount = (int) $conn->fetchOne(
-                'SELECT COUNT(*) FROM kb_document WHERE workspace_id = ?',
+                "SELECT COUNT(*) FROM kb_item WHERE workspace_id = ? AND kind = 'sop' AND active = 1",
                 [$wsBin],
                 [ParameterType::BINARY],
             );
@@ -161,13 +168,13 @@ final class ValueDashboard
         $unansweredGaps = 0;
         if ($schemaManager->tablesExist(['learner_question'])) {
             $questionsAnswered = (int) $conn->fetchOne(
-                'SELECT COUNT(*) FROM learner_question WHERE workspace_id = ? AND answered = 1'
+                "SELECT COUNT(*) FROM learner_question WHERE workspace_id = ? AND status = 'answered'"
                 . ($sinceStr !== null ? ' AND created_at >= ?' : ''),
                 $enrollParams,
                 $enrollTypes,
             );
             $unansweredGaps = (int) $conn->fetchOne(
-                'SELECT COUNT(*) FROM learner_question WHERE workspace_id = ? AND answered = 0'
+                "SELECT COUNT(*) FROM learner_question WHERE workspace_id = ? AND status = 'unanswered' AND (handled IS NULL OR handled = 'requested')"
                 . ($sinceStr !== null ? ' AND created_at >= ?' : ''),
                 $enrollParams,
                 $enrollTypes,
@@ -210,7 +217,7 @@ final class ValueDashboard
                 'approval_status' => (string) ($r['approval_status'] ?? 'none'),
                 'enrolled' => $enr,
                 'completed' => $comp,
-                'completion_rate' => $enr > 0 ? (int) round(($comp / $enr) * 100) : 0,
+                'completion_rate' => $enr > 0 ? min(100, (int) round(($comp / $enr) * 100)) : 0,
             ];
         }
 
@@ -237,7 +244,7 @@ final class ValueDashboard
                 'active_learners' => $activeLearners,
                 'enrollments' => $enrollments,
                 'completions' => $completions,
-                'completion_rate' => $enrollments > 0 ? (int) round(($completions / $enrollments) * 100) : 0,
+                'completion_rate' => $enrollments > 0 ? min(100, (int) round(($completions / $enrollments) * 100)) : 0,
                 'certificates_issued' => $certsIssued,
             ],
             'compliance' => [
