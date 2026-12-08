@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Cpu, HardDrive, MonitorSmartphone, PauseCircle, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Cpu, Download, Globe, HardDrive, MonitorSmartphone, PauseCircle, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader, useListTools } from '../common';
+import { ActionMenuButton, ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader, useListTools } from '../common';
 import { api, boot, canManage, canSeeTeams, cn, dateTimeOf, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Input, Label, Textarea } from '../ui/input';
-import { Badge, Card, badgeLink } from '../ui/misc';
+import { Badge, Card } from '../ui/misc';
 import { PausedRequestCard } from '../ui/paused-request-card';
 import { CloudBrowserSessionsSection } from './CloudBrowserSessionsSection';
 
@@ -34,26 +34,11 @@ const fmtDisk = (mb) => {
     return mb >= 1024 ? `${(mb / 1024).toFixed(1)} Go` : `${mb} Mo`;
 };
 
-function InstallAgent() {
-    const { store, installer } = boot.agent ?? {};
-    if (!store && !installer) {
-        return null;
-    }
-    return (
-        <Card className="mb-4 flex flex-wrap items-center gap-3 p-4" data-testid="install-agent">
-            <p className="min-w-0 flex-1 text-sm text-muted-foreground">{__('Install the agent on your PC, then pair it.')}</p>
-            {store && <Button asChild size="sm"><a href={store} target="_blank" rel="noopener noreferrer">{__('Get it from the Microsoft Store')}</a></Button>}
-            {installer && <a href={installer} target="_blank" rel="noopener noreferrer" className={badgeLink}>{__('Fallback installer')}</a>}
-        </Card>
-    );
-}
-
 const openAgent = (action, values) => {
     window.location.href = `agent-formation://${action}?${new URLSearchParams(values)}`;
 };
 
-function PairWorkstation({ workspace, reload }) {
-    const [open, setOpen] = useState(false);
+function PairWorkstation({ workspace, reload, open, onOpenChange }) {
     const [pairing, setPairing] = useState(null);
     const path = `/api/workspaces/${workspace.id}/workstations`;
     const link = (code) => openAgent('appairer', { adresse: window.location.origin, code });
@@ -78,7 +63,7 @@ function PairWorkstation({ workspace, reload }) {
     }, [pairing]);
 
     const change = (next) => {
-        setOpen(next);
+        onOpenChange(next);
         if (!next) {
             setPairing(null);
             reload();
@@ -87,7 +72,6 @@ function PairWorkstation({ workspace, reload }) {
 
     return (
         <Dialog open={open} onOpenChange={change}>
-            <Button onClick={() => setOpen(true)}>{__('Pair my PC')}</Button>
             <DialogContent title={__('Pair my PC')} description={__('Your PC will make your tutorials, and only yours. The code works once, for 10 minutes.')}>
                 {pairing
                     ? (
@@ -255,6 +239,9 @@ export function Workstations() {
     const manager = canManage(role);
     const path = `/api/workspaces/${workspace.id}/workstations`;
     const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', path) : null), workspace.id);
+    const [pairOpen, setPairOpen] = useState(false);
+    const [cloudConnectOpen, setCloudConnectOpen] = useState(false);
+    const { store: agentStore, installer: agentInstaller } = boot.agent ?? {};
 
     // Live refresh every 15 seconds while viewing the supervision page.
     const list = useListTools({ text: (w) => `${w.name} ${w.user?.name ?? ''} ${w.owner?.name ?? ''}`, placeholder: 'Rechercher un poste', testId: 'workstations-tools' });
@@ -268,6 +255,43 @@ export function Workstations() {
         return <><PageHeader title={__('Workstations')} /><Forbidden /></>;
     }
 
+    const addMenuItems = [
+        {
+            key: 'pair-pc',
+            icon: MonitorSmartphone,
+            label: __('Pair my PC'),
+            description: __('Link a Windows PC with the agent installed'),
+            testId: 'workstations-pair-pc',
+            onSelect: () => setPairOpen(true),
+        },
+        {
+            key: 'cloud-site',
+            icon: Globe,
+            label: __('Connect a website'),
+            description: __('Isolated cloud session, no install required'),
+            testId: 'connect-cloud-site',
+            onSelect: () => setCloudConnectOpen(true),
+        },
+        (agentStore || agentInstaller) && { type: 'separator' },
+        (agentStore || agentInstaller) && { type: 'label', label: __('Windows agent') },
+        agentStore && {
+            key: 'install-store',
+            icon: Download,
+            label: __('Get it from the Microsoft Store'),
+            href: agentStore,
+            external: true,
+            testId: 'install-agent-store',
+        },
+        agentInstaller && {
+            key: 'install-fallback',
+            icon: Download,
+            label: __('Fallback installer'),
+            href: agentInstaller,
+            external: true,
+            testId: 'install-agent-fallback',
+        },
+    ];
+
     return (
         <>
             <PageHeader title={__('Workstations')}>
@@ -275,12 +299,22 @@ export function Workstations() {
                     <Button variant="ghost" size="icon" onClick={reload} aria-label={__('Refresh')}>
                         <RefreshCw aria-hidden />
                     </Button>
-                    <PairWorkstation workspace={workspace} reload={reload} />
+                    <ActionMenuButton
+                        label={__('Add')}
+                        testId="workstations-add-menu"
+                        menuClassName="w-72"
+                        items={addMenuItems}
+                    />
                 </div>
             </PageHeader>
-            <InstallAgent />
+            <PairWorkstation workspace={workspace} reload={reload} open={pairOpen} onOpenChange={setPairOpen} />
             <PausedRequests workspace={workspace} />
-            <CloudBrowserSessionsSection workspace={workspace} />
+            <CloudBrowserSessionsSection
+                workspace={workspace}
+                connectOpen={cloudConnectOpen}
+                onConnectOpenChange={setCloudConnectOpen}
+                hideConnectButton
+            />
             <SupervisionStrip summary={data?.summary} />
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}

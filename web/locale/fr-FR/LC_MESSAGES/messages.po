@@ -54240,3 +54240,12 @@ msgstr "Forfaits"
 
 msgid "Local raw"
 msgstr "Rushs locaux"
+
+msgid "Link a Windows PC with the agent installed"
+msgstr "Relier un PC Windows équipé de l’agent"
+
+msgid "Isolated cloud session, no install required"
+msgstr "Session cloud isolée, sans installation"
+
+msgid "Windows agent"
+msgstr "Agent Windows"
