@@ -6,6 +6,7 @@ namespace Presentation\RequestHandlers\Api;
 
 use Assistant\Application\CopilotResolver;
 use Assistant\Application\CopilotTokenService;
+use Assistant\Domain\Exceptions\VisualCaptureNotEnabledException;
 use Billing\Application\Services\PlanEntitlements;
 use Billing\Domain\Exceptions\FeatureNotIncludedException;
 use Easy\Http\Message\RequestMethod;
@@ -56,11 +57,18 @@ class CopilotExtensionRequestHandler implements RequestHandlerInterface
         $path = $request->getUri()->getPath();
 
         if (str_ends_with($path, '/ext/config')) {
+            $desktopEnabled = $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_COPILOT_DESKTOP);
+            $autoPiiBlur = $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_PII_AUTO_BLUR)
+                && $workspace->isAutoPiiBlur();
+
             return $this->json([
                 'data' => [
                     'workspace_id' => (string) $workspace->getId()->getValue(),
                     'workspace_name' => $workspace->getName()->value,
                     'plan_enabled' => $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_COPILOT_WEB),
+                    'desktop_enabled' => $desktopEnabled,
+                    'desktop_visual_opt_in' => $desktopEnabled && $workspace->isCopilotDesktopVisualOptIn(),
+                    'auto_pii_blur' => $autoPiiBlur,
                     'allowed_domains' => $workspace->getCopilotAllowedDomains(),
                     'token_label' => $token->getLabel(),
                 ],
@@ -89,11 +97,24 @@ class CopilotExtensionRequestHandler implements RequestHandlerInterface
                 return $this->json(['data' => ['recorded' => true]]);
             }
 
-            // Extension channel is always web and strictly enforces enterprise domain allowlist
+            $channel = strtolower(trim((string) ($payload['channel'] ?? 'web')));
+            if ($channel === 'desktop') {
+                $payload['channel'] = 'desktop';
+                $result = $this->resolver->resolve($workspace, $user, $payload);
+
+                return $this->json(['data' => $result]);
+            }
+
+            // Browser extension channel strictly enforces enterprise domain allowlist (and forbids visual capture)
             $payload['channel'] = 'web';
             $result = $this->resolver->resolveForExtension($workspace, $user, $payload);
 
             return $this->json(['data' => $result]);
+        } catch (VisualCaptureNotEnabledException $e) {
+            return $this->json(
+                ['message' => ProviderNames::hide($e->getMessage()), 'code' => 'visual_capture_not_enabled'],
+                StatusCode::FORBIDDEN,
+            );
         } catch (FeatureNotIncludedException $e) {
             return $this->json(
                 ['message' => ProviderNames::hide($e->getMessage()), 'code' => 'feature_not_included'],

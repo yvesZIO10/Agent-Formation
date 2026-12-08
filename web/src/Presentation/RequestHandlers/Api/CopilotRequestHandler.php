@@ -6,6 +6,7 @@ namespace Presentation\RequestHandlers\Api;
 
 use Assistant\Application\CopilotResolver;
 use Assistant\Application\CopilotTokenService;
+use Assistant\Domain\Exceptions\VisualCaptureNotEnabledException;
 use Billing\Application\Services\PlanEntitlements;
 use Billing\Domain\Exceptions\FeatureNotIncludedException;
 use Easy\Http\Message\RequestMethod;
@@ -70,6 +71,7 @@ class CopilotRequestHandler extends Api implements RequestHandlerInterface
                             'tokens' => $this->tokens->listTokens($workspace, $user, $scopeAll),
                             'can_manage_workspace' => $isManager,
                             'plan_enabled' => $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_COPILOT_WEB),
+                            'desktop_enabled' => $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_COPILOT_DESKTOP),
                             'allowed_domains' => $workspace->getCopilotAllowedDomains(),
                         ],
                     ]);
@@ -112,6 +114,11 @@ class CopilotRequestHandler extends Api implements RequestHandlerInterface
             $result = $this->resolver->resolve($workspace, $user, $payload);
 
             return $this->json(['data' => $result]);
+        } catch (VisualCaptureNotEnabledException $e) {
+            return $this->json(
+                ['message' => ProviderNames::hide($e->getMessage()), 'code' => 'visual_capture_not_enabled'],
+                StatusCode::FORBIDDEN,
+            );
         } catch (FeatureNotIncludedException $e) {
             return $this->json(
                 ['message' => ProviderNames::hide($e->getMessage()), 'code' => 'feature_not_included'],

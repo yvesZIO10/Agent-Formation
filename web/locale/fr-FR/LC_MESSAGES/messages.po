@@ -53517,3 +53517,48 @@ msgstr "Chargement des domaines autorisés…"
 
 msgid "Only a company administrator can edit allowed business domains."
 msgstr "Seul un administrateur de l’entreprise peut modifier les domaines métier autorisés."
+
+msgid "Explicit visual capture enabled for Windows Desktop Copilot."
+msgstr "Capture visuelle sur clic explicite activée pour le Copilote Bureau Windows."
+
+msgid "Explicit visual capture disabled for Windows Desktop Copilot."
+msgstr "Capture visuelle sur clic explicite désactivée pour le Copilote Bureau Windows."
+
+msgid "Command copied."
+msgstr "Commande copiée."
+
+msgid "Windows Desktop Copilot (Learner PC)"
+msgstr "Copilote Bureau Windows (Poste Apprenant)"
+
+msgid "Enterprise included"
+msgstr "Inclus Entreprise"
+
+msgid "Enterprise plan"
+msgstr "Forfait Entreprise"
+
+msgid "Auto PII blur active"
+msgstr "Floutage PII auto actif"
+
+msgid "Deploy the read-only MSIX Learner profile on Windows PCs. Learners press Alt+Space to get step-by-step guidance: only the active software name and window title are read, with zero background screenshots and non-blocking click-through highlights."
+msgstr "Déployez le profil MSIX « Poste Apprenant (Copilote seul) » en lecture seule sur vos PC Windows. L’apprenant appuie sur Alt+Espace pour être guidé pas à pas : seuls le nom du logiciel actif et le titre de fenêtre sont lus, sans aucune capture d’écran en arrière-plan et avec un surlignage transparent aux clics."
+
+msgid "Loading Windows Desktop settings…"
+msgstr "Chargement des réglages Bureau Windows…"
+
+msgid "The Windows Desktop Copilot (MSIX Learner profile) is included in the Enterprise plan."
+msgstr "Le Copilote Bureau Windows (profil MSIX Poste Apprenant) est inclus dans le forfait Entreprise."
+
+msgid "Allow on-demand visual capture on explicit click"
+msgstr "Autoriser la capture visuelle sur clic explicite"
+
+msgid "Off by default. Even when enabled, the agent never captures the screen in the background: a visual capture is only taken if the learner explicitly clicks to ask for visual help."
+msgstr "Désactivée par défaut. Même activée, l’agent ne capture jamais l’écran en arrière-plan : une capture visuelle n’est prise que si l’apprenant clique explicitement pour demander une aide visuelle."
+
+msgid "Only a company administrator can change this setting."
+msgstr "Seul un administrateur de l’entreprise peut modifier ce réglage."
+
+msgid "Launch command (MSIX Learner profile)"
+msgstr "Commande de lancement (profil MSIX Poste Apprenant)"
+
+msgid "This same personal key also connects the Windows Desktop Copilot (Alt+Space)."
+msgstr "Cette même clé personnelle permet aussi de connecter le Copilote Bureau Windows (Alt+Espace)."

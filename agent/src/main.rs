@@ -3,6 +3,7 @@
 // agent-formation:// (main rattache la console du terminal qui le lance, pour les commandes à la main).
 #![windows_subsystem = "windows"]
 mod claude;
+mod copilote;
 mod ecran;
 mod envoi;
 mod explorer;
@@ -52,6 +53,8 @@ agent-formation identifiant <site>
     Ouvre la fenêtre de Windows où vous tapez l'identifiant de l'agent pour ce site. Il reste dans le coffre de Windows.
 agent-formation appairer <adresse de la plateforme> <code>
     Le code vient de la page Postes. Le jeton du poste va dans le coffre de Windows.
+agent-formation copilote --serveur <url> --cle <dbx_cop_...> [--profil apprenant]
+    Profil MSIX Poste Apprenant (Copilote seul) : Alt+Espace, lecture processus/titre sans capture par défaut.
 agent-formation servir <dossier de travail> --openscreen <exe> [--openscreen-arg <a>]...
     Prend les demandes de la plateforme : explore et propose le guide, puis filme celui qu'une personne a validé.
     Le logiciel vient de la demande, Claude passe par la plateforme : aucune clé sur le poste.
@@ -952,6 +955,7 @@ fn main() -> ExitCode {
     };
     let resultat = match args.as_slice() {
         [commande, adresse, code] if commande == "appairer" => appairer(adresse, code),
+        [commande, reste @ ..] if commande == "copilote" => copilote::demarrer(reste),
         [commande, site] if commande == "identifiant" => identifiant(site),
         [commande, url] if commande == "lien" => lien(url),
         // Sans argument : la tâche de démarrage du paquet du Store, qui ne peut en passer aucun.

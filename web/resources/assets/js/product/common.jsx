@@ -145,7 +145,7 @@ export function SideSubMenuLayout({
     };
 
     return (
-        <div className={cn('flex flex-col gap-6 md:flex-row md:items-start md:gap-8 lg:gap-10', className)}>
+        <div className={cn('flex min-w-0 flex-col gap-6 md:flex-row md:items-start md:gap-8 lg:gap-10', className)}>
             <nav
                 role="tablist"
                 aria-label={ariaLabel}
