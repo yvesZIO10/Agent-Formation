@@ -127,6 +127,11 @@ final class Simulations
             ];
         }
 
+        $targetUrl = $lesson->getVideo()?->getTrainingRequest()->getUrl();
+        $hasValidTargetUrl = is_string($targetUrl) && trim($targetUrl) !== '';
+        $mirrorN2Available = $hasValidTargetUrl
+            && $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_MIRROR_N2);
+
         return [
             'lesson_id' => $lessonId,
             'title' => ProviderNames::hide($lesson->getTitle()),
@@ -136,6 +141,8 @@ final class Simulations
             'step_count' => count($steps),
             'steps' => $steps,
             'summary' => $this->summaryForLearner($lesson, $user),
+            'mirror_n2_available' => $mirrorN2Available,
+            'mirror_n2_max_seconds' => \Learning\Domain\Entities\MirrorSandboxSessionEntity::MAX_DURATION_SECONDS,
         ];
     }
 

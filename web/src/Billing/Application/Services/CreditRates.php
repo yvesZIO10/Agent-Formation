@@ -73,6 +73,7 @@ final class CreditRates
         'storage:gb_month' => ['platform', 'Stockage des fichiers', 1, 'Go par mois', 0.015, null],
         'email:message' => ['platform', 'E-mails envoyés', 1000, 'e-mails', null, null],
         'browser:cloud_capture:minute' => ['platform', 'Capture web cloud (navigateur isolé)', 1, 'minute', 0.04, '2026-12-07'],
+        'browser:mirror_n2:minute' => ['platform', 'Bac à sable Mirror Niveau 2 (navigateur éphémère)', 1, 'minute', 0.06, '2026-12-08'],
     ];
 
     public function __construct(
