@@ -39,12 +39,17 @@ class McpServerRequestHandler implements RequestHandlerInterface
         $authHeader = $request->getHeaderLine('Authorization');
         $token = $this->mcp->authenticateBearer($authHeader !== '' ? $authHeader : null);
         if ($token === null) {
+            $uri = $request->getUri();
+            $scheme = $uri->getScheme() !== '' ? $uri->getScheme() : 'https';
+            $authority = $uri->getAuthority();
+            $metaUrl = ($authority !== '' ? sprintf('%s://%s', $scheme, $authority) : '') . '/.well-known/oauth-protected-resource';
+
             return $this->jsonRpcError(
                 null,
                 -32001,
                 'Jeton MCP invalide, révoqué ou forfait Pro/Entreprise requis.',
                 StatusCode::UNAUTHORIZED,
-            );
+            )->withHeader('WWW-Authenticate', sprintf('Bearer resource_metadata="%s"', $metaUrl));
         }
 
         $method = $request->getMethod();

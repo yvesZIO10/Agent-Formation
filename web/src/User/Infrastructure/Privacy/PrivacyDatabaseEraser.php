@@ -36,6 +36,7 @@ final class PrivacyDatabaseEraser
         'workspace_sso_config',
         'scim_token',
         'mcp_token',
+        'mcp_oauth_code',
         'onboarding_rule',
         'team',
         'team_membership',

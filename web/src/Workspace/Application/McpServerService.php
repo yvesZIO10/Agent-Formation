@@ -83,10 +83,13 @@ final class McpServerService
             'label' => $t->getLabel(),
             'prefix' => $t->getTokenPrefix(),
             'scopes' => $t->getScopes(),
+            'grant_type' => $t->getGrantType(),
+            'client_name' => $t->getClientName(),
             'created_at' => $t->getCreatedAt()->getTimestamp(),
             'last_used_at' => $t->getLastUsedAt()?->getTimestamp(),
+            'expires_at' => $t->getExpiresAt()?->getTimestamp(),
             'revoked_at' => $t->getRevokedAt()?->getTimestamp(),
-            'active' => !$t->isRevoked(),
+            'active' => !$t->isRevoked() && !$t->isExpired(),
         ], $rows);
     }
 
@@ -137,9 +140,59 @@ final class McpServerService
             'label' => $entity->getLabel(),
             'prefix' => $entity->getTokenPrefix(),
             'scopes' => $entity->getScopes(),
+            'grant_type' => $entity->getGrantType(),
+            'client_name' => $entity->getClientName(),
             'token' => $raw,
             'created_at' => $entity->getCreatedAt()->getTimestamp(),
             'active' => true,
+        ];
+    }
+
+    /**
+     * Lot 15, PR 15.2: Issues an OAuth 2.1 bearer access token stored as SHA-256 hash in `mcp_token`.
+     *
+     * @param list<string> $scopes
+     * @return array{access_token:string,token_type:string,expires_in:int,scope:string,token_id:string}
+     */
+    public function issueOAuthToken(
+        WorkspaceEntity $workspace,
+        UserEntity $actor,
+        string $clientName,
+        array $scopes,
+        int $ttlSeconds = 86400,
+    ): array {
+        $this->entitlements->assertEnabled($workspace, PlanEntitlements::FEATURE_MCP_SERVER);
+
+        $normalized = McpTokenEntity::normalizeScopes($scopes);
+        if (in_array(McpTokenEntity::SCOPE_DRAFT, $normalized, true) && !$this->canDraft($workspace)) {
+            $normalized = [McpTokenEntity::SCOPE_READ];
+        }
+
+        $raw = self::TOKEN_PREFIX . bin2hex(random_bytes(24));
+        $hash = hash('sha256', $raw);
+        $prefix = substr($raw, 0, 16) . '...';
+        $expiresAt = (new \DateTimeImmutable())->modify('+' . max(300, $ttlSeconds) . ' seconds');
+
+        $entity = new McpTokenEntity(
+            $workspace,
+            $actor,
+            $clientName,
+            $hash,
+            $prefix,
+            $normalized,
+            McpTokenEntity::GRANT_OAUTH,
+            $clientName,
+            $expiresAt,
+        );
+        $this->em->persist($entity);
+        $this->em->flush();
+
+        return [
+            'access_token' => $raw,
+            'token_type' => 'Bearer',
+            'expires_in' => max(300, $ttlSeconds),
+            'scope' => implode(' ', $normalized),
+            'token_id' => (string) $entity->getId()->getValue(),
         ];
     }
 
@@ -186,7 +239,7 @@ final class McpServerService
             ->getRepository(McpTokenEntity::class)
             ->findOneBy(['tokenHash' => $hash]));
 
-        if (!$token instanceof McpTokenEntity || $token->isRevoked()) {
+        if (!$token instanceof McpTokenEntity || $token->isRevoked() || $token->isExpired()) {
             return null;
         }
         if (!hash_equals($token->getTokenHash(), $hash)) {

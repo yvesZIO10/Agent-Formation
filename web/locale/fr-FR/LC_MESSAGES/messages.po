@@ -53274,3 +53274,51 @@ msgstr "Masquer la configuration JSON"
 
 msgid "Read & drafts"
 msgstr "Lecture & brouillons"
+
+msgid "Authorize MCP access"
+msgstr "Autoriser l’accès MCP"
+
+msgid ":client wants to connect to your DemoBox workspace via MCP."
+msgstr ":client souhaite se connecter à votre espace DemoBox via MCP."
+
+msgid "Redirect destination: :origin"
+msgstr "Destination de redirection : :origin"
+
+msgid "Company workspace to connect"
+msgstr "Entreprise à connecter"
+
+msgid "Only a company administrator or owner can authorize an external MCP assistant."
+msgstr "Seul un administrateur ou propriétaire d’entreprise peut autoriser un assistant MCP externe."
+
+msgid "Upgrade required"
+msgstr "Forfait supérieur requis"
+
+msgid "This assistant requested draft permissions, which require the Enterprise plan."
+msgstr "Cet assistant demande des permissions de brouillon, réservées au forfait Entreprise."
+
+msgid "Requested permissions"
+msgstr "Permissions demandées"
+
+msgid "Search verified company knowledge, SOPs, courses, tutorials and value reports."
+msgstr "Rechercher dans la base de connaissances vérifiée, les SOP, formations, tutoriels et rapports de valeur."
+
+msgid "Submit draft tutorial requests awaiting human validation."
+msgstr "Soumettre des brouillons de demandes de tutoriel en attente de validation humaine."
+
+msgid "DemoBox safety guarantee: external assistants can never launch recordings, modify published courses, or access other companies. You can revoke this access at any time from Security & access."
+msgstr "Garantie de sécurité DemoBox : les assistants externes ne peuvent jamais lancer d’enregistrement, modifier une formation publiée ni accéder à d’autres entreprises. Vous pouvez révoquer cet accès à tout moment depuis Sécurité et accès."
+
+msgid "Allow access"
+msgstr "Autoriser l’accès"
+
+msgid "Connected applications (OAuth 2.1)"
+msgstr "Applications connectées (OAuth 2.1)"
+
+msgid "No OAuth 2.1 applications connected yet. Compatible assistants automatically discover this server via OAuth 2.1 + PKCE."
+msgstr "Aucune application OAuth 2.1 connectée pour le moment. Les assistants compatibles découvrent automatiquement ce serveur via OAuth 2.1 + PKCE."
+
+msgid "Authorized :date"
+msgstr "Autorisée le :date"
+
+msgid "Manual MCP tokens"
+msgstr "Jetons MCP manuels"

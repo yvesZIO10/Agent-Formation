@@ -443,6 +443,9 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'PUT /api/account',
         'DELETE /api/account',
         'GET /api/account/erasure',
+        // Lot 15, PR 15.2: OAuth 2.1 consent endpoints (strictly scoped to caller's manageable workspaces; tested in McpOAuth21Test).
+        'GET /api/oauth/mcp/consent',
+        'POST /api/oauth/mcp/consent',
         'GET /api/account/export',
         'POST /api/account/email',
         'PUT /api/account/email',
@@ -481,6 +484,11 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /mcp',
         'POST /mcp',
         'DELETE /mcp',
+        // Lot 15, PR 15.2: Public OAuth 2.1 + PKCE discovery, RFC 7591 client registration & token exchange (verified in McpOAuth21Test).
+        'GET /.well-known/oauth-protected-resource',
+        'GET /.well-known/oauth-authorization-server',
+        'POST /oauth/mcp/register',
+        'POST /oauth/mcp/token',
         'GET /*',
         'GET /[locale:locale]?',
         'GET /[locale:locale]?/login',
