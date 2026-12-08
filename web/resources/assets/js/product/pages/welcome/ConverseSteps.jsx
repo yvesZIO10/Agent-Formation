@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bell, CalendarClock, Check, Paperclip } from 'lucide-react';
 import { __ } from '../../../base/translate';
 import { cn } from '../../lib';
-import { BracketBadge, CornerBrackets } from './ConversePrimitives';
+import { BracketBadge, CornerBrackets, DottedFrameCard } from './ConversePrimitives';
 import { AgentWindow, Bar, Chip, Wave, ink, paper } from './ProductionVignettes';
 
 function AskDrawing() {
@@ -78,18 +78,15 @@ const steps = () => [
 /** The drawing of a step, on its dotted stage. Its pieces wait, then enter once the thread has reached the step. */
 function Stage({ Drawing, shown }) {
     return (
-        <div
+        <DottedFrameCard
             aria-hidden="true"
-            className={cn(
-                'landing-dots select-none rounded-xl border border-hairline bg-ground p-4 transition-transform duration-500 ease-out hover:-translate-y-1 sm:p-8 dark:border-white/[0.08] dark:bg-black/20',
-                !shown && 'mini-wait',
-            )}
+            padding="lg"
+            className={cn('select-none transition-transform duration-500 ease-out hover:-translate-y-1', !shown && 'mini-wait')}
+            innerClassName="mx-auto max-w-md p-5 sm:p-7"
         >
-            <div className="relative mx-auto max-w-md border border-hairline bg-surface p-5 sm:p-7 dark:border-white/[0.1] dark:bg-surface">
-                <CornerBrackets accent={shown} />
-                <Drawing />
-            </div>
-        </div>
+            <CornerBrackets accent={shown} />
+            <Drawing />
+        </DottedFrameCard>
     );
 }
 

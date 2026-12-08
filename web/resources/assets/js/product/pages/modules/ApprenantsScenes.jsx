@@ -6,7 +6,7 @@ import { Button } from '../../ui/button';
 import { Badge } from '../../ui/misc';
 import { scrollAreaClass } from '../../ui/scroll-area';
 import { Switch } from '../../ui/switch';
-import { BracketBadge } from '../welcome/ConversePrimitives';
+import { BracketBadge, DottedFrameCard } from '../welcome/ConversePrimitives';
 import { Orb, Reveal, ScrollStory, SeeInFilm, card, h2, mono, still, useSeen, wrap } from './FilmPage';
 
 // The interactive scenes of the Learners page, each one a moment of its film (apprenants-film/ at the root of the
@@ -69,7 +69,7 @@ export function AnswerSwitch({ page, onSeek }) {
                         <span className={cn(mono, 'flex items-center gap-1.5 self-center pt-2 text-label-3')}><Clock className="size-3" aria-hidden />{__('Still waiting, 2 days later')}</span>
                     </div>
                     <div className={cn('absolute inset-0 flex items-center justify-center transition-all duration-700 ease-[cubic-bezier(.2,.7,.2,1)]', on ? 'scale-100 opacity-100' : 'pointer-events-none scale-90 opacity-0')} aria-hidden={!on}>
-                        <div className={cn(card, 'flex w-full max-w-2xl flex-col gap-3 p-5 shadow-[0_30px_80px_-40px_rgba(17,17,17,0.45)]')}>
+                        <DottedFrameCard padding="sm" className="w-full max-w-2xl" innerClassName="flex flex-col gap-3 p-5">
                             <p className="self-end rounded-2xl bg-fill-2 px-4 py-2 text-sm">{before[0][1]}</p>
                             <div className="flex items-start gap-3"><Orb size={28} speaking={false} /><p className="rounded-2xl bg-[#FA5D19]/[0.08] px-4 py-2 text-sm">{__('Create a credit note from the paid invoice, then match it with the payment.')}</p></div>
                             <div className="flex flex-wrap items-center gap-2 pl-10">
@@ -77,7 +77,7 @@ export function AnswerSwitch({ page, onSeek }) {
                                 <Badge className="gap-1 bg-[#FA5D19]/10 text-[#FA5D19]"><Play className="size-3 fill-current" aria-hidden />01:24</Badge>
                                 <span className={cn(mono, 'text-label-3')}>{__('A few seconds later')}</span>
                             </div>
-                        </div>
+                        </DottedFrameCard>
                     </div>
                 </div>
                 <SeeInFilm at={LEARNER_AT.problem} onSeek={onSeek} />
@@ -212,7 +212,7 @@ function CourseScene({ active }) {
         return () => window.clearInterval(id);
     }, [active]);
     return (
-        <div className="mx-auto flex w-[300px] flex-col gap-3 rounded-[36px] border border-hairline bg-surface p-4 shadow-[0_30px_80px_-40px_rgba(17,17,17,0.45)] dark:border-white/[0.1]">
+        <DottedFrameCard padding="md" className="mx-auto w-fit" innerClassName="flex w-[300px] flex-col gap-3 rounded-[28px] p-4">
             <span className="mx-auto h-5 w-20 rounded-full bg-label-1/10" />
             <span className={cn(mono, 'text-label-3')}>{__('My courses')}</span>
             <span className="font-editorial text-xl">{__('Supplier invoices')}</span>
@@ -224,7 +224,7 @@ function CourseScene({ active }) {
                 </div>
             ))}
             <span className={cn(mono, 'flex items-center gap-1.5 text-label-3')}><Smartphone className="size-3" aria-hidden />{__('Nothing to install')}</span>
-        </div>
+        </DottedFrameCard>
     );
 }
 
@@ -288,7 +288,7 @@ export function PhoneSpace({ onSeek }) {
                     <SeeInFilm at={LEARNER_AT.phone} onSeek={onSeek} />
                 </Reveal>
                 <Reveal delay={150}>
-                    <div className="mx-auto flex h-[min(600px,calc(100svh-7rem))] min-h-[440px] w-[320px] flex-col gap-3 rounded-[40px] border border-hairline bg-surface p-4 shadow-[0_30px_80px_-40px_rgba(17,17,17,0.45)] dark:border-white/[0.1]">
+                    <DottedFrameCard padding="md" className="mx-auto w-fit" innerClassName="flex h-[min(600px,calc(100svh-7rem))] min-h-[440px] w-[320px] flex-col gap-3 rounded-[28px] p-4">
                         <span className="mx-auto h-5 w-20 shrink-0 rounded-full bg-label-1/10" />
                         <div key={tab} className={scrollAreaClass({ className: 'al-pop flex min-h-0 flex-1 flex-col gap-2 pr-1' })}>
                             {tab === 'catalogue' && (<>
@@ -318,7 +318,7 @@ export function PhoneSpace({ onSeek }) {
                         <div className="grid shrink-0 grid-cols-3 gap-1 border-t border-hairline pt-2 dark:border-white/[0.08]">
                             {tabs.map(([k, label]) => <Button key={k} variant={tab === k ? 'secondary' : 'ghost'} size="xs" onClick={() => setTab(k)} className={cn('px-1', tab === k && 'text-[#FA5D19]')}>{label}</Button>)}
                         </div>
-                    </div>
+                    </DottedFrameCard>
                 </Reveal>
             </div>
         </section>

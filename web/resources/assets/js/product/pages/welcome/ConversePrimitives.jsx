@@ -7,6 +7,37 @@ export function CornerBrackets() {
     return null;
 }
 
+/**
+ * Architectural dotted-stage card tokens extracted from ConverseSteps ("You describe. The agent films, edits and writes.").
+ * Replaces drop shadows on public showcase cards with a tactile dotted mat frame (`landing-dots` on `bg-ground`)
+ * surrounding a crisp, flat inner `bg-surface` sheet with a 1px hairline border.
+ */
+export const DOTTED_CARD_STAGE = 'landing-dots rounded-xl border border-hairline bg-ground dark:border-white/[0.08] dark:bg-black/20';
+export const DOTTED_CARD_INNER = 'relative border border-hairline bg-surface dark:border-white/[0.1] dark:bg-surface';
+
+const DOTTED_FRAME_PADDING = {
+    sm: 'p-2 sm:p-3',
+    md: 'p-3 sm:p-4',
+    lg: 'p-4 sm:p-8',
+};
+
+export function DottedFrameCard({
+    as: Tag = 'div',
+    padding = 'md',
+    className,
+    innerClassName,
+    children,
+    ...props
+}) {
+    return (
+        <Tag className={cn(DOTTED_CARD_STAGE, DOTTED_FRAME_PADDING[padding] || DOTTED_FRAME_PADDING.md, className)} {...props}>
+            <div className={cn(DOTTED_CARD_INNER, innerClassName)}>
+                {children}
+            </div>
+        </Tag>
+    );
+}
+
 /** Clean Claude-style editorial section eyebrow pill. */
 export function BracketBadge({ children, className }) {
     return (

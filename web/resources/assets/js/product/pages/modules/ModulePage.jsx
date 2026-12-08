@@ -5,7 +5,7 @@ import { __ } from '../../../base/translate';
 import { cn } from '../../lib';
 import { PublicFrame } from '../../ui/public-frame';
 import { landingCta, landingFrame } from '../welcome';
-import { BracketBadge, CtaButton, HatchDivider } from '../welcome/ConversePrimitives';
+import { BracketBadge, CtaButton, DottedFrameCard, HatchDivider } from '../welcome/ConversePrimitives';
 import { ConverseFaq } from '../welcome/ConverseFaq';
 import { ConverseFinalCta } from '../welcome/ConverseFinalCta';
 import { EpisodeSoundToggle } from '../welcome/EpisodeSound';
@@ -40,22 +40,20 @@ export function EpisodeStage({ page }) {
     const beats = [__('You ask'), page.work, __('You get')];
 
     return (
-        <div className="rounded-2xl border border-hairline bg-surface p-2 shadow-[0_22px_60px_-28px_rgba(17,17,17,0.25)] sm:p-3 dark:border-white/[0.1]">
-            <div className="overflow-hidden rounded-xl border border-hairline bg-ground dark:border-white/[0.08]">
-                <div className="flex items-center border-b border-hairline pr-2 dark:border-white/[0.08]">
-                    <ol aria-hidden="true" className="flex flex-1 flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2.5 font-mono text-[10px] uppercase tracking-[0.1em]">
-                        {beats.map((b, i) => (
-                            <li key={b} className={cn('inline-flex items-center gap-2 transition-colors duration-300', i === beat ? 'text-label-1' : 'text-label-3')}>
-                                <span className={i <= beat ? 'text-[#FA5D19]' : undefined}>0{i + 1}</span>
-                                {b}
-                            </li>
-                        ))}
-                    </ol>
-                    <EpisodeSoundToggle />
-                </div>
-                <canvas ref={canvas} aria-hidden="true" className="block aspect-[16/10] max-h-[calc(100svh-12rem)] w-full" />
+        <DottedFrameCard padding="sm" innerClassName="overflow-hidden bg-ground dark:bg-surface">
+            <div className="flex items-center border-b border-hairline pr-2 dark:border-white/[0.08]">
+                <ol aria-hidden="true" className="flex flex-1 flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2.5 font-mono text-[10px] uppercase tracking-[0.1em]">
+                    {beats.map((b, i) => (
+                        <li key={b} className={cn('inline-flex items-center gap-2 transition-colors duration-300', i === beat ? 'text-label-1' : 'text-label-3')}>
+                            <span className={i <= beat ? 'text-[#FA5D19]' : undefined}>0{i + 1}</span>
+                            {b}
+                        </li>
+                    ))}
+                </ol>
+                <EpisodeSoundToggle />
             </div>
-        </div>
+            <canvas ref={canvas} aria-hidden="true" className="block aspect-[16/10] max-h-[calc(100svh-12rem)] w-full" />
+        </DottedFrameCard>
     );
 }
 

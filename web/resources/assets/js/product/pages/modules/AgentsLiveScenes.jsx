@@ -283,9 +283,11 @@ export function DemoScene({ active }) {
                     </div>
                 </div>
                 {/* the agent's work, done */}
-                <div className={cn('absolute left-1/2 top-1/2 w-56 -translate-x-1/2 rounded-xl border border-hairline bg-surface p-3 shadow-xl transition-all duration-300 dark:border-white/[0.1]', beat >= 4 ? 'scale-100 opacity-100' : 'scale-90 opacity-0')}>
-                    <p className="flex items-center gap-2 text-sm font-medium"><Check className="size-4 text-[#FA5D19]" aria-hidden />{__('Credit note created')}</p>
-                    <p className="mt-1 text-xs text-label-3">{__('The agent explains each field as it goes.')}</p>
+                <div className={cn('landing-dots absolute left-1/2 top-1/2 w-60 -translate-x-1/2 rounded-xl border border-hairline bg-ground p-1.5 transition-all duration-300 dark:border-white/[0.08] dark:bg-black/40', beat >= 4 ? 'scale-100 opacity-100' : 'scale-90 opacity-0')}>
+                    <div className="border border-hairline bg-surface p-3 dark:border-white/[0.1]">
+                        <p className="flex items-center gap-2 text-sm font-medium"><Check className="size-4 text-[#FA5D19]" aria-hidden />{__('Credit note created')}</p>
+                        <p className="mt-1 text-xs text-label-3">{__('The agent explains each field as it goes.')}</p>
+                    </div>
                 </div>
                 <MousePointer2 className="absolute size-5 fill-[#FA5D19] text-[#FA5D19] drop-shadow transition-all duration-700 ease-[cubic-bezier(.3,.7,.2,1)]" style={{ left: at[0], top: at[1] }} aria-hidden />
                 {beat === 3 && <span className="absolute size-8 -translate-x-1/2 -translate-y-1/2 animate-ping rounded-full bg-[#FA5D19]/40" style={{ left: 'calc(84% + 4px)', top: 'calc(17% + 4px)' }} aria-hidden />}

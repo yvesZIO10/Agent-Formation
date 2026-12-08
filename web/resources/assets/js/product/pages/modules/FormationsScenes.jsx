@@ -6,7 +6,7 @@ import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { Badge } from '../../ui/misc';
 import { Switch } from '../../ui/switch';
-import { BracketBadge } from '../welcome/ConversePrimitives';
+import { BracketBadge, DottedFrameCard } from '../welcome/ConversePrimitives';
 import { Orb, Reveal, ScrollStory, SeeInFilm, card, h2, mono, still, useSeen, wrap } from './FilmPage';
 
 // The interactive scenes of the Courses page, each one a moment of its film (formations-film/ at the root of the
@@ -62,7 +62,7 @@ export function ScatterSwitch({ page, onSeek }) {
                         ))}
                     </div>
                     <div className={cn('absolute inset-0 flex items-center justify-center transition-all duration-700 ease-[cubic-bezier(.2,.7,.2,1)]', on ? 'scale-100 opacity-100' : 'pointer-events-none scale-90 opacity-0')} aria-hidden={!on}>
-                        <div className={cn(card, 'grid w-full max-w-3xl gap-5 p-5 shadow-[0_30px_80px_-40px_rgba(17,17,17,0.45)] sm:grid-cols-2')}>
+                        <DottedFrameCard padding="sm" className="w-full max-w-3xl" innerClassName="grid gap-5 p-5 sm:grid-cols-2">
                             <div className="flex flex-col gap-3">
                                 <span className="font-editorial text-xl">{__('Supplier invoices')}</span>
                                 {lessons().map((m, i) => (
@@ -82,7 +82,7 @@ export function ScatterSwitch({ page, onSeek }) {
                                     </div>
                                 ))}
                             </div>
-                        </div>
+                        </DottedFrameCard>
                     </div>
                 </div>
                 <SeeInFilm at={COURSE_AT.problem} onSeek={onSeek} />
@@ -316,11 +316,16 @@ export function FeatureGrid({ page, icons = ICONS }) {
                         const Icon = icons[i % icons.length];
                         return (
                             <Reveal key={title} delay={(i % 3) * 80} className={cn(lead && 'sm:col-span-2')}>
-                                <article className={cn('group flex h-full flex-col gap-3 rounded-2xl border p-5 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_50px_-30px_rgba(17,17,17,0.45)]', lead ? 'border-[#FA5D19]/40 bg-[#FA5D19]/[0.05]' : 'border-hairline bg-surface dark:border-white/[0.1]')}>
+                                <DottedFrameCard
+                                    as="article"
+                                    padding="sm"
+                                    className="group flex h-full transition-transform duration-300 hover:-translate-y-1"
+                                    innerClassName={cn('flex flex-1 flex-col gap-3 p-5 transition-colors duration-200', lead ? 'border-[#FA5D19]/40 bg-[#FA5D19]/[0.05]' : 'group-hover:border-stroke')}
+                                >
                                     <span className="flex size-10 items-center justify-center rounded-xl bg-[#FA5D19]/10 text-[#FA5D19] transition-transform duration-300 group-hover:scale-110 group-hover:rotate-[-6deg]"><Icon className="size-5" strokeWidth={1.75} aria-hidden /></span>
                                     <h3 className="text-base font-semibold tracking-tight">{title}</h3>
                                     <p className="text-sm leading-6 text-label-2">{text}</p>
-                                </article>
+                                </DottedFrameCard>
                             </Reveal>
                         );
                     })}

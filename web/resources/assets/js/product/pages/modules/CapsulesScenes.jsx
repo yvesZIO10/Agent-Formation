@@ -5,7 +5,7 @@ import { cn } from '../../lib';
 import { Button } from '../../ui/button';
 import { Badge } from '../../ui/misc';
 import { Switch } from '../../ui/switch';
-import { BracketBadge } from '../welcome/ConversePrimitives';
+import { BracketBadge, DottedFrameCard } from '../welcome/ConversePrimitives';
 import { Orb, Reveal, ScrollStory, SeeInFilm, card, h2, mono, still, useSeen, wrap } from './FilmPage';
 
 // The interactive scenes of the Capsules page (the film workshop), each one a moment of its film (capsules-film/ at
@@ -85,7 +85,7 @@ export function ChainSwitch({ page, onSeek }) {
                         </div>
                     </div>
                     <div className={cn('absolute inset-0 flex items-center justify-center transition-all duration-700 ease-[cubic-bezier(.2,.7,.2,1)]', on ? 'scale-100 opacity-100' : 'pointer-events-none scale-90 opacity-0')} aria-hidden={!on}>
-                        <div className={cn(card, 'flex w-full max-w-2xl flex-col gap-4 p-5 shadow-[0_30px_80px_-40px_rgba(17,17,17,0.45)]')}>
+                        <DottedFrameCard padding="sm" className="w-full max-w-2xl" innerClassName="flex flex-col gap-4 p-5">
                             <div className="flex items-center gap-3"><Orb size={36} speaking={on} /><span className="font-medium">{__('One request to the agent')}</span></div>
                             <div className="grid grid-cols-3 gap-2">
                                 {[__('You describe'), __('You approve the script'), __('The film arrives')].map((s, i) => (
@@ -95,7 +95,7 @@ export function ChainSwitch({ page, onSeek }) {
                                 ))}
                             </div>
                             <p className="text-xs text-label-3">{__('Voice-over, subtitles and editing are done by the agent; you follow each stage.')}</p>
-                        </div>
+                        </DottedFrameCard>
                     </div>
                 </div>
                 <SeeInFilm at={CAPSULE_AT.problem} onSeek={onSeek} />

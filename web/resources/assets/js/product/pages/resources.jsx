@@ -8,7 +8,7 @@ import { Button } from '../ui/button';
 import { badgeLink } from '../ui/misc';
 import { PublicFrame } from '../ui/public-frame';
 import { landingCta, landingFrame } from './welcome';
-import { BracketAction, BracketBadge, BracketIcon, CtaButton, HatchDivider } from './welcome/ConversePrimitives';
+import { BracketAction, BracketBadge, BracketIcon, CtaButton, DottedFrameCard, HatchDivider } from './welcome/ConversePrimitives';
 import { LandingFooter } from './welcome/LandingFooter';
 import { Orb, Reveal, card, mono, wrap } from './modules/FilmPage';
 
@@ -35,20 +35,17 @@ function Prose({ text }) {
 /** A window with its three dots and its label, as on the other pages of the site. */
 function Window({ label, children, className }) {
     return (
-        <div className="relative w-full">
-            <div className="pointer-events-none absolute -inset-10 rounded-full bg-[#FA5D19]/[0.07] blur-3xl" aria-hidden />
-            <div className={cn(card, 'relative overflow-hidden shadow-[0_30px_70px_-35px_rgba(17,17,19,0.45)]', className)}>
-                <div className="flex items-center justify-between gap-3 border-b border-hairline bg-surface-2/60 px-5 py-3 dark:border-white/[0.08]">
-                    <span className="flex gap-1.5" aria-hidden>
-                        <span className="size-2.5 rounded-full bg-label-3/30" />
-                        <span className="size-2.5 rounded-full bg-label-3/30" />
-                        <span className="size-2.5 rounded-full bg-[#FA5D19]/70" />
-                    </span>
-                    <span className={cn(mono, 'truncate text-label-3')}>{label}</span>
-                </div>
-                {children}
+        <DottedFrameCard padding="md" className="w-full" innerClassName={cn('overflow-hidden', className)}>
+            <div className="flex items-center justify-between gap-3 border-b border-hairline bg-surface-2/60 px-5 py-3 dark:border-white/[0.08]">
+                <span className="flex gap-1.5" aria-hidden>
+                    <span className="size-2.5 rounded-full bg-label-3/30" />
+                    <span className="size-2.5 rounded-full bg-label-3/30" />
+                    <span className="size-2.5 rounded-full bg-[#FA5D19]/70" />
+                </span>
+                <span className={cn(mono, 'truncate text-label-3')}>{label}</span>
             </div>
-        </div>
+            {children}
+        </DottedFrameCard>
     );
 }
 
@@ -340,18 +337,23 @@ export function ResourcesPage() {
             <HatchDivider />
             <section className="bg-surface-2/45 text-label-1">
                 <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-24">
-                    <Reveal className="flex flex-col gap-8 rounded-2xl border border-hairline bg-surface p-8 shadow-[0_4px_20px_-10px_rgba(17,17,19,0.08)] sm:flex-row sm:items-center sm:justify-between sm:p-12 dark:border-white/[0.1]">
-                        <div className="grid max-w-xl gap-3">
-                            <BracketBadge>{__('Contact')}</BracketBadge>
-                            <h2 className="font-editorial text-3xl font-medium leading-[1.12] tracking-[-0.02em] text-label-1 sm:text-4xl">
-                                {__('Still a question?')}{' '}
-                                <span className="text-[#FA5D19]">{__('We answer you.')}</span>
-                            </h2>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-3">
-                            <BracketAction href="/contact">{__('Write to us')}</BracketAction>
-                            <CtaButton cta={cta} />
-                        </div>
+                    <Reveal>
+                        <DottedFrameCard
+                            padding="md"
+                            innerClassName="flex flex-col gap-8 p-7 sm:flex-row sm:items-center sm:justify-between sm:p-11"
+                        >
+                            <div className="grid max-w-xl gap-3">
+                                <BracketBadge>{__('Contact')}</BracketBadge>
+                                <h2 className="font-editorial text-3xl font-medium leading-[1.12] tracking-[-0.02em] text-label-1 sm:text-4xl">
+                                    {__('Still a question?')}{' '}
+                                    <span className="text-[#FA5D19]">{__('We answer you.')}</span>
+                                </h2>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-3">
+                                <BracketAction href="/contact">{__('Write to us')}</BracketAction>
+                                <CtaButton cta={cta} />
+                            </div>
+                        </DottedFrameCard>
                     </Reveal>
                 </div>
             </section>

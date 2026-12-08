@@ -5,7 +5,7 @@ import { cn } from '../../lib';
 import { Button } from '../../ui/button';
 import { Badge } from '../../ui/misc';
 import { Switch } from '../../ui/switch';
-import { BracketBadge } from '../welcome/ConversePrimitives';
+import { BracketBadge, DottedFrameCard } from '../welcome/ConversePrimitives';
 import { Orb, Reveal, ScrollStory, SeeInFilm, card, h2, mono, still, useSeen, wrap } from './FilmPage';
 
 // The interactive scenes of the SOP Studio page, each one a moment of its film (sop-studio-film/ at the root of the
@@ -88,7 +88,7 @@ export function VersionsSwitch({ page, onSeek }) {
                     </div>
                     {/* the one procedure */}
                     <div className={cn('absolute inset-0 flex items-center justify-center transition-all duration-700 ease-[cubic-bezier(.2,.7,.2,1)]', on ? 'scale-100 opacity-100' : 'pointer-events-none scale-90 opacity-0')} aria-hidden={!on}>
-                        <div className={cn(card, 'flex w-full max-w-xl flex-col gap-4 p-5 shadow-[0_30px_80px_-40px_rgba(17,17,17,0.45)]')}>
+                        <DottedFrameCard padding="sm" className="w-full max-w-xl" innerClassName="flex flex-col gap-4 p-5">
                             <div className="flex items-center justify-between gap-3">
                                 <span className="font-editorial text-2xl">{__('Customer credit notes')}</span>
                                 <Badge className="bg-[#FA5D19] text-white">{__('v2 · Published')}</Badge>
@@ -100,7 +100,7 @@ export function VersionsSwitch({ page, onSeek }) {
                                 ))}
                                 <span className="text-xs text-label-3">{__('read the same version')}</span>
                             </div>
-                        </div>
+                        </DottedFrameCard>
                     </div>
                 </div>
                 <SeeInFilm at={SOP_AT.problem} onSeek={onSeek} />
@@ -177,11 +177,11 @@ export function TogetherScene({ active }) {
                 <Step key={s.name} i={i} {...s} dense focus={i === 3 && state !== 'resolved'} extra={i === 3 && typed > 0 ? <span className="ml-1.5 text-[#FA5D19]">{add.slice(0, typed)}</span> : null} />
             ))}
             {/* Awa's comment */}
-            <div className={cn('absolute right-4 top-[46%] w-64 rounded-xl border border-hairline bg-surface p-3 shadow-xl transition-all duration-500 dark:border-white/[0.1]', state === 'resolved' ? 'translate-x-4 opacity-0' : 'translate-x-0 opacity-100')}>
+            <DottedFrameCard padding="sm" className={cn('absolute right-4 top-[46%] w-64 p-1.5 sm:p-1.5 transition-all duration-500', state === 'resolved' ? 'translate-x-4 opacity-0' : 'translate-x-0 opacity-100')} innerClassName="p-3">
                 <p className="flex items-center gap-2 text-xs font-semibold text-label-2"><MessageSquare className="size-3.5" aria-hidden />Awa</p>
                 <p className="mt-1 text-sm">{__('The approval threshold is missing?')}</p>
                 <Button variant="outline" size="xs" className="mt-2" disabled={state !== 'open'} onClick={() => { touched.current = true; setState('typing'); }}><Check aria-hidden />{__('Correct and resolve')}</Button>
-            </div>
+            </DottedFrameCard>
             <div className="flex items-center gap-2">
                 <Badge variant={state === 'resolved' ? 'default' : 'outline'} className={cn(state === 'resolved' && 'bg-[#FA5D19]/10 text-[#FA5D19]')}>{state === 'resolved' ? __('Comment resolved') : __('1 open comment')}</Badge>
                 {state === 'resolved' && <Button variant="ghost" size="xs" onClick={reset} className="ml-auto"><RotateCcw aria-hidden />{__('Again')}</Button>}
@@ -258,9 +258,9 @@ function ProduceScene({ active }) {
                     <Button key={key} variant={i === k ? 'secondary' : 'ghost'} size="sm" onClick={() => { touched.current = true; setK(i); }} className={cn(i === k && 'text-[#FA5D19]')}><Icon aria-hidden />{label}</Button>
                 ))}
             </div>
-            <div key={k} className="al-pop flex h-[300px] items-center justify-center rounded-xl bg-ground p-5">
+            <div key={k} className="al-pop landing-dots flex h-[300px] items-center justify-center rounded-xl border border-hairline bg-ground p-5 dark:border-white/[0.08] dark:bg-black/20">
                 {k === 0 && (
-                    <div className="flex h-full w-56 flex-col gap-3 rounded-lg border border-hairline bg-surface p-3 shadow-lg dark:border-white/[0.08]">
+                    <div className="flex h-full w-56 flex-col gap-3 border border-hairline bg-surface p-3 dark:border-white/[0.1]">
                         <div className="rounded-md bg-[#FA5D19] p-3 text-white"><p className={cn(mono, 'opacity-80')}>{__('PDF guide')}</p><p className="font-editorial text-lg">{__('Customer credit notes')}</p></div>
                         {list.map((s, i) => <span key={s.name} className="al-pop flex items-center gap-2 text-[11px]" style={{ animationDelay: `${i * 90}ms` }}><span className="font-mono text-[#FA5D19]">{i + 1}</span>{s.name}</span>)}
                         <span className={cn(mono, 'mt-auto text-label-3')}>v2 · {__('5 steps')}</span>

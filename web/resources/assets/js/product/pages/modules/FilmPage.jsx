@@ -129,7 +129,7 @@ export function FilmStage({ page, cta, api, media, chapters }) {
             <div className="mx-auto flex max-w-[1400px] flex-col items-center gap-4 px-4 pb-12 pt-4 sm:px-8">
                 <div
                     ref={stage}
-                    className={cn('relative w-full overflow-hidden', fold, open ? 'aspect-video rounded-2xl bg-ground shadow-[0_40px_120px_-50px_rgba(17,17,17,0.55)] ring-1 ring-hairline dark:ring-white/[0.1]' : 'aspect-[4/5] rounded-[32px] sm:aspect-video')}
+                    className={cn('relative w-full overflow-hidden', fold, open ? 'landing-dots aspect-video rounded-xl border border-hairline bg-ground p-2 sm:p-3 dark:border-white/[0.08] dark:bg-black/20' : 'aspect-[4/5] rounded-[32px] sm:aspect-video')}
                     style={{ width: fit, minWidth: 'min(100%, 680px)' }}
                 >
                     {/* the cover: the film without words, playing silently, melting into the page */}

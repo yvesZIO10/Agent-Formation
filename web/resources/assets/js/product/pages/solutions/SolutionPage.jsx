@@ -5,7 +5,7 @@ import { __ } from '../../../base/translate';
 import { cn } from '../../lib';
 import { PublicFrame } from '../../ui/public-frame';
 import { landingCta, landingFrame } from '../welcome';
-import { BracketBadge, BracketIcon, CtaButton, HatchDivider } from '../welcome/ConversePrimitives';
+import { BracketBadge, BracketIcon, CtaButton, DottedFrameCard, HatchDivider } from '../welcome/ConversePrimitives';
 import { ConverseFaq } from '../welcome/ConverseFaq';
 import { ConverseFinalCta } from '../welcome/ConverseFinalCta';
 import { LandingFooter } from '../welcome/LandingFooter';
@@ -44,8 +44,7 @@ function CostLedger({ lines }) {
 
     return (
         <div ref={ref} className="relative w-full">
-            <div className="pointer-events-none absolute -inset-10 rounded-full bg-[#FA5D19]/[0.06] blur-3xl" aria-hidden />
-            <div className={cn(card, 'relative overflow-hidden shadow-[0_30px_70px_-35px_rgba(17,17,19,0.45)]')}>
+            <DottedFrameCard padding="md" innerClassName="overflow-hidden">
                 <div className="flex items-center justify-between gap-3 border-b border-hairline bg-surface-2/60 px-5 py-3 dark:border-white/[0.08]">
                     <span className="flex gap-1.5" aria-hidden>
                         <span className="size-2.5 rounded-full bg-label-3/30" />
@@ -74,7 +73,7 @@ function CostLedger({ lines }) {
                     <span className="flex-1 text-sm font-medium text-label-1">{__('With DemoBox, step by step')}</span>
                     <ArrowDown className="size-4 text-[#FA5D19] transition-transform group-hover:translate-y-0.5" aria-hidden />
                 </a>
-            </div>
+            </DottedFrameCard>
         </div>
     );
 }
