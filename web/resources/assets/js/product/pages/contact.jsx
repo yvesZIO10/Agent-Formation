@@ -8,7 +8,7 @@ import { Label, Textarea } from '../ui/input';
 import { Alert } from '../ui/misc';
 import { PublicFrame } from '../ui/public-frame';
 import { landingCta, landingFrame } from './welcome';
-import { BracketBadge, BracketIcon, HatchDivider } from './welcome/ConversePrimitives';
+import { BracketBadge, BracketIcon, DottedFrameCard, HatchDivider } from './welcome/ConversePrimitives';
 import { ConverseFaq } from './welcome/ConverseFaq';
 import { LandingFooter } from './welcome/LandingFooter';
 import { Orb, Reveal, card, h2, mono, useSeen, wrap } from './modules/FilmPage';
@@ -86,7 +86,7 @@ function ContactForm() {
     });
 
     return (
-        <div className={cn(card, 'overflow-hidden shadow-[0_24px_60px_-30px_rgba(17,17,19,0.35)]')}>
+        <DottedFrameCard padding="md" innerClassName="overflow-hidden">
             <div className="flex items-center gap-3 border-b border-hairline bg-surface-2/60 px-5 py-3 dark:border-white/[0.08]">
                 <span className="flex gap-1.5" aria-hidden>
                     <span className="size-2.5 rounded-full bg-label-3/30" />
@@ -131,7 +131,7 @@ function ContactForm() {
                     </div>
                 </form>
             )}
-        </div>
+        </DottedFrameCard>
     );
 }
 
@@ -215,11 +215,14 @@ export function ContactPage() {
                             <div className={cn('grid grid-cols-1 gap-4 sm:grid-cols-2', list.length > 2 && 'lg:grid-cols-4')}>
                                 {list.map((w, i) => (
                                     <Reveal key={w.title} delay={i * 80}>
-                                        <a
+                                        <DottedFrameCard
+                                            as="a"
                                             href={w.href}
                                             data-demo-trigger={w.demo}
                                             {...(w.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                                            className={cn(card, 'group flex h-full flex-col gap-4 p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FA5D19]/50 hover:shadow-[0_18px_40px_-24px_rgba(250,93,25,0.45)]')}
+                                            padding="sm"
+                                            className="group flex h-full transition-transform duration-200 hover:-translate-y-0.5"
+                                            innerClassName="flex flex-1 flex-col gap-4 p-5 transition-colors duration-200 group-hover:border-[#FA5D19]/50"
                                         >
                                             {w.live ? <Orb size={44} /> : <BracketIcon><w.icon className="size-5" /></BracketIcon>}
                                             <div className="grid min-w-0 gap-1">
@@ -229,7 +232,7 @@ export function ContactPage() {
                                             <span className="mt-auto inline-flex items-center gap-1.5 text-sm font-medium text-[#FA5D19]">
                                                 {w.action}<ArrowUpRight className="size-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
                                             </span>
-                                        </a>
+                                        </DottedFrameCard>
                                     </Reveal>
                                 ))}
                             </div>

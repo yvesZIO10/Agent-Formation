@@ -1,12 +1,15 @@
 import { __ } from '../../../base/translate';
-import { BracketBadge, CtaButton } from './ConversePrimitives';
+import { BracketBadge, CtaButton, DottedFrameCard } from './ConversePrimitives';
 
 /** One last call, the page's single button: on the landing page and at the end of each product page. */
 export function ConverseFinalCta({ cta, title = null, text = null }) {
     return (
         <section className="bg-surface-2/45 text-label-1">
             <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-24">
-                <div className="flex flex-col gap-8 rounded-2xl border border-hairline bg-surface p-8 shadow-[0_4px_20px_-10px_rgba(17,17,19,0.08)] sm:flex-row sm:items-center sm:justify-between sm:p-12">
+                <DottedFrameCard
+                    padding="md"
+                    innerClassName="flex flex-col gap-8 p-7 sm:flex-row sm:items-center sm:justify-between sm:p-11"
+                >
                     <div className="grid max-w-xl gap-3">
                         <BracketBadge>{__('Pilot programme')}</BracketBadge>
                         <h2 className="font-editorial text-3xl font-medium leading-[1.12] tracking-[-0.02em] text-label-1 sm:text-4xl">
@@ -19,7 +22,7 @@ export function ConverseFinalCta({ cta, title = null, text = null }) {
                     <div className="flex shrink-0">
                         <CtaButton cta={cta} />
                     </div>
-                </div>
+                </DottedFrameCard>
             </div>
         </section>
     );

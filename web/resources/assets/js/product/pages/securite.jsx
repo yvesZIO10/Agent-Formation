@@ -5,7 +5,7 @@ import { boot, cn } from '../lib';
 import { Badge } from '../ui/misc';
 import { PublicFrame, policyLinks } from '../ui/public-frame';
 import { landingCta, landingFrame } from './welcome';
-import { BracketAction, BracketBadge, BracketIcon, CtaButton, HatchDivider } from './welcome/ConversePrimitives';
+import { BracketAction, BracketBadge, BracketIcon, CtaButton, DottedFrameCard, HatchDivider } from './welcome/ConversePrimitives';
 import { ConverseSecurity } from './welcome/ConverseSecurity';
 import { LandingFooter } from './welcome/LandingFooter';
 import { Reveal, card, h2, mono, still, useSeen, wrap } from './modules/FilmPage';
@@ -91,8 +91,7 @@ function IsolationConsole() {
 
     return (
         <div ref={ref} className="relative mx-auto w-full max-w-lg">
-            <div className="pointer-events-none absolute -inset-10 rounded-full bg-[#FA5D19]/[0.08] blur-3xl" aria-hidden />
-            <div className={cn(card, 'relative overflow-hidden shadow-[0_30px_70px_-35px_rgba(17,17,19,0.45)]')}>
+            <DottedFrameCard padding="md" innerClassName="overflow-hidden">
                 <div className="flex items-center justify-between gap-3 border-b border-hairline bg-surface-2/60 px-5 py-3 dark:border-white/[0.08]">
                     <span className="flex gap-1.5" aria-hidden>
                         <span className="size-2.5 rounded-full bg-label-3/30" />
@@ -123,7 +122,7 @@ function IsolationConsole() {
                         {done ? __('Every address tried: no leak.') : __('Trying every address…')}
                     </p>
                 </div>
-            </div>
+            </DottedFrameCard>
             <p className="relative mt-4 text-center text-xs leading-5 text-label-3">
                 {__('Run at every change of the code. A new address cannot go in without being added to this test.')}
             </p>

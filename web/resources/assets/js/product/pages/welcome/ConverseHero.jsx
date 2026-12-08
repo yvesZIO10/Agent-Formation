@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, Clapperboard, Film, GraduationCap, Play, Radio, Vol
 import { __ } from '../../../base/translate';
 import { boot, cn } from '../../lib';
 import { storyText, useScrollStory } from './story/useScrollStory';
-import { CtaButton } from './ConversePrimitives';
+import { CtaButton, DOTTED_CARD_INNER, DOTTED_CARD_STAGE } from './ConversePrimitives';
 
 const promptModes = () => [
     {
@@ -186,16 +186,16 @@ export function ConverseHero({ cta }) {
                     </span>
                 </h2>
 
-                <form
-                    onSubmit={handleSubmit}
-                    data-testid="landing-prompt-composer"
-                    className={cn(
-                        'relative w-full max-w-2xl overflow-hidden rounded-2xl border bg-surface/85 p-3.5 text-left backdrop-blur-2xl transition-[border-color,box-shadow] duration-200 sm:p-4 dark:bg-surface/80',
-                        focused
-                            ? 'border-[#FA5D19]/60 shadow-[0_24px_70px_-16px_rgba(17,17,17,0.22),0_0_0_3px_rgba(250,93,25,0.12)] dark:shadow-[0_28px_80px_-14px_rgba(0,0,0,0.85),0_0_40px_-12px_rgba(250,93,25,0.38)]'
-                            : 'border-[#111111]/12 shadow-[0_22px_60px_-18px_rgba(17,17,17,0.16)] dark:border-white/15 dark:shadow-[0_28px_80px_-14px_rgba(0,0,0,0.85)]',
-                    )}
-                >
+                <div className={cn(DOTTED_CARD_STAGE, 'w-full max-w-2xl p-2 sm:p-3')}>
+                    <form
+                        onSubmit={handleSubmit}
+                        data-testid="landing-prompt-composer"
+                        className={cn(
+                            DOTTED_CARD_INNER,
+                            'w-full overflow-hidden p-3.5 text-left transition-colors duration-200 sm:p-4',
+                            focused && 'border-[#FA5D19]/60 dark:border-[#FA5D19]/60',
+                        )}
+                    >
                     <span
                         aria-hidden="true"
                         className={cn(
@@ -245,13 +245,14 @@ export function ConverseHero({ cta }) {
                             type="submit"
                             aria-label={__('Launch in studio')}
                             data-testid="landing-prompt-submit"
-                            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#FA5D19] px-4 font-mono text-xs font-medium uppercase tracking-[0.06em] text-white shadow-[0_6px_20px_-4px_rgba(250,93,25,0.55)] transition-all hover:bg-[#E54E0D] active:scale-[0.98]"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#FA5D19] px-4 font-mono text-xs font-medium uppercase tracking-[0.06em] text-white transition-colors hover:bg-[#E54E0D] active:scale-[0.98]"
                         >
                             <span>{__('Produce')}</span>
                             <ArrowUp className="size-4" aria-hidden />
                         </button>
                     </div>
-                </form>
+                    </form>
+                </div>
             </div>
           </div>
         </section>

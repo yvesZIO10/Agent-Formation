@@ -7,7 +7,7 @@ import { price } from '../../admin/lib';
 import { NumberInput } from '../../ui/input';
 import { badgeLink } from '../../ui/misc';
 import { Switch } from '../../ui/switch';
-import { BracketBadge } from './ConversePrimitives';
+import { BracketBadge, DottedFrameCard } from './ConversePrimitives';
 import { usePricing } from './pricing-data';
 
 const seats = () => [
@@ -84,7 +84,13 @@ export function ConversePricing({ primaryCta, detailed = false }) {
 
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
                     {items.map(({ key, title, text, includes, max }) => (
-                        <article key={key} className="flex min-w-0 flex-col gap-6 rounded-2xl border border-hairline bg-surface p-6 shadow-[0_1px_3px_rgba(17,17,19,0.03)] sm:p-8">
+                        <DottedFrameCard
+                            as="article"
+                            key={key}
+                            padding="sm"
+                            className="flex min-w-0"
+                            innerClassName="flex min-w-0 flex-1 flex-col gap-6 p-6 sm:p-7"
+                        >
                             <div className="space-y-1.5">
                                 <h3 className="text-lg font-semibold tracking-tight text-label-1">{title}</h3>
                                 <p className="text-sm leading-6 text-label-2">{text}</p>
@@ -112,10 +118,15 @@ export function ConversePricing({ primaryCta, detailed = false }) {
                                     </li>
                                 ))}
                             </ul>
-                        </article>
+                        </DottedFrameCard>
                     ))}
 
-                    <article className="flex min-w-0 flex-col justify-between gap-8 rounded-2xl border border-stroke bg-surface-2/60 p-6 shadow-[0_6px_24px_-12px_rgba(17,17,19,0.08)] sm:p-8">
+                    <DottedFrameCard
+                        as="article"
+                        padding="sm"
+                        className="flex min-w-0"
+                        innerClassName="flex min-w-0 flex-1 flex-col justify-between gap-8 border-stroke bg-surface p-6 sm:p-7"
+                    >
                         <div className="grid min-w-0 gap-5">
                             <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
                                 <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
@@ -147,7 +158,7 @@ export function ConversePricing({ primaryCta, detailed = false }) {
                                 <a href="/signup" className="mt-3 block text-center text-xs font-medium text-label-2 underline-offset-2 hover:text-label-1 hover:underline">{__('Register your company')}</a>
                             )}
                         </div>
-                    </article>
+                    </DottedFrameCard>
                 </div>
             </div>
         </section>

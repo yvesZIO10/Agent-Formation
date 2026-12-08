@@ -7,7 +7,7 @@ import { Button } from '../ui/button';
 import { Badge } from '../ui/misc';
 import { PublicFrame } from '../ui/public-frame';
 import { landingCta, landingFrame } from './welcome';
-import { BracketAction, BracketBadge, BracketIcon, CtaButton, HatchDivider } from './welcome/ConversePrimitives';
+import { BracketAction, BracketBadge, BracketIcon, CtaButton, DottedFrameCard, HatchDivider } from './welcome/ConversePrimitives';
 import { ConverseFaq } from './welcome/ConverseFaq';
 import { ConverseFinalCta } from './welcome/ConverseFinalCta';
 import { ConversePricing } from './welcome/ConversePricing';
@@ -112,8 +112,11 @@ function Ticket() {
 
     return (
         <div ref={ref} className="relative mx-auto w-full max-w-md">
-            <div className="pointer-events-none absolute -inset-10 rounded-full bg-[#FA5D19]/[0.08] blur-3xl" aria-hidden />
-            <div className={cn(card, 'relative overflow-hidden shadow-[0_30px_70px_-35px_rgba(17,17,19,0.45)] transition-all duration-700', seen ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0')}>
+            <DottedFrameCard
+                padding="md"
+                className={cn('transition-all duration-700', seen ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0')}
+                innerClassName="overflow-hidden"
+            >
                 <div className="flex items-center justify-between border-b border-dashed border-hairline px-6 py-4 dark:border-white/[0.12]">
                     <span className={cn(mono, 'text-label-3')}>{__('Example')} · {yearly ? __('Your year') : __('Your month')}</span>
                     <span className={cn(mono, 'text-[#FA5D19]')}>{boot.site_name}</span>
@@ -139,7 +142,7 @@ function Ticket() {
                 <p className="px-6 pb-5 pt-3 text-xs text-label-3">
                     {__('Unified credits included with each seat, rechargeable on demand.')}
                 </p>
-            </div>
+            </DottedFrameCard>
         </div>
     );
 }

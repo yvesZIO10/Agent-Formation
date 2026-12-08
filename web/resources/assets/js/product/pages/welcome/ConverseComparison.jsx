@@ -1,5 +1,5 @@
 import { __ } from '../../../base/translate';
-import { BracketBadge } from './ConversePrimitives';
+import { BracketBadge, DottedFrameCard } from './ConversePrimitives';
 
 // What a team does today to teach a software, column by column, and what DemoBox does instead.
 // No figure we cannot prove: each cell says who does the work, not how many days it takes.
@@ -63,7 +63,7 @@ export function ConverseComparison() {
                         <span className="text-[#FA5D19]">{__('and what it costs.')}</span>
                     </h2>
                 </div>
-                <div className="overflow-hidden rounded-2xl border border-hairline bg-surface shadow-[0_1px_3px_rgba(17,17,19,0.03)]">
+                <DottedFrameCard padding="sm" innerClassName="overflow-hidden">
                     <div className="no-scrollbar overflow-x-auto">
                         <table className="w-full min-w-[760px] border-collapse text-left">
                             <thead>
@@ -97,7 +97,7 @@ export function ConverseComparison() {
                         <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
                         <span>{__('Your trainers keep the content: the agent takes the filming, the editing and the updates.')}</span>
                     </div>
-                </div>
+                </DottedFrameCard>
             </div>
         </section>
     );
