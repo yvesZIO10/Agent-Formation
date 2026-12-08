@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, Banknote, CircleAlert, CircleCheck, Clapperboard, Clock, Copy, Download, Eye, File, Search, FileText, FileVideo, Globe, GripVertical, Headphones, ImagePlus, Link2, ListChecks, Megaphone, MousePointerClick, Paperclip, Pencil, Plus, Radio, RefreshCw, Sparkles, Star, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Banknote, CircleAlert, CircleCheck, Clapperboard, Clock, Copy, Download, Eye, File, Search, FileText, FileVideo, Globe, GripVertical, Headphones, ImagePlus, Link2, ListChecks, Megaphone, MousePointerClick, Paperclip, Pencil, Plus, Radio, RefreshCw, ShieldCheck, Sparkles, Star, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading, SideSubMenuLayout } from '../common';
@@ -19,6 +19,7 @@ import { Select } from '../ui/select';
 import { Switch } from '../ui/switch';
 import { contents, courseStatusLabels, courseStatusVariant } from './courses';
 import { FreshnessBadge, PublishVersionDialog } from './course-versions';
+import { CourseGovernancePanel } from './course-governance';
 import { duration } from './library';
 import { QuizEditor, quizInput, quizValue } from './quiz-editor';
 
@@ -1175,6 +1176,7 @@ export function Course() {
             label: __('Publication'),
             items: [
                 { key: 'publication', icon: Globe, label: __('Publication') },
+                { key: 'governance', icon: ShieldCheck, label: __('Governance') },
                 { key: 'announcements', icon: Megaphone, label: __('Announcements') },
                 { key: 'reviews', icon: Star, label: __('Reviews') },
                 { key: 'sale', icon: Banknote, label: __('Sale') },
@@ -1225,6 +1227,7 @@ export function Course() {
                 {tab === 'programme' && <Programme course={course} base={base} coursePath={coursePath} tutorials={data.tutorials} webinars={data.webinars} onSaved={setSaved} />}
                 {tab === 'sheet' && <Sheet key={course.updated_at} course={course} base={base} software={data.software} categories={data.categories} onSaved={setSaved} />}
                 {tab === 'publication' && <Publication course={course} coursePath={coursePath} onSaved={setSaved} />}
+                {tab === 'governance' && <CourseGovernancePanel course={course} base={base} onCourseChanged={reload} />}
                 {tab === 'announcements' && <CourseAnnouncementsEditor coursePath={coursePath} published={course.status === 'published'} />}
                 {tab === 'reviews' && <CourseReviewsEditor coursePath={coursePath} />}
                 {tab === 'sale' && <CourseSale coursePath={coursePath} course={course} />}

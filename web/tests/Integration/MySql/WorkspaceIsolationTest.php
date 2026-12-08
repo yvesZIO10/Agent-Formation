@@ -80,6 +80,14 @@ final class WorkspaceIsolationTest extends HttpTestCase
         // Lot 14, PR 14.1: Course versioning & Minor/Major release publication.
         'GET /api/workspaces/[uuid:id]/courses/[uuid:kid]/versions',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/versions',
+        // Lot 14, PR 14.2: Course review schedule, formal approvals, Value Dashboard & Audit Dossier exports.
+        'PATCH /api/workspaces/[uuid:id]/courses/[uuid:kid]/review-schedule',
+        'GET /api/workspaces/[uuid:id]/courses/[uuid:kid]/approvals',
+        'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/approvals',
+        'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/approvals/[uuid:aid]/decide',
+        'GET /api/workspaces/[uuid:id]/value-report',
+        'GET /api/workspaces/[uuid:id]/audit-dossier.csv',
+        'GET /api/workspaces/[uuid:id]/audit-dossier.pdf',
         'PUT /api/workspaces/[uuid:id]/courses/[uuid:kid]/programme',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/sections',
         'PATCH /api/workspaces/[uuid:id]/courses/[uuid:kid]/sections/[uuid:nid]',

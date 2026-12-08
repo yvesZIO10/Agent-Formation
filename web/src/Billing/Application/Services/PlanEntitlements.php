@@ -26,6 +26,8 @@ final class PlanEntitlements
     public const FEATURE_MIRROR_N1 = 'mirror_n1';
     public const FEATURE_MIRROR_N2 = 'mirror_n2';
     public const FEATURE_RECERTIFICATION_DELTA = 'recertification_delta';
+    public const FEATURE_AUDIT_EXPORT = 'audit_export';
+    public const FEATURE_APPROVAL_WORKFLOW = 'approval_workflow';
     public const FEATURE_SSO = 'sso';
     public const FEATURE_SCIM = 'scim';
     public const FEATURE_PII_AUTO_BLUR = 'pii_auto_blur';
@@ -40,6 +42,8 @@ final class PlanEntitlements
         self::FEATURE_MIRROR_N1,
         self::FEATURE_MIRROR_N2,
         self::FEATURE_RECERTIFICATION_DELTA,
+        self::FEATURE_AUDIT_EXPORT,
+        self::FEATURE_APPROVAL_WORKFLOW,
         self::FEATURE_SSO,
         self::FEATURE_SCIM,
         self::FEATURE_PII_AUTO_BLUR,
@@ -56,6 +60,8 @@ final class PlanEntitlements
             self::FEATURE_MIRROR_N1 => true,
             self::FEATURE_MIRROR_N2 => false,
             self::FEATURE_RECERTIFICATION_DELTA => false,
+            self::FEATURE_AUDIT_EXPORT => false,
+            self::FEATURE_APPROVAL_WORKFLOW => false,
             self::FEATURE_SSO => false,
             self::FEATURE_SCIM => false,
             self::FEATURE_PII_AUTO_BLUR => false,
@@ -69,6 +75,8 @@ final class PlanEntitlements
             self::FEATURE_MIRROR_N1 => true,
             self::FEATURE_MIRROR_N2 => true,
             self::FEATURE_RECERTIFICATION_DELTA => true,
+            self::FEATURE_AUDIT_EXPORT => true,
+            self::FEATURE_APPROVAL_WORKFLOW => false,
             self::FEATURE_SSO => true,
             self::FEATURE_SCIM => false,
             self::FEATURE_PII_AUTO_BLUR => false,
@@ -82,6 +90,8 @@ final class PlanEntitlements
             self::FEATURE_MIRROR_N1 => true,
             self::FEATURE_MIRROR_N2 => true,
             self::FEATURE_RECERTIFICATION_DELTA => true,
+            self::FEATURE_AUDIT_EXPORT => true,
+            self::FEATURE_APPROVAL_WORKFLOW => true,
             self::FEATURE_SSO => true,
             self::FEATURE_SCIM => true,
             self::FEATURE_PII_AUTO_BLUR => true,
