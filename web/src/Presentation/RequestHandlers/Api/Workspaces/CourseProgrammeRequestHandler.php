@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Billing\Domain\Exceptions\FeatureNotIncludedException;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
@@ -115,6 +116,11 @@ class CourseProgrammeRequestHandler extends WorkspaceApi implements
             }
             try {
                 return new JsonResponse(['data' => ['questions' => $this->writer->draft($section, $before)]]);
+            } catch (FeatureNotIncludedException $e) {
+                return (new JsonResponse(
+                    ['message' => $e->getMessage(), 'code' => 'feature_not_included'],
+                    StatusCode::FORBIDDEN,
+                ))->withHeader('Cache-Control', 'no-store, private');
             } catch (InvalidArgumentException $invalid) {
                 throw new HttpException(message: $invalid->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_programme');
             } catch (RuntimeException $failed) {
@@ -141,6 +147,11 @@ class CourseProgrammeRequestHandler extends WorkspaceApi implements
             } else {
                 $view = $this->courses->addSection($course, $title);
             }
+        } catch (FeatureNotIncludedException $e) {
+            return (new JsonResponse(
+                ['message' => $e->getMessage(), 'code' => 'feature_not_included'],
+                StatusCode::FORBIDDEN,
+            ))->withHeader('Cache-Control', 'no-store, private');
         } catch (InvalidArgumentException $invalid) {
             throw new HttpException(
                 message: $invalid->getMessage(),

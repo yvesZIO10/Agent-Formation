@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, Award, BookOpen, Calendar, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Clock, Download, ExternalLink, Eye, File, FileText, FileVideo, GraduationCap, Headphones, Link2, ListChecks, ListOrdered, ListVideo, Lock, Maximize2, MessageSquare, Minimize2, MousePointerClick, Paperclip, Radio, Sparkles, StickyNote, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Award, BookOpen, Calendar, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Clock, Download, ExternalLink, Eye, File, FileText, FileVideo, GraduationCap, Headphones, Link2, ListChecks, ListOrdered, ListVideo, Lock, Maximize2, MessageSquare, Mic, Minimize2, MousePointerClick, Paperclip, Radio, Sparkles, StickyNote, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -31,10 +31,10 @@ const LessonGuide = lazy(() => import('../media/Player.jsx').then((m) => ({ defa
 const VideoFile = lazy(() => import('../media/VideoFile.jsx').then((m) => ({ default: m.VideoFile })));
 const PdfViewer = lazy(() => import('../media/PdfViewer.jsx').then((m) => ({ default: m.PdfViewer })));
 
-const icons = { tutorial: FileVideo, simulation: MousePointerClick, text: FileText, link: Link2, video: Clapperboard, audio: Headphones, document: File, quiz: ListChecks, webinar: Radio, planned: Clock };
+const icons = { tutorial: FileVideo, simulation: MousePointerClick, text: FileText, link: Link2, video: Clapperboard, audio: Headphones, document: File, quiz: ListChecks, roleplay: Mic, webinar: Radio, planned: Clock };
 
 /** What a lesson is, in the words of who learns. */
-const kinds = () => ({ tutorial: __('Video'), simulation: __('Interactive simulation'), video: __('Video'), audio: __('Audio'), document: __('PDF'), text: __('Reading'), link: __('Link'), quiz: __('Quiz'), webinar: __('Live webinar'), planned: __('À produire') });
+const kinds = () => ({ tutorial: __('Video'), simulation: __('Interactive simulation'), video: __('Video'), audio: __('Audio'), document: __('PDF'), text: __('Reading'), link: __('Link'), quiz: __('Quiz'), roleplay: __('Oral roleplay'), webinar: __('Live webinar'), planned: __('À produire') });
 
 /** « 3 lessons · 12 min », for a section. */
 function sectionLine(lessons) {
@@ -433,6 +433,52 @@ function LessonContent({ lesson, courseId, workspace, base, startAt = 0, onTime,
             return <QuizPlayer quizOf={quizOf} lessonId={lesson.id} />;
         case 'simulation':
             return <SimulationPlayer lesson={lesson} courseId={courseId} base={base} onCourseUpdated={onCourseUpdated} preview={preview} />;
+        case 'roleplay': {
+            const rp = lesson.roleplay;
+            const toneLabels = {
+                benevolent: __('Benevolent'),
+                realistic: __('Realistic'),
+                demanding: __('Demanding'),
+            };
+            return (
+                <div className="grid min-w-0 gap-4 rounded-xl border border-stroke bg-surface p-6 text-sm" data-testid="roleplay-preview-card">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="flex items-center gap-2 text-base font-semibold text-label-1">
+                            <Mic className="size-4 shrink-0 text-primary" aria-hidden />
+                            {__('Oral roleplay')}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            {rp?.mode === 'certifying'
+                                ? <Badge variant="warning">{__('Certifying')}</Badge>
+                                : <Badge variant="outline">{__('Formative')}</Badge>}
+                            {rp?.custom_compliance && <Badge variant="success">{__('Custom compliance rubric')}</Badge>}
+                        </div>
+                    </div>
+                    {rp ? (
+                        <div className="grid min-w-0 gap-3">
+                            <div className="grid min-w-0 gap-1 rounded-lg border border-hairline bg-fill-1/50 p-3.5">
+                                <p className="font-medium text-label-1">{rp.persona_name}</p>
+                                {rp.persona_role && <p className="text-xs text-label-2">{rp.persona_role}</p>}
+                            </div>
+                            <div className="flex flex-wrap gap-2 text-xs text-label-2">
+                                <Badge variant="outline">{__('Tone')}: {toneLabels[rp.persona_tone] ?? rp.persona_tone}</Badge>
+                                <Badge variant="outline">{__(':count criteria', { count: rp.criteria_count ?? 0 })}</Badge>
+                                <Badge variant="outline">{__('Pass threshold')}: {rp.pass_percent ?? 80}%</Badge>
+                                <Badge variant="outline">{__('Max duration')}: {rp.max_minutes ?? 5} min</Badge>
+                                <Badge variant="outline">{__('Max attempts')}: {rp.max_attempts ?? 3}</Badge>
+                            </div>
+                            <p className="text-xs text-label-3">
+                                {preview
+                                    ? __('Creator preview: learners will launch the live oral roleplay session directly from this screen.')
+                                    : __('The live oral roleplay session starts directly from this screen.')}
+                            </p>
+                        </div>
+                    ) : (
+                        <p className="text-label-2">{__('No scenario configured yet for this roleplay lesson.')}</p>
+                    )}
+                </div>
+            );
+        }
         case 'webinar':
             return <WebinarLessonView lesson={lesson} courseId={courseId} base={base} onCourseUpdated={onCourseUpdated} preview={preview} onSale={onSale} />;
         case 'planned':
@@ -1089,7 +1135,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                     </div>
                 )
                 : <LessonContent key={`${lesson.id}:${asked?.n ?? 0}`} lesson={lesson} courseId={course.id} workspace={workspace} base={base} startAt={startAt} onTime={onTime || undefined} quizOf={quizOf} onCourseUpdated={onCourseUpdated} preview={!onRecord} onSale={Boolean(course.on_sale)} onMediaState={handleMediaState} onOpenSteps={openStepsTab} />}
-            {progress && !lesson.locked && !plays(lesson) && lesson.type !== 'quiz' && lesson.type !== 'simulation' && (
+            {progress && !lesson.locked && !plays(lesson) && lesson.type !== 'quiz' && lesson.type !== 'simulation' && lesson.type !== 'roleplay' && (
                 inPendingDelta && !deltaLessonDone
                     ? <Button className="justify-self-start" onClick={() => onRecord(lesson.id, { completed: true })} data-testid="delta-lesson-complete"><Check />{__('Validate this update')}</Button>
                     : mine?.completed

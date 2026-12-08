@@ -122,6 +122,10 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/quiz',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/sections/[uuid:nid]/quiz-draft',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/quiz/check',
+        // Lot 17, PR 17.1: AI Oral Roleplay creator rubric endpoints.
+        'GET /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/roleplay',
+        'PUT /api/workspaces/[uuid:id]/courses/[uuid:kid]/lessons/[uuid:lid]/roleplay',
+        'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/roleplay-draft',
         'GET /api/workspaces/[uuid:id]/paths',
         'POST /api/workspaces/[uuid:id]/paths',
         'GET /api/workspaces/[uuid:id]/paths/[uuid:pid]',

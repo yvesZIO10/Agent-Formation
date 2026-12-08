@@ -73,6 +73,7 @@ const toolLabels = () => ({
     retouch_in_openscreen: __('Retouch in OpenScreen'),
     draft_2d_scene: 'Scène animée réalisée',
     draft_2d_video: 'Vidéo animée préparée',
+    draft_roleplay_from_sop: 'Mise en situation orale préparée',
     draft_webinar: 'Webinaire live préparé',
     fetch_stock_media: 'Banque photo préparée',
     capture_product_visual: 'Visuel produit capturé',
@@ -552,7 +553,7 @@ function CourseOfCard({ call, workspace }) {
     }
     const tutorialsMap = known?.tutorials || {};
     const webinarsMap = known?.webinars || {};
-    const lessonBadge = { planned: __('À produire'), text: __('Texte'), quiz: __('Quiz'), link: __('Lien'), tutorial: __('Vidéo'), simulation: __('Simulation'), webinar: __('Live agent') };
+    const lessonBadge = { planned: __('À produire'), text: __('Texte'), quiz: __('Quiz'), link: __('Lien'), tutorial: __('Vidéo'), simulation: __('Simulation'), roleplay: __('Mise en situation orale'), webinar: __('Live agent') };
     return (
         <div className="grid gap-2 text-sm" data-testid="course-plan">
             <p className="font-medium text-label-1">{call.input?.title}</p>

@@ -53562,3 +53562,186 @@ msgstr "Commande de lancement (profil MSIX Poste Apprenant)"
 
 msgid "This same personal key also connects the Windows Desktop Copilot (Alt+Space)."
 msgstr "Cette même clé personnelle permet aussi de connecter le Copilote Bureau Windows (Alt+Espace)."
+
+msgid "AI oral roleplay"
+msgstr "Mise en situation orale IA"
+
+msgid "Greeting and need qualification"
+msgstr "Accueil et qualification de la demande"
+
+msgid "Welcome the interlocutor, listen actively, and confirm the key facts before responding."
+msgstr "Accueillir l’interlocuteur, écouter activement et confirmer les faits clés avant de répondre."
+
+msgid "Compliance with company procedure"
+msgstr "Respect de la procédure d’entreprise"
+
+msgid "Apply the official rules, delays, and escalation steps without inventing unverified promises."
+msgstr "Appliquer les règles, délais et étapes d’escalade officiels sans inventer de promesses non vérifiées."
+
+msgid "Clarity and professional closing"
+msgstr "Clarté et clôture professionnelle"
+
+msgid "Summarize the next step clearly and verify that the interlocutor understood."
+msgstr "Résumer clairement la prochaine étape et vérifier la compréhension de l’interlocuteur."
+
+msgid "Roleplay draft generated from procedure. Review and adjust before saving."
+msgstr "Brouillon généré à partir de la procédure. Relisez et ajustez avant d’enregistrer."
+
+msgid "Benevolent (guided practice)"
+msgstr "Bienveillant (entraînement guidé)"
+
+msgid "Realistic (everyday situation)"
+msgstr "Réaliste (situation courante)"
+
+msgid "Demanding (objections & pressure)"
+msgstr "Exigeant (objections et pression)"
+
+msgid "Formative (practice with coaching)"
+msgstr "Formatif (entraînement avec retours)"
+
+msgid "Certifying (pass threshold required)"
+msgstr "Certifiant (seuil de réussite requis)"
+
+msgid "AI Oral Roleplay is included in the Pro and Enterprise plans. Custom compliance rubrics are reserved for Enterprise."
+msgstr "Les mises en situation orales IA sont incluses dans les forfaits Pro et Entreprise. Les grilles de conformité personnalisées sont réservées au forfait Entreprise."
+
+msgid "Pre-fill from a company procedure (SOP)"
+msgstr "Pré-remplir depuis une procédure d’entreprise (SOP)"
+
+msgid "Enter the title or identifier of a verified procedure to automatically build a draft persona and weighted rubric."
+msgstr "Saisissez le titre ou l’identifiant d’une procédure vérifiée pour générer automatiquement un personnage et une grille pondérée."
+
+msgid "e.g. Complaint handling or Refund SOP"
+msgstr "ex. Gestion des réclamations ou Procédure d’avoir"
+
+msgid "Interlocutor & scenario"
+msgstr "Interlocuteur et scénario"
+
+msgid "Persona name"
+msgstr "Nom du personnage"
+
+msgid "e.g. Ms. Diallo (Unhappy client)"
+msgstr "ex. Mme Diallo (Cliente mécontente)"
+
+msgid "Role / position"
+msgstr "Rôle / fonction"
+
+msgid "e.g. Purchasing manager requesting a credit note"
+msgstr "ex. Responsable achats demandant un avoir"
+
+msgid "Interlocutor tone"
+msgstr "Ton de l’interlocuteur"
+
+msgid "Assessment mode"
+msgstr "Mode d’évaluation"
+
+msgid "Situation context"
+msgstr "Contexte de la situation"
+
+msgid "Describe the scene, what just happened, and the interlocutor’s main objection."
+msgstr "Décrivez la scène, ce qui vient de se passer et l’objection principale de l’interlocuteur."
+
+msgid "Learner objective"
+msgstr "Objectif de l’apprenant"
+
+msgid "What the learner must accomplish by the end of the oral exchange."
+msgstr "Ce que l’apprenant doit réussir à faire d’ici la fin de l’échange oral."
+
+msgid "Pass threshold (%)"
+msgstr "Seuil de réussite (%)"
+
+msgid "Max duration (min)"
+msgstr "Durée max (min)"
+
+msgid "Up to 5 min per session"
+msgstr "Jusqu’à 5 min par session"
+
+msgid "Max attempts"
+msgstr "Essais max"
+
+msgid "Up to 3 attempts"
+msgstr "Jusqu’à 3 essais"
+
+msgid "Custom compliance rubric"
+msgstr "Grille de conformité personnalisée"
+
+msgid "Marks this scenario for regulated audits (strict mandatory criteria and trainer sign-off)."
+msgstr "Identifie ce scénario pour les audits réglementaires (critères obligatoires stricts et validation formateur)."
+
+msgid "Evaluation rubric"
+msgstr "Grille d’évaluation"
+
+msgid "Total: :n pts"
+msgstr "Total : :n pts"
+
+msgid "1 mandatory"
+msgstr "1 obligatoire"
+
+msgid ":n mandatory"
+msgstr ":n obligatoires"
+
+msgid "Add criterion"
+msgstr "Ajouter un critère"
+
+msgid "Tip: a total of 100 points makes the score easy to read, though weights are normalized automatically."
+msgstr "Conseil : un total de 100 points facilite la lecture du barème, mais les poids sont normalisés automatiquement."
+
+msgid "Criterion :n"
+msgstr "Critère :n"
+
+msgid "Mandatory criterion"
+msgstr "Critère obligatoire"
+
+msgid "Remove criterion"
+msgstr "Supprimer le critère"
+
+msgid "Criterion title (e.g. Verified client identity)"
+msgstr "Intitulé du critère (ex. Identité du client vérifiée)"
+
+msgid "Weight"
+msgstr "Poids"
+
+msgid "Expected observable behavior during the oral exchange (optional)"
+msgstr "Comportement observable attendu pendant l’échange oral (facultatif)"
+
+msgid "Mise en situation orale"
+msgstr "Mise en situation orale"
+
+msgid "Oral roleplay"
+msgstr "Mise en situation orale"
+
+msgid "Benevolent"
+msgstr "Bienveillant"
+
+msgid "Realistic"
+msgstr "Réaliste"
+
+msgid "Demanding"
+msgstr "Exigeant"
+
+msgid "Certifying"
+msgstr "Certifiant"
+
+msgid "Formative"
+msgstr "Formatif"
+
+msgid ":count criteria"
+msgstr ":count critères"
+
+msgid "Pass threshold"
+msgstr "Seuil de réussite"
+
+msgid "Max duration"
+msgstr "Durée max"
+
+msgid "Creator preview: learners will launch the live oral roleplay session directly from this screen."
+msgstr "Aperçu créateur : les apprenants lanceront la mise en situation orale en direct depuis cet écran."
+
+msgid "The live oral roleplay session starts directly from this screen."
+msgstr "La mise en situation orale en direct se lance directement depuis cet écran."
+
+msgid "No scenario configured yet for this roleplay lesson."
+msgstr "Aucun scénario n’est encore configuré pour cette mise en situation orale."
+
+msgid "Minimum score to pass"
+msgstr "Score minimal pour réussir"

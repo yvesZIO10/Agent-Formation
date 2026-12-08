@@ -1192,6 +1192,7 @@ class ConversationTurns
                 ? 'Réalisation de la scène ' . (int) $input['scene_number'] . '…'
                 : 'Réalisation d\'une scène animée…',
             'draft_2d_video' => 'Préparation de l\'animation vidéo…',
+            'draft_roleplay_from_sop' => 'Préparation de la mise en situation orale depuis la procédure…',
             'draft_webinar' => 'Préparation du conducteur et du tunnel webinaire…',
             'prepare_voiceover' => 'Enregistrement de la voix off…',
             'generate_music' => 'Composition de la bande-son originale…',
