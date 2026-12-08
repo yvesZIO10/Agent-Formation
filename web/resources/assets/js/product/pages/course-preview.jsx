@@ -21,6 +21,7 @@ import { CourseReviews, RatingLine } from './reviews';
 import { LessonNotes } from './lesson-notes';
 import { LessonQuestions } from './questions';
 import { QuizPlayer, previewQuiz } from './quiz-player';
+import { RoleplayPlayer } from './roleplay-player';
 import { SimulationPlayer } from './simulation-player';
 import { DeltaRecertificationBanner, FreshnessBadge } from './course-versions';
 import { LearnerChat } from './assistant';
@@ -433,52 +434,8 @@ function LessonContent({ lesson, courseId, workspace, base, startAt = 0, onTime,
             return <QuizPlayer quizOf={quizOf} lessonId={lesson.id} />;
         case 'simulation':
             return <SimulationPlayer lesson={lesson} courseId={courseId} base={base} onCourseUpdated={onCourseUpdated} preview={preview} />;
-        case 'roleplay': {
-            const rp = lesson.roleplay;
-            const toneLabels = {
-                benevolent: __('Benevolent'),
-                realistic: __('Realistic'),
-                demanding: __('Demanding'),
-            };
-            return (
-                <div className="grid min-w-0 gap-4 rounded-xl border border-stroke bg-surface p-6 text-sm" data-testid="roleplay-preview-card">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="flex items-center gap-2 text-base font-semibold text-label-1">
-                            <Mic className="size-4 shrink-0 text-primary" aria-hidden />
-                            {__('Oral roleplay')}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                            {rp?.mode === 'certifying'
-                                ? <Badge variant="warning">{__('Certifying')}</Badge>
-                                : <Badge variant="outline">{__('Formative')}</Badge>}
-                            {rp?.custom_compliance && <Badge variant="success">{__('Custom compliance rubric')}</Badge>}
-                        </div>
-                    </div>
-                    {rp ? (
-                        <div className="grid min-w-0 gap-3">
-                            <div className="grid min-w-0 gap-1 rounded-lg border border-hairline bg-fill-1/50 p-3.5">
-                                <p className="font-medium text-label-1">{rp.persona_name}</p>
-                                {rp.persona_role && <p className="text-xs text-label-2">{rp.persona_role}</p>}
-                            </div>
-                            <div className="flex flex-wrap gap-2 text-xs text-label-2">
-                                <Badge variant="outline">{__('Tone')}: {toneLabels[rp.persona_tone] ?? rp.persona_tone}</Badge>
-                                <Badge variant="outline">{__(':count criteria', { count: rp.criteria_count ?? 0 })}</Badge>
-                                <Badge variant="outline">{__('Pass threshold')}: {rp.pass_percent ?? 80}%</Badge>
-                                <Badge variant="outline">{__('Max duration')}: {rp.max_minutes ?? 5} min</Badge>
-                                <Badge variant="outline">{__('Max attempts')}: {rp.max_attempts ?? 3}</Badge>
-                            </div>
-                            <p className="text-xs text-label-3">
-                                {preview
-                                    ? __('Creator preview: learners will launch the live oral roleplay session directly from this screen.')
-                                    : __('The live oral roleplay session starts directly from this screen.')}
-                            </p>
-                        </div>
-                    ) : (
-                        <p className="text-label-2">{__('No scenario configured yet for this roleplay lesson.')}</p>
-                    )}
-                </div>
-            );
-        }
+        case 'roleplay':
+            return <RoleplayPlayer lesson={lesson} courseId={courseId} base={base} preview={preview} onCourseUpdated={onCourseUpdated} />;
         case 'webinar':
             return <WebinarLessonView lesson={lesson} courseId={courseId} base={base} onCourseUpdated={onCourseUpdated} preview={preview} onSale={onSale} />;
         case 'planned':

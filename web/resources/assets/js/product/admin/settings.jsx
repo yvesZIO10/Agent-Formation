@@ -904,6 +904,7 @@ const PAGES = () => ({
                     { key: 'live.assistant', type: 'select', label: 'Vocal en direct de l’assistant des apprenants', default: 'openai', options: opts([['openai', 'OpenAI (GPT-Live)'], ['google', 'Google (Gemini Live)']]) },
                     { key: 'live.webinar', type: 'select', label: 'Vocal en direct des Agents Live', default: 'openai', options: opts([['openai', 'OpenAI (GPT-Live)'], ['google', 'Google (Gemini Live)']]), hint: 'Pour chaque participant et la répétition. La voix partagée d’une salle reste sur OpenAI.' },
                     { key: 'live.sop', type: 'select', label: 'Vocal en direct de l’entretien SOP', default: 'openai', options: opts([['openai', 'OpenAI (GPT-Live)'], ['google', 'Google (Gemini Live)']]) },
+                    { key: 'live.roleplay', type: 'select', label: 'Vocal en direct des mises en situation orales', default: 'openai', options: opts([['openai', 'OpenAI (GPT-Live)'], ['google', 'Google (Gemini Live)']]) },
                     txt('google.live_model', 'Modèle du vocal en direct', { placeholder: 'gemini-4-live' }),
                     txt('google.live_voice', 'Voix du vocal en direct', { placeholder: 'Kore', hint: 'Une des 30 voix Google (Kore, Puck, Charon…).' }),
                 ],

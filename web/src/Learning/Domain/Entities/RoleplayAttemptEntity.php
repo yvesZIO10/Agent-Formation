@@ -181,6 +181,19 @@ class RoleplayAttemptEntity implements WorkspaceScoped
     }
 
     /**
+     * @param list<array<string,mixed>> $transcript
+     */
+    public function cancel(int $durationSeconds = 0, array $transcript = []): void
+    {
+        $this->durationSeconds = max(0, $durationSeconds);
+        if ($transcript !== []) {
+            $this->transcript = $transcript;
+        }
+        $this->status = self::STATUS_CANCELLED;
+        $this->completedAt = new DateTimeImmutable();
+    }
+
+    /**
      * @param array<string,mixed> $evaluation
      */
     public function recordEvaluation(int $scorePercent, bool $passed, array $evaluation): void
