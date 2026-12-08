@@ -23,6 +23,10 @@ final class OidcTokenVerifier implements OidcTokenVerifierInterface
             'jwks' => 'https://www.linkedin.com/oauth/openid/jwks',
             'issuers' => ['https://www.linkedin.com/oauth'],
         ],
+        'microsoft' => [
+            'jwks' => 'https://login.microsoftonline.com/common/discovery/v2.0/keys',
+            'issuers' => [],
+        ],
     ];
 
     public function __construct(
@@ -85,11 +89,18 @@ final class OidcTokenVerifier implements OidcTokenVerifierInterface
             }
 
             $claims = JWT::decode($idToken, JWK::parseKeySet($jwks, 'RS256'));
-            if (
-                !isset($claims->iss)
-                || !is_string($claims->iss)
-                || !in_array($claims->iss, $config['issuers'], true)
-            ) {
+            if (!isset($claims->iss) || !is_string($claims->iss)) {
+                throw new \UnexpectedValueException('Invalid ID token issuer.');
+            }
+            if ($provider === 'microsoft') {
+                $tid = isset($claims->tid) && is_string($claims->tid) ? $claims->tid : '';
+                if (
+                    preg_match('/\A[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\z/', $tid) !== 1
+                    || !hash_equals("https://login.microsoftonline.com/{$tid}/v2.0", $claims->iss)
+                ) {
+                    throw new \UnexpectedValueException('Invalid Microsoft Entra ID issuer or tenant.');
+                }
+            } elseif (!in_array($claims->iss, $config['issuers'], true)) {
                 throw new \UnexpectedValueException('Invalid ID token issuer.');
             }
 

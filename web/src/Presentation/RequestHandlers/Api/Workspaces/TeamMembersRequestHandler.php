@@ -7,6 +7,7 @@ namespace Presentation\RequestHandlers\Api\Workspaces;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Learning\Application\Assignments;
+use Learning\Application\OnboardingRules;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Exceptions\NotFoundException;
@@ -32,6 +33,7 @@ class TeamMembersRequestHandler extends WorkspaceApi implements
         private WorkspaceAccessControl $ac,
         private Validator $validator,
         private Assignments $assignments,
+        private OnboardingRules $onboardingRules,
     ) {
     }
 
@@ -83,6 +85,8 @@ class TeamMembersRequestHandler extends WorkspaceApi implements
         $team->addUser($member);
         // What the team was given reaches whoever joins it, with the same due date.
         $this->assignments->reach($member, $ws);
+        // Lot 14, PR 14.3 (Brief C3): Apply team & workspace automatic onboarding rules idempotently.
+        $this->onboardingRules->applyForUser($ws, $member, $team);
 
         return new JsonResponse(new TeamResource($team));
     }

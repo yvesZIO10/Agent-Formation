@@ -58,6 +58,11 @@ class TeamEntity implements WorkspaceScoped
         return $this->id;
     }
 
+    public function getWorkspace(): WorkspaceEntity
+    {
+        return $this->workspace;
+    }
+
     public function getName(): Name
     {
         return $this->name;

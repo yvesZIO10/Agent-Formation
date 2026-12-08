@@ -8,4 +8,5 @@ enum WorkspaceMembershipOrigin: string
 {
     case LOCAL = 'local';
     case MICROSOFT = 'microsoft';
+    case SCIM = 'scim';
 }

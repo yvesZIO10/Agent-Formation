@@ -4,6 +4,7 @@ import { Award, Building2, CreditCard, GraduationCap, MonitorSmartphone, Palette
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading, PageHeader, SideSubMenuLayout } from '../common';
+import { IdentityProvisioningSection } from './sso-scim-settings';
 import { api, canManage, canSeeTeams, cn, humanError, instantOf, upload, useResource, useSubmit } from '../lib';
 import { logout, useSession } from '../shell';
 import { Button } from '../ui/button';
@@ -1314,6 +1315,7 @@ export function Company() {
 
                     {tab === 'security' && (
                         <div className="grid gap-4">
+                            <IdentityProvisioningSection base={`/api/workspaces/${company.id}`} />
                             <SupportVisits company={company} />
                             <Card className="flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">
                                 <div>

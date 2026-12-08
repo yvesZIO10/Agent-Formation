@@ -8,6 +8,7 @@ use Billing\Application\Services\QuotaService;
 use Billing\Domain\ValueObjects\Quota;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Learning\Application\OnboardingRules;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\Tenancy\WorkspaceScope;
 use Throwable;
@@ -23,6 +24,7 @@ class AcceptInvitationCommandHandler
         private EntityManagerInterface $em,
         private WorkspaceScope $scope,
         private QuotaService $quotas,
+        private ?OnboardingRules $onboardingRules = null,
     ) {
     }
 
@@ -62,6 +64,11 @@ class AcceptInvitationCommandHandler
         } catch (Throwable $th) {
             $connection->rollBack();
             throw $th;
+        }
+
+        // Lot 14, PR 14.3 (Brief C3): Apply workspace-wide automatic onboarding rules idempotently.
+        if ($joins) {
+            $this->onboardingRules?->applyForUser($ws, $cmd->user, null);
         }
 
         return $ws;

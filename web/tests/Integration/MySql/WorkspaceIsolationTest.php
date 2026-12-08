@@ -88,6 +88,15 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/value-report',
         'GET /api/workspaces/[uuid:id]/audit-dossier.csv',
         'GET /api/workspaces/[uuid:id]/audit-dossier.pdf',
+        // Lot 14, PR 14.3: Workspace SSO config, SCIM 2.0 tokens, and C3 automatic onboarding rules.
+        'GET /api/workspaces/[uuid:id]/sso',
+        'PUT /api/workspaces/[uuid:id]/sso',
+        'GET /api/workspaces/[uuid:id]/scim/tokens',
+        'POST /api/workspaces/[uuid:id]/scim/tokens',
+        'DELETE /api/workspaces/[uuid:id]/scim/tokens/[uuid:tid]',
+        'GET /api/workspaces/[uuid:id]/onboarding-rules',
+        'POST /api/workspaces/[uuid:id]/onboarding-rules',
+        'DELETE /api/workspaces/[uuid:id]/onboarding-rules/[uuid:rid]',
         'PUT /api/workspaces/[uuid:id]/courses/[uuid:kid]/programme',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/sections',
         'PATCH /api/workspaces/[uuid:id]/courses/[uuid:kid]/sections/[uuid:nid]',
@@ -447,6 +456,20 @@ final class WorkspaceIsolationTest extends HttpTestCase
 
     /** Nothing of a company behind them: catalog, health, login, callbacks. */
     private const OUTSIDE = [
+        // Lot 14, PR 14.3: SCIM 2.0 Bearer-authenticated provisioning endpoints (cross-tenant isolation verified in SsoScimOnboardingTest).
+        'GET /scim/v2/ServiceProviderConfig',
+        'GET /scim/v2/Users',
+        'POST /scim/v2/Users',
+        'GET /scim/v2/Users/[uuid:uid]',
+        'PUT /scim/v2/Users/[uuid:uid]',
+        'PATCH /scim/v2/Users/[uuid:uid]',
+        'DELETE /scim/v2/Users/[uuid:uid]',
+        'GET /scim/v2/Groups',
+        'POST /scim/v2/Groups',
+        'GET /scim/v2/Groups/[uuid:gid]',
+        'PUT /scim/v2/Groups/[uuid:gid]',
+        'PATCH /scim/v2/Groups/[uuid:gid]',
+        'DELETE /scim/v2/Groups/[uuid:gid]',
         'GET /*',
         'GET /[locale:locale]?',
         'GET /[locale:locale]?/login',

@@ -28,6 +28,7 @@ use Throwable;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use User\Infrastructure\SSO\Exceptions\InvalidCodeException;
 use User\Infrastructure\SSO\Exceptions\AccountLinkRequiresReauthenticationException;
+use Workspace\Application\WorkspaceSsoService;
 
 #[Middleware(ClientIpMiddleware::class)]
 #[Route(path: '/auth/[*:provider]', method: RequestMethod::GET)]
@@ -42,6 +43,7 @@ class AuthCallbackRequestHandler extends AbstractRequestHandler implements
         private bool $userAccountsEnabled = true,
         private ?SecurityAuditTrail $audit = null,
         private ?TwoFactorService $twoFactor = null,
+        private ?WorkspaceSsoService $sso = null,
     ) {
     }
 
@@ -190,6 +192,11 @@ class AuthCallbackRequestHandler extends AbstractRequestHandler implements
             $this->recordFailure($state, $providerKey, 'accounts_disabled');
             return (new RedirectResponse('/login'))
                 ->withAddedHeader('Set-Cookie', $cleanupCookie->toHeaderValue(true));
+        }
+
+        // Lot 14, PR 14.3: Auto-provision into SSO-configured workspaces matching domain/tenant & run C3 rules.
+        if (in_array($providerKey, ['microsoft', 'google'], true)) {
+            $this->sso?->applyOnFederatedLogin($user, $providerKey);
         }
 
         if ($this->twoFactor !== null && $this->twoFactor->isEnabled($user)) {
