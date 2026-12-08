@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Award, CheckCircle2, Compass, Eye, Keyboard, MousePointerClick, RotateCcw, Sparkles, XCircle } from 'lucide-react';
+import { Award, CheckCircle2, Compass, Eye, Globe, Keyboard, MousePointerClick, RotateCcw, Sparkles, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';
@@ -7,6 +7,7 @@ import { api, cn, humanError } from '../lib';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Badge, Card, Progress } from '../ui/misc';
+import { MirrorSandboxPanel } from './mirror-sandbox-panel';
 
 const HIT_PAD = 0.015;
 
@@ -281,31 +282,63 @@ export function SimulationPlayer({ lesson, courseId, base, onCourseUpdated, prev
                         <Award className="size-4" aria-hidden />
                         {__('Evaluation mode')}
                     </Button>
+                    {!preview && data.mirror_n2_available && (
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant={mode === 'sandbox' ? 'default' : 'outline'}
+                            onClick={() => resetRun('sandbox')}
+                            data-testid="simulation-mode-sandbox"
+                        >
+                            <Globe className="size-4" aria-hidden />
+                            {__('Live Sandbox')}
+                        </Button>
+                    )}
                 </div>
 
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <Badge variant="outline" data-testid="simulation-step-counter">
-                        {__('Step :current / :total', { current: Math.min(stepIdx + 1, total), total })}
-                    </Badge>
+                    {mode !== 'sandbox' && (
+                        <Badge variant="outline" data-testid="simulation-step-counter">
+                            {__('Step :current / :total', { current: Math.min(stepIdx + 1, total), total })}
+                        </Badge>
+                    )}
                     {data.summary?.passed && (
                         <Badge variant="success" data-testid="simulation-passed-badge">
                             <CheckCircle2 className="mr-1 size-3" aria-hidden />
                             {__('Passed · :score%', { score: data.summary.best_score ?? 100 })}
                         </Badge>
                     )}
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => resetRun(mode)}
-                        aria-label={__('Restart simulation')}
-                    >
-                        <RotateCcw className="size-4" aria-hidden />
-                        <span className="hidden sm:inline">{__('Restart')}</span>
-                    </Button>
+                    {mode !== 'sandbox' && (
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => resetRun(mode)}
+                            aria-label={__('Restart simulation')}
+                        >
+                            <RotateCcw className="size-4" aria-hidden />
+                            <span className="hidden sm:inline">{__('Restart')}</span>
+                        </Button>
+                    )}
                 </div>
             </div>
 
+            {mode === 'sandbox' && !preview && data.mirror_n2_available ? (
+                <MirrorSandboxPanel
+                    base={base}
+                    courseId={courseId}
+                    lessonId={lesson.id}
+                    maxSeconds={data.mirror_n2_max_seconds ?? 600}
+                    onCompleted={(updatedCourse) => {
+                        if (updatedCourse && onCourseUpdated) {
+                            onCourseUpdated(updatedCourse);
+                        }
+                        load();
+                    }}
+                    onExit={() => resetRun('guided')}
+                />
+            ) : (
+                <>
             <Progress
                 value={progressPct}
                 tone={outcome && outcome.mode === 'evaluation' && !outcome.passed ? 'warning' : 'positive'}
@@ -524,6 +557,8 @@ export function SimulationPlayer({ lesson, courseId, base, onCourseUpdated, prev
                             </Button>
                         </div>
                     )}
+                </>
+            )}
                 </>
             )}
         </div>

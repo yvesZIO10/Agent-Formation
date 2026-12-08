@@ -65,6 +65,18 @@ final class DemoBrowserClient
         return $this->call('POST', '/sessions/' . rawurlencode($browserSessionId) . '/action', $payload);
     }
 
+    /**
+     * Lot 13, PR 13.3: Runs deterministic DOM verification (and optional JPEG capture
+     * for hybrid vision fallback) on an active Mirror Niveau 2 sandbox session.
+     *
+     * @param array<string,mixed> $payload
+     * @return array<string,mixed>
+     */
+    public function verifyStep(string $browserSessionId, array $payload): array
+    {
+        return $this->call('POST', '/sessions/' . rawurlencode($browserSessionId) . '/verify-step', $payload);
+    }
+
     public function closeSession(string $browserSessionId): void
     {
         try {
@@ -98,7 +110,7 @@ final class DemoBrowserClient
             throw new RuntimeException('Aperçu du navigateur cloud indisponible.', 0, $e);
         }
         if ($response->getStatusCode() >= 400) {
-            throw new RuntimeException('Aperçu du navigateur cloud non prêt.');
+            throw new RuntimeException('Aperçu du navigateur cloud non prêt.', $response->getStatusCode());
         }
 
         return (string) $response->getBody();

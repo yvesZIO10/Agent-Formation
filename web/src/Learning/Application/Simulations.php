@@ -123,9 +123,16 @@ final class Simulations
                 'hotspot_rect' => is_array($step['hotspot_rect'] ?? null) ? $step['hotspot_rect'] : null,
                 'norm_rect' => is_array($step['norm_rect'] ?? null) ? $step['norm_rect'] : null,
                 'expected_input' => is_string($step['expected_input'] ?? null) ? $step['expected_input'] : null,
+                'expected_selector' => is_string($step['expected_selector'] ?? null) && trim($step['expected_selector']) !== '' ? trim($step['expected_selector']) : null,
+                'expected_url_contains' => is_string($step['expected_url_contains'] ?? null) && trim($step['expected_url_contains']) !== '' ? trim($step['expected_url_contains']) : null,
                 'interactive' => (bool) ($step['interactive'] ?? false),
             ];
         }
+
+        $targetUrl = $lesson->getVideo()?->getTrainingRequest()->getUrl();
+        $hasValidTargetUrl = is_string($targetUrl) && trim($targetUrl) !== '';
+        $mirrorN2Available = $hasValidTargetUrl
+            && $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_MIRROR_N2);
 
         return [
             'lesson_id' => $lessonId,
@@ -136,6 +143,8 @@ final class Simulations
             'step_count' => count($steps),
             'steps' => $steps,
             'summary' => $this->summaryForLearner($lesson, $user),
+            'mirror_n2_available' => $mirrorN2Available,
+            'mirror_n2_max_seconds' => \Learning\Domain\Entities\MirrorSandboxSessionEntity::MAX_DURATION_SECONDS,
         ];
     }
 

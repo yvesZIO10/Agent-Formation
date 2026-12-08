@@ -52755,3 +52755,51 @@ msgstr "Saisissez la valeur attendue…"
 
 msgid "Validate"
 msgstr "Valider"
+
+msgid "10-minute time limit reached: the ephemeral sandbox was closed automatically."
+msgstr "Limite de 10 minutes atteinte : le bac à sable éphémère a été fermé automatiquement."
+
+msgid "Sandbox closed (:min min)."
+msgstr "Bac à sable fermé (:min min)."
+
+msgid "Live sandbox completed!"
+msgstr "Bac à sable en direct terminé !"
+
+msgid "Live Sandbox (Level 2)"
+msgstr "Bac à sable en direct (Niveau 2)"
+
+msgid "Max :min min"
+msgstr "Max :min min"
+
+msgid "Practice directly inside an isolated, ephemeral cloud browser session. Each step is verified automatically against the live screen, and the session closes automatically after 10 minutes."
+msgstr "Entraînez-vous directement dans une session de navigateur cloud isolée et éphémère. Chaque étape est vérifiée automatiquement sur l’écran réel et la session se ferme automatiquement au bout de 10 minutes."
+
+msgid "Start live sandbox"
+msgstr "Démarrer le bac à sable"
+
+msgid "Back to interactive screenshots"
+msgstr "Revenir aux captures interactives"
+
+msgid "Verify this step"
+msgstr "Vérifier cette étape"
+
+msgid "Stop sandbox"
+msgstr "Arrêter le bac à sable"
+
+msgid "Sandbox progress"
+msgstr "Progression du bac à sable"
+
+msgid "Live sandbox validated!"
+msgstr "Bac à sable en direct validé !"
+
+msgid "Your progress is recorded and the ephemeral browser session has been closed."
+msgstr "Votre progression est enregistrée et la session de navigateur éphémère a été fermée."
+
+msgid "Live sandbox screen"
+msgstr "Écran du bac à sable en direct"
+
+msgid "Type text into the live app…"
+msgstr "Saisissez du texte dans l’application en direct…"
+
+msgid "Live Sandbox"
+msgstr "Bac à sable live"

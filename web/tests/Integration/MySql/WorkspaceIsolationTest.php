@@ -165,6 +165,12 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/simulation',
         'POST /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/simulation/attempts',
         'GET /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/simulation-frame/[i:step]',
+        // Lot 13, PR 13.3: DemoBox Mirror Niveau 2 ephemeral sandbox sessions.
+        'POST /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/mirror-n2/sessions',
+        'GET /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/mirror-n2/sessions/[uuid:sid]/frame',
+        'POST /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/mirror-n2/sessions/[uuid:sid]/action',
+        'POST /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/mirror-n2/sessions/[uuid:sid]/verify',
+        'DELETE /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/mirror-n2/sessions/[uuid:sid]',
         'GET /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/notes',
         'POST /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/notes',
         'PATCH /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/notes/[uuid:nid]',

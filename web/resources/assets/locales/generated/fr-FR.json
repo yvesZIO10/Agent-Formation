@@ -8940,5 +8940,21 @@
     "Perform this step": "Réalisez cette étape",
     "Type: :value": "Saisissez : :value",
     "Type the expected value…": "Saisissez la valeur attendue…",
-    "Validate": "Valider"
+    "Validate": "Valider",
+    "10-minute time limit reached: the ephemeral sandbox was closed automatically.": "Limite de 10 minutes atteinte : le bac à sable éphémère a été fermé automatiquement.",
+    "Sandbox closed (:min min).": "Bac à sable fermé (:min min).",
+    "Live sandbox completed!": "Bac à sable en direct terminé !",
+    "Live Sandbox (Level 2)": "Bac à sable en direct (Niveau 2)",
+    "Max :min min": "Max :min min",
+    "Practice directly inside an isolated, ephemeral cloud browser session. Each step is verified automatically against the live screen, and the session closes automatically after 10 minutes.": "Entraînez-vous directement dans une session de navigateur cloud isolée et éphémère. Chaque étape est vérifiée automatiquement sur l’écran réel et la session se ferme automatiquement au bout de 10 minutes.",
+    "Start live sandbox": "Démarrer le bac à sable",
+    "Back to interactive screenshots": "Revenir aux captures interactives",
+    "Verify this step": "Vérifier cette étape",
+    "Stop sandbox": "Arrêter le bac à sable",
+    "Sandbox progress": "Progression du bac à sable",
+    "Live sandbox validated!": "Bac à sable en direct validé !",
+    "Your progress is recorded and the ephemeral browser session has been closed.": "Votre progression est enregistrée et la session de navigateur éphémère a été fermée.",
+    "Live sandbox screen": "Écran du bac à sable en direct",
+    "Type text into the live app…": "Saisissez du texte dans l’application en direct…",
+    "Live Sandbox": "Bac à sable live"
 }

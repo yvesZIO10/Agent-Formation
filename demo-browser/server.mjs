@@ -9,6 +9,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { chromium } from 'playwright-core';
 import { runCloudCapture } from './cloud-capture.mjs';
+import { clampMaxDurationSeconds, verifyMirrorStep } from './mirror-n2.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -500,6 +501,14 @@ async function createSession(body) {
     const sessionId = crypto.randomUUID();
     const streamToken = crypto.randomBytes(24).toString('hex');
     const cdp = await context.newCDPSession(page);
+    const isMirrorN2 = body.mirror_n2 === true;
+    const maxDurationSec = clampMaxDurationSeconds(
+        body.max_duration_seconds,
+        Math.round(SESSION_TTL_MS / 1000),
+        isMirrorN2,
+    );
+    const createdAt = Date.now();
+    const expiresAt = createdAt + maxDurationSec * 1000;
 
     const session = {
         id: sessionId,
@@ -520,11 +529,21 @@ async function createSession(body) {
         frameSeq: 0,
         mjpegClients: new Set(),
         sseClients: new Set(),
-        createdAt: Date.now(),
-        lastActivity: Date.now(),
+        createdAt,
+        expiresAt,
+        maxDurationSec,
+        hardTimer: null,
+        lastActivity: createdAt,
         closed: false,
         busy: Promise.resolve(),
     };
+
+    session.hardTimer = setTimeout(() => {
+        closeSession(sessionId).catch(() => {});
+    }, maxDurationSec * 1000);
+    if (typeof session.hardTimer.unref === 'function') {
+        session.hardTimer.unref();
+    }
 
     sessions.set(sessionId, session);
 
@@ -577,6 +596,8 @@ async function createSession(body) {
         stream_token: streamToken,
         viewport: VIEWPORT,
         allowed_domains: allowedDomains,
+        max_duration_seconds: maxDurationSec,
+        expires_at: new Date(expiresAt).toISOString(),
         observation,
     };
 }
@@ -591,6 +612,10 @@ async function executeAction(session, body) {
     return enqueueAction(session, async () => {
         if (session.closed) {
             throw Object.assign(new Error('Session navigateur fermée.'), { status: 410 });
+        }
+        if (session.expiresAt && Date.now() >= session.expiresAt) {
+            await closeSession(session.id);
+            throw Object.assign(new Error('Session expirée (plafond de durée atteint).'), { status: 410 });
         }
         session.lastActivity = Date.now();
         session.status = 'acting';
@@ -765,6 +790,10 @@ async function closeSession(sessionId) {
     const session = sessions.get(sessionId);
     if (!session) return false;
     session.closed = true;
+    if (session.hardTimer) {
+        clearTimeout(session.hardTimer);
+        session.hardTimer = null;
+    }
     sessions.delete(sessionId);
     broadcastEvent(session, 'closed', { reason: 'session_closed' });
     for (const res of session.sseClients) {
@@ -1432,6 +1461,21 @@ const server = http.createServer(async (req, res) => {
             }
             const body = await readJsonBody(req);
             const result = await executeAction(session, body);
+            return sendJson(res, 200, result);
+        }
+
+        const verifyMatch = pathname.match(/^\/sessions\/([0-9a-f-]+)\/verify-step$/i);
+        if (method === 'POST' && verifyMatch) {
+            const session = sessions.get(verifyMatch[1]);
+            if (!session) {
+                return sendJson(res, 404, { error: 'Session navigateur introuvable ou expirée.' });
+            }
+            if (session.expiresAt && Date.now() >= session.expiresAt) {
+                await closeSession(session.id);
+                return sendJson(res, 410, { error: 'Session expirée (plafond 10 minutes atteint).' });
+            }
+            const body = await readJsonBody(req);
+            const result = await verifyMirrorStep(session, body, captureFallbackFrame);
             return sendJson(res, 200, result);
         }
 
