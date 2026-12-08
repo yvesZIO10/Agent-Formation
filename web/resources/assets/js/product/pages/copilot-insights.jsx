@@ -165,7 +165,7 @@ export function CopilotExtensionCard({ scope = 'personal', base = '', entitledWe
                         </Alert>
                     )}
 
-                    <ol className="grid min-w-0 list-decimal gap-1.5 pl-5 text-sm text-label-2">
+                    <ol className="grid min-w-0 list-decimal gap-1.5 pl-5 text-sm text-label-2 break-words">
                         <li>{__('Open chrome://extensions (or edge://extensions), enable Developer mode, and load the copilot-extension folder.')}</li>
                         <li>{__('Generate a personal Copilot key below and copy it (it is shown only once).')}</li>
                         <li>
@@ -287,7 +287,7 @@ export function CopilotExtensionCard({ scope = 'personal', base = '', entitledWe
                                             {scope === 'workspace' && tok.user_name && (
                                                 <span>{tok.user_name}</span>
                                             )}
-                                            <span className="whitespace-nowrap">
+                                            <span>
                                                 {tok.last_used_at
                                                     ? __('Last used :date', { date: dateTimeOf(tok.last_used_at) })
                                                     : __('Never used')}
@@ -598,7 +598,7 @@ export function CopilotInsightsPanel({ base }) {
             </div>
 
             {/* Enterprise Domain Allowlist & Chrome/Edge Extension Setup */}
-            <div className="grid min-w-0 gap-5 lg:grid-cols-2">
+            <div className="grid min-w-0 gap-5">
                 <CopilotDomainsCard base={base} entitledWeb={Boolean(data.entitled_web)} />
                 <CopilotExtensionCard scope="workspace" base={base} entitledWeb={Boolean(data.entitled_web)} />
             </div>

@@ -13,10 +13,10 @@ import { Alert, Badge, Card } from '../ui/misc';
 import { Select } from '../ui/select';
 
 const Section = ({ title, description, children }) => (
-    <Card className="p-5 sm:p-6">
+    <Card className="min-w-0 p-5 sm:p-6">
         <h2 className="text-lg font-semibold">{title}</h2>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
-        <div className="mt-4">{children}</div>
+        <div className="mt-4 min-w-0">{children}</div>
     </Card>
 );
 
@@ -671,7 +671,7 @@ export function Account() {
     return (
         <>
             <PageHeader title={__('My account')} />
-            <div className="grid gap-5">
+            <div className="grid min-w-0 gap-5">
                 {params.get('verified') && <Alert variant="success"><CircleCheck /><span>{__('Your address is confirmed.')}</span></Alert>}
                 {params.get('error') === 'sso' && <ErrorAlert>{__('The connection with this provider failed.')}</ErrorAlert>}
 
@@ -683,13 +683,13 @@ export function Account() {
                 >
                     {tab === 'profile' && <Profile />}
                     {tab === 'preferences' && (
-                        <div className="grid gap-4">
+                        <div className="grid min-w-0 gap-4">
                             <InterfacePreferences />
                             <MySpaces />
                         </div>
                     )}
                     {tab === 'security' && (
-                        <div className="grid gap-4">
+                        <div className="grid min-w-0 gap-4">
                             <EmailAddress />
                             <Password />
                             <TwoFactorAuth />
