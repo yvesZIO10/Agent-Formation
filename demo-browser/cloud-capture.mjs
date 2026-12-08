@@ -16,7 +16,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { applyLocalPiiBlur, redactGuideSteps } from './pii-blur.mjs';
+import { applyLocalPiiBlur, buildContinuousPiiBlurScript, redactGuideSteps } from './pii-blur.mjs';
 
 export const ALLOWED_CAPTURE_MODES = new Set(['explore', 'rehearse', 'record']);
 const ALLOWED_STEP_ACTIONS = new Set([
@@ -596,8 +596,12 @@ export async function runCloudCapture({
             contextOptions.storageState = body.storage_state;
         }
 
+        const autoPiiBlur = body.auto_pii_blur === true;
         context = await browser.newContext(contextOptions);
         await context.addInitScript(pageGuardScript);
+        if (autoPiiBlur) {
+            await context.addInitScript(buildContinuousPiiBlurScript());
+        }
         if (mode === 'record') {
             await context.addInitScript(buildSyntheticCursorScript());
         }
@@ -718,7 +722,6 @@ export async function runCloudCapture({
             }
         }
 
-        const autoPiiBlur = body.auto_pii_blur === true;
         let posterBuf = null;
         let latestJpeg = null;
         let framesWritten = 0;
@@ -954,6 +957,10 @@ export async function runCloudCapture({
             const currentUrl = page.url();
             if (currentUrl && currentUrl !== 'about:blank') {
                 await validateNavigationUrl(currentUrl, allowedDomains);
+            }
+
+            if (autoPiiBlur) {
+                await applyLocalPiiBlur(page);
             }
 
             guideSteps.push(buildGuideStep({

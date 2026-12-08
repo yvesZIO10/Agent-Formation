@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\MySql;
 
+use Agent\Application\MediaAssets;
 use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Domain\Entities\WorkstationEntity;
 use Billing\Application\Services\PlanEntitlements;
@@ -125,6 +126,24 @@ final class AutoPiiBlurTest extends HttpTestCase
         self::assertNull($guide['steps'][0]['expected_input']);
         self::assertTrue($guide['steps'][0]['redacted']);
         self::assertSame('Enregistrer', $guide['steps'][1]['expected_input']);
+
+        // Defense-in-depth redaction on desktop agent captured steps in MediaAssets::start()
+        $redactedCaptured = MediaAssets::redactCapturedPii([
+            '1' => [
+                'label' => 'Envoyer à awa@corp.ci',
+                'title' => 'IBAN FR76 3000 6000 0112 3456 7890 189',
+                'expected_input' => '4532 0151 1283 0366',
+            ],
+            '2' => [
+                'label' => 'Cliquer sur Valider',
+                'expected_input' => 'FAC-2026-0042',
+            ],
+        ]);
+        self::assertSame('Envoyer à ' . PiiRedactor::MASK, $redactedCaptured['1']['label']);
+        self::assertSame('IBAN ' . PiiRedactor::MASK, $redactedCaptured['1']['title']);
+        self::assertArrayNotHasKey('expected_input', $redactedCaptured['1']);
+        self::assertTrue($redactedCaptured['1']['redacted']);
+        self::assertSame('FAC-2026-0042', $redactedCaptured['2']['expected_input']);
     }
 
     /**

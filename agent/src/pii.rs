@@ -200,6 +200,86 @@ fn masquer_cartes_et_telephones(input: &str) -> String {
 }
 
 /// Floute localement (pixelisation par blocs 12×12) une liste de zones `(x, y, w, h)`
+/// directement sur un tampon RGB (3 octets/pixel, format `ecran::Image::rgb`) **avant** encodage JPEG/PNG.
+pub fn flouter_zones_rgb(rgb: &mut [u8], largeur: u32, hauteur: u32, zones: &[(u32, u32, u32, u32)]) {
+    if rgb.len() < (largeur as usize) * (hauteur as usize) * 3 {
+        return;
+    }
+    const BLOC: u32 = 12;
+    for &(zx, zy, zw, zh) in zones {
+        let x0 = zx.min(largeur);
+        let y0 = zy.min(hauteur);
+        let x1 = zx.saturating_add(zw).min(largeur);
+        let y1 = zy.saturating_add(zh).min(hauteur);
+        if x1 <= x0 || y1 <= y0 {
+            continue;
+        }
+        let mut by = y0;
+        while by < y1 {
+            let by_end = (by + BLOC).min(y1);
+            let mut bx = x0;
+            while bx < x1 {
+                let bx_end = (bx + BLOC).min(x1);
+                let mut r_sum: u64 = 0;
+                let mut g_sum: u64 = 0;
+                let mut b_sum: u64 = 0;
+                let mut count: u64 = 0;
+                for y in by..by_end {
+                    for x in bx..bx_end {
+                        let idx = ((y * largeur + x) * 3) as usize;
+                        r_sum += rgb[idx] as u64;
+                        g_sum += rgb[idx + 1] as u64;
+                        b_sum += rgb[idx + 2] as u64;
+                        count += 1;
+                    }
+                }
+                if count > 0 {
+                    let r = (r_sum / count) as u8;
+                    let g = (g_sum / count) as u8;
+                    let b = (b_sum / count) as u8;
+                    for y in by..by_end {
+                        for x in bx..bx_end {
+                            let idx = ((y * largeur + x) * 3) as usize;
+                            rgb[idx] = r;
+                            rgb[idx + 1] = g;
+                            rgb[idx + 2] = b;
+                        }
+                    }
+                }
+                bx += BLOC;
+            }
+            by += BLOC;
+        }
+    }
+}
+
+/// Caviarde sur place les champs textuels (`cible`, `avant`, `attendu`, `valeur`) d'un `guide.json`
+/// avant qu'il ne quitte le poste Windows.
+pub fn caviarder_guide_json(guide: &mut serde_json::Value) {
+    let Some(etapes) = guide.get_mut("etapes").and_then(|v| v.as_array_mut()) else {
+        return;
+    };
+    for etape in etapes {
+        let Some(obj) = etape.as_object_mut() else {
+            continue;
+        };
+        for cle in ["cible", "avant", "attendu"] {
+            if let Some(s) = obj.get(cle).and_then(|v| v.as_str()).map(String::from) {
+                let nettoye = caviarder_texte_pii(&s);
+                if nettoye != s {
+                    obj.insert(cle.to_string(), serde_json::Value::String(nettoye));
+                }
+            }
+        }
+        if let Some(val) = obj.get("valeur").and_then(|v| v.as_str()).map(String::from)
+            && contient_pii(&val)
+        {
+            obj.insert("valeur".to_string(), serde_json::Value::String(String::new()));
+        }
+    }
+}
+
+/// Floute localement (pixelisation par blocs 12×12) une liste de zones `(x, y, w, h)`
 /// directement sur un tampon RGBA **avant** encodage JPEG ou upload S3.
 pub fn flouter_zones_rgba(rgba: &mut [u8], largeur: u32, hauteur: u32, zones: &[(u32, u32, u32, u32)]) {
     if rgba.len() < (largeur as usize) * (hauteur as usize) * 4 {
@@ -301,5 +381,36 @@ mod tests {
         assert_eq!(buf[0], buf[4]);
         assert_eq!(buf[2], buf[6]);
         assert_eq!(buf[ext + 1], 200);
+    }
+
+    #[test]
+    fn flouter_zones_rgb_et_caviarder_guide_json_localement() {
+        let mut rgb = vec![0u8; 24 * 24 * 3];
+        rgb[0] = 240; // (0,0) rouge
+        rgb[3 + 2] = 240; // (1,0) bleu
+        let ext = ((20 * 24 + 20) * 3) as usize;
+        rgb[ext + 1] = 200; // (20,20) vert hors zone
+
+        flouter_zones_rgb(&mut rgb, 24, 24, &[(0, 0, 12, 12)]);
+        assert_eq!(rgb[0], rgb[3]);
+        assert_eq!(rgb[2], rgb[5]);
+        assert_eq!(rgb[ext + 1], 200);
+
+        let mut guide = serde_json::json!({
+            "etapes": [
+                {
+                    "action": "type",
+                    "cible": "Champ e-mail pour awa@corp.ci",
+                    "valeur": "awa@corp.ci",
+                    "avant": "Formulaire FR76 3000 6000 0112 3456 7890 189",
+                    "attendu": "Carte 4532 0151 1283 0366 enregistrée"
+                }
+            ]
+        });
+        caviarder_guide_json(&mut guide);
+        assert_eq!(guide["etapes"][0]["cible"], format!("Champ e-mail pour {MASQUE_PII}"));
+        assert_eq!(guide["etapes"][0]["valeur"], "");
+        assert_eq!(guide["etapes"][0]["avant"], format!("Formulaire {MASQUE_PII}"));
+        assert_eq!(guide["etapes"][0]["attendu"], format!("Carte {MASQUE_PII} enregistrée"));
     }
 }

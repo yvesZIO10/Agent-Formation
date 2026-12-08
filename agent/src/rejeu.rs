@@ -125,6 +125,8 @@ pub struct Tache {
     pub sortie: PathBuf,
     /// Le fichier d'exemple de la demande : celui que l'agent choisit quand une page demande un fichier.
     pub fichier: Option<PathBuf>,
+    /// Lot 14, PR 14.4 : Floutage/caviardage local PII avant encodage JPEG/PNG.
+    pub auto_pii_blur: bool,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -358,6 +360,30 @@ pub fn saisie_attendue_sure(etape: &Etape) -> Option<String> {
         return None;
     }
     Some(val.chars().take(500).collect())
+}
+
+/// Lot 14, PR 14.4 : Floute localement (pixelisation 12×12) une boîte `240×64` centrée sur la cible
+/// `(cx, cy)` directement sur `image.rgb` **avant** tout encodage JPEG/PNG lorsqu'une étape est
+/// sensible ou contient une PII. Retourne la zone floutée `(x, y, w, h)` pour l'appliquer aussi
+/// à la capture `apres_{step}.jpg` / `fin.png`.
+pub fn flouter_etape_sensible(image: &mut Image, etape: &Etape, cx: i64, cy: i64) -> Option<(u32, u32, u32, u32)> {
+    let sensible = est_champ_sensible(&etape.cible, &etape.attendu)
+        || crate::pii::contient_pii(&etape.valeur)
+        || crate::pii::contient_pii(&etape.cible);
+    if !sensible || image.w == 0 || image.h == 0 {
+        return None;
+    }
+    let w = (image.w as u32).min(240);
+    let h = (image.h as u32).min(64);
+    let half_w = (w / 2) as i64;
+    let half_h = (h / 2) as i64;
+    let max_x = (image.w as u32).saturating_sub(w) as i64;
+    let max_y = (image.h as u32).saturating_sub(h) as i64;
+    let x = cx.saturating_sub(half_w).clamp(0, max_x) as u32;
+    let y = cy.saturating_sub(half_h).clamp(0, max_y) as u32;
+    let zone = (x, y, w, h);
+    crate::pii::flouter_zones_rgb(&mut image.rgb, image.w as u32, image.h as u32, &[zone]);
+    Some(zone)
 }
 
 impl Cliche {
@@ -612,6 +638,7 @@ fn tourner(
     let vus = Cell::new(0);
     // Le dernier regard, l'écran juste avant le geste suivant ; et celui d'avant le dernier geste, pour l'écart.
     let (vu, avant) = (RefCell::new(None::<Image>), RefCell::new(None::<Image>));
+    let derniere_zone_pii = RefCell::new(None::<(u32, u32, u32, u32)>);
     let cliches = RefCell::new(cliches);
     let telemetrie = RefCell::new(telemetrie);
     let phase = if e.openscreen.is_some() { "recording" } else { "repetition" };
@@ -624,7 +651,7 @@ fn tourner(
             // Le logiciel peut mettre du temps à réagir : on le laisse faire avant de conclure.
             vus.set(vus.get() + ramener(*poste.borrow_mut(), arret, fenetre)? as usize);
             let mut capture = || poste.borrow_mut().capture();
-            let image = ecran_stable(&mut capture, arret)?;
+            let mut image = ecran_stable(&mut capture, arret)?;
             // Rien ne part chez Anthropic si une fenêtre s'est glissée devant pendant la capture.
             if let Err(vol) = poste.borrow_mut().devant() {
                 if horloge() > fin {
@@ -671,6 +698,11 @@ fn tourner(
                 if mcp.is_some() {
                     // Le regard qui suit un geste : l'écran après son effet.
                     if let (Some(_), Some((step, cliche)), Some(a)) = (fait, cliches.borrow_mut().last_mut(), &*avant.borrow()) {
+                        if e.tache.auto_pii_blur
+                            && let Some(zone) = *derniere_zone_pii.borrow()
+                        {
+                            crate::pii::flouter_zones_rgb(&mut image.rgb, image.w as u32, image.h as u32, &[zone]);
+                        }
                         let nom = format!("apres_{step}.jpg");
                         fs::write(e.dossier.join(&nom), jpeg(&image, QUALITE_JPEG)).map_err(banc)?;
                         (cliche.ecart, cliche.apres) = (Some(ecart(a, &image).0), Some(nom));
@@ -706,7 +738,11 @@ fn tourner(
         debuts.push((rang, debut_geste, clic));
         arret.pause(PAUSE_LECTURE)?;
         // Au film, l'écran que le regard a vu avant ce geste. Encodé après le geste : ce temps-là est coupé au montage.
-        if let Some(image) = vu.borrow_mut().take() {
+        if let Some(mut image) = vu.borrow_mut().take() {
+            if e.tache.auto_pii_blur {
+                let zone = flouter_etape_sensible(&mut image, etape, vue.x, vue.y);
+                *derniere_zone_pii.borrow_mut() = zone;
+            }
             let nom = format!("avant_{rang}.jpg");
             fs::write(e.dossier.join(&nom), jpeg(&image, QUALITE_JPEG)).map_err(banc)?;
             let point = clic.map(|_| [fraction(vue.x, image.w), fraction(vue.y, image.h)]);
@@ -750,7 +786,13 @@ fn tourner(
     *secondes = debut.elapsed().as_secs_f64();
     *vols = vus.get();
     let arret_etape = arret_etape?;
-    let fin = poste.borrow_mut().capture()?.png()?;
+    let mut fin_img = poste.borrow_mut().capture()?;
+    if e.tache.auto_pii_blur
+        && let Some(zone) = *derniere_zone_pii.borrow()
+    {
+        crate::pii::flouter_zones_rgb(&mut fin_img.rgb, fin_img.w as u32, fin_img.h as u32, &[zone]);
+    }
+    let fin = fin_img.png()?;
     fs::write(e.dossier.join("fin.png"), fin).map_err(banc)?;
     Ok(arret_etape)
 }
@@ -1051,6 +1093,7 @@ mod tests {
             remise: vec![],
             sortie: ".".into(),
             fichier: None,
+            auto_pii_blur: false,
         }
     }
 
@@ -1634,5 +1677,47 @@ mod chapitres_tests {
         assert_eq!(parsed.avant.as_deref(), Some("avant_1.jpg"));
         assert!(parsed.hotspot_rect.is_none());
         assert!(parsed.expected_input.is_none());
+    }
+
+    #[test]
+    fn auto_pii_blur_floute_zone_sensible_avant_jpeg() {
+        let mut rgb = vec![0u8; 320 * 120 * 3];
+        // Pixel (160, 60) rouge vif, pixel (161, 60) bleu vif -> dans le même bloc 12×12 autour de (160, 60).
+        let p0 = (60 * 320 + 160) * 3;
+        let p1 = (60 * 320 + 161) * 3;
+        rgb[p0] = 250;
+        rgb[p1 + 2] = 250;
+        // Pixel (4, 4) vert -> hors zone floutée.
+        let ext = (4 * 320 + 4) * 3;
+        rgb[ext + 1] = 210;
+
+        let mut img = Image { w: 320, h: 120, rgb };
+        let etape_pii = Etape {
+            action: Action::Type,
+            cible: "Champ e-mail client".into(),
+            valeur: "awa@corp.ci".into(),
+            avant: String::new(),
+            attendu: "E-mail saisi".into(),
+            facultative: false,
+            irreversible: false,
+        };
+        let zone = flouter_etape_sensible(&mut img, &etape_pii, 160, 60);
+        assert!(zone.is_some());
+        assert_eq!(img.rgb[p0], img.rgb[p1], "les pixels de la zone PII doivent être homogénéisés par blocs");
+        assert_eq!(img.rgb[p0 + 2], img.rgb[p1 + 2]);
+        assert_eq!(img.rgb[ext + 1], 210, "les pixels hors zone ne doivent pas être altérés");
+
+        // Étape non sensible : aucun floutage appliqué.
+        let mut img_ok = Image { w: 320, h: 120, rgb: vec![10u8; 320 * 120 * 3] };
+        let etape_normale = Etape {
+            action: Action::Type,
+            cible: "Nom du dossier".into(),
+            valeur: "Facture FAC-2026-0042".into(),
+            avant: String::new(),
+            attendu: "Nom affiché".into(),
+            facultative: false,
+            irreversible: false,
+        };
+        assert_eq!(flouter_etape_sensible(&mut img_ok, &etape_normale, 160, 60), None);
     }
 }

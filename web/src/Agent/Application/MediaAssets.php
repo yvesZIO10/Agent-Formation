@@ -16,6 +16,7 @@ use Billing\Domain\ValueObjects\Quota;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 use Learning\Application\SimulationBuilder;
+use Shared\Domain\PiiRedactor;
 use User\Domain\Entities\UserEntity;
 
 /**
@@ -82,6 +83,9 @@ class MediaAssets
         $scenarioSteps = is_array($scenarioSteps) ? $scenarioSteps : [];
         $chapters = self::chapters($chapters, $durationMs, count($scenarioSteps), partial: $replayChapters);
         $captured = self::captured($raw, $captures, $scenarioSteps);
+        if ($run->getTrainingRequest()->getWorkspace()->isAutoPiiBlur()) {
+            $captured = self::redactCapturedPii($captured);
+        }
 
         $activeReplay = null;
         if ($replayChapters) {
@@ -329,6 +333,34 @@ class MediaAssets
         }
 
         return $kept;
+    }
+
+    /**
+     * Lot 14, PR 14.4: Server-side defense-in-depth redaction of captured step metadata
+     * when the workspace has automatic PII blur enabled.
+     *
+     * @param array<string, array<string, mixed>> $captured
+     * @return array<string, array<string, mixed>>
+     */
+    public static function redactCapturedPii(array $captured): array
+    {
+        foreach ($captured as $key => $step) {
+            if (!is_array($step)) {
+                continue;
+            }
+            foreach (['label', 'title', 'summary'] as $field) {
+                if (isset($step[$field]) && is_string($step[$field])) {
+                    $step[$field] = PiiRedactor::redactText($step[$field]);
+                }
+            }
+            if (isset($step['expected_input']) && is_string($step['expected_input']) && PiiRedactor::containsPii($step['expected_input'])) {
+                unset($step['expected_input']);
+                $step['redacted'] = true;
+            }
+            $captured[$key] = $step;
+        }
+
+        return $captured;
     }
 
     /**
