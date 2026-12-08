@@ -30,8 +30,12 @@ class LiveVoiceSignalRequestHandler extends AbstractRequestHandler implements Re
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $body = (array) $request->getParsedBody();
-        $this->voices->signal((string) $request->getAttribute('vid'), filter_var($body['end'] ?? false, FILTER_VALIDATE_BOOLEAN));
+        $ended = $this->voices->signal(
+            (string) $request->getAttribute('vid'),
+            filter_var($body['end'] ?? false, FILTER_VALIDATE_BOOLEAN),
+        );
 
-        return new JsonResponse(['ok' => true]);
+        return (new JsonResponse(['ok' => true, 'ended' => $ended]))
+            ->withHeader('Cache-Control', 'no-store, private');
     }
 }

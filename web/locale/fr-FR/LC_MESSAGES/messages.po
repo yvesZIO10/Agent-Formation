@@ -53745,3 +53745,99 @@ msgstr "Aucun scénario n’est encore configuré pour cette mise en situation o
 
 msgid "Minimum score to pass"
 msgstr "Score minimal pour réussir"
+
+msgid "Evaluated"
+msgstr "Évalué"
+
+msgid "Reviewed by trainer"
+msgstr "Validé par le formateur"
+
+msgid "Oral exchange saved."
+msgstr "Échange oral enregistré."
+
+msgid "Microphone access is not available in this browser."
+msgstr "L’accès au microphone n’est pas disponible dans ce navigateur."
+
+msgid "Microphone access was denied. Allow microphone access in your browser settings to start the oral roleplay."
+msgstr "L’accès au microphone a été refusé. Autorisez le microphone dans les paramètres du navigateur pour démarrer la mise en situation orale."
+
+msgid "Unable to access your microphone. Check that a microphone is connected and try again."
+msgstr "Impossible d’accéder à votre microphone. Vérifiez qu’un microphone est branché puis réessayez."
+
+msgid "Unable to start the oral roleplay session."
+msgstr "Impossible de démarrer la mise en situation orale."
+
+msgid "Maximum session duration reached. Your oral exchange has been saved automatically."
+msgstr "Durée maximale atteinte. Votre échange oral a été enregistré automatiquement."
+
+msgid "Your company credit balance is exhausted. The exchange was saved automatically."
+msgstr "Le crédit de votre entreprise est épuisé. Votre échange a été enregistré automatiquement."
+
+msgid "Your company credit balance is exhausted. Contact your administrator to top up."
+msgstr "Le crédit de votre entreprise est épuisé. Contactez votre administrateur pour recharger."
+
+msgid "Situation"
+msgstr "Situation"
+
+msgid "Your objective"
+msgstr "Votre objectif"
+
+msgid "Remaining attempts"
+msgstr "Essais restants"
+
+msgid "AI Oral Roleplay is included in the Pro and Enterprise plans."
+msgstr "Les mises en situation orales IA sont incluses dans les forfaits Pro et Entreprise."
+
+msgid "You have used all allowed attempts for this oral roleplay."
+msgstr "Vous avez utilisé tous vos essais autorisés pour cette mise en situation orale."
+
+msgid ":name is speaking…"
+msgstr ":name parle…"
+
+msgid "Listening — speak naturally"
+msgstr "À l’écoute — parlez naturellement"
+
+msgid "Unmute microphone"
+msgstr "Réactiver le micro"
+
+msgid "Mute microphone"
+msgstr "Couper le micro"
+
+msgid "End exchange"
+msgstr "Terminer l’échange"
+
+msgid "Live transcript"
+msgstr "Transcription en direct"
+
+msgid "The conversation transcript will appear here as you speak."
+msgstr "La transcription de l’échange s’affichera ici au fil de la conversation."
+
+msgid "Saving your oral exchange…"
+msgstr "Enregistrement de votre échange oral…"
+
+msgid "Start a new attempt"
+msgstr "Lancer un nouvel essai"
+
+msgid "Start the oral roleplay"
+msgstr "Démarrer la mise en situation"
+
+msgid "Exchange saved (:duration)"
+msgstr "Échange enregistré (:duration)"
+
+msgid "Your attempts (:used / :max)"
+msgstr "Vos essais (:used / :max)"
+
+msgid "Attempt :n"
+msgstr "Essai :n"
+
+msgid "Hide transcript"
+msgstr "Masquer la transcription"
+
+msgid "View transcript"
+msgstr "Voir la transcription"
+
+msgid "Interlocutor"
+msgstr "Interlocuteur"
+
+msgid "The audio connection was interrupted. Your exchange has been saved."
+msgstr "La connexion audio a été interrompue. Votre échange a été enregistré."

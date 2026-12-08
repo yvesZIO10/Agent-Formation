@@ -34,15 +34,17 @@ class LiveVoices
     /**
      * A call has just opened: the time starts now. Returns its id, for the screen. Refused (402) when the company has
      * nothing left: the screen never gets its answer, so the call never connects.
+     * Lot 17, PR 17.2: optional per-session `$maxMinutes` cap (e.g. <= 5 min for AI Oral Roleplay).
      */
-    public function open(WorkspaceEntity $payer, ?UserEntity $by, string $model): string
+    public function open(WorkspaceEntity $payer, ?UserEntity $by, string $model, ?int $maxMinutes = null): string
     {
         $this->credits->assertCanConsume($payer, null, $by?->getId());
+        $cap = $maxMinutes !== null ? max(1, min(self::MAX_MINUTES, $maxMinutes)) : self::MAX_MINUTES;
         $id = Uuid::uuid4();
         $this->em->getConnection()->executeStatement(
-            'INSERT INTO live_voice (id, workspace_id, user_id, model, started_at, paid_until) VALUES (?, ?, ?, ?, NOW(3), NOW(3))',
-            [$id->getBytes(), $payer->getId()->getValue()->getBytes(), $by?->getId()->getValue()->getBytes(), $model],
-            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY, ParameterType::STRING],
+            'INSERT INTO live_voice (id, workspace_id, user_id, model, max_minutes, started_at, paid_until) VALUES (?, ?, ?, ?, ?, NOW(3), NOW(3))',
+            [$id->getBytes(), $payer->getId()->getValue()->getBytes(), $by?->getId()->getValue()->getBytes(), $model, $cap],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY, ParameterType::STRING, ParameterType::INTEGER],
         );
 
         return $id->toString();
@@ -51,34 +53,63 @@ class LiveVoices
     /**
      * The screen's signal, each minute and at the end: pays the minutes since the last one. Refused once the company
      * has nothing left, so the screen hangs up. A call already ended, or unknown, costs nothing more.
+     * Returns true when the session is now ended (either requested via `$end` or because its `max_minutes` ceiling was reached).
      */
-    public function signal(string $id, bool $end): void
+    public function signal(string $id, bool $end): bool
+    {
+        return $this->settleSignal($id, $end, null, null);
+    }
+
+    /**
+     * Lot 17, PR 17.2: Scoped signal used by authenticated learner endpoints (e.g. roleplay `/finish`)
+     * so a caller can only close a `live_voice` row belonging to their own `(workspace_id, user_id)`.
+     */
+    public function signalForOwner(string $id, WorkspaceEntity $workspace, UserEntity $user, bool $end): bool
+    {
+        return $this->settleSignal($id, $end, $workspace, $user);
+    }
+
+    private function settleSignal(string $id, bool $end, ?WorkspaceEntity $ownerWorkspace, ?UserEntity $ownerUser): bool
     {
         $db = $this->em->getConnection();
         $bytes = Uuid::fromString($id)->getBytes();
-        $row = $db->transactional(static function () use ($db, $bytes, $end): ?array {
-            $row = $db->fetchAssociative(
-                'SELECT workspace_id, user_id, model, TIMESTAMPDIFF(MICROSECOND, paid_until, LEAST(NOW(3), started_at + INTERVAL ' . self::MAX_MINUTES . ' MINUTE)) / 60e6 AS minutes'
-                    . ' FROM live_voice WHERE id = ? AND ended_at IS NULL FOR UPDATE',
-                [$bytes],
-                [ParameterType::BINARY],
-            );
+        $row = $db->transactional(static function () use ($db, $bytes, $end, $ownerWorkspace, $ownerUser): ?array {
+            $sql = 'SELECT workspace_id, user_id, model, max_minutes,'
+                . ' TIMESTAMPDIFF(MICROSECOND, paid_until, LEAST(NOW(3), started_at + INTERVAL max_minutes MINUTE)) / 60e6 AS minutes,'
+                . ' (NOW(3) >= started_at + INTERVAL max_minutes MINUTE) AS cap_reached'
+                . ' FROM live_voice WHERE id = ? AND ended_at IS NULL';
+            $params = [$bytes];
+            $types = [ParameterType::BINARY];
+            if ($ownerWorkspace !== null && $ownerUser !== null) {
+                $sql .= ' AND workspace_id = ? AND user_id = ?';
+                $params[] = $ownerWorkspace->getId()->getValue()->getBytes();
+                $params[] = $ownerUser->getId()->getValue()->getBytes();
+                $types[] = ParameterType::BINARY;
+                $types[] = ParameterType::BINARY;
+            }
+            $sql .= ' FOR UPDATE';
+
+            $row = $db->fetchAssociative($sql, $params, $types);
             if ($row === false) {
                 return null;
             }
+            $shouldEnd = $end || !empty($row['cap_reached']);
             $db->executeStatement(
-                'UPDATE live_voice SET paid_until = GREATEST(paid_until, LEAST(NOW(3), started_at + INTERVAL ' . self::MAX_MINUTES . ' MINUTE)), ended_at = IF(?, NOW(3), NULL) WHERE id = ?',
-                [$end ? 1 : 0, $bytes],
+                'UPDATE live_voice SET paid_until = GREATEST(paid_until, LEAST(NOW(3), started_at + INTERVAL max_minutes MINUTE)), ended_at = IF(?, NOW(3), NULL) WHERE id = ?',
+                [$shouldEnd ? 1 : 0, $bytes],
                 [ParameterType::INTEGER, ParameterType::BINARY],
             );
+
+            $row['should_end'] = $shouldEnd;
 
             return $row;
         });
         if ($row === null) {
-            return;
+            return $ownerWorkspace === null;
         }
+        $ended = (bool) $row['should_end'];
         // A visitor of an Agent Live signs in to nothing: the call is settled within its company.
-        $this->scope->within(new Id(Uuid::fromBytes($row['workspace_id'])->toString()), function () use ($row, $id, $end): void {
+        $this->scope->within(new Id(Uuid::fromBytes($row['workspace_id'])->toString()), function () use ($row, $id, $ended): void {
             $workspace = $this->em->find(WorkspaceEntity::class, new Id(Uuid::fromBytes($row['workspace_id'])->toString()));
             if ($workspace === null) {
                 return;
@@ -87,9 +118,11 @@ class LiveVoices
             // A model named with its provider (« google/… ») keeps it; one without is OpenAI's, as before Google.
             $line = (str_contains((string) $row['model'], '/') ? $row['model'] : "openai/{$row['model']}") . ':minute';
             $this->meter->charge('voice', [$line => max(0.0, (float) $row['minutes'])], "voice:$id", $workspace, $user);
-            if (!$end) {
+            if (!$ended) {
                 $this->credits->assertCanConsume($workspace, null, $user?->getId());
             }
         });
+
+        return $ended;
     }
 }
