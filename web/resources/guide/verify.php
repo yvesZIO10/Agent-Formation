@@ -194,6 +194,18 @@
         font-weight: 600;
     }
     .issuer img { height: 36px; width: auto; max-width: 120px; object-fit: contain; border-radius: 6px; background: #fff; padding: 3px; }
+    .version-banner {
+        margin: 14px 0 18px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        border: 1px solid var(--line);
+        background: var(--surface-2);
+        font-size: 13.5px;
+        line-height: 1.45;
+    }
+    .version-banner strong { display: block; margin-bottom: 2px; }
+    .version-banner a { color: var(--accent); font-weight: 600; text-decoration: none; }
+    .version-banner a:hover { text-decoration: underline; }
     footer {
         border-top: 1px solid var(--hairline);
         padding: 16px 20px;
@@ -243,10 +255,25 @@
             <p class="muted">Code saisi : <span class="code"><?= $e($code) ?></span></p>
         <?php else: ?>
             <p class="state <?= $found['valid'] ? 'ok' : 'no' ?>"><?= $found['valid'] ? 'Attestation valide' : 'Attestation révoquée' ?></p>
+            <?php if ($found['kind'] === 'course' && $found['valid']): ?>
+                <?php if (!($found['is_latest'] ?? true)): ?>
+                    <div class="version-banner" role="status">
+                        <?php if (!empty($found['superseded_by_code'])): ?>
+                            <strong>Mise à jour majeure v<?= (int) $found['latest_version'] ?> disponible — Recertifié en v<?= (int) $found['latest_version'] ?></strong>
+                            Cette attestation v<?= (int) $found['version_number'] ?> reste authentique et immuable.
+                            <a href="/verifier/<?= $e((string) $found['superseded_by_code']) ?>">Consulter l’attestation v<?= (int) $found['latest_version'] ?> →</a>
+                        <?php else: ?>
+                            <strong>Attestation v<?= (int) $found['version_number'] ?> toujours valide — Version majeure v<?= (int) $found['latest_version'] ?> publiée</strong>
+                            Une version majeure v<?= (int) $found['latest_version'] ?> de cette formation a été publiée<?= !empty($found['latest_published_on']) ? ' le ' . $e(date('d/m/Y', (int) strtotime((string) $found['latest_published_on']))) : '' ?> (recertification en cours).
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
+            <?php endif; ?>
             <dl>
                 <div><dt>Décernée à</dt><dd><?= $e($found['name']) ?></dd></div>
                 <?php if ($found['company'] !== null): ?><div><dt>Délivrée par</dt><dd><?= $e($found['company']) ?></dd></div><?php endif; ?>
                 <div><dt><?= $found['kind'] === 'path' ? 'Parcours' : 'Formation' ?></dt><dd><?= $e($found['title']) ?></dd></div>
+                <?php if ($found['kind'] === 'course'): ?><div><dt>Version certifiée</dt><dd>Version <?= (int) ($found['version_number'] ?? 1) ?><?= ($found['is_latest'] ?? true) ? ' (à jour)' : '' ?></dd></div><?php endif; ?>
                 <div><dt><?= $found['kind'] === 'path' ? 'Terminé' : 'Terminée' ?> le</dt><dd><?= $e(date('d/m/Y', (int) strtotime($found['completed_on']))) ?></dd></div>
                 <div><dt>Code</dt><dd class="code"><?= $e($code) ?></dd></div>
             </dl>

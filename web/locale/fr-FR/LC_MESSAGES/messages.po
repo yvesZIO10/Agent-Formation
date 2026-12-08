@@ -52803,3 +52803,90 @@ msgstr "Saisissez du texte dans l’application en direct…"
 
 msgid "Live Sandbox"
 msgstr "Bac à sable live"
+
+msgid "Review recommended"
+msgstr "À revoir"
+
+msgid "Up to date"
+msgstr "À jour"
+
+msgid "Last version published on :date"
+msgstr "Dernière version publiée le :date"
+
+msgid "Recertification required (v:from → v:to)"
+msgstr "Recertification requise (v:from → v:to)"
+
+msgid "Due :date"
+msgstr "Échéance : :date"
+
+msgid "A major update was published. Complete the updated lessons below to earn your new certificate — your previous certificate remains valid."
+msgstr "Une mise à jour majeure a été publiée. Complétez les leçons modifiées ci-dessous pour obtenir votre nouvelle attestation — votre attestation précédente reste valide."
+
+msgid "Review updated lessons"
+msgstr "Suivre les leçons mises à jour"
+
+msgid "Major update published (:count learner(s) assigned)."
+msgstr "Mise à jour majeure publiée (:count apprenant(s) assigné(s))."
+
+msgid "Minor update published."
+msgstr "Mise à jour mineure publiée."
+
+msgid "Publish an update"
+msgstr "Publier une mise à jour"
+
+msgid "Course versions & updates"
+msgstr "Versions et mises à jour de la formation"
+
+msgid "Update type"
+msgstr "Type de mise à jour"
+
+msgid "Minor update (no recertification)"
+msgstr "Mise à jour mineure (sans recertification)"
+
+msgid "Major update (triggers Delta recertification)"
+msgstr "Mise à jour majeure (déclenche la recertification Delta)"
+
+msgid "Delta Recertification requires the Pro or Enterprise plan. You can still publish minor updates and display the freshness badge."
+msgstr "La recertification Delta nécessite le forfait Pro ou Entreprise. Vous pouvez tout de même publier des mises à jour mineures et afficher le badge de fraîcheur."
+
+msgid "Release notes"
+msgstr "Notes de version"
+
+msgid "Describe what changed in this version…"
+msgstr "Décrivez ce qui a changé dans cette version…"
+
+msgid "Updated lessons to recertify"
+msgstr "Leçons modifiées à recertifier"
+
+msgid "Leave all unchecked to include every lesson in this course."
+msgstr "Laissez tout décoché pour inclure l’ensemble des leçons de la formation."
+
+msgid "Recertification deadline (days)"
+msgstr "Délai de recertification (jours)"
+
+msgid "Publish major update"
+msgstr "Publier la mise à jour majeure"
+
+msgid "Publish minor update"
+msgstr "Publier la mise à jour mineure"
+
+msgid "No version published yet."
+msgstr "Aucune version publiée pour le moment."
+
+msgid "Major update"
+msgstr "Mise à jour majeure"
+
+msgid "Minor update"
+msgstr "Mise à jour mineure"
+
+msgid "Initial publication"
+msgstr "Publication initiale"
+
+msgid "Delta recertification: :done / :total completed"
+msgstr "Recertification Delta : :done / :total terminée(s)"
+
+msgid "This lesson was updated in v:to. Complete it to validate your recertification."
+msgstr "Cette leçon a été mise à jour en v:to. Validez-la pour finaliser votre recertification."
+
+msgid "Validate this update"
+msgstr "Valider cette mise à jour"

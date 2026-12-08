@@ -17,13 +17,16 @@ use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\ParameterType;
 use InvalidArgumentException;
 use Learning\Domain\Entities\CourseEntity;
+use Learning\Domain\Entities\CourseVersionEntity;
 use Learning\Domain\Entities\LearningPathEntity;
 use Presentation\Security\CanonicalPublicUrl;
 use Ramsey\Uuid\Uuid;
+use Shared\Domain\ProviderNames;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\Notifications\Notifications;
 use Shared\Infrastructure\Pdf\PdfText;
 use Shared\Infrastructure\Pdf\StudioPdfRenderer;
+use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Repositories\WorkspaceRepositoryInterface;
 
@@ -150,10 +153,11 @@ class Certificates
         $params = $user === null ? [] : [$user->getValue()->getBytes()];
         $types = $user === null ? [] : [ParameterType::BINARY];
         $courses = $this->db->fetchAllAssociative(
-            "SELECT e.workspace_id, e.user_id, e.course_id AS item_id, c.title, u.first_name, u.last_name, u.email, e.completed_at AS done
+            "SELECT e.workspace_id, e.user_id, e.course_id AS item_id, c.title, c.current_version AS version_number, u.first_name, u.last_name, u.email, e.completed_at AS done
              FROM enrollment e JOIN course c ON c.id = e.course_id JOIN user u ON u.id = e.user_id
              LEFT JOIN certificate x ON x.user_id = e.user_id AND x.item_kind = 'course' AND x.item_id = e.course_id
-             WHERE e.completed_at IS NOT NULL AND x.id IS NULL{$only} LIMIT " . self::BATCH,
+             WHERE e.completed_at IS NOT NULL AND x.id IS NULL
+               AND NOT EXISTS (SELECT 1 FROM delta_assignment d WHERE d.course_id = e.course_id AND d.user_id = e.user_id AND d.status = 'pending'){$only} LIMIT " . self::BATCH,
             $params,
             $types,
         );
@@ -190,6 +194,8 @@ class Certificates
         $template = $this->template($workspace) + ['company' => $workspace->getName()->value];
         $code = self::code();
         $learnerName = mb_substr(trim($row['first_name'] . ' ' . $row['last_name']), 0, 255);
+        $versionNumber = max(1, (int) ($row['version_number'] ?? 1));
+        $courseVersionId = is_string($row['course_version_id'] ?? null) ? $row['course_version_id'] : null;
         try {
             $this->db->insert('certificate', [
                 'id' => $id = Uuid::uuid7()->getBytes(),
@@ -197,6 +203,8 @@ class Certificates
                 'user_id' => $row['user_id'],
                 'item_kind' => $kind,
                 'item_id' => $row['item_id'],
+                'version_number' => $versionNumber,
+                'course_version_id' => $courseVersionId,
                 'code' => $code,
                 'name' => $learnerName,
                 'title' => mb_substr((string) $row['title'], 0, 255),
@@ -206,7 +214,13 @@ class Certificates
                 'pdf' => 'pending',
                 'attempts' => 0,
                 'updated_at' => (new DateTimeImmutable())->format('Y-m-d H:i:s'),
-            ], ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY, 'user_id' => ParameterType::BINARY, 'item_id' => ParameterType::BINARY]);
+            ], [
+                'id' => ParameterType::BINARY,
+                'workspace_id' => ParameterType::BINARY,
+                'user_id' => ParameterType::BINARY,
+                'item_id' => ParameterType::BINARY,
+                'course_version_id' => ParameterType::BINARY,
+            ]);
         } catch (UniqueConstraintViolationException) {
             // ponytail: a code drawn twice (1 in 2^60) waits for the next minute, as two crons at once do.
             return false;
@@ -225,6 +239,50 @@ class Certificates
         }
 
         return true;
+    }
+
+    /**
+     * Lot 14, PR 14.1: Issues a brand-new immutable certificate for a Major course version
+     * (e.g. `v2`), leaving any previous `v1` certificate 100% untouched and valid.
+     */
+    public function issueForCourseVersion(CourseEntity $course, UserEntity $user, CourseVersionEntity $version): ?string
+    {
+        $wsBytes = $course->getWorkspace()->getId()->getValue()->getBytes();
+        $userBytes = $user->getId()->getValue()->getBytes();
+        $courseBytes = $course->getId()->getValue()->getBytes();
+        $versionNum = $version->getVersionNumber();
+
+        // Idempotent: if this learner already holds a certificate for this version, return its code.
+        $existing = $this->db->fetchOne(
+            "SELECT code FROM certificate WHERE user_id = ? AND item_kind = 'course' AND item_id = ? AND version_number = ?",
+            [$userBytes, $courseBytes, $versionNum],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::INTEGER],
+        );
+        if (is_string($existing) && $existing !== '') {
+            return $existing;
+        }
+
+        $row = [
+            'workspace_id' => $wsBytes,
+            'user_id' => $userBytes,
+            'item_id' => $courseBytes,
+            'title' => $course->getTitle(),
+            'version_number' => $versionNum,
+            'course_version_id' => $version->getId()->getValue()->getBytes(),
+            'first_name' => $user->getFirstName()->value,
+            'last_name' => $user->getLastName()->value,
+            'email' => $user->getEmail()->value,
+            'done' => (new DateTimeImmutable())->format('Y-m-d H:i:s'),
+        ];
+        $this->issue('course', $row);
+
+        $created = $this->db->fetchOne(
+            "SELECT code FROM certificate WHERE user_id = ? AND item_kind = 'course' AND item_id = ? AND version_number = ?",
+            [$userBytes, $courseBytes, $versionNum],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::INTEGER],
+        );
+
+        return is_string($created) ? $created : null;
     }
 
     /**
@@ -281,8 +339,10 @@ class Certificates
 
     /**
      * What the public page says of a code, and nothing more.
+     * Lot 14, PR 14.1: Keeps `v1` immutable & valid while reporting whether a newer Major
+     * version `v2` exists and, if already recertified, linking to the newer certificate code.
      *
-     * @return array{valid: bool, name: string, title: string, kind: string, completed_on: string}|null
+     * @return array<string,mixed>|null
      */
     public function verify(string $code): ?array
     {
@@ -290,7 +350,10 @@ class Certificates
         if (preg_match(self::CODE, $code) !== 1) {
             return null;
         }
-        $row = $this->db->fetchAssociative('SELECT workspace_id, name, title, item_kind, completed_on, revoked_at, template FROM certificate WHERE code = ?', [$code]);
+        $row = $this->db->fetchAssociative(
+            'SELECT workspace_id, user_id, item_id, name, title, item_kind, version_number, completed_on, revoked_at, template FROM certificate WHERE code = ?',
+            [$code],
+        );
         if ($row === false) {
             return null;
         }
@@ -298,12 +361,47 @@ class Certificates
         $template = json_decode((string) $row['template'], true);
         $png = $this->logos->png($this->workspaces->ofId(new Id(Uuid::fromBytes($row['workspace_id'])->toString())));
 
+        $versionNumber = max(1, (int) ($row['version_number'] ?? 1));
+        $latestVersion = $versionNumber;
+        $latestPublishedOn = null;
+        $supersededByCode = null;
+
+        if ($row['item_kind'] === 'course') {
+            $courseMeta = $this->db->fetchAssociative(
+                'SELECT current_version, last_versioned_at, published_at FROM course WHERE id = ? AND workspace_id = ?',
+                [$row['item_id'], $row['workspace_id']],
+                [ParameterType::BINARY, ParameterType::BINARY],
+            );
+            if ($courseMeta !== false) {
+                $latestVersion = max($versionNumber, (int) ($courseMeta['current_version'] ?? 1));
+                $pubRaw = $courseMeta['last_versioned_at'] ?? $courseMeta['published_at'] ?? null;
+                if (is_string($pubRaw) && $pubRaw !== '') {
+                    $latestPublishedOn = (new DateTimeImmutable($pubRaw))->format('Y-m-d');
+                }
+            }
+            if ($latestVersion > $versionNumber) {
+                $newer = $this->db->fetchOne(
+                    "SELECT code FROM certificate WHERE workspace_id = ? AND user_id = ? AND item_kind = 'course' AND item_id = ? AND version_number > ? AND revoked_at IS NULL ORDER BY version_number DESC LIMIT 1",
+                    [$row['workspace_id'], $row['user_id'], $row['item_id'], $versionNumber],
+                    [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY, ParameterType::INTEGER],
+                );
+                if (is_string($newer) && $newer !== '') {
+                    $supersededByCode = $newer;
+                }
+            }
+        }
+
         return [
             'valid' => $row['revoked_at'] === null,
             'name' => $row['name'],
-            'title' => $row['title'],
+            'title' => ProviderNames::hide((string) $row['title']),
             'kind' => $row['item_kind'],
             'completed_on' => $row['completed_on'],
+            'version_number' => $versionNumber,
+            'latest_version' => $latestVersion,
+            'is_latest' => $versionNumber >= $latestVersion,
+            'latest_published_on' => $latestPublishedOn,
+            'superseded_by_code' => $supersededByCode,
             'company' => is_array($template) && is_string($template['company'] ?? null) ? $template['company'] : null,
             'logo' => $png === null ? null : 'data:image/png;base64,' . base64_encode($png),
         ];
@@ -445,6 +543,7 @@ class Certificates
             'kind' => $row['item_kind'],
             'item_id' => Uuid::fromBytes($row['item_id'])->toString(),
             'code' => $row['code'],
+            'version_number' => max(1, (int) ($row['version_number'] ?? 1)),
             'name' => $row['name'],
             'title' => $row['title'],
             'completed_on' => $row['completed_on'],

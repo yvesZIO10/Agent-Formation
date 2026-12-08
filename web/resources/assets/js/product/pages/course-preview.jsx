@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Award, BookOpen, Calendar, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Clock, Download, ExternalLink, Eye, File, FileText, FileVideo, GraduationCap, Headphones, Link2, ListChecks, ListOrdered, ListVideo, Lock, Maximize2, MessageSquare, Minimize2, MousePointerClick, Paperclip, Radio, Sparkles, StickyNote, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Award, BookOpen, Calendar, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Clock, Download, ExternalLink, Eye, File, FileText, FileVideo, GraduationCap, Headphones, Link2, ListChecks, ListOrdered, ListVideo, Lock, Maximize2, MessageSquare, Minimize2, MousePointerClick, Paperclip, Radio, Sparkles, StickyNote, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -10,7 +10,7 @@ import { UnfoldSidebar, useSession } from '../shell';
 import { Button } from '../ui/button';
 import { ChatHeader } from '../ui/chat-primitives';
 import { IconButton } from '../ui/icon-button';
-import { Badge, badgeLink } from '../ui/misc';
+import { Alert, Badge, badgeLink } from '../ui/misc';
 import { Tooltip } from '../ui/tooltip';
 import { fileSize } from '../course-files';
 import { contents } from './courses';
@@ -22,6 +22,7 @@ import { LessonNotes } from './lesson-notes';
 import { LessonQuestions } from './questions';
 import { QuizPlayer, previewQuiz } from './quiz-player';
 import { SimulationPlayer } from './simulation-player';
+import { DeltaRecertificationBanner, FreshnessBadge } from './course-versions';
 import { LearnerChat } from './assistant';
 
 const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.Player })));
@@ -832,6 +833,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                             {course.subtitle && <p className="break-words text-lg text-label-2">{course.subtitle}</p>}
                             <p className="flex flex-wrap items-center gap-2 text-sm text-label-2">
                                 <Badge>{levelLabels()[course.level] ?? course.level}</Badge>
+                                {course.freshness && <FreshnessBadge freshness={course.freshness} />}
                                 {onRecord && course.completed && <Badge variant="success">{__('Course completed')}</Badge>}
                                 <span>{contents(course)}</span>
                                 {course.software && <span>· {course.software.name}</span>}
@@ -853,6 +855,9 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                                 : <GraduationCap className="absolute inset-0 m-auto size-10 text-label-3" aria-hidden />}
                         </div>
                     </header>
+                    {onRecord && course.pending_delta && (
+                        <DeltaRecertificationBanner delta={course.pending_delta} lessons={lessons} onOpenLesson={openLesson} />
+                    )}
                     {course.objectives.length > 0 && (
                         <section className="rounded-xl border border-stroke p-5">
                             <h2 className="mb-3 font-sans text-base font-semibold">{__('What you will learn')}</h2>
@@ -968,6 +973,9 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
     const showNotesMounted = hasNotes && (activePane === 'notes' || visitedPanes.has('notes'));
     const last = index === lessons.length - 1;
     const mine = progress?.[lesson.id];
+    const pendingDelta = course.pending_delta && course.pending_delta.status === 'pending' ? course.pending_delta : null;
+    const inPendingDelta = Boolean(pendingDelta && Array.isArray(pendingDelta.lesson_ids) && pendingDelta.lesson_ids.includes(lesson.id));
+    const deltaLessonDone = Boolean(inPendingDelta && mine?.completed && Number(mine?.updated_at || 0) >= Number(pendingDelta.assigned_at || 0));
     // Played again from where it was left, unless it was left at its very end.
     const resumeAt = mine && !(lesson.duration_ms && mine.position_ms >= 0.95 * lesson.duration_ms) ? mine.position_ms : 0;
     const asked = seek?.lesson === lesson.id ? seek : null;
@@ -1058,6 +1066,14 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                 <h1 className="break-words text-2xl font-semibold tracking-tight">{lesson.title}</h1>
             </div>
             {finished}
+            {inPendingDelta && !deltaLessonDone && (
+                <Alert variant="warning" className="min-w-0" data-testid="delta-lesson-banner">
+                    <AlertTriangle className="size-4 shrink-0 text-warning" aria-hidden />
+                    <p className="min-w-0 flex-1 text-sm text-label-1">
+                        {__('This lesson was updated in v:to. Complete it to validate your recertification.', { to: pendingDelta.to_version })}
+                    </p>
+                </Alert>
+            )}
             {lesson.locked
                 ? (
                     <div className="grid justify-items-start gap-3 rounded-xl border border-stroke px-5 py-6" data-testid="lesson-locked">
@@ -1074,9 +1090,11 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                 )
                 : <LessonContent key={`${lesson.id}:${asked?.n ?? 0}`} lesson={lesson} courseId={course.id} workspace={workspace} base={base} startAt={startAt} onTime={onTime || undefined} quizOf={quizOf} onCourseUpdated={onCourseUpdated} preview={!onRecord} onSale={Boolean(course.on_sale)} onMediaState={handleMediaState} onOpenSteps={openStepsTab} />}
             {progress && !lesson.locked && !plays(lesson) && lesson.type !== 'quiz' && lesson.type !== 'simulation' && (
-                mine?.completed
-                    ? <p className="flex items-center gap-2 text-sm text-primary" data-testid="lesson-completed"><CheckCircle2 className="size-4" />{__('Lesson completed')}</p>
-                    : <Button variant="outline" className="justify-self-start" onClick={() => onRecord(lesson.id, { completed: true })} data-testid="lesson-complete"><Check />{__('Mark as completed')}</Button>
+                inPendingDelta && !deltaLessonDone
+                    ? <Button className="justify-self-start" onClick={() => onRecord(lesson.id, { completed: true })} data-testid="delta-lesson-complete"><Check />{__('Validate this update')}</Button>
+                    : mine?.completed
+                        ? <p className="flex items-center gap-2 text-sm text-primary" data-testid="lesson-completed"><CheckCircle2 className="size-4" />{__('Lesson completed')}</p>
+                        : <Button variant="outline" className="justify-self-start" onClick={() => onRecord(lesson.id, { completed: true })} data-testid="lesson-complete"><Check />{__('Mark as completed')}</Button>
             )}
             {hubTabs.length > 0 && (
                 <section className="overflow-hidden rounded-xl border border-stroke bg-surface" data-testid="lesson-hub">

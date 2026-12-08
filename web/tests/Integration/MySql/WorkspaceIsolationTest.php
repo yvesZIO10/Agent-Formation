@@ -77,6 +77,9 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/courses/[uuid:kid]',
         'PATCH /api/workspaces/[uuid:id]/courses/[uuid:kid]',
         'DELETE /api/workspaces/[uuid:id]/courses/[uuid:kid]',
+        // Lot 14, PR 14.1: Course versioning & Minor/Major release publication.
+        'GET /api/workspaces/[uuid:id]/courses/[uuid:kid]/versions',
+        'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/versions',
         'PUT /api/workspaces/[uuid:id]/courses/[uuid:kid]/programme',
         'POST /api/workspaces/[uuid:id]/courses/[uuid:kid]/sections',
         'PATCH /api/workspaces/[uuid:id]/courses/[uuid:kid]/sections/[uuid:nid]',
@@ -171,6 +174,8 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/mirror-n2/sessions/[uuid:sid]/action',
         'POST /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/mirror-n2/sessions/[uuid:sid]/verify',
         'DELETE /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/mirror-n2/sessions/[uuid:sid]',
+        // Lot 14, PR 14.1: Learner pending Delta Recertifications.
+        'GET /api/workspaces/[uuid:id]/catalogue/deltas',
         'GET /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/notes',
         'POST /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/lessons/[uuid:lid]/notes',
         'PATCH /api/workspaces/[uuid:id]/catalogue/[uuid:kid]/notes/[uuid:nid]',
