@@ -98,6 +98,21 @@ final class CopilotResolver
             throw new InvalidArgumentException('Un contexte (URL, fenêtre, processus ou question) est requis.');
         }
 
+        // Lot 16, PR 16.2: Enforce enterprise domain allowlist when configured on web channel
+        if ($channel === CopilotStepSignatureEntity::CHANNEL_WEB && $urlNorm['host'] !== null) {
+            $allowedDomains = $workspace->getCopilotAllowedDomains();
+            if ($allowedDomains !== [] && !CopilotDomainPolicy::isHostAllowed($urlNorm['host'], $allowedDomains)) {
+                return [
+                    'resolved' => false,
+                    'source' => 'domain_not_allowed',
+                    'channel' => $channel,
+                    'steps' => [],
+                    'knowledge_hits' => [],
+                    'message' => 'Ce domaine ne figure pas dans la liste des outils autorisés par votre entreprise.',
+                ];
+            }
+        }
+
         // 1. Deterministic matching on workspace `copilot_step_signature`
         $matchedSteps = $this->matchSignatures(
             $workspace,
@@ -185,6 +200,38 @@ final class CopilotResolver
             'knowledge_hits' => [],
             'message' => 'Aucune procédure vérifiée ne couvre encore cet écran. Votre demande a été transmise aux créateurs.',
         ];
+    }
+
+    /**
+     * Lot 16, PR 16.2: Strict browser-extension entry point.
+     * Requires a non-empty enterprise domain allowlist AND a matching URL host (never runs on
+     * unapproved domains, even if the allowlist is not yet configured).
+     *
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
+    public function resolveForExtension(WorkspaceEntity $workspace, UserEntity $user, array $input): array
+    {
+        $this->entitlements->assertEnabled($workspace, PlanEntitlements::FEATURE_COPILOT_WEB);
+
+        $urlNorm = self::normalizeUrl(is_string($input['url'] ?? null) ? $input['url'] : null);
+        $allowedDomains = $workspace->getCopilotAllowedDomains();
+        if ($urlNorm['host'] === null || $allowedDomains === [] || !CopilotDomainPolicy::isHostAllowed($urlNorm['host'], $allowedDomains)) {
+            return [
+                'resolved' => false,
+                'source' => 'domain_not_allowed',
+                'channel' => CopilotStepSignatureEntity::CHANNEL_WEB,
+                'steps' => [],
+                'knowledge_hits' => [],
+                'message' => $allowedDomains === []
+                    ? 'Aucun domaine métier n’est encore autorisé par votre entreprise. Demandez à un administrateur d’ajouter vos outils dans DemoBox.'
+                    : 'Ce domaine ne figure pas dans la liste des outils autorisés par votre entreprise.',
+            ];
+        }
+
+        $input['channel'] = CopilotStepSignatureEntity::CHANNEL_WEB;
+
+        return $this->resolve($workspace, $user, $input);
     }
 
     /**

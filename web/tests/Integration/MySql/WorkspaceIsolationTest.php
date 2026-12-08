@@ -104,8 +104,10 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/mcp-tokens',
         'POST /api/workspaces/[uuid:id]/mcp-tokens',
         'DELETE /api/workspaces/[uuid:id]/mcp-tokens/[uuid:tid]',
-        // Lot 16, PR 16.1: Workspace Copilot C6 friction insights & unanswered gaps.
+        // Lot 16, PR 16.1 & 16.2: Workspace Copilot C6 friction insights, unanswered gaps & domain allowlist.
         'GET /api/workspaces/[uuid:id]/copilot/insights',
+        'GET /api/workspaces/[uuid:id]/copilot/domains',
+        'PUT /api/workspaces/[uuid:id]/copilot/domains',
         'POST /api/workspaces/[uuid:id]/copilot/gaps/[uuid:gid]/dismiss',
         'POST /api/workspaces/[uuid:id]/copilot/gaps/[uuid:gid]/convert-draft',
         'PUT /api/workspaces/[uuid:id]/courses/[uuid:kid]/programme',
@@ -423,9 +425,12 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/billing/topup',
         'PUT /api/billing/caps',
         'DELETE /api/billing/subscription',
-        // Lot 16, PR 16.1: Live In-The-Flow Copilot resolution & step feedback (scoped via active workspace header).
+        // Lot 16, PR 16.1 & 16.2: Live In-The-Flow Copilot resolution, feedback & personal extension tokens.
         'POST /api/copilot/resolve',
         'POST /api/copilot/feedback',
+        'GET /api/copilot/tokens',
+        'POST /api/copilot/tokens',
+        'DELETE /api/copilot/tokens/[uuid:tid]',
     ];
 
     /** B is named in the body. */
@@ -491,6 +496,10 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /mcp',
         'POST /mcp',
         'DELETE /mcp',
+        // Lot 16, PR 16.2: Chrome/Edge Copilot extension endpoints (Bearer-authenticated; verified in CopilotExtensionTest).
+        'GET /api/copilot/ext/config',
+        'POST /api/copilot/ext/resolve',
+        'POST /api/copilot/ext/feedback',
         // Lot 15, PR 15.2: Public OAuth 2.1 + PKCE discovery, RFC 7591 client registration & token exchange (verified in McpOAuth21Test).
         'GET /.well-known/oauth-protected-resource',
         'GET /.well-known/oauth-authorization-server',

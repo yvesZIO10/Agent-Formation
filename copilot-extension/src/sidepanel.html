@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DemoBox Copilote</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="brand">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <div>
+        <h1 class="brand-title">DemoBox Copilote</h1>
+        <p id="workspace-subtitle" class="brand-sub">Aide pas à pas sans capture d’écran</p>
+      </div>
+    </div>
+    <button id="btn-settings" type="button" class="icon-btn hidden" title="Paramètres de connexion" aria-label="Paramètres de connexion">⚙</button>
+  </header>
+
+  <main class="main">
+    <!-- Vue connexion -->
+    <section id="view-connect" class="card hidden">
+      <h2 class="section-title">Connecter votre espace DemoBox</h2>
+      <p class="muted">
+        Générez une clé personnelle depuis DemoBox (<strong>Suivi › Copilote</strong>) puis collez-la ci-dessous.
+      </p>
+      <form id="form-connect" class="stack">
+        <label class="field">
+          <span>Adresse DemoBox</span>
+          <input id="input-server" type="url" placeholder="https://formation.votre-entreprise.com" required />
+        </label>
+        <label class="field">
+          <span>Clé Copilote personnelle</span>
+          <input id="input-token" type="password" placeholder="dbx_cop_…" autocomplete="off" required />
+        </label>
+        <div id="connect-error" class="alert alert-error hidden" role="alert"></div>
+        <button id="btn-connect" type="submit" class="btn btn-primary">Connecter l’extension</button>
+      </form>
+    </section>
+
+    <!-- Vue principale connectée -->
+    <section id="view-main" class="stack hidden">
+      <div id="domain-banner" class="card status-card">
+        <div class="status-row">
+          <span id="domain-badge" class="badge">Vérification…</span>
+          <button id="btn-refresh-tab" type="button" class="btn btn-ghost btn-sm">Actualiser</button>
+        </div>
+        <p id="domain-host" class="domain-host">—</p>
+        <p id="domain-note" class="muted small"></p>
+      </div>
+
+      <!-- État domaine non autorisé -->
+      <div id="view-blocked" class="card hidden">
+        <h2 class="section-title">Domaine non autorisé</h2>
+        <p id="blocked-reason" class="muted">
+          Pour protéger votre vie privée, le Copilote reste entièrement inactif sur ce site. Aucune donnée n’est envoyée à DemoBox.
+        </p>
+        <div id="allowed-list-wrap" class="stack-sm hidden">
+          <p class="small label-muted">Outils autorisés par votre entreprise :</p>
+          <div id="allowed-list" class="chips"></div>
+        </div>
+      </div>
+
+      <!-- État domaine autorisé -->
+      <div id="view-active" class="stack hidden">
+        <form id="form-query" class="card stack-sm">
+          <label class="field">
+            <span>Besoin d’aide sur cet écran ?</span>
+            <input id="input-query" type="text" maxlength="500" placeholder="Ex. Comment valider un devis ?" />
+          </label>
+          <div class="row-actions">
+            <button id="btn-resolve" type="submit" class="btn btn-primary">Trouver les étapes</button>
+            <button id="btn-clear-highlight" type="button" class="btn btn-outline hidden">Effacer le surlignage</button>
+          </div>
+          <p class="privacy-note">Aucune capture d’écran ni saisie sensible n’est transmise.</p>
+        </form>
+
+        <div id="main-error" class="alert alert-error hidden" role="alert"></div>
+        <div id="main-info" class="alert alert-info hidden"></div>
+
+        <div id="steps-container" class="stack-sm"></div>
+        <div id="kb-container" class="stack-sm"></div>
+      </div>
+
+      <!-- Panneau paramètres / déconnexion -->
+      <div id="view-settings" class="card stack-sm hidden">
+        <h2 class="section-title">Connexion active</h2>
+        <p class="small muted">Espace : <strong id="settings-ws">—</strong></p>
+        <p class="small muted">Clé : <strong id="settings-label">—</strong></p>
+        <p class="small muted">Serveur : <span id="settings-server">—</span></p>
+        <div class="row-actions">
+          <button id="btn-sync-config" type="button" class="btn btn-outline btn-sm">Synchroniser les domaines</button>
+          <button id="btn-disconnect" type="button" class="btn btn-danger btn-sm">Déconnecter</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>

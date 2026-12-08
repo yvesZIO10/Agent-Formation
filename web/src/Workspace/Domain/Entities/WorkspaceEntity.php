@@ -62,6 +62,10 @@ class WorkspaceEntity
     #[ORM\Column(name: 'auto_pii_blur', type: Types::BOOLEAN, options: ['default' => false])]
     private bool $autoPiiBlur = false;
 
+    /** @var list<string>|null Lot 16, PR 16.2: Enterprise domain allowlist for the Chrome/Edge Copilot extension. */
+    #[ORM\Column(name: 'copilot_allowed_domains', type: Types::JSON, nullable: true)]
+    private ?array $copilotAllowedDomains = null;
+
     /** Where the logo of the company is kept in the media bucket (lot 5, D), or null. */
     #[ORM\Column(name: 'logo_key', type: Types::STRING, length: 255, nullable: true)]
     private ?string $logoKey = null;
@@ -169,6 +173,31 @@ class WorkspaceEntity
     public function setAutoPiiBlur(bool $enabled): self
     {
         $this->autoPiiBlur = $enabled;
+
+        return $this;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function getCopilotAllowedDomains(): array
+    {
+        if (!is_array($this->copilotAllowedDomains)) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            $this->copilotAllowedDomains,
+            static fn ($d): bool => is_string($d) && trim($d) !== '',
+        ));
+    }
+
+    /**
+     * @param list<string> $domains
+     */
+    public function setCopilotAllowedDomains(array $domains): self
+    {
+        $this->copilotAllowedDomains = $domains === [] ? null : array_values($domains);
 
         return $this;
     }

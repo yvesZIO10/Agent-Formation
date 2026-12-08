@@ -101,6 +101,7 @@ final class PrivacyDatabaseEraser
         'quiz_question',
         'quiz',
         'learner_question',
+        'copilot_token',
         'copilot_step_signature',
         'copilot_unanswered_gap',
         'kb_chunk',

@@ -1,0 +1,158 @@
+/**
+ * Lot 16, PR 16.2: Client-side enterprise domain allowlist & zero-PII URL sanitizer
+ * for the DemoBox Copilot Chrome/Edge Manifest V3 extension.
+ *
+ * Security invariants:
+ * - Zero API requests leave the browser when the active tab hostname is not in `allowedDomains`.
+ * - Query strings, fragments, UUIDs, numeric IDs, and emails are stripped from URLs before transit.
+ * - Input values and sensitive DOM elements (`password`, payment fields, `data-pii`) are never read.
+ */
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NUM_RE = /^\d{2,}$/;
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const LONG_TOKEN_RE = /^[A-Za-z0-9_-]{24,}$/;
+
+const SENSITIVE_AUTOCOMPLETE = new Set([
+  'current-password',
+  'new-password',
+  'one-time-code',
+  'cc-number',
+  'cc-csc',
+  'cc-exp',
+  'cc-name',
+]);
+
+const SENSITIVE_HINT_RE = /(password|mot.?de.?passe|secret|token|iban|carte.?bancaire|cvv|cvc|ssn|nir|secu)/i;
+
+/**
+ * Normalizes a single allowlist domain pattern (`https://CRM.Acme.com/x` -> `crm.acme.com`).
+ * Returns `null` if the pattern is invalid or overly broad (`*`, `*.com`, IP address).
+ *
+ * @param {string} raw
+ * @returns {string|null}
+ */
+export function normalizeDomainPattern(raw) {
+  if (typeof raw !== 'string') return null;
+  let value = raw.trim().toLowerCase();
+  if (!value) return null;
+
+  if (value.includes('://')) {
+    try {
+      value = new URL(value).hostname.toLowerCase();
+    } catch {
+      return null;
+    }
+  } else {
+    value = value.split('/')[0].split(':')[0].replace(/\.+$/, '');
+  }
+
+  const isWildcard = value.startsWith('*.');
+  const base = isWildcard ? value.slice(2) : value;
+  if (!base || base.length > 253) return null;
+
+  // Reject IPv4 addresses
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(base)) return null;
+
+  const labels = base.split('.');
+  if (labels.length < 2) return null;
+
+  for (const label of labels) {
+    if (!label || label.length > 63 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label)) {
+      return null;
+    }
+  }
+
+  return isWildcard ? `*.${base}` : base;
+}
+
+/**
+ * Checks whether a tab hostname is explicitly permitted by the enterprise allowlist.
+ *
+ * @param {string|null|undefined} host
+ * @param {string[]} allowedDomains
+ * @returns {boolean}
+ */
+export function isHostAllowed(host, allowedDomains) {
+  if (!host || !Array.isArray(allowedDomains) || allowedDomains.length === 0) {
+    return false;
+  }
+  const cleanHost = String(host).trim().toLowerCase().replace(/\.+$/, '');
+  if (!cleanHost) return false;
+
+  for (const entry of allowedDomains) {
+    const pattern = String(entry || '').trim().toLowerCase();
+    if (!pattern) continue;
+    if (pattern === cleanHost) return true;
+    if (pattern.startsWith('*.')) {
+      const suffix = pattern.slice(1); // ".acme.com"
+      if (cleanHost.length > suffix.length && cleanHost.endsWith(suffix)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Strips query parameters, fragments, numeric IDs, UUIDs, and emails from a URL
+ * so zero PII ever leaves the browser.
+ *
+ * @param {string|null|undefined} rawUrl
+ * @returns {{ host: string, path: string, sanitizedUrl: string } | null}
+ */
+export function sanitizeUrlForCopilot(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return null;
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  const segments = parsed.pathname
+    .split('/')
+    .filter(Boolean)
+    .map((seg) => {
+      if (UUID_RE.test(seg) || NUM_RE.test(seg) || EMAIL_RE.test(seg) || LONG_TOKEN_RE.test(seg)) {
+        return ':id';
+      }
+      return seg.toLowerCase().slice(0, 64);
+    });
+
+  const path = '/' + segments.join('/');
+  return {
+    host,
+    path,
+    sanitizedUrl: `${parsed.protocol}//${host}${path}`,
+  };
+}
+
+/**
+ * Checks whether a DOM element (or metadata descriptor in tests) is sensitive
+ * and must never have its value or label inspected.
+ *
+ * @param {{ tagName?: string, type?: string, autocomplete?: string, name?: string, id?: string, dataset?: Record<string,string> } | null} el
+ * @returns {boolean}
+ */
+export function isSensitiveElement(el) {
+  if (!el) return false;
+  const type = String(el.type || '').toLowerCase();
+  if (type === 'password' || type === 'hidden') return true;
+
+  const ac = String(el.autocomplete || '').toLowerCase().trim();
+  if (ac && SENSITIVE_AUTOCOMPLETE.has(ac)) return true;
+
+  if (el.dataset && (el.dataset.pii !== undefined || el.dataset.sensitive !== undefined)) {
+    return true;
+  }
+
+  const hint = `${el.name || ''} ${el.id || ''}`;
+  if (hint.trim() && SENSITIVE_HINT_RE.test(hint)) return true;
+
+  return false;
+}
