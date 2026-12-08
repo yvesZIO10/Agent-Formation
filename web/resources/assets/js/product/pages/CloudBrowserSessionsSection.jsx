@@ -310,7 +310,12 @@ function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, initialLab
 /**
  * Lot 12, PR 12.1: No-install Cloud Capture Web sessions manager in `/app/workstations`.
  */
-export function CloudBrowserSessionsSection({ workspace }) {
+export function CloudBrowserSessionsSection({
+    workspace,
+    connectOpen = false,
+    onConnectOpenChange,
+    hideConnectButton = false,
+}) {
     const path = `/api/workspaces/${workspace.id}/cloud-sessions`;
     const { data, error, loading, reload } = useResource(() => api('GET', path), `cloud-sessions-${workspace.id}`);
     const [dialogOpen, setDialogOpen] = useState(false);
@@ -325,6 +330,19 @@ export function CloudBrowserSessionsSection({ workspace }) {
         setPrefillUrl(url);
         setPrefillLabel(lbl);
         setDialogOpen(true);
+    };
+
+    useEffect(() => {
+        if (connectOpen) {
+            openNew('', '');
+        }
+    }, [connectOpen]);
+
+    const handleDialogOpenChange = (next) => {
+        setDialogOpen(next);
+        if (!next) {
+            onConnectOpenChange?.(false);
+        }
     };
 
     const openLive = (session) => {
@@ -357,10 +375,12 @@ export function CloudBrowserSessionsSection({ workspace }) {
                         {__('No password stored · Session encrypted for 30 days · 1-click revocation.')}
                     </p>
                 </div>
-                <Button type="button" onClick={() => openNew('', '')} data-testid="connect-cloud-site">
-                    <Globe className="size-4" aria-hidden />
-                    {__('Connect a website')}
-                </Button>
+                {!hideConnectButton && (
+                    <Button type="button" onClick={() => openNew('', '')} data-testid="connect-cloud-site">
+                        <Globe className="size-4" aria-hidden />
+                        {__('Connect a website')}
+                    </Button>
+                )}
             </div>
 
             {loading && !data && <Loading />}
@@ -439,7 +459,7 @@ export function CloudBrowserSessionsSection({ workspace }) {
 
             <LiveLoginDialog
                 open={dialogOpen}
-                onOpenChange={setDialogOpen}
+                onOpenChange={handleDialogOpenChange}
                 workspace={workspace}
                 initialUrl={prefillUrl}
                 initialLabel={prefillLabel}

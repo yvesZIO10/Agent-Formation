@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, CircleAlert, ShieldOff } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, CircleAlert, ShieldOff } from 'lucide-react';
 import { __ } from '../base/translate';
 import { humanError, cn, useSubmit } from './lib';
 import { Button } from './ui/button';
 import { DatePicker, DateTimePicker } from './ui/date-picker';
 import { Dialog, DialogClose, DialogContent } from './ui/dialog';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { Input, Label, NumberInput, SearchField } from './ui/input';
 import { Select } from './ui/select';
 import { Alert, Card, Skeleton } from './ui/misc';
@@ -89,7 +89,44 @@ export function ActionMenuButton({
                     if (item.type === 'separator') {
                         return <DropdownMenuSeparator key={`sep-${idx}`} />;
                     }
+                    if (item.type === 'label') {
+                        return <DropdownMenuLabel key={`lbl-${idx}`}>{item.label}</DropdownMenuLabel>;
+                    }
                     const Icon = item.icon;
+                    const rich = Boolean(item.description);
+                    const content = (
+                        <>
+                            {Icon && <Icon className={cn('shrink-0', rich && 'mt-0.5')} aria-hidden />}
+                            {rich ? (
+                                <span className="min-w-0 flex-1">
+                                    <span className="block truncate font-medium text-label-1">{item.label}</span>
+                                    <span className="block text-xs font-normal leading-snug text-label-3">{item.description}</span>
+                                </span>
+                            ) : (
+                                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                            )}
+                            {item.external && <ArrowUpRight className="ml-auto size-3.5 shrink-0 text-label-3" aria-hidden />}
+                        </>
+                    );
+                    if (item.href) {
+                        return (
+                            <DropdownMenuItem
+                                key={item.key || item.label || idx}
+                                asChild
+                                disabled={item.disabled}
+                                destructive={item.destructive}
+                                data-testid={item.testId}
+                                className={cn(rich && 'h-auto items-start py-2')}
+                            >
+                                <a
+                                    href={item.href}
+                                    {...(item.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                                >
+                                    {content}
+                                </a>
+                            </DropdownMenuItem>
+                        );
+                    }
                     return (
                         <DropdownMenuItem
                             key={item.key || item.label || idx}
@@ -97,9 +134,9 @@ export function ActionMenuButton({
                             destructive={item.destructive}
                             data-testid={item.testId}
                             onSelect={item.onSelect}
+                            className={cn(rich && 'h-auto items-start py-2')}
                         >
-                            {Icon && <Icon aria-hidden />}
-                            <span className="truncate">{item.label}</span>
+                            {content}
                         </DropdownMenuItem>
                     );
                 })}

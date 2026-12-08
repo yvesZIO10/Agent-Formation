@@ -9441,5 +9441,8 @@
   "5 / month": "5 / mois",
   "Tiers": "Forfaits",
   "Local raw": "Rushs locaux",
-  "Publishing": "Publication"
+  "Publishing": "Publication",
+  "Link a Windows PC with the agent installed": "Relier un PC Windows équipé de l’agent",
+  "Isolated cloud session, no install required": "Session cloud isolée, sans installation",
+  "Windows agent": "Agent Windows"
 }
