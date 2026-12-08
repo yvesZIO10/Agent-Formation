@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Billing\Application\Services\PlanEntitlements;
 use Billing\Domain\Exceptions\FeatureNotIncludedException;
+use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
@@ -34,6 +36,8 @@ use Workspace\Application\WorkspaceSsoService;
 #[Route(path: '/[uuid:id]/onboarding-rules', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/onboarding-rules', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/onboarding-rules/[uuid:rid]', method: RequestMethod::DELETE)]
+#[Route(path: '/[uuid:id]/privacy', method: RequestMethod::GET)]
+#[Route(path: '/[uuid:id]/privacy', method: RequestMethod::PUT)]
 class WorkspaceIdentityRequestHandler extends WorkspaceApi implements RequestHandlerInterface
 {
     public function __construct(
@@ -41,6 +45,8 @@ class WorkspaceIdentityRequestHandler extends WorkspaceApi implements RequestHan
         private WorkspaceSsoService $sso,
         private ScimService $scim,
         private OnboardingRules $onboardingRules,
+        private PlanEntitlements $entitlements,
+        private EntityManagerInterface $em,
     ) {
     }
 
@@ -55,7 +61,36 @@ class WorkspaceIdentityRequestHandler extends WorkspaceApi implements RequestHan
         $payload = is_array($body) ? $body : [];
 
         try {
-            // 1. SSO config
+            // 1. Privacy settings (Lot 14, PR 14.4: opt-in automatic PII blur, Enterprise tier)
+            if (str_ends_with($path, '/privacy')) {
+                $entitled = $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_PII_AUTO_BLUR);
+                if ($method === RequestMethod::GET->value) {
+                    return new JsonResponse([
+                        'data' => [
+                            'entitled' => $entitled,
+                            'required_tier' => PlanEntitlements::requiredTierFor(PlanEntitlements::FEATURE_PII_AUTO_BLUR),
+                            'auto_pii_blur' => $workspace->isAutoPiiBlur(),
+                        ],
+                    ], headers: ['Cache-Control' => 'no-store, private']);
+                }
+
+                $enabled = (bool) ($payload['auto_pii_blur'] ?? false);
+                if ($enabled) {
+                    $this->entitlements->assertEnabled($workspace, PlanEntitlements::FEATURE_PII_AUTO_BLUR);
+                }
+                $workspace->setAutoPiiBlur($enabled);
+                $this->em->flush();
+
+                return new JsonResponse([
+                    'data' => [
+                        'entitled' => $entitled,
+                        'required_tier' => PlanEntitlements::requiredTierFor(PlanEntitlements::FEATURE_PII_AUTO_BLUR),
+                        'auto_pii_blur' => $workspace->isAutoPiiBlur(),
+                    ],
+                ], headers: ['Cache-Control' => 'no-store, private']);
+            }
+
+            // 2. SSO config
             if (str_ends_with($path, '/sso')) {
                 if ($method === RequestMethod::GET->value) {
                     return new JsonResponse(['data' => $this->sso->read($workspace)], headers: ['Cache-Control' => 'no-store, private']);

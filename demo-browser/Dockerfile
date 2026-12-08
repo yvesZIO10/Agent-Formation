@@ -18,7 +18,7 @@ WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev --no-audit --no-fund
 
-COPY server.mjs cloud-capture.mjs mirror-n2.mjs ./
+COPY server.mjs cloud-capture.mjs mirror-n2.mjs pii-blur.mjs ./
 RUN chown -R browser:browser /app
 
 ENV NODE_ENV=production \

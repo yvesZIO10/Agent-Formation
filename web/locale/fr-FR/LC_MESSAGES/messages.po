@@ -53187,3 +53187,24 @@ msgstr "Équipe : :team"
 
 msgid "Due in :n days"
 msgstr "Échéance : :n jours"
+
+msgid "Automatic PII blur enabled."
+msgstr "Floutage automatique PII activé."
+
+msgid "Automatic PII blur disabled."
+msgstr "Floutage automatique PII désactivé."
+
+msgid "Automatic PII blur (opt-in)"
+msgstr "Floutage automatique PII (opt-in)"
+
+msgid "Detect and blur sensitive fields, email addresses, IBANs, payment cards (Luhn-checked), phone numbers and tokens locally on the desktop agent and cloud browser before upload."
+msgstr "Détecte et floute localement les champs sensibles, adresses e-mail, IBAN, cartes bancaires (vérification Luhn), numéros de téléphone et jetons sur le poste Windows et le navigateur cloud avant tout envoi."
+
+msgid "Automatic local PII blurring before upload is included in the Enterprise plan."
+msgstr "Le floutage automatique local des données personnelles avant envoi est inclus dans le forfait Entreprise."
+
+msgid "Blur personal data automatically before upload"
+msgstr "Flouter automatiquement les données personnelles avant envoi"
+
+msgid "Off by default. When enabled, PII is masked locally on both Windows captures and Cloud Capture Web before any media or guide is stored."
+msgstr "Désactivé par défaut. Une fois activé, les données personnelles sont masquées localement sur les captures Windows et Cloud Capture Web avant tout stockage média ou guide."

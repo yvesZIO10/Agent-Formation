@@ -12,6 +12,7 @@ mod journal;
 mod jpeg;
 mod mcp;
 mod navigateur;
+mod pii;
 mod plateforme;
 mod poste;
 mod rejeu;
@@ -95,6 +96,8 @@ struct Options {
     interdits: Vec<String>,
     /// Le fichier d'exemple de la demande, que l'agent choisit quand une page demande un fichier (décision du 11/11).
     fichier: Option<PathBuf>,
+    /// Lot 14, PR 14.4 : Floutage/caviardage local PII activé par l'espace de travail Enterprise.
+    auto_pii_blur: bool,
 }
 
 fn lire_options(args: &[String]) -> Result<Options, String> {
@@ -122,6 +125,7 @@ fn lire_options(args: &[String]) -> Result<Options, String> {
         remise: vec![],
         interdits: claude::INTERDITS.map(String::from).to_vec(),
         fichier: None,
+        auto_pii_blur: false,
     };
     let (mut arguments, mut arguments_openscreen, mut arguments_remise) = (vec![], vec![], vec![]);
     let mut suite = reste.iter();
@@ -252,6 +256,7 @@ fn tache(o: &Options) -> Tache {
         remise: o.remise.clone(),
         sortie: o.sortie.clone(),
         fichier: o.fichier.clone(),
+        auto_pii_blur: o.auto_pii_blur,
     }
 }
 
@@ -845,6 +850,7 @@ fn executer(o: &Options, liaison: &Liaison, execution: &Value, arret: &Arret, po
             Some(nom) => Some(liaison.fichier(demande["id"].as_str().unwrap_or_default(), nom, &dossier.join("fichier"))?),
             None => None,
         },
+        auto_pii_blur: demande["auto_pii_blur"].as_bool().unwrap_or(false),
     };
     let claude = liaison.claude(execution["id"].as_str().unwrap_or_default());
     match execution["kind"].as_str() {
@@ -852,8 +858,12 @@ fn executer(o: &Options, liaison: &Liaison, execution: &Value, arret: &Arret, po
         Some("exploration") => {
             let rejouable = creer_avec(&od, &claude, arret, poste)?;
             if rejouable {
-                let guide: Value = serde_json::from_str(&fs::read_to_string(&od.guide).map_err(|e| e.to_string())?)
+                let mut guide: Value = serde_json::from_str(&fs::read_to_string(&od.guide).map_err(|e| e.to_string())?)
                     .map_err(|e| e.to_string())?;
+                if od.auto_pii_blur {
+                    pii::caviarder_guide_json(&mut guide);
+                    let _ = fs::write(&od.guide, serde_json::to_string_pretty(&guide).unwrap_or_default());
+                }
                 // Les aperçus de la répétition arrivent avant le scénario : la version 1 les a dès sa création.
                 liaison.envoyer_apercus(execution["id"].as_str().unwrap_or_default());
                 liaison.proposer(execution["id"].as_str().unwrap_or_default(), &guide)?;

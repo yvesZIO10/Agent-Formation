@@ -677,6 +677,7 @@ mod tests {
             remise: vec![],
             sortie: ".".into(),
             fichier: None,
+            auto_pii_blur: false,
         }
     }
 
