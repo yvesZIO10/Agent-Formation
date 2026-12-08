@@ -155,8 +155,9 @@ class Certificates
         $courses = $this->db->fetchAllAssociative(
             "SELECT e.workspace_id, e.user_id, e.course_id AS item_id, c.title, c.current_version AS version_number, u.first_name, u.last_name, u.email, e.completed_at AS done
              FROM enrollment e JOIN course c ON c.id = e.course_id JOIN user u ON u.id = e.user_id
-             LEFT JOIN certificate x ON x.user_id = e.user_id AND x.item_kind = 'course' AND x.item_id = e.course_id AND x.version_number = c.current_version
-             WHERE e.completed_at IS NOT NULL AND x.id IS NULL{$only} LIMIT " . self::BATCH,
+             LEFT JOIN certificate x ON x.user_id = e.user_id AND x.item_kind = 'course' AND x.item_id = e.course_id
+             WHERE e.completed_at IS NOT NULL AND x.id IS NULL
+               AND NOT EXISTS (SELECT 1 FROM delta_assignment d WHERE d.course_id = e.course_id AND d.user_id = e.user_id AND d.status = 'pending'){$only} LIMIT " . self::BATCH,
             $params,
             $types,
         );

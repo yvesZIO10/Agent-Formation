@@ -320,8 +320,9 @@ export function MyCertificates() {
                                             statusDot={c.revoked ? 'destructive' : 'success'}
                                             metaParts={[
                                                 c.revoked ? __('Revoked certificate') : __('Valid certificate'),
+                                                c.kind === 'course' && c.version_number ? `v${c.version_number}` : null,
                                                 finishedOn(c),
-                                            ]}
+                                            ].filter(Boolean)}
                                             bottomRightPill={!c.revoked && pdfReady ? 'PDF' : null}
                                             titleClamp={2}
                                             artwork={(
@@ -329,7 +330,7 @@ export function MyCertificates() {
                                                     <div className="relative flex size-full flex-col items-center justify-between rounded-xl border border-amber-900/15 bg-surface px-4 py-3 text-center shadow-[0_6px_18px_-10px_rgba(120,53,15,0.28)] transition-transform duration-200 group-hover:-translate-y-0.5 dark:border-amber-200/15">
                                                         <span className="inline-flex items-center gap-1 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-amber-700 dark:text-amber-300">
                                                             <Award className="size-3" aria-hidden />
-                                                            {c.kind === 'path' ? __('Path') : __('Course')}
+                                                            {`${c.kind === 'path' ? __('Path') : __('Course')}${c.kind === 'course' && c.version_number ? ` · v${c.version_number}` : ''}`}
                                                         </span>
                                                         <p
                                                             style={{ fontFamily: 'var(--font-editorial)' }}

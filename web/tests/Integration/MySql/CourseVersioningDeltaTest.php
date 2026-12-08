@@ -155,7 +155,25 @@ final class CourseVersioningDeltaTest extends HttpTestCase
         self::assertSame('v2.0', $catView['body']['data']['freshness']['version_label']);
         self::assertNotNull($catView['body']['data']['pending_delta'] ?? null);
 
-        // 7. Learner re-completes ONLY lesson L2 -> delta completes & brand-new immutable v2 cert is issued!
+        // 6b. QA regression check: Certificates::deliver() MUST NOT prematurely issue v2 while delta is pending!
+        $this->service(Certificates::class)->deliver();
+        $certsBeforeDelta = $this->api('GET', "/api/workspaces/{$this->proCompany->id()}/certificates/mine", $this->proCompany->learner);
+        self::assertSame(200, $certsBeforeDelta['status']);
+        self::assertCount(1, $certsBeforeDelta['body']['data'] ?? [], 'v2 must not be issued before delta completion');
+        self::assertSame(1, $certsBeforeDelta['body']['data'][0]['version_number']);
+
+        // 6c. QA regression check: merely opening L2 (PUT {} with completed=false) MUST NOT auto-validate the delta!
+        $openL2 = $this->api('PUT', "/api/workspaces/{$this->proCompany->id()}/catalogue/{$courseId}/lessons/{$l2}/progress", $this->proCompany->learner, []);
+        self::assertSame(200, $openL2['status']);
+        self::assertNotNull($openL2['body']['data']['pending_delta'] ?? null, 'Opening lesson must not complete pending delta');
+
+        $stillPending = $this->api('GET', "/api/workspaces/{$this->proCompany->id()}/catalogue/deltas", $this->proCompany->learner);
+        self::assertCount(1, $stillPending['body']['data'] ?? []);
+
+        $certsStillV1 = $this->api('GET', "/api/workspaces/{$this->proCompany->id()}/certificates/mine", $this->proCompany->learner);
+        self::assertCount(1, $certsStillV1['body']['data'] ?? []);
+
+        // 7. Learner explicitly re-completes ONLY lesson L2 -> delta completes & brand-new immutable v2 cert is issued!
         $doneL2 = $this->api('PUT', "/api/workspaces/{$this->proCompany->id()}/catalogue/{$courseId}/lessons/{$l2}/progress", $this->proCompany->learner, ['completed' => true]);
         self::assertSame(200, $doneL2['status']);
 

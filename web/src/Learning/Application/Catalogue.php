@@ -111,6 +111,7 @@ class Catalogue
             $progress[(string) $one->getLesson()->getId()] = [
                 'position_ms' => $one->getPositionMs(),
                 'completed' => $one->getCompletedAt() !== null,
+                'updated_at' => $one->getUpdatedAt()->getTimestamp(),
             ];
         }
 
@@ -275,8 +276,13 @@ class Catalogue
             LessonEntity::SIMULATION => $this->simulations?->passed($lesson, $user) ?? false,
             default => $done,
         };
+        $completedNow = $length !== null
+            ? ($positionMs !== null && $positionMs >= self::DONE_AT * $length)
+            : $byButton;
         if ($length !== null ? $progress->getReachedMs() >= self::DONE_AT * $length : $byButton) {
-            $progress->finish();
+            if ($completedNow || $progress->getCompletedAt() === null) {
+                $progress->finish();
+            }
         }
         $this->em->flush();
 
@@ -292,7 +298,7 @@ class Catalogue
         if (!$wasCourseCompleted && $enrollment->getCompletedAt() !== null) {
             $this->xapi->recordCourseCompleted($course, $user);
         }
-        if ($progress->getCompletedAt() !== null) {
+        if ($completedNow && $progress->getCompletedAt() !== null) {
             $this->courseVersions?->completeDeltaIfSatisfied($course, $lesson, $user);
         }
     }

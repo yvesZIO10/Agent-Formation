@@ -243,16 +243,46 @@ class CourseVersions
             return null;
         }
 
-        // Verify every changed lesson in the delta has a completed progress updated at or after delta assignment.
+        // Verify every changed lesson in the delta has been genuinely re-completed AT OR AFTER delta assignment:
+        // - Quiz: a passed `quiz_attempt` submitted >= assigned_at
+        // - Simulation: a passed `simulation_attempt` completed >= assigned_at
+        // - Text/PDF/Link/Video/Audio/Webinar: `lesson_progress` with `completed_at IS NOT NULL` AND `updated_at >= assigned_at`
+        $assignedStr = $delta->getAssignedAt()->format('Y-m-d H:i:s');
         $assignedTs = $delta->getAssignedAt()->getTimestamp();
+        $userBytes = $user->getId()->getValue()->getBytes();
         $conn = $this->em->getConnection();
         foreach ($targetIds as $lid) {
-            if ($lid === $completedId) {
+            $lessonBytes = Uuid::fromString($lid)->getBytes();
+            $lessonType = $conn->fetchOne(
+                'SELECT type FROM lesson WHERE id = ?',
+                [$lessonBytes],
+                [ParameterType::BINARY],
+            );
+            if ($lessonType === LessonEntity::QUIZ) {
+                $passedAfter = $conn->fetchOne(
+                    'SELECT 1 FROM quiz_attempt a JOIN quiz q ON q.id = a.quiz_id WHERE q.lesson_id = ? AND a.user_id = ? AND a.passed = 1 AND a.submitted_at >= ? LIMIT 1',
+                    [$lessonBytes, $userBytes, $assignedStr],
+                    [ParameterType::BINARY, ParameterType::BINARY, ParameterType::STRING],
+                );
+                if ($passedAfter === false) {
+                    return null;
+                }
+                continue;
+            }
+            if ($lessonType === LessonEntity::SIMULATION) {
+                $passedAfter = $conn->fetchOne(
+                    'SELECT 1 FROM simulation_attempt WHERE lesson_id = ? AND user_id = ? AND passed = 1 AND completed_at >= ? LIMIT 1',
+                    [$lessonBytes, $userBytes, $assignedStr],
+                    [ParameterType::BINARY, ParameterType::BINARY, ParameterType::STRING],
+                );
+                if ($passedAfter === false) {
+                    return null;
+                }
                 continue;
             }
             $row = $conn->fetchAssociative(
                 'SELECT completed_at, updated_at FROM lesson_progress WHERE lesson_id = ? AND user_id = ?',
-                [Uuid::fromString($lid)->getBytes(), $user->getId()->getValue()->getBytes()],
+                [$lessonBytes, $userBytes],
                 [ParameterType::BINARY, ParameterType::BINARY],
             );
             if ($row === false || $row['completed_at'] === null) {

@@ -52884,3 +52884,9 @@ msgstr "Publication initiale"
 
 msgid "Delta recertification: :done / :total completed"
 msgstr "Recertification Delta : :done / :total terminée(s)"
+
+msgid "This lesson was updated in v:to. Complete it to validate your recertification."
+msgstr "Cette leçon a été mise à jour en v:to. Validez-la pour finaliser votre recertification."
+
+msgid "Validate this update"
+msgstr "Valider cette mise à jour"
