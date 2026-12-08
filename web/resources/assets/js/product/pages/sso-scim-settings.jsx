@@ -9,6 +9,7 @@ import { Input, Label, NumberInput } from '../ui/input';
 import { Alert, Badge, Card } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Switch } from '../ui/switch';
+import { McpServerCard } from './mcp-server-settings';
 
 const ALL_NEW_MEMBERS = '__all__';
 
@@ -519,6 +520,8 @@ export function IdentityProvisioningSection({ base }) {
                     </label>
                 )}
             </Card>
+            {/* 5. DemoBox External MCP Server (Lot 15, PR 15.1) */}
+            <McpServerCard company={company} />
         </div>
     );
 }
