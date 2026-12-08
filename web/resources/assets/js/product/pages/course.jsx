@@ -18,6 +18,7 @@ import { Badge, badgeLink } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Switch } from '../ui/switch';
 import { contents, courseStatusLabels, courseStatusVariant } from './courses';
+import { FreshnessBadge, PublishVersionDialog } from './course-versions';
 import { duration } from './library';
 import { QuizEditor, quizInput, quizValue } from './quiz-editor';
 
@@ -1189,7 +1190,12 @@ export function Course() {
                     <div className="flex min-w-0 flex-wrap items-center gap-3">
                         <h1 className="min-w-0 text-2xl font-semibold tracking-tight sm:text-3xl">{course.title}</h1>
                         <Badge variant={courseStatusVariant[course.status]}>{courseStatusLabels()[course.status]}</Badge>
+                        {course.status === 'published' && <FreshnessBadge freshness={course.freshness} />}
                     </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                    {course.status === 'published' && (
+                        <PublishVersionDialog course={course} base={base} onPublished={reload} />
+                    )}
                     <Button
                         type="button"
                         variant="outline"
@@ -1207,6 +1213,7 @@ export function Course() {
                         <Sparkles className="size-3.5" />
                         {__('Complete with AI')}
                     </Button>
+                    </div>
                 </div>
             </header>
             <SideSubMenuLayout

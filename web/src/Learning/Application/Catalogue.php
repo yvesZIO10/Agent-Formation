@@ -39,6 +39,7 @@ class Catalogue
         private XapiConnector $xapi,
         private Webinars $webinars,
         private ?Simulations $simulations = null,
+        private ?CourseVersions $courseVersions = null,
     ) {
     }
 
@@ -141,6 +142,7 @@ class Catalogue
             'progress' => $progress,
             'completed' => $this->finished($course, $user),
             'rating' => $this->reviews->ratings([(string) $course->getId()])[(string) $course->getId()] ?? null,
+            'pending_delta' => $this->courseVersions?->pendingDeltaForCourse($course, $user),
         ];
     }
 
@@ -289,6 +291,9 @@ class Catalogue
         }
         if (!$wasCourseCompleted && $enrollment->getCompletedAt() !== null) {
             $this->xapi->recordCourseCompleted($course, $user);
+        }
+        if ($progress->getCompletedAt() !== null) {
+            $this->courseVersions?->completeDeltaIfSatisfied($course, $lesson, $user);
         }
     }
 

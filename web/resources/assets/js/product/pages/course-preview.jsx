@@ -22,6 +22,7 @@ import { LessonNotes } from './lesson-notes';
 import { LessonQuestions } from './questions';
 import { QuizPlayer, previewQuiz } from './quiz-player';
 import { SimulationPlayer } from './simulation-player';
+import { DeltaRecertificationBanner, FreshnessBadge } from './course-versions';
 import { LearnerChat } from './assistant';
 
 const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.Player })));
@@ -832,6 +833,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                             {course.subtitle && <p className="break-words text-lg text-label-2">{course.subtitle}</p>}
                             <p className="flex flex-wrap items-center gap-2 text-sm text-label-2">
                                 <Badge>{levelLabels()[course.level] ?? course.level}</Badge>
+                                {course.freshness && <FreshnessBadge freshness={course.freshness} />}
                                 {onRecord && course.completed && <Badge variant="success">{__('Course completed')}</Badge>}
                                 <span>{contents(course)}</span>
                                 {course.software && <span>· {course.software.name}</span>}
@@ -853,6 +855,9 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                                 : <GraduationCap className="absolute inset-0 m-auto size-10 text-label-3" aria-hidden />}
                         </div>
                     </header>
+                    {onRecord && course.pending_delta && (
+                        <DeltaRecertificationBanner delta={course.pending_delta} lessons={lessons} onOpenLesson={openLesson} />
+                    )}
                     {course.objectives.length > 0 && (
                         <section className="rounded-xl border border-stroke p-5">
                             <h2 className="mb-3 font-sans text-base font-semibold">{__('What you will learn')}</h2>

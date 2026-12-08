@@ -645,7 +645,7 @@ export function CompanyCertificatesPanel({ data, error, loading, reload, base })
                                                             <span className="text-label-2">{c.title}</span>
                                                         </p>
                                                         <p className="mt-0.5 text-xs text-label-3">
-                                                            {finishedOn(c)} · <span className="font-mono">{c.code}</span>
+                                                            {finishedOn(c)}{c.kind === 'course' && c.version_number ? ` · v${c.version_number}` : ''} · <span className="font-mono">{c.code}</span>
                                                         </p>
                                                         {c.revoked && (
                                                             <p className="mt-1 break-words text-xs text-destructive">

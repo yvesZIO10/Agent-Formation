@@ -90,6 +90,8 @@ final class PrivacyDatabaseEraser
         'quiz_attempt',
         'simulation_attempt',
         'mirror_sandbox_session',
+        'delta_assignment',
+        'course_version',
         'quiz_question',
         'quiz',
         'learner_question',

@@ -971,6 +971,7 @@ class Courses
             'subtitle' => $course->getSubtitle(),
             'level' => $course->getLevel(),
             'status' => $course->getStatus(),
+            'freshness' => $course->freshness(),
             'software' => $software === null ? null : ['id' => (string) $software->getId(), 'name' => $software->getName(), 'kind' => $software->getKind()->value],
             'category' => $category === null ? null : [
                 'id' => (string) $category->getId(),

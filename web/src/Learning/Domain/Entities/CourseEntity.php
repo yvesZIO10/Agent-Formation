@@ -105,6 +105,18 @@ class CourseEntity implements WorkspaceScoped
     #[ORM\Column(name: 'updated_at', type: Types::DATETIME_IMMUTABLE)]
     private DateTimeInterface $updatedAt;
 
+    /** Lot 14, PR 14.1: Major version integer (1, 2, 3...) for Delta Recertification. */
+    #[ORM\Column(name: 'current_version', type: Types::INTEGER, options: ['default' => 1])]
+    private int $currentVersion = 1;
+
+    /** Lot 14, PR 14.1: Minor revision integer (0, 1, 2...) for non-breaking updates. */
+    #[ORM\Column(name: 'current_minor', type: Types::INTEGER, options: ['default' => 0])]
+    private int $currentMinor = 0;
+
+    /** Lot 14, PR 14.1: Last explicit version publication timestamp (for C16 freshness badge). */
+    #[ORM\Column(name: 'last_versioned_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeInterface $lastVersionedAt = null;
+
     public function __construct(WorkspaceEntity $workspace, UserEntity $by, string $title, string $language)
     {
         $this->id = new Id();
@@ -211,6 +223,66 @@ class CourseEntity implements WorkspaceScoped
     public function getUpdatedAt(): DateTimeInterface
     {
         return $this->updatedAt;
+    }
+
+    public function getCurrentVersion(): int
+    {
+        return max(1, $this->currentVersion);
+    }
+
+    public function getCurrentMinor(): int
+    {
+        return max(0, $this->currentMinor);
+    }
+
+    public function versionLabel(): string
+    {
+        return "v{$this->getCurrentVersion()}.{$this->getCurrentMinor()}";
+    }
+
+    public function getLastVersionedAt(): ?DateTimeInterface
+    {
+        return $this->lastVersionedAt;
+    }
+
+    public function bumpMinor(): void
+    {
+        $now = new DateTimeImmutable();
+        $this->currentMinor = $this->getCurrentMinor() + 1;
+        $this->lastVersionedAt = $now;
+        $this->updatedAt = $now;
+    }
+
+    public function bumpMajor(): void
+    {
+        $now = new DateTimeImmutable();
+        $this->currentVersion = $this->getCurrentVersion() + 1;
+        $this->currentMinor = 0;
+        $this->lastVersionedAt = $now;
+        $this->updatedAt = $now;
+    }
+
+    /**
+     * Brief C16: Freshness badge data for the course (available on ALL tiers including Standard).
+     * Returns Unix timestamp in seconds (`updated_at`) for `dateOf`/`dateTimeOf`.
+     *
+     * @return array{version_number:int,minor_number:int,version_label:string,status:string,updated_at:int,days_since_update:int}
+     */
+    public function freshness(): array
+    {
+        $ref = $this->lastVersionedAt ?? $this->publishedAt ?? $this->updatedAt;
+        $now = new DateTimeImmutable();
+        $days = max(0, (int) floor(($now->getTimestamp() - $ref->getTimestamp()) / 86400));
+        $status = $days > 180 ? 'stale' : ($days >= 90 ? 'aging' : 'fresh');
+
+        return [
+            'version_number' => $this->getCurrentVersion(),
+            'minor_number' => $this->getCurrentMinor(),
+            'version_label' => $this->versionLabel(),
+            'status' => $status,
+            'updated_at' => $ref->getTimestamp(),
+            'days_since_update' => $days,
+        ];
     }
 
     public function entitle(string $title): void

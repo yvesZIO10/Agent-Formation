@@ -147,7 +147,7 @@ class CertificatesRequestHandler extends WorkspaceApi implements
     private static function view(array $c): array
     {
         return array_intersect_key($c, array_flip([
-            'id', 'kind', 'item_id', 'code', 'name', 'title', 'completed_on', 'issued_at', 'pdf', 'revoked', 'revoked_at', 'revoked_by', 'revoked_reason', 'verify_url',
+            'id', 'kind', 'item_id', 'code', 'version_number', 'name', 'title', 'completed_on', 'issued_at', 'pdf', 'revoked', 'revoked_at', 'revoked_by', 'revoked_reason', 'verify_url',
         ]));
     }
 }
