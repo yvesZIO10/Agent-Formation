@@ -27,9 +27,23 @@ async function refreshState(autoResolve = false) {
   const res = await sendBg({ type: 'GET_STATE' });
   if (!res.ok) return;
 
+  const prevHost = state.tab?.host || null;
+  const prevUrl = state.tab?.sanitizedUrl || null;
   state.connected = res.connected;
   state.config = res.config;
   state.tab = res.tab;
+
+  // Clear stale results & highlight whenever the active tab changes domain or leaves the allowlist
+  if (prevHost !== state.tab?.host || prevUrl !== state.tab?.sanitizedUrl || !state.tab?.allowed) {
+    $('steps-container').textContent = '';
+    $('kb-container').textContent = '';
+    showEl($('main-info'), false);
+    showEl($('main-error'), false);
+    showEl($('btn-clear-highlight'), false);
+    if (state.tab?.id && !state.tab?.allowed) {
+      chrome.tabs.sendMessage(state.tab.id, { type: 'COPILOT_CLEAR_HIGHLIGHT' }, () => {});
+    }
+  }
 
   showEl($('view-connect'), !state.connected);
   showEl($('view-main'), state.connected);
@@ -84,7 +98,7 @@ async function refreshState(autoResolve = false) {
 }
 
 async function highlightInTab(step) {
-  if (!state.tab?.id || !step.dom_selector) return;
+  if (!state.tab?.id || !state.tab?.allowed || !step.dom_selector) return;
   chrome.tabs.sendMessage(
     state.tab.id,
     {
@@ -284,6 +298,14 @@ $('btn-disconnect').addEventListener('click', async () => {
 
 if (chrome?.tabs?.onActivated) {
   chrome.tabs.onActivated.addListener(() => refreshState(false));
+}
+
+if (chrome?.tabs?.onUpdated) {
+  chrome.tabs.onUpdated.addListener((_tabId, changeInfo, tab) => {
+    if (tab?.active && (changeInfo.url || changeInfo.status === 'complete')) {
+      refreshState(false);
+    }
+  });
 }
 
 refreshState(true);

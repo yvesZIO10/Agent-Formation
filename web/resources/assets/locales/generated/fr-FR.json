@@ -9186,5 +9186,15 @@
   "Copilot key copied.": "Clé Copilote copiée.",
   "No extension key generated yet.": "Aucune clé d’extension générée pour le moment.",
   "Never used": "Jamais utilisée",
-  "1 help": "1 aide"
+  "1 help": "1 aide",
+  "Please enter a business domain (e.g. crm.company.com).": "Veuillez saisir un domaine métier (ex. crm.entreprise.com).",
+  "Invalid domain address. Example: crm.company.com or *.salesforce.com.": "Adresse de domaine invalide. Exemple : crm.entreprise.com ou *.salesforce.com.",
+  "IP addresses are not allowed. Use a domain name such as crm.company.com.": "Les adresses IP ne sont pas autorisées. Utilisez un nom de domaine comme crm.entreprise.com.",
+  "Enter a full domain name (e.g. crm.company.com or *.salesforce.com).": "Indiquez un nom de domaine complet (ex. crm.entreprise.com ou *.salesforce.com).",
+  "Loading extension settings…": "Chargement des paramètres de l’extension…",
+  "The In-The-Flow Web Copilot is included in the Pro and Enterprise plans. Ask your administrator to enable it for your company.": "Le Copilote Web en temps réel est inclus dans les forfaits Pro et Entreprise. Demandez à votre administrateur de l’activer pour votre entreprise.",
+  "Authorized tools:": "Outils autorisés :",
+  "No domain authorized yet by your administrator.": "Aucun domaine n’a encore été autorisé par votre administrateur.",
+  "Loading authorized domains…": "Chargement des domaines autorisés…",
+  "Only a company administrator can edit allowed business domains.": "Seul un administrateur de l’entreprise peut modifier les domaines métier autorisés."
 }

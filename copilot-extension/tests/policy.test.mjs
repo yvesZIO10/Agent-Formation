@@ -70,3 +70,17 @@ test('manifest.json is Manifest V3 and declares zero screenshot/capture permissi
   assert.equal(manifest.permissions.includes('cookies'), false);
   assert.equal(manifest.side_panel?.default_path, 'src/sidepanel.html');
 });
+
+test('content.js enforces full sensitive-element protection (cc-number, iban, data-pii ancestors) and sidepanel.js tracks tab navigation', () => {
+  const contentJs = fs.readFileSync(path.resolve(__dirname, '../src/content.js'), 'utf8');
+  assert.ok(contentJs.includes('cc-number'), 'content.js must block cc-number');
+  assert.ok(contentJs.includes('iban'), 'content.js must block iban');
+  assert.ok(contentJs.includes('[data-pii],[data-sensitive]'), 'content.js must check [data-pii],[data-sensitive] ancestors');
+
+  const sidepanelJs = fs.readFileSync(path.resolve(__dirname, '../src/sidepanel.js'), 'utf8');
+  assert.ok(sidepanelJs.includes('tabs.onUpdated'), 'sidepanel.js must listen to chrome.tabs.onUpdated');
+  assert.ok(sidepanelJs.includes('!state.tab?.allowed'), 'sidepanel.js must re-check state.tab.allowed before highlighting');
+
+  const sidepanelHtml = fs.readFileSync(path.resolve(__dirname, '../src/sidepanel.html'), 'utf8');
+  assert.ok(sidepanelHtml.includes('Mon compte'), 'sidepanel.html must direct all roles to Mon compte > Sécurité & accès');
+});

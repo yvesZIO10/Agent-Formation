@@ -19,6 +19,35 @@
     if (existing) existing.remove();
   }
 
+  const SENSITIVE_AUTOCOMPLETE = new Set([
+    'current-password',
+    'new-password',
+    'one-time-code',
+    'cc-number',
+    'cc-csc',
+    'cc-exp',
+    'cc-name',
+  ]);
+  const SENSITIVE_HINT_RE = /(password|mot.?de.?passe|secret|token|iban|carte.?bancaire|cvv|cvc|ssn|nir|secu)/i;
+
+  function isSensitiveTarget(el) {
+    if (!el) return false;
+    const type = String(el.type || '').toLowerCase();
+    if (type === 'password' || type === 'hidden') return true;
+
+    const ac = String(el.getAttribute?.('autocomplete') || el.autocomplete || '').toLowerCase().trim();
+    if (ac && SENSITIVE_AUTOCOMPLETE.has(ac)) return true;
+
+    if (el.closest && el.closest('[data-pii],[data-sensitive]')) {
+      return true;
+    }
+
+    const hint = `${el.getAttribute?.('name') || el.name || ''} ${el.id || ''}`;
+    if (hint.trim() && SENSITIVE_HINT_RE.test(hint)) return true;
+
+    return false;
+  }
+
   function highlightStep({ selector, stepIndex, stepLabel, instruction }) {
     clearHighlight();
     if (!selector || typeof selector !== 'string') {
@@ -36,8 +65,8 @@
       return { found: false, reason: 'not_found' };
     }
 
-    // Never highlight hidden or password inputs
-    if (target.tagName === 'INPUT' && (target.type === 'password' || target.type === 'hidden')) {
+    // Never highlight sensitive inputs or elements inside [data-pii]/[data-sensitive]
+    if (isSensitiveTarget(target)) {
       return { found: false, reason: 'sensitive_element' };
     }
 

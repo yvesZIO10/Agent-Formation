@@ -53487,3 +53487,33 @@ msgstr "Jamais utilisée"
 
 msgid "1 help"
 msgstr "1 aide"
+
+msgid "Please enter a business domain (e.g. crm.company.com)."
+msgstr "Veuillez saisir un domaine métier (ex. crm.entreprise.com)."
+
+msgid "Invalid domain address. Example: crm.company.com or *.salesforce.com."
+msgstr "Adresse de domaine invalide. Exemple : crm.entreprise.com ou *.salesforce.com."
+
+msgid "IP addresses are not allowed. Use a domain name such as crm.company.com."
+msgstr "Les adresses IP ne sont pas autorisées. Utilisez un nom de domaine comme crm.entreprise.com."
+
+msgid "Enter a full domain name (e.g. crm.company.com or *.salesforce.com)."
+msgstr "Indiquez un nom de domaine complet (ex. crm.entreprise.com ou *.salesforce.com)."
+
+msgid "Loading extension settings…"
+msgstr "Chargement des paramètres de l’extension…"
+
+msgid "The In-The-Flow Web Copilot is included in the Pro and Enterprise plans. Ask your administrator to enable it for your company."
+msgstr "Le Copilote Web en temps réel est inclus dans les forfaits Pro et Entreprise. Demandez à votre administrateur de l’activer pour votre entreprise."
+
+msgid "Authorized tools:"
+msgstr "Outils autorisés :"
+
+msgid "No domain authorized yet by your administrator."
+msgstr "Aucun domaine n’a encore été autorisé par votre administrateur."
+
+msgid "Loading authorized domains…"
+msgstr "Chargement des domaines autorisés…"
+
+msgid "Only a company administrator can edit allowed business domains."
+msgstr "Seul un administrateur de l’entreprise peut modifier les domaines métier autorisés."

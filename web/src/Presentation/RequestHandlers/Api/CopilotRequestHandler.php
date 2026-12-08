@@ -6,6 +6,7 @@ namespace Presentation\RequestHandlers\Api;
 
 use Assistant\Application\CopilotResolver;
 use Assistant\Application\CopilotTokenService;
+use Billing\Application\Services\PlanEntitlements;
 use Billing\Domain\Exceptions\FeatureNotIncludedException;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
@@ -38,6 +39,7 @@ class CopilotRequestHandler extends Api implements RequestHandlerInterface
         private WorkspaceAccessControl $ac,
         private CopilotResolver $resolver,
         private CopilotTokenService $tokens,
+        private PlanEntitlements $entitlements,
     ) {
     }
 
@@ -67,6 +69,8 @@ class CopilotRequestHandler extends Api implements RequestHandlerInterface
                         'data' => [
                             'tokens' => $this->tokens->listTokens($workspace, $user, $scopeAll),
                             'can_manage_workspace' => $isManager,
+                            'plan_enabled' => $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_COPILOT_WEB),
+                            'allowed_domains' => $workspace->getCopilotAllowedDomains(),
                         ],
                     ]);
                 }

@@ -13,6 +13,8 @@ use Billing\Domain\ValueObjects\Price;
 use Billing\Domain\ValueObjects\Title;
 use Doctrine\DBAL\ParameterType;
 use InvalidArgumentException;
+use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\Status;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -265,6 +267,46 @@ final class CopilotExtensionTest extends HttpTestCase
             ['Authorization' => 'Bearer ' . $secret],
         );
         self::assertSame(404, $fbCross->getStatusCode());
+
+        // 9b. Unanswered gap on allowlisted URL with email & long token in path NEVER stores raw PII in url_path
+        $piiGapRes = $this->request(
+            'POST',
+            '/api/copilot/ext/resolve',
+            null,
+            ['url' => 'https://crm.acme.com/clients/alice@corp.fr/token/abcdefghijklmnopqrstuvwxyz999/profil'],
+            ['Authorization' => 'Bearer ' . $secret],
+        );
+        self::assertSame(200, $piiGapRes->getStatusCode());
+        $piiGapData = json_decode((string) $piiGapRes->getBody(), true)['data'] ?? [];
+        self::assertSame('unanswered', $piiGapData['source'] ?? null);
+        $storedPath = (string) $this->connection()->fetchOne(
+            'SELECT url_path FROM copilot_unanswered_gap WHERE workspace_id = ? ORDER BY created_at DESC LIMIT 1',
+            [$proWs->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY],
+        );
+        self::assertSame('/clients/:id/token/:id/profil', $storedPath);
+        self::assertStringNotContainsString('alice@corp.fr', $storedPath);
+
+        // 9c. Suspended user (SCIM inactive) is immediately rejected with 401 on /api/copilot/ext/*
+        $managedLearner = $this->em()->find(UserEntity::class, $this->proCompany->learner->getId());
+        self::assertInstanceOf(UserEntity::class, $managedLearner);
+        $managedLearner->setStatus(Status::INACTIVE);
+        $this->em()->flush();
+
+        $suspendedRes = $this->request(
+            'GET',
+            '/api/copilot/ext/config',
+            null,
+            [],
+            ['Authorization' => 'Bearer ' . $secret],
+        );
+        self::assertSame(401, $suspendedRes->getStatusCode());
+
+        // Reactivate user before testing explicit token revocation
+        $managedLearner = $this->em()->find(UserEntity::class, $this->proCompany->learner->getId());
+        self::assertInstanceOf(UserEntity::class, $managedLearner);
+        $managedLearner->setStatus(Status::ACTIVE);
+        $this->em()->flush();
 
         // 10. Workspace owner revokes the learner's token -> immediate 401 on /ext/*
         $revokeRes = $this->request(

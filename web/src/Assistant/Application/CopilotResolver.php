@@ -51,14 +51,23 @@ final class CopilotResolver
             return ['host' => null, 'path' => null];
         }
         $host = strtolower((string) $parts['host']);
-        $path = (string) ($parts['path'] ?? '/');
-        $path = preg_replace(
-            '#[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}#',
-            ':id',
-            $path,
-        ) ?? $path;
-        $path = preg_replace('#/\d+(?=/|$)#', '/:id', $path) ?? $path;
-        $path = '/' . trim($path, '/');
+        $rawPath = (string) ($parts['path'] ?? '/');
+        $segments = array_values(array_filter(explode('/', $rawPath), static fn (string $s): bool => $s !== ''));
+        $normalized = [];
+        foreach ($segments as $seg) {
+            $decoded = rawurldecode($seg);
+            if (
+                preg_match('/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/', $decoded) === 1
+                || preg_match('/^\d+$/', $decoded) === 1
+                || preg_match('/^[^@\s\/]+@[^@\s\/]+\.[^@\s\/]+$/', $decoded) === 1
+                || preg_match('/^[A-Za-z0-9_-]{24,}$/', $decoded) === 1
+            ) {
+                $normalized[] = ':id';
+            } else {
+                $normalized[] = mb_substr(PiiRedactor::redactText($decoded), 0, 64);
+            }
+        }
+        $path = '/' . implode('/', $normalized);
 
         return [
             'host' => mb_substr($host, 0, 191),
@@ -562,6 +571,7 @@ final class CopilotResolver
         ?string $windowTitle,
     ): CopilotUnansweredGapEntity {
         $cleanQuery = mb_substr(PiiRedactor::redactText(trim($queryText)), 0, 500);
+        $cleanUrlPath = $urlPath !== null ? mb_substr(PiiRedactor::redactText($urlPath), 0, 255) : null;
         $cleanWindowTitle = $windowTitle !== null ? mb_substr(PiiRedactor::redactText(trim($windowTitle)), 0, 255) : null;
         /** @var list<CopilotUnansweredGapEntity> $existing */
         $existing = $this->em->getRepository(CopilotUnansweredGapEntity::class)->findBy([
@@ -589,7 +599,7 @@ final class CopilotResolver
             $channel,
             $cleanQuery,
             $urlHost,
-            $urlPath,
+            $cleanUrlPath,
             $processName,
             $cleanWindowTitle,
         );

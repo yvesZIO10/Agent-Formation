@@ -13,6 +13,7 @@ use Ramsey\Uuid\Uuid;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use Shared\Infrastructure\Tenancy\WorkspaceScope;
 use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\Status;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -185,6 +186,11 @@ class CopilotTokenService
 
         // Enter workspace scope BEFORE checking memberships, Subscription, or PlanEntitlements
         $this->scope->enterAsWorkstation($workspace);
+
+        // Reject suspended / inactive users immediately (e.g. SCIM deprovisioning)
+        if ($user->getStatus() !== Status::ACTIVE) {
+            return null;
+        }
 
         // Verify the user is still the owner or an active member of the workspace
         if (!$workspace->hasUser($user)) {

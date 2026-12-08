@@ -6,6 +6,7 @@ import { __ } from '../../base/translate';
 import { ConfirmDialog, ErrorAlert, Field, FormError, PageHeader, SideSubMenuLayout } from '../common';
 import { api, boot, humanError, useSubmit } from '../lib';
 import { useSession } from '../shell';
+import { CopilotExtensionCard } from './copilot-insights';
 import { Button } from '../ui/button';
 import { Input, Label } from '../ui/input';
 import { Alert, Badge, Card } from '../ui/misc';
@@ -692,6 +693,7 @@ export function Account() {
                             <EmailAddress />
                             <Password />
                             <TwoFactorAuth />
+                            <CopilotExtensionCard scope="personal" />
                             <PersonalApiKey />
                         </div>
                     )}
