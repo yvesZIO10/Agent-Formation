@@ -52,6 +52,7 @@ class Courses
         private CourseFiles $files,
         private CourseVideos $videos,
         private Quizzes $quizzes,
+        private Roleplays $roleplays,
         private Webinars $webinars,
     ) {
     }
@@ -184,6 +185,9 @@ class Courses
                 foreach ($lessons as $lesson) {
                     if ($lesson->getType() === LessonEntity::QUIZ && $this->quizzes->questions($this->quizzes->of($lesson)) === []) {
                         throw new InvalidArgumentException('A quiz has no question yet: write its questions before publishing.');
+                    }
+                    if ($lesson->getType() === LessonEntity::ROLEPLAY && $this->roleplays->of($lesson) === null) {
+                        throw new InvalidArgumentException('Une mise en situation orale n’a pas encore de grille configurée : complétez-la avant de publier.');
                     }
                     if ($lesson->getFile() !== null && !$lesson->getFile()->isReady()) {
                         throw new InvalidArgumentException("The video of « {$lesson->getTitle()} » is not ready: wait for it, or replace it.");
@@ -360,6 +364,7 @@ class Courses
                     $lesson->getType() === LessonEntity::LINK => $lessonCopy->link((string) $lesson->getUrl()),
                     $lesson->getFile() !== null => $lessonCopy->attach($lesson->getFile()),
                     $lesson->getType() === LessonEntity::QUIZ => $this->quizzes->copy($lesson, $lessonCopy),
+                    $lesson->getType() === LessonEntity::ROLEPLAY => $this->roleplays->copy($lesson, $lessonCopy),
                     $lesson->getType() === LessonEntity::WEBINAR && $lesson->getWebinarId() !== null => $lessonCopy->attachWebinar($lesson->getWebinarId()),
                     default => null,
                 };
@@ -769,6 +774,12 @@ class Courses
     }
 
     /** @return list<CourseSectionEntity> */
+    public function sectionsOf(CourseEntity $course): array
+    {
+        return $this->sections($course);
+    }
+
+    /** @return list<CourseSectionEntity> */
     private function sections(CourseEntity $course): array
     {
         return $this->em->getRepository(CourseSectionEntity::class)->findBy(['course' => $course], ['position' => 'ASC', 'id.value' => 'ASC']);
@@ -858,6 +869,11 @@ class Courses
             case LessonEntity::QUIZ:
                 if ($new || $given('quiz')) {
                     $this->quizzes->write($lesson, is_array($input['quiz'] ?? null) ? $input['quiz'] : []);
+                }
+                break;
+            case LessonEntity::ROLEPLAY:
+                if ($new || $given('roleplay')) {
+                    $this->roleplays->write($lesson, is_array($input['roleplay'] ?? null) ? $input['roleplay'] : []);
                 }
                 break;
             case LessonEntity::WEBINAR:
@@ -1021,6 +1037,7 @@ class Courses
             LessonEntity::PLANNED => ['brief' => (string) ($lesson->getBody() ?? ''), 'planned' => true],
             // Its rules only: the questions and their answers are read by the editor alone (Quizzes::view).
             LessonEntity::QUIZ => ['quiz' => $this->quizzes->rules($this->quizzes->of($lesson))],
+            LessonEntity::ROLEPLAY => ['roleplay' => $this->roleplays->summary($lesson)],
             LessonEntity::LINK => ['url' => (string) $lesson->getUrl(), 'embed' => self::embed((string) $lesson->getUrl())],
             LessonEntity::AUDIO, LessonEntity::DOCUMENT => $file === null ? [] : [
                 'file' => $this->files->view($file),

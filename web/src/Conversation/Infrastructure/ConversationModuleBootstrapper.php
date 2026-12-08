@@ -40,6 +40,7 @@ use Conversation\Application\Tools\StartRehearsalTool;
 use Conversation\Application\Tools\EditVideoTool;
 use Conversation\Application\Tools\Draft2dSceneTool;
 use Conversation\Application\Tools\Draft2dVideoTool;
+use Conversation\Application\Tools\DraftRoleplayFromSopTool;
 use Conversation\Application\Tools\DraftWebinarTool;
 use Conversation\Application\Tools\FetchStockMediaTool;
 use Conversation\Application\Tools\GenerateMusicTool;
@@ -102,6 +103,7 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         MakeFilmTool::class,
         FindTutorialsTool::class,
         GenerateSimulationTool::class,
+        DraftRoleplayFromSopTool::class,
         BuildCourseTool::class,
         ManageCourseLessonsTool::class,
         PublishCourseTool::class,

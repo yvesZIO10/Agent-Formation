@@ -22,6 +22,7 @@ import { FreshnessBadge, PublishVersionDialog } from './course-versions';
 import { CourseGovernancePanel } from './course-governance';
 import { duration } from './library';
 import { QuizEditor, quizInput, quizValue } from './quiz-editor';
+import { RoleplayEditor, roleplayInput, roleplayValue } from './roleplay-editor';
 
 /** The block editor of the documents, for a text lesson: heavy, loaded when one is written. */
 const DocumentEditor = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.DocumentEditor })));
@@ -40,6 +41,7 @@ const lessonTypes = () => ({
     audio: { label: __('Audio'), icon: Headphones },
     document: { label: __('PDF document'), icon: File },
     quiz: { label: __('Quiz'), icon: ListChecks },
+    roleplay: { label: __('AI oral roleplay'), icon: Headphones },
     webinar: { label: __('Live webinar'), icon: Radio },
     planned: { label: __('À produire'), icon: Clock },
 });
@@ -367,6 +369,17 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
             setQuiz(quizValue(null));
         }
     }, [isQuiz, fresh, wasPlanned, coursePath, lesson.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Lot 17, PR 17.1: AI Oral Roleplay scenario & weighted rubric loaded on demand in the editor.
+    const isRoleplay = activeType === 'roleplay';
+    const [roleplay, setRoleplay] = useState(isRoleplay && (fresh || wasPlanned) ? roleplayValue(null) : null);
+    useEffect(() => {
+        if (isRoleplay && !fresh && !wasPlanned) {
+            api('GET', `${coursePath}/lessons/${lesson.id}/roleplay`).then(({ data }) => setRoleplay(roleplayValue(data)), (error) => toast.error(humanError(error)));
+        } else if (isRoleplay && (fresh || wasPlanned) && !roleplay) {
+            setRoleplay(roleplayValue(null));
+        }
+    }, [isRoleplay, fresh, wasPlanned, coursePath, lesson.id]); // eslint-disable-line react-hooks/exhaustive-deps
     // The files sent in this dialog and not yet kept by a save: removed if it closes without one.
     const unsaved = useRef([]);
     useEffect(() => () => {
@@ -397,6 +410,7 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
             audio: { file_id: file?.id, downloadable },
             document: { file_id: file?.id, downloadable },
             quiz: { quiz: quiz && quizInput(quiz) },
+            roleplay: { roleplay: roleplay && roleplayInput(roleplay) },
             webinar: { webinar_id: webinarId },
         }[activeType];
         const { data } = fresh
@@ -560,6 +574,15 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
                             />
                         )
                         : <Loading />)}
+                    {isRoleplay && (roleplay
+                        ? (
+                            <RoleplayEditor
+                                value={roleplay}
+                                onChange={setRoleplay}
+                                onDraftFromSop={(sopId) => api('POST', `${coursePath}/roleplay-draft`, { sop_id: sopId })}
+                            />
+                        )
+                        : <Loading />)}
                     {withFile && (
                         <div className="grid gap-3">
                             {activeType === 'video' && file?.status === 'ready' && lesson.file?.id === file.id && (
@@ -676,7 +699,7 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
                     </div>
                     <div className="flex shrink-0 items-center justify-end gap-2 border-t border-hairline bg-surface px-6 py-3">
                         <Button type="button" variant="ghost" onClick={onClose}>{__('Cancel')}</Button>
-                        <Button type="submit" busy={save.busy} disabled={(activeType === 'tutorial' && picked.length === 0) || (withFile && !file) || (isQuiz && !quiz) || (activeType === 'webinar' && !webinarId)}>
+                        <Button type="submit" busy={save.busy} disabled={(activeType === 'tutorial' && picked.length === 0) || (withFile && !file) || (isQuiz && !quiz) || (isRoleplay && !roleplay) || (activeType === 'webinar' && !webinarId)}>
                             {many ? __('Add :count lessons', { count: picked.length }) : fresh ? __('Add the lesson') : (wasPlanned && activeType !== 'planned' ? __('Remplir la leçon') : __('Save'))}
                         </Button>
                     </div>

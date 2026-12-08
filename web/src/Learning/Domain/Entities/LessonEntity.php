@@ -38,11 +38,13 @@ class LessonEntity implements WorkspaceScoped
     public const WEBINAR = 'webinar';
     /** Lot 13, PR 13.2: Interactive clickable simulation (DemoBox Mirror Niveau 1). */
     public const SIMULATION = 'simulation';
+    /** Lot 17, PR 17.1: AI Oral Roleplay with weighted rubric evaluation. */
+    public const ROLEPLAY = 'roleplay';
     /** A planned placeholder lesson (« à produire ») that blocks publication until fulfilled (PR 4). */
     public const PLANNED = 'planned';
-    public const TYPES = [self::TUTORIAL, self::TEXT, self::LINK, self::AUDIO, self::DOCUMENT, self::VIDEO, self::QUIZ, self::WEBINAR, self::SIMULATION, self::PLANNED];
+    public const TYPES = [self::TUTORIAL, self::TEXT, self::LINK, self::AUDIO, self::DOCUMENT, self::VIDEO, self::QUIZ, self::WEBINAR, self::SIMULATION, self::ROLEPLAY, self::PLANNED];
     /** Concrete (non-planned) lesson kinds a planned slot can be fulfilled into. */
-    public const CONCRETE_TYPES = [self::TUTORIAL, self::TEXT, self::LINK, self::AUDIO, self::DOCUMENT, self::VIDEO, self::QUIZ, self::WEBINAR, self::SIMULATION];
+    public const CONCRETE_TYPES = [self::TUTORIAL, self::TEXT, self::LINK, self::AUDIO, self::DOCUMENT, self::VIDEO, self::QUIZ, self::WEBINAR, self::SIMULATION, self::ROLEPLAY];
     /** The kinds whose content is a file the creator sent. */
     public const WITH_FILE = [self::AUDIO, self::DOCUMENT, self::VIDEO];
 

@@ -73,6 +73,7 @@ const toolLabels = () => ({
     retouch_in_openscreen: __('Retouch in OpenScreen'),
     draft_2d_scene: 'Scène animée réalisée',
     draft_2d_video: 'Vidéo animée préparée',
+    draft_roleplay_from_sop: 'Mise en situation orale préparée',
     draft_webinar: 'Webinaire live préparé',
     fetch_stock_media: 'Banque photo préparée',
     capture_product_visual: 'Visuel produit capturé',
