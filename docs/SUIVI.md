@@ -401,7 +401,7 @@ Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos
 - L'acheteur de la place de marché l'a sur ses seuls achats.
 
 **Mise en service pilote**
-- Le serveur chez Hetzner, en Allemagne. Les vidéos sur Cloudflare R2 (aucun frais de lecture). Les e-mails par Brevo. Le domaine chez Cloudflare.
+- Le serveur chez Hetzner, en Allemagne. Les vidéos sur Cloudflare R2 (aucun frais de lecture). Les e-mails par Resend (décision du 09/12, SMTP `smtp.resend.com`, région `eu-west-1` Irlande, en remplacement de Brevo). Le domaine chez Cloudflare.
 - L'agent passe par le Microsoft Store : Microsoft signe le paquet, il n'y a aucun avertissement, et les mises à jour sont automatiques. L'installateur actuel reste téléchargeable en attendant.
 - Tes clés, c'est toi qui les saisis, sur le serveur ou dans l'administration.
 
