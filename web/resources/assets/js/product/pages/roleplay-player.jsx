@@ -422,6 +422,9 @@ export function RoleplayPlayer({ lesson, courseId, base, preview = false, onCour
                     socket: started.connection.socket,
                     token: started.connection.token,
                     handshake: started.connection.handshake,
+                    protocol: started.connection.protocol,
+                    instructions: started.connection.instructions,
+                    voiceOverride: started.connection.voice_override,
                     mic,
                     context: ctx,
                     onEvent: (type, payload) => {

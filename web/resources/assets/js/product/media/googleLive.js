@@ -45,11 +45,25 @@ const fromBase64 = (data) => {
 /**
  * @param {{socket:string, token:string, model:string, handle?:string|null, mic:MediaStream, context:AudioContext, onEvent:(type:string, data?:any)=>void}} options
  */
-export async function openGoogleLive({ socket, token, model = null, handshake = null, handle = null, mic, context, onEvent }) {
-    const ws = new WebSocket(`${socket}?access_token=${encodeURIComponent(token)}`);
+export async function openGoogleLive({
+    socket,
+    token,
+    model = null,
+    handshake = null,
+    handle = null,
+    protocol = null,
+    instructions = null,
+    voiceOverride = null,
+    mic,
+    context,
+    onEvent,
+}) {
+    const isConvAi = protocol === 'convai';
+    const ws = new WebSocket(isConvAi ? socket : `${socket}?access_token=${encodeURIComponent(token)}`);
     const playing = new Set();
     let playAt = 0;
     let closed = false;
+    let convAiOutputRate = 16000;
 
     // What is said goes through an analyser, for the bars of the console.
     const output = context.createGain();
@@ -67,7 +81,11 @@ export async function openGoogleLive({ socket, token, model = null, handshake = 
     let ready = false;
     capture.port.onmessage = (e) => {
         if (ws.readyState === WebSocket.OPEN && ready) {
-            ws.send(JSON.stringify({ realtimeInput: { audio: { mimeType: 'audio/pcm;rate=16000', data: toBase64(e.data) } } }));
+            if (isConvAi) {
+                ws.send(JSON.stringify({ user_audio_chunk: toBase64(e.data) }));
+            } else {
+                ws.send(JSON.stringify({ realtimeInput: { audio: { mimeType: 'audio/pcm;rate=16000', data: toBase64(e.data) } } }));
+            }
         }
     };
 
@@ -94,6 +112,22 @@ export async function openGoogleLive({ socket, token, model = null, handshake = 
     };
 
     ws.onopen = () => {
+        if (isConvAi) {
+            const override = {};
+            if (instructions) {
+                override.agent = { prompt: { prompt: instructions } };
+            }
+            if (voiceOverride) {
+                override.tts = { voice_id: voiceOverride };
+            }
+            ws.send(JSON.stringify({
+                type: 'conversation_initiation_client_data',
+                ...(Object.keys(override).length ? { conversation_config_override: override } : {}),
+            }));
+            ready = true;
+            onEvent('ready');
+            return;
+        }
         // The setup is the one locked in the token; the handle, if any, resumes the conversation where it was.
         const targetModel = handshake ? atob(handshake) : (model ? `models/${model}` : '');
         ws.send(JSON.stringify({ setup: { model: targetModel, ...(handle ? { sessionResumption: { handle } } : {}) } }));
@@ -102,6 +136,44 @@ export async function openGoogleLive({ socket, token, model = null, handshake = 
         const raw = typeof event.data === 'string' ? event.data : await event.data.text();
         let m;
         try { m = JSON.parse(raw); } catch { return; }
+        if (isConvAi) {
+            if (m.type === 'conversation_initiation_metadata') {
+                const fmt = m.conversation_initiation_metadata_event?.agent_output_audio_format || '';
+                const parsedRate = Number(/pcm_(\d+)/.exec(fmt)?.[1]);
+                if (parsedRate > 0) convAiOutputRate = parsedRate;
+                return;
+            }
+            if (m.type === 'ping') {
+                if (ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({ type: 'pong', event_id: m.ping_event?.event_id }));
+                }
+                return;
+            }
+            if (m.type === 'audio' && m.audio_event?.audio_base_64) {
+                play(m.audio_event.audio_base_64, `audio/pcm;rate=${convAiOutputRate}`);
+                onEvent('speaking');
+                return;
+            }
+            if (m.type === 'interruption') {
+                silence();
+                onEvent('interrupted');
+                return;
+            }
+            if (m.type === 'user_transcript' && m.user_transcription_event?.user_transcript) {
+                onEvent('heard', m.user_transcription_event.user_transcript);
+                return;
+            }
+            if (m.type === 'agent_response' && m.agent_response_event?.agent_response) {
+                onEvent('said', m.agent_response_event.agent_response);
+                onEvent('turn');
+                return;
+            }
+            if (m.type === 'client_tool_call' && m.client_tool_call) {
+                const c = m.client_tool_call;
+                onEvent('tools', [{ id: c.tool_call_id, name: c.tool_name, args: c.parameters || {} }]);
+            }
+            return;
+        }
         if (m.setupComplete) {
             ready = true;
             onEvent('ready');
@@ -142,9 +214,15 @@ export async function openGoogleLive({ socket, token, model = null, handshake = 
     return {
         analyser,
         /** A note for the model, without asking it to speak: the screen changed, a tool still runs, a card was clicked. */
-        note: (text) => send({ clientContent: { turns: [{ role: 'user', parts: [{ text }] }], turnComplete: false } }),
+        note: (text) => (isConvAi
+            ? send({ type: 'contextual_update', text })
+            : send({ clientContent: { turns: [{ role: 'user', parts: [{ text }] }], turnComplete: false } })),
         /** What a tool gave back. */
         answer: (id, name, output) => {
+            if (isConvAi) {
+                const result = typeof output === 'string' ? output : JSON.stringify(output);
+                return send({ type: 'client_tool_result', tool_call_id: id, result, is_error: false });
+            }
             let response;
             try { response = typeof output === 'string' ? JSON.parse(output) : output; } catch { response = { output }; }
             if (!response || typeof response !== 'object' || Array.isArray(response)) response = { output: response };

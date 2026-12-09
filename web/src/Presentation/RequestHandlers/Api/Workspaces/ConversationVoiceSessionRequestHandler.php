@@ -43,12 +43,12 @@ class ConversationVoiceSessionRequestHandler extends ConversationApi implements 
         $this->ensureSubscribed($workspace);
         $this->validator->validateRequest($request, ['sdp' => 'nullable|string|max:65536']);
         $offer = trim((string) ($request->getParsedBody()->sdp ?? ''));
-        // Without an offer the browser asks who speaks: Google opens at once, OpenAI waits for its WebRTC offer.
-        if ($offer === '' && !$this->sessions->usesGoogle()) {
+        // Without an offer the browser asks who speaks: WebSocket providers open at once, OpenAI waits for its WebRTC offer.
+        if ($offer === '' && !$this->sessions->usesSocket()) {
             return new JsonResponse(['transport' => 'webrtc']);
         }
         try {
-            $session = $this->sessions->usesGoogle()
+            $session = $this->sessions->usesSocket()
                 ? $this->sessions->openGoogle($conversation)
                 : $this->sessions->open($conversation, $offer);
         } catch (RuntimeException $e) {

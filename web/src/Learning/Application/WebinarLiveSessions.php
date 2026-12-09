@@ -78,10 +78,10 @@ final class WebinarLiveSessions
     ) {
     }
 
-    /** Google speaks to each attendee when the back office says so; the shared voice of a room stays on OpenAI. */
+    /** Google or ElevenLabs speaks to each attendee when the back office says so; the shared voice of a room stays on OpenAI. */
     public function usesGoogle(): bool
     {
-        return $this->liveSessions?->usesGoogle('webinar') === true;
+        return $this->liveSessions?->usesSocket('webinar') === true;
     }
 
     /**
@@ -116,7 +116,7 @@ final class WebinarLiveSessions
         }
         [$persona, $brain, $tools] = $this->liveSetup($ctx);
 
-        return $this->liveSessions->googleToken($persona . "\n\n" . $brain, LiveSessions::googleFunctions($tools));
+        return $this->liveSessions->openSocketFor('webinar', $persona . "\n\n" . $brain, LiveSessions::googleFunctions($tools));
     }
 
     /**
