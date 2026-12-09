@@ -85,6 +85,29 @@ export async function api(method, path, body) {
     return data;
 }
 
+let pendingAccountPrefetch = null;
+
+/** Starts fetching `/api/account` at boot in parallel with locale & shell chunks. */
+export function prefetchAccount() {
+    if (!pendingAccountPrefetch) {
+        pendingAccountPrefetch = api('GET', '/api/account').catch((err) => {
+            pendingAccountPrefetch = null;
+            throw err;
+        });
+    }
+    return pendingAccountPrefetch;
+}
+
+/** Consumes any in-flight boot prefetch once; subsequent reloads always hit `/api/account` fresh. */
+export function fetchAccount() {
+    if (pendingAccountPrefetch) {
+        const promise = pendingAccountPrefetch;
+        pendingAccountPrefetch = null;
+        return promise;
+    }
+    return api('GET', '/api/account');
+}
+
 /**
  * Crédit unifié (PR 3d): a live voice (the voice mode, the dictation, an Agent Live) signals each minute it lasts, then
  * its end; the server pays the minutes. `onExhausted` runs when the company's credit is used up: the caller hangs up.

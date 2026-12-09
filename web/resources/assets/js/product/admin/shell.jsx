@@ -1,10 +1,11 @@
+import { Suspense } from 'react';
 import { Link, NavLink, Outlet, useOutletContext } from 'react-router-dom';
 import {
     Activity, Building2, LayoutDashboard, MonitorSmartphone, Package, PanelLeft, Receipt, Repeat, ScrollText, Settings, ShieldCheck, Sparkles, Store, TicketPercent, Users,
 } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';
-import { api, useResource } from '../lib';
+import { fetchAccount, useResource } from '../lib';
 import { Frame, Logo, ThemeToggle, UserMenu, ViewSwitcher, entry, useView } from '../shell';
 import { IconButton } from '../ui/icon-button';
 
@@ -81,7 +82,7 @@ function AdminSidebar({ user, onNavigate, onCollapse }) {
 }
 
 export function AdminShell() {
-    const { data: user, error, loading, reload } = useResource(() => api('GET', '/api/account'));
+    const { data: user, error, loading, reload } = useResource(() => fetchAccount());
 
     if (!user) {
         return (
@@ -99,7 +100,9 @@ export function AdminShell() {
 
     return (
         <Frame home="/admin" other="/app" wide sidebar={(props) => <AdminSidebar user={user} {...props} />}>
-            <Outlet context={{ user }} />
+            <Suspense fallback={<Loading />}>
+                <Outlet context={{ user }} />
+            </Suspense>
         </Frame>
     );
 }

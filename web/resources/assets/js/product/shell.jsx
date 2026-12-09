@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, Suspense, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
-import { api, boot, canFollow, canManage, canSeeTeams, cn, humanError, roleLabels, useResource } from './lib';
+import { api, boot, canFollow, canManage, canSeeTeams, cn, fetchAccount, humanError, roleLabels, useResource } from './lib';
 import { MemoryDialog, SearchPalette } from './pages/ChatModals';
 import { configurationTabs } from './pages/configuration';
 import { VoiceProvider } from './pages/VoiceMode.jsx';
@@ -1235,7 +1235,7 @@ export function Frame({ sidebar, home, other, bare, wide, brand, children }) {
 }
 
 export function AppShell() {
-    const { data: user, error, loading, reload } = useResource(() => api('GET', '/api/account'));
+    const { data: user, error, loading, reload } = useResource(() => fetchAccount());
     const { pathname } = useLocation();
     // The teams this person leads: their tracking and their assignments (lot 6, palier 7, PR 4).
     const session = user ? { user, role: user.workspace_role, leads: user.team_leads ?? [], workspace: user.workspace, reload } : null;
@@ -1305,7 +1305,9 @@ export function AppShell() {
                                 </span>
                             </Alert>
                         )}
-                        <Outlet />
+                        <Suspense fallback={<Loading />}>
+                            <Outlet />
+                        </Suspense>
                     </Frame>
                     {user.workspace && <CreditsExhaustedDialog role={session.role} workspace={user.workspace} />}
                     {canSeeTeams(session.role) && (
