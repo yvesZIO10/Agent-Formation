@@ -67,10 +67,10 @@ final class CreditRatesTest extends HttpTestCase
         self::assertSame('openrouter', $openRouter['source']);
         self::assertEqualsWithDelta(10.0, $openRouter['cost_usd'], 1e-9, 'the catalog price per token, per million');
 
-        self::assertSame(['missing', null], [$lines['elevenlabs:characters']['source'], $lines['elevenlabs:characters']['credits']]);
+        self::assertSame(['grid', 0.24], [$lines['elevenlabs:characters']['source'], $lines['elevenlabs:characters']['cost_usd']]);
         self::assertSame('setting', $lines['composio:call']['source']);
         self::assertEqualsWithDelta(0.5 * 2.0 * 1.25, $rates->creditsFor('anthropic/claude-sonnet-5-5:input', 500_000) / 1000, 1e-9);
-        self::assertNull($rates->creditsFor('elevenlabs:characters', 1000), 'no price, no credits');
+        self::assertEqualsWithDelta(0.24 * 1.25 * 1000, $rates->creditsFor('elevenlabs:characters', 1000), 1e-6);
     }
 
     public function testAMarginOrACostOfTheFoundersWinsAndIsJournaled(): void
@@ -85,7 +85,7 @@ final class CreditRatesTest extends HttpTestCase
         self::assertEqualsWithDelta(0.3 * 1.25 * 1000, $lines['elevenlabs:characters']['credits'], 1e-6);
 
         $rates->change('elevenlabs:characters', ['cost_usd' => null], null);
-        self::assertSame('missing', array_column($rates->lines(), null, 'key')['elevenlabs:characters']['source'], 'back to automatic');
+        self::assertSame('grid', array_column($rates->lines(), null, 'key')['elevenlabs:characters']['source'], 'back to automatic');
 
         $journal = $rates->journalEntries();
         self::assertSame(['elevenlabs:characters', 'cost_usd', '0.3', null], [$journal[0]['line_key'], $journal[0]['field'], $journal[0]['before_value'], $journal[0]['after_value']]);
