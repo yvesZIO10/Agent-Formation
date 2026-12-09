@@ -52,18 +52,20 @@ function Quota({ label, used, cap, format = (value) => value }) {
 }
 
 /** Two numbers of seats, Creator and Learner: what the owner buys, as in Claude Team. */
-function SeatInputs({ creators, learners, setCreators, setLearners, min }) {
+function SeatInputs({ creators, learners, setCreators, setLearners, min, idPrefix = '' }) {
+    const creatorId = idPrefix ? `${idPrefix}-creator-seats` : 'creator_seats';
+    const learnerId = idPrefix ? `${idPrefix}-learner-seats` : 'learner_seats';
     return (
-        <div className="grid gap-3 sm:grid-cols-2">
-            <div className="grid gap-1.5">
-                <Label htmlFor="creator_seats">{__('Creator seats')}</Label>
-                <NumberInput id="creator_seats" min={min.creator} max={1000} value={creators} onChange={(event) => setCreators(Number(event.target.value))} />
-                <p className="text-xs text-muted-foreground">{__('The owner, the admins and the creators: they make tutorials.')}</p>
+        <div className="grid items-start gap-3 sm:grid-cols-2">
+            <div className="grid content-start gap-1.5">
+                <Label htmlFor={creatorId}>{__('Creator seats')}</Label>
+                <NumberInput id={creatorId} min={min.creator} max={1000} value={creators} onChange={(event) => setCreators(Number(event.target.value))} />
+                <p className="text-xs leading-snug text-muted-foreground">{__('The owner, the admins and the creators: they make tutorials.')}</p>
             </div>
-            <div className="grid gap-1.5">
-                <Label htmlFor="learner_seats">{__('Learner seats')}</Label>
-                <NumberInput id="learner_seats" min={min.learner} max={100000} value={learners} onChange={(event) => setLearners(Number(event.target.value))} />
-                <p className="text-xs text-muted-foreground">{__('The employees who follow the tutorials.')}</p>
+            <div className="grid content-start gap-1.5">
+                <Label htmlFor={learnerId}>{__('Learner seats')}</Label>
+                <NumberInput id={learnerId} min={min.learner} max={100000} value={learners} onChange={(event) => setLearners(Number(event.target.value))} />
+                <p className="text-xs leading-snug text-muted-foreground">{__('The employees who follow the tutorials.')}</p>
             </div>
         </div>
     );
@@ -436,7 +438,7 @@ function Plan({ plan, current, ready, reloading, taken }) {
                 ))}
             </ul>
             <div className="mt-5 grid gap-3">
-                {!current && <SeatInputs creators={creators} learners={learners} setCreators={setCreators} setLearners={setLearners} min={taken} />}
+                {!current && <SeatInputs idPrefix={plan.id} creators={creators} learners={learners} setCreators={setCreators} setLearners={setLearners} min={taken} />}
                 {!current && <p className="text-sm font-medium tabular-nums">{__('Total: :amount', { amount: money(total) })} {cycleLabel(plan.billing_cycle)}</p>}
                 <FormError submission={submission} />
                 {current
@@ -486,7 +488,7 @@ export function Plans() {
             )}
             {data && data.plans.length === 0 && <EmptyState title={__('No plan is available for the moment')} />}
             {data && (
-                <div className="grid gap-4 md:grid-cols-2" data-testid="plans">
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3" data-testid="plans">
                     {data.plans.map((plan) => (
                         <Plan
                             key={plan.id}
