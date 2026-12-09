@@ -238,7 +238,63 @@ function formOf(fields, values) {
 
 // The voices of the Realtime models (gpt-realtime-2.1-mini), the default since OpenAI stops its speech models on 6 January 2027.
 const OPENAI_VOICES = ['alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse', 'marin', 'cedar'];
+const GOOGLE_VOICES = [
+    'Kore', 'Puck', 'Charon', 'Zephyr', 'Fenrir', 'Leda', 'Orus', 'Aoede', 'Callirrhoe', 'Autonoe',
+    'Enceladus', 'Iapetus', 'Umbriel', 'Algieba', 'Despina', 'Erinome', 'Algenib', 'Rasalgethi', 'Laomedeia', 'Achernar',
+    'Alnilam', 'Schedar', 'Gacrux', 'Pulcherrima', 'Achird', 'Zubenelgenubi', 'Vindemiatrix', 'Sadachbia', 'Sadaltager', 'Sulafat',
+];
 const VOICE_FIELD = { openai: 'openai.voice', elevenlabs: 'elevenlabs.voice_id', google: 'google.voice' };
+
+const OPENAI_TTS_MODELS = [
+    ['gpt-realtime-2.1-mini', 'gpt-realtime-2.1-mini (Recommandé — Realtime)'],
+    ['gpt-realtime-2.1', 'gpt-realtime-2.1 (Realtime HD)'],
+    ['gpt-4o-mini-tts', 'gpt-4o-mini-tts (Classique)'],
+    ['tts-1-hd', 'tts-1-hd (Classique HD)'],
+    ['tts-1', 'tts-1 (Classique)'],
+];
+
+const OPENAI_LIVE_MODELS = [
+    ['gpt-live-1.1', 'gpt-live-1.1 (Recommandé)'],
+    ['gpt-realtime-2.1', 'gpt-realtime-2.1'],
+    ['gpt-realtime-2.1-mini', 'gpt-realtime-2.1-mini'],
+];
+
+const OPENAI_LIVE_BRAINS = [
+    ['gpt-6-luna', 'gpt-6-luna (Recommandé)'],
+    ['gpt-5.4', 'gpt-5.4'],
+    ['gpt-5.4-mini', 'gpt-5.4-mini'],
+    ['gpt-5', 'gpt-5'],
+    ['gpt-4o', 'gpt-4o'],
+];
+
+const OPENAI_IMAGE_MODELS = [
+    ['gpt-image-1', 'gpt-image-1 (Par défaut)'],
+    ['gpt-image-1.5', 'gpt-image-1.5'],
+    ['gpt-image-1-mini', 'gpt-image-1-mini'],
+    ['gpt-image-2.6-sunburst', 'gpt-image-2.6-sunburst'],
+];
+
+const GOOGLE_TTS_MODELS = [
+    ['gemini-3.8-flash-tts', 'gemini-3.8-flash-tts (Recommandé)'],
+    ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-lite-tts (Économique, -33 %)'],
+    ['gemini-2.5-flash-preview-tts', 'gemini-2.5-flash-preview-tts'],
+    ['gemini-2.5-pro-preview-tts', 'gemini-2.5-pro-preview-tts'],
+];
+
+const GOOGLE_LIVE_MODELS = [
+    ['gemini-4-live', 'gemini-4-live (Recommandé)'],
+    ['gemini-3.8-flash-live', 'gemini-3.8-flash-live'],
+    ['gemini-2.5-flash-native-audio-preview', 'gemini-2.5-flash-native-audio-preview'],
+];
+
+const withCurrent = (pairs, current) => {
+    const items = pairs.map(([value, label]) => ({ value, label }));
+    const val = typeof current === 'string' ? current.trim() : '';
+    if (val && !items.some((o) => o.value === val)) {
+        return [{ value: val, label: `${val} (personnalisé)` }, ...items];
+    }
+    return items;
+};
 
 /**
  * The same lines read by each voice of the providers that have a key: a
@@ -850,83 +906,6 @@ const PAGES = () => ({
             },
         ],
     },
-    voice: {
-        title: __('Voice, GPT-Live & AI Webinars'),
-        note: __('Configures tutorial voice-overs, GPT-Live studio voice chat, AI-hosted live webinar rooms and OpenAI semantic search embeddings. Keys stay on the server.'),
-        sections: [
-            {
-                title: __('Provider'),
-                fields: [
-                    {
-                        key: 'voice.provider',
-                        type: 'select',
-                        label: __('Provider used'),
-                        default: 'openai',
-                        options: opts([['openai', 'OpenAI'], ['elevenlabs', 'ElevenLabs'], ['google', 'Google (Gemini)'], ['piper', __('Piper (local, on the platform)')]]),
-                        wide: true,
-                    },
-                ],
-            },
-            {
-                title: 'OpenAI',
-                fields: [
-                    secret('openai.api_key', __('OpenAI API key'), { hint: __('Powers OpenAI voice-overs, GPT-Live voice chat, AI live webinar presenters and Qdrant semantic embeddings.') }),
-                    txt('openai.tts_model', __('Model'), { placeholder: 'gpt-realtime-2.1-mini' }),
-                    { key: 'openai.voice', type: 'select', label: __('Voice'), default: 'coral', options: opts(OPENAI_VOICES.map((v) => [v, v.charAt(0).toUpperCase() + v.slice(1)])) },
-                ],
-            },
-            {
-                title: __('GPT-Live (voice chat & live webinars)'),
-                fields: [
-                    {
-                        key: 'openai.live_voice',
-                        type: 'select',
-                        label: __('Voice of GPT-Live'),
-                        default: 'brise',
-                        options: opts([['brise', __('Brise (French, feminine)')], ['sillage', __('Sillage (French, masculine)')], ['marin', 'Marin'], ['cedar', 'Cedar']]),
-                        hint: __('Used in creator voice chat and as default voice for live AI webinars.'),
-                    },
-                    txt('openai.live_model', __('GPT-Live WebRTC model'), { placeholder: 'gpt-live-1.1', hint: __('Leave empty for default (gpt-live-1.1).') }),
-                    txt('openai.live_brain', __('GPT-Live reasoning model'), { placeholder: 'gpt-6-luna', hint: __('Delegate brain for live studio reasoning (default: gpt-6-luna).') }),
-                    txt('openai.image_model', 'Modèle d’image OpenAI', { placeholder: 'gpt-image-1', hint: 'Utilisé pour la génération d’images directe via OpenAI.' }),
-                ],
-            },
-            {
-                title: 'ElevenLabs',
-                fields: [
-                    secret('elevenlabs.api_key', __('ElevenLabs API key')),
-                    txt('elevenlabs.voice_id', __('Voice'), { hint: __('Its identifier, chosen below once the key is saved.') }),
-                ],
-            },
-            {
-                // Google next to OpenAI, never instead of it (the founder, 06/12): its voices for the voice-overs.
-                title: 'Google (Gemini)',
-                fields: [
-                    secret('google.api_key', 'Clé API Google (AI Studio)', { hint: 'Créée sur aistudio.google.com, offre payante : sur l’offre gratuite, Google se sert des données pour s’améliorer.' }),
-                    txt('google.tts_model', 'Modèle de voix off', { placeholder: 'gemini-3.8-flash-tts', hint: 'Vide : gemini-3.8-flash-tts. La version « lite » coûte un tiers de moins.' }),
-                    txt('google.voice', 'Voix', { placeholder: 'Kore', hint: 'Choisie à l’écoute ci-dessous, une fois la clé enregistrée.' }),
-                    { key: 'live.chat', type: 'select', label: 'Vocal en direct du chat', default: 'openai', options: opts([['openai', 'OpenAI (GPT-Live)'], ['google', 'Google (Gemini Live)']]), hint: 'Qui parle quand un créateur appelle l’agent depuis le chat. OpenAI reste le choix par défaut.' },
-                    { key: 'live.assistant', type: 'select', label: 'Vocal en direct de l’assistant des apprenants', default: 'openai', options: opts([['openai', 'OpenAI (GPT-Live)'], ['google', 'Google (Gemini Live)']]) },
-                    { key: 'live.webinar', type: 'select', label: 'Vocal en direct des Agents Live', default: 'openai', options: opts([['openai', 'OpenAI (GPT-Live)'], ['google', 'Google (Gemini Live)']]), hint: 'Pour chaque participant et la répétition. La voix partagée d’une salle reste sur OpenAI.' },
-                    { key: 'live.sop', type: 'select', label: 'Vocal en direct de l’entretien SOP', default: 'openai', options: opts([['openai', 'OpenAI (GPT-Live)'], ['google', 'Google (Gemini Live)']]) },
-                    { key: 'live.roleplay', type: 'select', label: 'Vocal en direct des mises en situation orales', default: 'openai', options: opts([['openai', 'OpenAI (GPT-Live)'], ['google', 'Google (Gemini Live)']]) },
-                    txt('google.live_model', 'Modèle du vocal en direct', { placeholder: 'gemini-4-live' }),
-                    txt('google.live_voice', 'Voix du vocal en direct', { placeholder: 'Kore', hint: 'Une des 30 voix Google (Kore, Puck, Charon…).' }),
-                ],
-            },
-            {
-                title: 'Piper',
-                fields: [
-                    txt('piper.url', __('Address of the Piper server'), { placeholder: 'http://piper:5000', hint: __('In the private network of the platform: nothing leaves it.') }),
-                ],
-            },
-            {
-                title: __('Listen and choose'),
-                fields: [],
-                render: ({ values, set }) => <VoiceListen values={values} set={set} />,
-            },
-        ],
-    },
     openrouter: {
         title: 'OpenRouter',
         sections: [
@@ -1321,12 +1300,222 @@ function Pwa({ data, reload }) {
     );
 }
 
+function VoiceSettingsForm({ data, reload }) {
+    const liveProviderOpts = opts([['openai', 'OpenAI (GPT-Live)'], ['google', 'Google (Gemini Live)']]);
+    const routingFields = [
+        {
+            key: 'voice.provider',
+            type: 'select',
+            label: 'Fournisseur pour les voix off (capsules & formations)',
+            default: 'openai',
+            options: opts([['openai', 'OpenAI'], ['google', 'Google (Gemini)'], ['elevenlabs', 'ElevenLabs'], ['piper', __('Piper (local, on the platform)')]]),
+            wide: true,
+        },
+        { key: 'live.chat', type: 'select', label: 'Chat créateur', default: 'openai', options: liveProviderOpts, hint: 'Appel vocal depuis le studio créateur.' },
+        { key: 'live.assistant', type: 'select', label: 'Assistant des apprenants', default: 'openai', options: liveProviderOpts, hint: 'Questions orales sur les formations.' },
+        { key: 'live.webinar', type: 'select', label: 'Agents Live & Webinaires', default: 'openai', options: liveProviderOpts, hint: 'Participants et répétition. La salle partagée reste sur OpenAI.' },
+        { key: 'live.sop', type: 'select', label: 'Entretien SOP', default: 'openai', options: liveProviderOpts, hint: 'Collecte orale de procédures métier.' },
+        { key: 'live.roleplay', type: 'select', label: 'Mises en situation orales', default: 'openai', options: liveProviderOpts, hint: 'Jeux de rôle et entraînements commerciaux.' },
+    ];
+
+    const providerTabs = [
+        {
+            id: 'openai',
+            label: 'OpenAI',
+            isReady: (v) => Boolean(v['openai.api_key']?.configured || v['openai.api_key']?.text),
+            groups: [
+                {
+                    fields: [
+                        secret('openai.api_key', __('OpenAI API key'), { wide: true, hint: __('Powers OpenAI voice-overs, GPT-Live voice chat, AI live webinar presenters and Qdrant semantic embeddings.') }),
+                    ],
+                },
+                {
+                    title: 'Voix off (capsules & formations)',
+                    fields: [
+                        { key: 'openai.tts_model', type: 'select', label: 'Modèle voix off', default: 'gpt-realtime-2.1-mini', options: ({ options }) => withCurrent(OPENAI_TTS_MODELS, read(options, 'openai.tts_model')) },
+                        { key: 'openai.voice', type: 'select', label: 'Voix off par défaut', default: 'coral', options: opts(OPENAI_VOICES.map((v) => [v, v.charAt(0).toUpperCase() + v.slice(1)])) },
+                    ],
+                },
+                {
+                    title: 'GPT-Live (chat vocal & webinaires en direct)',
+                    fields: [
+                        { key: 'openai.live_model', type: 'select', label: 'Modèle WebRTC GPT-Live', default: 'gpt-live-1.1', options: ({ options }) => withCurrent(OPENAI_LIVE_MODELS, read(options, 'openai.live_model')) },
+                        {
+                            key: 'openai.live_voice',
+                            type: 'select',
+                            label: 'Voix GPT-Live',
+                            default: 'brise',
+                            options: opts([['brise', __('Brise (French, feminine)')], ['sillage', __('Sillage (French, masculine)')], ['marin', 'Marin'], ['cedar', 'Cedar']]),
+                            hint: __('Used in creator voice chat and as default voice for live AI webinars.'),
+                        },
+                        { key: 'openai.live_brain', type: 'select', label: 'Modèle de raisonnement GPT-Live', default: 'gpt-6-luna', options: ({ options }) => withCurrent(OPENAI_LIVE_BRAINS, read(options, 'openai.live_brain')), hint: 'Cerveau délégué pour les outils et actions du studio en direct.' },
+                    ],
+                },
+                {
+                    title: 'Génération d’images directe',
+                    fields: [
+                        { key: 'openai.image_model', type: 'select', label: 'Modèle d’image OpenAI', default: 'gpt-image-1', options: ({ options }) => withCurrent(OPENAI_IMAGE_MODELS, read(options, 'openai.image_model')), hint: 'Utilisé pour la génération d’images directe via OpenAI.' },
+                    ],
+                },
+            ],
+        },
+        {
+            id: 'google',
+            label: 'Google (Gemini)',
+            isReady: (v) => Boolean(v['google.api_key']?.configured || v['google.api_key']?.text),
+            groups: [
+                {
+                    fields: [
+                        secret('google.api_key', 'Clé API Google (AI Studio)', { wide: true, hint: 'Créée sur aistudio.google.com, offre payante : sur l’offre gratuite, Google se sert des données pour s’améliorer.' }),
+                    ],
+                },
+                {
+                    title: 'Voix off (Gemini TTS)',
+                    fields: [
+                        { key: 'google.tts_model', type: 'select', label: 'Modèle voix off', default: 'gemini-3.8-flash-tts', options: ({ options }) => withCurrent(GOOGLE_TTS_MODELS, read(options, 'google.tts_model')), hint: 'La version « lite » coûte un tiers de moins.' },
+                        { key: 'google.voice', type: 'select', label: 'Voix off par défaut', default: 'Kore', options: ({ options }) => withCurrent(GOOGLE_VOICES.map((v) => [v, v]), read(options, 'google.voice')), hint: 'Choisie parmi les 30 voix Google (ou à l’écoute ci-dessous).' },
+                    ],
+                },
+                {
+                    title: 'Gemini Live (vocal en direct)',
+                    fields: [
+                        { key: 'google.live_model', type: 'select', label: 'Modèle vocal en direct', default: 'gemini-4-live', options: ({ options }) => withCurrent(GOOGLE_LIVE_MODELS, read(options, 'google.live_model')) },
+                        { key: 'google.live_voice', type: 'select', label: 'Voix du vocal en direct', default: 'Kore', options: ({ options }) => withCurrent(GOOGLE_VOICES.map((v) => [v, v]), read(options, 'google.live_voice')) },
+                    ],
+                },
+            ],
+        },
+        {
+            id: 'elevenlabs',
+            label: 'ElevenLabs',
+            isReady: (v) => Boolean(v['elevenlabs.api_key']?.configured || v['elevenlabs.api_key']?.text),
+            groups: [
+                {
+                    fields: [
+                        secret('elevenlabs.api_key', __('ElevenLabs API key')),
+                        txt('elevenlabs.voice_id', __('Voice'), { hint: __('Its identifier, chosen below once the key is saved.') }),
+                    ],
+                },
+            ],
+        },
+        {
+            id: 'piper',
+            label: 'Piper (local)',
+            isReady: (v) => Boolean(v['piper.url']?.trim()),
+            groups: [
+                {
+                    fields: [
+                        txt('piper.url', __('Address of the Piper server'), { wide: true, placeholder: 'http://piper:5000', hint: __('In the private network of the platform: nothing leaves it.') }),
+                    ],
+                },
+            ],
+        },
+    ];
+
+    const allFields = [...routingFields, ...providerTabs.flatMap((t) => t.groups.flatMap((g) => g.fields))];
+    const [values, setValues] = useState(() => Object.fromEntries(allFields.map((f) => [f.key, initial(f, data.options, data)])));
+    const [activeTab, setActiveTab] = useState(() => {
+        const current = read(data.options, 'voice.provider');
+        return providerTabs.some((t) => t.id === current) ? current : 'openai';
+    });
+    const set = (key, value) => setValues((now) => ({ ...now, [key]: value }));
+    const ctx = { values, options: data.options, catalog: data, plans: [] };
+
+    const submission = useSubmit(async () => {
+        await upload('/admin/api/options', formOf(allFields, values));
+        toast.success(__('Changes saved.'));
+        await reload();
+    });
+
+    const currentTab = providerTabs.find((t) => t.id === activeTab) || providerTabs[0];
+
+    return (
+        <form className="grid gap-4" onSubmit={submission.submit}>
+            <Alert>{__('Configures tutorial voice-overs, GPT-Live studio voice chat, AI-hosted live webinar rooms and OpenAI semantic search embeddings. Keys stay on the server.')}</Alert>
+
+            <Card className="grid gap-5 p-5 sm:p-6">
+                <div>
+                    <h2 className="font-semibold">Routage par usage</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">Choisissez quel fournisseur alimente chaque surface. Les clés et modèles détaillés se règlent par fournisseur juste en dessous.</p>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
+                        <FieldInput field={routingFields[0]} value={values['voice.provider']} ctx={ctx} onChange={(val) => set('voice.provider', val)} />
+                    </div>
+                </div>
+                <div className="border-t border-border pt-4">
+                    <p className="mb-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">Vocal en direct (WebRTC / Live)</p>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        {routingFields.slice(1).map((field) => (
+                            <FieldInput key={field.key} field={field} value={values[field.key]} ctx={ctx} onChange={(val) => set(field.key, val)} />
+                        ))}
+                    </div>
+                </div>
+            </Card>
+
+            <Card className="grid gap-5 p-5 sm:p-6">
+                <div>
+                    <h2 className="font-semibold">Fournisseurs, clés & modèles</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">Sélectionnez un fournisseur pour configurer sa clé API, ses modèles et ses voix par défaut.</p>
+                </div>
+                <div className="flex flex-wrap gap-2 border-b border-border pb-3" role="tablist" aria-label="Fournisseurs voix et vocal en direct">
+                    {providerTabs.map((tab) => {
+                        const ready = tab.isReady(values);
+                        const selected = tab.id === currentTab.id;
+                        return (
+                            <button
+                                key={tab.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={selected}
+                                onClick={() => setActiveTab(tab.id)}
+                                className={cn(
+                                    'inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors',
+                                    selected
+                                        ? 'border-primary bg-primary/10 text-foreground'
+                                        : 'border-border bg-fill-1 text-muted-foreground hover:text-foreground',
+                                )}
+                            >
+                                <span className={cn('size-2 rounded-full', ready ? 'bg-success' : 'bg-fill-4')} aria-hidden />
+                                {tab.label}
+                            </button>
+                        );
+                    })}
+                </div>
+                <div className="grid gap-5" role="tabpanel">
+                    {currentTab.groups.map((group, idx) => (
+                        <div key={group.title || idx} className={cn('grid gap-4 sm:grid-cols-2', idx > 0 && 'border-t border-border pt-4')}>
+                            {group.title && <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase sm:col-span-2">{group.title}</p>}
+                            {group.fields.map((field) => (
+                                <div key={field.key} className={cn(field.wide && 'sm:col-span-2')}>
+                                    <FieldInput field={field} value={values[field.key]} ctx={ctx} onChange={(val) => set(field.key, val)} />
+                                </div>
+                            ))}
+                        </div>
+                    ))}
+                </div>
+            </Card>
+
+            <Card className="p-5 sm:p-6">
+                <h2 className="mb-4 font-semibold">{__('Listen and choose')}</h2>
+                <VoiceListen values={values} set={set} />
+            </Card>
+
+            <FormError submission={submission} />
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <Button asChild variant="outline"><Link to="/admin/settings">{__('Cancel')}</Link></Button>
+                <Button type="submit" busy={submission.busy}>{__('Save changes')}</Button>
+            </div>
+        </form>
+    );
+}
+
 /** One settings page, from its address. */
 export function SettingsScreen() {
     const slug = useParams()['*'];
     const { data, error, loading, reload } = useSettings();
     const page = PAGES()[slug];
-    const custom = { languages: __('Languages'), pwa: 'PWA' }[slug];
+    const custom = { languages: __('Languages'), pwa: 'PWA', voice: __('Voice, GPT-Live & AI Webinars') }[slug];
     const title = page?.title || custom;
 
     if (!title) {
@@ -1345,6 +1534,7 @@ export function SettingsScreen() {
             {error && !data && <LoadError error={error} retry={reload} />}
             {data && slug === 'languages' && <LanguagesForm data={data} reload={reload} />}
             {data && slug === 'pwa' && <Pwa data={data} reload={reload} />}
+            {data && slug === 'voice' && <VoiceSettingsForm data={data} reload={reload} />}
             {data && page && <SettingsForm key={slug} page={page} data={data} reload={reload} />}
         </>
     );
