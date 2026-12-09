@@ -419,20 +419,21 @@ function Plan({ plan, current, ready, reloading, taken }) {
     });
     const price = plan.sale_price ?? plan.price;
     const total = creators * plan.price + learners * plan.learner_seat_price;
+    const shortCycle = plan.billing_cycle === 'yearly' ? '/ an' : '/ mois';
 
     return (
         <Card className={cn('flex flex-col p-5', current && 'border-primary')}>
             <h2 className="text-lg font-semibold">{plan.title.replace(/^PROVISOIRE - /, '')}</h2>
-            <p className="mt-2">
-                <span className="font-serif text-2xl font-semibold tabular-nums">{money(price)}</span>
-                <span className="text-sm text-muted-foreground"> {__('per Creator seat')} {cycleLabel(plan.billing_cycle)}</span>
+            <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5">
+                <span className="font-serif text-2xl font-semibold tabular-nums whitespace-nowrap">{money(price)}</span>
+                <span className="text-sm text-muted-foreground whitespace-nowrap">/ créateur {shortCycle}</span>
             </p>
-            <p className="text-sm text-muted-foreground">{__(':price per Learner seat', { price: money(plan.learner_seat_price) })} {cycleLabel(plan.billing_cycle)}</p>
+            <p className="text-sm text-muted-foreground">{money(plan.learner_seat_price)} / apprenant {shortCycle}</p>
             <ul className="mt-4 grid flex-1 content-start gap-1.5 text-sm [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-primary">
                 <li className="flex gap-2"><Check aria-hidden />{plan.member_cap === null ? __('Unlimited seats') : __('Up to :count seats', { count: plan.member_cap + 1 })}</li>
                 <li className="flex gap-2"><Check aria-hidden />{plan.storage_cap_bytes === null ? __('Unlimited storage') : __(':count GB of storage per Creator seat', { count: gigabytes(plan.storage_cap_bytes) })}</li>
-                {plan.creator_credits > 0 && <li className="flex gap-2"><Check aria-hidden />{__(':count credits per Creator seat every 30 days', { count: credits(plan.creator_credits) })}</li>}
-                {plan.learner_credits > 0 && <li className="flex gap-2"><Check aria-hidden />{__(':count credits per Learner seat every 30 days', { count: credits(plan.learner_credits) })}</li>}
+                {plan.creator_credits > 0 && <li className="flex gap-2"><Check aria-hidden />{credits(plan.creator_credits)} crédits / créateur</li>}
+                {plan.learner_credits > 0 && <li className="flex gap-2"><Check aria-hidden />{credits(plan.learner_credits)} crédits / apprenant</li>}
                 {plan.feature_list.filter((feature) => feature.is_included).map((feature) => (
                     <li key={feature.title} className="flex gap-2"><Check aria-hidden />{feature.title}</li>
                 ))}
