@@ -793,14 +793,14 @@ class UserEntity
     {
         /** @var WorkspaceEntity */
         foreach ($this->getWorkspaces() as $workspace) {
-            if ($workspace->getId()->getValue() == $id->getValue()) {
+            if ($workspace->getId()->equals($id)) {
                 return $workspace;
             }
         }
 
         /** @var WorkspaceEntity */
         foreach ($this->ownedWorkspaces as $workspace) {
-            if ($workspace->getId()->getValue() == $id->getValue()) {
+            if ($workspace->getId()->equals($id)) {
                 return $workspace;
             }
         }
