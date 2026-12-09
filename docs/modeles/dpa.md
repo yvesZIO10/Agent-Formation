@@ -40,7 +40,7 @@ Le Client autorise le recours aux prestataires suivants. Le Prestataire informe 
 | ElevenLabs | Voix des films | [à confirmer] |
 | Composio | Connexion aux applications de l'entreprise, si le Client l'active | États-Unis |
 | Paystack | Paiement des abonnements et des achats | [à confirmer] |
-| Brevo (Sendinblue SAS) | Envoi des e-mails | France |
+| Resend (Plus Five Five, Inc.) | Envoi des e-mails transactionnels (région d'envoi eu-west-1 Irlande) | États-Unis / Irlande |
 | Better Stack | Surveillance de la disponibilité (sans données des apprenants) | [à confirmer] |
 | Google | Connexion avec un compte Google et protection reCAPTCHA, si activées | États-Unis |
 
