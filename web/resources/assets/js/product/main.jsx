@@ -3,18 +3,18 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { __, loadLocaleCatalog } from '../base/translate';
-import { boot } from './lib';
-import { EmptyState } from './common';
+import { boot, prefetchAccount } from './lib';
+import { EmptyState, Loading } from './common';
 import { Button } from './ui/button';
 import { TooltipHost } from './ui/tooltip';
 import { ConsentBanner } from './ui/consent-banner';
-import { Welcome } from './pages/welcome';
 
 /**
- * Every screen but the landing is loaded when it is first opened, so a visitor of the landing downloads only what it
- * draws (the whole product was 2.5 MB of JavaScript in one file).
+ * Every screen is loaded when it is first opened (and prefetched in parallel with locale at boot),
+ * so `/app` and `/admin` do not download the marketing showcase and `/` does not download the app.
  */
 const page = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })));
+const Welcome = page(() => import('./pages/welcome'), 'Welcome');
 const AppShell = page(() => import('./shell'), 'AppShell');
 const Invitation = page(() => import('./pages/auth'), 'Invitation');
 const Login = page(() => import('./pages/auth'), 'Login');
@@ -117,7 +117,7 @@ if (prefix) document.cookie = `locale=${prefix[1]}; path=/; max-age=31536000; sa
 function App() {
     return (
         <BrowserRouter basename={basename}>
-            <Suspense fallback={null}>
+            <Suspense fallback={<div className="mx-auto max-w-3xl p-6"><Loading /></div>}>
             <Routes>
                 <Route path="/" element={<Welcome />} />
                 <Route path="/login" element={<Login />} />
@@ -244,6 +244,28 @@ function App() {
             />
         </BrowserRouter>
     );
+}
+
+// Kick off shell, page chunk and `/api/account` in parallel with the locale catalog so boot does not waterfall.
+const bootPath = basename ? window.location.pathname.slice(basename.length) || '/' : window.location.pathname;
+if (bootPath.startsWith('/app')) {
+    import('./shell').catch(() => {});
+    if (boot.signed_in) prefetchAccount().catch(() => {});
+    if (bootPath.startsWith('/app/webinars') || bootPath.startsWith('/app/demos')) import('./pages/webinars').catch(() => {});
+    else if (bootPath.startsWith('/app/courses')) import('./pages/courses').catch(() => {});
+    else if (bootPath.startsWith('/app/chat')) import('./pages/chat').catch(() => {});
+    else if (bootPath.startsWith('/app/billing')) import('./pages/billing').catch(() => {});
+    else if (bootPath.startsWith('/app/account')) import('./pages/account').catch(() => {});
+    else if (bootPath === '/app' || bootPath === '/app/') import('./pages/home').catch(() => {});
+} else if (bootPath.startsWith('/admin')) {
+    import('./admin/shell').catch(() => {});
+    if (boot.signed_in) prefetchAccount().catch(() => {});
+    if (bootPath.startsWith('/admin/settings') || bootPath.startsWith('/admin/status')) import('./admin/settings').catch(() => {});
+    else if (bootPath.startsWith('/admin/models') || bootPath.startsWith('/admin/credits')) import('./admin/models').catch(() => {});
+    else if (bootPath.startsWith('/admin/plans')) import('./admin/lists').catch(() => {});
+    else if (bootPath === '/admin' || bootPath === '/admin/') import('./admin/dashboard').catch(() => {});
+} else if (bootPath === '/') {
+    import('./pages/welcome').catch(() => {});
 }
 
 loadLocaleCatalog(boot.locale).finally(() => {
