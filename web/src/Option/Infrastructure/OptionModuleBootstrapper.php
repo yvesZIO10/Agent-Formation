@@ -15,6 +15,8 @@ use Shared\Infrastructure\BootstrapperInterface;
 
 class OptionModuleBootstrapper implements BootstrapperInterface
 {
+    private const VERIFY_TTL_SECONDS = 60;
+
     public function __construct(
         private Application $app,
         private Container $container,
@@ -22,6 +24,17 @@ class OptionModuleBootstrapper implements BootstrapperInterface
         #[Inject('config.environment')]
         private string $environment = 'prod',
     ) {
+    }
+
+    public static function invalidateVerificationCache(): void
+    {
+        if (function_exists('apcu_delete')) {
+            @apcu_delete(self::cacheKey());
+        }
+        $file = self::markerFile();
+        if (is_file($file)) {
+            @unlink($file);
+        }
     }
 
     #[Override]
@@ -36,12 +49,18 @@ class OptionModuleBootstrapper implements BootstrapperInterface
         // Register resolver after its repository binding exists.
         $this->container->pushResolver($this->resolver);
 
-        if (strtolower($this->environment) === 'prod') {
-            // Force a complete authenticated decode during production boot.
-            // Tampered envelopes and forbidden legacy plaintext then fail
-            // before a request can consume integration credentials.
+        // Liveness probe never touches the database or decrypts option envelopes.
+        $uri = (string) ($_SERVER['REQUEST_URI'] ?? '');
+        if ($uri === '/health/live' || str_starts_with($uri, '/health/live?')) {
+            return;
+        }
+
+        if (strtolower($this->environment) === 'prod' && !$this->isRecentlyVerified()) {
+            // Force a complete authenticated decode during production boot (cached 60s across workers).
+            // Tampered envelopes and forbidden legacy plaintext fail before a request can consume credentials.
             try {
                 $this->resolver->verifyStorage();
+                $this->markVerified();
             } catch (TableNotFoundException) {
                 // Fresh database: the option storage does not exist yet, so
                 // there is nothing to verify. The migrations run by this very
@@ -50,6 +69,42 @@ class OptionModuleBootstrapper implements BootstrapperInterface
         }
 
         $this->applyAdminSettings();
+    }
+
+    private function isRecentlyVerified(): bool
+    {
+        if (function_exists('apcu_fetch')) {
+            $ok = false;
+            $val = @apcu_fetch(self::cacheKey(), $ok);
+            if ($ok && $val === true) {
+                return true;
+            }
+        }
+        $file = self::markerFile();
+        if (!is_file($file)) {
+            return false;
+        }
+        $mtime = @filemtime($file);
+
+        return $mtime !== false && (time() - $mtime) < self::VERIFY_TTL_SECONDS;
+    }
+
+    private function markVerified(): void
+    {
+        if (function_exists('apcu_store')) {
+            @apcu_store(self::cacheKey(), true, self::VERIFY_TTL_SECONDS);
+        }
+        @file_put_contents(self::markerFile(), (string) time());
+    }
+
+    private static function cacheKey(): string
+    {
+        return 'demobox_opt_verified_' . substr(sha1(__DIR__), 0, 10);
+    }
+
+    private static function markerFile(): string
+    {
+        return sys_get_temp_dir() . '/' . self::cacheKey();
     }
 
     /**

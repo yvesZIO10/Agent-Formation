@@ -13,7 +13,7 @@ export function CornerBrackets() {
  * surrounding a crisp, flat inner `bg-surface` sheet with a 1px hairline border.
  */
 export const DOTTED_CARD_STAGE = 'landing-dots rounded-xl border border-hairline bg-ground dark:border-white/[0.08] dark:bg-black/20';
-export const DOTTED_CARD_INNER = 'relative border border-hairline bg-surface dark:border-white/[0.1] dark:bg-surface';
+export const DOTTED_CARD_INNER = 'relative rounded-lg border border-hairline bg-surface dark:border-white/[0.1] dark:bg-surface';
 
 const DOTTED_FRAME_PADDING = {
     sm: 'p-2 sm:p-3',

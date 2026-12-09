@@ -23,6 +23,7 @@ use Presentation\Response\RedirectResponse;
 use Presentation\Validation\ValidationException;
 use Psr\Http\Message\UriFactoryInterface;
 use Shared\Domain\Exceptions\InvalidValueException;
+use Workspace\Domain\Exceptions\WorkspaceNotFoundException;
 
 class ExceptionMiddleware implements MiddlewareInterface
 {
@@ -45,7 +46,7 @@ class ExceptionMiddleware implements MiddlewareInterface
             return new JsonResponse(
                 [
                     'code' => $th->getCode(),
-                    'message' => $th->getMessage(),
+                    'message' => $this->forCustomer($request, $this->translate($th->getMessage())),
                     'param' => $th->getParam()
                 ],
                 StatusCode::BAD_REQUEST
@@ -56,7 +57,7 @@ class ExceptionMiddleware implements MiddlewareInterface
             if ($this->isApiRequest($request)) {
                 return new JsonResponse(
                     [
-                        'message' => $th->getMessage(),
+                        'message' => $this->forCustomer($request, $this->translate($th->getMessage())),
                         'param' => $th->param
                     ],
                     $th->statusCode
@@ -111,10 +112,17 @@ class ExceptionMiddleware implements MiddlewareInterface
                 'needed' => $th->needed,
                 'available' => $th->available,
             ], StatusCode::PAYMENT_REQUIRED);
+        } catch (WorkspaceNotFoundException $th) {
+            return new JsonResponse(
+                [
+                    'message' => $this->translate('Resource not found.'),
+                ],
+                StatusCode::NOT_FOUND
+            );
         } catch (InvalidValueException $th) {
             return new JsonResponse(
                 [
-                    'message' => $th->getMessage()
+                    'message' => $this->forCustomer($request, $this->translate($th->getMessage()))
                 ],
                 StatusCode::BAD_REQUEST
             );
@@ -133,7 +141,7 @@ class ExceptionMiddleware implements MiddlewareInterface
                 $response = new JsonResponse(
                     [
                         'code' => 'unexpected_error',
-                        'message' => 'An unexpected error occurred! Please try again later!',
+                        'message' => $this->translate('An unexpected error occurred! Please try again later!'),
                         'correlation_id' => $correlationId,
                     ],
                     StatusCode::INTERNAL_SERVER_ERROR

@@ -45,6 +45,7 @@ class AuditJournalRequestHandler extends AdminApi implements RequestHandlerInter
         $text = static fn(string $key): ?string => is_string($query[$key] ?? null) && $query[$key] !== '' ? $query[$key] : null;
         $workspace = $text('workspace');
         $before = $text('before');
+        $format = strtolower((string) ($text('format') ?? ''));
         try {
             if (($workspace !== null && !Uuid::isValid($workspace)) || ($before !== null && !ctype_digit($before))) {
                 throw new InvalidArgumentException('filter');
@@ -52,12 +53,59 @@ class AuditJournalRequestHandler extends AdminApi implements RequestHandlerInter
             $page = $this->journal->page([
                 'workspace' => $workspace === null ? null : strtolower($workspace),
                 'family' => $text('family'),
+                'event_type' => $text('event_type'),
+                'outcome' => $text('outcome'),
+                'actor' => $text('actor'),
                 'from' => $text('from'),
                 'to' => $text('to'),
                 'before' => $before === null ? null : (int) $before,
+                'limit' => in_array($format, ['csv', 'json'], true) ? 1000 : null,
             ]);
         } catch (InvalidArgumentException $bad) {
             throw new HttpException(message: 'This filter is not valid.', statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_filter', previous: $bad);
+        }
+
+        if ($format === 'json') {
+            return new JsonResponse(
+                $page['data'],
+                headers: [
+                    'Cache-Control' => 'no-store, private',
+                    'Content-Disposition' => 'attachment; filename="audit-journal.json"',
+                ],
+            );
+        }
+
+        if ($format === 'csv') {
+            $safe = static function (string $val): string {
+                if ($val !== '' && in_array($val[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+                    $val = "'" . $val;
+                }
+                return '"' . str_replace('"', '""', $val) . '"';
+            };
+            $lines = ['id,occurred_at,event_type,outcome,actor_type,actor_name,subject_type,subject_name,company,metadata'];
+            foreach ($page['data'] as $row) {
+                $company = $row['company'] ?? '';
+                $companyName = is_array($company) ? (string) ($company['name'] ?? '') : (string) $company;
+                $lines[] = implode(',', [
+                    $safe((string) ($row['id'] ?? '')),
+                    $safe((string) ($row['at'] ?? '')),
+                    $safe((string) ($row['type'] ?? '')),
+                    $safe((string) ($row['outcome'] ?? '')),
+                    $safe((string) ($row['actor']['type'] ?? '')),
+                    $safe((string) ($row['actor']['name'] ?? '')),
+                    $safe((string) ($row['subject']['type'] ?? '')),
+                    $safe((string) ($row['subject']['name'] ?? '')),
+                    $safe($companyName),
+                    $safe(json_encode($row['metadata'] ?? [], JSON_UNESCAPED_UNICODE) ?: '{}'),
+                ]);
+            }
+            $resp = (new \Presentation\Response\Response())
+                ->withHeader('Content-Type', 'text/csv; charset=utf-8')
+                ->withHeader('Content-Disposition', 'attachment; filename="audit-journal.csv"')
+                ->withHeader('Cache-Control', 'no-store, private');
+            $resp->getBody()->write("\xEF\xBB\xBF" . implode("\r\n", $lines) . "\r\n");
+
+            return $resp;
         }
 
         return new JsonResponse($page + ['families' => $this->journal->families()], headers: ['Cache-Control' => 'no-store']);

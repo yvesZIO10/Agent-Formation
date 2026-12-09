@@ -682,6 +682,10 @@ const PAGES = () => ({
                 fields: [
                     sw('billing.custom_credits.enabled', __('Credits at any amount'), __('On, the owner may buy the amount of credits they want, at the one rate of « Costs and credits » (credits per dollar ÷ francs per dollar).')),
                     sw('billing.negative_balance_enabled', __('Negative balance'), __('On, an action already started may end below zero; nothing new starts until the debt is paid.')),
+                    { key: 'billing.paystack_fee_pct', type: 'number', min: 0, max: 15, step: '0.01', default: '2.9', label: 'Frais Paystack (%)', hint: 'Pourcentage prélevé par Paystack sur chaque encaissement (utilisé pour la rentabilité).' },
+                    { key: 'billing.paystack_fixed_fee', type: 'number', min: 0, step: '1', default: '0', label: 'Frais fixe Paystack', hint: 'Montant fixe prélevé par Paystack par transaction (en unité mineure).' },
+                    { key: 'limits.cloud_capture_standard_monthly_quota', type: 'number', min: 1, max: 500, step: '1', default: '5', label: 'Quota mensuel Capture Cloud (Standard)', hint: 'Nombre de captures cloud découverte autorisées par mois sur le forfait Standard.' },
+                    { key: 'limits.roleplay_max_minutes', type: 'number', min: 1, max: 15, step: '1', default: '5', label: 'Durée maximale mise en situation orale (min)', hint: 'Plafond serveur par session vocale de mise en situation (en minutes).' },
                 ],
             },
             {
@@ -884,6 +888,7 @@ const PAGES = () => ({
                     },
                     txt('openai.live_model', __('GPT-Live WebRTC model'), { placeholder: 'gpt-live-1.1', hint: __('Leave empty for default (gpt-live-1.1).') }),
                     txt('openai.live_brain', __('GPT-Live reasoning model'), { placeholder: 'gpt-6-luna', hint: __('Delegate brain for live studio reasoning (default: gpt-6-luna).') }),
+                    txt('openai.image_model', 'Modèle d’image OpenAI', { placeholder: 'gpt-image-1', hint: 'Utilisé pour la génération d’images directe via OpenAI.' }),
                 ],
             },
             {
@@ -1023,6 +1028,18 @@ const PAGES = () => ({
         ],
     },
     'identity-providers/google': provider('google', 'Google', { urlLabel: __('Authorized redirect URI') }),
+    'identity-providers/microsoft': {
+        title: 'Microsoft Entra ID',
+        sections: [{
+            fields: [
+                sw('microsoft.is_sso_enabled', 'Activer la connexion SSO Microsoft Entra ID'),
+                txt('microsoft.tenant_id', 'Tenant ID (ou common / organizations)', { placeholder: 'common', show: (v) => v['microsoft.is_sso_enabled'] }),
+                txt('microsoft.client_id', 'Application (client) ID', { required: true, show: (v) => v['microsoft.is_sso_enabled'] }),
+                secret('microsoft.client_secret', 'Client secret', { show: (v) => v['microsoft.is_sso_enabled'] }),
+                { key: 'microsoft.redirect', type: 'copy', label: 'URI de redirection OIDC à déclarer dans Entra ID :', value: () => `${window.location.origin}/auth/microsoft`, wide: true },
+            ],
+        }],
+    },
     'identity-providers/github': provider('github', 'GitHub', { urlLabel: __('Authorization callback URL') }),
     'identity-providers/linkedin': provider('linkedin', 'LinkedIn', { urlLabel: __('Authorized redirect URL') }),
     'identity-providers/facebook': provider('facebook', 'Facebook', { id: 'app_id', idLabel: __('App ID'), secretKey: 'app_secret', urlLabel: __('Valid OAuth Redirect URI') }),
@@ -1130,6 +1147,7 @@ const GROUPS = () => [
         items: [
             ['accounts', Users, __('Accounts'), __('Sign-up and sign-in rules')],
             ['identity-providers/google', Fingerprint, 'Google', __('Sign in with Google')],
+            ['identity-providers/microsoft', Fingerprint, 'Microsoft Entra ID', 'Connexion SSO Microsoft Entra ID (OIDC)'],
             ['identity-providers/github', Fingerprint, 'GitHub', __('Sign in with GitHub')],
             ['identity-providers/linkedin', Fingerprint, 'LinkedIn', __('Sign in with LinkedIn')],
             ['identity-providers/facebook', Fingerprint, 'Facebook', __('Sign in with Facebook')],
@@ -1166,6 +1184,7 @@ function enabled(slug, options, data) {
     }
     const on = {
         'identity-providers/google': 'google.is_sso_enabled',
+        'identity-providers/microsoft': 'microsoft.is_sso_enabled',
         'identity-providers/github': 'github.is_sso_enabled',
         'identity-providers/linkedin': 'linkedin.is_sso_enabled',
         'identity-providers/facebook': 'facebook.is_sso_enabled',
@@ -1503,6 +1522,12 @@ export function StatusScreen() {
                                 <Check label="Composio (MCP)" ok={data.integrations.composio ? true : null} text={data.integrations.composio ? __('Configured') : __('Optional')} hint={data.integrations.composio ? null : __('Configure in Settings → Composio (MCP) to enable external CRM/calendar webinar tools.')} />
                                 <Check label="Paystack" ok={data.integrations.paystack} text={data.integrations.paystack ? __('Configured') : __('Missing')} />
                                 <Check label={__('E-mail transport')} ok={data.integrations.mail_transport !== 'null'} text={data.integrations.mail_transport || 'null'} />
+                                {data.services && (
+                                    <>
+                                        <Check label="Service demo-browser (Capture Cloud / Mirror / PDF)" ok={data.services.demo_browser} text={data.services.demo_browser ? 'En ligne' : 'Indisponible'} />
+                                        <Check label="Service webinar-relay (Salles Webinaires WS)" ok={data.services.webinar_relay} text={data.services.webinar_relay ? 'En ligne' : 'Indisponible'} />
+                                    </>
+                                )}
                             </ul>
                         </Card>
                     )}

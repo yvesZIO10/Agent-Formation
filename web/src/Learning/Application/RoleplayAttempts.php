@@ -158,7 +158,7 @@ class RoleplayAttempts
                 'transport' => 'socket',
                 'socket' => $session['socket'],
                 'token' => $session['token'],
-                'model' => $session['model'],
+                'handshake' => base64_encode('models/' . $session['model']),
             ];
         }
 

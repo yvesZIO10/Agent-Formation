@@ -253,15 +253,15 @@ export function ArtifactCard({
         titleClamp === 2 ? 'line-clamp-2' : 'truncate',
     );
     const titleNode = to ? (
-        <Link to={to} title={title} className={cn('block focus-visible:outline-none', titleClass)}>
+        <Link to={to} aria-label={title} className={cn('block focus-visible:outline-none', titleClass)}>
             {title}
         </Link>
     ) : href ? (
-        <a href={href} target="_blank" rel="noreferrer" title={title} className={cn('block focus-visible:outline-none', titleClass)}>
+        <a href={href} target="_blank" rel="noreferrer" aria-label={title} className={cn('block focus-visible:outline-none', titleClass)}>
             {title}
         </a>
     ) : (
-        <button type="button" onClick={onClick} title={title} className={cn('block w-full text-left focus-visible:outline-none', titleClass)}>
+        <button type="button" onClick={onClick} aria-label={title} className={cn('block w-full text-left focus-visible:outline-none', titleClass)}>
             {title}
         </button>
     );

@@ -13,6 +13,7 @@ use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Shared\Domain\ProviderNames;
 
 /**
  * The models the plan of the company offers to its conversation, with their
@@ -32,13 +33,18 @@ class ConversationModelsRequestHandler extends ConversationApi implements Reques
         $workspace = $this->workspace($this->ac, $request);
         $models = array_values(array_filter($this->models->offeredTo($workspace, 'llm'), static fn(AiModelEntity $m): bool => $m->canConverse()));
 
-        return new JsonResponse(['data' => array_map(static fn(AiModelEntity $m): array => [
-            'key' => $m->getModelKey(),
-            'name' => $m->getLabel(),
-            'description' => $m->getDescription(),
-            'provider' => $m->getProvider(),
-            'efforts' => $m->getEfforts(),
-            'default_effort' => $m->getDefaultEffort(),
-        ], $models)]);
+        $data = [];
+        foreach ($models as $index => $m) {
+            $desc = $m->getDescription();
+            $data[] = [
+                'key' => AiModels::publicKey($m),
+                'name' => AiModels::publicLabel($m, $index + 1),
+                'description' => $desc !== null && trim($desc) !== '' ? ProviderNames::hide($desc) : null,
+                'efforts' => $m->getEfforts(),
+                'default_effort' => $m->getDefaultEffort(),
+            ];
+        }
+
+        return new JsonResponse(['data' => $data]);
     }
 }

@@ -511,7 +511,7 @@ final class Webinars
                 'webinar',
                 $id,
                 (string) $workspace->getId(),
-                ['fields' => array_keys($updates)],
+                ['fields' => substr(implode(',', array_keys($updates)), 0, 256)],
             );
             // Automatically build & index the chaptered replay when transitioning to `ended` for the first time.
             if (($updates['status'] ?? null) === self::ENDED && !$current['has_replay']) {

@@ -15,6 +15,7 @@ use Shared\Infrastructure\CommandBus\Exception\NoHandlerFoundException;
 use Presentation\Response\JsonResponse;
 use User\Application\Commands\ReadUserCommand;
 use Presentation\Resources\Admin\Api\UserResource;
+use User\Application\Services\TwoFactorService;
 use User\Domain\Exceptions\UserNotFoundException;
 
 #[Route(path: '/[uuid:id]', method: RequestMethod::GET)]
@@ -26,7 +27,8 @@ class ReadUserRequestHandler extends UserApi implements
      * @return void
      */
     public function __construct(
-        private Dispatcher $dispatcher
+        private Dispatcher $dispatcher,
+        private TwoFactorService $twoFactor,
     ) {
     }
 
@@ -50,6 +52,9 @@ class ReadUserRequestHandler extends UserApi implements
             );
         }
 
-        return new JsonResponse(new UserResource($user, ['workspace']));
+        $payload = (new UserResource($user, ['workspace']))->jsonSerialize();
+        $payload['two_factor_enabled'] = $this->twoFactor->isEnabled($user);
+
+        return new JsonResponse($payload);
     }
 }

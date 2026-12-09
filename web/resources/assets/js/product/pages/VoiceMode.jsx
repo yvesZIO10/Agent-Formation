@@ -124,6 +124,13 @@ const PAGE_LABELS = [
 
 const FILLER_NOISE = /^(mhm+|hm+|hmm+|euh+|ah+|oh+)[.!?…,\s]*$/i;
 
+const SUPPLIER_BRAND_RE = /\b(openai|anthropic|claude|google|gemini|whisper|openrouter|elevenlabs|cartesia|gpt[\w.-]*)\b/gi;
+
+function sanitizeVoiceMessage(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    return raw.replace(SUPPLIER_BRAND_RE, 'le service vocal');
+}
+
 function classifyVoiceError(rawMessage, errObj = null) {
     const hay = `${rawMessage || ''} ${errObj?.type || ''} ${errObj?.code || ''}`;
     if (/insufficient_quota|credit_balance_exhausted|no credits remaining|billing/i.test(hay)) {
@@ -140,7 +147,7 @@ function classifyVoiceError(rawMessage, errObj = null) {
     }
     return {
         fatal: false,
-        message: rawMessage || __('The voice mode could not start.'),
+        message: sanitizeVoiceMessage(rawMessage) || __('The voice mode could not start.'),
     };
 }
 
@@ -893,7 +900,7 @@ export function VoiceProvider({ children }) {
 
             const asked = await api('POST', `${target.path}/voice/session`, { ...(target.sessionBody || {}) }).catch(() => null);
             if (run.disposed) return;
-            if (asked?.provider === 'google') {
+            if (asked?.transport === 'ws_live') {
                 run.endVoice = meterVoice(asked.voice_id, (refused) => {
                     teardownTransport(true);
                     setState('error');
@@ -902,7 +909,7 @@ export function VoiceProvider({ children }) {
                 run.google = await openGoogleLive({
                     socket: asked.socket,
                     token: asked.token,
-                    model: asked.model,
+                    handshake: asked.handshake,
                     handle: run.handle,
                     mic: run.mic,
                     context: run.context,

@@ -253,6 +253,43 @@ function UserForm({ user }) {
     );
 }
 
+function UserTwoFactorCard({ user, onDone }) {
+    const [busy, setBusy] = useState(false);
+    if (!user) return null;
+    const enabled = Boolean(user.two_factor_enabled);
+    const reset = async () => {
+        setBusy(true);
+        try {
+            await adminApi('POST', `/users/${user.id}/reset-2fa`);
+            toast.success('Double authentification (2FA) réinitialisée.');
+            await onDone();
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setBusy(false);
+        }
+    };
+    return (
+        <Section title="Double authentification (2FA)" description="État de la protection TOTP de cet utilisateur et action support de secours.">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <Badge variant={enabled ? 'success' : 'outline'}>
+                    {enabled ? '2FA activée' : '2FA désactivée'}
+                </Badge>
+                {enabled && (
+                    <ConfirmDialog
+                        trigger={<Button variant="destructive" size="sm" busy={busy}>Réinitialiser la 2FA</Button>}
+                        title="Réinitialiser la 2FA de cet utilisateur ?"
+                        description="Le secret TOTP et les codes de secours seront supprimés. L’action est enregistrée dans le journal d’audit."
+                        confirmLabel="Réinitialiser"
+                        destructive
+                        onConfirm={reset}
+                    />
+                )}
+            </div>
+        </Section>
+    );
+}
+
 export function UserScreen() {
     const { id } = useParams();
     const back = { to: '/admin/users', label: __('Users') };
@@ -260,10 +297,13 @@ export function UserScreen() {
         <>
             <Back {...back} />
             <Record path={id ? `/users/${id}` : null} back={back}>
-                {(user) => (
+                {(user, reload) => (
                     <>
                         <PageHeader title={user ? `${user.first_name} ${user.last_name}` : __('New user')} description={user && <Id id={user.id} />} />
-                        <UserForm key={user?.id || 'new'} user={user} />
+                        <div className="grid gap-6">
+                            <UserForm key={user?.id || 'new'} user={user} />
+                            <UserTwoFactorCard user={user} onDone={reload} />
+                        </div>
                     </>
                 )}
             </Record>
@@ -422,6 +462,30 @@ function CompanyFigures({ id }) {
     );
 }
 
+function AdjustCreditsCard({ company, onDone }) {
+    const [amount, setAmount] = useState('100');
+    const [reason, setReason] = useState('');
+    const submission = useSubmit(async () => {
+        await adminApi('POST', `/workspaces/${company.id}/credits`, {
+            amount: Number(amount),
+            reason: reason.trim(),
+        });
+        toast.success('Crédits ajoutés au solde de l’entreprise.');
+        setReason('');
+        await onDone();
+    });
+    return (
+        <Section title="Ajustement manuel de crédits" description="Accorder un geste commercial ou un avoir en crédits (tracé dans le journal d’audit).">
+            <form className="grid gap-3 sm:grid-cols-[160px_1fr_auto] sm:items-end" onSubmit={submission.submit}>
+                <Field type="number" name="amount" label="Crédits à ajouter" min={1} max={10000000} value={amount} onChange={(e) => setAmount(e.target.value)} required />
+                <Field name="reason" label="Motif (journal d’audit)" placeholder="Ex. Geste commercial pilote / avoir facture" value={reason} onChange={(e) => setReason(e.target.value)} required minLength={3} maxLength={200} />
+                <Button type="submit" variant="outline" busy={submission.busy}>Créditer</Button>
+            </form>
+            <FormError submission={submission} />
+        </Section>
+    );
+}
+
 export function WorkspaceScreen() {
     const { id } = useParams();
     const { user: me } = useAdmin();
@@ -493,6 +557,7 @@ export function WorkspaceScreen() {
                                             </ul>
                                         )}
                                 </Section>
+                                <div className="lg:col-span-2"><AdjustCreditsCard company={company} onDone={reload} /></div>
                                 <div className="lg:col-span-2"><LatestOrders query={`workspace=${company.id}`} /></div>
                             </div>
                         </>

@@ -30,10 +30,10 @@ use Psr\Http\Server\RequestHandlerInterface;
 #[Route(path: '/stream', method: RequestMethod::GET)]
 class StreamRequestHandler extends WorkstationApi implements RequestHandlerInterface
 {
-    /** Kept safely under nginx/fastcgi_read_timeout; the Rust agent reconnects immediately. */
-    private const MAX_WAIT = 25;
-    private const POLL_MICROSECONDS = 250_000;
-    private const PING_SECONDS = 10;
+    /** Kept short so PHP-FPM workers are released rapidly under concurrent workstation fleets. */
+    private const MAX_WAIT = 10;
+    private const POLL_MICROSECONDS = 600_000;
+    private const PING_SECONDS = 8;
 
     public function __construct(
         private EntityManagerInterface $em,

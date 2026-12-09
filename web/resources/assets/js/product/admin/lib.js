@@ -66,6 +66,8 @@ export const PLAN_TIER_DEFAULTS = {
         copilot_web: false,
         copilot_desktop: false,
         ai_roleplay: false,
+        audit_export: false,
+        approval_workflow: false,
     },
     pro: {
         cloud_capture: true,
@@ -79,6 +81,8 @@ export const PLAN_TIER_DEFAULTS = {
         copilot_web: true,
         copilot_desktop: false,
         ai_roleplay: true,
+        audit_export: true,
+        approval_workflow: false,
     },
     enterprise: {
         cloud_capture: true,
@@ -92,6 +96,8 @@ export const PLAN_TIER_DEFAULTS = {
         copilot_web: true,
         copilot_desktop: true,
         ai_roleplay: true,
+        audit_export: true,
+        approval_workflow: true,
     },
 };
 
@@ -107,6 +113,8 @@ export const planFeatureList = () => [
     { key: 'copilot_web', label: __('Web copilot'), hint: __('In-browser guidance overlay for learners.') },
     { key: 'copilot_desktop', label: __('Desktop copilot'), hint: __('Native workstation guidance assistant.') },
     { key: 'ai_roleplay', label: __('AI roleplay'), hint: __('Interactive voice and scenario practice.') },
+    { key: 'audit_export', label: __('Audit dossier export'), hint: __('PDF and CSV compliance audit reports and Value dashboard.') },
+    { key: 'approval_workflow', label: __('Approval workflow'), hint: __('Formal reviewer sign-off required before course publication.') },
 ];
 
 /** The colour a status takes in a badge. */

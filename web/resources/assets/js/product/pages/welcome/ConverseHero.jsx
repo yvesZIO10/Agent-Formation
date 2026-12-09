@@ -113,7 +113,6 @@ export function ConverseHero({ cta }) {
                 onClick={toggleSound}
                 aria-pressed={soundStatus === 'on'}
                 aria-label={soundStatus === 'on' ? __('Mute') : __('Turn on sound')}
-                title={soundStatus === 'on' ? __('Mute') : __('Turn on sound')}
                 data-testid="landing-hero-sound"
                 className={cn(
                     'absolute bottom-16 right-4 z-20 flex items-center justify-center rounded-full border backdrop-blur-md transition-colors sm:right-8',

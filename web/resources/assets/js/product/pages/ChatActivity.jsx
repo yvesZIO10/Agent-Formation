@@ -61,7 +61,7 @@ function toolDetail(call) {
         case 'fetch_stock_media':
             return input.count ? `${input.count} photos réelles` : null;
         case 'prepare_voiceover':
-            return Array.isArray(input.lines) ? `${input.lines.length} lignes + Whisper` : null;
+            return Array.isArray(input.lines) ? `${input.lines.length} lignes + alignement audio` : null;
         case 'generate_music': {
             const parts = [];
             if (result.bpm) parts.push(`${Math.round(result.bpm)} BPM`);

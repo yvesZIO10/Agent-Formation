@@ -129,6 +129,26 @@ class LiveSessions
     }
 
     /**
+     * Neutralises a live-voice session payload before returning it to any non-admin client:
+     * never expose supplier names ('openai', 'google') or model IDs ('gemini-4-live').
+     *
+     * @param array<string,mixed> $session
+     * @return array<string,mixed>
+     */
+    public static function toClientPayload(array $session): array
+    {
+        $isSocket = ($session['provider'] ?? '') === 'google';
+        $payload = $session;
+        unset($payload['provider'], $payload['model']);
+        $payload['transport'] = $isSocket ? 'ws_live' : 'webrtc';
+        if ($isSocket && isset($session['model']) && is_string($session['model'])) {
+            $payload['handshake'] = base64_encode('models/' . $session['model']);
+        }
+
+        return $payload;
+    }
+
+    /**
      * @param list<array<string,mixed>> $tools name, description, and input_schema (ours) or parameters (OpenAI's)
      * @return list<array<string,mixed>>
      */

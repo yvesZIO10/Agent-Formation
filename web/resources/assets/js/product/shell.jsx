@@ -95,7 +95,7 @@ const VIEW_KEY = 'demobox.view';
 
 export function viewsOf(user, role, leads) {
     return [
-        user?.role === 'admin' && { key: 'platform', label: 'Back office', hint: 'La plateforme : abonnements, entreprises, marché', icon: ShieldCheck, to: '/admin' },
+        user?.role === 'admin' && { key: 'platform', label: __('Administration'), hint: 'La plateforme : abonnements, entreprises, marché', icon: ShieldCheck, to: '/admin' },
         canSeeTeams(role) && !user?.workspace?.is_personal && { key: 'company', label: 'Espace entreprise', hint: 'Créer, suivre, gérer', icon: Building2, to: '/app' },
         { key: 'learner', label: 'Espace apprenant', hint: 'Apprendre', icon: BookOpen, to: '/app' },
     ].filter(Boolean);

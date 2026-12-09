@@ -2,13 +2,13 @@
 
 Source de vérité du design de la plateforme. Les valeurs vivent dans `web/resources/assets/css/product.css` ; ce fichier dit ce qu'elles veulent dire et comment s'en servir.
 
-**Origine.** Structure, mesures et interactions relevées le 06/11/2026 sur l'interface de chat de Kimi, à la demande du fondateur, par lecture de la page dans son navigateur. On reprend un langage : neutres en opacités de noir, police système, grands rayons, ombres très douces, survols par remplissage. On ne reprend pas l'identité de Kimi : ni son logo, ni sa mascotte, ni son nom, ni son bleu. **L'accent est le vert d'Agent-Formation, et lui seul.**
+**Origine.** Structure, mesures et interactions relevées le 06/11/2026, puis alignées sur la charte DemoBox Pure White / Charcoal. On reprend un langage sobre : neutres en opacités de noir, typographie éditoriale + Inter, grands rayons, survols par remplissage et cadres pointillés sur la vitrine. **L'accent est le Flame Orange de DemoBox (`--accent: #fa5d19`), et lui seul.**
 
 ## Principes
 
 1. **Une seule encre.** Tout le texte est du noir (du blanc en sombre) à quatre opacités. Pas de gris inventés.
 2. **Les surfaces se posent sur un fond.** Le fond de l'appli est blanc cassé, le contenu est une feuille blanche aux coins arrondis.
-3. **La couleur est rare.** Le vert marque l'action principale et l'état actif fort. Le reste est neutre.
+3. **La couleur est rare.** L'accent Flame Orange (`--accent: #fa5d19`) marque l'action principale et l'état actif fort. Le reste est neutre.
 4. **Le survol remplit, il ne colore pas.** Un élément survolé prend le remplissage suivant.
 5. **Doux et rapide.** Transitions de 150 ms, 300 ms pour ce qui se déplace (barre latérale, zone de saisie).
 
@@ -30,7 +30,7 @@ Source de vérité du design de la plateforme. Les valeurs vivent dans `web/reso
 | `--hairline` | noir 5 % | blanc 8 % | Bord de la feuille de contenu |
 | `--stroke` | noir 9 % | blanc 12 % | Bords courants : cartes, zone de saisie |
 | `--separator` | noir 13 % | blanc 16 % | Bords marqués : champs, bouton bordé |
-| `--accent` | `#1d4b3e` | `#9fd0b9` | Action principale, vert Agent-Formation |
+| `--accent` | `#fa5d19` | `#fa5d19` | Action principale, Flame Orange DemoBox |
 | `--danger` | `#c0392b` | `#ec8a78` | Destruction, erreur |
 | `--success` | `#16a34a` | `#86cfa9` | Réussite |
 | `--warning` | `#b45309` | `#e0b35a` | Attention |

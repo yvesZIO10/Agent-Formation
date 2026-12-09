@@ -164,7 +164,7 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
                 $rawSdp = is_string($body['sdp'] ?? null) ? $body['sdp'] : '';
                 // Without an offer the browser asks who speaks: Google opens at once, OpenAI waits for its WebRTC offer.
                 if (trim($rawSdp) === '' && !$this->live->usesGoogle()) {
-                    return new JsonResponse(['provider' => 'openai'], headers: ['Cache-Control' => 'no-store']);
+                    return new JsonResponse(['transport' => 'webrtc'], headers: ['Cache-Control' => 'no-store']);
                 }
                 $tokenKey = hash('sha256', $token);
                 if (
@@ -181,7 +181,7 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
                 // Crédit unifié: the company of the Agent Live pays its minutes.
                 $session['voice_id'] = $this->voices->open($ctx['workspace'], null, LiveSessions::meteredModel($session));
 
-                return new JsonResponse($session, headers: ['Cache-Control' => 'no-store']);
+                return new JsonResponse(LiveSessions::toClientPayload($session), headers: ['Cache-Control' => 'no-store']);
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/live/tools')) {

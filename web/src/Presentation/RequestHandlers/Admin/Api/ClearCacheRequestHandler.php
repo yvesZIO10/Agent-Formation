@@ -24,6 +24,7 @@ class ClearCacheRequestHandler extends AdminApi implements
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $this->cacheManager->clearCache();
+        \Option\Infrastructure\OptionModuleBootstrapper::invalidateVerificationCache();
         return new EmptyResponse();
     }
 }

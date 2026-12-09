@@ -269,12 +269,27 @@ function buildFloorState(room, forParticipantId = null) {
 }
 
 function broadcastFloorState(room) {
+    const onlineCount = room.clients.size;
+    let sharedSerialized = null;
     for (const c of room.clients.values()) {
-        sendJson(c.ws, {
-            type: 'floor_state',
-            online_count: room.clients.size,
-            floor: buildFloorState(room, c.participantId),
-        });
+        if (!c.ws || c.ws.readyState !== WebSocket.OPEN) continue;
+        const hasPersonal = Boolean(c.participantId && room.participantStats?.has(c.participantId));
+        if (!hasPersonal) {
+            if (sharedSerialized === null) {
+                sharedSerialized = JSON.stringify({
+                    type: 'floor_state',
+                    online_count: onlineCount,
+                    floor: buildFloorState(room, null),
+                });
+            }
+            try { c.ws.send(sharedSerialized); } catch { /* ignore closed socket */ }
+        } else {
+            sendJson(c.ws, {
+                type: 'floor_state',
+                online_count: onlineCount,
+                floor: buildFloorState(room, c.participantId),
+            });
+        }
     }
 }
 

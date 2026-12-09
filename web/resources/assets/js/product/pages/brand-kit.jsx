@@ -608,7 +608,7 @@ export function BrandKitPage() {
                                             {current.colors.slice(0, 6).map((c) => (
                                                 <span
                                                     key={c.id}
-                                                    title={`${c.name} (${c.hex})`}
+                                                    aria-label={`${c.name} (${c.hex})`}
                                                     className="size-7 rounded-sm ring-1 ring-inset ring-black/10"
                                                     style={{ backgroundColor: c.hex }}
                                                 />

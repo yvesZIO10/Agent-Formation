@@ -253,7 +253,14 @@ class Credits
             return $row;
         });
         if ($low !== null) {
-            $this->tellLow($workspace, ...$low);
+            $args = $low;
+            register_shutdown_function(function () use ($workspace, $args): void {
+                try {
+                    $this->tellLow($workspace, ...$args);
+                } catch (\Throwable) {
+                    // Best-effort low-credit notification never blocks or fails a credit charge.
+                }
+            });
         }
     }
 
@@ -295,13 +302,20 @@ class Credits
         $ws = $this->bytes($workspace->getId());
         $subscription = $workspace->getEntitledSubscription();
         $db = $this->db();
-        $db->executeStatement('INSERT IGNORE INTO workspace_credit (workspace_id) VALUES (?)', [$ws], [ParameterType::BINARY]);
         $db->transactional(function (Connection $db) use ($ws, $subscription, $change): void {
             $row = $db->fetchAssociative(
                 'SELECT plan_used, window_end, credits, allocated FROM workspace_credit WHERE workspace_id = ? FOR UPDATE',
                 [$ws],
                 [ParameterType::BINARY],
             );
+            if ($row === false) {
+                $db->executeStatement('INSERT IGNORE INTO workspace_credit (workspace_id) VALUES (?)', [$ws], [ParameterType::BINARY]);
+                $row = $db->fetchAssociative(
+                    'SELECT plan_used, window_end, credits, allocated FROM workspace_credit WHERE workspace_id = ? FOR UPDATE',
+                    [$ws],
+                    [ParameterType::BINARY],
+                );
+            }
             $state = $this->state($subscription, $row);
             $row = $change($this->renewed($subscription, $row), $state);
             $db->executeStatement(

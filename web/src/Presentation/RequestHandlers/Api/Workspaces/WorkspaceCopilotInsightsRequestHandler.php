@@ -152,7 +152,7 @@ class WorkspaceCopilotInsightsRequestHandler extends WorkspaceApi implements Req
                     'workspace',
                     (string) $workspace->getId()->getValue(),
                     (string) $workspace->getId()->getValue(),
-                    ['count' => count($normalized), 'domains' => $normalized],
+                    ['count' => count($normalized), 'domains' => substr(implode(',', $normalized), 0, 256)],
                 );
 
                 return $this->json([

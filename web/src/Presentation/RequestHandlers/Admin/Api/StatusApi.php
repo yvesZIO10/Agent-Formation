@@ -99,6 +99,10 @@ class StatusApi extends AdminApi implements
             'paystack' => trim((string) $this->paystackKey) !== '' || trim((string) ($_ENV['PAYSTACK_SECRET_KEY'] ?? getenv('PAYSTACK_SECRET_KEY') ?: '')) !== '',
             'mail_transport' => trim((string) ($this->mailTransport ?: env('MAIL_TRANSPORT', 'null'))),
         ];
+        $data['services'] = [
+            'demo_browser' => $this->probeService(rtrim((string) env('DEMO_BROWSER_URL', 'http://demo-browser:3900'), '/') . '/health'),
+            'webinar_relay' => $this->probeService(rtrim((string) env('WEBINAR_RELAY_URL', 'http://webinar-relay:3800'), '/') . '/health'),
+        ];
         // The backup of the night (scripts/backup.sh), on the server only.
         $backup = HealthRequestHandler::lastBackup($this->privateDir);
         $data['backup'] = [
@@ -144,6 +148,27 @@ class StatusApi extends AdminApi implements
         } catch (\Throwable) {
             return false;
         }
+    }
+
+    private function probeService(string $url): bool
+    {
+        if (!str_starts_with($url, 'http://') && !str_starts_with($url, 'https://')) {
+            return false;
+        }
+        $ctx = stream_context_create([
+            'http' => [
+                'method' => 'GET',
+                'timeout' => 1.5,
+                'ignore_errors' => true,
+            ],
+        ]);
+        $body = @file_get_contents($url, false, $ctx);
+        if ($body === false) {
+            return false;
+        }
+        $statusLine = $http_response_header[0] ?? '';
+
+        return str_contains($statusLine, ' 200 ');
     }
 
     private function getHumanReadableSize(int $size): string

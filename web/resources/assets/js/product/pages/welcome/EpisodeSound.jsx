@@ -29,7 +29,6 @@ export function EpisodeSoundToggle() {
             onClick={() => writeSound(speaking ? 'off' : null)}
             aria-pressed={speaking}
             aria-label={speaking ? __('Mute') : __('Turn on sound')}
-            title={speaking ? __('Mute') : __('Turn on sound')}
             className={cn(
                 'flex shrink-0 items-center justify-center rounded-full transition-colors',
                 speaking

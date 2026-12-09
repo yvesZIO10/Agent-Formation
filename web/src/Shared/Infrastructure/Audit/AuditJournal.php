@@ -25,7 +25,7 @@ final class AuditJournal
     }
 
     /**
-     * @param array{workspace?: ?string, family?: ?string, from?: ?string, to?: ?string, before?: ?int} $filters
+     * @param array{workspace?: ?string, family?: ?string, event_type?: ?string, outcome?: ?string, actor?: ?string, from?: ?string, to?: ?string, before?: ?int, limit?: ?int} $filters
      * @return array{data: list<array<string,mixed>>, next: ?int}
      */
     public function page(array $filters): array
@@ -45,6 +45,33 @@ final class AuditJournal
             $where[] = 'event_type LIKE :family';
             $params['family'] = $filters['family'] . '.%';
         }
+        if (($filters['event_type'] ?? null) !== null) {
+            if (preg_match('/\A[a-z0-9._-]{1,80}\z/D', $filters['event_type']) !== 1) {
+                throw new InvalidArgumentException('event_type');
+            }
+            $where[] = 'event_type LIKE :eventType';
+            $params['eventType'] = $filters['event_type'] . '%';
+        }
+        if (($filters['outcome'] ?? null) !== null) {
+            if (preg_match('/\A[a-z_]{1,32}\z/D', $filters['outcome']) !== 1) {
+                throw new InvalidArgumentException('outcome');
+            }
+            $where[] = 'outcome = :outcome';
+            $params['outcome'] = $filters['outcome'];
+        }
+        if (($filters['actor'] ?? null) !== null) {
+            $actor = trim((string) $filters['actor']);
+            if (\Ramsey\Uuid\Uuid::isValid($actor)) {
+                $where[] = 'actor_ref IN (:actors)';
+                $params['actors'] = array_values($this->audit->pseudonyms('actor', 'user', strtolower($actor)));
+                $types['actors'] = ArrayParameterType::STRING;
+            } elseif (preg_match('/\A[a-z_]{1,32}\z/D', $actor) === 1) {
+                $where[] = 'actor_type = :actorType';
+                $params['actorType'] = $actor;
+            } else {
+                throw new InvalidArgumentException('actor');
+            }
+        }
         // The moment is written « 2026-11-18T09:30:00.000000Z », in UTC: a day compares as text.
         if (($filters['from'] ?? null) !== null) {
             $where[] = 'occurred_at >= :from';
@@ -59,15 +86,16 @@ final class AuditJournal
             $params['before'] = $filters['before'];
         }
 
+        $limit = max(1, min(1000, (int) ($filters['limit'] ?? self::PAGE)));
         $rows = $this->db->fetchAllAssociative(
             'SELECT sequence_id, occurred_at, event_type, outcome, actor_type, actor_ref, subject_type, subject_ref, workspace_ref, metadata'
                 . ' FROM security_audit_log' . ($where === [] ? '' : ' WHERE ' . implode(' AND ', $where))
-                . ' ORDER BY sequence_id DESC LIMIT ' . (self::PAGE + 1),
+                . ' ORDER BY sequence_id DESC LIMIT ' . ($limit + 1),
             $params,
             $types,
         );
         $next = null;
-        if (count($rows) > self::PAGE) {
+        if (count($rows) > $limit) {
             array_pop($rows);
             $next = (int) $rows[array_key_last($rows)]['sequence_id'];
         }

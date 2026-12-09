@@ -212,7 +212,7 @@ function CourseScene({ active }) {
         return () => window.clearInterval(id);
     }, [active]);
     return (
-        <DottedFrameCard padding="md" className="mx-auto w-fit" innerClassName="flex w-[300px] flex-col gap-3 rounded-[28px] p-4">
+        <DottedFrameCard padding="md" className="mx-auto w-full max-w-[332px]" innerClassName="flex w-full max-w-[300px] flex-col gap-3 rounded-[28px] p-4">
             <span className="mx-auto h-5 w-20 rounded-full bg-label-1/10" />
             <span className={cn(mono, 'text-label-3')}>{__('My courses')}</span>
             <span className="font-editorial text-xl">{__('Supplier invoices')}</span>
@@ -288,7 +288,7 @@ export function PhoneSpace({ onSeek }) {
                     <SeeInFilm at={LEARNER_AT.phone} onSeek={onSeek} />
                 </Reveal>
                 <Reveal delay={150}>
-                    <DottedFrameCard padding="md" className="mx-auto w-fit" innerClassName="flex h-[min(600px,calc(100svh-7rem))] min-h-[440px] w-[320px] flex-col gap-3 rounded-[28px] p-4">
+                    <DottedFrameCard padding="md" className="mx-auto w-full max-w-[352px]" innerClassName="flex h-[min(600px,calc(100svh-7rem))] min-h-[440px] w-full max-w-[320px] flex-col gap-3 rounded-[28px] p-4">
                         <span className="mx-auto h-5 w-20 shrink-0 rounded-full bg-label-1/10" />
                         <div key={tab} className={scrollAreaClass({ className: 'al-pop flex min-h-0 flex-1 flex-col gap-2 pr-1' })}>
                             {tab === 'catalogue' && (<>

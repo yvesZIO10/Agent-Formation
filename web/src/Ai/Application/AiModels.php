@@ -8,6 +8,7 @@ use Ai\Domain\Entities\AiModelEntity;
 use Ai\Infrastructure\OpenRouterCatalog;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
+use Shared\Domain\ProviderNames;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -61,11 +62,48 @@ class AiModels
         ));
     }
 
-    /** A model a company may use in its conversation, by its key: offered, and able to converse. */
+    /** Public neutral keys and labels exposed to non-admin clients (never expose supplier/model brands). */
+    private const PUBLIC_ALIASES = [
+        'claude-haiku-5-5' => ['demobox-fast', 'DemoBox Rapide'],
+        'claude-sonnet-5-5' => ['demobox-standard', 'DemoBox Standard'],
+        'claude-opus-5-5' => ['demobox-deep', 'DemoBox Approfondi'],
+    ];
+
+    public static function publicKey(AiModelEntity $model): string
+    {
+        $key = $model->getModelKey();
+        if (isset(self::PUBLIC_ALIASES[$key])) {
+            return self::PUBLIC_ALIASES[$key][0];
+        }
+
+        return 'demobox-model-' . substr(sha1($key), 0, 10);
+    }
+
+    public static function publicLabel(AiModelEntity $model, int $fallbackIndex = 1): string
+    {
+        $key = $model->getModelKey();
+        if (isset(self::PUBLIC_ALIASES[$key])) {
+            return self::PUBLIC_ALIASES[$key][1];
+        }
+
+        $raw = $model->getLabel();
+        if (ProviderNames::named($raw)) {
+            return sprintf('DemoBox Modèle #%d', $fallbackIndex);
+        }
+
+        $hidden = trim(ProviderNames::hide($raw));
+        if ($hidden === '' || $hidden === ProviderNames::NEUTRAL) {
+            return sprintf('DemoBox Modèle #%d', $fallbackIndex);
+        }
+
+        return $hidden;
+    }
+
+    /** A model a company may use in its conversation, by its public or internal key: offered, and able to converse. */
     public function forConversation(WorkspaceEntity $workspace, string $key): ?AiModelEntity
     {
         foreach ($this->offeredTo($workspace, 'llm') as $model) {
-            if ($model->getModelKey() === $key && $model->canConverse()) {
+            if (($model->getModelKey() === $key || self::publicKey($model) === $key) && $model->canConverse()) {
                 return $model;
             }
         }

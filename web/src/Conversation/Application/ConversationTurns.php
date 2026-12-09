@@ -1659,7 +1659,7 @@ class ConversationTurns
             return $e->member ? 'Votre plafond de crédits de ces 30 jours est atteint.' : 'Le crédit de l’entreprise est épuisé.';
         }
 
-        return $e instanceof RuntimeException ? $e->getMessage() : 'Une erreur est survenue pendant la réponse.';
+        return $e instanceof RuntimeException ? \Shared\Domain\ProviderNames::hide($e->getMessage()) : 'Une erreur est survenue pendant la réponse.';
     }
 
     /**

@@ -26,6 +26,7 @@ use Psr\Http\Message\UploadedFileInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Ramsey\Uuid\Uuid;
 use RuntimeException;
+use Shared\Domain\ProviderNames;
 use Throwable;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -296,14 +297,14 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
                 $google = $this->live->usesGoogle('sop');
                 // Without an offer the browser asks who speaks: Google opens at once, OpenAI waits for its WebRTC offer.
                 if ($sdp === '' && !$google) {
-                    return new JsonResponse(['provider' => 'openai']);
+                    return new JsonResponse(['transport' => 'webrtc']);
                 }
                 $state = $this->sop->get($workspace, $kid);
 
                 $session = $google ? $this->live->openSopGoogle($state) : $this->live->openSopInterview($state, $sdp);
                 $session['voice_id'] = $this->voices->open($workspace, $user, LiveSessions::meteredModel($session));
 
-                return new JsonResponse($session);
+                return new JsonResponse(LiveSessions::toClientPayload($session));
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/voice/tools')) {
@@ -408,7 +409,7 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
                 static fn(): bool => connection_aborted() !== 0,
             );
         } catch (RuntimeException $e) {
-            $send('error', ['message' => $e->getMessage()]);
+            $send('error', ['message' => ProviderNames::hide($e->getMessage())]);
         } catch (Throwable) {
             $send('error', ['message' => "La réponse de l'IA s'est arrêtée avant la fin."]);
         }

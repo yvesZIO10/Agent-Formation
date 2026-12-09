@@ -75,7 +75,7 @@ class CreatePasswordRecoveryRequestHandler extends AuthApi implements
         );
         if ($retryAfter > 0) {
             return new JsonResponse(
-                ['message' => 'Too many requests. Please try again later.'],
+                ['message' => function_exists('__') ? __('Too many requests. Please try again later.') : 'Trop de tentatives. Veuillez réessayer plus tard.'],
                 StatusCode::TOO_MANY_REQUESTS,
                 ['Retry-After' => (string) $retryAfter]
             );

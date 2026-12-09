@@ -46,8 +46,8 @@ class ServerRequestHandler implements RequestHandlerInterface
             );
         } catch (RouteNotFoundExceptionInterface | MethodNotAllowedExceptionInterface) {
             return $this->hasRoute($request)
-                ? new JsonResponse(['message' => 'Method not allowed'], StatusCode::METHOD_NOT_ALLOWED)
-                : new JsonResponse(['message' => 'Not found'], StatusCode::NOT_FOUND);
+                ? new JsonResponse(['message' => function_exists('__') ? __('Method not allowed') : 'Méthode non autorisée'], StatusCode::METHOD_NOT_ALLOWED)
+                : new JsonResponse(['message' => function_exists('__') ? __('Not found') : 'Ressource introuvable'], StatusCode::NOT_FOUND);
         }
 
         foreach ($route->getParams() as $param) {

@@ -7,6 +7,7 @@ import { EmptyState, LoadError, Loading, PageHeader } from '../common';
 import { cn, humanError, instantOf, useResource } from '../lib';
 import { Button } from '../ui/button';
 import { DatePicker } from '../ui/date-picker';
+import { Input } from '../ui/input';
 import { Alert, Badge, Card, badgeLink } from '../ui/misc';
 import { Select } from '../ui/select';
 import { supportReasons } from '../pages/company';
@@ -240,9 +241,20 @@ export function AuditJournal() {
     const [params, setParams] = useSearchParams();
     const workspace = params.get('workspace');
     const family = params.get('family') ?? ALL;
+    const outcome = params.get('outcome') ?? ALL;
+    const eventType = params.get('event_type') ?? '';
+    const actor = params.get('actor') ?? '';
     const from = params.get('from') ?? '';
     const to = params.get('to') ?? '';
-    const query = new URLSearchParams(Object.entries({ workspace, family: family === ALL ? null : family, from, to }).filter(([, v]) => v)).toString();
+    const query = new URLSearchParams(Object.entries({
+        workspace,
+        family: family === ALL ? null : family,
+        outcome: outcome === ALL ? null : outcome,
+        event_type: eventType.trim() || null,
+        actor: actor.trim() || null,
+        from,
+        to,
+    }).filter(([, v]) => v)).toString();
     const { data, error, loading, reload } = useResource(() => adminApi('GET', `/audit?${query}`), `audit-${query}`);
     const company = useResource(() => (workspace ? adminApi('GET', `/workspaces/${workspace}`) : Promise.resolve(null)), `audit-company-${workspace}`);
     const [extra, setExtra] = useState({ query: null, rows: [], next: null });
@@ -288,7 +300,15 @@ export function AuditJournal() {
     return (
         <>
             <PageHeader title={__('Audit journal')} description={__('Every sign-in, every gesture of the agent, every change of a company and every opening by the support, signed one after the other: an entry changed breaks the chain.')}>
-                <Button variant="outline" busy={checking} onClick={verify}><ShieldCheck />{__('Check the chain')}</Button>
+                <div className="flex flex-wrap items-center gap-2">
+                    <Button variant="outline" size="sm" asChild>
+                        <a href={`/admin/api/audit?${query}${query ? '&' : ''}format=csv`} download="audit-journal.csv">Exporter CSV</a>
+                    </Button>
+                    <Button variant="outline" size="sm" asChild>
+                        <a href={`/admin/api/audit?${query}${query ? '&' : ''}format=json`} download="audit-journal.json">Exporter JSON</a>
+                    </Button>
+                    <Button variant="outline" size="sm" busy={checking} onClick={verify}><ShieldCheck />{__('Check the chain')}</Button>
+                </div>
             </PageHeader>
             <div className="grid min-w-0 max-w-4xl gap-4">
                 {check && (
@@ -303,6 +323,33 @@ export function AuditJournal() {
                         value={family}
                         onValueChange={(v) => set('family', v)}
                         options={[{ value: ALL, label: __('Every kind') }, ...(data?.families ?? []).map((f) => ({ value: f, label: labels[f] ?? f }))]}
+                    />
+                    <Select
+                        className="w-full sm:w-44"
+                        aria-label="Résultat"
+                        value={outcome}
+                        onValueChange={(v) => set('outcome', v)}
+                        options={[
+                            { value: ALL, label: 'Tous les résultats' },
+                            { value: 'success', label: 'Succès' },
+                            { value: 'failure', label: 'Échec' },
+                            { value: 'denied', label: 'Refusé' },
+                            { value: 'throttled', label: 'Limité' },
+                        ]}
+                    />
+                    <Input
+                        className="w-full sm:w-48"
+                        aria-label="Type d’événement"
+                        placeholder="Type (ex. auth.login)"
+                        value={eventType}
+                        onChange={(e) => set('event_type', e.target.value)}
+                    />
+                    <Input
+                        className="w-full sm:w-48"
+                        aria-label="Acteur (UUID ou type)"
+                        placeholder="Acteur (UUID ou type)"
+                        value={actor}
+                        onChange={(e) => set('actor', e.target.value)}
                     />
                     <DatePicker className="w-full sm:w-44" aria-label={__('From')} placeholder={__('From')} value={from} max={to || undefined} onChange={(v) => set('from', v)} />
                     <DatePicker className="w-full sm:w-44" aria-label={__('Until')} placeholder={__('Until')} value={to} min={from || undefined} onChange={(v) => set('to', v)} />

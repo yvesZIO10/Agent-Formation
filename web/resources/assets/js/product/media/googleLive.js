@@ -45,7 +45,7 @@ const fromBase64 = (data) => {
 /**
  * @param {{socket:string, token:string, model:string, handle?:string|null, mic:MediaStream, context:AudioContext, onEvent:(type:string, data?:any)=>void}} options
  */
-export async function openGoogleLive({ socket, token, model, handle = null, mic, context, onEvent }) {
+export async function openGoogleLive({ socket, token, model = null, handshake = null, handle = null, mic, context, onEvent }) {
     const ws = new WebSocket(`${socket}?access_token=${encodeURIComponent(token)}`);
     const playing = new Set();
     let playAt = 0;
@@ -95,7 +95,8 @@ export async function openGoogleLive({ socket, token, model, handle = null, mic,
 
     ws.onopen = () => {
         // The setup is the one locked in the token; the handle, if any, resumes the conversation where it was.
-        ws.send(JSON.stringify({ setup: { model: `models/${model}`, ...(handle ? { sessionResumption: { handle } } : {}) } }));
+        const targetModel = handshake ? atob(handshake) : (model ? `models/${model}` : '');
+        ws.send(JSON.stringify({ setup: { model: targetModel, ...(handle ? { sessionResumption: { handle } } : {}) } }));
     };
     ws.onmessage = async (event) => {
         const raw = typeof event.data === 'string' ? event.data : await event.data.text();

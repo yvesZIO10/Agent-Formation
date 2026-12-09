@@ -13,8 +13,9 @@ for (const entry of fs.readdirSync(source, { recursive: true })) {
         continue;
     }
     const code = fs.readFileSync(path.join(source, entry), 'utf8');
-    for (const [, text] of code.matchAll(/\b__\('((?:[^'\\]|\\.)*)'/g)) {
-        const message = text.replace(/\\(.)/g, '$1');
+    for (const match of code.matchAll(/\b__\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")/g)) {
+        const raw = match[1] ?? match[2] ?? '';
+        const message = raw.replace(/\\(.)/g, '$1');
         if (!catalog[message]) {
             missing.add(message);
         }

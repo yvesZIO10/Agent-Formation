@@ -196,7 +196,7 @@ class ClaudeMessagesRequestHandler extends WorkstationApi implements RequestHand
         ]);
 
         return new JsonResponse(
-            ['code' => 'claude_unavailable', 'message' => 'Claude cannot be reached for now.'],
+            ['code' => 'service_unavailable', 'message' => function_exists('__') ? __('The AI service cannot be reached for now.') : 'Le service IA est momentanément indisponible.'],
             StatusCode::SERVICE_UNAVAILABLE,
             ['Retry-After' => $retryAfter !== '' ? $retryAfter : '30'],
         );
