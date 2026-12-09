@@ -56,6 +56,7 @@ final class CreditRates
         'openai/gpt-4o-mini-tts:minute' => ['voice', 'Narration (anciens modèles, gpt-4o-mini-tts)', 1, 'minute', 0.015, null],
         'openai/gpt-live-1.1:minute' => ['voice', 'Vocal du chat et Agents Live (gpt-live-1.1)', 1, 'minute', null, null],
         'google/gemini-4-live:minute' => ['voice', 'Vocal en direct Google (Gemini 4 Live)', 1, 'minute', null, null],
+        'elevenlabs/convai:minute' => ['voice', 'Vocal en direct ElevenLabs (Conversational AI)', 1, 'minute', null, null],
         'openai/gpt-4o-mini-transcribe:minute' => ['voice', 'Transcription de la voix en direct', 1, 'minute', null, null],
         'elevenlabs:characters' => ['voice', 'ElevenLabs', 1000, 'caractères', null, null],
         // Gemini TTS (06/12): Google doubles these prices on 1 January 2027 (1 $ and 18 $, 1 $ and 12 $).

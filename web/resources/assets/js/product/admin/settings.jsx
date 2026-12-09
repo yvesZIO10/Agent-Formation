@@ -287,6 +287,13 @@ const GOOGLE_LIVE_MODELS = [
     ['gemini-2.5-flash-native-audio-preview', 'gemini-2.5-flash-native-audio-preview'],
 ];
 
+const ELEVENLABS_TTS_MODELS = [
+    ['eleven_multilingual_v2', 'eleven_multilingual_v2 (Recommandé — multilingue)'],
+    ['eleven_v3', 'eleven_v3 (Expressif)'],
+    ['eleven_flash_v2_5', 'eleven_flash_v2_5 (Ultra-rapide, -50 %)'],
+    ['eleven_turbo_v2_5', 'eleven_turbo_v2_5 (Rapide, haute qualité)'],
+];
+
 const withCurrent = (pairs, current) => {
     const items = pairs.map(([value, label]) => ({ value, label }));
     const val = typeof current === 'string' ? current.trim() : '';
@@ -1301,7 +1308,11 @@ function Pwa({ data, reload }) {
 }
 
 function VoiceSettingsForm({ data, reload }) {
-    const liveProviderOpts = opts([['openai', 'OpenAI (GPT-Live)'], ['google', 'Google (Gemini Live)']]);
+    const liveProviderOpts = opts([
+        ['openai', 'OpenAI (GPT-Live)'],
+        ['google', 'Google (Gemini Live)'],
+        ['elevenlabs', 'ElevenLabs (Conversational AI)'],
+    ]);
     const routingFields = [
         {
             key: 'voice.provider',
@@ -1392,8 +1403,21 @@ function VoiceSettingsForm({ data, reload }) {
             groups: [
                 {
                     fields: [
-                        secret('elevenlabs.api_key', __('ElevenLabs API key')),
-                        txt('elevenlabs.voice_id', __('Voice'), { hint: __('Its identifier, chosen below once the key is saved.') }),
+                        secret('elevenlabs.api_key', __('ElevenLabs API key'), { wide: true, hint: 'Utilisée pour les voix off TTS et le vocal en direct ElevenLabs (Conversational AI).' }),
+                    ],
+                },
+                {
+                    title: 'Voix off (TTS)',
+                    fields: [
+                        { key: 'elevenlabs.tts_model', type: 'select', label: 'Modèle voix off', default: 'eleven_multilingual_v2', options: ({ options }) => withCurrent(ELEVENLABS_TTS_MODELS, read(options, 'elevenlabs.tts_model')) },
+                        txt('elevenlabs.voice_id', 'Voix off (ID)', { hint: __('Its identifier, chosen below once the key is saved.') }),
+                    ],
+                },
+                {
+                    title: 'ElevenLabs Live (Conversational AI / Agents)',
+                    fields: [
+                        txt('elevenlabs.agent_id', 'Identifiant d’agent ElevenLabs (Agent ID)', { placeholder: 'agent_…', hint: 'Créez un agent sur elevenlabs.io/app/conversational-ai et activez les overrides (System prompt & Voice) dans ses réglages de sécurité.' }),
+                        txt('elevenlabs.live_voice_id', 'Voix du vocal en direct (ID, optionnel)', { placeholder: 'Vide = voix off ci-dessus', hint: 'Laissez vide pour réutiliser la voix off ci-dessus ou celle définie dans votre agent.' }),
                     ],
                 },
             ],

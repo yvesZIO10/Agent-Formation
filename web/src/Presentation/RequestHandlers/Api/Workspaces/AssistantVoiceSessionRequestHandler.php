@@ -68,7 +68,7 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
 
         $this->validator->validateRequest($request, ['sdp' => 'nullable|string|max:65536']);
         $body = (array) $request->getParsedBody();
-        $google = $this->sessions->usesGoogle('assistant');
+        $google = $this->sessions->usesSocket('assistant');
         // Without an offer the browser asks who speaks: Google opens at once, OpenAI waits for its WebRTC offer.
         if (trim((string) ($body['sdp'] ?? '')) === '' && !$google) {
             return new JsonResponse(['transport' => 'webrtc']);

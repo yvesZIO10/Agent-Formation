@@ -66,7 +66,7 @@ class RoleplayAttempts
                 'attempts_remaining' => 0,
                 'max_attempts' => RoleplayScenarioEntity::MAX_ATTEMPTS_CAP,
                 'max_minutes' => RoleplayScenarioEntity::MAX_MINUTES_CAP,
-                'live_transport' => $this->live->usesGoogle('roleplay') ? 'socket' : 'webrtc',
+                'live_transport' => $this->live->usesSocket('roleplay') ? 'socket' : 'webrtc',
             ];
         }
 
@@ -80,7 +80,7 @@ class RoleplayAttempts
             'configured' => true,
             'entitled_roleplay' => $entitled,
             'can_start' => $entitled && $remaining > 0,
-            'live_transport' => $this->live->usesGoogle('roleplay') ? 'socket' : 'webrtc',
+            'live_transport' => $this->live->usesSocket('roleplay') ? 'socket' : 'webrtc',
             'max_attempts' => $maxAttempts,
             'max_minutes' => $maxMinutes,
             'attempts_used' => $used,
@@ -141,8 +141,8 @@ class RoleplayAttempts
         // Pre-flight credit check BEFORE touching any external live voice provider.
         $this->credits->assertCanConsume($workspace, null, $user->getId());
 
-        $usesGoogle = $this->live->usesGoogle('roleplay');
-        if (!$usesGoogle) {
+        $usesSocket = $this->live->usesSocket('roleplay');
+        if (!$usesSocket) {
             $cleanSdp = trim((string) $offerSdp);
             if ($cleanSdp === '' || !str_starts_with($cleanSdp, 'v=0')) {
                 throw new InvalidArgumentException('Offre audio WebRTC manquante ou invalide.');
@@ -154,12 +154,17 @@ class RoleplayAttempts
             ];
         } else {
             $session = $this->live->openRoleplayGoogle($scenario);
+            $isConvAi = ($session['provider'] ?? '') === 'elevenlabs';
             $connection = [
                 'transport' => 'socket',
                 'socket' => $session['socket'],
                 'token' => $session['token'],
-                'handshake' => base64_encode('models/' . $session['model']),
-            ];
+                'handshake' => $isConvAi ? '' : base64_encode('models/' . $session['model']),
+            ] + ($isConvAi ? [
+                'protocol' => 'convai',
+                'instructions' => $session['instructions'] ?? '',
+                'voice_override' => $session['voice_override'] ?? '',
+            ] : []);
         }
 
         // Open per-minute credit meter with strict roleplay duration ceiling (<= 5 min).

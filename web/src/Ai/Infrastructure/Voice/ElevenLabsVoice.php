@@ -29,6 +29,8 @@ final class ElevenLabsVoice implements VoiceSynthesizer
         private ?string $apiKey = null,
         #[Inject('option.elevenlabs.voice_id')]
         private ?string $voice = null,
+        #[Inject('option.elevenlabs.tts_model')]
+        private ?string $model = null,
         private string $baseUrl = 'https://api.elevenlabs.io',
         private ?CreditMeter $meter = null,
     ) {
@@ -87,11 +89,15 @@ final class ElevenLabsVoice implements VoiceSynthesizer
         if (preg_match('/\A[A-Za-z0-9]{8,64}\z/', $voice) !== 1) {
             throw new VoiceUnavailable('Choisissez une voix ElevenLabs dans les réglages.');
         }
+        $model = trim((string) $this->model);
+        if (preg_match('/\A[a-z0-9_\-]{3,64}\z/', $model) !== 1) {
+            $model = self::MODEL;
+        }
         try {
             $response = $this->client()->sendRequest(
                 $this->request('POST', "/v1/text-to-speech/{$voice}?output_format=pcm_" . self::RATE)
                     ->withHeader('Content-Type', 'application/json')
-                    ->withBody($this->streams->createStream(json_encode(['text' => $text, 'model_id' => self::MODEL], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE))),
+                    ->withBody($this->streams->createStream(json_encode(['text' => $text, 'model_id' => $model], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE))),
             );
         } catch (Throwable $e) {
             throw new VoiceUnavailable('ElevenLabs injoignable.', previous: $e);
@@ -101,7 +107,7 @@ final class ElevenLabsVoice implements VoiceSynthesizer
         }
 
         // Crédit unifié: ElevenLabs counts the characters read.
-        $this->meter?->charge('voice', ['elevenlabs:characters' => mb_strlen($text)], self::MODEL);
+        $this->meter?->charge('voice', ['elevenlabs:characters' => mb_strlen($text)], $model);
 
         return Speech::fromPcm((string) $response->getBody(), self::RATE);
     }
