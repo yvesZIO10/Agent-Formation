@@ -23,6 +23,7 @@ use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\Config\Config;
+use Shared\Infrastructure\Helpers\AssetHelper;
 use Shared\Infrastructure\I18n\LocaleSettings;
 use Shared\Infrastructure\Navigation\Registry;
 use Shared\Infrastructure\Performance\PerformanceRecorder;
@@ -46,6 +47,7 @@ class ViewMiddleware implements MiddlewareInterface
         private PerformanceRecorder $performance,
         private LocaleSettings $localeSettings,
         private WorkspaceAccessControl $ac,
+        private AssetHelper $assets,
         #[Inject('version')]
         private string $version,
     ) {
@@ -143,6 +145,12 @@ class ViewMiddleware implements MiddlewareInterface
         // LocaleSettings already carries the `name` alias older themes read.
         $data['locales'] = $this->localeSettings->all();
         $data['locale'] = $request->getAttribute('locale');
+        $localeCode = is_array($data['locale'] ?? null)
+            ? (string) ($data['locale']['code'] ?? 'fr-FR')
+            : 'fr-FR';
+        $data['preload_modules'] = $this->assets->getPreloadModules('resources/assets/js/product/main.jsx');
+        $data['preload_locale'] = $this->assets->getLocaleAssetUrl($localeCode);
+        $data['is_recovery'] = str_contains($request->getUri()->getPath(), '/recovery');
 
         $colors = ['accent', 'accent_content'];
         foreach ($colors as $color) {

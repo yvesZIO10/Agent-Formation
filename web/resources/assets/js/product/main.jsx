@@ -1,9 +1,10 @@
-import { lazy, StrictMode, Suspense } from 'react';
+import { lazy, StrictMode, Suspense, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { __, loadLocaleCatalog } from '../base/translate';
 import { boot, prefetchAccount } from './lib';
+import { prefetchPricing } from './pages/welcome/pricing-data';
 import { EmptyState, Loading } from './common';
 import { Button } from './ui/button';
 import { TooltipHost } from './ui/tooltip';
@@ -117,9 +118,25 @@ const prefix = window.location.pathname.match(/^\/([a-z]{2}-[A-Z]{2})(?=\/|$)/);
 const basename = prefix ? `/${prefix[1]}` : undefined;
 if (prefix) document.cookie = `locale=${prefix[1]}; path=/; max-age=31536000; samesite=lax`;
 
+function ScrollToTop() {
+    const { pathname, hash } = useLocation();
+    useEffect(() => {
+        if (hash) {
+            const target = document.getElementById(hash.slice(1));
+            if (target) {
+                target.scrollIntoView();
+                return;
+            }
+        }
+        window.scrollTo(0, 0);
+    }, [pathname, hash]);
+    return null;
+}
+
 function App() {
     return (
         <BrowserRouter basename={basename}>
+            <ScrollToTop />
             <Suspense fallback={<div className="mx-auto max-w-3xl p-6"><Loading /></div>}>
             <Routes>
                 <Route path="/" element={<Welcome />} />
@@ -252,7 +269,7 @@ function App() {
     );
 }
 
-// Kick off shell, page chunk and `/api/account` in parallel with the locale catalog so boot does not waterfall.
+// Kick off shell, page chunk, editor canvas and initial API calls in parallel with the locale catalog so boot never waterfalls.
 const bootPath = basename ? window.location.pathname.slice(basename.length) || '/' : window.location.pathname;
 if (bootPath.startsWith('/app')) {
     import('./shell').catch(() => {});
@@ -260,6 +277,10 @@ if (bootPath.startsWith('/app')) {
     if (bootPath.startsWith('/app/webinars') || bootPath.startsWith('/app/demos')) import('./pages/webinars').catch(() => {});
     else if (bootPath.startsWith('/app/courses')) import('./pages/courses').catch(() => {});
     else if (bootPath.startsWith('/app/chat')) import('./pages/chat').catch(() => {});
+    else if (bootPath.startsWith('/app/sops/') || bootPath.startsWith('/app/knowledge/sop/')) {
+        import('./pages/sop-studio').catch(() => {});
+        import('./canvas/Canvas.jsx').catch(() => {});
+    }
     else if (bootPath.startsWith('/app/billing')) import('./pages/billing').catch(() => {});
     else if (bootPath.startsWith('/app/account')) import('./pages/account').catch(() => {});
     else if (bootPath === '/app' || bootPath === '/app/') import('./pages/home').catch(() => {});
@@ -267,6 +288,10 @@ if (bootPath.startsWith('/app')) {
     import('./admin/shell').catch(() => {});
     if (boot.signed_in) prefetchAccount().catch(() => {});
     if (bootPath.startsWith('/admin/settings') || bootPath.startsWith('/admin/status')) import('./admin/settings').catch(() => {});
+    else if (bootPath.startsWith('/admin/cms/')) {
+        import('./admin/cms').catch(() => {});
+        import('./canvas/Canvas.jsx').catch(() => {});
+    }
     else if (bootPath.startsWith('/admin/cms')) import('./admin/cms').catch(() => {});
     else if (bootPath.startsWith('/admin/contacts')) import('./admin/contacts').catch(() => {});
     else if (bootPath.startsWith('/admin/models') || bootPath.startsWith('/admin/credits')) import('./admin/models').catch(() => {});
@@ -274,6 +299,22 @@ if (bootPath.startsWith('/app')) {
     else if (bootPath === '/admin' || bootPath === '/admin/') import('./admin/dashboard').catch(() => {});
 } else if (bootPath === '/') {
     import('./pages/welcome').catch(() => {});
+    prefetchPricing().catch(() => {});
+} else if (bootPath === '/tarifs') {
+    import('./pages/tarifs').catch(() => {});
+    prefetchPricing().catch(() => {});
+} else if (/^\/(guides|aide|nouveautes|webinaires)(\/|$)/.test(bootPath)) {
+    import('./pages/resources').catch(() => {});
+} else if (bootPath === '/contact') {
+    import('./pages/contact').catch(() => {});
+} else if (bootPath === '/securite') {
+    import('./pages/securite').catch(() => {});
+} else if (bootPath.startsWith('/produit/')) {
+    import('./pages/modules/ModulePage').catch(() => {});
+} else if (bootPath.startsWith('/solutions/')) {
+    import('./pages/solutions/SolutionPage').catch(() => {});
+} else if (bootPath === '/login' || bootPath === '/signup' || bootPath.startsWith('/recovery')) {
+    import('./pages/auth').catch(() => {});
 }
 
 loadLocaleCatalog(boot.locale).finally(() => {

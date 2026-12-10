@@ -1,8 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { cn } from '../lib';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu';
 import { Badge, badgeLink } from './misc';
+
+const SPA_MENU_ROUTE = /^\/(?:$|tarifs|contact|securite|login|signup|guides(?:\/[^.#?]+)?|aide(?:\/[^.#?]+)?|nouveautes|webinaires|produit\/[^#?]+|solutions\/[^#?]+|formations(?:\/.*)?)(?:\?.*)?$/;
+
+function MenuLink({ href, onNavigate, children, ...props }) {
+    if (typeof href === 'string' && SPA_MENU_ROUTE.test(href)) {
+        return <Link to={href} onClick={onNavigate} {...props}>{children}</Link>;
+    }
+    return <a href={href} onClick={onNavigate} {...props}>{children}</a>;
+}
 
 /**
  * A menu of the public header that opens wide, as on Firecrawl: titled columns separated by hairlines, each entry
@@ -49,19 +59,19 @@ export function MegaMenu({ menu, triggerClassName }) {
                             return (
                                 <div key={item.href} className="group/item flex flex-col gap-2 border-b border-hairline px-3 py-2 last:border-b-0 dark:border-white/[0.08]">
                                     <DropdownMenuItem asChild className="h-auto items-start gap-3 rounded-lg px-3 py-2.5 data-[highlighted]:bg-fill-1 [&_svg]:size-[18px]">
-                                        <a href={item.href}>
+                                        <MenuLink href={item.href} onNavigate={() => setOpen(false)}>
                                             {Icon && <Icon className="mt-0.5 shrink-0 !text-[#FA5D19]" strokeWidth={1.75} aria-hidden />}
                                             <span className="grid min-w-0 gap-0.5">
                                                 <span className="text-[15px] font-medium text-label-1 transition-colors group-hover/item:text-[#FA5D19]">{item.label}</span>
                                                 {item.text && <span className="text-sm leading-5 text-label-2">{item.text}</span>}
                                             </span>
-                                        </a>
+                                        </MenuLink>
                                     </DropdownMenuItem>
                                     {item.tags?.length > 0 && (
                                         <div className="flex flex-wrap gap-1.5 pb-1 pl-[42px]">
                                             {item.tags.map((tag) => (
                                                 <DropdownMenuItem key={tag.href} asChild className={cn(badgeLink, 'h-auto gap-1 px-2 py-0.5 data-[highlighted]:bg-fill-1 [&_svg]:size-3')}>
-                                                    <a href={tag.href}>{tag.label}<ArrowUpRight aria-hidden /></a>
+                                                    <MenuLink href={tag.href} onNavigate={() => setOpen(false)}>{tag.label}<ArrowUpRight aria-hidden /></MenuLink>
                                                 </DropdownMenuItem>
                                             ))}
                                         </div>
@@ -85,12 +95,12 @@ export function MegaMenu({ menu, triggerClassName }) {
                                         : 'border-b border-hairline last:border-b-0 data-[highlighted]:bg-fill-1 dark:border-white/[0.08]',
                                 )}
                             >
-                                <a href={f.href}>
+                                <MenuLink href={f.href} onNavigate={() => setOpen(false)}>
                                     <ArrowUpRight className="absolute right-5 top-5 transition-transform group-hover/feat:-translate-y-0.5 group-hover/feat:translate-x-0.5" aria-hidden />
                                     {f.badge && <Badge variant="outline" className={cn(f.accent ? 'border-white/60 text-white' : 'border-[#FA5D19]/40 bg-[#FA5D19]/10 text-[#FA5D19]')}>{f.badge}</Badge>}
                                     <span className={cn('font-editorial text-[22px] leading-tight', f.accent ? 'text-white' : 'text-label-1')}>{f.title}</span>
                                     {f.text && <span className={cn('text-sm leading-5', f.accent ? 'text-white/85' : 'text-label-2')}>{f.text}</span>}
-                                </a>
+                                </MenuLink>
                             </DropdownMenuItem>
                         ))}
                     </div>

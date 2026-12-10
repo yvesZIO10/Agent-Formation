@@ -41,10 +41,21 @@
   {% endif %}
   <base href="/">
   <link rel="icon" href="/assets/favicon.svg?v=6" type="image/svg+xml">
-  {# External, not inline: the password reset page forbids inline scripts. #}
+  {# Inline theme bootstrap saves a render-blocking HTTP RTT; keep external on /recovery where strict CSP forbids inline scripts. #}
+  {% if is_recovery|default(false) %}
   <script src="/theme.js"></script>
+  {% else %}
+  <script>(function(){var d=window.matchMedia('(prefers-color-scheme: dark)').matches,p=null;try{p=localStorage.getItem('mode_preference')}catch(e){}document.documentElement.dataset.mode=p==='dark'||p==='light'?p:(d?'dark':'light')})();</script>
+  {% endif %}
   {% if env.HMR is defined and env.HMR %}
   <script type="module" src="{{ '/@vite/client'|asset }}"></script>
+  {% else %}
+  {% for mod in preload_modules|default([]) %}
+  <link rel="modulepreload" href="{{ mod }}">
+  {% endfor %}
+  {% if preload_locale|default(null) %}
+  <link rel="preload" href="{{ preload_locale }}" as="fetch" crossorigin="anonymous">
+  {% endif %}
   {% endif %}
   <link rel="stylesheet" href="{{ '/resources/assets/css/product.css'|asset }}">
   {# The audience tools of Settings › Script tags, on the public marketing pages only (page.url: never the password

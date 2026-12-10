@@ -3,11 +3,34 @@
 import { Remarkable } from 'remarkable';
 import { getHighlighter, normalizeHighlightLanguage } from '../base/highlight.js';
 import { linkify } from 'remarkable/linkify';
-import katex from 'katex';
 import { __ } from '../base/translate.js';
 
 const hljs = getHighlighter();
 
+let katexLib = null;
+let katexLoader = null;
+
+/** Lazily loads KaTeX (~270 KB) only when a rendered document actually contains math delimiters. */
+export function loadKatex() {
+    if (katexLib) {
+        return Promise.resolve(katexLib);
+    }
+    if (!katexLoader) {
+        katexLoader = import('katex').then((m) => {
+            katexLib = m.default || m;
+            return katexLib;
+        });
+    }
+    return katexLoader;
+}
+
+function escapeHtmlBasic(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
 
 const rkatex = (md) => {
     const inlineStart = '\\(';
@@ -16,13 +39,19 @@ const rkatex = (md) => {
     const blockEnd = '\\]';
 
     /**
-     * Render the contents as KaTeX
+     * Render the contents as KaTeX when already loaded, otherwise emit a lightweight
+     * placeholder hydrated asynchronously by `ChatMarkdown` once `loadKatex()` resolves.
      */
-    const renderKatex = (source, displayMode) => katex.renderToString(source, {
-        displayMode: displayMode,
-        throwOnError: false,
-        output: 'mathml'
-    });
+    const renderKatex = (source, displayMode) => {
+        if (katexLib) {
+            return katexLib.renderToString(source, {
+                displayMode: displayMode,
+                throwOnError: false,
+                output: 'mathml',
+            });
+        }
+        return `<span class="katex-pending" data-katex="${encodeURIComponent(source)}" data-katex-display="${displayMode ? '1' : '0'}">${escapeHtmlBasic(source)}</span>`;
+    };
 
     /**
      * Parse block KaTeX delimited by \[ and \]

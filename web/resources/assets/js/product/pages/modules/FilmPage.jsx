@@ -18,20 +18,29 @@ export const mono = 'font-mono text-[10px] uppercase tracking-[0.1em]';
 export function useSeen(ref, { live = false, threshold = 0.3 } = {}) {
     const [seen, setSeen] = useState(false);
     useEffect(() => {
+        const el = ref.current;
+        if (!el) return undefined;
+        // Above-the-fold elements must appear immediately on mount without waiting for an IO tick.
+        const rect = el.getBoundingClientRect();
+        if (rect.top < window.innerHeight && rect.bottom > 0) {
+            setSeen(true);
+            if (!live) return undefined;
+        }
         const io = new IntersectionObserver(([e]) => {
             if (e.isIntersecting) { setSeen(true); if (!live) io.disconnect(); } else if (live) setSeen(false);
         }, { threshold });
-        io.observe(ref.current);
+        io.observe(el);
         return () => io.disconnect();
     }, [live, threshold]);
     return seen;
 }
 
-/** rises into place the first time it is seen */
-export function Reveal({ children, delay = 0, className }) {
-    const ref = useRef(null), seen = useSeen(ref, { threshold: 0.15 });
+/** rises into place the first time it is seen (pass `immediate` for above-the-fold heroes) */
+export function Reveal({ children, delay = 0, immediate = false, className }) {
+    const ref = useRef(null), seen = useSeen(ref, { threshold: 0.1 });
+    const visible = immediate || seen;
     return (
-        <div ref={ref} className={cn('transition-all duration-700 ease-[cubic-bezier(.2,.7,.2,1)] motion-reduce:transition-none', seen ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0 motion-reduce:translate-y-0 motion-reduce:opacity-100', className)} style={{ transitionDelay: `${delay}ms` }}>
+        <div ref={ref} className={cn('transition-all duration-500 ease-[cubic-bezier(.2,.7,.2,1)] motion-reduce:transition-none', visible ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0 motion-reduce:translate-y-0 motion-reduce:opacity-100', className)} style={{ transitionDelay: `${immediate ? 0 : delay}ms` }}>
             {children}
         </div>
     );

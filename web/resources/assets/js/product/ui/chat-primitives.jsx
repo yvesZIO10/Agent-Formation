@@ -4,7 +4,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { markdownToProductHtml } from '../../base/markdown';
+import { loadKatex, markdownToProductHtml } from '../../base/markdown';
 import { cn, api, humanError, meterVoice, upload } from '../lib';
 import { Button } from './button';
 import { createRealtimeBuffer, isRealtimeQuotaOrAuthError, joinDictation, localeForSpeechRecognition, shortLanguageCode } from './dictation-helpers';
@@ -87,6 +87,33 @@ export function ChatMarkdown({ text, scope = '', compact = false, citations = nu
         const rendered = markdownToProductHtml(text || '', scope);
         return citations?.length ? injectCitations(rendered, citations) : rendered;
     }, [text, scope, citations]);
+
+    // Lazily load KaTeX (~270 KB) only when a document actually contains LaTeX math spans.
+    useEffect(() => {
+        const root = ref.current;
+        if (!root) {
+            return undefined;
+        }
+        const pending = [...root.querySelectorAll('.katex-pending[data-katex]')];
+        if (pending.length === 0) {
+            return undefined;
+        }
+        let cancelled = false;
+        loadKatex().then((katex) => {
+            if (cancelled) return;
+            for (const el of pending) {
+                const source = decodeURIComponent(el.getAttribute('data-katex') || '');
+                const displayMode = el.getAttribute('data-katex-display') === '1';
+                try {
+                    el.innerHTML = katex.renderToString(source, { displayMode, throwOnError: false, output: 'mathml' });
+                    el.classList.remove('katex-pending');
+                } catch {
+                    // Keep escaped source text on invalid TeX.
+                }
+            }
+        }).catch(() => {});
+        return () => { cancelled = true; };
+    }, [html]);
 
     // Lazily render any ```mermaid``` blocks into inline SVG diagrams without adding to initial bundle.
     useEffect(() => {
