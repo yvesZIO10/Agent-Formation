@@ -7,32 +7,48 @@ import {
     ArrowUpRight,
     BookOpen,
     Check,
+    CheckCircle2,
+    ChevronDown,
     Code2,
+    Copy,
     Eye,
+    EyeOff,
     FileText,
     Globe,
     Image as ImageIcon,
     LifeBuoy,
+    Loader2,
     PanelRight,
     Pencil,
     Plus,
     RotateCcw,
     Save,
-    Search,
     SlidersHorizontal,
     Sparkles,
     Trash2,
+    X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDialog, EmptyState, FormError, LoadError, Loading, PageHeader } from '../common';
 import { cn, humanError, upload, useResource, useSubmit } from '../lib';
+import { UnfoldSidebar } from '../shell';
 import { Button } from '../ui/button';
 import { ChatMarkdown } from '../ui/chat-primitives';
+import { DatePicker, longDay } from '../ui/date-picker';
 import { Dialog, DialogContent } from '../ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '../ui/dropdown-menu';
 import { IconButton } from '../ui/icon-button';
-import { Input, Label, NumberInput, Textarea } from '../ui/input';
-import { Alert, Badge, Card, badgeLink } from '../ui/misc';
+import { Input, Label, NumberInput, SearchField, Textarea } from '../ui/input';
+import { Alert, Badge, Card } from '../ui/misc';
 import { Select } from '../ui/select';
+import { Tooltip } from '../ui/tooltip';
 import { adminApi } from './lib';
 
 const DocumentEditor = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.DocumentEditor })));
@@ -348,16 +364,13 @@ export function CmsList() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                    <div className="relative w-56">
-                        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-label-3" aria-hidden />
-                        <Input
-                            value={query}
-                            onChange={(e) => setQuery(e.target.value)}
-                            placeholder="Rechercher un article…"
-                            className="pl-8"
-                            aria-label="Rechercher un article"
-                        />
-                    </div>
+                    <SearchField
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                        placeholder="Rechercher un article…"
+                        aria-label="Rechercher un article"
+                        className="w-56"
+                    />
                     <Select
                         aria-label="Filtrer par statut"
                         value={status}
@@ -461,8 +474,9 @@ export function CmsList() {
 }
 
 /**
- * Advanced CMS Article Editor (`/admin/cms/:id`), powered by SOP Studio's rich `DocumentEditor`
- * (TipTap WYSIWYG + slash commands + inline AI rewrite + Mermaid + image uploads + live showcase preview + AI drafting drawer).
+ * Advanced CMS Article Editor (`/admin/cms/:id`), powered by SOP Studio's Claude-like
+ * editorial workspace (ultra-minimal header, centered page, floating bottom dock,
+ * TipTap WYSIWYG + slash commands + inline AI rewrite + Mermaid + image uploads + docked SEO & AI drawers).
  */
 export function CmsEditor() {
     const { id } = useParams();
@@ -473,14 +487,18 @@ export function CmsEditor() {
     const [form, setForm] = useState(null);
     const [dirty, setDirty] = useState(false);
     const [viewMode, setViewMode] = useState('visual'); // 'visual' | 'preview' | 'markdown'
-    const [sideTab, setSideTab] = useState('meta'); // 'meta' | 'ai' | null
+    const [sideTab, setSideTab] = useState(null); // 'meta' | 'ai' | null
     const [editorKey, setEditorKey] = useState(0);
     const [aiPrompt, setAiPrompt] = useState('');
     const [aiBusy, setAiBusy] = useState(false);
     const [previousContent, setPreviousContent] = useState(null);
     const [uploadingImage, setUploadingImage] = useState(false);
+    const [createOpen, setCreateOpen] = useState(false);
+    const [deleteOpen, setDeleteOpen] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const fileInputRef = useRef(null);
     const pendingEditorRef = useRef(null);
+    const saveRef = useRef(null);
 
     useEffect(() => {
         if (article && (!form || form.id !== article.id)) {
@@ -497,6 +515,7 @@ export function CmsEditor() {
                 public_path: article.public_path,
             });
             setDirty(false);
+            setPreviousContent(null);
             setEditorKey((k) => k + 1);
         }
     }, [article]);
@@ -535,6 +554,21 @@ export function CmsEditor() {
                 : 'Modifications enregistrées.',
         );
     });
+
+    saveRef.current = saveSubmission;
+
+    useEffect(() => {
+        const onKeyDown = (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+                e.preventDefault();
+                if (!saveRef.current?.busy) {
+                    saveRef.current?.submit();
+                }
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, []);
 
     const handleInlineAssist = useCallback(async (body, onText) => {
         if (!form) return;
@@ -578,7 +612,7 @@ export function CmsEditor() {
     };
 
     const triggerImageUpload = useCallback((editorInstance = null) => {
-        pendingEditorRef.current = editorInstance;
+        pendingEditorRef.current = editorInstance && typeof editorInstance.chain === 'function' ? editorInstance : null;
         fileInputRef.current?.click();
     }, []);
 
@@ -636,27 +670,84 @@ export function CmsEditor() {
     ], [triggerImageUpload]);
 
     const handleDelete = async () => {
-        if (!form) return;
+        if (!form || deleting) return;
+        setDeleting(true);
         try {
             await adminApi('DELETE', `/cms/articles/${form.id}`);
             toast.success('Article supprimé.');
+            setDeleteOpen(false);
             navigate('/admin/cms');
         } catch (err) {
             toast.error(humanError(err));
+        } finally {
+            setDeleting(false);
         }
     };
 
-    if (loading && !form) return <Loading rows={6} />;
-    if (error && !form) return <LoadError error={error} retry={reload} />;
+    const switchView = (next) => {
+        if (next === 'visual' && viewMode === 'markdown') {
+            setEditorKey((k) => k + 1);
+        }
+        setViewMode(next);
+    };
+
+    const copyMarkdown = () => {
+        if (!form) return;
+        navigator.clipboard?.writeText(form.content || '')
+            .then(() => toast.success('Markdown copié.'))
+            .catch(() => {});
+    };
+
+    if (loading && !form) {
+        return <div className="mx-auto w-full max-w-4xl p-6"><Loading rows={6} /></div>;
+    }
+    if (error && !form) {
+        return <div className="mx-auto w-full max-w-4xl p-6"><LoadError error={error} retry={reload} /></div>;
+    }
     if (!form) return null;
 
     const published = form.status === 'published';
+    const sectionMeta = SECTION_META[form.section] || SECTION_META.aide;
     const previewPath = form.section === 'nouveautes'
         ? `/nouveautes#${form.slug}`
         : `/${form.section}/${form.slug}`;
+    const saveLabel = saveSubmission.busy
+        ? 'Enregistrement…'
+        : dirty
+            ? 'Modifications non enregistrées'
+            : 'Enregistré';
+
+    const modeMeta = viewMode === 'preview'
+        ? { label: 'Aperçu vitrine', icon: Eye }
+        : viewMode === 'markdown'
+            ? { label: 'Markdown', icon: Code2 }
+            : { label: 'Éditeur', icon: Pencil };
+    const ModeIcon = modeMeta.icon;
+
+    const dockExtraItems = (
+        <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem className="whitespace-nowrap" onSelect={() => setSideTab((t) => (t === 'meta' ? null : 'meta'))}>
+                <SlidersHorizontal /><span>Métadonnées & SEO</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem className="whitespace-nowrap" onSelect={() => switchView('preview')}>
+                <Eye /><span>Aperçu vitrine</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem className="whitespace-nowrap" onSelect={() => switchView('markdown')}>
+                <Code2 /><span>Source Markdown</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem className="whitespace-nowrap" onSelect={copyMarkdown}>
+                <Copy /><span>Copier le Markdown</span>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem destructive className="whitespace-nowrap" onSelect={() => setDeleteOpen(true)}>
+                <Trash2 /><span>Supprimer l’article</span>
+            </DropdownMenuItem>
+        </>
+    );
 
     return (
-        <div className="grid gap-4">
+        <div className="flex h-full min-h-0 overflow-hidden bg-surface" data-testid="cms-studio">
             <input
                 ref={fileInputRef}
                 type="file"
@@ -665,131 +756,305 @@ export function CmsEditor() {
                 onChange={onImageSelected}
             />
 
-            {/* Top Studio Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-3">
-                <div className="flex flex-wrap items-center gap-2">
-                    <Link to="/admin/cms" className={badgeLink}>
-                        <ArrowLeft className="size-4" aria-hidden />CMS
-                    </Link>
-                    <Badge variant={published ? 'success' : 'outline'}>
-                        {published ? 'Publié' : 'Brouillon'}
-                    </Badge>
-                    {dirty && <span className="text-xs text-warning">Modifications non enregistrées</span>}
-                </div>
+            {/* LEFT PANE: Ultra-minimal Claude-style Top Bar + Centered Editorial Canvas */}
+            <section className={cn('flex min-w-0 flex-1 flex-col bg-surface', sideTab && 'hidden md:flex')}>
+                <header className="flex h-12 shrink-0 flex-nowrap items-center gap-2 border-b border-hairline px-3 sm:px-4">
+                    <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+                        <UnfoldSidebar />
+                        <Tooltip label="CMS Site vitrine" side="bottom">
+                            <Button asChild variant="ghost" size="icon-sm" className="shrink-0 text-label-2 hover:text-label-1">
+                                <Link to="/admin/cms" aria-label="Retour au CMS">
+                                    <ArrowLeft className="size-4" />
+                                </Link>
+                            </Button>
+                        </Tooltip>
 
-                <div className="flex flex-wrap items-center gap-2">
-                    <div className="inline-flex rounded-lg border border-hairline bg-fill-1 p-0.5 text-xs">
-                        {[
-                            { id: 'visual', label: 'Éditeur', icon: Pencil },
-                            { id: 'preview', label: 'Aperçu vitrine', icon: Eye },
-                            { id: 'markdown', label: 'Markdown', icon: Code2 },
-                        ].map(({ id: m, label, icon: Icon }) => (
-                            <button
-                                key={m}
-                                type="button"
-                                onClick={() => {
-                                    if (m === 'visual' && viewMode === 'markdown') {
-                                        setEditorKey((k) => k + 1);
-                                    }
-                                    setViewMode(m);
-                                }}
-                                className={cn(
-                                    'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors',
-                                    viewMode === m ? 'bg-surface text-label-1 shadow-xs' : 'text-label-3 hover:text-label-1',
-                                )}
+                        {/* Document Title Menu (`Titre ▾`) consolidating view modes, image, SEO, live site, unpublish & delete */}
+                        <DropdownMenu modal={false}>
+                            <DropdownMenuTrigger
+                                className="inline-flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-label-1 transition-colors hover:bg-fill-1 data-[state=open]:bg-fill-1"
+                                data-testid="cms-title-menu"
                             >
-                                <Icon className="size-3.5" aria-hidden />
-                                {label}
+                                <FileText className="size-4 shrink-0 text-label-3" aria-hidden />
+                                <span className="truncate">{form.title || 'Sans titre'}</span>
+                                <ChevronDown className="size-3.5 shrink-0 text-label-3" aria-hidden />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start" className="w-auto min-w-[264px]">
+                                <DropdownMenuLabel className="flex items-center justify-between gap-3 text-xs font-normal text-label-3">
+                                    <span className="inline-flex items-center gap-1.5">
+                                        <span className={cn('size-2 rounded-full', published ? 'bg-success' : 'bg-label-3')} />
+                                        {published ? 'Publié' : 'Brouillon'} · {sectionMeta.label}
+                                    </span>
+                                    <span>{saveSubmission.busy ? 'Enregistrement…' : dirty ? 'Non enregistré' : 'Enregistré'}</span>
+                                </DropdownMenuLabel>
+                                <DropdownMenuSeparator />
+
+                                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => switchView('visual')}>
+                                    <Pencil /><span>Éditeur visuel</span>
+                                    {viewMode === 'visual' && <Check className="ml-auto text-primary" />}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => switchView('preview')}>
+                                    <Eye /><span>Aperçu vitrine</span>
+                                    {viewMode === 'preview' && <Check className="ml-auto text-primary" />}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => switchView('markdown')}>
+                                    <Code2 /><span>Source Markdown</span>
+                                    {viewMode === 'markdown' && <Check className="ml-auto text-primary" />}
+                                </DropdownMenuItem>
+
+                                <DropdownMenuSeparator />
+
+                                <DropdownMenuItem className="whitespace-nowrap" disabled={uploadingImage} onSelect={() => triggerImageUpload(null)}>
+                                    <ImageIcon /><span>{uploadingImage ? 'Téléversement…' : 'Insérer une image'}</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => setSideTab((t) => (t === 'meta' ? null : 'meta'))}>
+                                    <SlidersHorizontal /><span>Métadonnées & SEO</span>
+                                    {sideTab === 'meta' && <Check className="ml-auto text-primary" />}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem className="whitespace-nowrap" onSelect={copyMarkdown}>
+                                    <Copy /><span>Copier le Markdown</span>
+                                </DropdownMenuItem>
+
+                                <DropdownMenuSeparator />
+
+                                {!published && (
+                                    <DropdownMenuItem className="whitespace-nowrap" disabled={saveSubmission.busy} onSelect={() => saveSubmission.submit()}>
+                                        <Save /><span>Enregistrer le brouillon</span>
+                                        <span className="ml-auto pl-4 text-[11px] text-label-3">Ctrl+S</span>
+                                    </DropdownMenuItem>
+                                )}
+                                {published && (
+                                    <>
+                                        <DropdownMenuItem asChild className="whitespace-nowrap">
+                                            <a href={previewPath} target="_blank" rel="noreferrer">
+                                                <Globe /><span>Voir sur le site</span>
+                                                <ArrowUpRight className="ml-auto size-3.5 shrink-0 text-label-3" />
+                                            </a>
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem className="whitespace-nowrap" disabled={saveSubmission.busy} onSelect={() => saveSubmission.submit('draft')}>
+                                            <EyeOff /><span>Repasser en brouillon</span>
+                                        </DropdownMenuItem>
+                                    </>
+                                )}
+
+                                <DropdownMenuSeparator />
+
+                                <DropdownMenuItem
+                                    destructive
+                                    className="whitespace-nowrap"
+                                    onSelect={() => setDeleteOpen(true)}
+                                    data-testid="cms-delete-btn"
+                                >
+                                    <Trash2 /><span>Supprimer l’article</span>
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+
+                        {/* Quick "+" button next to title (exact Claude header pattern) */}
+                        <Tooltip label="Nouvel article" side="bottom">
+                            <button
+                                type="button"
+                                onClick={() => setCreateOpen(true)}
+                                aria-label="Nouvel article"
+                                data-testid="cms-new-btn"
+                                className="grid size-7 shrink-0 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                            >
+                                <Plus className="size-4" />
                             </button>
-                        ))}
+                        </Tooltip>
                     </div>
 
-                    <Button type="button" variant="outline" size="sm" busy={uploadingImage} onClick={() => triggerImageUpload(null)}>
-                        <ImageIcon aria-hidden />Image
-                    </Button>
+                    {/* Right side: ONLY quiet Claude-like controls — Status · SEO · Save/Publish · Assistant IA */}
+                    <div className="ml-auto flex shrink-0 items-center justify-end gap-1.5">
+                        <Tooltip label={saveLabel} side="bottom">
+                            <span className="grid size-7 shrink-0 place-items-center text-label-3" aria-label={saveLabel}>
+                                {saveSubmission.busy ? (
+                                    <Loader2 className="size-3.5 animate-spin text-label-2" />
+                                ) : dirty ? (
+                                    <span className="size-2 rounded-full bg-primary" />
+                                ) : (
+                                    <CheckCircle2 className="size-4 text-success" />
+                                )}
+                            </span>
+                        </Tooltip>
 
-                    <Button
-                        type="button"
-                        variant={sideTab === 'ai' ? 'secondary' : 'outline'}
-                        size="sm"
-                        onClick={() => setSideTab((t) => (t === 'ai' ? null : 'ai'))}
-                    >
-                        <Sparkles aria-hidden />Assistant IA
-                    </Button>
+                        <Tooltip label="Métadonnées & SEO" side="bottom">
+                            <button
+                                type="button"
+                                onClick={() => setSideTab((t) => (t === 'meta' ? null : 'meta'))}
+                                aria-label="Métadonnées & SEO"
+                                aria-pressed={sideTab === 'meta'}
+                                data-testid="cms-toggle-seo"
+                                className={cn(
+                                    'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-medium transition-colors sm:px-2.5',
+                                    sideTab === 'meta'
+                                        ? 'bg-fill-2 text-label-1'
+                                        : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
+                                )}
+                            >
+                                <SlidersHorizontal className="size-3.5" />
+                                <span className={cn(sideTab ? 'hidden xl:inline' : 'hidden sm:inline')}>SEO</span>
+                            </button>
+                        </Tooltip>
 
-                    <Button
-                        type="button"
-                        variant={sideTab === 'meta' ? 'secondary' : 'outline'}
-                        size="sm"
-                        onClick={() => setSideTab((t) => (t === 'meta' ? null : 'meta'))}
-                    >
-                        <SlidersHorizontal aria-hidden />SEO
-                    </Button>
+                        {!published && dirty && (
+                            <Tooltip label="Enregistrer le brouillon (Ctrl+S)" side="bottom">
+                                <button
+                                    type="button"
+                                    disabled={saveSubmission.busy}
+                                    onClick={() => saveSubmission.submit()}
+                                    data-testid="cms-save-draft-btn"
+                                    className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-medium text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 disabled:opacity-40 sm:px-2.5"
+                                >
+                                    <span>Enregistrer</span>
+                                </button>
+                            </Tooltip>
+                        )}
 
-                    {published && (
-                        <Button asChild variant="outline" size="sm">
-                            <a href={previewPath} target="_blank" rel="noreferrer">
-                                Voir<ArrowUpRight aria-hidden />
-                            </a>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant={!published || dirty ? 'default' : 'ghost'}
+                            busy={saveSubmission.busy}
+                            onClick={() => saveSubmission.submit(published ? undefined : 'published')}
+                            data-testid="cms-primary-save-btn"
+                            className={cn(
+                                'shrink-0 whitespace-nowrap',
+                                published && !dirty && 'text-label-2 hover:text-label-1',
+                            )}
+                        >
+                            {!saveSubmission.busy && <Check className="size-3.5" aria-hidden />}
+                            <span>{published ? 'Enregistrer' : 'Publier'}</span>
                         </Button>
-                    )}
 
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        busy={saveSubmission.busy}
-                        onClick={() => saveSubmission.submit(published ? 'draft' : 'published')}
-                    >
-                        {published ? 'Dépublier' : 'Publier'}
-                    </Button>
+                        <Tooltip label={sideTab === 'ai' ? 'Masquer l’assistant IA' : 'Assistant rédactionnel IA'} side="bottom">
+                            <button
+                                type="button"
+                                onClick={() => setSideTab((t) => (t === 'ai' ? null : 'ai'))}
+                                aria-label={sideTab === 'ai' ? 'Masquer l’assistant IA' : 'Assistant rédactionnel IA'}
+                                aria-pressed={sideTab === 'ai'}
+                                data-testid="cms-toggle-ai"
+                                className={cn(
+                                    'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-medium transition-colors sm:px-2.5',
+                                    sideTab === 'ai'
+                                        ? 'bg-fill-2 text-label-1'
+                                        : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
+                                )}
+                            >
+                                <PanelRight className="size-3.5" />
+                                <span className={cn(sideTab ? 'hidden xl:inline' : 'hidden sm:inline')}>
+                                    {sideTab === 'ai' ? 'Masquer l’IA' : 'Assistant IA'}
+                                </span>
+                            </button>
+                        </Tooltip>
+                    </div>
+                </header>
 
-                    <Button
-                        type="button"
-                        size="sm"
-                        busy={saveSubmission.busy}
-                        onClick={() => saveSubmission.submit()}
-                    >
-                        <Save aria-hidden />Enregistrer
-                    </Button>
+                {saveSubmission.error && (
+                    <div className="mx-auto w-full max-w-[820px] px-4 pt-3 sm:px-8">
+                        <FormError submission={saveSubmission} />
+                    </div>
+                )}
+
+                {/* Dedicated borderless corner bar above the scroll area: quiet route + single mode dropdown */}
+                <div className="flex h-11 shrink-0 items-center justify-between gap-2 px-4 pt-2">
+                    <div className="flex min-w-0 items-center gap-2 text-xs text-label-3">
+                        <span className={cn('size-1.5 shrink-0 rounded-full', published ? 'bg-success' : 'bg-label-3')} aria-hidden />
+                        {published ? (
+                            <a
+                                href={previewPath}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex min-w-0 items-center gap-1 truncate font-mono transition-colors hover:text-label-1"
+                            >
+                                <span className="truncate">{sectionMeta.label} · {previewPath}</span>
+                                <ArrowUpRight className="size-3 shrink-0" aria-hidden />
+                            </a>
+                        ) : (
+                            <span className="truncate font-mono">Brouillon · {sectionMeta.label} · {previewPath}</span>
+                        )}
+                    </div>
+
+                    <DropdownMenu modal={false}>
+                        <DropdownMenuTrigger
+                            className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-stroke/80 bg-surface px-2.5 text-xs font-medium text-label-1 shadow-2xs transition-colors hover:bg-fill-1 data-[state=open]:bg-fill-1"
+                            data-testid="cms-mode-dropdown"
+                        >
+                            <ModeIcon className="size-3.5 text-label-2" aria-hidden />
+                            <span>{modeMeta.label}</span>
+                            <ChevronDown className="size-3 text-label-3" aria-hidden />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-48">
+                            <DropdownMenuItem className="whitespace-nowrap" onSelect={() => switchView('visual')}>
+                                <Pencil /><span>Éditeur visuel</span>
+                                {viewMode === 'visual' && <Check className="ml-auto text-primary" />}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem className="whitespace-nowrap" onSelect={() => switchView('preview')}>
+                                <Eye /><span>Aperçu vitrine</span>
+                                {viewMode === 'preview' && <Check className="ml-auto text-primary" />}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem className="whitespace-nowrap" onSelect={() => switchView('markdown')}>
+                                <Code2 /><span>Source Markdown</span>
+                                {viewMode === 'markdown' && <Check className="ml-auto text-primary" />}
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 </div>
-            </div>
 
-            <FormError submission={saveSubmission} />
-
-            {/* Editor + Side Drawer Grid */}
-            <div className={cn('grid gap-5', sideTab ? 'lg:grid-cols-[minmax(0,1fr)_340px]' : 'grid-cols-1')}>
-                <Card className="min-w-0 overflow-hidden">
+                {/* Centered Document Surface */}
+                <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
                     {viewMode === 'visual' && (
-                        <Suspense fallback={<div className="p-6"><Loading rows={6} /></div>}>
+                        <Suspense fallback={<div className="mx-auto w-full max-w-[820px] p-8"><Loading rows={6} /></div>}>
                             <DocumentEditor
                                 key={`${form.id}-${editorKey}`}
                                 content={form.content}
                                 onChange={(md) => patchField('content', md)}
                                 onSave={() => saveSubmission.submit()}
                                 assist={handleInlineAssist}
+                                hideTopBar
+                                dock={{
+                                    onInsertImage: () => triggerImageUpload(null),
+                                    onToggleAi: () => setSideTab((t) => (t === 'ai' ? null : 'ai')),
+                                    aiOpen: sideTab === 'ai',
+                                    moreItems: dockExtraItems,
+                                }}
                                 slashItems={slashItems}
                                 autofocus={false}
+                                pageClassName="mx-auto w-full max-w-[820px]"
                                 placeholder="Rédigez votre article, ou tapez / pour insérer un bloc (titre, liste, tableau, schéma Mermaid, image)…"
                                 pageHeader={(
-                                    <div className="border-b border-hairline px-8 pt-6 pb-5">
-                                        <p className="mb-2 font-mono text-xs uppercase tracking-wider text-primary">
-                                            {SECTION_META[form.section]?.label || 'CMS'} · {previewPath}
-                                        </p>
-                                        <input
-                                            type="text"
+                                    <div className="grid gap-2 px-8 pt-4 pb-2 sm:pt-6" data-page-header>
+                                        <textarea
+                                            rows={1}
                                             value={form.title}
-                                            onChange={(e) => patchField('title', e.target.value)}
+                                            ref={(el) => {
+                                                if (!el) return;
+                                                el.style.height = 'auto';
+                                                el.style.height = `${el.scrollHeight}px`;
+                                            }}
+                                            onChange={(e) => {
+                                                e.target.style.height = 'auto';
+                                                e.target.style.height = `${e.target.scrollHeight}px`;
+                                                patchField('title', e.target.value.replace(/\r?\n/g, ' '));
+                                            }}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter') {
+                                                    e.preventDefault();
+                                                    e.currentTarget.blur();
+                                                    document.querySelector('[data-testid="canvas-editor"]')?.focus();
+                                                }
+                                            }}
                                             placeholder="Titre de l’article…"
-                                            className="w-full bg-transparent font-editorial text-2xl font-medium tracking-tight text-label-1 outline-none placeholder:text-label-4 sm:text-3xl"
                                             aria-label="Titre de l’article"
+                                            style={{ fontFamily: 'var(--font-editorial)' }}
+                                            className="w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-[32px] font-normal leading-[1.15] tracking-tight text-label-1 outline-none placeholder:text-label-4 sm:text-[38px]"
                                         />
                                         <input
                                             type="text"
                                             value={form.description}
                                             onChange={(e) => patchField('description', e.target.value)}
-                                            placeholder="Courte description affichée sur la page de liste et dans Google…"
-                                            className="mt-2 w-full bg-transparent text-sm text-label-2 outline-none placeholder:text-label-4"
+                                            placeholder="Courte description affichée sur la liste et dans les résultats Google…"
+                                            className="w-full border-0 bg-transparent p-0 text-sm text-label-2 outline-none placeholder:text-label-4"
                                             aria-label="Description courte"
                                         />
                                     </div>
@@ -799,45 +1064,56 @@ export function CmsEditor() {
                     )}
 
                     {viewMode === 'preview' && (
-                        <div className="mx-auto max-w-3xl px-6 py-8 sm:px-10">
-                            <p className="font-mono text-xs uppercase tracking-wider text-primary">
-                                {SECTION_META[form.section]?.label} {form.published_date ? `· ${form.published_date}` : ''}
-                            </p>
-                            <h1 className="mt-2 font-editorial text-3xl font-medium tracking-tight text-label-1 sm:text-4xl">
-                                {form.title || 'Sans titre'}
-                            </h1>
-                            {form.description && (
-                                <p className="mt-3 text-base leading-7 text-label-2">{form.description}</p>
-                            )}
-                            <hr className="my-6 border-hairline" />
-                            <div className="min-w-0 text-sm leading-relaxed sm:text-base">
-                                <ChatMarkdown text={form.content || ''} scope={`cms-preview-${form.id}`} />
+                        <div className="chat-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+                            <div className="mx-auto max-w-[780px] px-6 py-8 sm:px-10">
+                                <p className="font-mono text-xs uppercase tracking-wider text-primary">
+                                    {sectionMeta.label} {form.published_date ? `· ${longDay(form.published_date) || form.published_date}` : ''}
+                                </p>
+                                <h1 className="mt-2 font-editorial text-3xl font-medium tracking-tight text-label-1 sm:text-4xl">
+                                    {form.title || 'Sans titre'}
+                                </h1>
+                                {form.description && (
+                                    <p className="mt-3 text-base leading-7 text-label-2">{form.description}</p>
+                                )}
+                                <hr className="my-6 border-hairline" />
+                                <div className="min-w-0 text-sm leading-relaxed sm:text-base">
+                                    <ChatMarkdown text={form.content || ''} scope={`cms-preview-${form.id}`} />
+                                </div>
                             </div>
                         </div>
                     )}
 
                     {viewMode === 'markdown' && (
-                        <div className="grid gap-3 p-5">
-                            <Label htmlFor="cms-raw-md">Source Markdown</Label>
-                            <Textarea
-                                id="cms-raw-md"
-                                rows={24}
-                                value={form.content}
-                                onChange={(e) => patchField('content', e.target.value)}
-                                className="font-mono text-xs leading-6"
-                            />
+                        <div className="chat-scroll min-h-0 flex-1 overflow-y-auto">
+                            <div className="mx-auto grid max-w-[820px] gap-3 px-6 py-6 sm:px-8">
+                                <Label htmlFor="cms-raw-md">Source Markdown</Label>
+                                <Textarea
+                                    id="cms-raw-md"
+                                    rows={26}
+                                    value={form.content}
+                                    onChange={(e) => patchField('content', e.target.value)}
+                                    className="font-mono text-xs leading-6"
+                                />
+                            </div>
                         </div>
                     )}
-                </Card>
+                </div>
+            </section>
 
-                {/* Side Panel: SEO / Metadata OR AI Editorial Assistant */}
-                {sideTab === 'meta' && (
-                    <Card className="grid h-fit gap-4 p-5">
-                        <div className="flex items-center justify-between">
-                            <h2 className="text-sm font-semibold">Métadonnées & SEO</h2>
-                            <IconButton size="xs" label="Fermer le panneau" onClick={() => setSideTab(null)}><PanelRight /></IconButton>
+            {/* RIGHT DOCKED DRAWER: Métadonnées & SEO OR Assistant rédactionnel IA */}
+            {sideTab === 'meta' && (
+                <aside className="flex min-h-0 w-full shrink-0 flex-col border-l border-hairline bg-surface md:w-[380px]" data-testid="cms-seo-drawer">
+                    <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-hairline px-4">
+                        <div className="flex min-w-0 items-center gap-2">
+                            <SlidersHorizontal className="size-4 shrink-0 text-label-2" aria-hidden />
+                            <h2 className="truncate text-sm font-semibold text-label-1">Métadonnées & SEO</h2>
                         </div>
+                        <IconButton size="sm" label="Fermer le panneau" onClick={() => setSideTab(null)}>
+                            <X />
+                        </IconButton>
+                    </div>
 
+                    <div className="chat-scroll grid min-h-0 flex-1 content-start gap-4 overflow-y-auto p-4">
                         <div className="grid gap-1.5">
                             <Label htmlFor="cms-meta-section">Section</Label>
                             <Select
@@ -883,14 +1159,14 @@ export function CmsEditor() {
                             />
                         </div>
 
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-[minmax(0,1fr)_108px] gap-3">
                             <div className="grid gap-1.5">
                                 <Label htmlFor="cms-meta-date">Date</Label>
-                                <Input
+                                <DatePicker
                                     id="cms-meta-date"
-                                    type="date"
                                     value={form.published_date}
-                                    onChange={(e) => patchField('published_date', e.target.value)}
+                                    onChange={(val) => patchField('published_date', val)}
+                                    placeholder="Choisir une date"
                                 />
                             </div>
                             <div className="grid gap-1.5">
@@ -919,32 +1195,33 @@ export function CmsEditor() {
                         </div>
 
                         <div className="border-t border-hairline pt-4">
-                            <ConfirmDialog
-                                trigger={(
-                                    <Button type="button" variant="outline" size="sm" className="w-full text-destructive">
-                                        <Trash2 aria-hidden />Supprimer l’article
-                                    </Button>
-                                )}
-                                title="Supprimer cet article ?"
-                                description={`« ${form.title} » sera retiré définitivement du CMS et du site vitrine.`}
-                                confirm="Supprimer"
-                                destructive
-                                onConfirm={handleDelete}
-                            />
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="w-full text-destructive"
+                                onClick={() => setDeleteOpen(true)}
+                            >
+                                <Trash2 aria-hidden />Supprimer l’article
+                            </Button>
                         </div>
-                    </Card>
-                )}
+                    </div>
+                </aside>
+            )}
 
-                {sideTab === 'ai' && (
-                    <Card className="grid h-fit gap-4 p-5">
-                        <div className="flex items-center justify-between">
-                            <h2 className="flex items-center gap-2 text-sm font-semibold">
-                                <Sparkles className="size-4 text-primary" aria-hidden />
-                                Assistant rédactionnel IA
-                            </h2>
-                            <IconButton size="xs" label="Fermer le panneau" onClick={() => setSideTab(null)}><PanelRight /></IconButton>
+            {sideTab === 'ai' && (
+                <aside className="flex min-h-0 w-full shrink-0 flex-col border-l border-hairline bg-surface md:w-[380px]" data-testid="cms-ai-drawer">
+                    <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-hairline px-4">
+                        <div className="flex min-w-0 items-center gap-2">
+                            <Sparkles className="size-4 shrink-0 text-primary" aria-hidden />
+                            <h2 className="truncate text-sm font-semibold text-label-1">Assistant rédactionnel IA</h2>
                         </div>
+                        <IconButton size="sm" label="Fermer le panneau" onClick={() => setSideTab(null)}>
+                            <X />
+                        </IconButton>
+                    </div>
 
+                    <div className="chat-scroll grid min-h-0 flex-1 content-start gap-4 overflow-y-auto p-4">
                         <p className="text-xs leading-relaxed text-label-2">
                             Générez un article complet, restructurez en étapes ou enrichissez le contenu. Vous pouvez aussi sélectionner un passage dans l’éditeur pour le réécrire en direct.
                         </p>
@@ -1005,9 +1282,28 @@ export function CmsEditor() {
                                 </div>
                             </Alert>
                         )}
-                    </Card>
-                )}
-            </div>
+                    </div>
+                </aside>
+            )}
+
+            <NewArticleDialog
+                open={createOpen}
+                onOpenChange={setCreateOpen}
+                defaultSection={form.section}
+                onCreated={(created) => navigate(`/admin/cms/${created.id}`)}
+            />
+
+            <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+                <DialogContent title="Supprimer cet article ?" className="max-w-md">
+                    <p className="text-sm text-label-2">
+                        « {form.title || 'Sans titre'} » sera retiré définitivement du CMS et du site vitrine.
+                    </p>
+                    <div className="mt-4 flex justify-end gap-2">
+                        <Button type="button" variant="outline" onClick={() => setDeleteOpen(false)}>Annuler</Button>
+                        <Button type="button" variant="destructive" busy={deleting} onClick={handleDelete}>Supprimer</Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }
