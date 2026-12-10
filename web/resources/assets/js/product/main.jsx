@@ -94,6 +94,9 @@ const WorkspaceScreen = page(() => import('./admin/records'), 'WorkspaceScreen')
 const SettingsIndex = page(() => import('./admin/settings'), 'SettingsIndex');
 const SettingsScreen = page(() => import('./admin/settings'), 'SettingsScreen');
 const StatusScreen = page(() => import('./admin/settings'), 'StatusScreen');
+const CmsList = page(() => import('./admin/cms'), 'CmsList');
+const CmsEditor = page(() => import('./admin/cms'), 'CmsEditor');
+const ContactsInbox = page(() => import('./admin/contacts'), 'ContactsInbox');
 
 const NotFound = () => (
     <div className="mx-auto max-w-lg p-6">
@@ -221,6 +224,9 @@ function App() {
                     <Route path="market" element={<MarketAdmin />} />
                     <Route path="moderation" element={<PlatformModeration />} />
                     <Route path="audit" element={<AuditJournal />} />
+                    <Route path="cms" element={<CmsList />} />
+                    <Route path="cms/:id" element={<CmsEditor />} />
+                    <Route path="contacts" element={<ContactsInbox />} />
                     <Route path="models" element={<Models />} />
                     <Route path="credits" element={<Navigate to="/admin/models?tab=credits" replace />} />
                     <Route path="workstations" element={<AdminWorkstations />} />
@@ -261,6 +267,8 @@ if (bootPath.startsWith('/app')) {
     import('./admin/shell').catch(() => {});
     if (boot.signed_in) prefetchAccount().catch(() => {});
     if (bootPath.startsWith('/admin/settings') || bootPath.startsWith('/admin/status')) import('./admin/settings').catch(() => {});
+    else if (bootPath.startsWith('/admin/cms')) import('./admin/cms').catch(() => {});
+    else if (bootPath.startsWith('/admin/contacts')) import('./admin/contacts').catch(() => {});
     else if (bootPath.startsWith('/admin/models') || bootPath.startsWith('/admin/credits')) import('./admin/models').catch(() => {});
     else if (bootPath.startsWith('/admin/plans')) import('./admin/lists').catch(() => {});
     else if (bootPath === '/admin' || bootPath === '/admin/') import('./admin/dashboard').catch(() => {});

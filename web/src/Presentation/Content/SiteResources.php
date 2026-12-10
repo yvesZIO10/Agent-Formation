@@ -26,6 +26,7 @@ class SiteResources
     public function __construct(
         #[Inject('config.dirs.root')]
         private string $root,
+        private ?CmsRepository $cms = null,
     ) {
     }
 
@@ -37,9 +38,12 @@ class SiteResources
         if (!in_array($section, self::SECTIONS, true)) {
             return [];
         }
+        if ($this->cms !== null && $this->cms->isAvailable()) {
+            return $this->cms->listPublished($section);
+        }
         $items = [];
         foreach (glob(rtrim($this->root, '/\\') . "/resources/content/{$section}/*.md") ?: [] as $file) {
-            $items[] = $this->read($file);
+            $items[] = CmsRepository::parseDiskFile($file);
         }
         usort($items, $section === 'aide'
             ? fn (array $a, array $b): int => [$a['order'], $a['title']] <=> [$b['order'], $b['title']]
@@ -53,6 +57,12 @@ class SiteResources
      */
     public function one(string $section, string $slug): ?array
     {
+        if (!in_array($section, self::SECTIONS, true)) {
+            return null;
+        }
+        if ($this->cms !== null && $this->cms->isAvailable()) {
+            return $this->cms->findPublished($section, $slug);
+        }
         foreach ($this->all($section) as $item) {
             if ($item['slug'] === $slug) {
                 return $item;
@@ -60,31 +70,5 @@ class SiteResources
         }
 
         return null;
-    }
-
-    /**
-     * @return array{slug: string, title: string, description: string, date: string, order: int, content: string}
-     */
-    private function read(string $file): array
-    {
-        $text = str_replace("\r\n", "\n", (string) file_get_contents($file));
-        $meta = [];
-        if (preg_match('/\A---\n(.*?)\n---\n/s', $text, $m)) {
-            $text = substr($text, strlen($m[0]));
-            foreach (explode("\n", $m[1]) as $line) {
-                if (preg_match('/^(\w+):\s*(.*)$/', $line, $kv)) {
-                    $meta[$kv[1]] = trim($kv[2]);
-                }
-            }
-        }
-
-        return [
-            'slug' => basename($file, '.md'),
-            'title' => $meta['title'] ?? basename($file, '.md'),
-            'description' => $meta['description'] ?? '',
-            'date' => $meta['date'] ?? '',
-            'order' => (int) ($meta['order'] ?? 100),
-            'content' => trim($text),
-        ];
     }
 }
