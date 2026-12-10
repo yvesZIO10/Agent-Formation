@@ -152,8 +152,10 @@ const AI_PRESETS = [
     { label: 'Ajouter un schéma Mermaid', prompt: 'Conserve tout le contenu existant et ajoute un schéma de flux clair en bloc ```mermaid flowchart TD illustrant le parcours décrit.' },
 ];
 
+const CATEGORY_NONE = '__none__';
+
 const GUIDE_CATEGORIES = [
-    { value: '', label: 'Aucune rubrique' },
+    { value: CATEGORY_NONE, label: 'Aucune rubrique' },
     { value: 'Méthode & Formation', label: 'Méthode & Formation' },
     { value: 'Onboarding', label: 'Onboarding' },
     { value: 'ERP & Logiciels', label: 'ERP & Logiciels' },
@@ -1458,8 +1460,8 @@ export function CmsEditor() {
                             <Label htmlFor="cms-meta-category">Rubrique</Label>
                             <Select
                                 id="cms-meta-category"
-                                value={form.category}
-                                onValueChange={(val) => patchField('category', val)}
+                                value={form.category || CATEGORY_NONE}
+                                onValueChange={(val) => patchField('category', val === CATEGORY_NONE ? '' : val)}
                                 options={GUIDE_CATEGORIES}
                             />
                         </div>
