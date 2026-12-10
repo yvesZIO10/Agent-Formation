@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import {
     ArrowLeft,
     ArrowRight,
@@ -22,8 +23,8 @@ import {
 import { toast } from 'sonner';
 import { extractMarkdownHeadings } from '../../base/markdown';
 import { __ } from '../../base/translate';
-import { EmptyState } from '../common';
-import { boot, cn } from '../lib';
+import { EmptyState, Loading } from '../common';
+import { api, boot, cn } from '../lib';
 import { Button } from '../ui/button';
 import { ChatMarkdown } from '../ui/chat-primitives';
 import { SearchField } from '../ui/input';
@@ -343,10 +344,17 @@ const RELEASE_BADGE_STYLES = {
 
 /** Editorial Help Centre index (`/aide`): search, dynamic help rubriques, and the signature step-by-step numbered path. */
 function HelpCentrePage({ section, items }) {
-    const initialParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
+    const { search } = useLocation();
+    const initialParams = new URLSearchParams(search);
     const [activeCategory, setActiveCategory] = useState(() => initialParams.get('rubrique') || 'all');
     const [activeTag, setActiveTag] = useState(() => initialParams.get('tag') || '');
     const [query, setQuery] = useState('');
+
+    useEffect(() => {
+        const p = new URLSearchParams(search);
+        if (p.has('rubrique')) setActiveCategory(p.get('rubrique') || 'all');
+        if (p.has('tag')) setActiveTag(p.get('tag') || '');
+    }, [search]);
 
     const categories = useMemo(() => {
         const counts = new Map();
@@ -376,7 +384,7 @@ function HelpCentrePage({ section, items }) {
             <section className="overflow-clip bg-ground text-label-1">
                 <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8 sm:py-16">
                     <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-                        <Reveal className="flex max-w-2xl flex-col gap-4">
+                        <Reveal immediate className="flex max-w-2xl flex-col gap-4">
                             <BracketBadge>{section.title}</BracketBadge>
                             <h1 className="text-balance font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] sm:text-5xl lg:text-[56px]">
                                 {section.hero[0]}{' '}
@@ -475,8 +483,8 @@ function HelpCentrePage({ section, items }) {
                                             <span className="relative z-10 flex size-14 shrink-0 items-center justify-center rounded-2xl border border-hairline bg-surface font-mono text-sm font-medium text-[#FA5D19] dark:border-white/[0.1]">
                                                 {num(stepIdx >= 0 ? stepIdx : 0)}
                                             </span>
-                                            <a
-                                                href={itemPath(section, it)}
+                                            <Link
+                                                to={itemPath(section, it)}
                                                 className={cn(card, 'group flex flex-1 items-center gap-4 p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FA5D19]/40 sm:p-6')}
                                             >
                                                 {it.cover_image && (
@@ -503,7 +511,7 @@ function HelpCentrePage({ section, items }) {
                                                     {it.description && <span className="text-sm leading-6 text-label-2">{it.description}</span>}
                                                 </span>
                                                 <ArrowUpRight className="size-4 shrink-0 text-label-3 transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#FA5D19]" aria-hidden />
-                                            </a>
+                                            </Link>
                                         </li>
                                     </Reveal>
                                 );
@@ -539,10 +547,17 @@ function HelpCentrePage({ section, items }) {
 
 /** Complete editorial blog/magazine layout for `/guides` (rubriques, search, tag filter, featured spotlight, RSS). */
 function GuidesMagazine({ section, items }) {
-    const initialParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
+    const { search } = useLocation();
+    const initialParams = new URLSearchParams(search);
     const [activeCategory, setActiveCategory] = useState(() => initialParams.get('rubrique') || 'all');
     const [activeTag, setActiveTag] = useState(() => initialParams.get('tag') || '');
     const [query, setQuery] = useState('');
+
+    useEffect(() => {
+        const p = new URLSearchParams(search);
+        if (p.has('rubrique')) setActiveCategory(p.get('rubrique') || 'all');
+        if (p.has('tag')) setActiveTag(p.get('tag') || '');
+    }, [search]);
 
     const categories = useMemo(() => {
         const counts = new Map();
@@ -587,7 +602,7 @@ function GuidesMagazine({ section, items }) {
             <section className="overflow-clip bg-ground text-label-1">
                 <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8 sm:py-16">
                     <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-                        <Reveal className="flex max-w-2xl flex-col gap-4">
+                        <Reveal immediate className="flex max-w-2xl flex-col gap-4">
                             <BracketBadge>{section.title}</BracketBadge>
                             <h1 className="text-balance font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] sm:text-5xl lg:text-[56px]">
                                 {section.hero[0]}{' '}
@@ -678,10 +693,10 @@ function GuidesMagazine({ section, items }) {
                 <div className={cn(wrap, 'grid gap-10')}>
                     {/* Featured "À la une" Split Editorial Hero */}
                     {spotlight && (
-                        <Reveal>
+                        <Reveal immediate>
                             <DottedFrameCard padding="md" innerClassName="overflow-hidden">
-                                <a
-                                    href={itemPath(section, spotlight)}
+                                <Link
+                                    to={itemPath(section, spotlight)}
                                     className="group grid grid-cols-1 lg:grid-cols-12"
                                 >
                                     <div className="lg:col-span-7">
@@ -725,7 +740,7 @@ function GuidesMagazine({ section, items }) {
                                             </span>
                                         </div>
                                     </div>
-                                </a>
+                                </Link>
                             </DottedFrameCard>
                         </Reveal>
                     )}
@@ -735,8 +750,8 @@ function GuidesMagazine({ section, items }) {
                         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
                             {gridItems.map((it, n) => (
                                 <Reveal key={it.slug} delay={Math.min(n, 5) * 70} className="h-full">
-                                    <a
-                                        href={itemPath(section, it)}
+                                    <Link
+                                        to={itemPath(section, it)}
                                         className={cn(card, 'group flex h-full flex-col overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FA5D19]/40')}
                                     >
                                         <GuideCover article={it} />
@@ -769,7 +784,7 @@ function GuidesMagazine({ section, items }) {
                                                 <span className="shrink-0 font-mono text-[11px]">{day(it.date)}</span>
                                             </div>
                                         </div>
-                                    </a>
+                                    </Link>
                                 </Reveal>
                             ))}
                         </div>
@@ -867,7 +882,7 @@ function ChangelogPage({ section, items }) {
             <section className="overflow-clip bg-ground text-label-1">
                 <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8 sm:py-16">
                     <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-                        <Reveal className="flex max-w-2xl flex-col gap-4">
+                        <Reveal immediate className="flex max-w-2xl flex-col gap-4">
                             <BracketBadge>{section.title}</BracketBadge>
                             <h1 className="text-balance font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] sm:text-5xl lg:text-[56px]">
                                 {section.hero[0]}{' '}
@@ -1156,18 +1171,18 @@ function GuideArticle({ section, article, items }) {
                 <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:px-8 sm:py-14">
                     {/* Breadcrumbs */}
                     <nav aria-label="Fil d’Ariane" className="flex flex-wrap items-center gap-1.5 text-xs text-label-3">
-                        <a href="/" className="transition-colors hover:text-label-1">Accueil</a>
+                        <Link to="/" className="transition-colors hover:text-label-1">Accueil</Link>
                         <ChevronRight className="size-3.5" aria-hidden />
-                        <a href="/guides" className="transition-colors hover:text-label-1">{section.title}</a>
+                        <Link to="/guides" className="transition-colors hover:text-label-1">{section.title}</Link>
                         {article.category && (
                             <>
                                 <ChevronRight className="size-3.5" aria-hidden />
-                                <a
-                                    href={`/guides?rubrique=${encodeURIComponent(article.category)}`}
+                                <Link
+                                    to={`/guides?rubrique=${encodeURIComponent(article.category)}`}
                                     className="font-medium text-[#FA5D19] hover:underline"
                                 >
                                     {article.category}
-                                </a>
+                                </Link>
                             </>
                         )}
                     </nav>
@@ -1175,12 +1190,12 @@ function GuideArticle({ section, article, items }) {
                     {/* Meta row */}
                     <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs text-label-3">
                         {article.category && (
-                            <a
-                                href={`/guides?rubrique=${encodeURIComponent(article.category)}`}
+                            <Link
+                                to={`/guides?rubrique=${encodeURIComponent(article.category)}`}
                                 className="rounded-full bg-[#FA5D19]/12 px-3 py-0.5 font-medium text-[#FA5D19] transition-colors hover:bg-[#FA5D19]/20"
                             >
                                 {article.category}
-                            </a>
+                            </Link>
                         )}
                         {article.date && <span>{day(article.date)}</span>}
                         {article.reading_time > 0 && (
@@ -1245,13 +1260,13 @@ function GuideArticle({ section, article, items }) {
                                         <Tag className="size-3.5" aria-hidden />Tags :
                                     </span>
                                     {article.tags.map((tag) => (
-                                        <a
+                                        <Link
                                             key={tag}
-                                            href={`/guides?tag=${encodeURIComponent(tag)}`}
+                                            to={`/guides?tag=${encodeURIComponent(tag)}`}
                                             className="rounded-full border border-hairline bg-fill-1/60 px-3 py-1 text-xs font-medium text-label-2 transition-colors hover:border-[#FA5D19]/40 hover:text-[#FA5D19]"
                                         >
                                             #{tag}
-                                        </a>
+                                        </Link>
                                     ))}
                                 </div>
                             )}
@@ -1275,16 +1290,16 @@ function GuideArticle({ section, article, items }) {
                         {(prev || next) && (
                             <nav className="grid gap-3 sm:grid-cols-2" aria-label={section.title}>
                                 {prev ? (
-                                    <a href={itemPath(section, prev)} className={cn(card, 'group flex flex-col gap-1 p-5 transition-colors hover:border-[#FA5D19]/40')}>
+                                    <Link to={itemPath(section, prev)} className={cn(card, 'group flex flex-col gap-1 p-5 transition-colors hover:border-[#FA5D19]/40')}>
                                         <span className={cn(mono, 'inline-flex items-center gap-1.5 text-label-3')}><ArrowLeft className="size-3" aria-hidden />Guide précédent</span>
                                         <span className="text-sm font-semibold text-label-1">{prev.title}</span>
-                                    </a>
+                                    </Link>
                                 ) : <span className="hidden sm:block" />}
                                 {next && (
-                                    <a href={itemPath(section, next)} className={cn(card, 'group flex flex-col items-end gap-1 p-5 text-right transition-colors hover:border-[#FA5D19]/40')}>
+                                    <Link to={itemPath(section, next)} className={cn(card, 'group flex flex-col items-end gap-1 p-5 text-right transition-colors hover:border-[#FA5D19]/40')}>
                                         <span className={cn(mono, 'inline-flex items-center gap-1.5 text-[#FA5D19]')}>Guide suivant<ArrowRight className="size-3" aria-hidden /></span>
                                         <span className="text-sm font-semibold text-label-1">{next.title}</span>
-                                    </a>
+                                    </Link>
                                 )}
                             </nav>
                         )}
@@ -1325,16 +1340,16 @@ function GuideArticle({ section, article, items }) {
                                     <span className={cn(mono, 'text-[#FA5D19]')}>Pour aller plus loin</span>
                                     <h2 className="mt-1 font-editorial text-3xl font-normal text-label-1">Autres guides à lire</h2>
                                 </div>
-                                <a href="/guides" className={cn(badgeLink, 'text-sm')}>
+                                <Link to="/guides" className={cn(badgeLink, 'text-sm')}>
                                     Tous les guides<ArrowRight className="size-4" aria-hidden />
-                                </a>
+                                </Link>
                             </div>
 
                             <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
                                 {related.map((it) => (
-                                    <a
+                                    <Link
                                         key={it.slug}
-                                        href={itemPath(section, it)}
+                                        to={itemPath(section, it)}
                                         className={cn(card, 'group flex h-full flex-col overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FA5D19]/40')}
                                     >
                                         <GuideCover article={it} />
@@ -1350,7 +1365,7 @@ function GuideArticle({ section, article, items }) {
                                                 <p className="line-clamp-2 text-xs leading-5 text-label-2">{it.description}</p>
                                             )}
                                         </div>
-                                    </a>
+                                    </Link>
                                 ))}
                             </div>
                         </div>
@@ -1375,18 +1390,18 @@ function HelpArticle({ section, article, items }) {
             <section className="bg-ground text-label-1">
                 <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:px-8 sm:py-14">
                     <nav aria-label="Fil d’Ariane" className="flex flex-wrap items-center gap-1.5 text-xs text-label-3">
-                        <a href="/" className="transition-colors hover:text-label-1">Accueil</a>
+                        <Link to="/" className="transition-colors hover:text-label-1">Accueil</Link>
                         <ChevronRight className="size-3.5" aria-hidden />
-                        <a href="/aide" className="transition-colors hover:text-label-1">{section.title}</a>
+                        <Link to="/aide" className="transition-colors hover:text-label-1">{section.title}</Link>
                         {article.category && (
                             <>
                                 <ChevronRight className="size-3.5" aria-hidden />
-                                <a
-                                    href={`/aide?rubrique=${encodeURIComponent(article.category)}`}
+                                <Link
+                                    to={`/aide?rubrique=${encodeURIComponent(article.category)}`}
                                     className="font-medium text-[#FA5D19] hover:underline"
                                 >
                                     {article.category}
-                                </a>
+                                </Link>
                             </>
                         )}
                     </nav>
@@ -1450,13 +1465,13 @@ function HelpArticle({ section, article, items }) {
                                         <Tag className="size-3.5" aria-hidden />Tags :
                                     </span>
                                     {article.tags.map((tag) => (
-                                        <a
+                                        <Link
                                             key={tag}
-                                            href={`/aide?tag=${encodeURIComponent(tag)}`}
+                                            to={`/aide?tag=${encodeURIComponent(tag)}`}
                                             className="rounded-full border border-hairline bg-fill-1/60 px-3 py-1 text-xs font-medium text-label-2 transition-colors hover:border-[#FA5D19]/40 hover:text-[#FA5D19]"
                                         >
                                             #{tag}
-                                        </a>
+                                        </Link>
                                     ))}
                                 </div>
                             )}
@@ -1465,16 +1480,16 @@ function HelpArticle({ section, article, items }) {
                         {(prev || next) && (
                             <nav className="grid gap-3 sm:grid-cols-2" aria-label={section.title}>
                                 {prev ? (
-                                    <a href={itemPath(section, prev)} className={cn(card, 'group flex flex-col gap-1 p-5 transition-colors hover:border-[#FA5D19]/40')}>
+                                    <Link to={itemPath(section, prev)} className={cn(card, 'group flex flex-col gap-1 p-5 transition-colors hover:border-[#FA5D19]/40')}>
                                         <span className={cn(mono, 'inline-flex items-center gap-1.5 text-label-3')}><ArrowLeft className="size-3" aria-hidden />{__('Previous step')}</span>
                                         <span className="text-sm font-semibold text-label-1">{prev.title}</span>
-                                    </a>
+                                    </Link>
                                 ) : <span className="hidden sm:block" />}
                                 {next && (
-                                    <a href={itemPath(section, next)} className={cn(card, 'group flex flex-col items-end gap-1 p-5 text-right transition-colors hover:border-[#FA5D19]/40')}>
+                                    <Link to={itemPath(section, next)} className={cn(card, 'group flex flex-col items-end gap-1 p-5 text-right transition-colors hover:border-[#FA5D19]/40')}>
                                         <span className={cn(mono, 'inline-flex items-center gap-1.5 text-[#FA5D19]')}>{__('Next step')}<ArrowRight className="size-3" aria-hidden /></span>
                                         <span className="text-sm font-semibold text-label-1">{next.title}</span>
-                                    </a>
+                                    </Link>
                                 )}
                             </nav>
                         )}
@@ -1492,14 +1507,14 @@ function HelpArticle({ section, article, items }) {
                                             const current = o.slug === article.slug;
                                             return (
                                                 <li key={o.slug}>
-                                                    <a
-                                                        href={itemPath(section, o)}
+                                                    <Link
+                                                        to={itemPath(section, o)}
                                                         aria-current={current ? 'page' : undefined}
                                                         className={cn('flex items-start gap-3 border-l-2 px-5 py-2.5 text-sm transition-colors', current ? 'border-[#FA5D19] bg-[#FA5D19]/[0.06] font-medium text-label-1' : 'border-transparent text-label-2 hover:bg-surface-2/50 hover:text-label-1')}
                                                     >
                                                         <span className={cn('font-mono text-xs leading-5', current ? 'text-[#FA5D19]' : 'text-label-3')}>{num(n)}</span>
                                                         <span>{o.title}</span>
-                                                    </a>
+                                                    </Link>
                                                 </li>
                                             );
                                         })}
@@ -1522,23 +1537,73 @@ function Article({ section, article, items }) {
     return <HelpArticle section={section} article={article} items={items} />;
 }
 
+const resourceCache = new Map();
+
+function resourceCacheKey(section, slug) {
+    return `${section || ''}:${slug || ''}`;
+}
+
+if (boot.resource_page?.section) {
+    resourceCache.set(
+        resourceCacheKey(boot.resource_page.section, boot.resource_page.article?.slug || ''),
+        boot.resource_page,
+    );
+}
+
 /**
- * « Resources »: the help centre, the guides and what's new, written in Markdown in the repository (SiteResources),
- * and the webinars the super-admin listed (Webinars::listedPublic).
+ * « Resources »: the help centre, the guides, what's new and webinars.
+ * Uses SSR `boot.resource_page` immediately on initial document load (0 extra requests),
+ * and fetches `/api/public/resources` with an in-memory cache on client-side SPA navigation.
  */
 export function ResourcesPage() {
     const cta = landingCta();
-    const data = boot.resource_page;
-    const section = resourceSections().find((s) => s.key === data?.section);
+    const { pathname } = useLocation();
+    const { slug = '' } = useParams();
+    const sectionKey = pathname.replace(/^\/+/, '').split('/')[0] || boot.resource_page?.section || '';
+    const cacheKey = resourceCacheKey(sectionKey, slug);
+    const [data, setData] = useState(() => resourceCache.get(cacheKey) || null);
+    const [loading, setLoading] = useState(() => !resourceCache.has(cacheKey));
+
     useEffect(() => {
-        if (section) document.title = `${data.article?.title ?? section.title} · DemoBox`;
+        const cached = resourceCache.get(cacheKey);
+        if (cached) {
+            setData(cached);
+            setLoading(false);
+            return undefined;
+        }
+        let alive = true;
+        setLoading(true);
+        const qs = new URLSearchParams({ section: sectionKey });
+        if (slug) qs.set('slug', slug);
+        api('GET', `/api/public/resources?${qs.toString()}`)
+            .then((res) => {
+                if (!alive) return;
+                resourceCache.set(cacheKey, res);
+                setData(res);
+                setLoading(false);
+            })
+            .catch(() => {
+                if (!alive) return;
+                setData({ section: sectionKey, items: [], article: null, missing: true });
+                setLoading(false);
+            });
+        return () => { alive = false; };
+    }, [cacheKey, sectionKey, slug]);
+
+    const section = resourceSections().find((s) => s.key === (data?.section || sectionKey));
+    useEffect(() => {
+        if (section) document.title = `${data?.article?.title ?? section.title} · DemoBox`;
     }, [data, section]);
 
     return (
         <PublicFrame fullBleed showBasket={false} signOutRedirect="/" footer={<LandingFooter />} {...landingFrame(cta)}>
-            {!section || data.missing ? (
+            {loading && !data ? (
+                <section className={cn(wrap, 'max-w-4xl')}>
+                    <Loading rows={6} />
+                </section>
+            ) : !section || !data || data.missing ? (
                 <section className={wrap}>
-                    <EmptyState title={__('Page not found')} action={<Button asChild><a href="/aide">{__('Help centre')}</a></Button>}>
+                    <EmptyState title={__('Page not found')} action={<Button asChild><Link to="/aide">{__('Help centre')}</Link></Button>}>
                         {__('The page you are looking for does not exist.')}
                     </EmptyState>
                 </section>

@@ -87,21 +87,26 @@ export function createStorySound(lang) {
     const status = () => (!pref ? 'off' : running ? 'on' : 'waiting');
     const emit = () => subs.forEach((f) => f(status()));
 
-    // the lines are media elements: their playback rate changes without changing the pitch of the voice
+    // the lines are media elements: preload='none' so arrival on `/` never fires 14 concurrent MP3 downloads;
+    // lines are warmed one step ahead only once the visitor activates audio.
     function makeVoices() {
         voices = lines.map((l) => {
             const el = new Audio(FILES[`./voice/${lang}/${l.id}.mp3`]);
-            el.preload = 'auto';
+            el.preload = 'none';
             el.preservesPitch = true;
             return el;
         });
     }
-    // inside the first gesture: each element plays once, muted, so that the scroll may start it later (iOS)
+    // inside the first gesture: unlock only the first element (never trigger all 14 downloads at once)
     function unlock() {
-        return Promise.allSettled(voices.map((el) => {
-            el.muted = true;
-            return el.play().then(() => { el.pause(); el.currentTime = 0; }).finally(() => { el.muted = false; });
-        }));
+        const first = voices[0];
+        if (!first) return Promise.resolve();
+        first.preload = 'auto';
+        first.muted = true;
+        return first.play()
+            .then(() => { first.pause(); first.currentTime = 0; })
+            .catch(() => {})
+            .finally(() => { first.muted = false; });
     }
     async function load() {
         ctx = new AudioContext();
@@ -149,13 +154,8 @@ export function createStorySound(lang) {
         emit();
     };
     window.addEventListener(SOUND_EVENT, follow);
-    // browsers that already allow this site to play sound (a visitor who came before, a site allowed in the settings)
-    // start it on arrival, without waiting for a gesture
-    if (pref && typeof AudioContext !== 'undefined') {
-        const probe = new AudioContext();
-        if (probe.state === 'running') enable(false);
-        probe.close();
-    }
+    // Never auto-fetch 15 audio files on initial page arrival: wait for the visitor's first real gesture
+    // so HTML/CSS/JS chunks and `/api/public/pricing` are never starved on slower links.
 
     function ambience() {
         if (!roomGain) return;
@@ -177,6 +177,8 @@ export function createStorySound(lang) {
         stopVoice();
         last = i;
         const l = lines[i], el = voices[i]; if (!el) return;
+        el.preload = 'auto';
+        if (voices[i + 1]) voices[i + 1].preload = 'auto';
         el.onended = null; el.pause(); el.currentTime = 0; el.playbackRate = 1; el.volume = 1;
         el.play().catch(() => {});
         duck(true);

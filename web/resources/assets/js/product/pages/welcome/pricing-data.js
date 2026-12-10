@@ -3,6 +3,16 @@ import { api } from '../../lib';
 
 let loaded = null;
 
+export function prefetchPricing() {
+    if (!loaded) {
+        loaded = api('GET', '/api/public/pricing').catch(() => {
+            loaded = null;
+            return { plans: {}, items: [] };
+        });
+    }
+    return loaded;
+}
+
 /**
  * The prices of the public site, from the active plans of the administration (/api/public/pricing):
  * `{ plans: { monthly?: { id, title, creator, learner }, yearly?: … }, items: [...] }`, in minor units.
@@ -10,14 +20,8 @@ let loaded = null;
 export function usePricing() {
     const [pricing, setPricing] = useState(null);
     useEffect(() => {
-        if (!loaded) {
-            loaded = api('GET', '/api/public/pricing').catch(() => {
-                loaded = null;
-                return { plans: {}, items: [] };
-            });
-        }
         let live = true;
-        loaded.then((data) => live && setPricing(data));
+        prefetchPricing().then((data) => live && setPricing(data));
         return () => { live = false; };
     }, []);
     return pricing;

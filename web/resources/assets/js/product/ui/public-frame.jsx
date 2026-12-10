@@ -28,6 +28,17 @@ const mobileRow = (active) => cn(
     active ? 'bg-fill-2 font-medium text-label-1' : 'text-label-1 hover:bg-fill-1',
 );
 
+const SPA_PUBLIC_ROUTE = /^\/(?:$|tarifs|contact|securite|login|signup|guides(?:\/[^.#?]+)?|aide(?:\/[^.#?]+)?|nouveautes|webinaires|produit\/[^#?]+|solutions\/[^#?]+|formations(?:\/.*)?)(?:\?.*)?$/;
+
+/** Renders React Router `<Link>` for internal SPA showcase routes so switching pages never triggers a full document reload. */
+export function SmartLink({ href, to, children, ...props }) {
+    const target = to ?? href ?? '/';
+    if (typeof target === 'string' && SPA_PUBLIC_ROUTE.test(target) && !props.target && !props['data-demo-trigger']) {
+        return <Link to={target} {...props}>{children}</Link>;
+    }
+    return <a href={target} {...props}>{children}</a>;
+}
+
 /** The policies set in Settings › Policies, each shown once it has a content. */
 export const policyLinks = () => [
     ['legal', '/policies/legal', __('Legal notice')],
@@ -109,7 +120,7 @@ export function PublicFrame({
                     <nav className={cn('hidden min-w-0 flex-1 items-center justify-center gap-6', links ? 'lg:flex lg:gap-4 xl:gap-6' : 'md:flex')} aria-label={__('Main menu')}>
                         {menus?.map((m) => <MegaMenu key={m.label} menu={m} triggerClassName={navLink(false)} />)}
                         {/* a link marked `wide` waits for a wide screen: below it, the menus already lead there */}
-                        {links ? links.map((l) => <a key={l.href} href={l.href} className={cn(navLink(false), l.wide && 'hidden xl:inline-flex')}>{l.label}</a>) : <>
+                        {links ? links.map((l) => <SmartLink key={l.href} href={l.href} className={cn(navLink(false), l.wide && 'hidden xl:inline-flex')}>{l.label}</SmartLink>) : <>
                         <NavLink to="/formations" end className={({ isActive }) => navLink(isActive)}>
                             {__('Courses')}
                         </NavLink>
@@ -153,17 +164,17 @@ export function PublicFrame({
                             </>
                         ) : (
                             <>
-                                <a href={loginHref} className={cn(navLink(false), 'whitespace-nowrap')}>
+                                <SmartLink href={loginHref} className={cn(navLink(false), 'whitespace-nowrap')}>
                                     {__('Sign in')}
-                                </a>
+                                </SmartLink>
                                 {cta ? (
-                                    <a href={cta.href} data-demo-trigger={cta.demo} className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#FA5D19] px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-[#E54E0D]">
+                                    <SmartLink href={cta.href} data-demo-trigger={cta.demo} className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#FA5D19] px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-[#E54E0D]">
                                         {cta.label}
-                                    </a>
+                                    </SmartLink>
                                 ) : boot.signup && (
-                                    <a href="/signup" className={firecrawlPill}>
+                                    <SmartLink href="/signup" className={firecrawlPill}>
                                         {__('Sign up')}
-                                    </a>
+                                    </SmartLink>
                                 )}
                             </>
                         )}

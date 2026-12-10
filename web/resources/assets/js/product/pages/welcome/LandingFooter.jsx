@@ -5,15 +5,15 @@ import { modulePages, modulePath } from '../modules/content';
 import { solutionPages, solutionPath } from '../solutions/content';
 import { Logo } from '../../ui/brand';
 import { badgeLink } from '../../ui/misc';
-import { policyLinks } from '../../ui/public-frame';
+import { policyLinks, SmartLink } from '../../ui/public-frame';
 
 const NETWORKS = { linkedin: 'LinkedIn', youtube: 'YouTube', facebook: 'Facebook', instagram: 'Instagram', x: 'X', tiktok: 'TikTok', telegram: 'Telegram', discord: 'Discord', github: 'GitHub', vk: 'VK' };
 
 const link = 'w-fit text-sm text-label-2 transition-colors duration-150 hover:text-label-1 dark:text-label-2 dark:hover:text-white';
 
-/** A link of the footer: inside the single-page app when `to`, a plain address otherwise. */
+/** A link of the footer: SPA `<Link>` for internal showcase routes, plain `<a>` for anchors/external/app. */
 function Item({ to, href, children }) {
-    return <li>{to ? <Link to={to} className={link}>{children}</Link> : <a href={href} className={link}>{children}</a>}</li>;
+    return <li><SmartLink to={to} href={href} className={link}>{children}</SmartLink></li>;
 }
 
 function PolicyItems() {

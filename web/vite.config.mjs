@@ -24,6 +24,21 @@ export default defineConfig(({ mode }) => {
             emptyOutDir: false, // Clean the output directory before each build
             rollupOptions: {
                 input: input,
+                output: {
+                    manualChunks(id) {
+                        if (!id.includes('node_modules')) return undefined;
+                        if (/[\\/]node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom|@remix-run)[\\/]/.test(id)) {
+                            return 'vendor-react';
+                        }
+                        if (/[\\/]node_modules[\\/](@radix-ui|lucide-react|sonner|clsx|tailwind-merge|class-variance-authority)[\\/]/.test(id)) {
+                            return 'vendor-ui';
+                        }
+                        if (/[\\/]node_modules[\\/](@tiptap|prosemirror-|orderedmap|rope-sequence|w3c-keyname)[\\/]/.test(id)) {
+                            return 'vendor-editor';
+                        }
+                        return undefined;
+                    },
+                },
             },
         },
         server: {
