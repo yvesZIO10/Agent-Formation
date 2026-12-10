@@ -9,6 +9,7 @@ use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Route;
+use Presentation\Content\ContactRepository;
 use Presentation\Exceptions\HttpException;
 use Presentation\Middlewares\ClientIpMiddleware;
 use Presentation\RequestHandlers\AbstractRequestHandler;
@@ -40,6 +41,7 @@ class ContactRequestHandler extends AbstractRequestHandler implements RequestHan
         private PersistentRateLimiter $limiter,
         #[Inject('option.site.contact_email')]
         private mixed $contactEmail = null,
+        private ?ContactRepository $contacts = null,
     ) {
     }
 
@@ -63,29 +65,53 @@ class ContactRequestHandler extends AbstractRequestHandler implements RequestHan
             throw new HttpException(message: 'A name and a valid e-mail address are needed.', statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_contact');
         }
 
+        $company = $field('company', 160);
+        $topicKey = $field('topic', 20);
+        $topic = self::TOPICS[$topicKey] ?? self::TOPICS['other'];
+        $phone = $field('phone', 40);
+        $team = $field('team', 40);
+        $software = $field('software', 160);
+        $message = $field('message', 3000);
+
+        $savedId = $this->contacts?->create([
+            'topic' => array_key_exists($topicKey, self::TOPICS) ? $topicKey : 'other',
+            'name' => $name,
+            'company' => $company,
+            'email' => $from,
+            'phone' => $phone,
+            'team' => $team,
+            'software' => $software,
+            'message' => $message,
+        ]);
+
         $to = trim((string) ($this->contactEmail ?: env('ADMIN_EMAIL')));
-        if ($to === '') {
+        if ($to === '' && $savedId === null) {
             throw new HttpException(message: 'The contact form is not set up yet.', statusCode: StatusCode::SERVICE_UNAVAILABLE, errorCode: 'contact_unavailable');
         }
 
-        $company = $field('company', 160);
-        $topic = self::TOPICS[$field('topic', 20)] ?? self::TOPICS['other'];
-        $lines = [
-            'Sujet : ' . $topic,
-            'Nom : ' . $name,
-            'Entreprise : ' . ($company ?: '—'),
-            'E-mail : ' . $from,
-            'Téléphone : ' . ($field('phone', 40) ?: '—'),
-            "Taille de l'équipe : " . ($field('team', 40) ?: '—'),
-            'Logiciel à former : ' . ($field('software', 160) ?: '—'),
-            '',
-            $field('message', 3000) ?: '(pas de message)',
-        ];
+        if ($to !== '') {
+            $lines = [
+                'Sujet : ' . $topic,
+                'Nom : ' . $name,
+                'Entreprise : ' . ($company ?: '—'),
+                'E-mail : ' . $from,
+                'Téléphone : ' . ($phone ?: '—'),
+                "Taille de l'équipe : " . ($team ?: '—'),
+                'Logiciel à former : ' . ($software ?: '—'),
+                '',
+                $message ?: '(pas de message)',
+            ];
 
-        try {
-            $this->email->sendTextOrFail([$to], 'Contact du site · ' . $topic . ' · ' . $name . ($company ? ' (' . $company . ')' : ''), implode("\n", $lines), $from);
-        } catch (Throwable) {
-            throw new HttpException(message: 'The message could not be sent: try again in a moment.', statusCode: StatusCode::SERVICE_UNAVAILABLE, errorCode: 'contact_not_sent');
+            try {
+                $this->email->sendTextOrFail([$to], 'Contact du site · ' . $topic . ' · ' . $name . ($company ? ' (' . $company . ')' : ''), implode("\n", $lines), $from);
+                if ($savedId !== null) {
+                    $this->contacts?->markDelivered($savedId);
+                }
+            } catch (Throwable) {
+                if ($savedId === null) {
+                    throw new HttpException(message: 'The message could not be sent: try again in a moment.', statusCode: StatusCode::SERVICE_UNAVAILABLE, errorCode: 'contact_not_sent');
+                }
+            }
         }
 
         return new EmptyResponse();

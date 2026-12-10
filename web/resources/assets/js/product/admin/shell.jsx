@@ -1,13 +1,14 @@
 import { Suspense } from 'react';
 import { Link, NavLink, Outlet, useOutletContext } from 'react-router-dom';
 import {
-    Activity, Building2, LayoutDashboard, MonitorSmartphone, Package, PanelLeft, Receipt, Repeat, ScrollText, Settings, ShieldCheck, Sparkles, Store, TicketPercent, Users,
+    Activity, BookOpen, Building2, Inbox, LayoutDashboard, MonitorSmartphone, Package, PanelLeft, Receipt, Repeat, ScrollText, Settings, ShieldCheck, Sparkles, Store, TicketPercent, Users,
 } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';
 import { fetchAccount, useResource } from '../lib';
 import { Frame, Logo, ThemeToggle, UserMenu, ViewSwitcher, entry, useView } from '../shell';
 import { IconButton } from '../ui/icon-button';
+import { adminApi } from './lib';
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -38,6 +39,13 @@ const sections = () => [
         ],
     },
     {
+        label: 'Site vitrine',
+        items: [
+            { to: '/admin/cms', label: 'CMS (Aide & Guides)', icon: BookOpen },
+            { to: '/admin/contacts', label: 'Contacts', icon: Inbox, badgeKey: 'contacts_new' },
+        ],
+    },
+    {
         label: __('Platform'),
         items: [
             { to: '/admin/models', label: __('AI models'), icon: Sparkles },
@@ -51,6 +59,8 @@ const sections = () => [
 
 function AdminSidebar({ user, onNavigate, onCollapse }) {
     const [, choose] = useView(user, user.workspace_role, user.team_leads ?? []);
+    const { data: contactCounts } = useResource(() => adminApi('GET', '/contacts/counts').catch(() => null), 'admin-contacts-counts');
+    const newContacts = contactCounts?.counts?.new ?? 0;
     return (
         <div className="flex h-full flex-col gap-3 px-2 py-3">
             <div className="flex h-9 items-center justify-between pl-2">
@@ -62,10 +72,15 @@ function AdminSidebar({ user, onNavigate, onCollapse }) {
                 {sections().map((section, index) => (
                     <div key={index} className="grid grid-cols-1 gap-px">
                         {section.label && <p className="flex h-9 items-center px-2 text-sm text-label-3">{section.label}</p>}
-                        {section.items.map(({ to, label, icon: Icon, end }) => (
+                        {section.items.map(({ to, label, icon: Icon, end, badgeKey }) => (
                             <NavLink key={to} to={to} end={end} onClick={onNavigate} className={({ isActive }) => entry(isActive)}>
                                 <Icon aria-hidden />
-                                <span className="truncate">{label}</span>
+                                <span className="min-w-0 flex-1 truncate">{label}</span>
+                                {badgeKey === 'contacts_new' && newContacts > 0 && (
+                                    <span className="rounded-full bg-primary px-1.5 py-0.5 text-[11px] font-medium leading-none tabular-nums text-white">
+                                        {newContacts}
+                                    </span>
+                                )}
                             </NavLink>
                         ))}
                     </div>
