@@ -1,12 +1,34 @@
-import { useEffect } from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, LifeBuoy, Radio, Sparkles } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+    ArrowLeft,
+    ArrowRight,
+    ArrowUpRight,
+    BookOpen,
+    Check,
+    ChevronRight,
+    Clock,
+    Copy,
+    LifeBuoy,
+    List as ListIcon,
+    MessageCircle,
+    Radio,
+    Rss,
+    Share2,
+    Sparkles,
+    Tag,
+    X,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { extractMarkdownHeadings } from '../../base/markdown';
 import { __ } from '../../base/translate';
 import { EmptyState } from '../common';
 import { boot, cn } from '../lib';
 import { Button } from '../ui/button';
 import { ChatMarkdown } from '../ui/chat-primitives';
+import { SearchField } from '../ui/input';
 import { badgeLink } from '../ui/misc';
 import { PublicFrame } from '../ui/public-frame';
+import { Tooltip } from '../ui/tooltip';
 import { landingCta, landingFrame } from './welcome';
 import { BracketAction, BracketBadge, BracketIcon, CtaButton, DottedFrameCard, HatchDivider } from './welcome/ConversePrimitives';
 import { LandingFooter } from './welcome/LandingFooter';
@@ -26,10 +48,222 @@ const day = (date) => (date ? new Date(`${date}T12:00:00`).toLocaleDateString(lo
 const num = (n) => `0${n + 1}`.slice(-2);
 const itemPath = (section, item) => `/${section.key}/${item.slug}`;
 
-function Prose({ text }) {
+function Prose({ text, editorial = false }) {
     return (
-        <div className="min-w-0 text-sm leading-relaxed sm:text-base">
+        <div className={cn('min-w-0', editorial ? 'prose-editorial' : 'text-sm leading-relaxed sm:text-base')}>
             <ChatMarkdown text={text || ''} scope="cms-public" />
+        </div>
+    );
+}
+
+const CATEGORY_ACCENTS = {
+    'Méthode & Formation': 'from-[#FA5D19]/16 via-[#FA5D19]/5 to-transparent text-[#FA5D19]',
+    Onboarding: 'from-emerald-500/16 via-emerald-500/5 to-transparent text-emerald-600 dark:text-emerald-400',
+    'ERP & Logiciels': 'from-sky-500/16 via-sky-500/5 to-transparent text-sky-600 dark:text-sky-400',
+    'Conformité & Qualité': 'from-amber-500/16 via-amber-500/5 to-transparent text-amber-600 dark:text-amber-400',
+    'Produit & IA': 'from-violet-500/16 via-violet-500/5 to-transparent text-violet-600 dark:text-violet-400',
+    'Retours d’expérience': 'from-rose-500/16 via-rose-500/5 to-transparent text-rose-600 dark:text-rose-400',
+};
+
+function initialsOf(name) {
+    return String(name || 'DB')
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((w) => w[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase();
+}
+
+/** 16:9 cover visual for a guide card or hero: real cover image when uploaded, or an architectural typographic cover tinted by rubrique. */
+function GuideCover({ article, large = false }) {
+    const accent = CATEGORY_ACCENTS[article.category] || CATEGORY_ACCENTS['Méthode & Formation'];
+    if (article.cover_image) {
+        return (
+            <div className={cn('relative overflow-hidden bg-surface-2', large ? 'aspect-[16/10] lg:aspect-auto lg:h-full' : 'aspect-video')}>
+                <img
+                    src={article.cover_image}
+                    alt={article.cover_alt || article.title}
+                    loading={large ? 'eager' : 'lazy'}
+                    className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                />
+            </div>
+        );
+    }
+    return (
+        <div
+            className={cn(
+                'relative flex flex-col justify-between overflow-hidden bg-gradient-to-br p-6',
+                accent,
+                large ? 'min-h-[240px] p-8 lg:h-full' : 'aspect-video',
+            )}
+        >
+            <div
+                className="pointer-events-none absolute inset-0 opacity-35 dark:opacity-20"
+                style={{ backgroundImage: 'radial-gradient(currentColor 0.85px, transparent 0.85px)', backgroundSize: '18px 18px' }}
+                aria-hidden
+            />
+            <div className="relative flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-current/25 bg-surface/85 px-2.5 py-0.5 font-mono text-[10.5px] font-medium uppercase tracking-wider backdrop-blur-sm">
+                    <BookOpen className="size-3" aria-hidden />
+                    {article.category || 'Guide'}
+                </span>
+                {article.reading_time > 0 && (
+                    <span className="rounded-full bg-surface/80 px-2 py-0.5 font-mono text-[10.5px] text-label-2 backdrop-blur-sm">
+                        {article.reading_time} min
+                    </span>
+                )}
+            </div>
+            <p className={cn('relative font-editorial leading-tight text-label-1/90 line-clamp-3', large ? 'text-2xl sm:text-3xl' : 'text-lg sm:text-xl')}>
+                {article.title}
+            </p>
+        </div>
+    );
+}
+
+/** Share buttons (LinkedIn, X, WhatsApp, Copy link) + optional RSS link. */
+function ShareBar({ title, compact = false }) {
+    const [copied, setCopied] = useState(false);
+    const url = typeof window !== 'undefined' ? window.location.href : '';
+    const encUrl = encodeURIComponent(url);
+    const encTitle = encodeURIComponent(title || 'DemoBox');
+
+    const copyLink = async () => {
+        try {
+            await navigator.clipboard.writeText(url);
+            setCopied(true);
+            toast.success('Lien copié dans le presse-papiers.');
+            setTimeout(() => setCopied(false), 1800);
+        } catch {
+            toast.error('Impossible de copier le lien.');
+        }
+    };
+
+    const btnCls = 'inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium text-label-2 transition-colors hover:border-stroke hover:bg-fill-1 hover:text-label-1';
+
+    return (
+        <div className="flex flex-wrap items-center gap-1.5">
+            <Tooltip label="Partager sur LinkedIn" side="top">
+                <a
+                    href={`https://www.linkedin.com/sharing/share-offsite/?url=${encUrl}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="Partager sur LinkedIn"
+                    className={btnCls}
+                >
+                    <span className="font-mono text-[11px] font-bold">in</span>
+                    {!compact && <span>LinkedIn</span>}
+                </a>
+            </Tooltip>
+            <Tooltip label="Partager sur X" side="top">
+                <a
+                    href={`https://x.com/intent/tweet?url=${encUrl}&text=${encTitle}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="Partager sur X"
+                    className={btnCls}
+                >
+                    <span className="font-mono text-[11px] font-bold">𝕏</span>
+                    {!compact && <span>X</span>}
+                </a>
+            </Tooltip>
+            <Tooltip label="Partager sur WhatsApp" side="top">
+                <a
+                    href={`https://wa.me/?text=${encTitle}%20${encUrl}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="Partager sur WhatsApp"
+                    className={btnCls}
+                >
+                    <MessageCircle className="size-3.5" aria-hidden />
+                    {!compact && <span>WhatsApp</span>}
+                </a>
+            </Tooltip>
+            <Tooltip label="Copier le lien" side="top">
+                <button type="button" onClick={copyLink} aria-label="Copier le lien" className={btnCls}>
+                    {copied ? <Check className="size-3.5 text-success" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+                    {!compact && <span>{copied ? 'Copié' : 'Copier'}</span>}
+                </button>
+            </Tooltip>
+        </div>
+    );
+}
+
+/** Thin reading progress bar pinned under the sticky public header. */
+function ReadingProgressBar() {
+    const [pct, setPct] = useState(0);
+    useEffect(() => {
+        const update = () => {
+            const doc = document.documentElement;
+            const total = doc.scrollHeight - window.innerHeight;
+            setPct(total > 0 ? Math.min(100, Math.max(0, (window.scrollY / total) * 100)) : 0);
+        };
+        update();
+        window.addEventListener('scroll', update, { passive: true });
+        window.addEventListener('resize', update);
+        return () => {
+            window.removeEventListener('scroll', update);
+            window.removeEventListener('resize', update);
+        };
+    }, []);
+    return (
+        <div className="pointer-events-none fixed inset-x-0 top-16 z-30 h-[2.5px] bg-transparent" aria-hidden>
+            <div className="h-full bg-[#FA5D19] transition-[width] duration-75" style={{ width: `${pct}%` }} />
+        </div>
+    );
+}
+
+/** Sticky Table of Contents with active heading highlight while scrolling. */
+function TableOfContents({ headings }) {
+    const [activeId, setActiveId] = useState(headings[0]?.id || '');
+
+    useEffect(() => {
+        if (!headings.length) return undefined;
+        const onScroll = () => {
+            let current = headings[0].id;
+            for (const h of headings) {
+                const el = document.getElementById(h.id);
+                if (el && el.getBoundingClientRect().top <= 130) {
+                    current = h.id;
+                }
+            }
+            setActiveId(current);
+        };
+        onScroll();
+        window.addEventListener('scroll', onScroll, { passive: true });
+        return () => window.removeEventListener('scroll', onScroll);
+    }, [headings]);
+
+    if (!headings.length) return null;
+
+    return (
+        <div className={cn(card, 'overflow-hidden')}>
+            <p className={cn(mono, 'flex items-center gap-2 border-b border-hairline bg-surface-2/60 px-5 py-3 text-label-3 dark:border-white/[0.08]')}>
+                <ListIcon className="size-3.5" aria-hidden />Sommaire
+            </p>
+            <nav aria-label="Sommaire de l’article" className="py-2">
+                <ol className="grid">
+                    {headings.map((h) => {
+                        const active = activeId === h.id;
+                        return (
+                            <li key={h.id}>
+                                <a
+                                    href={`#${h.id}`}
+                                    className={cn(
+                                        'block border-l-2 py-1.5 pr-4 text-[13px] leading-5 transition-colors',
+                                        h.level === 3 ? 'pl-7 text-xs' : 'pl-4',
+                                        active
+                                            ? 'border-[#FA5D19] bg-[#FA5D19]/[0.06] font-medium text-label-1'
+                                            : 'border-transparent text-label-2 hover:bg-surface-2/50 hover:text-label-1',
+                                    )}
+                                >
+                                    {h.text}
+                                </a>
+                            </li>
+                        );
+                    })}
+                </ol>
+            </nav>
         </div>
     );
 }
@@ -121,28 +355,292 @@ function HelpPath({ section, items }) {
     );
 }
 
-/** The guides, as cards. */
-function GuideGrid({ section, items }) {
+/** Complete editorial blog/magazine layout for `/guides` (rubriques, search, tag filter, featured spotlight, RSS). */
+function GuidesMagazine({ section, items }) {
+    const initialParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
+    const [activeCategory, setActiveCategory] = useState(() => initialParams.get('rubrique') || 'all');
+    const [activeTag, setActiveTag] = useState(() => initialParams.get('tag') || '');
+    const [query, setQuery] = useState('');
+
+    const categories = useMemo(() => {
+        const counts = new Map();
+        items.forEach((it) => {
+            const cat = (it.category || '').trim();
+            if (cat) counts.set(cat, (counts.get(cat) || 0) + 1);
+        });
+        return [...counts.entries()].map(([name, count]) => ({ name, count }));
+    }, [items]);
+
+    const filtered = useMemo(() => {
+        const q = query.trim().toLowerCase();
+        const tagLower = activeTag.trim().toLowerCase();
+        return items.filter((it) => {
+            if (activeCategory !== 'all' && (it.category || '') !== activeCategory) return false;
+            if (tagLower && !(it.tags || []).some((t) => t.toLowerCase() === tagLower)) return false;
+            if (q) {
+                const hay = `${it.title} ${it.description} ${it.category || ''} ${(it.tags || []).join(' ')} ${it.author_name || ''}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+    }, [items, activeCategory, activeTag, query]);
+
+    const showSpotlight = activeCategory === 'all' && !activeTag && !query.trim() && filtered.length > 0;
+    const spotlight = showSpotlight ? (filtered.find((it) => it.featured) || filtered[0]) : null;
+    const gridItems = spotlight ? filtered.filter((it) => it.slug !== spotlight.slug) : filtered;
+
+    const copyRssUrl = async () => {
+        const rssUrl = `${window.location.origin}/guides/rss.xml`;
+        try {
+            await navigator.clipboard.writeText(rssUrl);
+            toast.success('Adresse du flux RSS copiée.');
+        } catch {
+            toast.error('Impossible de copier l’adresse RSS.');
+        }
+    };
+
     return (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-            {items.map((i, n) => (
-                <Reveal key={i.slug} delay={n * 100} className="h-full">
-                    <a href={itemPath(section, i)} className={cn(card, 'group flex h-full flex-col gap-5 p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FA5D19]/40 sm:p-8')}>
-                        <div className="flex items-start justify-between gap-3">
-                            <BracketIcon><BookOpen className="size-5" aria-hidden /></BracketIcon>
-                            <span className={cn(mono, 'text-label-3')}>{day(i.date)}</span>
+        <>
+            {/* Editorial Magazine Hero Header */}
+            <section className="overflow-clip bg-ground text-label-1">
+                <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8 sm:py-16">
+                    <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+                        <Reveal className="flex max-w-2xl flex-col gap-4">
+                            <BracketBadge>{section.title}</BracketBadge>
+                            <h1 className="text-balance font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] sm:text-5xl lg:text-[56px]">
+                                {section.hero[0]}{' '}
+                                <span className="italic text-[#FA5D19]">{section.hero[1]}</span>
+                            </h1>
+                            <p className="text-base leading-7 text-label-2">
+                                Méthodes terrain, onboarding logiciel, déploiements ERP, conformité et agents IA : nos guides pratiques pour former vos équipes durablement.
+                            </p>
+                        </Reveal>
+
+                        <div className="flex flex-wrap items-center gap-2.5 lg:justify-end">
+                            <SearchField
+                                value={query}
+                                onChange={(e) => setQuery(e.target.value)}
+                                placeholder="Rechercher un guide, un outil…"
+                                aria-label="Rechercher un guide"
+                                className="w-full sm:w-64"
+                            />
+                            <Button asChild variant="outline" size="sm">
+                                <a href="/guides/rss.xml" target="_blank" rel="noreferrer">
+                                    <Rss className="size-3.5 text-[#FA5D19]" aria-hidden />
+                                    Flux RSS
+                                </a>
+                            </Button>
                         </div>
-                        <div className="grid gap-2">
-                            <h2 className="font-editorial text-2xl leading-tight text-label-1">{i.title}</h2>
-                            {i.description && <p className="text-sm leading-6 text-label-2">{i.description}</p>}
+                    </div>
+
+                    {/* Rubriques Filter Bar */}
+                    <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-hairline pt-6 dark:border-white/[0.08]" role="tablist" aria-label="Rubriques des guides">
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={activeCategory === 'all'}
+                            onClick={() => setActiveCategory('all')}
+                            className={cn(
+                                'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors',
+                                activeCategory === 'all'
+                                    ? 'border-[#FA5D19] bg-[#FA5D19] text-white'
+                                    : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
+                            )}
+                        >
+                            <span>Toutes les rubriques</span>
+                            <span className={cn('rounded-full px-1.5 py-0.5 font-mono text-[10px]', activeCategory === 'all' ? 'bg-white/20 text-white' : 'bg-fill-2 text-label-3')}>
+                                {items.length}
+                            </span>
+                        </button>
+                        {categories.map(({ name, count }) => {
+                            const active = activeCategory === name;
+                            return (
+                                <button
+                                    key={name}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={active}
+                                    onClick={() => setActiveCategory(name)}
+                                    className={cn(
+                                        'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors',
+                                        active
+                                            ? 'border-[#FA5D19] bg-[#FA5D19] text-white'
+                                            : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
+                                    )}
+                                >
+                                    <span>{name}</span>
+                                    <span className={cn('rounded-full px-1.5 py-0.5 font-mono text-[10px]', active ? 'bg-white/20 text-white' : 'bg-fill-2 text-label-3')}>
+                                        {count}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                        {activeTag && (
+                            <button
+                                type="button"
+                                onClick={() => setActiveTag('')}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[#FA5D19]/40 bg-[#FA5D19]/10 px-3 py-1.5 text-xs font-medium text-[#FA5D19]"
+                            >
+                                <Tag className="size-3" aria-hidden />
+                                #{activeTag}
+                                <X className="size-3" aria-hidden />
+                            </button>
+                        )}
+                    </div>
+                </div>
+            </section>
+
+            <HatchDivider />
+
+            <section className="bg-surface text-label-1">
+                <div className={cn(wrap, 'grid gap-10')}>
+                    {/* Featured "À la une" Split Editorial Hero */}
+                    {spotlight && (
+                        <Reveal>
+                            <DottedFrameCard padding="md" innerClassName="overflow-hidden">
+                                <a
+                                    href={itemPath(section, spotlight)}
+                                    className="group grid grid-cols-1 lg:grid-cols-12"
+                                >
+                                    <div className="lg:col-span-7">
+                                        <GuideCover article={spotlight} large />
+                                    </div>
+                                    <div className="flex flex-col justify-between gap-5 p-6 sm:p-8 lg:col-span-5 lg:p-10">
+                                        <div className="grid gap-3">
+                                            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-wider">
+                                                <span className="rounded-full bg-[#FA5D19]/12 px-2.5 py-0.5 font-semibold text-[#FA5D19]">À la une</span>
+                                                {spotlight.category && <span className="text-label-3">· {spotlight.category}</span>}
+                                            </div>
+                                            <h2 className="font-editorial text-2xl leading-tight text-label-1 transition-colors group-hover:text-[#FA5D19] sm:text-3xl">
+                                                {spotlight.title}
+                                            </h2>
+                                            {spotlight.description && (
+                                                <p className="text-sm leading-6 text-label-2">{spotlight.description}</p>
+                                            )}
+                                        </div>
+
+                                        <div className="grid gap-4 border-t border-hairline pt-4">
+                                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-label-3">
+                                                <span className="inline-flex items-center gap-2">
+                                                    <span className="grid size-6 place-items-center rounded-full bg-fill-2 text-[10px] font-semibold text-label-1">
+                                                        {initialsOf(spotlight.author_name || 'Équipe DemoBox')}
+                                                    </span>
+                                                    <span className="font-medium text-label-1">{spotlight.author_name || 'Équipe DemoBox'}</span>
+                                                </span>
+                                                <span className="inline-flex items-center gap-2 font-mono text-[11px]">
+                                                    <span>{day(spotlight.date)}</span>
+                                                    {spotlight.reading_time > 0 && (
+                                                        <>
+                                                            <span>·</span>
+                                                            <span>{spotlight.reading_time} min</span>
+                                                        </>
+                                                    )}
+                                                </span>
+                                            </div>
+                                            <span className="inline-flex items-center gap-2 text-sm font-medium text-[#FA5D19]">
+                                                Lire le guide
+                                                <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden />
+                                            </span>
+                                        </div>
+                                    </div>
+                                </a>
+                            </DottedFrameCard>
+                        </Reveal>
+                    )}
+
+                    {/* Editorial Cards Grid */}
+                    {gridItems.length > 0 ? (
+                        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                            {gridItems.map((it, n) => (
+                                <Reveal key={it.slug} delay={Math.min(n, 5) * 70} className="h-full">
+                                    <a
+                                        href={itemPath(section, it)}
+                                        className={cn(card, 'group flex h-full flex-col overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FA5D19]/40')}
+                                    >
+                                        <GuideCover article={it} />
+                                        <div className="flex flex-1 flex-col gap-3 p-6">
+                                            <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-label-3">
+                                                <span className="truncate font-medium text-[#FA5D19]">{it.category || 'Guide'}</span>
+                                                {it.reading_time > 0 && (
+                                                    <span className="inline-flex shrink-0 items-center gap-1">
+                                                        <Clock className="size-3" aria-hidden />{it.reading_time} min
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <h2 className="font-editorial text-xl leading-snug text-label-1 transition-colors group-hover:text-[#FA5D19] sm:text-[22px]">
+                                                {it.title}
+                                            </h2>
+                                            {it.description && (
+                                                <p className="line-clamp-3 text-sm leading-6 text-label-2">{it.description}</p>
+                                            )}
+                                            {Array.isArray(it.tags) && it.tags.length > 0 && (
+                                                <div className="flex flex-wrap gap-1 pt-1">
+                                                    {it.tags.slice(0, 3).map((t) => (
+                                                        <span key={t} className="rounded-md bg-fill-1 px-2 py-0.5 text-[11px] text-label-3">
+                                                            #{t}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            )}
+                                            <div className="mt-auto flex items-center justify-between gap-2 border-t border-hairline pt-4 text-xs text-label-3">
+                                                <span className="truncate font-medium text-label-2">{it.author_name || 'Équipe DemoBox'}</span>
+                                                <span className="shrink-0 font-mono text-[11px]">{day(it.date)}</span>
+                                            </div>
+                                        </div>
+                                    </a>
+                                </Reveal>
+                            ))}
                         </div>
-                        <span className="mt-auto inline-flex items-center gap-2 text-sm font-medium text-[#FA5D19]">
-                            {__('Read')}<ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
-                        </span>
-                    </a>
-                </Reveal>
-            ))}
-        </div>
+                    ) : !spotlight && (
+                        <EmptyState
+                            icon={BookOpen}
+                            title="Aucun guide ne correspond à votre recherche"
+                            action={(
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                        setActiveCategory('all');
+                                        setActiveTag('');
+                                        setQuery('');
+                                    }}
+                                >
+                                    Réinitialiser les filtres
+                                </Button>
+                            )}
+                        >
+                            Essayez un autre mot-clé ou parcourez toutes les rubriques éditoriales.
+                        </EmptyState>
+                    )}
+
+                    {/* RSS Subscription Strip */}
+                    <div className={cn(card, 'flex flex-col items-start justify-between gap-4 bg-surface-2/50 p-6 sm:flex-row sm:items-center')}>
+                        <div className="flex items-start gap-3.5">
+                            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#FA5D19]/12 text-[#FA5D19]">
+                                <Rss className="size-5" aria-hidden />
+                            </span>
+                            <div>
+                                <p className="text-sm font-semibold text-label-1">Suivez les nouveaux guides via RSS</p>
+                                <p className="text-xs leading-5 text-label-2">
+                                    Ajoutez notre flux dans Feedly, Inoreader, Slack ou Notion pour recevoir chaque nouveau guide dès sa publication.
+                                </p>
+                            </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Button type="button" variant="outline" size="sm" onClick={copyRssUrl}>
+                                <Copy className="size-3.5" aria-hidden />Copier l’URL RSS
+                            </Button>
+                            <Button asChild variant="outline" size="sm">
+                                <a href="/guides/rss.xml" target="_blank" rel="noreferrer">
+                                    <Rss className="size-3.5 text-[#FA5D19]" aria-hidden />Ouvrir le flux
+                                </a>
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </>
     );
 }
 
@@ -199,11 +697,13 @@ function WebinarGrid({ items }) {
     );
 }
 
-/** The list of a section: its hero with the first thing to open, then all of it. */
+/** The list of a section: guides uses the full editorial magazine layout; other sections keep their dedicated layout. */
 function List({ section, items, cta }) {
+    if (section.key === 'guides') {
+        return <GuidesMagazine section={section} items={items} />;
+    }
     const body = {
         aide: <HelpPath section={section} items={items} />,
-        guides: <GuideGrid section={section} items={items} />,
         nouveautes: <Changelog items={items} />,
         webinaires: <WebinarGrid items={items} />,
     }[section.key];
@@ -243,8 +743,251 @@ function List({ section, items, cta }) {
     );
 }
 
-/** A help article or a guide: its header, its text with the steps around it, and the rest of its section beside it. */
+/** Editorial blog article view for `/guides/:slug`: progress bar, breadcrumbs, author, cover, sticky TOC, sharing, RSS & related guides. */
+function GuideArticle({ section, article, items }) {
+    const headings = useMemo(() => extractMarkdownHeadings(article.content || ''), [article.content]);
+    const at = items.findIndex((i) => i.slug === article.slug);
+    const prev = at > 0 ? items[at - 1] : null;
+    const next = at >= 0 && at < items.length - 1 ? items[at + 1] : null;
+
+    const related = useMemo(() => {
+        const myTags = new Set((article.tags || []).map((t) => t.toLowerCase()));
+        return items
+            .filter((it) => it.slug !== article.slug)
+            .map((it) => {
+                let score = 0;
+                if (article.category && it.category === article.category) score += 3;
+                for (const t of (it.tags || [])) {
+                    if (myTags.has(t.toLowerCase())) score += 1;
+                }
+                return { it, score };
+            })
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 3)
+            .map((x) => x.it);
+    }, [items, article.slug, article.category, article.tags]);
+
+    const authorName = article.author_name || 'Équipe DemoBox';
+    const authorRole = article.author_role || 'Rédaction & Pédagogie';
+
+    return (
+        <>
+            <ReadingProgressBar />
+
+            <section className="bg-ground text-label-1">
+                <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:px-8 sm:py-14">
+                    {/* Breadcrumbs */}
+                    <nav aria-label="Fil d’Ariane" className="flex flex-wrap items-center gap-1.5 text-xs text-label-3">
+                        <a href="/" className="transition-colors hover:text-label-1">Accueil</a>
+                        <ChevronRight className="size-3.5" aria-hidden />
+                        <a href="/guides" className="transition-colors hover:text-label-1">{section.title}</a>
+                        {article.category && (
+                            <>
+                                <ChevronRight className="size-3.5" aria-hidden />
+                                <a
+                                    href={`/guides?rubrique=${encodeURIComponent(article.category)}`}
+                                    className="font-medium text-[#FA5D19] hover:underline"
+                                >
+                                    {article.category}
+                                </a>
+                            </>
+                        )}
+                    </nav>
+
+                    {/* Meta row */}
+                    <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs text-label-3">
+                        {article.category && (
+                            <a
+                                href={`/guides?rubrique=${encodeURIComponent(article.category)}`}
+                                className="rounded-full bg-[#FA5D19]/12 px-3 py-0.5 font-medium text-[#FA5D19] transition-colors hover:bg-[#FA5D19]/20"
+                            >
+                                {article.category}
+                            </a>
+                        )}
+                        {article.date && <span>{day(article.date)}</span>}
+                        {article.reading_time > 0 && (
+                            <span className="inline-flex items-center gap-1">
+                                · <Clock className="size-3.5" aria-hidden /> {article.reading_time} min de lecture
+                            </span>
+                        )}
+                    </div>
+
+                    <h1 className="max-w-4xl text-balance font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] sm:text-5xl lg:text-[54px]">
+                        {article.title}
+                    </h1>
+                    {article.description && (
+                        <p className="max-w-3xl text-base leading-7 text-label-2 sm:text-lg">{article.description}</p>
+                    )}
+
+                    {/* Author & Share bar */}
+                    <div className="flex flex-wrap items-center justify-between gap-4 border-t border-hairline pt-5 dark:border-white/[0.08]">
+                        <div className="flex items-center gap-3">
+                            <span className="grid size-10 place-items-center rounded-full bg-[#FA5D19]/12 font-semibold text-sm text-[#FA5D19]">
+                                {initialsOf(authorName)}
+                            </span>
+                            <div>
+                                <p className="text-sm font-semibold text-label-1">{authorName}</p>
+                                <p className="text-xs text-label-3">{authorRole}</p>
+                            </div>
+                        </div>
+                        <ShareBar title={article.title} />
+                    </div>
+
+                    {/* Full-width 16:9 Cover Image when configured */}
+                    {article.cover_image && (
+                        <figure className="mt-2 overflow-hidden rounded-2xl border border-hairline bg-surface-2">
+                            <img
+                                src={article.cover_image}
+                                alt={article.cover_alt || article.title}
+                                className="aspect-video w-full object-cover"
+                            />
+                            {article.cover_alt && (
+                                <figcaption className="border-t border-hairline bg-surface px-4 py-2.5 text-center text-xs text-label-3">
+                                    {article.cover_alt}
+                                </figcaption>
+                            )}
+                        </figure>
+                    )}
+                </div>
+            </section>
+
+            <HatchDivider />
+
+            <section className="bg-surface text-label-1">
+                <div className={cn(wrap, 'grid gap-10 lg:grid-cols-12')}>
+                    {/* Main Editorial Body */}
+                    <article className="flex min-w-0 flex-col gap-6 lg:col-span-8">
+                        <div className={cn(card, 'p-6 sm:p-10')}>
+                            <Prose text={article.content} editorial />
+
+                            {/* Tags */}
+                            {Array.isArray(article.tags) && article.tags.length > 0 && (
+                                <div className="mt-10 flex flex-wrap items-center gap-2 border-t border-hairline pt-6">
+                                    <span className="mr-1 inline-flex items-center gap-1 text-xs font-medium text-label-3">
+                                        <Tag className="size-3.5" aria-hidden />Tags :
+                                    </span>
+                                    {article.tags.map((tag) => (
+                                        <a
+                                            key={tag}
+                                            href={`/guides?tag=${encodeURIComponent(tag)}`}
+                                            className="rounded-full border border-hairline bg-fill-1/60 px-3 py-1 text-xs font-medium text-label-2 transition-colors hover:border-[#FA5D19]/40 hover:text-[#FA5D19]"
+                                        >
+                                            #{tag}
+                                        </a>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Bottom Share & Author Callout */}
+                        <div className={cn(card, 'flex flex-col justify-between gap-4 bg-surface-2/45 p-6 sm:flex-row sm:items-center')}>
+                            <div className="flex items-center gap-3">
+                                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#FA5D19]/12 text-[#FA5D19]">
+                                    <Share2 className="size-4" aria-hidden />
+                                </span>
+                                <div>
+                                    <p className="text-sm font-semibold text-label-1">Cet article vous a été utile ?</p>
+                                    <p className="text-xs text-label-2">Partagez-le à votre équipe ou suivez nos prochains guides.</p>
+                                </div>
+                            </div>
+                            <ShareBar title={article.title} compact />
+                        </div>
+
+                        {/* Prev / Next navigation */}
+                        {(prev || next) && (
+                            <nav className="grid gap-3 sm:grid-cols-2" aria-label={section.title}>
+                                {prev ? (
+                                    <a href={itemPath(section, prev)} className={cn(card, 'group flex flex-col gap-1 p-5 transition-colors hover:border-[#FA5D19]/40')}>
+                                        <span className={cn(mono, 'inline-flex items-center gap-1.5 text-label-3')}><ArrowLeft className="size-3" aria-hidden />Guide précédent</span>
+                                        <span className="text-sm font-semibold text-label-1">{prev.title}</span>
+                                    </a>
+                                ) : <span className="hidden sm:block" />}
+                                {next && (
+                                    <a href={itemPath(section, next)} className={cn(card, 'group flex flex-col items-end gap-1 p-5 text-right transition-colors hover:border-[#FA5D19]/40')}>
+                                        <span className={cn(mono, 'inline-flex items-center gap-1.5 text-[#FA5D19]')}>Guide suivant<ArrowRight className="size-3" aria-hidden /></span>
+                                        <span className="text-sm font-semibold text-label-1">{next.title}</span>
+                                    </a>
+                                )}
+                            </nav>
+                        )}
+                    </article>
+
+                    {/* Sticky Editorial Sidebar: Sommaire + RSS */}
+                    <aside className="lg:col-span-4">
+                        <div className="grid gap-5 lg:sticky lg:top-24">
+                            <TableOfContents headings={headings} />
+
+                            <div className={cn(card, 'grid gap-3 p-5')}>
+                                <div className="flex items-center gap-2 text-sm font-semibold text-label-1">
+                                    <Rss className="size-4 text-[#FA5D19]" aria-hidden />
+                                    Flux RSS des guides
+                                </div>
+                                <p className="text-xs leading-5 text-label-2">
+                                    Recevez nos nouveaux guides formation, ERP et IA directement dans votre lecteur RSS ou Slack.
+                                </p>
+                                <Button asChild variant="outline" size="sm" className="w-full">
+                                    <a href="/guides/rss.xml" target="_blank" rel="noreferrer">
+                                        <Rss className="size-3.5 text-[#FA5D19]" aria-hidden />S’abonner au flux RSS
+                                    </a>
+                                </Button>
+                            </div>
+                        </div>
+                    </aside>
+                </div>
+            </section>
+
+            {/* Related Guides ("Autres guides à lire") */}
+            {related.length > 0 && (
+                <>
+                    <HatchDivider />
+                    <section className="bg-ground text-label-1">
+                        <div className={cn(wrap, 'grid gap-6')}>
+                            <div className="flex flex-wrap items-end justify-between gap-4">
+                                <div>
+                                    <span className={cn(mono, 'text-[#FA5D19]')}>Pour aller plus loin</span>
+                                    <h2 className="mt-1 font-editorial text-3xl font-normal text-label-1">Autres guides à lire</h2>
+                                </div>
+                                <a href="/guides" className={cn(badgeLink, 'text-sm')}>
+                                    Tous les guides<ArrowRight className="size-4" aria-hidden />
+                                </a>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+                                {related.map((it) => (
+                                    <a
+                                        key={it.slug}
+                                        href={itemPath(section, it)}
+                                        className={cn(card, 'group flex h-full flex-col overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FA5D19]/40')}
+                                    >
+                                        <GuideCover article={it} />
+                                        <div className="flex flex-1 flex-col gap-2.5 p-5">
+                                            <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-label-3">
+                                                <span className="truncate text-[#FA5D19]">{it.category || 'Guide'}</span>
+                                                {it.reading_time > 0 && <span>{it.reading_time} min</span>}
+                                            </div>
+                                            <h3 className="font-editorial text-xl leading-snug text-label-1 transition-colors group-hover:text-[#FA5D19]">
+                                                {it.title}
+                                            </h3>
+                                            {it.description && (
+                                                <p className="line-clamp-2 text-xs leading-5 text-label-2">{it.description}</p>
+                                            )}
+                                        </div>
+                                    </a>
+                                ))}
+                            </div>
+                        </div>
+                    </section>
+                </>
+            )}
+        </>
+    );
+}
+
+/** A help article or a guide: guides uses the full editorial article experience; help keeps its step-by-step sidebar. */
 function Article({ section, article, items }) {
+    if (section.key === 'guides') {
+        return <GuideArticle section={section} article={article} items={items} />;
+    }
     const at = items.findIndex((i) => i.slug === article.slug);
     const prev = at > 0 ? items[at - 1] : null;
     const next = at >= 0 && at < items.length - 1 ? items[at + 1] : null;

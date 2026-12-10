@@ -52,25 +52,119 @@ class ResourcesRequestHandler extends AbstractRequestHandler implements RequestH
         );
         $article = null;
         $path = '/' . $section;
+        $ogType = 'website';
+        $image = $this->urls->forPath('/images/og/landing.jpg');
+        $pageMeta = [];
+        $jsonLd = null;
 
         if ($slug !== null) {
             $article = $this->resources->one($section, (string) $slug);
             if ($article === null) {
                 return new ViewResponse('/templates/product.twig', ['resource_page' => ['section' => $section, 'items' => [], 'article' => null, 'missing' => true]], StatusCode::NOT_FOUND);
             }
-            $title = $article['title'];
-            $description = $article['description'] ?: $description;
+            $title = trim((string) ($article['seo_title'] ?? '')) ?: (string) $article['title'];
+            $description = (string) ($article['description'] ?: $description);
             $path .= '/' . $article['slug'];
+            $ogType = 'article';
+            $cover = trim((string) ($article['cover_image'] ?? ''));
+            if ($cover !== '') {
+                $image = str_starts_with($cover, '/') ? $this->urls->forPath($cover) : $cover;
+            }
+            $canonical = $this->urls->forPath($path);
+            $publishedIso = !empty($article['date']) ? $article['date'] . 'T09:00:00+00:00' : '';
+            $modifiedRaw = (string) ($article['updated_at'] ?? '');
+            $modifiedIso = $modifiedRaw !== '' ? str_replace(' ', 'T', $modifiedRaw) . '+00:00' : $publishedIso;
+            $authorName = trim((string) ($article['author_name'] ?? '')) ?: 'Équipe DemoBox';
+            $category = trim((string) ($article['category'] ?? '')) ?: $sections[$section][0];
+            $tags = is_array($article['tags'] ?? null) ? $article['tags'] : [];
+            $keywords = trim((string) ($article['seo_keywords'] ?? '')) ?: implode(', ', $tags);
+
+            $pageMeta = [
+                'published_time' => $publishedIso,
+                'modified_time' => $modifiedIso,
+                'author' => $authorName,
+                'section' => $category,
+                'tags' => $tags,
+                'keywords' => $keywords,
+            ];
+
+            $jsonLd = [
+                '@context' => 'https://schema.org',
+                '@graph' => [
+                    [
+                        '@type' => $section === 'guides' ? 'BlogPosting' : 'TechArticle',
+                        'headline' => (string) $article['title'],
+                        'description' => $description,
+                        'image' => [$image],
+                        'datePublished' => $publishedIso ?: null,
+                        'dateModified' => $modifiedIso ?: null,
+                        'inLanguage' => 'fr-FR',
+                        'articleSection' => $category,
+                        'keywords' => $keywords ?: null,
+                        'wordCount' => (int) ($article['word_count'] ?? 0) ?: null,
+                        'author' => [
+                            '@type' => 'Person',
+                            'name' => $authorName,
+                        ],
+                        'publisher' => [
+                            '@type' => 'Organization',
+                            'name' => 'DemoBox',
+                            'logo' => [
+                                '@type' => 'ImageObject',
+                                'url' => $this->urls->forPath('/images/og/landing.jpg'),
+                            ],
+                        ],
+                        'mainEntityOfPage' => [
+                            '@type' => 'WebPage',
+                            '@id' => $canonical,
+                        ],
+                    ],
+                    [
+                        '@type' => 'BreadcrumbList',
+                        'itemListElement' => [
+                            [
+                                '@type' => 'ListItem',
+                                'position' => 1,
+                                'name' => 'Accueil',
+                                'item' => $this->urls->forPath('/'),
+                            ],
+                            [
+                                '@type' => 'ListItem',
+                                'position' => 2,
+                                'name' => $sections[$section][0],
+                                'item' => $this->urls->forPath('/' . $section),
+                            ],
+                            [
+                                '@type' => 'ListItem',
+                                'position' => 3,
+                                'name' => (string) $article['title'],
+                                'item' => $canonical,
+                            ],
+                        ],
+                    ],
+                ],
+            ];
+        } elseif ($section === 'guides') {
+            $jsonLd = [
+                '@context' => 'https://schema.org',
+                '@type' => 'Blog',
+                'name' => 'Guides DemoBox',
+                'description' => $description,
+                'url' => $this->urls->forPath('/guides'),
+                'inLanguage' => 'fr-FR',
+            ];
         }
 
         return new ViewResponse('/templates/product.twig', [
-            'page' => [
+            'page' => array_merge([
                 'title' => $title,
                 'description' => $description,
                 'indexable' => true,
                 'url' => $this->urls->forPath($path),
-                'image' => $this->urls->forPath('/images/og/landing.jpg'),
-            ],
+                'image' => $image,
+                'og_type' => $ogType,
+                'json_ld' => $jsonLd,
+            ], $pageMeta),
             'resource_page' => ['section' => $section, 'items' => $items, 'article' => $article],
         ]);
     }

@@ -9,6 +9,7 @@ import {
     Check,
     CheckCircle2,
     ChevronDown,
+    Clock,
     Code2,
     Copy,
     Eye,
@@ -20,15 +21,20 @@ import {
     Loader2,
     PanelRight,
     Pencil,
+    PlaySquare,
     Plus,
     RotateCcw,
+    Rss,
     Save,
     SlidersHorizontal,
     Sparkles,
+    Star,
     Trash2,
+    Upload,
     X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { parseVideoEmbed } from '../../base/markdown';
 import { ConfirmDialog, EmptyState, FormError, LoadError, Loading, PageHeader } from '../common';
 import { cn, humanError, upload, useResource, useSubmit } from '../lib';
 import { UnfoldSidebar } from '../shell';
@@ -145,6 +151,116 @@ const AI_PRESETS = [
     { label: 'Ajouter une FAQ', prompt: 'Conserve tout le contenu existant et ajoute en fin d’article une section ## Questions fréquentes avec 3 à 4 réponses concrètes.' },
     { label: 'Ajouter un schéma Mermaid', prompt: 'Conserve tout le contenu existant et ajoute un schéma de flux clair en bloc ```mermaid flowchart TD illustrant le parcours décrit.' },
 ];
+
+const GUIDE_CATEGORIES = [
+    { value: '', label: 'Aucune rubrique' },
+    { value: 'Méthode & Formation', label: 'Méthode & Formation' },
+    { value: 'Onboarding', label: 'Onboarding' },
+    { value: 'ERP & Logiciels', label: 'ERP & Logiciels' },
+    { value: 'Conformité & Qualité', label: 'Conformité & Qualité' },
+    { value: 'Produit & IA', label: 'Produit & IA' },
+    { value: 'Retours d’expérience', label: 'Retours d’expérience' },
+];
+
+const estimateReadingStats = (markdown) => {
+    const plain = String(markdown || '')
+        .replace(/```[\s\S]*?```/g, ' ')
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+        .replace(/[#>*_`[\]()~|]/g, ' ')
+        .trim();
+    const words = plain ? plain.split(/\s+/).length : 0;
+    return { words, minutes: Math.max(1, Math.ceil(words / 210)) };
+};
+
+function InsertVideoDialog({ open, onOpenChange, onInsert }) {
+    const [url, setUrl] = useState('');
+    const [caption, setCaption] = useState('');
+
+    useEffect(() => {
+        if (open) {
+            setUrl('');
+            setCaption('');
+        }
+    }, [open]);
+
+    const parsed = useMemo(() => parseVideoEmbed(url), [url]);
+
+    const submit = (e) => {
+        e.preventDefault();
+        if (!parsed) return;
+        onInsert(url.trim(), caption.trim());
+        onOpenChange(false);
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent title="Insérer une vidéo" className="max-w-lg">
+                <form className="grid gap-4" onSubmit={submit}>
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="cms-video-url">Lien vidéo (YouTube, Vimeo, Loom, Dailymotion ou MP4)</Label>
+                        <Input
+                            id="cms-video-url"
+                            required
+                            autoFocus
+                            value={url}
+                            onChange={(e) => setUrl(e.target.value)}
+                            placeholder="https://www.youtube.com/watch?v=…"
+                        />
+                        {url.trim() !== '' && (
+                            parsed ? (
+                                <p className="flex items-center gap-1.5 text-xs text-success">
+                                    <CheckCircle2 className="size-3.5" aria-hidden />
+                                    Source reconnue : <strong>{parsed.provider}</strong> (lecteur intégré 16:9)
+                                </p>
+                            ) : (
+                                <p className="text-xs text-destructive">
+                                    URL non reconnue. Collez un lien YouTube, youtu.be, Vimeo, Loom, Dailymotion ou un fichier .mp4/.webm.
+                                </p>
+                            )
+                        )}
+                    </div>
+
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="cms-video-caption">Légende (optionnel)</Label>
+                        <Input
+                            id="cms-video-caption"
+                            maxLength={200}
+                            value={caption}
+                            onChange={(e) => setCaption(e.target.value)}
+                            placeholder="Ex. Démonstration : filmer une procédure ERP en 2 minutes"
+                        />
+                    </div>
+
+                    {parsed && (
+                        <div className="overflow-hidden rounded-xl border border-hairline bg-black">
+                            <div className="relative aspect-video w-full">
+                                {parsed.type === 'video' ? (
+                                    <video src={parsed.src} controls className="absolute inset-0 size-full" />
+                                ) : (
+                                    <iframe
+                                        src={parsed.src}
+                                        title={caption || parsed.provider}
+                                        className="absolute inset-0 size-full border-0"
+                                        loading="lazy"
+                                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                        allowFullScreen
+                                    />
+                                )}
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="flex justify-end gap-2 pt-1">
+                        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Annuler</Button>
+                        <Button type="submit" disabled={!parsed}>
+                            <PlaySquare aria-hidden />Insérer dans l’article
+                        </Button>
+                    </div>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
 
 const slugify = (input) => String(input || '')
     .normalize('NFD')
@@ -326,8 +442,13 @@ export function CmsList() {
                 actions={(
                     <div className="flex flex-wrap gap-2">
                         <Button asChild variant="outline" size="sm">
-                            <a href="/aide" target="_blank" rel="noreferrer">
-                                <Globe aria-hidden />Voir le site<ArrowUpRight aria-hidden />
+                            <a href="/guides/rss.xml" target="_blank" rel="noreferrer">
+                                <Rss aria-hidden />Flux RSS
+                            </a>
+                        </Button>
+                        <Button asChild variant="outline" size="sm">
+                            <a href="/guides" target="_blank" rel="noreferrer">
+                                <Globe aria-hidden />Voir les guides<ArrowUpRight aria-hidden />
                             </a>
                         </Button>
                         <Button size="sm" onClick={() => setCreateOpen(true)}>
@@ -413,20 +534,36 @@ export function CmsList() {
                                         </div>
                                     )}
                                     <Link to={`/admin/cms/${item.id}`} className="flex min-w-0 flex-1 items-start gap-3">
-                                        <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-md bg-fill-2 text-label-2">
-                                            <Icon className="size-4" aria-hidden />
-                                        </span>
+                                        {item.cover_image ? (
+                                            <img
+                                                src={item.cover_image}
+                                                alt=""
+                                                className="mt-0.5 h-11 w-16 shrink-0 rounded-md border border-hairline object-cover"
+                                            />
+                                        ) : (
+                                            <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-md bg-fill-2 text-label-2">
+                                                <Icon className="size-4" aria-hidden />
+                                            </span>
+                                        )}
                                         <span className="min-w-0 flex-1">
                                             <span className="flex flex-wrap items-center gap-2">
                                                 <span className="truncate text-sm font-semibold text-label-1">{item.title}</span>
                                                 <Badge variant="outline">{meta.label}</Badge>
+                                                {item.category && <Badge variant="outline">{item.category}</Badge>}
+                                                {item.featured && (
+                                                    <Badge variant="warning">
+                                                        <Star className="mr-1 size-3 fill-current" aria-hidden />À la une
+                                                    </Badge>
+                                                )}
                                                 <Badge variant={published ? 'success' : 'outline'}>{published ? 'Publié' : 'Brouillon'}</Badge>
                                             </span>
                                             {item.description && (
                                                 <span className="mt-0.5 block truncate text-xs text-label-2">{item.description}</span>
                                             )}
                                             <span className="mt-1 block font-mono text-[11px] text-label-3">
-                                                {item.public_path} {item.published_date ? `· ${item.published_date}` : ''}
+                                                {item.public_path}
+                                                {item.published_date ? ` · ${item.published_date}` : ''}
+                                                {item.reading_time ? ` · ${item.reading_time} min` : ''}
                                             </span>
                                         </span>
                                     </Link>
@@ -463,6 +600,12 @@ export function CmsList() {
                 </Card>
             )}
 
+            <InsertVideoDialog
+                open={videoOpen}
+                onOpenChange={setVideoOpen}
+                onInsert={handleInsertVideo}
+            />
+
             <NewArticleDialog
                 open={createOpen}
                 onOpenChange={setCreateOpen}
@@ -493,11 +636,15 @@ export function CmsEditor() {
     const [aiBusy, setAiBusy] = useState(false);
     const [previousContent, setPreviousContent] = useState(null);
     const [uploadingImage, setUploadingImage] = useState(false);
+    const [uploadingCover, setUploadingCover] = useState(false);
+    const [videoOpen, setVideoOpen] = useState(false);
     const [createOpen, setCreateOpen] = useState(false);
     const [deleteOpen, setDeleteOpen] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const fileInputRef = useRef(null);
+    const coverInputRef = useRef(null);
     const pendingEditorRef = useRef(null);
+    const pendingVideoEditorRef = useRef(null);
     const saveRef = useRef(null);
 
     useEffect(() => {
@@ -513,6 +660,15 @@ export function CmsEditor() {
                 sort_order: String(article.sort_order ?? 100),
                 published_date: article.published_date || '',
                 public_path: article.public_path,
+                category: article.category || '',
+                tags_csv: article.tags_csv ?? (Array.isArray(article.tags) ? article.tags.join(', ') : ''),
+                cover_image: article.cover_image || '',
+                cover_alt: article.cover_alt || '',
+                author_name: article.author_name || 'Équipe DemoBox',
+                author_role: article.author_role || '',
+                featured: Boolean(article.featured),
+                seo_title: article.seo_title || '',
+                seo_keywords: article.seo_keywords || '',
             });
             setDirty(false);
             setPreviousContent(null);
@@ -537,6 +693,15 @@ export function CmsEditor() {
             status: targetStatus,
             sort_order: Number(form.sort_order) || 100,
             published_date: form.published_date,
+            category: form.category,
+            tags: form.tags_csv,
+            cover_image: form.cover_image,
+            cover_alt: form.cover_alt,
+            author_name: form.author_name,
+            author_role: form.author_role,
+            featured: form.featured,
+            seo_title: form.seo_title,
+            seo_keywords: form.seo_keywords,
         });
         const saved = res.data;
         setForm((now) => ({
@@ -546,6 +711,9 @@ export function CmsEditor() {
             public_path: saved.public_path,
             published_date: saved.published_date,
             sort_order: String(saved.sort_order ?? 100),
+            tags_csv: saved.tags_csv ?? now.tags_csv,
+            cover_image: saved.cover_image ?? now.cover_image,
+            featured: Boolean(saved.featured),
         }));
         setDirty(false);
         toast.success(
@@ -616,6 +784,51 @@ export function CmsEditor() {
         fileInputRef.current?.click();
     }, []);
 
+    const openVideoDialog = useCallback((editorInstance = null) => {
+        pendingVideoEditorRef.current = editorInstance && typeof editorInstance.chain === 'function' ? editorInstance : null;
+        setVideoOpen(true);
+    }, []);
+
+    const handleInsertVideo = useCallback((videoUrl, caption) => {
+        const blockText = caption ? `${videoUrl}\n${caption}` : videoUrl;
+        const ed = pendingVideoEditorRef.current;
+        pendingVideoEditorRef.current = null;
+        if (ed && !ed.isDestroyed) {
+            ed.chain().focus().insertContent({
+                type: 'codeBlock',
+                attrs: { language: 'video' },
+                content: [{ type: 'text', text: blockText }],
+            }).run();
+        } else {
+            const snippet = `\n\n\`\`\`video\n${blockText}\n\`\`\`\n`;
+            setForm((now) => (now ? { ...now, content: `${now.content || ''}${snippet}` } : now));
+            setEditorKey((k) => k + 1);
+        }
+        setDirty(true);
+        toast.success('Vidéo insérée dans l’article.');
+    }, []);
+
+    const onCoverSelected = async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file || !form) return;
+        setUploadingCover(true);
+        try {
+            const fd = new FormData();
+            fd.append('file', file);
+            const res = await upload('/admin/api/cms/upload', fd);
+            patchField('cover_image', res.url);
+            if (!form.cover_alt) {
+                patchField('cover_alt', form.title || 'Image de couverture');
+            }
+            toast.success('Image de couverture téléversée.');
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setUploadingCover(false);
+        }
+    };
+
     const onImageSelected = async (e) => {
         const file = e.target.files?.[0];
         e.target.value = '';
@@ -656,6 +869,18 @@ export function CmsEditor() {
             },
         },
         {
+            key: 'cms-video',
+            group: 'CMS',
+            label: 'Vidéo (YouTube, Vimeo, Loom, MP4)',
+            description: 'Intégrer un lecteur vidéo 16:9 directement dans l’article',
+            keywords: 'youtube vimeo loom dailymotion mp4 embed',
+            icon: PlaySquare,
+            run: (ed, range) => {
+                if (range) ed.chain().focus().deleteRange(range).run();
+                openVideoDialog(ed);
+            },
+        },
+        {
             key: 'cms-ai',
             group: 'CMS',
             label: 'Rédiger avec l’IA',
@@ -667,7 +892,7 @@ export function CmsEditor() {
                 setSideTab('ai');
             },
         },
-    ], [triggerImageUpload]);
+    ], [triggerImageUpload, openVideoDialog]);
 
     const handleDelete = async () => {
         if (!form || deleting) return;
@@ -727,6 +952,9 @@ export function CmsEditor() {
     const dockExtraItems = (
         <>
             <DropdownMenuSeparator />
+            <DropdownMenuItem className="whitespace-nowrap" onSelect={() => openVideoDialog(null)}>
+                <PlaySquare /><span>Insérer une vidéo (YouTube, Vimeo…)</span>
+            </DropdownMenuItem>
             <DropdownMenuItem className="whitespace-nowrap" onSelect={() => setSideTab((t) => (t === 'meta' ? null : 'meta'))}>
                 <SlidersHorizontal /><span>Métadonnées & SEO</span>
             </DropdownMenuItem>
@@ -746,6 +974,10 @@ export function CmsEditor() {
         </>
     );
 
+    const readingStats = estimateReadingStats(form.content);
+    const parsedTags = String(form.tags_csv || '').split(',').map((t) => t.trim()).filter(Boolean);
+    const effectiveSeoTitle = (form.seo_title || form.title || 'Sans titre').trim();
+
     return (
         <div className="flex h-full min-h-0 overflow-hidden bg-surface" data-testid="cms-studio">
             <input
@@ -754,6 +986,13 @@ export function CmsEditor() {
                 accept="image/png,image/jpeg,image/webp,image/gif"
                 className="sr-only"
                 onChange={onImageSelected}
+            />
+            <input
+                ref={coverInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                className="sr-only"
+                onChange={onCoverSelected}
             />
 
             {/* LEFT PANE: Ultra-minimal Claude-style Top Bar + Centered Editorial Canvas */}
@@ -806,6 +1045,9 @@ export function CmsEditor() {
 
                                 <DropdownMenuItem className="whitespace-nowrap" disabled={uploadingImage} onSelect={() => triggerImageUpload(null)}>
                                     <ImageIcon /><span>{uploadingImage ? 'Téléversement…' : 'Insérer une image'}</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => openVideoDialog(null)}>
+                                    <PlaySquare /><span>Insérer une vidéo (YouTube, Vimeo…)</span>
                                 </DropdownMenuItem>
                                 <DropdownMenuItem className="whitespace-nowrap" onSelect={() => setSideTab((t) => (t === 'meta' ? null : 'meta'))}>
                                     <SlidersHorizontal /><span>Métadonnées & SEO</span>
@@ -1066,19 +1308,44 @@ export function CmsEditor() {
                     {viewMode === 'preview' && (
                         <div className="chat-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
                             <div className="mx-auto max-w-[780px] px-6 py-8 sm:px-10">
-                                <p className="font-mono text-xs uppercase tracking-wider text-primary">
-                                    {sectionMeta.label} {form.published_date ? `· ${longDay(form.published_date) || form.published_date}` : ''}
-                                </p>
+                                <div className="flex flex-wrap items-center gap-2 font-mono text-xs uppercase tracking-wider text-primary">
+                                    <span>{form.category || sectionMeta.label}</span>
+                                    {form.published_date && <span>· {longDay(form.published_date) || form.published_date}</span>}
+                                    <span className="text-label-3">· {readingStats.minutes} min de lecture</span>
+                                </div>
                                 <h1 className="mt-2 font-editorial text-3xl font-medium tracking-tight text-label-1 sm:text-4xl">
                                     {form.title || 'Sans titre'}
                                 </h1>
                                 {form.description && (
                                     <p className="mt-3 text-base leading-7 text-label-2">{form.description}</p>
                                 )}
+                                {form.author_name && (
+                                    <div className="mt-4 flex items-center gap-2.5 text-xs text-label-2">
+                                        <span className="grid size-7 place-items-center rounded-full bg-primary/12 font-semibold text-primary">
+                                            {form.author_name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}
+                                        </span>
+                                        <span className="font-medium text-label-1">{form.author_name}</span>
+                                        {form.author_role && <span className="text-label-3">· {form.author_role}</span>}
+                                    </div>
+                                )}
+                                {form.cover_image && (
+                                    <img
+                                        src={form.cover_image}
+                                        alt={form.cover_alt || form.title}
+                                        className="mt-6 aspect-video w-full rounded-2xl border border-hairline object-cover"
+                                    />
+                                )}
                                 <hr className="my-6 border-hairline" />
-                                <div className="min-w-0 text-sm leading-relaxed sm:text-base">
+                                <div className="prose-editorial min-w-0">
                                     <ChatMarkdown text={form.content || ''} scope={`cms-preview-${form.id}`} />
                                 </div>
+                                {parsedTags.length > 0 && (
+                                    <div className="mt-8 flex flex-wrap gap-1.5 border-t border-hairline pt-5">
+                                        {parsedTags.map((tag) => (
+                                            <Badge key={tag} variant="outline">#{tag}</Badge>
+                                        ))}
+                                    </div>
+                                )}
                             </div>
                         </div>
                     )}
@@ -1114,6 +1381,64 @@ export function CmsEditor() {
                     </div>
 
                     <div className="chat-scroll grid min-h-0 flex-1 content-start gap-4 overflow-y-auto p-4">
+                        {/* Reading stats pill */}
+                        <div className="flex items-center justify-between rounded-lg border border-hairline bg-fill-1/60 px-3 py-2 text-xs text-label-2">
+                            <span className="inline-flex items-center gap-1.5">
+                                <Clock className="size-3.5 text-label-3" aria-hidden />
+                                {readingStats.minutes} min de lecture
+                            </span>
+                            <span className="font-mono text-label-3">{readingStats.words} mots</span>
+                        </div>
+
+                        {/* Cover image uploader */}
+                        <div className="grid gap-2">
+                            <Label>Image de couverture (OpenGraph / carte)</Label>
+                            {form.cover_image ? (
+                                <div className="relative overflow-hidden rounded-xl border border-hairline bg-fill-1">
+                                    <img
+                                        src={form.cover_image}
+                                        alt={form.cover_alt || ''}
+                                        className="aspect-video w-full object-cover"
+                                    />
+                                    <div className="flex items-center justify-between gap-2 border-t border-hairline bg-surface px-2.5 py-1.5">
+                                        <Button type="button" size="xs" variant="ghost" busy={uploadingCover} onClick={() => coverInputRef.current?.click()}>
+                                            <Upload aria-hidden />Remplacer
+                                        </Button>
+                                        <Button type="button" size="xs" variant="ghost" className="text-destructive" onClick={() => patchField('cover_image', '')}>
+                                            Retirer
+                                        </Button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <button
+                                    type="button"
+                                    disabled={uploadingCover}
+                                    onClick={() => coverInputRef.current?.click()}
+                                    className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-stroke bg-fill-1/40 px-4 py-5 text-center text-xs text-label-2 transition-colors hover:border-primary/50 hover:bg-fill-1"
+                                >
+                                    {uploadingCover ? <Loader2 className="size-4 animate-spin text-primary" /> : <ImageIcon className="size-5 text-label-3" />}
+                                    <span className="font-medium text-label-1">Téléverser une image 16:9</span>
+                                    <span className="text-[11px] text-label-3">PNG, JPEG ou WebP · 1200×630 recommandé</span>
+                                </button>
+                            )}
+                            <Input
+                                value={form.cover_image}
+                                onChange={(e) => patchField('cover_image', e.target.value)}
+                                placeholder="Ou collez une URL d’image (/uploads/cms/…)"
+                                aria-label="URL de l’image de couverture"
+                                className="font-mono text-xs"
+                            />
+                            {form.cover_image && (
+                                <Input
+                                    value={form.cover_alt}
+                                    onChange={(e) => patchField('cover_alt', e.target.value)}
+                                    placeholder="Texte alternatif (SEO / accessibilité)"
+                                    aria-label="Texte alternatif de la couverture"
+                                    className="text-xs"
+                                />
+                            )}
+                        </div>
+
                         <div className="grid gap-1.5">
                             <Label htmlFor="cms-meta-section">Section</Label>
                             <Select
@@ -1128,36 +1453,82 @@ export function CmsEditor() {
                             />
                         </div>
 
+                        {/* Rubrique & Tags */}
                         <div className="grid gap-1.5">
-                            <div className="flex items-center justify-between">
-                                <Label htmlFor="cms-meta-slug">Slug URL</Label>
-                                <button
-                                    type="button"
-                                    className="text-xs text-primary hover:underline"
-                                    onClick={() => patchField('slug', slugify(form.title))}
-                                >
-                                    Depuis le titre
-                                </button>
-                            </div>
-                            <Input
-                                id="cms-meta-slug"
-                                value={form.slug}
-                                onChange={(e) => patchField('slug', e.target.value)}
-                                className="font-mono text-xs"
+                            <Label htmlFor="cms-meta-category">Rubrique</Label>
+                            <Select
+                                id="cms-meta-category"
+                                value={form.category}
+                                onValueChange={(val) => patchField('category', val)}
+                                options={GUIDE_CATEGORIES}
                             />
-                            <p className="truncate font-mono text-[11px] text-label-3">{previewPath}</p>
                         </div>
 
                         <div className="grid gap-1.5">
-                            <Label htmlFor="cms-meta-desc">Méta-description ({form.description.length}/500)</Label>
-                            <Textarea
-                                id="cms-meta-desc"
-                                rows={3}
-                                maxLength={500}
-                                value={form.description}
-                                onChange={(e) => patchField('description', e.target.value)}
+                            <Label htmlFor="cms-meta-tags">Tags (séparés par des virgules)</Label>
+                            <Input
+                                id="cms-meta-tags"
+                                value={form.tags_csv}
+                                onChange={(e) => patchField('tags_csv', e.target.value)}
+                                placeholder="onboarding, ERP, Sage, procédures"
+                                className="text-xs"
                             />
+                            {parsedTags.length > 0 && (
+                                <div className="flex flex-wrap gap-1">
+                                    {parsedTags.map((t) => (
+                                        <span key={t} className="rounded-md bg-fill-2 px-1.5 py-0.5 text-[11px] text-label-2">#{t}</span>
+                                    ))}
+                                </div>
+                            )}
                         </div>
+
+                        {/* Author */}
+                        <div className="grid grid-cols-2 gap-2.5">
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="cms-meta-author">Auteur</Label>
+                                <Input
+                                    id="cms-meta-author"
+                                    value={form.author_name}
+                                    onChange={(e) => patchField('author_name', e.target.value)}
+                                    placeholder="Équipe DemoBox"
+                                    className="text-xs"
+                                />
+                            </div>
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="cms-meta-author-role">Fonction</Label>
+                                <Input
+                                    id="cms-meta-author-role"
+                                    value={form.author_role}
+                                    onChange={(e) => patchField('author_role', e.target.value)}
+                                    placeholder="Rédaction & Pédagogie"
+                                    className="text-xs"
+                                />
+                            </div>
+                        </div>
+
+                        {/* Featured toggle */}
+                        <button
+                            type="button"
+                            onClick={() => patchField('featured', !form.featured)}
+                            aria-pressed={form.featured}
+                            className={cn(
+                                'flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left text-xs transition-colors',
+                                form.featured
+                                    ? 'border-primary/50 bg-primary/8 text-label-1'
+                                    : 'border-hairline bg-surface text-label-2 hover:bg-fill-1',
+                            )}
+                        >
+                            <span className="flex items-center gap-2">
+                                <Star className={cn('size-4', form.featured ? 'fill-primary text-primary' : 'text-label-3')} aria-hidden />
+                                <span>
+                                    <strong className="block font-medium text-label-1">Mettre à la une</strong>
+                                    <span className="text-[11px] text-label-3">Affiché en vedette en haut de /guides</span>
+                                </span>
+                            </span>
+                            <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold', form.featured ? 'bg-primary text-white' : 'bg-fill-2 text-label-3')}>
+                                {form.featured ? 'Actif' : 'Non'}
+                            </span>
+                        </button>
 
                         <div className="grid grid-cols-[minmax(0,1fr)_108px] gap-3">
                             <div className="grid gap-1.5">
@@ -1192,6 +1563,89 @@ export function CmsEditor() {
                                     { value: 'published', label: 'Publié (visible sur la vitrine)' },
                                 ]}
                             />
+                        </div>
+
+                        {/* Modern SEO & Live Google SERP Preview */}
+                        <div className="grid gap-3 border-t border-hairline pt-4">
+                            <p className="text-xs font-semibold uppercase tracking-wider text-label-3">Référencement (SEO & OpenGraph)</p>
+
+                            <div className="grid gap-1.5">
+                                <div className="flex items-center justify-between">
+                                    <Label htmlFor="cms-meta-slug">Slug URL</Label>
+                                    <button
+                                        type="button"
+                                        className="text-xs text-primary hover:underline"
+                                        onClick={() => patchField('slug', slugify(form.title))}
+                                    >
+                                        Depuis le titre
+                                    </button>
+                                </div>
+                                <Input
+                                    id="cms-meta-slug"
+                                    value={form.slug}
+                                    onChange={(e) => patchField('slug', e.target.value)}
+                                    className="font-mono text-xs"
+                                />
+                            </div>
+
+                            <div className="grid gap-1.5">
+                                <div className="flex items-center justify-between">
+                                    <Label htmlFor="cms-meta-seo-title">Titre SEO</Label>
+                                    <span className={cn('font-mono text-[11px]', effectiveSeoTitle.length > 65 ? 'text-warning' : 'text-label-3')}>
+                                        {effectiveSeoTitle.length}/60
+                                    </span>
+                                </div>
+                                <Input
+                                    id="cms-meta-seo-title"
+                                    maxLength={160}
+                                    value={form.seo_title}
+                                    onChange={(e) => patchField('seo_title', e.target.value)}
+                                    placeholder={form.title || 'Utilise le titre de l’article par défaut'}
+                                    className="text-xs"
+                                />
+                            </div>
+
+                            <div className="grid gap-1.5">
+                                <div className="flex items-center justify-between">
+                                    <Label htmlFor="cms-meta-desc">Méta-description</Label>
+                                    <span className={cn('font-mono text-[11px]', form.description.length > 165 ? 'text-warning' : 'text-label-3')}>
+                                        {form.description.length}/160
+                                    </span>
+                                </div>
+                                <Textarea
+                                    id="cms-meta-desc"
+                                    rows={3}
+                                    maxLength={500}
+                                    value={form.description}
+                                    onChange={(e) => patchField('description', e.target.value)}
+                                />
+                            </div>
+
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="cms-meta-keywords">Mots-clés SEO</Label>
+                                <Input
+                                    id="cms-meta-keywords"
+                                    maxLength={400}
+                                    value={form.seo_keywords}
+                                    onChange={(e) => patchField('seo_keywords', e.target.value)}
+                                    placeholder="formation logiciel, tutoriel ERP, onboarding"
+                                    className="text-xs"
+                                />
+                            </div>
+
+                            {/* Live Google SERP Preview */}
+                            <div className="grid gap-1 rounded-xl border border-hairline bg-fill-1/50 p-3">
+                                <span className="text-[10px] font-medium uppercase tracking-wider text-label-3">Aperçu Google</span>
+                                <span className="truncate font-mono text-[11px] text-label-3">
+                                    {window.location.host}{previewPath}
+                                </span>
+                                <span className="line-clamp-1 text-sm font-medium text-primary">
+                                    {effectiveSeoTitle} · DemoBox
+                                </span>
+                                <span className="line-clamp-2 text-xs leading-relaxed text-label-2">
+                                    {form.description || 'Ajoutez une méta-description claire (130 à 160 caractères) pour maximiser le taux de clic.'}
+                                </span>
+                            </div>
                         </div>
 
                         <div className="border-t border-hairline pt-4">
@@ -1285,6 +1739,12 @@ export function CmsEditor() {
                     </div>
                 </aside>
             )}
+
+            <InsertVideoDialog
+                open={videoOpen}
+                onOpenChange={setVideoOpen}
+                onInsert={handleInsertVideo}
+            />
 
             <NewArticleDialog
                 open={createOpen}

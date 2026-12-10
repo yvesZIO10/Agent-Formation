@@ -93,7 +93,7 @@ final class CmsRepository
     /**
      * Published articles for the public showcase (`/aide`, `/guides`, `/nouveautes`).
      *
-     * @return list<array{slug:string,title:string,description:string,date:string,order:int,content:string}>
+     * @return list<array<string,mixed>>
      */
     public function listPublished(string $section): array
     {
@@ -103,30 +103,24 @@ final class CmsRepository
         $this->seedFromDiskIfEmpty();
         $orderBy = $section === 'aide'
             ? 'sort_order ASC, title ASC'
-            : 'published_date DESC, created_at DESC';
+            : 'featured DESC, published_date DESC, created_at DESC';
 
         $rows = $this->db()->fetchAllAssociative(
-            "SELECT slug, title, description, published_date, sort_order, content
+            "SELECT slug, title, description, published_date, sort_order, content, updated_at,
+                    category, tags, cover_image, cover_alt, author_name, author_role, featured, seo_title, seo_keywords
              FROM cms_article
              WHERE section = :section AND status = 'published'
              ORDER BY {$orderBy}",
             ['section' => $section],
         );
 
-        return array_map(static fn(array $r): array => [
-            'slug' => (string) $r['slug'],
-            'title' => (string) $r['title'],
-            'description' => (string) $r['description'],
-            'date' => (string) $r['published_date'],
-            'order' => (int) $r['sort_order'],
-            'content' => (string) $r['content'],
-        ], $rows);
+        return array_map([$this, 'formatPublicRow'], $rows);
     }
 
     /**
      * Single published article for `/aide/:slug` or `/guides/:slug`.
      *
-     * @return array{slug:string,title:string,description:string,date:string,order:int,content:string}|null
+     * @return array<string,mixed>|null
      */
     public function findPublished(string $section, string $slug): ?array
     {
@@ -135,7 +129,8 @@ final class CmsRepository
         }
         $this->seedFromDiskIfEmpty();
         $row = $this->db()->fetchAssociative(
-            "SELECT slug, title, description, published_date, sort_order, content
+            "SELECT slug, title, description, published_date, sort_order, content, updated_at,
+                    category, tags, cover_image, cover_alt, author_name, author_role, featured, seo_title, seo_keywords
              FROM cms_article
              WHERE section = :section AND slug = :slug AND status = 'published'
              LIMIT 1",
@@ -145,14 +140,7 @@ final class CmsRepository
             return null;
         }
 
-        return [
-            'slug' => (string) $row['slug'],
-            'title' => (string) $row['title'],
-            'description' => (string) $row['description'],
-            'date' => (string) $row['published_date'],
-            'order' => (int) $row['sort_order'],
-            'content' => (string) $row['content'],
-        ];
+        return $this->formatPublicRow($row);
     }
 
     /**
@@ -175,16 +163,18 @@ final class CmsRepository
         }
         $cleanQ = trim((string) $query);
         if ($cleanQ !== '') {
-            $where[] = '(title LIKE :q OR description LIKE :q OR slug LIKE :q)';
+            $where[] = '(title LIKE :q OR description LIKE :q OR slug LIKE :q OR category LIKE :q OR tags LIKE :q)';
             $params['q'] = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $cleanQ) . '%';
         }
         $sqlWhere = $where === [] ? '' : 'WHERE ' . implode(' AND ', $where);
         $orderBy = $section === 'aide'
             ? 'sort_order ASC, updated_at DESC'
-            : 'published_date DESC, sort_order ASC, updated_at DESC';
+            : 'featured DESC, published_date DESC, sort_order ASC, updated_at DESC';
 
         $rows = $this->db()->fetchAllAssociative(
-            "SELECT id, section, slug, title, description, status, sort_order, published_date, created_at, updated_at, CHAR_LENGTH(content) AS content_length
+            "SELECT id, section, slug, title, description, status, sort_order, published_date, created_at, updated_at,
+                    category, tags, cover_image, cover_alt, author_name, author_role, featured, seo_title, seo_keywords,
+                    CHAR_LENGTH(content) AS content_length
              FROM cms_article {$sqlWhere}
              ORDER BY {$orderBy}",
             $params,
@@ -260,6 +250,15 @@ final class CmsRepository
             'status' => $status,
             'sort_order' => $sortOrder,
             'published_date' => $publishedDate,
+            'category' => mb_substr(trim((string) ($data['category'] ?? '')), 0, 64),
+            'tags' => self::cleanTags((string) ($data['tags'] ?? '')),
+            'cover_image' => self::cleanCoverUrl((string) ($data['cover_image'] ?? '')),
+            'cover_alt' => mb_substr(trim((string) ($data['cover_alt'] ?? '')), 0, 240),
+            'author_name' => mb_substr(trim((string) ($data['author_name'] ?? 'Équipe DemoBox')), 0, 120),
+            'author_role' => mb_substr(trim((string) ($data['author_role'] ?? '')), 0, 120),
+            'featured' => !empty($data['featured']) ? 1 : 0,
+            'seo_title' => mb_substr(trim((string) ($data['seo_title'] ?? '')), 0, 160),
+            'seo_keywords' => mb_substr(trim((string) ($data['seo_keywords'] ?? '')), 0, 400),
             'created_at' => $now,
             'updated_at' => $now,
         ]);
@@ -308,6 +307,33 @@ final class CmsRepository
         $publishedDate = array_key_exists('published_date', $data)
             ? ($this->cleanDate((string) $data['published_date']) ?: (string) $existing['published_date'])
             : (string) $existing['published_date'];
+        $category = array_key_exists('category', $data)
+            ? mb_substr(trim((string) $data['category']), 0, 64)
+            : (string) ($existing['category'] ?? '');
+        $tags = array_key_exists('tags', $data)
+            ? self::cleanTags(is_array($data['tags']) ? implode(', ', $data['tags']) : (string) $data['tags'])
+            : (string) ($existing['tags_csv'] ?? '');
+        $coverImage = array_key_exists('cover_image', $data)
+            ? self::cleanCoverUrl((string) $data['cover_image'])
+            : (string) ($existing['cover_image'] ?? '');
+        $coverAlt = array_key_exists('cover_alt', $data)
+            ? mb_substr(trim((string) $data['cover_alt']), 0, 240)
+            : (string) ($existing['cover_alt'] ?? '');
+        $authorName = array_key_exists('author_name', $data)
+            ? mb_substr(trim((string) $data['author_name']), 0, 120)
+            : (string) ($existing['author_name'] ?? '');
+        $authorRole = array_key_exists('author_role', $data)
+            ? mb_substr(trim((string) $data['author_role']), 0, 120)
+            : (string) ($existing['author_role'] ?? '');
+        $featured = array_key_exists('featured', $data)
+            ? (!empty($data['featured']) ? 1 : 0)
+            : (!empty($existing['featured']) ? 1 : 0);
+        $seoTitle = array_key_exists('seo_title', $data)
+            ? mb_substr(trim((string) $data['seo_title']), 0, 160)
+            : (string) ($existing['seo_title'] ?? '');
+        $seoKeywords = array_key_exists('seo_keywords', $data)
+            ? mb_substr(trim((string) $data['seo_keywords']), 0, 400)
+            : (string) ($existing['seo_keywords'] ?? '');
 
         $this->db()->update('cms_article', [
             'section' => $section,
@@ -318,6 +344,15 @@ final class CmsRepository
             'status' => $status,
             'sort_order' => $sortOrder,
             'published_date' => $publishedDate,
+            'category' => $category,
+            'tags' => $tags,
+            'cover_image' => $coverImage,
+            'cover_alt' => $coverAlt,
+            'author_name' => $authorName,
+            'author_role' => $authorRole,
+            'featured' => $featured,
+            'seo_title' => $seoTitle,
+            'seo_keywords' => $seoKeywords,
             'updated_at' => $this->now(),
         ], ['id' => $id]);
 
@@ -418,8 +453,38 @@ final class CmsRepository
     }
 
     /** @param array<string,mixed> $row @return array<string,mixed> */
+    private function formatPublicRow(array $row): array
+    {
+        $content = (string) ($row['content'] ?? '');
+        $tagsCsv = (string) ($row['tags'] ?? '');
+        [$wordCount, $readingTime] = self::readingStats($content);
+
+        return [
+            'slug' => (string) $row['slug'],
+            'title' => (string) $row['title'],
+            'description' => (string) $row['description'],
+            'date' => (string) ($row['published_date'] ?? ''),
+            'updated_at' => (string) ($row['updated_at'] ?? ''),
+            'order' => (int) ($row['sort_order'] ?? 100),
+            'content' => $content,
+            'category' => (string) ($row['category'] ?? ''),
+            'tags' => self::splitTags($tagsCsv),
+            'cover_image' => (string) ($row['cover_image'] ?? ''),
+            'cover_alt' => (string) ($row['cover_alt'] ?? ''),
+            'author_name' => (string) ($row['author_name'] ?? ''),
+            'author_role' => (string) ($row['author_role'] ?? ''),
+            'featured' => !empty($row['featured']),
+            'seo_title' => (string) ($row['seo_title'] ?? ''),
+            'seo_keywords' => (string) ($row['seo_keywords'] ?? ''),
+            'word_count' => $wordCount,
+            'reading_time' => $readingTime,
+        ];
+    }
+
+    /** @param array<string,mixed> $row @return array<string,mixed> */
     private function formatRow(array $row): array
     {
+        $tagsCsv = (string) ($row['tags'] ?? '');
         $out = [
             'id' => (string) $row['id'],
             'section' => (string) $row['section'],
@@ -429,6 +494,16 @@ final class CmsRepository
             'status' => (string) $row['status'],
             'sort_order' => (int) $row['sort_order'],
             'published_date' => (string) $row['published_date'],
+            'category' => (string) ($row['category'] ?? ''),
+            'tags' => self::splitTags($tagsCsv),
+            'tags_csv' => $tagsCsv,
+            'cover_image' => (string) ($row['cover_image'] ?? ''),
+            'cover_alt' => (string) ($row['cover_alt'] ?? ''),
+            'author_name' => (string) ($row['author_name'] ?? ''),
+            'author_role' => (string) ($row['author_role'] ?? ''),
+            'featured' => !empty($row['featured']),
+            'seo_title' => (string) ($row['seo_title'] ?? ''),
+            'seo_keywords' => (string) ($row['seo_keywords'] ?? ''),
             'created_at' => (string) $row['created_at'],
             'updated_at' => (string) $row['updated_at'],
             'public_path' => $row['section'] === 'nouveautes'
@@ -437,12 +512,54 @@ final class CmsRepository
         ];
         if (array_key_exists('content', $row)) {
             $out['content'] = (string) $row['content'];
+            [$wc, $rt] = self::readingStats($out['content']);
+            $out['word_count'] = $wc;
+            $out['reading_time'] = $rt;
         }
         if (array_key_exists('content_length', $row)) {
             $out['content_length'] = (int) $row['content_length'];
+            $out['reading_time'] = max(1, (int) round(((int) $row['content_length']) / 1200));
         }
 
         return $out;
+    }
+
+    /** @return list<string> */
+    private static function splitTags(string $csv): array
+    {
+        $parts = array_filter(array_map('trim', explode(',', $csv)), static fn(string $t): bool => $t !== '');
+
+        return array_values(array_unique($parts));
+    }
+
+    private static function cleanTags(string $csv): string
+    {
+        return mb_substr(implode(', ', self::splitTags($csv)), 0, 500);
+    }
+
+    private static function cleanCoverUrl(string $url): string
+    {
+        $clean = mb_substr(trim($url), 0, 500);
+        if ($clean === '') {
+            return '';
+        }
+        if (str_starts_with($clean, '/') || preg_match('/^https?:\/\//i', $clean) === 1) {
+            return $clean;
+        }
+
+        return '';
+    }
+
+    /** @return array{0:int,1:int} */
+    private static function readingStats(string $markdown): array
+    {
+        $plain = (string) preg_replace('/```[\s\S]*?```/u', ' ', $markdown);
+        $plain = (string) preg_replace('/!\[[^\]]*\]\([^)]*\)/u', ' ', $plain);
+        $plain = (string) preg_replace('/[#>*_`\[\]()~|]/u', ' ', $plain);
+        $words = preg_split('/\s+/u', trim($plain), -1, PREG_SPLIT_NO_EMPTY);
+        $count = is_array($words) ? count($words) : 0;
+
+        return [$count, max(1, (int) ceil($count / 210))];
     }
 
     private function now(): string
