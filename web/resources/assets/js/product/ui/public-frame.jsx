@@ -97,16 +97,16 @@ export function PublicFrame({
             )}
 
             <header className="sticky top-0 z-30 border-b border-hairline bg-ground/92 backdrop-blur-md dark:border-white/[0.08] dark:bg-ground/90">
-                <div className={cn('mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto] items-center gap-3 border-x border-hairline px-4 sm:px-6 dark:border-white/[0.08]', links ? 'lg:grid-cols-[1fr_auto_1fr]' : 'md:grid-cols-[1fr_auto_1fr]')}>
+                <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 border-x border-hairline px-4 sm:px-6 dark:border-white/[0.08]">
                     {/* Left: Brand logo */}
-                    <div className="flex min-w-0 items-center justify-self-start">
+                    <div className="flex shrink-0 items-center">
                         <Link to="/" aria-label={__('Home')} className="flex shrink-0 items-center">
                             <Logo className="whitespace-nowrap" />
                         </Link>
                     </div>
 
                     {/* Center: Clean Firecrawl-style navigation links */}
-                    <nav className={cn('hidden items-center justify-center gap-7', links ? 'lg:flex lg:gap-5 xl:gap-6' : 'md:flex')} aria-label={__('Main menu')}>
+                    <nav className={cn('hidden min-w-0 flex-1 items-center justify-center gap-6', links ? 'lg:flex lg:gap-4 xl:gap-6' : 'md:flex')} aria-label={__('Main menu')}>
                         {menus?.map((m) => <MegaMenu key={m.label} menu={m} triggerClassName={navLink(false)} />)}
                         {/* a link marked `wide` waits for a wide screen: below it, the menus already lead there */}
                         {links ? links.map((l) => <a key={l.href} href={l.href} className={cn(navLink(false), l.wide && 'hidden xl:inline-flex')}>{l.label}</a>) : <>

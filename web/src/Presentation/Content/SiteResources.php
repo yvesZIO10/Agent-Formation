@@ -7,16 +7,8 @@ namespace Presentation\Content;
 use Easy\Container\Attributes\Inject;
 
 /**
- * The resources of the public site, kept as Markdown files in the repository (resources/content/<section>/<slug>.md),
- * so that a help article is changed by a pull request, without an admin screen. Each file opens on a header:
- *
- *     ---
- *     title: Installer l'agent
- *     description: One line for the list and the share preview.
- *     date: 2026-12-05
- *     order: 1
- *     ---
- *
+ * Public showcase resources (`/aide`, `/guides`, `/nouveautes`): read from the CMS database (`cms_article`, managed
+ * in `/admin/cms`) with automatic seeding & fallback to repository Markdown files (`resources/content/<section>/*.md`).
  * The help is listed by `order`, the guides and what's new by `date`, latest first.
  */
 class SiteResources

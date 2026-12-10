@@ -191,7 +191,9 @@ export function ConversePricing({ primaryCta, detailed = false }) {
 
                 {paidItems.length > 1 && (
                     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                        <p className="text-sm font-medium text-label-2">Simuler le coût mensuel de votre équipe :</p>
+                        <p className="text-sm font-medium text-label-2">
+                            {isYearly ? 'Simuler le coût annuel de votre équipe :' : 'Simuler le coût mensuel de votre équipe :'}
+                        </p>
                         <div className="inline-flex rounded-lg border border-hairline bg-surface-2 p-1">
                             {paidItems.map((p) => (
                                 <button

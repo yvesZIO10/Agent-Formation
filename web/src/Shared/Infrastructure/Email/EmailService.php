@@ -198,6 +198,9 @@ class EmailService
     /** A plain-text message, for operations alerts and the contact form, that must not depend on a template. */
     public function sendTextOrFail(array $recipients, string $subject, string $text, ?string $replyTo = null): void
     {
+        if ($this->transport instanceof NullTransport) {
+            throw new TransportException('No mail transport is configured.');
+        }
         $email = $this->createEmail()->to(...$recipients)->subject($subject)->text($text);
         if ($replyTo !== null) {
             $email->replyTo($replyTo);

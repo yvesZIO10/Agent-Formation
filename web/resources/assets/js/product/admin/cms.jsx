@@ -13,7 +13,6 @@ import {
     Globe,
     Image as ImageIcon,
     LifeBuoy,
-    Loader2,
     PanelRight,
     Pencil,
     Plus,
@@ -25,10 +24,10 @@ import {
     Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { markdownToProductHtml } from '../../base/markdown';
 import { ConfirmDialog, EmptyState, FormError, LoadError, Loading, PageHeader } from '../common';
 import { cn, humanError, upload, useResource, useSubmit } from '../lib';
 import { Button } from '../ui/button';
+import { ChatMarkdown } from '../ui/chat-primitives';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { IconButton } from '../ui/icon-button';
 import { Input, Label, NumberInput, Textarea } from '../ui/input';
@@ -234,6 +233,8 @@ function NewArticleDialog({ open, onOpenChange, defaultSection, onCreated }) {
                         </div>
                     </div>
 
+                    <FormError submission={submission} />
+
                     <div className="flex justify-end gap-2 pt-2">
                         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Annuler</Button>
                         <Button type="submit" busy={submission.busy}>Créer et ouvrir l’éditeur</Button>
@@ -361,6 +362,7 @@ export function CmsList() {
                         aria-label="Filtrer par statut"
                         value={status}
                         onValueChange={setStatus}
+                        className="w-44"
                         options={[
                             { value: 'all', label: 'Tous les statuts' },
                             { value: 'published', label: 'Publiés' },
@@ -391,7 +393,7 @@ export function CmsList() {
                             const published = item.status === 'published';
                             return (
                                 <li key={item.id} className="flex flex-wrap items-center gap-3 px-4 py-3.5 hover:bg-fill-1/60 sm:flex-nowrap">
-                                    {section === 'aide' && (
+                                    {section === 'aide' && status === 'all' && !query.trim() && (
                                         <div className="flex flex-col gap-0.5">
                                             <IconButton size="xs" label="Monter" disabled={idx === 0} onClick={() => move(idx, -1)}><ArrowUp /></IconButton>
                                             <IconButton size="xs" label="Descendre" disabled={idx === items.length - 1} onClick={() => move(idx, 1)}><ArrowDown /></IconButton>
@@ -589,7 +591,7 @@ export function CmsEditor() {
             const fd = new FormData();
             fd.append('file', file);
             const res = await upload('/admin/api/cms/upload', fd);
-            const alt = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Illustration';
+            const alt = file.name.replace(/\.[^.]+$/, '').replace(/[\[\]()]+/g, '').replace(/[_-]+/g, ' ').trim() || 'Illustration';
             if (pendingEditorRef.current) {
                 pendingEditorRef.current.chain().focus().setImage({ src: res.url, alt }).run();
                 pendingEditorRef.current = null;
@@ -808,11 +810,9 @@ export function CmsEditor() {
                                 <p className="mt-3 text-base leading-7 text-label-2">{form.description}</p>
                             )}
                             <hr className="my-6 border-hairline" />
-                            {/* eslint-disable-next-line react/no-danger */}
-                            <div
-                                className="prose-thread min-w-0 break-words text-sm leading-relaxed sm:text-base"
-                                dangerouslySetInnerHTML={{ __html: markdownToProductHtml(form.content || '') }}
-                            />
+                            <div className="min-w-0 text-sm leading-relaxed sm:text-base">
+                                <ChatMarkdown text={form.content || ''} scope={`cms-preview-${form.id}`} />
+                            </div>
                         </div>
                     )}
 
@@ -980,7 +980,7 @@ export function CmsEditor() {
                                 disabled={!aiPrompt.trim() || aiBusy}
                                 onClick={() => runDocumentAi(aiPrompt)}
                             >
-                                {aiBusy ? <Loader2 className="animate-spin" aria-hidden /> : <Sparkles aria-hidden />}
+                                {!aiBusy && <Sparkles aria-hidden />}
                                 Appliquer à l’article
                             </Button>
                         </div>

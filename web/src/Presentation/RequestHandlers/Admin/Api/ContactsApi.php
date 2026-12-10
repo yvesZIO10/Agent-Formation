@@ -95,15 +95,16 @@ class ContactsApi extends AdminApi implements RequestHandlerInterface
             $subject = mb_substr(trim((string) ($body['subject'] ?? '')), 0, 240);
             $message = mb_substr(trim((string) ($body['body'] ?? '')), 0, 20000);
             if ($subject === '' || $message === '') {
-                throw new HttpException(message: 'L’objet et le message de réponse sont requis.', statusCode: StatusCode::UNPROCESSABLE_ENTITY);
+                throw new HttpException(message: 'L’objet et le message de réponse sont requis.', statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_contact_reply');
             }
             $replyTo = trim((string) ($this->contactEmail ?: env('ADMIN_EMAIL')));
             try {
                 $this->email->sendTextOrFail([$contact['email']], $subject, $message, $replyTo !== '' ? $replyTo : null);
-            } catch (Throwable $e) {
+            } catch (Throwable) {
                 throw new HttpException(
-                    message: 'L’e-mail de réponse n’a pas pu être envoyé (vérifiez Paramètres → SMTP / E-mail) : ' . mb_substr($e->getMessage(), 0, 180),
+                    message: 'L’e-mail de réponse n’a pas pu être envoyé. Vérifiez Paramètres → E-mail / SMTP et votre domaine vérifié sur Resend.',
                     statusCode: StatusCode::SERVICE_UNAVAILABLE,
+                    errorCode: 'contact_reply_failed',
                 );
             }
             $updated = $this->contacts->recordReply($contactId, $subject, $message);

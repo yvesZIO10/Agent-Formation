@@ -92,7 +92,7 @@ final class ContactRepository
         $cleanQ = trim((string) $query);
         if ($cleanQ !== '') {
             $where[] = '(name LIKE :q OR company LIKE :q OR email LIKE :q OR software LIKE :q OR message LIKE :q)';
-            $params['q'] = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $cleanQ) . '%';
+            $params['q'] = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $cleanQ) . '%';
         }
         $sqlWhere = $where === [] ? '' : 'WHERE ' . implode(' AND ', $where);
 

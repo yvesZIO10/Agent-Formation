@@ -176,7 +176,7 @@ final class CmsRepository
         $cleanQ = trim((string) $query);
         if ($cleanQ !== '') {
             $where[] = '(title LIKE :q OR description LIKE :q OR slug LIKE :q)';
-            $params['q'] = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $cleanQ) . '%';
+            $params['q'] = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $cleanQ) . '%';
         }
         $sqlWhere = $where === [] ? '' : 'WHERE ' . implode(' AND ', $where);
         $orderBy = $section === 'aide'
