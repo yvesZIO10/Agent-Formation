@@ -1,5 +1,5 @@
 import { Suspense, useEffect } from 'react';
-import { Link, NavLink, Outlet, useOutletContext } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useOutletContext } from 'react-router-dom';
 import {
     Activity, BookOpen, Building2, Inbox, LayoutDashboard, MonitorSmartphone, Package, PanelLeft, Receipt, Repeat, ScrollText, Settings, ShieldCheck, Sparkles, Store, TicketPercent, Users,
 } from 'lucide-react';
@@ -103,6 +103,8 @@ function AdminSidebar({ user, onNavigate, onCollapse }) {
 
 export function AdminShell() {
     const { data: user, error, loading, reload } = useResource(() => fetchAccount());
+    const { pathname } = useLocation();
+    const bare = /^\/admin\/cms\/[^/]+$/.test(pathname);
 
     if (!user) {
         return (
@@ -119,7 +121,7 @@ export function AdminShell() {
     }
 
     return (
-        <Frame home="/admin" other="/app" wide sidebar={(props) => <AdminSidebar user={user} {...props} />}>
+        <Frame home="/admin" other="/app" bare={bare} wide sidebar={(props) => <AdminSidebar user={user} {...props} />}>
             <Suspense fallback={<Loading />}>
                 <Outlet context={{ user }} />
             </Suspense>
