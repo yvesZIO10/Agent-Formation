@@ -1059,7 +1059,7 @@ export function CmsEditor() {
                                 <span className="truncate">{form.title || 'Sans titre'}</span>
                                 <ChevronDown className="size-3.5 shrink-0 text-label-3" aria-hidden />
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="start" className="w-auto min-w-[264px]">
+                            <DropdownMenuContent align="start" className="w-auto min-w-[240px] max-w-[calc(100vw-2rem)]">
                                 <DropdownMenuLabel className="flex items-center justify-between gap-3 text-xs font-normal text-label-3">
                                     <span className="inline-flex items-center gap-1.5">
                                         <span className={cn('size-2 rounded-full', published ? 'bg-success' : 'bg-label-3')} />
@@ -1404,7 +1404,7 @@ export function CmsEditor() {
 
                     {viewMode === 'preview' && (
                         <div className="chat-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-                            <div className="mx-auto max-w-[780px] px-6 py-8 sm:px-10">
+                            <div className="mx-auto max-w-[780px] px-4 py-6 sm:px-10 sm:py-8">
                                 <div className="flex flex-wrap items-center gap-2 font-mono text-xs uppercase tracking-wider text-primary">
                                     <span>
                                         {form.section === 'aide'
@@ -1465,7 +1465,7 @@ export function CmsEditor() {
 
                     {viewMode === 'markdown' && (
                         <div className="chat-scroll min-h-0 flex-1 overflow-y-auto">
-                            <div className="mx-auto grid max-w-[820px] gap-3 px-6 py-6 sm:px-8">
+                            <div className="mx-auto grid max-w-[820px] gap-3 px-4 py-5 sm:px-8 sm:py-6">
                                 <Label htmlFor="cms-raw-md">Source Markdown</Label>
                                 <Textarea
                                     id="cms-raw-md"

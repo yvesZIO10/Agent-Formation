@@ -93,7 +93,7 @@ function Page({ content, onZoom }) {
         content: md.parse((content || '').replace(OUTSIDE_IMAGE, '')),
         editable: false,
         immediatelyRender: true,
-        editorProps: { attributes: { class: 'prose-thread canvas-doc px-8 py-6 outline-none', 'data-testid': 'canvas-page' } },
+        editorProps: { attributes: { class: 'prose-thread canvas-doc px-4 py-5 outline-none sm:px-8 sm:py-6', 'data-testid': 'canvas-page' } },
     });
     useEffect(() => {
         if (editor && !editor.isDestroyed) {
@@ -204,7 +204,7 @@ export function DocumentEditor({
         immediatelyRender: true,
         autofocus,
         editorProps: {
-            attributes: { class: cn('prose-thread canvas-doc px-8 py-6 outline-none', pageFooter ? 'min-h-[84px]' : 'min-h-full', dock && 'pb-24'), 'data-testid': 'canvas-editor' },
+            attributes: { class: cn('prose-thread canvas-doc px-4 py-5 outline-none sm:px-8 sm:py-6', pageFooter ? 'min-h-[84px]' : 'min-h-full', dock && 'pb-24'), 'data-testid': 'canvas-editor' },
             handleKeyDown: (view, event) => {
                 const mod = event.ctrlKey || event.metaKey;
                 const key = event.key.toLowerCase();
@@ -243,7 +243,7 @@ export function DocumentEditor({
         <>
             {!hideTopBar && (
                 <div className="shrink-0 border-b border-hairline bg-surface-2/35">
-                    <div className={cn('flex h-10 items-center gap-1 px-4', pageClassName && cn(pageClassName, 'px-8'))}>
+                    <div className={cn('flex h-10 items-center gap-1 px-4', pageClassName && cn(pageClassName, 'px-4 sm:px-8'))}>
                         <IconButton size="sm" label={__('Undo')} disabled={!history.undo} onClick={() => editor.chain().focus().undo().run()}><Undo2 /></IconButton>
                         <IconButton size="sm" label={__('Redo')} disabled={!history.redo} onClick={() => editor.chain().focus().redo().run()}><Redo2 /></IconButton>
                         <span className="ml-2 min-w-0 truncate text-xs text-label-3">{assist ? __('Type / for a block, select text to ask the AI.') : __('Type / for a block, select text to format it.')}</span>
@@ -277,11 +277,11 @@ export function DocumentEditor({
                 {/* Claude-Docs-style centered floating bottom dock (exact 7-item cadence: TT · Table · Image · Checklist · More · Comment · Ask AI) */}
                 {dock && (
                     <div
-                        className="pointer-events-none sticky bottom-4 z-20 flex justify-center px-4 pb-1"
+                        className="pointer-events-none sticky bottom-4 z-20 flex justify-center px-2 pb-1 sm:px-4"
                         data-sop-dock
                     >
                         <div
-                            className="pointer-events-auto inline-flex items-center gap-0.5 rounded-xl border border-stroke bg-surface/95 p-1 shadow-float backdrop-blur-md"
+                            className="no-scrollbar pointer-events-auto inline-flex max-w-[calc(100vw-1rem)] items-center gap-0.5 overflow-x-auto rounded-xl border border-stroke bg-surface/95 p-1 shadow-float backdrop-blur-md"
                             role="toolbar"
                             aria-label={__('Document tools')}
                             data-testid="sop-bottom-dock"
@@ -783,7 +783,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                         >
                             <Download />{__('Export')}<ChevronDown className="-mr-0.5 text-label-3" />
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-auto min-w-[296px]" data-testid="canvas-export-menu">
+                        <DropdownMenuContent align="end" className="w-auto min-w-[min(296px,calc(100vw-2rem))]" data-testid="canvas-export-menu">
                             {[
                                 ['guide', __('Written guide (PDF, A4)')],
                                 ['slides', __('Slides (PDF, 16:9)')],

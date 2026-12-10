@@ -1167,7 +1167,7 @@ export function Frame({ sidebar, home, other, bare, wide, brand, children }) {
 
     return (
         <Sidebar.Provider value={{ collapsed, toggle }}>
-            <div className="flex h-dvh bg-ground">
+            <div className="flex h-dvh overflow-x-clip bg-ground">
                 <aside
                     style={{ width: collapsed ? '0px' : `${sidebarWidth}px` }}
                     className={cn(
@@ -1204,14 +1204,14 @@ export function Frame({ sidebar, home, other, bare, wide, brand, children }) {
                     </div>
                 )}
                 <div className={cn('flex min-w-0 flex-1 flex-col lg:py-1.5 lg:pr-1.5', collapsed && 'lg:pl-1.5')}>
-                    <div className="flex h-14 shrink-0 items-center gap-2 px-2 lg:hidden">
+                    <div className="flex h-14 shrink-0 items-center gap-2 border-b border-hairline bg-ground/95 px-2 backdrop-blur-sm lg:hidden">
                         <Dialog open={menu} onOpenChange={setMenu}>
                             <IconButton label={__('Open the menu')} onClick={() => setMenu(true)}><Equal /></IconButton>
                             <SheetContent title={__('Main menu')} className="w-72 max-w-[85vw] bg-ground">
                                 {sidebar({ onNavigate: () => setMenu(false) })}
                             </SheetContent>
                         </Dialog>
-                        <Link to={home}>{brand ?? <Logo className="text-base" />}</Link>
+                        <Link to={home} className="min-w-0 truncate">{brand ?? <Logo className="text-base" />}</Link>
                     </div>
                     {/* The sheet of content: white, 12 px corners, a hairline. */}
                     <main

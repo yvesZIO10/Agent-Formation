@@ -265,7 +265,7 @@ function Lines({ lines, settings, reload }) {
                                 const read = dayOf(model.variants.find((line) => line.checked_at)?.checked_at);
                                 return (
                                     <li key={model.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5 text-sm">
-                                        <div className="min-w-[14rem] flex-1">
+                                        <div className="min-w-[min(100%,14rem)] flex-1">
                                             <div className="font-medium">{model.name}</div>
                                             <div className="text-xs text-label-3">
                                                 {unitOf(first)}
@@ -426,7 +426,7 @@ function Journal({ entries, lines }) {
         <Card className="p-5">
             <h2 className="mb-4 font-medium">{__('Journal of changes')}</h2>
             {rows.length === 0 ? <p className="text-sm text-label-3">{__('No change yet.')}</p> : (
-                <div className="max-h-96 overflow-y-auto scroll-rounded rounded-lg border border-stroke">
+                <div className="max-h-96 overflow-auto subtle-scroll scroll-rounded rounded-lg border border-stroke">
                     <table className="w-full text-left text-sm">
                         <thead className="sticky top-0 bg-surface text-xs text-label-3">
                             <tr className="border-b border-stroke">

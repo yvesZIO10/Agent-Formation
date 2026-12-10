@@ -31,7 +31,9 @@ export function ArtifactSubToolbar({ tabs = [], value, onChange, ariaLabel, righ
                 className,
             )}
         >
-            <div className="no-scrollbar flex items-center gap-1 overflow-x-auto" role="tablist" aria-label={ariaLabel}>
+            <div className="relative min-w-0 flex-1">
+                <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-10 w-7 bg-gradient-to-l from-surface to-transparent sm:hidden" />
+                <div className="subtle-scroll flex items-center gap-1 overflow-x-auto pr-5 sm:pr-0" role="tablist" aria-label={ariaLabel}>
                 {tabs.map((t) => {
                     const active = value === t.key;
                     return (
@@ -67,6 +69,7 @@ export function ArtifactSubToolbar({ tabs = [], value, onChange, ariaLabel, righ
                         </button>
                     );
                 })}
+                </div>
             </div>
             {right && <div className="flex shrink-0 items-center gap-1">{right}</div>}
         </div>

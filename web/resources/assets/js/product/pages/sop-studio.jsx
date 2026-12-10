@@ -2014,7 +2014,7 @@ export function SopStudioPage() {
                                     <span className="truncate">{title || __('Untitled')}</span>
                                     <ChevronDown className="size-3.5 shrink-0 text-label-3" />
                                 </DropdownMenuTrigger>
-                                <DropdownMenuContent align="start" className="w-auto min-w-[268px]">
+                                <DropdownMenuContent align="start" className="w-auto min-w-[240px] max-w-[calc(100vw-2rem)]">
                                     <DropdownMenuLabel className="flex items-center justify-between gap-3 text-xs font-normal text-label-3">
                                         <span className="inline-flex items-center gap-1.5">
                                             <span className={cn('size-2 rounded-full', publishedVersion > 0 ? 'bg-success' : 'bg-label-3')} />
@@ -2894,7 +2894,7 @@ export function SopStudioPage() {
                                     className="chat-scroll relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
                                     data-testid="sop-tiptap-surface"
                                 >
-                                    <div className="mx-auto w-full max-w-[920px] px-8 pb-24 pt-4 sm:pt-6" style={zoomStyle}>
+                                    <div className="mx-auto w-full max-w-[920px] px-4 pb-24 pt-4 sm:px-8 sm:pt-6" style={zoomStyle}>
                                         {docHeaderNode}
                                         <div className="prose-thread canvas-doc pt-4">
                                             <ChatMarkdown

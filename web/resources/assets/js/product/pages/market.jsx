@@ -212,7 +212,7 @@ export function MarketHome() {
                                 value={typed}
                                 maxLength={100}
                                 onChange={(e) => setTyped(e.target.value)}
-                                placeholder={__('Search a course or software…')}
+                                placeholder={__('Search a course…')}
                                 aria-label={__('Search')}
                                 className="h-11 rounded-xl pl-10 pr-9"
                             />
