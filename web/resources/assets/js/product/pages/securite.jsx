@@ -90,31 +90,31 @@ function IsolationConsole() {
     const done = shown > lines.length;
 
     return (
-        <div ref={ref} className="relative mx-auto w-full max-w-lg">
+        <div ref={ref} className="relative mx-auto w-full min-w-0 max-w-lg">
             <DottedFrameCard padding="md" innerClassName="overflow-hidden">
-                <div className="flex items-center justify-between gap-3 border-b border-hairline bg-surface-2/60 px-5 py-3 dark:border-white/[0.08]">
-                    <span className="flex gap-1.5" aria-hidden>
+                <div className="flex items-center justify-between gap-3 border-b border-hairline bg-surface-2/60 px-4 py-3 sm:px-5 dark:border-white/[0.08]">
+                    <span className="flex shrink-0 gap-1.5" aria-hidden>
                         <span className="size-2.5 rounded-full bg-label-3/30" />
                         <span className="size-2.5 rounded-full bg-label-3/30" />
                         <span className="size-2.5 rounded-full bg-[#FA5D19]/70" />
                     </span>
                     <span className={cn(mono, 'truncate text-label-3')}>{__('Isolation test')}</span>
                 </div>
-                <div className="grid gap-2.5 px-5 py-5 font-mono text-[12.5px]">
+                <div className="grid min-w-0 gap-2.5 px-3.5 py-4 font-mono text-[12px] sm:px-5 sm:py-5 sm:text-[12.5px]">
                     <p className="text-label-3">{__('As the owner of another company…')}</p>
                     {lines.map((l, i) => (
                         <div
                             key={l}
-                            className="flex items-center justify-between gap-3 transition-all duration-300"
+                            className="flex min-w-0 items-center justify-between gap-2 transition-all duration-300"
                             style={{ opacity: shown > i ? 1 : 0, transform: shown > i ? 'none' : 'translateY(4px)' }}
                         >
-                            <span className="truncate text-label-2"><span className="text-label-3">→ </span>{l}</span>
-                            <span className="inline-flex shrink-0 items-center gap-1.5 text-[#FA5D19]">{__('refused')}<Check className="size-3.5" aria-hidden /></span>
+                            <span className="min-w-0 truncate text-label-2"><span className="text-label-3">→ </span>{l}</span>
+                            <span className="inline-flex shrink-0 items-center gap-1 text-[#FA5D19]">{__('refused')}<Check className="size-3.5" aria-hidden /></span>
                         </div>
                     ))}
                 </div>
                 <div
-                    className={cn('flex items-center gap-3 border-t border-hairline px-5 py-4 transition-colors duration-500 dark:border-white/[0.08]', done ? 'bg-[#FA5D19]/[0.08]' : 'bg-surface-2/40')}
+                    className={cn('flex items-center gap-3 border-t border-hairline px-4 py-3.5 transition-colors duration-500 sm:px-5 sm:py-4 dark:border-white/[0.08]', done ? 'bg-[#FA5D19]/[0.08]' : 'bg-surface-2/40')}
                     aria-live="polite"
                 >
                     <ShieldCheck className={cn('size-5 shrink-0 transition-colors duration-500', done ? 'text-[#FA5D19]' : 'text-label-3')} aria-hidden />
@@ -138,14 +138,14 @@ export function SecuritePage() {
     return (
         <PublicFrame fullBleed showBasket={false} signOutRedirect="/" footer={<LandingFooter />} {...landingFrame(cta)}>
             <section className="overflow-clip bg-ground text-label-1">
-                <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-14 sm:px-8 sm:py-20 lg:grid-cols-12">
-                    <Reveal className="flex flex-col gap-6 lg:col-span-6">
+                <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:gap-12 sm:px-8 sm:py-20 lg:grid-cols-12">
+                    <Reveal className="flex min-w-0 flex-col gap-5 sm:gap-6 lg:col-span-6">
                         <BracketBadge>{__('Trust')}</BracketBadge>
-                        <h1 className="font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] sm:text-5xl lg:text-[56px]">
+                        <h1 className="font-editorial text-3xl font-normal leading-[1.08] tracking-[-0.015em] sm:text-5xl sm:leading-[1.06] lg:text-[56px]">
                             {__('Security, proven')}{' '}
                             <span className="italic text-[#FA5D19]">{__('in the code.')}</span>
                         </h1>
-                        <p className="text-base leading-7 text-label-2">
+                        <p className="text-sm leading-7 text-label-2 sm:text-base">
                             {__('An agent that drives your software has to be held. Here is what holds it, and what protects the courses, the videos and the people of your company: only what the platform really does.')}
                         </p>
                         <div className="flex flex-wrap items-center gap-3">
@@ -153,7 +153,7 @@ export function SecuritePage() {
                             <BracketAction href="/contact">{__('Write to us')}</BracketAction>
                         </div>
                     </Reveal>
-                    <div className="lg:col-span-6">
+                    <div className="min-w-0 lg:col-span-6">
                         <IsolationConsole />
                     </div>
                 </div>

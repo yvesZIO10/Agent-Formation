@@ -138,7 +138,7 @@ export function FilmStage({ page, cta, api, media, chapters }) {
             <div className="mx-auto flex max-w-[1400px] flex-col items-center gap-4 px-4 pb-12 pt-4 sm:px-8">
                 <div
                     ref={stage}
-                    className={cn('relative w-full overflow-hidden', fold, open ? 'landing-dots aspect-video rounded-xl border border-hairline bg-ground p-2 sm:p-3 dark:border-white/[0.08] dark:bg-black/20' : 'aspect-[4/5] rounded-[32px] sm:aspect-video')}
+                    className={cn('relative w-full overflow-hidden', fold, open ? 'landing-dots aspect-video rounded-xl border border-hairline bg-ground p-2 sm:p-3 dark:border-white/[0.08] dark:bg-black/20' : 'flex min-h-[420px] items-center justify-center rounded-[28px] sm:block sm:min-h-0 sm:aspect-video sm:rounded-[32px]')}
                     style={{ width: fit, minWidth: 'min(100%, 680px)' }}
                 >
                     {/* the cover: the film without words, playing silently, melting into the page */}
@@ -171,13 +171,13 @@ export function FilmStage({ page, cta, api, media, chapters }) {
                     />
 
                     {/* the promise, written on the film; it folds away when the film starts */}
-                    <div className={cn('absolute inset-0 flex flex-col items-center justify-center gap-5 px-6 text-center', fold, open ? 'pointer-events-none -translate-y-8 opacity-0 blur-sm' : 'translate-y-0 opacity-100 blur-0')}>
+                    <div className={cn('z-10 flex w-full flex-col items-center justify-center gap-4 px-4 py-8 text-center sm:absolute sm:inset-0 sm:gap-5 sm:px-6 sm:py-0', fold, open ? 'pointer-events-none absolute inset-0 -translate-y-8 opacity-0 blur-sm' : 'relative translate-y-0 opacity-100 blur-0')}>
                         <BracketBadge>{page.name}</BracketBadge>
-                        <h1 className="max-w-4xl text-balance font-editorial text-[34px] font-normal leading-[1.04] tracking-[-0.02em] sm:text-5xl lg:text-[64px]">
+                        <h1 className="max-w-4xl text-balance font-editorial text-[28px] font-normal leading-[1.08] tracking-[-0.02em] sm:text-5xl sm:leading-[1.04] lg:text-[64px]">
                             {page.title[0]}<br className="hidden sm:inline" />{' '}<span className="italic text-[#FA5D19]">{page.title[1]}</span>
                         </h1>
                         <p className="max-w-2xl text-sm leading-6 text-label-2 sm:text-base sm:leading-7">{page.sub}</p>
-                        <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
+                        <div className="mt-1 flex flex-wrap items-center justify-center gap-2.5 sm:mt-2 sm:gap-3">
                             <Button size="lg" onClick={() => play(0)}>
                                 <Play className="fill-current" aria-hidden />{__('Watch the film')}<span className="font-mono text-xs opacity-60">0:{Math.round(length)}</span>
                             </Button>

@@ -86,10 +86,10 @@ export function HatchDivider() {
 /** The page's single call to action ({ label, href, spa }, see landingCta in welcome.jsx), the same on every section. */
 export function CtaButton({ cta, small = false, className }) {
     const cls = cn(
-        'inline-flex items-center gap-2 rounded-xl bg-[#FA5D19] font-medium text-white transition-colors hover:bg-[#E54E0D]',
-        small ? 'h-9 px-4 text-[13px]' : 'h-11 px-6 text-sm',
+        'inline-flex max-w-full items-center justify-center gap-2 rounded-xl bg-[#FA5D19] text-center font-medium leading-snug text-white transition-colors hover:bg-[#E54E0D]',
+        small ? 'min-h-9 px-4 py-2 text-[13px]' : 'min-h-11 px-5 py-2.5 text-sm sm:px-6',
         className,
     );
-    const body = <><span>{cta.label}</span><ArrowRight className="size-4" aria-hidden /></>;
+    const body = <><span>{cta.label}</span><ArrowRight className="size-4 shrink-0" aria-hidden /></>;
     return cta.spa ? <Link to={cta.href} className={cls}>{body}</Link> : <a href={cta.href} data-demo-trigger={cta.demo} className={cls}>{body}</a>;
 }
