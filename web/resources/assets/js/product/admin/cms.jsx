@@ -153,16 +153,53 @@ const AI_PRESETS = [
 ];
 
 const CATEGORY_NONE = '__none__';
+const CATEGORY_CUSTOM = '__custom__';
 
-const GUIDE_CATEGORIES = [
-    { value: CATEGORY_NONE, label: 'Aucune rubrique' },
-    { value: 'Méthode & Formation', label: 'Méthode & Formation' },
-    { value: 'Onboarding', label: 'Onboarding' },
-    { value: 'ERP & Logiciels', label: 'ERP & Logiciels' },
-    { value: 'Conformité & Qualité', label: 'Conformité & Qualité' },
-    { value: 'Produit & IA', label: 'Produit & IA' },
-    { value: 'Retours d’expérience', label: 'Retours d’expérience' },
-];
+const SECTION_EDITORIAL = {
+    guides: {
+        categoryLabel: 'Rubrique',
+        categoryPlaceholder: 'Ex. Méthode & Formation',
+        featuredTitle: 'Mettre à la une',
+        featuredDesc: 'Affiché en vedette en haut de /guides',
+        coverLabel: 'Image de couverture 16:9 (carte & OpenGraph)',
+        categories: [
+            'Méthode & Formation',
+            'Onboarding',
+            'ERP & Logiciels',
+            'Conformité & Qualité',
+            'Produit & IA',
+            'Retours d’expérience',
+        ],
+    },
+    aide: {
+        categoryLabel: 'Rubrique d’aide',
+        categoryPlaceholder: 'Ex. Démarrage, Capture & Production',
+        featuredTitle: 'Mettre en avant',
+        featuredDesc: 'Mis en avant dans la page /aide',
+        coverLabel: 'Capture ou visuel clé (optionnel)',
+        categories: [
+            'Démarrage',
+            'Capture & Production',
+            'Formation & Équipes',
+            'IA & Intégrations',
+            'Facturation & Sécurité',
+        ],
+    },
+    nouveautes: {
+        categoryLabel: 'Type de nouveauté',
+        categoryPlaceholder: 'Ex. Nouveauté, Amélioration, IA & Voix',
+        featuredTitle: 'Version majeure',
+        featuredDesc: 'Badge « Version majeure » sur le changelog /nouveautes',
+        coverLabel: 'Visuel de démonstration 16:9 (optionnel)',
+        categories: [
+            'Nouveauté',
+            'Amélioration',
+            'IA & Voix',
+            'Sécurité',
+            'Correctif',
+        ],
+    },
+};
 
 const estimateReadingStats = (markdown) => {
     const plain = String(markdown || '')
@@ -979,6 +1016,14 @@ export function CmsEditor() {
     const readingStats = estimateReadingStats(form.content);
     const parsedTags = String(form.tags_csv || '').split(',').map((t) => t.trim()).filter(Boolean);
     const effectiveSeoTitle = (form.seo_title || form.title || 'Sans titre').trim();
+    const editorialCfg = SECTION_EDITORIAL[form.section] || SECTION_EDITORIAL.guides;
+    const presetCategories = editorialCfg.categories;
+    const isCustomCategory = Boolean(form.category) && !presetCategories.includes(form.category);
+    const categoryOptions = [
+        { value: CATEGORY_NONE, label: 'Aucune' },
+        ...presetCategories.map((c) => ({ value: c, label: c })),
+        { value: CATEGORY_CUSTOM, label: isCustomCategory ? `Personnalisée : ${form.category}` : 'Autre (personnalisée)…' },
+    ];
 
     return (
         <div className="flex h-full min-h-0 overflow-hidden bg-surface" data-testid="cms-studio">
@@ -1301,6 +1346,62 @@ export function CmsEditor() {
                                             className="w-full border-0 bg-transparent p-0 text-sm text-label-2 outline-none placeholder:text-label-4"
                                             aria-label="Description courte"
                                         />
+                                        {/* Interactive inline editorial strip: every showcase attribute is visible & clickable */}
+                                        <div className="mt-1 flex flex-wrap items-center gap-1.5 pt-1 text-xs">
+                                            <button
+                                                type="button"
+                                                onClick={() => setSideTab('meta')}
+                                                className={cn(
+                                                    'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 transition-colors',
+                                                    form.category
+                                                        ? 'border-primary/30 bg-primary/8 font-medium text-primary hover:bg-primary/14'
+                                                        : 'border-dashed border-stroke text-label-3 hover:border-label-3 hover:text-label-1',
+                                                )}
+                                            >
+                                                <span>{form.category || `+ ${editorialCfg.categoryLabel}`}</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => (form.cover_image ? setSideTab('meta') : coverInputRef.current?.click())}
+                                                className={cn(
+                                                    'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 transition-colors',
+                                                    form.cover_image
+                                                        ? 'border-hairline bg-fill-1 text-label-2 hover:text-label-1'
+                                                        : 'border-dashed border-stroke text-label-3 hover:border-label-3 hover:text-label-1',
+                                                )}
+                                            >
+                                                <ImageIcon className="size-3" aria-hidden />
+                                                <span>{form.cover_image ? 'Couverture définie' : '+ Couverture'}</span>
+                                            </button>
+                                            {form.featured && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setSideTab('meta')}
+                                                    className="inline-flex items-center gap-1 rounded-full border border-warning/40 bg-warning/10 px-2.5 py-0.5 font-medium text-warning"
+                                                >
+                                                    <Star className="size-3 fill-current" aria-hidden />
+                                                    <span>{form.section === 'nouveautes' ? 'Version majeure' : 'À la une'}</span>
+                                                </button>
+                                            )}
+                                            <button
+                                                type="button"
+                                                onClick={() => setSideTab('meta')}
+                                                className="inline-flex items-center gap-1 rounded-full border border-hairline px-2.5 py-0.5 text-label-3 transition-colors hover:border-stroke hover:text-label-1"
+                                            >
+                                                <Clock className="size-3" aria-hidden />
+                                                <span>{readingStats.minutes} min</span>
+                                                {form.author_name && <span>· {form.author_name}</span>}
+                                            </button>
+                                        </div>
+                                        {form.cover_image && (
+                                            <div className="relative mt-2 overflow-hidden rounded-xl border border-hairline bg-fill-1">
+                                                <img
+                                                    src={form.cover_image}
+                                                    alt={form.cover_alt || ''}
+                                                    className="aspect-[21/9] w-full object-cover"
+                                                />
+                                            </div>
+                                        )}
                                     </div>
                                 )}
                             />
@@ -1311,8 +1412,17 @@ export function CmsEditor() {
                         <div className="chat-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
                             <div className="mx-auto max-w-[780px] px-6 py-8 sm:px-10">
                                 <div className="flex flex-wrap items-center gap-2 font-mono text-xs uppercase tracking-wider text-primary">
-                                    <span>{form.category || sectionMeta.label}</span>
-                                    {form.published_date && <span>· {longDay(form.published_date) || form.published_date}</span>}
+                                    <span>
+                                        {form.section === 'aide'
+                                            ? `Étape #${form.sort_order || 1}${form.category ? ` · ${form.category}` : ''}`
+                                            : (form.category || sectionMeta.label)}
+                                    </span>
+                                    {form.featured && (
+                                        <span className="rounded-full bg-primary/12 px-2 py-0.5 text-[10px] font-semibold">
+                                            {form.section === 'nouveautes' ? 'Version majeure' : 'À la une'}
+                                        </span>
+                                    )}
+                                    {form.published_date && <span className="text-label-3">· {longDay(form.published_date) || form.published_date}</span>}
                                     <span className="text-label-3">· {readingStats.minutes} min de lecture</span>
                                 </div>
                                 <h1 className="mt-2 font-editorial text-3xl font-medium tracking-tight text-label-1 sm:text-4xl">
@@ -1321,7 +1431,7 @@ export function CmsEditor() {
                                 {form.description && (
                                     <p className="mt-3 text-base leading-7 text-label-2">{form.description}</p>
                                 )}
-                                {form.author_name && (
+                                {form.author_name && form.section !== 'nouveautes' && (
                                     <div className="mt-4 flex items-center gap-2.5 text-xs text-label-2">
                                         <span className="grid size-7 place-items-center rounded-full bg-primary/12 font-semibold text-primary">
                                             {form.author_name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}
@@ -1331,11 +1441,18 @@ export function CmsEditor() {
                                     </div>
                                 )}
                                 {form.cover_image && (
-                                    <img
-                                        src={form.cover_image}
-                                        alt={form.cover_alt || form.title}
-                                        className="mt-6 aspect-video w-full rounded-2xl border border-hairline object-cover"
-                                    />
+                                    <figure className="mt-6 overflow-hidden rounded-2xl border border-hairline bg-surface-2">
+                                        <img
+                                            src={form.cover_image}
+                                            alt={form.cover_alt || form.title}
+                                            className="aspect-video w-full object-cover"
+                                        />
+                                        {form.cover_alt && (
+                                            <figcaption className="border-t border-hairline bg-surface px-4 py-2 text-center text-xs text-label-3">
+                                                {form.cover_alt}
+                                            </figcaption>
+                                        )}
+                                    </figure>
                                 )}
                                 <hr className="my-6 border-hairline" />
                                 <div className="prose-editorial min-w-0">
@@ -1394,7 +1511,7 @@ export function CmsEditor() {
 
                         {/* Cover image uploader */}
                         <div className="grid gap-2">
-                            <Label>Image de couverture (OpenGraph / carte)</Label>
+                            <Label>{editorialCfg.coverLabel}</Label>
                             {form.cover_image ? (
                                 <div className="relative overflow-hidden rounded-xl border border-hairline bg-fill-1">
                                     <img
@@ -1455,14 +1572,29 @@ export function CmsEditor() {
                             />
                         </div>
 
-                        {/* Rubrique & Tags */}
+                        {/* Rubrique / Type (curated presets + free custom creation) */}
                         <div className="grid gap-1.5">
-                            <Label htmlFor="cms-meta-category">Rubrique</Label>
+                            <Label htmlFor="cms-meta-category">{editorialCfg.categoryLabel}</Label>
                             <Select
                                 id="cms-meta-category"
-                                value={form.category || CATEGORY_NONE}
-                                onValueChange={(val) => patchField('category', val === CATEGORY_NONE ? '' : val)}
-                                options={GUIDE_CATEGORIES}
+                                value={!form.category ? CATEGORY_NONE : (isCustomCategory ? CATEGORY_CUSTOM : form.category)}
+                                onValueChange={(val) => {
+                                    if (val === CATEGORY_NONE) {
+                                        patchField('category', '');
+                                    } else if (val === CATEGORY_CUSTOM) {
+                                        if (!isCustomCategory) patchField('category', 'Nouvelle rubrique');
+                                    } else {
+                                        patchField('category', val);
+                                    }
+                                }}
+                                options={categoryOptions}
+                            />
+                            <Input
+                                value={form.category}
+                                onChange={(e) => patchField('category', e.target.value)}
+                                placeholder={editorialCfg.categoryPlaceholder}
+                                aria-label={`${editorialCfg.categoryLabel} (saisie libre)`}
+                                className="text-xs"
                             />
                         </div>
 
@@ -1523,8 +1655,8 @@ export function CmsEditor() {
                             <span className="flex items-center gap-2">
                                 <Star className={cn('size-4', form.featured ? 'fill-primary text-primary' : 'text-label-3')} aria-hidden />
                                 <span>
-                                    <strong className="block font-medium text-label-1">Mettre à la une</strong>
-                                    <span className="text-[11px] text-label-3">Affiché en vedette en haut de /guides</span>
+                                    <strong className="block font-medium text-label-1">{editorialCfg.featuredTitle}</strong>
+                                    <span className="text-[11px] text-label-3">{editorialCfg.featuredDesc}</span>
                                 </span>
                             </span>
                             <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold', form.featured ? 'bg-primary text-white' : 'bg-fill-2 text-label-3')}>
