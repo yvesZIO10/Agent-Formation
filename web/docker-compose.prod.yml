@@ -31,7 +31,6 @@ services:
     ports:
       - "80:80"
       - "443:443"
-      - "443:443/udp"
     environment:
       SITE_DOMAIN: "${SITE_DOMAIN:?SITE_DOMAIN must be set in .env}"
     volumes:
