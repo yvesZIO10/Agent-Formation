@@ -383,9 +383,10 @@ mod tests {
         assert!(liste.contains("#EXT-X-ENDLIST"));
         let segment: PathBuf = sortie.join("720p_0000.ts");
         let octets = fs::read(&segment).unwrap();
-        assert_ne!(
-            octets[0], 0x47,
-            "un segment chiffré ne commence pas par l'octet de synchro MPEG-TS"
+        // Un seul octet chiffré vaut 0x47 une fois sur 256 : on regarde quatre paquets.
+        assert!(
+            !octets.iter().step_by(188).take(4).all(|o| *o == 0x47),
+            "un segment chiffré ne porte pas l'octet de synchro MPEG-TS tous les 188 octets"
         );
         let lecture = Command::new("ffprobe")
             .args(["-v", "error", "-show_streams"])

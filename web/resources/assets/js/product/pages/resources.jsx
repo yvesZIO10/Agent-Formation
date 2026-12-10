@@ -1199,13 +1199,13 @@ function GuideArticle({ section, article, items }) {
                         )}
                         {article.date && <span>{day(article.date)}</span>}
                         {article.reading_time > 0 && (
-                            <span className="inline-flex items-center gap-1">
-                                · <Clock className="size-3.5" aria-hidden /> {article.reading_time} min de lecture
+                            <span className="inline-flex items-center gap-1.5">
+                                <Clock className="size-3.5 shrink-0" aria-hidden /> {article.reading_time} min de lecture
                             </span>
                         )}
                     </div>
 
-                    <h1 className="max-w-4xl text-balance font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] sm:text-5xl lg:text-[54px]">
+                    <h1 className="max-w-4xl text-balance font-editorial text-3xl font-normal leading-[1.08] tracking-[-0.015em] sm:text-5xl sm:leading-[1.06] lg:text-[54px]">
                         {article.title}
                     </h1>
                     {article.description && (
@@ -1414,13 +1414,13 @@ function HelpArticle({ section, article, items }) {
                         )}
                         {article.category && <span>{article.category}</span>}
                         {article.reading_time > 0 && (
-                            <span className="inline-flex items-center gap-1">
-                                · <Clock className="size-3.5" aria-hidden /> {article.reading_time} min de lecture
+                            <span className="inline-flex items-center gap-1.5">
+                                <Clock className="size-3.5 shrink-0" aria-hidden /> {article.reading_time} min de lecture
                             </span>
                         )}
                     </div>
 
-                    <h1 className="max-w-4xl text-balance font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] sm:text-5xl lg:text-[54px]">
+                    <h1 className="max-w-4xl text-balance font-editorial text-3xl font-normal leading-[1.08] tracking-[-0.015em] sm:text-5xl sm:leading-[1.06] lg:text-[54px]">
                         {article.title}
                     </h1>
                     {article.description && (

@@ -82,25 +82,25 @@ export function PublicFrame({
     const loginHref = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
 
     return (
-        <div className="flex min-h-dvh flex-col bg-background text-label-1">
+        <div className="flex min-h-dvh flex-col overflow-x-clip bg-background text-label-1">
             {fullBleed && (
                 <div className="border-b border-hairline bg-ground dark:border-white/[0.08] dark:bg-ground">
                     <div className="mx-auto max-w-6xl border-x border-hairline px-3 py-2 sm:px-6 dark:border-white/[0.08]">
                         {announcement ? (
-                            <a
+                            <SmartLink
                                 href={announcement.href}
-                                className="block w-full rounded-lg bg-[#FA5D19] px-4 py-1.5 text-center text-xs font-medium text-white transition-colors hover:bg-[#E54E0D]"
+                                className="block w-full rounded-lg bg-[#FA5D19] px-3 py-1.5 text-center text-xs font-medium leading-snug text-white transition-colors hover:bg-[#E54E0D] sm:px-4"
                             >
                                 <span>{announcement.text}</span>{' '}
-                                <span className="underline underline-offset-2">{announcement.action} &rarr;</span>
-                            </a>
+                                <span className="whitespace-nowrap underline underline-offset-2">{announcement.action} &rarr;</span>
+                            </SmartLink>
                         ) : (
                             <Link
                                 to="/formations"
-                                className="block w-full rounded-lg bg-[#FA5D19] px-4 py-1.5 text-center text-xs font-medium text-white transition-colors hover:bg-[#E54E0D]"
+                                className="block w-full rounded-lg bg-[#FA5D19] px-3 py-1.5 text-center text-xs font-medium leading-snug text-white transition-colors hover:bg-[#E54E0D] sm:px-4"
                             >
                                 <span>{__('New: AI tutorial studio & 24/7 live voice rooms in DemoBox.')}</span>{' '}
-                                <span className="underline underline-offset-2">{__('Explore open courses')} &rarr;</span>
+                                <span className="whitespace-nowrap underline underline-offset-2">{__('Explore open courses')} &rarr;</span>
                             </Link>
                         )}
                     </div>
@@ -200,11 +200,11 @@ export function PublicFrame({
                                 <Equal />
                             </IconButton>
                             <SheetContent title={__('Main menu')} className="w-72 max-w-[85vw] bg-ground">
-                                <div className="flex h-full flex-col gap-4 p-4">
-                                    <Link to="/" onClick={() => setMenuOpen(false)}>
+                                <div className="flex h-full min-h-0 flex-col gap-3 p-4">
+                                    <Link to="/" onClick={() => setMenuOpen(false)} className="shrink-0">
                                         <Logo />
                                     </Link>
-                                    <nav className="grid gap-1" aria-label={__('Main menu')}>
+                                    <nav className="subtle-scroll grid min-h-0 flex-1 content-start gap-1 overflow-y-auto pr-1" aria-label={__('Main menu')}>
                                         <NavLink to="/" end onClick={() => setMenuOpen(false)} className={({ isActive }) => mobileRow(isActive)}>
                                             <House aria-hidden />{__('Home')}
                                         </NavLink>
@@ -213,12 +213,12 @@ export function PublicFrame({
                                                 <span className="px-3 pb-1 pt-2 font-mono text-[10px] uppercase tracking-[0.12em] text-label-3">{menu.label}</span>
                                                 {menu.columns.flatMap((c) => c.items).map((m) => {
                                                     const Icon = m.icon;
-                                                    return <a key={m.href} href={m.href} onClick={() => setMenuOpen(false)} className={mobileRow(false)}>{Icon && <Icon className="!text-[#FA5D19]" aria-hidden />}{m.label}</a>;
+                                                    return <SmartLink key={m.href} href={m.href} onClick={() => setMenuOpen(false)} className={mobileRow(false)}>{Icon && <Icon className="!text-[#FA5D19]" aria-hidden />}{m.label}</SmartLink>;
                                                 })}
                                                 <span className="my-1 h-px bg-hairline" aria-hidden="true" />
                                             </div>
                                         ))}
-                                        {links ? links.map((l) => <a key={l.href} href={l.href} onClick={() => setMenuOpen(false)} className={mobileRow(false)}>{l.label}</a>) : <>
+                                        {links ? links.map((l) => <SmartLink key={l.href} href={l.href} onClick={() => setMenuOpen(false)} className={mobileRow(false)}>{l.label}</SmartLink>) : <>
                                         <NavLink to="/formations" end onClick={() => setMenuOpen(false)} className={({ isActive }) => mobileRow(isActive)}>
                                             <BookOpen aria-hidden />{__('Courses')}
                                         </NavLink>
@@ -241,7 +241,7 @@ export function PublicFrame({
                                         )}
                                         </>}
                                     </nav>
-                                    <div className="mt-auto grid gap-2 border-t border-hairline pt-4">
+                                    <div className="grid shrink-0 gap-2 border-t border-hairline pt-3">
                                         {boot.signed_in ? (
                                             <>
                                                 {!boot.buyer_only && (
@@ -257,16 +257,16 @@ export function PublicFrame({
                                             <>
                                                 {cta && (
                                                     <Button asChild className="w-full">
-                                                        <a href={cta.href} data-demo-trigger={cta.demo}>{cta.label}</a>
+                                                        <SmartLink href={cta.href} data-demo-trigger={cta.demo} onClick={() => setMenuOpen(false)}>{cta.label}</SmartLink>
                                                     </Button>
                                                 )}
                                                 {boot.signup && cta?.href !== '/signup' && (
                                                     <Button asChild variant={cta ? 'outline' : undefined} className="w-full">
-                                                        <a href="/signup">{__('Register your company')}</a>
+                                                        <SmartLink href="/signup" onClick={() => setMenuOpen(false)}>{__('Register your company')}</SmartLink>
                                                     </Button>
                                                 )}
                                                 <Button asChild variant="outline" className="w-full">
-                                                    <a href={loginHref}>{__('Sign in')}</a>
+                                                    <SmartLink href={loginHref} onClick={() => setMenuOpen(false)}>{__('Sign in')}</SmartLink>
                                                 </Button>
                                             </>
                                         )}
