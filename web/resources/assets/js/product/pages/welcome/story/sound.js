@@ -78,7 +78,7 @@ export const pictureFor = (goal, voice) => Math.min(Math.max(goal, voice), voice
 export function createStorySound(lang) {
     const lines = voiceIndex[lang] || voiceIndex.en || [];
     let ctx = null, sfx = null, room = null, roomGain = null, sprites = null, loading = null, voices = [];
-    let pref = soundOn(), running = false, visible = true;
+    let pref = soundOn(), running = false, visible = true, disposed = false;
     let playing = null; // { i, el }
     let last = -1; // index of the last line played (or skipped)
     let held = -Infinity; // story time the last finished line reached: the picture stays there until the scroll goes on
@@ -113,19 +113,23 @@ export function createStorySound(lang) {
         const bus = ctx.createDynamicsCompressor(); bus.connect(ctx.destination);
         sfx = ctx.createGain(); sfx.gain.value = 0.45; sfx.connect(bus);
         roomGain = ctx.createGain(); roomGain.gain.value = 0; roomGain.connect(bus);
-        sprites = await ctx.decodeAudioData(await (await fetch(spriteUrl)).arrayBuffer());
+        const buf = await (await fetch(spriteUrl)).arrayBuffer();
+        if (disposed) return;
+        sprites = await ctx.decodeAudioData(buf);
+        if (disposed) return;
         room = ctx.createBufferSource(); room.buffer = sprites; room.loop = true;
         const [rs, rd] = sprite.room; room.loopStart = rs; room.loopEnd = rs + rd;
         room.connect(roomGain); room.start(0, rs);
     }
     // hook: start the first line even above its beat (a click at the top); on arrival without a gesture, wait for the scroll
     async function enable(hook = true) {
-        if (!pref) return;
+        if (!pref || disposed) return;
         if (!voices.length) makeVoices();
         const unlocking = unlock();
         loading ??= load();
         await ctx?.resume(); // inside the gesture: unlocks the context
         await Promise.all([loading, unlocking]);
+        if (disposed || !ctx) return;
         running = ctx.state === 'running';
         if (running) {
             // the beat the visitor is in starts now (at the top, the hook); one already behind the picture is left out
@@ -136,16 +140,17 @@ export function createStorySound(lang) {
         }
         emit();
     }
-    // the first gesture anywhere but the form and the sound button turns the sound on, unless the visitor turned it off
+    // the first gesture anywhere on the story (outside navigation, links, form controls and the sound button) turns the sound on
     const gesture = (e) => {
-        if (!pref || running) return;
-        if (e.target instanceof Element && e.target.closest('textarea, input, select, [contenteditable="true"], [data-testid="landing-hero-sound"], [data-story-start]')) return;
+        if (!pref || running || disposed) return;
+        if (e.target instanceof Element && e.target.closest('a, header, nav, footer, textarea, input, select, [contenteditable="true"], [data-testid="landing-hero-sound"], [data-story-start]')) return;
         enable();
     };
     const EVENTS_IN = ['pointerdown', 'keydown', 'touchend'];
     EVENTS_IN.forEach((e) => window.addEventListener(e, gesture, { capture: true, passive: true }));
     // the choice changed elsewhere (the episodes' button): follow it
     const follow = () => {
+        if (disposed) return;
         const on = soundOn();
         if (on === pref) return;
         pref = on;
@@ -257,6 +262,8 @@ export function createStorySound(lang) {
             ambience();
         },
         dispose() {
+            disposed = true;
+            running = false;
             EVENTS_IN.forEach((e) => window.removeEventListener(e, gesture, { capture: true }));
             window.removeEventListener(SOUND_EVENT, follow);
             stopVoice();

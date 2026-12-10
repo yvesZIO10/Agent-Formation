@@ -72,16 +72,19 @@ export function useEpisode(canvasRef, id, { playing, onBeat, onEnd, onProgress }
     // one-time setup: text, theme, size
     useEffect(() => {
         const canvas = canvasRef.current, s = state.current;
+        if (!canvas) return undefined;
+        let disposed = false;
         s.g = canvas.getContext('2d');
         s.text = episodeText();
         setText(storyText()); // the tutorial reuses the hero's window and its words
-        const draw = () => { if (s.view && s.id) { use(s.view); renderEpisode(s.g, s.id, s.t, s.text); } };
+        const draw = () => { if (!disposed && s.view && s.id) { use(s.view); renderEpisode(s.g, s.id, s.t, s.text); } };
         s.draw = draw;
         const fit = () => {
+            if (disposed) return;
             const w = canvas.clientWidth, h = canvas.clientHeight;
             if (w && h) { s.view = measure(canvas, w, h, 1200, 750); draw(); }
         };
-        const theme = () => { applyTheme(s.g); draw(); };
+        const theme = () => { if (disposed) return; applyTheme(s.g); draw(); };
         theme();
         fit();
         const ro = new ResizeObserver(fit);
@@ -89,7 +92,7 @@ export function useEpisode(canvasRef, id, { playing, onBeat, onEnd, onProgress }
         const mo = new MutationObserver(theme);
         mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-mode', 'style'] });
         document.fonts?.ready.then(draw);
-        return () => { ro.disconnect(); mo.disconnect(); };
+        return () => { disposed = true; ro.disconnect(); mo.disconnect(); };
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
     // play: restart on a new episode or when the section comes back
@@ -110,7 +113,7 @@ export function useEpisode(canvasRef, id, { playing, onBeat, onEnd, onProgress }
         };
         show();
         if (!playing || reduce) return undefined;
-        lines.forEach(player); // loaded ahead: a line starts on time
+        if (mayPlay()) lines.forEach(player); // preload episode lines only when audio is allowed & enabled
         let raf = 0, last = 0, next = 0, line = null, el = null, failed = false;
         const stopVoice = () => { if (el) { el.onended = null; el.pause(); } line = null; el = null; };
         const startLine = () => {

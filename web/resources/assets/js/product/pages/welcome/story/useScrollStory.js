@@ -137,8 +137,11 @@ export function useScrollStory(refs, { placeholder, typing }) {
         setText(text);
         setMode({ html: true });
         const section = refs.section.current, stage = refs.stage.current, canvas = refs.canvas.current;
+        const label = refs.label.current, rail = refs.rail.current, hint = refs.hint.current;
+        if (!section || !stage || !canvas || !label || !rail || !hint) return undefined;
         const g = canvas.getContext('2d');
         const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+        let disposed = false;
         let raf = 0, shown = -1, cur = null, chapter = -1, last = 0, view = null; // cur: null until the first frame, which starts where the page is
         // the page opens on the welcome: no scroll restored from a previous visit (unless a link aims at a section)
         const restoration = history.scrollRestoration;
@@ -146,8 +149,9 @@ export function useScrollStory(refs, { placeholder, typing }) {
         const audio = sound.current;
         const plan = planFor(voiceIndex[lang] || voiceIndex.en), storyTime = timeAlong(plan);
 
-        const theme = () => { applyTheme(g); shown = -1; };
+        const theme = () => { if (disposed) return; applyTheme(g); shown = -1; };
         const fit = () => {
+            if (disposed) return;
             const w = stage.clientWidth, h = stage.clientHeight;
             if (!w || !h) return;
             view = measure(canvas, w, h, 1920, 1080, 1240);
@@ -159,17 +163,18 @@ export function useScrollStory(refs, { placeholder, typing }) {
             return Math.min(1, Math.max(0, (top - r.top) / (r.height - stage.offsetHeight)));
         };
 
-        const label = refs.label.current, dots = [...refs.rail.current.children].slice(1);
-        const rail = refs.rail.current, hint = refs.hint.current, hintText = hint.lastElementChild;
+        const dots = [...rail.children].slice(1);
+        const hintText = hint.lastElementChild;
         const overlays = (t) => {
+            const head = refs.head.current, welcome = refs.welcome.current, next = refs.next.current, endEl = refs.end.current;
+            if (disposed || !head || !welcome || !next || !endEl) return;
             // the title and the form arrive once the opening is told, and leave when the request is sent
             const arrive = eo(seg(t, -0.12, 0.08)), out = seg(t, 1.7, 2.05);
-            const head = refs.head.current;
             head.style.opacity = String(arrive * (1 - out));
             head.style.transform = out > 0 ? `translateY(${-eio(out) * 60}px) scale(${1 - 0.05 * out})` : arrive < 1 ? `translateY(${(1 - arrive) * 28}px)` : '';
             head.inert = arrive < 0.5 || out >= 0.5;
             label.style.opacity = rail.style.opacity = String(arrive);
-            const leave = eio(seg(t, START + 0.02, START + 0.22)), welcome = refs.welcome.current; // the welcome steps aside for the story
+            const leave = eio(seg(t, START + 0.02, START + 0.22)); // the welcome steps aside for the story
             welcome.style.opacity = String(1 - leave);
             welcome.style.transform = leave > 0 ? `translateY(${-leave * 40}px)` : '';
             welcome.inert = leave > 0.5;
@@ -191,13 +196,13 @@ export function useScrollStory(refs, { placeholder, typing }) {
                     d.style.transform = i === c ? 'scale(1.35)' : '';
                 });
             }
-            const fin = t >= DUR - 0.08, next = refs.next.current; // the story is over: the arrow leads on down the page
+            const fin = t >= DUR - 0.08; // the story is over: the arrow leads on down the page
             next.style.opacity = fin ? '1' : '0';
             next.style.pointerEvents = fin ? 'auto' : 'none';
             next.tabIndex = fin ? 0 : -1;
             const end = eo(seg(t, 9.45, 9.85));
-            refs.end.current.style.opacity = String(end);
-            refs.end.current.style.transform = `translateY(${(1 - end) * 16}px)`;
+            endEl.style.opacity = String(end);
+            endEl.style.transform = `translateY(${(1 - end) * 16}px)`;
         };
 
         // when a line has taken the story further than the scroll (the visitor stopped, or « Listen to the story » at
@@ -247,6 +252,7 @@ export function useScrollStory(refs, { placeholder, typing }) {
         };
 
         const frame = () => {
+            if (disposed) return;
             const now = performance.now(), dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
             last = now;
             const goal = film ? filmFrame(dt) : storyTime(progress());
@@ -266,9 +272,9 @@ export function useScrollStory(refs, { placeholder, typing }) {
                 overlays(t);
                 shown = t;
             }
-            raf = requestAnimationFrame(frame);
+            if (!disposed) raf = requestAnimationFrame(frame);
         };
-        const start = () => { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } audio.setVisible(true); };
+        const start = () => { if (disposed) return; if (!raf) { last = 0; raf = requestAnimationFrame(frame); } audio.setVisible(true); };
         const stop = () => { cancelAnimationFrame(raf); raf = 0; audio.setVisible(false); };
 
         theme();
@@ -279,9 +285,9 @@ export function useScrollStory(refs, { placeholder, typing }) {
         ro.observe(stage);
         const mo = new MutationObserver(theme);
         mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-mode', 'style'] });
-        document.fonts?.ready.then(() => { shown = -1; });
+        document.fonts?.ready.then(() => { if (!disposed) shown = -1; });
 
-        return () => { history.scrollRestoration = restoration; TAKE.forEach((e) => window.removeEventListener(e, takeOver)); stop(); io.disconnect(); ro.disconnect(); mo.disconnect(); audio.dispose(); };
+        return () => { disposed = true; history.scrollRestoration = restoration; TAKE.forEach((e) => window.removeEventListener(e, takeOver)); stop(); io.disconnect(); ro.disconnect(); mo.disconnect(); audio.dispose(); };
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
     return { soundStatus, toggleSound: () => sound.current.toggle(), startStory: () => { filmStart.current?.(); sound.current.begin(); } };
