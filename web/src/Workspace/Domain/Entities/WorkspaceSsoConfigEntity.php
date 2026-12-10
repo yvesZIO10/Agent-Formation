@@ -18,6 +18,8 @@ use User\Domain\Entities\UserEntity;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'workspace_sso_config')]
+#[ORM\Index(name: 'FK_WS_SSO_USER', columns: ['updated_by_id'])]
+#[ORM\UniqueConstraint(name: 'UNIQ_WS_SSO_CONFIG', columns: ['workspace_id'])]
 class WorkspaceSsoConfigEntity implements WorkspaceScoped
 {
     public const PROVIDER_MICROSOFT = 'microsoft';

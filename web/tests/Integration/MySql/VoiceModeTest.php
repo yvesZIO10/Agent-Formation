@@ -71,7 +71,8 @@ final class VoiceModeTest extends AgentTestCase
         $session = $this->json($response);
         self::assertTrue(\Ramsey\Uuid\Uuid::isValid($session['voice_id'] ?? ''), 'the id of the call, for its signals');
         unset($session['voice_id']);
-        self::assertSame(['sdp' => 'v=0 answer', 'session_id' => 'sess_1', 'model' => 'gpt-live-1.1'], $session);
+        // Neither the supplier nor its model reaches the browser (#322): only how to connect.
+        self::assertSame(['sdp' => 'v=0 answer', 'session_id' => 'sess_1', 'transport' => 'webrtc'], $session);
         self::assertStringNotContainsString(self::KEY, (string) $response->getBody());
         self::assertCount(1, $this->openAi->requests);
         $sent = $this->openAi->requests[0];
@@ -110,11 +111,11 @@ final class VoiceModeTest extends AgentTestCase
     {
         $id = $this->thread();
 
-        // The first call of the browser asks who speaks (06/12): OpenAI, which then waits for its WebRTC offer.
+        // The first call of the browser asks how to connect (06/12, unnamed since #322): WebRTC, which then waits for its offer.
         $response = $this->request('POST', "$this->base/$id/voice/session", $this->c->creator, []);
 
         self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
-        self::assertSame(['provider' => 'openai'], $this->json($response));
+        self::assertSame(['transport' => 'webrtc'], $this->json($response));
         self::assertSame([], $this->openAi->requests);
     }
 
@@ -130,9 +131,11 @@ final class VoiceModeTest extends AgentTestCase
 
         self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
         $session = $this->json($response);
-        self::assertSame('google', $session['provider']);
+        self::assertArrayNotHasKey('provider', $session, 'The supplier is never named to the browser (#322).');
+        self::assertArrayNotHasKey('model', $session);
+        self::assertSame('ws_live', $session['transport']);
+        self::assertSame(base64_encode('models/' . LiveSessions::GOOGLE_MODEL), $session['handshake']);
         self::assertSame('auth_tokens/one-use', $session['token']);
-        self::assertSame(LiveSessions::GOOGLE_MODEL, $session['model']);
         self::assertSame(LiveSessions::GOOGLE_SOCKET, $session['socket']);
         self::assertTrue(\Ramsey\Uuid\Uuid::isValid($session['voice_id'] ?? ''));
         self::assertStringNotContainsString('AIza-test-key', (string) $response->getBody(), 'The key never leaves the server.');

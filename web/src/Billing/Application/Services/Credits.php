@@ -253,14 +253,12 @@ class Credits
             return $row;
         });
         if ($low !== null) {
-            $args = $low;
-            register_shutdown_function(function () use ($workspace, $args): void {
-                try {
-                    $this->tellLow($workspace, ...$args);
-                } catch (\Throwable) {
-                    // Best-effort low-credit notification never blocks or fails a credit charge.
-                }
-            });
+            // After the transaction, at once: a shutdown function would only run when a CLI or a test process ends.
+            try {
+                $this->tellLow($workspace, ...$low);
+            } catch (\Throwable) {
+                // Best-effort low-credit notification never blocks or fails a credit charge.
+            }
         }
     }
 

@@ -21,6 +21,9 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'course_version')]
+#[ORM\Index(name: 'IDX_COURSE_VERSION_WS_COURSE', columns: ['workspace_id', 'course_id', 'published_at'])]
+#[ORM\Index(name: 'FK_COURSE_VERSION_USER', columns: ['published_by_id'])]
+#[ORM\UniqueConstraint(name: 'UNIQ_COURSE_VERSION_NUM', columns: ['course_id', 'version_number', 'minor_number'])]
 class CourseVersionEntity implements WorkspaceScoped
 {
     public const KIND_INITIAL = 'initial';
@@ -41,13 +44,13 @@ class CourseVersionEntity implements WorkspaceScoped
     #[ORM\Column(name: 'version_number', type: Types::INTEGER)]
     private int $versionNumber;
 
-    #[ORM\Column(name: 'minor_number', type: Types::INTEGER)]
+    #[ORM\Column(name: 'minor_number', type: Types::INTEGER, options: ['default' => 0])]
     private int $minorNumber;
 
-    #[ORM\Column(name: 'kind', type: Types::STRING, length: 12)]
+    #[ORM\Column(name: 'kind', type: Types::STRING, length: 12, options: ['default' => 'initial'])]
     private string $kind;
 
-    #[ORM\Column(name: 'changelog', type: Types::TEXT, nullable: true)]
+    #[ORM\Column(name: 'changelog', type: Types::TEXT, nullable: true, length: 65535)]
     private ?string $changelog;
 
     /** @var list<string> */

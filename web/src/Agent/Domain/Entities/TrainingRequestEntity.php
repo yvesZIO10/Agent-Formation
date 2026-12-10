@@ -25,6 +25,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[ORM\Entity]
 #[ORM\Table(name: 'training_request')]
 #[ORM\Index(columns: ['workspace_id', 'status'])]
+#[ORM\Index(name: 'IDX_TR_EXECUTION_TARGET', columns: ['workspace_id', 'execution_target'])]
+#[ORM\Index(name: 'FK_TR_CLOUD_SESSION', columns: ['cloud_session_id'])]
 class TrainingRequestEntity implements WorkspaceScoped
 {
     public const EXECUTION_TARGET_WORKSTATION = 'workstation';
@@ -98,7 +100,7 @@ class TrainingRequestEntity implements WorkspaceScoped
     #[ORM\Column(name: 'pause_resume_status', type: Types::STRING, length: 24, nullable: true)]
     private ?string $pauseResumeStatus = null;
 
-    #[ORM\Column(name: 'pause_prompt', type: Types::TEXT, nullable: true)]
+    #[ORM\Column(name: 'pause_prompt', type: Types::TEXT, nullable: true, length: 65535)]
     private ?string $pausePrompt = null;
 
     #[ORM\Column(name: 'pause_step_index', type: Types::INTEGER, nullable: true)]
@@ -111,7 +113,7 @@ class TrainingRequestEntity implements WorkspaceScoped
     #[ORM\Column(name: 'pause_options', type: Types::JSON, nullable: true)]
     private ?array $pauseOptions = null;
 
-    #[ORM\Column(name: 'pause_response', type: Types::TEXT, nullable: true)]
+    #[ORM\Column(name: 'pause_response', type: Types::TEXT, nullable: true, length: 65535)]
     private ?string $pauseResponse = null;
 
     #[ORM\Column(name: 'paused_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]

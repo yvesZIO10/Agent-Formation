@@ -536,7 +536,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /healthz',
         'GET /oauth/start/[*:provider]',
         'GET /payment-callback/[uuid:oid]/[:gateway]',
-        'GET /policies/[privacy|refund|terms|legal|dpa:policy]',
+        'GET /policies/[privacy|refund|terms|tos|legal|dpa:policy]',
         'GET /verification/email/[uuid:id]/[*:token]',
         'POST /api/agent/pair',
         // The media worker of the platform: its own token, 404 for anyone else (MediaWorkerJobsTest).
@@ -621,6 +621,13 @@ final class WorkspaceIsolationTest extends HttpTestCase
         // robots.txt and the sitemap of the public pages (SeoFilesRequestHandler).
         'GET /robots.txt',
         'GET /sitemap.xml',
+        // The RSS feeds of the guides and of the news (#335): only the published articles of the site.
+        'GET /guides/rss.xml',
+        'GET /nouveautes/rss.xml',
+        'GET /rss.xml',
+        'GET /feed.xml',
+        // The showcase between its pages (#339): the published articles and the listed webinars, no workspace.
+        'GET /api/public/resources',
         // The contact page and its form: a message by e-mail, nothing of a company (ContactRequestHandler).
         'GET /[locale:locale]?/[contact|tarifs|securite:page]',
         // The prices of the active plans, for the public site (PublicPricingRequestHandler).

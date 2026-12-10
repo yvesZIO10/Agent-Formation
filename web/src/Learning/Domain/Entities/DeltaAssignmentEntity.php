@@ -20,6 +20,10 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'delta_assignment')]
+#[ORM\Index(name: 'IDX_DELTA_WS_USER_STATUS', columns: ['workspace_id', 'user_id', 'status'])]
+#[ORM\Index(name: 'IDX_DELTA_COURSE_USER', columns: ['course_id', 'user_id', 'status'])]
+#[ORM\Index(name: 'FK_DELTA_USER', columns: ['user_id'])]
+#[ORM\UniqueConstraint(name: 'UNIQ_DELTA_IDEMPOTENT', columns: ['course_version_id', 'user_id'])]
 class DeltaAssignmentEntity implements WorkspaceScoped
 {
     public const STATUS_PENDING = 'pending';
@@ -44,17 +48,17 @@ class DeltaAssignmentEntity implements WorkspaceScoped
     #[ORM\JoinColumn(name: 'user_id', nullable: false, onDelete: 'CASCADE')]
     private UserEntity $user;
 
-    #[ORM\Column(name: 'from_version', type: Types::INTEGER)]
+    #[ORM\Column(name: 'from_version', type: Types::INTEGER, options: ['default' => 1])]
     private int $fromVersion;
 
-    #[ORM\Column(name: 'to_version', type: Types::INTEGER)]
+    #[ORM\Column(name: 'to_version', type: Types::INTEGER, options: ['default' => 2])]
     private int $toVersion;
 
     /** @var list<string> */
     #[ORM\Column(name: 'lesson_ids', type: Types::JSON)]
     private array $lessonIds;
 
-    #[ORM\Column(name: 'status', type: Types::STRING, length: 16)]
+    #[ORM\Column(name: 'status', type: Types::STRING, length: 16, options: ['default' => 'pending'])]
     private string $status = self::STATUS_PENDING;
 
     #[ORM\Column(name: 'due_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]

@@ -19,6 +19,9 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'copilot_step_signature')]
+#[ORM\Index(name: 'idx_copilot_sig_ws_channel', columns: ['workspace_id', 'channel'])]
+#[ORM\Index(name: 'idx_copilot_sig_ws_host', columns: ['workspace_id', 'url_host'])]
+#[ORM\Index(name: 'idx_copilot_sig_ws_proc', columns: ['workspace_id', 'process_name'])]
 class CopilotStepSignatureEntity implements WorkspaceScoped
 {
     public const CHANNEL_WEB = 'web';
@@ -37,16 +40,16 @@ class CopilotStepSignatureEntity implements WorkspaceScoped
     #[ORM\Column(name: 'course_id', type: 'uuid_binary', nullable: true)]
     private ?string $courseId = null;
 
-    #[ORM\Column(name: 'step_index', type: Types::INTEGER)]
+    #[ORM\Column(name: 'step_index', type: Types::INTEGER, options: ['default' => 1])]
     private int $stepIndex;
 
     #[ORM\Column(name: 'step_label', type: Types::STRING, length: 255)]
     private string $stepLabel;
 
-    #[ORM\Column(type: Types::TEXT)]
+    #[ORM\Column(type: Types::TEXT, length: 65535)]
     private string $instruction;
 
-    #[ORM\Column(type: Types::STRING, length: 16)]
+    #[ORM\Column(type: Types::STRING, length: 16, options: ['default' => 'web'])]
     private string $channel;
 
     #[ORM\Column(name: 'url_host', type: Types::STRING, length: 191, nullable: true)]
@@ -64,10 +67,10 @@ class CopilotStepSignatureEntity implements WorkspaceScoped
     #[ORM\Column(name: 'dom_selector', type: Types::STRING, length: 400, nullable: true)]
     private ?string $domSelector = null;
 
-    #[ORM\Column(name: 'hits_count', type: Types::INTEGER)]
+    #[ORM\Column(name: 'hits_count', type: Types::INTEGER, options: ['default' => 0])]
     private int $hitsCount = 0;
 
-    #[ORM\Column(name: 'friction_count', type: Types::INTEGER)]
+    #[ORM\Column(name: 'friction_count', type: Types::INTEGER, options: ['default' => 0])]
     private int $frictionCount = 0;
 
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]

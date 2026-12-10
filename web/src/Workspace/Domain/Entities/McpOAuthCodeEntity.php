@@ -18,6 +18,9 @@ use User\Domain\Entities\UserEntity;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'mcp_oauth_code')]
+#[ORM\Index(name: 'idx_mcp_oauth_code_workspace', columns: ['workspace_id'])]
+#[ORM\Index(name: 'fk_mcp_oauth_code_user', columns: ['user_id'])]
+#[ORM\UniqueConstraint(name: 'uniq_mcp_oauth_code_hash', columns: ['code_hash'])]
 class McpOAuthCodeEntity implements WorkspaceScoped
 {
     public const TTL_SECONDS = 300;
@@ -48,7 +51,7 @@ class McpOAuthCodeEntity implements WorkspaceScoped
     #[ORM\Column(name: 'code_challenge', type: Types::STRING, length: 128)]
     private string $codeChallenge;
 
-    #[ORM\Column(name: 'code_challenge_method', type: Types::STRING, length: 10)]
+    #[ORM\Column(name: 'code_challenge_method', type: Types::STRING, length: 10, options: ['default' => 'S256'])]
     private string $codeChallengeMethod = 'S256';
 
     /** @var list<string> */

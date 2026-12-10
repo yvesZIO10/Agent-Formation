@@ -22,6 +22,8 @@ use Workspace\Infrastructure\Security\WrappedDek;
 #[ORM\Entity]
 #[ORM\Table(name: 'cloud_browser_session')]
 #[ORM\Index(name: 'IDX_CBS_WORKSPACE_STATUS', columns: ['workspace_id', 'status'])]
+#[ORM\Index(name: 'IDX_CBS_WORKSPACE_DOMAIN', columns: ['workspace_id', 'domain'])]
+#[ORM\Index(name: 'FK_CBS_USER', columns: ['created_by_id'])]
 class CloudBrowserSessionEntity implements WorkspaceScoped
 {
     public const STATUS_CONNECTING = 'connecting';
@@ -52,7 +54,7 @@ class CloudBrowserSessionEntity implements WorkspaceScoped
     #[ORM\Column(name: 'label', type: Types::STRING, length: 120, nullable: true)]
     private ?string $label;
 
-    #[ORM\Column(name: 'status', type: Types::STRING, length: 24)]
+    #[ORM\Column(name: 'status', type: Types::STRING, length: 24, options: ['default' => 'connecting'])]
     private string $status = self::STATUS_CONNECTING;
 
     #[ORM\Column(name: 'live_browser_session_id', type: Types::STRING, length: 64, nullable: true)]

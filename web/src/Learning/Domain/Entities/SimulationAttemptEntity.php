@@ -20,6 +20,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[ORM\Entity]
 #[ORM\Table(name: 'simulation_attempt')]
 #[ORM\Index(name: 'IDX_SIM_ATTEMPT_WS_USER_LESSON', columns: ['workspace_id', 'user_id', 'lesson_id'])]
+#[ORM\Index(name: 'IDX_SIM_ATTEMPT_LESSON_PASSED', columns: ['lesson_id', 'user_id', 'passed'])]
+#[ORM\Index(name: 'FK_SIM_ATTEMPT_USER', columns: ['user_id'])]
 class SimulationAttemptEntity implements WorkspaceScoped
 {
     public const MODE_GUIDED = 'guided';
@@ -40,25 +42,25 @@ class SimulationAttemptEntity implements WorkspaceScoped
     #[ORM\JoinColumn(name: 'user_id', nullable: false, onDelete: 'CASCADE')]
     private UserEntity $user;
 
-    #[ORM\Column(type: Types::STRING, length: 16)]
+    #[ORM\Column(type: Types::STRING, length: 16, options: ['default' => 'evaluation'])]
     private string $mode;
 
-    #[ORM\Column(name: 'steps_total', type: Types::INTEGER)]
+    #[ORM\Column(name: 'steps_total', type: Types::INTEGER, options: ['default' => 0])]
     private int $stepsTotal;
 
-    #[ORM\Column(name: 'steps_correct', type: Types::INTEGER)]
+    #[ORM\Column(name: 'steps_correct', type: Types::INTEGER, options: ['default' => 0])]
     private int $stepsCorrect;
 
-    #[ORM\Column(type: Types::INTEGER)]
+    #[ORM\Column(type: Types::INTEGER, options: ['default' => 0])]
     private int $mistakes;
 
-    #[ORM\Column(name: 'hints_used', type: Types::INTEGER)]
+    #[ORM\Column(name: 'hints_used', type: Types::INTEGER, options: ['default' => 0])]
     private int $hintsUsed;
 
-    #[ORM\Column(name: 'score_percent', type: Types::SMALLINT)]
+    #[ORM\Column(name: 'score_percent', type: Types::SMALLINT, options: ['default' => 0])]
     private int $scorePercent;
 
-    #[ORM\Column(type: Types::BOOLEAN)]
+    #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
     private bool $passed;
 
     #[ORM\Column(name: 'completed_at', type: Types::DATETIME_IMMUTABLE)]

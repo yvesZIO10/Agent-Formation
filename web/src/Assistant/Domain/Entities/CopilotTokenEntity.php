@@ -21,6 +21,9 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'copilot_token')]
+#[ORM\Index(name: 'idx_copilot_token_workspace', columns: ['workspace_id'])]
+#[ORM\Index(name: 'idx_copilot_token_user', columns: ['user_id', 'workspace_id'])]
+#[ORM\UniqueConstraint(name: 'uniq_copilot_token_hash', columns: ['token_hash'])]
 class CopilotTokenEntity implements WorkspaceScoped
 {
     public const LABEL_MAX = 120;

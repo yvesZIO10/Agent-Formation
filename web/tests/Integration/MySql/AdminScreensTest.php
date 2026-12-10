@@ -44,7 +44,7 @@ final class AdminScreensTest extends HttpTestCase
 
         self::assertSame(200, $response->getStatusCode(), $path . ' → ' . $response->getHeaderLine('Location'));
         $html = (string) $response->getBody();
-        self::assertStringContainsString('<div id="root"></div>', $html);
+        self::assertStringContainsString('<div id="root"><div id="boot-loader"', $html, 'the React root, with the loader of #343 until it mounts');
         self::assertStringContainsString('<script id="boot"', $html);
         self::assertStringNotContainsString('x-data', $html, 'the Alpine of the old admin is not loaded');
     }

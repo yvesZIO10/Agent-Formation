@@ -23,6 +23,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[ORM\Entity]
 #[ORM\Table(name: 'course')]
 #[ORM\Index(columns: ['workspace_id', 'status'])]
+#[ORM\Index(name: 'FK_COURSE_APPROVED_BY', columns: ['approved_by_id'])]
 class CourseEntity implements WorkspaceScoped
 {
     public const DRAFT = 'draft';

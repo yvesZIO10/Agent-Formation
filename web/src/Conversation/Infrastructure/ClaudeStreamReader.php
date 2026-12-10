@@ -63,7 +63,7 @@ final class ClaudeStreamReader
             }
         }
         if ($this->stopReason === null) {
-            throw new RuntimeException("La réponse de Claude s'est arrêtée avant la fin.");
+            throw new RuntimeException("La réponse de l'IA s'est arrêtée avant la fin.");
         }
     }
 

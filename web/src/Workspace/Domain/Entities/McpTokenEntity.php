@@ -20,6 +20,9 @@ use User\Domain\Entities\UserEntity;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'mcp_token')]
+#[ORM\Index(name: 'idx_mcp_token_workspace', columns: ['workspace_id'])]
+#[ORM\Index(name: 'fk_mcp_token_created_by', columns: ['created_by_id'])]
+#[ORM\UniqueConstraint(name: 'uniq_mcp_token_hash', columns: ['token_hash'])]
 class McpTokenEntity implements WorkspaceScoped
 {
     public const LABEL_MAX = 120;
@@ -49,7 +52,7 @@ class McpTokenEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::JSON)]
     private array $scopes;
 
-    #[ORM\Column(name: 'grant_type', type: Types::STRING, length: 16)]
+    #[ORM\Column(name: 'grant_type', type: Types::STRING, length: 16, options: ['default' => 'pat'])]
     private string $grantType = self::GRANT_PAT;
 
     #[ORM\Column(name: 'client_name', type: Types::STRING, length: 120, nullable: true)]

@@ -20,6 +20,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'roleplay_scenario')]
+#[ORM\Index(name: 'idx_roleplay_scenario_workspace', columns: ['workspace_id'])]
+#[ORM\UniqueConstraint(name: 'uniq_roleplay_scenario_lesson', columns: ['lesson_id'])]
 class RoleplayScenarioEntity implements WorkspaceScoped
 {
     public const MODE_FORMATIVE = 'formative';
@@ -46,7 +48,7 @@ class RoleplayScenarioEntity implements WorkspaceScoped
     #[ORM\JoinColumn(name: 'lesson_id', nullable: false, unique: true, onDelete: 'CASCADE')]
     private LessonEntity $lesson;
 
-    #[ORM\Column(name: 'source_sop_id', type: Types::BINARY, length: 16, nullable: true)]
+    #[ORM\Column(name: 'source_sop_id', type: Types::BINARY, length: 16, nullable: true, options: ['fixed' => true])]
     private ?string $sourceSopIdBytes = null;
 
     #[ORM\Column(name: 'persona_name', type: Types::STRING, length: 120)]
@@ -55,28 +57,28 @@ class RoleplayScenarioEntity implements WorkspaceScoped
     #[ORM\Column(name: 'persona_role', type: Types::STRING, length: 160)]
     private string $personaRole;
 
-    #[ORM\Column(name: 'persona_tone', type: Types::STRING, length: 40)]
+    #[ORM\Column(name: 'persona_tone', type: Types::STRING, length: 40, options: ['default' => 'realistic'])]
     private string $personaTone = self::TONE_REALISTIC;
 
-    #[ORM\Column(name: 'scenario_context', type: Types::TEXT)]
+    #[ORM\Column(name: 'scenario_context', type: Types::TEXT, length: 65535)]
     private string $scenarioContext;
 
-    #[ORM\Column(name: 'learner_objective', type: Types::TEXT)]
+    #[ORM\Column(name: 'learner_objective', type: Types::TEXT, length: 65535)]
     private string $learnerObjective;
 
-    #[ORM\Column(name: 'mode', type: Types::STRING, length: 20)]
+    #[ORM\Column(name: 'mode', type: Types::STRING, length: 20, options: ['default' => 'formative'])]
     private string $mode = self::MODE_FORMATIVE;
 
-    #[ORM\Column(name: 'pass_percent', type: Types::SMALLINT)]
+    #[ORM\Column(name: 'pass_percent', type: Types::SMALLINT, options: ['default' => 80])]
     private int $passPercent = 80;
 
-    #[ORM\Column(name: 'max_minutes', type: Types::SMALLINT)]
+    #[ORM\Column(name: 'max_minutes', type: Types::SMALLINT, options: ['default' => 5])]
     private int $maxMinutes = self::MAX_MINUTES_CAP;
 
-    #[ORM\Column(name: 'max_attempts', type: Types::SMALLINT)]
+    #[ORM\Column(name: 'max_attempts', type: Types::SMALLINT, options: ['default' => 3])]
     private int $maxAttempts = self::MAX_ATTEMPTS_CAP;
 
-    #[ORM\Column(name: 'custom_compliance', type: Types::BOOLEAN)]
+    #[ORM\Column(name: 'custom_compliance', type: Types::BOOLEAN, options: ['default' => false])]
     private bool $customCompliance = false;
 
     /** @var list<array{id:string,label:string,description:string,weight:int,mandatory:bool}> */

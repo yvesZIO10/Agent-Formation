@@ -20,6 +20,11 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'course_approval')]
+#[ORM\Index(name: 'IDX_COURSE_APPROVAL_COURSE', columns: ['workspace_id', 'course_id', 'requested_at'])]
+#[ORM\Index(name: 'IDX_COURSE_APPROVAL_STATUS', columns: ['workspace_id', 'status'])]
+#[ORM\Index(name: 'FK_COURSE_APPROVAL_COURSE', columns: ['course_id'])]
+#[ORM\Index(name: 'FK_COURSE_APPROVAL_REQ_BY', columns: ['requested_by_id'])]
+#[ORM\Index(name: 'FK_COURSE_APPROVAL_DEC_BY', columns: ['decided_by_id'])]
 class CourseApprovalEntity implements WorkspaceScoped
 {
     public const STATUS_PENDING = 'pending';
@@ -53,7 +58,7 @@ class CourseApprovalEntity implements WorkspaceScoped
     #[ORM\Column(name: 'requested_at', type: Types::DATETIME_IMMUTABLE)]
     private DateTimeInterface $requestedAt;
 
-    #[ORM\Column(name: 'request_note', type: Types::TEXT, nullable: true)]
+    #[ORM\Column(name: 'request_note', type: Types::TEXT, nullable: true, length: 65535)]
     private ?string $requestNote = null;
 
     #[ORM\ManyToOne(targetEntity: UserEntity::class)]
@@ -63,7 +68,7 @@ class CourseApprovalEntity implements WorkspaceScoped
     #[ORM\Column(name: 'decided_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?DateTimeInterface $decidedAt = null;
 
-    #[ORM\Column(name: 'decision_note', type: Types::TEXT, nullable: true)]
+    #[ORM\Column(name: 'decision_note', type: Types::TEXT, nullable: true, length: 65535)]
     private ?string $decisionNote = null;
 
     public function __construct(

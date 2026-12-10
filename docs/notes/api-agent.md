@@ -36,7 +36,7 @@ Authorization: Bearer <64 caractères hexadécimaux>
 | 422 | `model_not_allowed`, `stream_not_supported` | Requête Claude à corriger |
 | 422 | `subscription_required` | Plus d'abonnement actif : s'arrêter et le signaler |
 | 429 | `too_many_attempts` | Attendre `Retry-After` secondes |
-| 503 | `claude_unavailable` | Rien n'est facturé, réessayer après `Retry-After` |
+| 503 | `service_unavailable` | Rien n'est facturé, réessayer après `Retry-After` |
 
 ## Appairage
 
@@ -212,7 +212,7 @@ Le corps est celui de `POST /v1/messages`, transmis tel quel. La réponse est ce
 | --- | --- | --- |
 | 200 avec `usage` | 200, corps d'Anthropic | Oui |
 | 400, 413, 422 | Même statut, corps d'Anthropic | Non |
-| 401, 403, 429, 5xx, réseau, clé absente, réponse illisible | `503 claude_unavailable` | Non |
+| 401, 403, 429, 5xx, réseau, clé absente, réponse illisible | `503 service_unavailable` | Non |
 
 Corps et réponses ne sont ni journalisés ni stockés. Seuls le modèle, les tokens, le coût et l'issue vont au journal d'audit.
 

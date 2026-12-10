@@ -154,7 +154,7 @@ class RoleplayAttempts
             ];
         } else {
             $session = $this->live->openRoleplayGoogle($scenario);
-            $isConvAi = ($session['provider'] ?? '') === 'elevenlabs';
+            $isConvAi = $session['provider'] === 'elevenlabs';
             $connection = [
                 'transport' => 'socket',
                 'socket' => $session['socket'],

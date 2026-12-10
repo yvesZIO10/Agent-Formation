@@ -11,11 +11,6 @@ parameters:
 			path: /var/www/html/src/Billing/Domain/Entities/OrderEntity.php
 
 		-
-			message: "#^Attribute class Doctrine\\\\ORM\\\\Mapping\\\\UniqueConstraint is not repeatable but is already present above the class\\.$#"
-			count: 1
-			path: /var/www/html/src/Billing/Domain/Entities/SubscriptionEntity.php
-
-		-
 			message: "#^PHPDoc tag @return with type Billing\\\\Domain\\\\Repositories\\\\CouponRepositoryInterface is not subtype of native type static\\(Billing\\\\Domain\\\\Repositories\\\\CouponRepositoryInterface\\)\\.$#"
 			count: 7
 			path: /var/www/html/src/Billing/Domain/Repositories/CouponRepositoryInterface.php
@@ -114,11 +109,6 @@ parameters:
 			message: "#^Property User\\\\Application\\\\CommandHandlers\\\\GenerateApiKeyCommandHandler\\:\\:\\$dispatcher is never read, only written\\.$#"
 			count: 1
 			path: /var/www/html/src/User/Application/CommandHandlers/GenerateApiKeyCommandHandler.php
-
-		-
-			message: "#^Attribute class Doctrine\\\\ORM\\\\Mapping\\\\Index is not repeatable but is already present above the class\\.$#"
-			count: 1
-			path: /var/www/html/src/User/Domain/Entities/UserEntity.php
 
 		-
 			message: "#^Attribute class Easy\\\\EventDispatcher\\\\Attributes\\\\Listener is not repeatable but is already present above the class\\.$#"
