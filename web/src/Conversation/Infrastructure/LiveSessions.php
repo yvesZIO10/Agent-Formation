@@ -775,7 +775,7 @@ class LiveSessions
     /**
      * Lot 17, PR 17.2: Opens an AI Oral Roleplay live session over Google Gemini Live (`googleLive.js`).
      *
-     * @return array{provider:string,token:string,model:string,socket:string,session_id:string}
+     * @return array{provider:string,token:string,model:string,socket:string,session_id:string,instructions?:string,voice_override?:string}
      */
     public function openRoleplayGoogle(RoleplayScenarioEntity $scenario): array
     {

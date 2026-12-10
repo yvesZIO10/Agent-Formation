@@ -20,6 +20,10 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'roleplay_attempt')]
+#[ORM\Index(name: 'idx_roleplay_attempt_workspace', columns: ['workspace_id'])]
+#[ORM\Index(name: 'idx_roleplay_attempt_scenario_user', columns: ['scenario_id', 'user_id'])]
+#[ORM\Index(name: 'fk_roleplay_attempt_user', columns: ['user_id'])]
+#[ORM\Index(name: 'fk_roleplay_attempt_reviewer', columns: ['reviewer_id'])]
 class RoleplayAttemptEntity implements WorkspaceScoped
 {
     public const STATUS_IN_PROGRESS = 'in_progress';
@@ -43,10 +47,10 @@ class RoleplayAttemptEntity implements WorkspaceScoped
     #[ORM\JoinColumn(name: 'user_id', nullable: false, onDelete: 'CASCADE')]
     private UserEntity $user;
 
-    #[ORM\Column(type: Types::STRING, length: 24)]
+    #[ORM\Column(type: Types::STRING, length: 24, options: ['default' => 'in_progress'])]
     private string $status = self::STATUS_IN_PROGRESS;
 
-    #[ORM\Column(name: 'duration_seconds', type: Types::INTEGER)]
+    #[ORM\Column(name: 'duration_seconds', type: Types::INTEGER, options: ['default' => 0])]
     private int $durationSeconds = 0;
 
     #[ORM\Column(name: 'score_percent', type: Types::SMALLINT, nullable: true)]
@@ -67,7 +71,7 @@ class RoleplayAttemptEntity implements WorkspaceScoped
     #[ORM\JoinColumn(name: 'reviewer_id', nullable: true, onDelete: 'SET NULL')]
     private ?UserEntity $reviewer = null;
 
-    #[ORM\Column(name: 'reviewer_note', type: Types::TEXT, nullable: true)]
+    #[ORM\Column(name: 'reviewer_note', type: Types::TEXT, nullable: true, length: 65535)]
     private ?string $reviewerNote = null;
 
     #[ORM\Column(name: 'reviewed_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]

@@ -19,6 +19,9 @@ use User\Domain\Entities\UserEntity;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'scim_token')]
+#[ORM\Index(name: 'IDX_SCIM_TOKEN_WS', columns: ['workspace_id', 'revoked_at'])]
+#[ORM\Index(name: 'FK_SCIM_TOKEN_USER', columns: ['created_by_id'])]
+#[ORM\UniqueConstraint(name: 'UNIQ_SCIM_TOKEN_HASH', columns: ['token_hash'])]
 class ScimTokenEntity implements WorkspaceScoped
 {
     public const LABEL_MAX = 120;
@@ -33,7 +36,7 @@ class ScimTokenEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::STRING, length: self::LABEL_MAX)]
     private string $label;
 
-    #[ORM\Column(name: 'token_hash', type: Types::STRING, length: 64, unique: true)]
+    #[ORM\Column(name: 'token_hash', type: Types::STRING, length: 64, unique: true, options: ['fixed' => true])]
     private string $tokenHash;
 
     #[ORM\Column(name: 'token_prefix', type: Types::STRING, length: 20)]

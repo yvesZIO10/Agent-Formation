@@ -19,6 +19,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'copilot_unanswered_gap')]
+#[ORM\Index(name: 'idx_copilot_gap_ws_status', columns: ['workspace_id', 'status'])]
+#[ORM\Index(name: 'fk_copilot_gap_user', columns: ['user_id'])]
 class CopilotUnansweredGapEntity implements WorkspaceScoped
 {
     public const STATUS_OPEN = 'open';
@@ -36,7 +38,7 @@ class CopilotUnansweredGapEntity implements WorkspaceScoped
     #[ORM\JoinColumn(name: 'user_id', nullable: true, onDelete: 'SET NULL')]
     private ?UserEntity $user;
 
-    #[ORM\Column(type: Types::STRING, length: 16)]
+    #[ORM\Column(type: Types::STRING, length: 16, options: ['default' => 'web'])]
     private string $channel;
 
     #[ORM\Column(name: 'query_text', type: Types::STRING, length: 500)]
@@ -54,10 +56,10 @@ class CopilotUnansweredGapEntity implements WorkspaceScoped
     #[ORM\Column(name: 'window_title', type: Types::STRING, length: 255, nullable: true)]
     private ?string $windowTitle = null;
 
-    #[ORM\Column(type: Types::INTEGER)]
+    #[ORM\Column(type: Types::INTEGER, options: ['default' => 1])]
     private int $occurrences = 1;
 
-    #[ORM\Column(type: Types::STRING, length: 16)]
+    #[ORM\Column(type: Types::STRING, length: 16, options: ['default' => 'open'])]
     private string $status = self::STATUS_OPEN;
 
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]

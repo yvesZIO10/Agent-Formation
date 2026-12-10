@@ -17,6 +17,7 @@ use Shared\Domain\ValueObjects\Id;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'mcp_oauth_client')]
+#[ORM\UniqueConstraint(name: 'uniq_mcp_oauth_client_id', columns: ['client_id'])]
 class McpOAuthClientEntity
 {
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]

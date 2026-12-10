@@ -259,7 +259,7 @@ final class ClaudeRelayTest extends AgentTestCase
         $response = $this->relay();
 
         self::assertSame(503, $response->getStatusCode());
-        self::assertSame('claude_unavailable', $this->json($response)['code']);
+        self::assertSame('service_unavailable', $this->json($response)['code'], 'no supplier named in the code (#322)');
         self::assertStringNotContainsString(self::KEY, (string) $response->getBody());
         $this->assertNothingCharged();
         self::assertSame(['failure'], $this->audited('agent.relay'));

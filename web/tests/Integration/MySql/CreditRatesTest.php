@@ -105,8 +105,11 @@ final class CreditRatesTest extends HttpTestCase
         $rates->change('storage:gb_month', ['frozen' => false], null);
         self::assertEqualsWithDelta(10_000.0, array_column($rates->lines(), null, 'key')['storage:gb_month']['credits'], 1e-6);
 
+        // Every line of the grid has a cost since #326: a line has no price while credits per dollar are not set.
+        $unpriced = new CreditRates($this->em(), $this->service(AiModels::class), $this->service(OpenRouterCatalog::class), null, 20, 600);
+        self::assertNull(array_column($unpriced->lines(), null, 'key')['email:message']['credits']);
         $this->expectException(\InvalidArgumentException::class);
-        $rates->change('email:message', ['frozen' => true], null);
+        $unpriced->change('email:message', ['frozen' => true], null);
     }
 
     public function testEachSeatHasItsMaxCredits(): void

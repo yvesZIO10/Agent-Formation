@@ -21,6 +21,9 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'onboarding_rule')]
+#[ORM\Index(name: 'IDX_ONBOARDING_RULE_WS', columns: ['workspace_id', 'team_id', 'active'])]
+#[ORM\Index(name: 'FK_ONBOARDING_RULE_TEAM', columns: ['team_id'])]
+#[ORM\Index(name: 'FK_ONBOARDING_RULE_USER', columns: ['created_by_id'])]
 class OnboardingRuleEntity implements WorkspaceScoped
 {
     public const KIND_COURSE = 'course';

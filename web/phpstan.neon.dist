@@ -18,6 +18,9 @@ parameters:
         analyse:
             - src/Presentation
     ignoreErrors:
+        # PHPStan 1.12 misreads these Doctrine attributes, declared IS_REPEATABLE: an entity names several indexes.
+        -
+            message: '#^Attribute class Doctrine\\ORM\\Mapping\\(Index|UniqueConstraint) is not repeatable but is already present above the class\.$#'
         # Mapped columns that only SQL reads or writes: filters, hashes, counters.
         -
             message: '#^Property Agent\\Domain\\Entities\\\w+\:\:\$\w+ is never read, only written\.$#'

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\MySql;
 
 use Agent\Infrastructure\ClaudeRelay;
+use Ai\Application\AiModels;
 use Ai\Domain\Entities\AiModelEntity;
 use Conversation\Application\ConversationTool;
 use Conversation\Application\ConversationToolbox;
@@ -374,7 +375,8 @@ final class ConversationTest extends HttpTestCase
         $id = $this->thread();
         $models = "/api/workspaces/{$this->a->id()}/conversation-models";
 
-        self::assertSame(['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'], array_column($this->json($this->request('GET', $models, $this->a->creator))['data'], 'key'));
+        // The keys a company reads are neutral (#322): never the name of a supplier.
+        self::assertSame(['demobox-fast', 'demobox-standard', 'demobox-deep'], array_column($this->json($this->request('GET', $models, $this->a->creator))['data'], 'key'));
         self::assertSame(400, $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Un', 'model' => 'openai/gpt-test'])->getStatusCode());
 
         // A request clears the entity manager: the model is read again.
@@ -382,7 +384,8 @@ final class ConversationTest extends HttpTestCase
         $model->offerTo([(string) $this->a->subscription->getPlan()->getPlan()?->getId()]);
         $this->em()->flush();
         $listed = $this->json($this->request('GET', $models, $this->a->creator))['data'];
-        self::assertSame(['openai/gpt-test', ['low', 'medium', 'high']], [$listed[3]['key'], $listed[3]['efforts']]);
+        self::assertSame([AiModels::publicKey($model), ['low', 'medium', 'high']], [$listed[3]['key'], $listed[3]['efforts']]);
+        self::assertStringNotContainsString('openai', $listed[3]['key']);
 
         $model = $this->em()->find(AiModelEntity::class, $model->getId());
         $model->configure(null, null, false, null, null, null);

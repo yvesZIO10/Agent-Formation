@@ -20,6 +20,9 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'mirror_sandbox_session')]
+#[ORM\Index(name: 'IDX_MIRROR_N2_WS_USER', columns: ['workspace_id', 'user_id', 'status'])]
+#[ORM\Index(name: 'IDX_MIRROR_N2_LESSON_USER', columns: ['lesson_id', 'user_id'])]
+#[ORM\Index(name: 'FK_MIRROR_N2_USER', columns: ['user_id'])]
 class MirrorSandboxSessionEntity implements WorkspaceScoped
 {
     public const MAX_DURATION_SECONDS = 600;
@@ -54,22 +57,22 @@ class MirrorSandboxSessionEntity implements WorkspaceScoped
     #[ORM\Column(name: 'target_url', type: Types::STRING, length: 2000)]
     private string $targetUrl;
 
-    #[ORM\Column(name: 'status', type: Types::STRING, length: 16)]
+    #[ORM\Column(name: 'status', type: Types::STRING, length: 16, options: ['default' => 'active'])]
     private string $status = self::STATUS_ACTIVE;
 
-    #[ORM\Column(name: 'current_step_index', type: Types::INTEGER)]
+    #[ORM\Column(name: 'current_step_index', type: Types::INTEGER, options: ['default' => 0])]
     private int $currentStepIndex = 0;
 
-    #[ORM\Column(name: 'steps_verified', type: Types::INTEGER)]
+    #[ORM\Column(name: 'steps_verified', type: Types::INTEGER, options: ['default' => 0])]
     private int $stepsVerified = 0;
 
-    #[ORM\Column(name: 'steps_total', type: Types::INTEGER)]
+    #[ORM\Column(name: 'steps_total', type: Types::INTEGER, options: ['default' => 0])]
     private int $stepsTotal;
 
-    #[ORM\Column(name: 'step_actions_count', type: Types::INTEGER)]
+    #[ORM\Column(name: 'step_actions_count', type: Types::INTEGER, options: ['default' => 0])]
     private int $stepActionsCount = 0;
 
-    #[ORM\Column(name: 'billed_minutes', type: Types::INTEGER)]
+    #[ORM\Column(name: 'billed_minutes', type: Types::INTEGER, options: ['default' => 0])]
     private int $billedMinutes = 0;
 
     #[ORM\Column(name: 'started_at', type: Types::DATETIME_IMMUTABLE)]

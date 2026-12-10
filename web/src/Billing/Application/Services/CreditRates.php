@@ -320,7 +320,9 @@ final class CreditRates
     private function sources(): array
     {
         $lines = [];
-        foreach (self::GRID as $key => [$group, $label, $size, $unit, $cost, $checked]) {
+        /** @var array<string,array{0:string,1:string,2:int,3:string,4:?float,5:?string}> $grid A cost may be unknown, as GRID says. */
+        $grid = self::GRID;
+        foreach ($grid as $key => [$group, $label, $size, $unit, $cost, $checked]) {
             $lines[$key] = ['group' => $group, 'label' => $label, 'size' => $size, 'unit' => $unit, 'cost' => $cost, 'source' => $cost === null ? 'missing' : 'grid', 'checked' => $checked];
         }
         $lines['composio:call'] = [

@@ -100,12 +100,14 @@ final class CatalogueTest extends AgentTestCase
         self::assertSame($tutorial, $now['last_lesson_id']);
 
         $now = $record($tutorial, ['position_ms' => 4000]);
-        self::assertSame(['position_ms' => 4000, 'completed' => false], $now['progress'][$tutorial]);
+        // updated_at: when the lesson was last seen, for the freshness badge (#307).
+        self::assertIsInt($now['progress'][$tutorial]['updated_at']);
+        self::assertSame(['position_ms' => 4000, 'completed' => false], array_diff_key($now['progress'][$tutorial], ['updated_at' => true]));
         self::assertFalse($record($tutorial, ['completed' => true])['progress'][$tutorial]['completed'], 'a video is finished by watching it, not by a button');
 
         self::assertTrue($record($tutorial, ['position_ms' => 8100])['progress'][$tutorial]['completed'], '90 % of 9 s');
         $now = $record($tutorial, ['position_ms' => 1000]);
-        self::assertSame(['position_ms' => 1000, 'completed' => true], $now['progress'][$tutorial], 'watched again: resumed there, still finished');
+        self::assertSame(['position_ms' => 1000, 'completed' => true], array_diff_key($now['progress'][$tutorial], ['updated_at' => true]), 'watched again: resumed there, still finished');
         self::assertFalse($now['completed']);
 
         $now = $record($document, ['completed' => true]);

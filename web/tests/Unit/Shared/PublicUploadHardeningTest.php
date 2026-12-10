@@ -73,9 +73,9 @@ final class PublicUploadHardeningTest extends TestCase
         self::assertStringContainsString('"max-age=31536000; includeSubDomains"', $main);
         self::assertStringNotContainsString('preload', $main);
         self::assertSame(
-            3,
+            4,
             substr_count($rules, 'add_header Strict-Transport-Security $hsts_value always;'),
-            'server block, /uploads/ location and static assets location',
+            'server block, /uploads/ location, /assets/ location (#330) and static assets location',
         );
     }
 
