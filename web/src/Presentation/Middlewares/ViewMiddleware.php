@@ -148,9 +148,14 @@ class ViewMiddleware implements MiddlewareInterface
         $localeCode = is_array($data['locale'] ?? null)
             ? (string) ($data['locale']['code'] ?? 'fr-FR')
             : 'fr-FR';
+        $rawPath = $request->getUri()->getPath();
+        $logicalPath = preg_replace('#^/[a-z]{2}-[A-Z]{2}(?=/|$)#', '', $rawPath) ?: '/';
+        $localeScope = ($logicalPath === '/app' || str_starts_with($logicalPath, '/app/') || $logicalPath === '/admin' || str_starts_with($logicalPath, '/admin/'))
+            ? 'app'
+            : 'public';
         $data['preload_modules'] = $this->assets->getPreloadModules('resources/assets/js/product/main.jsx');
-        $data['preload_locale'] = $this->assets->getLocaleAssetUrl($localeCode);
-        $data['is_recovery'] = str_contains($request->getUri()->getPath(), '/recovery');
+        $data['preload_locale'] = $this->assets->getLocaleAssetUrl($localeCode, $localeScope);
+        $data['is_recovery'] = str_contains($rawPath, '/recovery');
 
         $colors = ['accent', 'accent_content'];
         foreach ($colors as $color) {

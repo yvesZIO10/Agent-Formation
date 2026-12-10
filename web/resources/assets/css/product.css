@@ -389,6 +389,8 @@ html.theme-switching *::after {
   outline-offset: 2px;
 }
 
+@keyframes demobox-spin { to { transform: rotate(360deg); } }
+
 /* Clean print / Save as PDF of a conversation */
 @media print {
   aside, header, form, [data-testid="scroll-to-bottom"], [data-testid="suggestions"] { display: none !important; }

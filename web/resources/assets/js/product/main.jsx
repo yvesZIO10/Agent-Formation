@@ -1,8 +1,8 @@
-import { lazy, StrictMode, Suspense, useEffect } from 'react';
+import { Component, lazy, StrictMode, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
-import { __, loadLocaleCatalog } from '../base/translate';
+import { __, isLocaleScopeLoaded, loadLocaleCatalog } from '../base/translate';
 import { boot, prefetchAccount } from './lib';
 import { prefetchPricing } from './pages/welcome/pricing-data';
 import { EmptyState, Loading } from './common';
@@ -10,11 +10,118 @@ import { Button } from './ui/button';
 import { TooltipHost } from './ui/tooltip';
 import { ConsentBanner } from './ui/consent-banner';
 
+const RELOAD_GUARD_KEY = 'demobox:mod-reload';
+const RELOAD_WINDOW_MS = 30000;
+
+function extractModuleUrl(err) {
+    const msg = String(err?.message || err || '');
+    const m = msg.match(/(?:https?:\/\/[^\s'"]+|\/assets\/[^\s'"]+)\.js(?:\?[^\s'"]*)?/);
+    return m ? m[0] : null;
+}
+
+function isModuleLoadError(err) {
+    const msg = String(err?.message || err || '');
+    return /dynamically imported module|Importing a module script failed|Loading chunk|Failed to fetch|Load failed/i.test(msg);
+}
+
+/**
+ * Wraps dynamic route imports so a transient network drop or post-deploy chunk mismatch:
+ * 1. Re-fetches the failing module bypassing HTTP cache and retries the import once.
+ * 2. If still failing, performs at most one clean page reload per 30s window.
+ * 3. If it fails again, delegates to ChunkErrorBoundary ("Recharger") instead of a blank screen.
+ */
+function importWithRetry(load) {
+    return load().catch(async (err) => {
+        if (!isModuleLoadError(err)) {
+            throw err;
+        }
+        const url = extractModuleUrl(err);
+        if (url) {
+            await fetch(url, { cache: 'reload', credentials: 'same-origin' }).catch(() => {});
+        }
+        try {
+            return await load();
+        } catch (retryErr) {
+            const now = Date.now();
+            let prev = 0;
+            try { prev = Number(sessionStorage.getItem(RELOAD_GUARD_KEY) || 0); } catch {}
+            if (!prev || now - prev > RELOAD_WINDOW_MS) {
+                try { sessionStorage.setItem(RELOAD_GUARD_KEY, String(now)); } catch {}
+                window.location.reload();
+                return new Promise(() => {});
+            }
+            throw retryErr;
+        }
+    });
+}
+
+class ChunkErrorBoundary extends Component {
+    constructor(props) {
+        super(props);
+        this.state = { error: null };
+    }
+    static getDerivedStateFromError(error) {
+        return { error };
+    }
+    render() {
+        if (!this.state.error) {
+            return this.props.children;
+        }
+        const handleReload = () => {
+            try { sessionStorage.removeItem(RELOAD_GUARD_KEY); } catch {}
+            window.location.reload();
+        };
+        return (
+            <div className="flex min-h-[70vh] items-center justify-center p-6">
+                <div className="w-full max-w-sm rounded-2xl border border-stroke bg-surface p-7 text-center shadow-sm">
+                    <p className="text-base font-semibold text-label-1">{__('Page loading interrupted')}</p>
+                    <p className="mt-2 text-sm leading-relaxed text-label-2">
+                        {__('A module could not be loaded. Check your connection and try again.')}
+                    </p>
+                    <Button type="button" className="mt-5" onClick={handleReload}>
+                        {__('Reload')}
+                    </Button>
+                </div>
+            </div>
+        );
+    }
+}
+
+const isAppPath = (p) => p === '/app' || p.startsWith('/app/') || p === '/admin' || p.startsWith('/admin/');
+
+/**
+ * Ensures entering `/app` or `/admin` via SPA navigation from a public page upgrades
+ * the locale catalog from `public` to the full `app` dictionary before rendering.
+ */
+function LocaleScopeGate({ children }) {
+    const { pathname } = useLocation();
+    const wanted = isAppPath(pathname) ? 'app' : 'public';
+    const [ready, setReady] = useState(() => isLocaleScopeLoaded(boot.locale, wanted));
+
+    useEffect(() => {
+        if (isLocaleScopeLoaded(boot.locale, wanted)) {
+            setReady(true);
+            return;
+        }
+        let cancelled = false;
+        setReady(false);
+        loadLocaleCatalog(boot.locale, wanted).finally(() => {
+            if (!cancelled) setReady(true);
+        });
+        return () => { cancelled = true; };
+    }, [wanted]);
+
+    if (!ready) {
+        return <div className="flex min-h-[60vh] items-center justify-center p-6"><Loading /></div>;
+    }
+    return children;
+}
+
 /**
  * Every screen is loaded when it is first opened (and prefetched in parallel with locale at boot),
  * so `/app` and `/admin` do not download the marketing showcase and `/` does not download the app.
  */
-const page = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })));
+const page = (load, name) => lazy(() => importWithRetry(load).then((m) => ({ default: m[name] })));
 const Welcome = page(() => import('./pages/welcome'), 'Welcome');
 const AppShell = page(() => import('./shell'), 'AppShell');
 const Invitation = page(() => import('./pages/auth'), 'Invitation');
@@ -137,7 +244,9 @@ function App() {
     return (
         <BrowserRouter basename={basename}>
             <ScrollToTop />
-            <Suspense fallback={<div className="mx-auto max-w-3xl p-6"><Loading /></div>}>
+            <ChunkErrorBoundary>
+            <LocaleScopeGate>
+            <Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center p-6"><Loading /></div>}>
             <Routes>
                 <Route path="/" element={<Welcome />} />
                 <Route path="/login" element={<Login />} />
@@ -255,6 +364,8 @@ function App() {
                 <Route path="*" element={<NotFound />} />
             </Routes>
             </Suspense>
+            </LocaleScopeGate>
+            </ChunkErrorBoundary>
             <ConsentBanner />
             <TooltipHost />
             <Toaster
@@ -317,6 +428,8 @@ if (bootPath.startsWith('/app')) {
     import('./pages/auth').catch(() => {});
 }
 
-loadLocaleCatalog(boot.locale).finally(() => {
+const initialLocaleScope = isAppPath(bootPath) ? 'app' : 'public';
+loadLocaleCatalog(boot.locale, initialLocaleScope).finally(() => {
+    window.__demoboxMounted = true;
     createRoot(document.getElementById('root')).render(<StrictMode><App /></StrictMode>);
 });
