@@ -29,15 +29,8 @@ const DocumentShortcuts = Extension.create({
             'Mod-Alt-0': () => this.editor.commands.setParagraph(),
             'Mod-\\': () => this.editor.chain().focus().unsetAllMarks().clearNodes().run(),
             'Mod-k': () => {
-                const prev = this.editor.getAttributes('link').href || '';
-                const url = window.prompt('URL du lien (laisser vide pour retirer) :', prev);
-                if (url === null) return true;
-                const trimmed = url.trim();
-                if (!trimmed) {
-                    return this.editor.chain().focus().extendMarkRange('link').unsetLink().run();
-                }
-                const safe = /^https?:\/\/|^mailto:|^\/|^#/i.test(trimmed) ? trimmed : `https://${trimmed}`;
-                return this.editor.chain().focus().extendMarkRange('link').setLink({ href: safe }).run();
+                this.editor.view.dom.dispatchEvent(new CustomEvent('demobox:open-link-editor'));
+                return true;
             },
         };
     },

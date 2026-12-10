@@ -6,7 +6,7 @@ import { BubbleMenu } from '@tiptap/react/menus';
 import DragHandle from '@tiptap/extension-drag-handle-react';
 import Suggestion from '@tiptap/suggestion';
 import { PluginKey, TextSelection } from '@tiptap/pm/state';
-import { ArrowDown, ArrowUp, AtSign, Bold, Check, ChevronDown, ChevronRight, Code, Copy, CornerDownRight, Feather, GripVertical, Languages, Loader2, MessageSquarePlus, Plus, RotateCcw, Sparkles, TextQuote, UsersRound, X, Heading1, Heading2, Heading3, Highlighter, Italic, Link, List, ListChecks, ListOrdered, MousePointerClick, Minus, Quote, Strikethrough, Trash2, Type, Underline, SquareCode, Repeat, Table } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpRight, AtSign, Bold, Check, ChevronDown, ChevronRight, Code, Copy, CornerDownRight, Feather, GripVertical, Languages, Loader2, MessageSquarePlus, Plus, RotateCcw, Sparkles, TextQuote, Unlink, UsersRound, X, Heading1, Heading2, Heading3, Highlighter, Italic, Link, List, ListChecks, ListOrdered, MousePointerClick, Minus, Quote, Strikethrough, Trash2, Type, Underline, SquareCode, Repeat, Table } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
 import { cn } from '../lib';
@@ -424,23 +424,170 @@ function AiPanel({ editor, ai, setAi, assist }) {
     );
 }
 
+const UNSAFE_LINK_SCHEME = /^(javascript|data|vbscript):/i;
+
+function normalizeLinkHref(raw) {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) {
+        return { href: '', error: false };
+    }
+    if (UNSAFE_LINK_SCHEME.test(trimmed)) {
+        return { href: '', error: true };
+    }
+    const href = /^(https?:\/\/|mailto:|tel:|\/|#)/i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    return { href, error: false };
+}
+
+/** Inline Claude/Notion-style link popover inside BubbleBar (replaces native window.prompt). */
+function LinkPanel({ editor, draft, onClose }) {
+    const [value, setValue] = useState(draft.initial || '');
+    const [invalid, setInvalid] = useState(false);
+    const inputRef = useRef(null);
+
+    useEffect(() => {
+        const el = inputRef.current;
+        if (!el) return;
+        el.focus();
+        if (draft.initial) {
+            el.select();
+        }
+    }, [draft.initial]);
+
+    const apply = (e) => {
+        e.preventDefault();
+        const { href, error } = normalizeLinkHref(value);
+        if (error) {
+            setInvalid(true);
+            return;
+        }
+        const { from, to } = draft.range;
+        if (!href) {
+            editor.chain().focus().setTextSelection({ from, to }).extendMarkRange('link').unsetLink().run();
+            onClose(false);
+            return;
+        }
+        if (from === to && !draft.hadLink) {
+            editor.chain().focus().setTextSelection(from).insertContent({
+                type: 'text',
+                text: value.trim(),
+                marks: [{ type: 'link', attrs: { href } }],
+            }).run();
+        } else {
+            editor.chain().focus().setTextSelection({ from, to }).extendMarkRange('link').setLink({ href }).run();
+        }
+        onClose(false);
+    };
+
+    const remove = () => {
+        editor.chain().focus().setTextSelection(draft.range).extendMarkRange('link').unsetLink().run();
+        onClose(false);
+    };
+
+    const preview = normalizeLinkHref(value);
+
+    return (
+        <div
+            className="grid w-[min(380px,calc(100vw-24px))] gap-1 rounded-xl border border-hairline bg-surface p-1.5 shadow-float"
+            data-testid="link-panel"
+        >
+            <form className="flex items-center gap-1" onSubmit={apply}>
+                <Link className="ml-1.5 size-4 shrink-0 text-label-3" aria-hidden />
+                <input
+                    ref={inputRef}
+                    type="text"
+                    value={value}
+                    onChange={(e) => {
+                        setValue(e.target.value);
+                        if (invalid) setInvalid(false);
+                    }}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                            e.preventDefault();
+                            onClose(true);
+                        }
+                    }}
+                    placeholder={__('Address of the link')}
+                    aria-label={__('Address of the link')}
+                    aria-invalid={invalid || undefined}
+                    data-testid="link-panel-input"
+                    className="h-8 min-w-0 flex-1 bg-transparent px-1.5 text-sm text-label-1 outline-none placeholder:text-label-3"
+                />
+                <Tooltip label={__('Apply')} side="top">
+                    <button
+                        type="submit"
+                        aria-label={__('Apply')}
+                        data-testid="link-panel-apply"
+                        className="grid size-7 shrink-0 place-items-center rounded-lg bg-label-1 text-surface transition-opacity hover:opacity-90"
+                    >
+                        <Check className="size-3.5" />
+                    </button>
+                </Tooltip>
+                {draft.hadLink && preview.href && !preview.error && (
+                    <Tooltip label={__('Open')} side="top">
+                        <a
+                            href={preview.href}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label={__('Open')}
+                            className="grid size-7 shrink-0 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                        >
+                            <ArrowUpRight className="size-4" />
+                        </a>
+                    </Tooltip>
+                )}
+                {draft.hadLink && (
+                    <Tooltip label={__('Remove')} side="top">
+                        <button
+                            type="button"
+                            onClick={remove}
+                            aria-label={__('Remove')}
+                            data-testid="link-panel-remove"
+                            className="grid size-7 shrink-0 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-destructive"
+                        >
+                            <Unlink className="size-3.5" />
+                        </button>
+                    </Tooltip>
+                )}
+                <Tooltip label={__('Cancel')} side="top">
+                    <button
+                        type="button"
+                        onClick={() => onClose(true)}
+                        aria-label={__('Cancel')}
+                        data-testid="link-panel-cancel"
+                        className="grid size-7 shrink-0 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                    >
+                        <X className="size-3.5" />
+                    </button>
+                </Tooltip>
+            </form>
+            {invalid && (
+                <p className="px-2 pb-0.5 text-xs text-destructive">
+                    Utilisez une adresse commençant par https://, mailto: ou /.
+                </p>
+            )}
+        </div>
+    );
+}
+
 const TURN_MENU_WIDTH = 224;
 const TURN_MENU_MAX_H = 380;
 
 /** On a selection: « Ask the AI », the marks and « Turn into », as Avatawork's bubble toolbar. */
 export function BubbleBar({ editor, assist, onComment = null, scrollTarget = null }) {
     const [ai, setAi] = useState(null);
+    const [linkDraft, setLinkDraft] = useState(null);
     const [turning, setTurning] = useState(false);
     const [turnPlace, setTurnPlace] = useState(null);
     const [portalHost, setPortalHost] = useState(null);
     const portalHostRef = useRef(null);
     const open = useRef(false);
     const box = useRef(null);
+    const linkBox = useRef(null);
     const barRef = useRef(null);
     const turnTriggerRef = useRef(null);
     const turnMenuRef = useRef(null);
-    // While the panel of the AI is open the editor has lost the focus: the bar stays where it is.
-    open.current = ai !== null;
+    // While the AI or link panel is open the editor has lost focus: keep the bubble pinned in place.
+    open.current = ai !== null || linkDraft !== null;
 
     // Dedicated body-level portal host so neither BubbleBar nor its popdowns are clipped by
     // the document scroll container or sticky top bar, while preserving TipTap blur isolation.
@@ -528,6 +675,32 @@ export function BubbleBar({ editor, assist, onComment = null, scrollTarget = nul
         };
     }, [ai !== null]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    // A click outside the inline Link panel closes it and restores editor focus.
+    useEffect(() => {
+        if (!linkDraft) {
+            return undefined;
+        }
+        const away = (e) => {
+            if (linkBox.current && !linkBox.current.contains(e.target)) {
+                open.current = false;
+                setLinkDraft(null);
+            }
+        };
+        const escape = (e) => {
+            if (e.key === 'Escape') {
+                open.current = false;
+                setLinkDraft(null);
+                editor.commands.focus();
+            }
+        };
+        document.addEventListener('mousedown', away);
+        document.addEventListener('keydown', escape);
+        return () => {
+            document.removeEventListener('mousedown', away);
+            document.removeEventListener('keydown', escape);
+        };
+    }, [linkDraft !== null, editor]); // eslint-disable-line react-hooks/exhaustive-deps
+
     // Selection change, editor blur, Escape, or outside click closes the Turn-into menu.
     useEffect(() => {
         if (!turning) {
@@ -558,15 +731,29 @@ export function BubbleBar({ editor, assist, onComment = null, scrollTarget = nul
         };
     }, [turning, editor]);
 
-    const link = () => {
-        const previous = editor.getAttributes('link').href || '';
-        const href = window.prompt(__('Address of the link'), previous);
-        if (href === null) {
-            return;
+    const openLinkEditor = useCallback(() => {
+        setTurning(false);
+        setAi(null);
+        const wasLink = editor.isActive('link');
+        if (wasLink && editor.state.selection.empty) {
+            editor.chain().extendMarkRange('link').run();
         }
-        const chain = editor.chain().focus().extendMarkRange('link');
-        (href.trim() ? chain.setLink({ href: href.trim() }) : chain.unsetLink()).run();
-    };
+        const { from, to } = editor.state.selection;
+        const previous = editor.getAttributes('link').href || '';
+        open.current = true;
+        setLinkDraft({ range: { from, to }, initial: previous, hadLink: Boolean(previous) });
+        // Ensure BubbleMenu opens even when triggered via Ctrl+K on a collapsed caret.
+        editor.view.dispatch(editor.state.tr);
+    }, [editor]);
+
+    useEffect(() => {
+        const dom = editor?.view?.dom;
+        if (!dom) return undefined;
+        const onOpen = () => openLinkEditor();
+        dom.addEventListener('demobox:open-link-editor', onOpen);
+        return () => dom.removeEventListener('demobox:open-link-editor', onOpen);
+    }, [editor, openLinkEditor]);
+
     const marks = [
         { mark: 'bold', icon: Bold, label: __('Bold'), run: () => editor.chain().focus().toggleBold().run() },
         { mark: 'italic', icon: Italic, label: __('Italic'), run: () => editor.chain().focus().toggleItalic().run() },
@@ -574,10 +761,11 @@ export function BubbleBar({ editor, assist, onComment = null, scrollTarget = nul
         { mark: 'strike', icon: Strikethrough, label: __('Strikethrough'), run: () => editor.chain().focus().toggleStrike().run() },
         { mark: 'highlight', icon: Highlighter, label: __('Highlight'), run: () => editor.chain().focus().toggleHighlight().run() },
         { mark: 'code', icon: Code, label: __('Inline code'), run: () => editor.chain().focus().toggleCode().run() },
-        { mark: 'link', icon: Link, label: __('Link'), run: link },
+        { mark: 'link', icon: Link, label: __('Link'), run: openLinkEditor },
     ];
     const askAi = () => {
         setTurning(false);
+        setLinkDraft(null);
         const { from, to } = editor.state.selection;
         setAi({ phase: 'menu', range: { from, to }, text: editor.state.doc.textBetween(from, to, '\n\n'), result: '' });
     };
@@ -596,7 +784,7 @@ export function BubbleBar({ editor, assist, onComment = null, scrollTarget = nul
                 shouldShow={shouldShow}
                 data-testid="bubble-bar"
             >
-                {!ai && (
+                {!ai && !linkDraft && (
                     <div ref={barRef} className="flex max-w-[calc(100vw-24px)] flex-wrap items-center gap-0.5 rounded-xl border border-hairline bg-surface p-1 shadow-float">
                         {assist && (
                             <>
@@ -653,6 +841,21 @@ export function BubbleBar({ editor, assist, onComment = null, scrollTarget = nul
                     </div>
                 )}
                 {ai && <div ref={box}><AiPanel editor={editor} ai={ai} setAi={setAi} assist={assist} /></div>}
+                {linkDraft && (
+                    <div ref={linkBox}>
+                        <LinkPanel
+                            editor={editor}
+                            draft={linkDraft}
+                            onClose={(refocus) => {
+                                open.current = false;
+                                setLinkDraft(null);
+                                if (refocus) {
+                                    editor.commands.focus();
+                                }
+                            }}
+                        />
+                    </div>
+                )}
             </BubbleMenu>
             {turning && turnPlace && portalHost && createPortal(
                 <div
