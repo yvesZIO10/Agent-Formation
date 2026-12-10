@@ -23,6 +23,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 #[Route(path: '/robots.txt', method: RequestMethod::GET)]
 #[Route(path: '/sitemap.xml', method: RequestMethod::GET)]
 #[Route(path: '/guides/rss.xml', method: RequestMethod::GET)]
+#[Route(path: '/nouveautes/rss.xml', method: RequestMethod::GET)]
 #[Route(path: '/rss.xml', method: RequestMethod::GET)]
 #[Route(path: '/feed.xml', method: RequestMethod::GET)]
 class SeoFilesRequestHandler extends AbstractRequestHandler implements RequestHandlerInterface
@@ -61,7 +62,11 @@ class SeoFilesRequestHandler extends AbstractRequestHandler implements RequestHa
         $path = $request->getUri()->getPath();
 
         if ($path === '/guides/rss.xml' || $path === '/rss.xml' || $path === '/feed.xml') {
-            return $this->rssFeed();
+            return $this->rssFeed('guides', 'DemoBox — Guides & Ressources', 'Méthodes terrain, onboarding logiciel, ERP, SOP et agents IA pour former vos équipes efficacement.', '/guides/rss.xml');
+        }
+
+        if ($path === '/nouveautes/rss.xml') {
+            return $this->rssFeed('nouveautes', 'DemoBox — Nouveautés produit', 'Toutes les nouveautés, améliorations et sorties de DemoBox, version après version.', '/nouveautes/rss.xml');
         }
 
         if ($path === '/sitemap.xml') {
@@ -91,23 +96,25 @@ class SeoFilesRequestHandler extends AbstractRequestHandler implements RequestHa
         );
     }
 
-    /** Valid RSS 2.0 feed for DemoBox Guides (`/guides/rss.xml`, `/rss.xml`, `/feed.xml`). */
-    private function rssFeed(): ResponseInterface
+    /** Valid RSS 2.0 feed for DemoBox Guides (`/guides/rss.xml`) or What's New (`/nouveautes/rss.xml`). */
+    private function rssFeed(string $section, string $channelTitle, string $channelDesc, string $selfPath): ResponseInterface
     {
-        $siteUrl = $this->urls->forPath('/guides');
-        $selfUrl = $this->urls->forPath('/guides/rss.xml');
-        $guides = $this->resources->all('guides');
+        $siteUrl = $this->urls->forPath('/' . $section);
+        $selfUrl = $this->urls->forPath($selfPath);
+        $items = $this->resources->all($section);
         $lastBuild = gmdate(DATE_RSS);
         $itemsXml = [];
 
-        foreach ($guides as $g) {
-            $link = $this->urls->forPath('/guides/' . $g['slug']);
+        foreach ($items as $g) {
+            $link = $section === 'nouveautes'
+                ? $this->urls->forPath('/nouveautes') . '#' . $g['slug']
+                : $this->urls->forPath('/' . $section . '/' . $g['slug']);
             $pubRaw = (string) ($g['date'] ?? '');
             $pubTs = $pubRaw !== '' ? strtotime($pubRaw . ' 09:00:00 UTC') : false;
             $pubDate = gmdate(DATE_RSS, $pubTs ?: time());
             $category = trim((string) ($g['category'] ?? ''));
             $cover = trim((string) ($g['cover_image'] ?? ''));
-            $desc = (string) ($g['description'] ?? '');
+            $desc = (string) ($g['description'] ?: mb_substr(strip_tags((string) ($g['content'] ?? '')), 0, 280));
 
             $xml = "    <item>\n"
                 . '      <title>' . htmlspecialchars((string) $g['title'], ENT_XML1 | ENT_QUOTES, 'UTF-8') . "</title>\n"
@@ -129,10 +136,10 @@ class SeoFilesRequestHandler extends AbstractRequestHandler implements RequestHa
         $body = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
             . "<rss version=\"2.0\" xmlns:atom=\"http://www.w3.org/2005/Atom\">\n"
             . "  <channel>\n"
-            . "    <title>DemoBox — Guides &amp; Ressources</title>\n"
+            . '    <title>' . htmlspecialchars($channelTitle, ENT_XML1 | ENT_QUOTES, 'UTF-8') . "</title>\n"
             . '    <link>' . htmlspecialchars($siteUrl, ENT_XML1 | ENT_QUOTES, 'UTF-8') . "</link>\n"
             . '    <atom:link href="' . htmlspecialchars($selfUrl, ENT_XML1 | ENT_QUOTES, 'UTF-8') . "\" rel=\"self\" type=\"application/rss+xml\" />\n"
-            . "    <description>Méthodes terrain, onboarding logiciel, ERP, SOP et agents IA pour former vos équipes efficacement.</description>\n"
+            . '    <description>' . htmlspecialchars($channelDesc, ENT_XML1 | ENT_QUOTES, 'UTF-8') . "</description>\n"
             . "    <language>fr-fr</language>\n"
             . "    <lastBuildDate>{$lastBuild}</lastBuildDate>\n"
             . implode("\n", $itemsXml) . "\n"

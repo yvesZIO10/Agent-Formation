@@ -15,6 +15,7 @@ import {
     Rss,
     Share2,
     Sparkles,
+    Star,
     Tag,
     X,
 } from 'lucide-react';
@@ -332,26 +333,207 @@ function Featured({ section, items }) {
     );
 }
 
-/** The help, told as a path: one numbered step after the other, joined by a line. */
-function HelpPath({ section, items }) {
+const RELEASE_BADGE_STYLES = {
+    Nouveauté: 'border-[#FA5D19]/30 bg-[#FA5D19]/10 text-[#FA5D19]',
+    Amélioration: 'border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400',
+    'IA & Voix': 'border-violet-500/30 bg-violet-500/10 text-violet-600 dark:text-violet-400',
+    Sécurité: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+    Correctif: 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400',
+};
+
+/** Editorial Help Centre index (`/aide`): search, dynamic help rubriques, and the signature step-by-step numbered path. */
+function HelpCentrePage({ section, items }) {
+    const initialParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
+    const [activeCategory, setActiveCategory] = useState(() => initialParams.get('rubrique') || 'all');
+    const [activeTag, setActiveTag] = useState(() => initialParams.get('tag') || '');
+    const [query, setQuery] = useState('');
+
+    const categories = useMemo(() => {
+        const counts = new Map();
+        items.forEach((it) => {
+            const cat = (it.category || '').trim();
+            if (cat) counts.set(cat, (counts.get(cat) || 0) + 1);
+        });
+        return [...counts.entries()].map(([name, count]) => ({ name, count }));
+    }, [items]);
+
+    const filtered = useMemo(() => {
+        const q = query.trim().toLowerCase();
+        const tagLower = activeTag.trim().toLowerCase();
+        return items.filter((it) => {
+            if (activeCategory !== 'all' && (it.category || '') !== activeCategory) return false;
+            if (tagLower && !(it.tags || []).some((t) => t.toLowerCase() === tagLower)) return false;
+            if (q) {
+                const hay = `${it.title} ${it.description} ${it.category || ''} ${(it.tags || []).join(' ')}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+    }, [items, activeCategory, activeTag, query]);
+
     return (
-        <ol className="relative grid gap-4">
-            <span className="absolute bottom-8 left-[27px] top-8 w-px bg-gradient-to-b from-[#FA5D19]/60 via-hairline to-transparent dark:via-white/[0.1]" aria-hidden />
-            {items.map((i, n) => (
-                <Reveal key={i.slug} delay={n * 70}>
-                    <li className="relative flex gap-5">
-                        <span className="relative z-10 flex size-14 shrink-0 items-center justify-center rounded-2xl border border-hairline bg-surface font-mono text-sm text-[#FA5D19] dark:border-white/[0.1]">{num(n)}</span>
-                        <a href={itemPath(section, i)} className={cn(card, 'group flex flex-1 items-center gap-4 p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FA5D19]/40 sm:p-6')}>
-                            <span className="grid flex-1 gap-1">
-                                <span className="text-lg font-semibold tracking-tight text-label-1">{i.title}</span>
-                                {i.description && <span className="text-sm leading-6 text-label-2">{i.description}</span>}
-                            </span>
-                            <ArrowUpRight className="size-4 shrink-0 text-label-3 transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#FA5D19]" aria-hidden />
-                        </a>
-                    </li>
-                </Reveal>
-            ))}
-        </ol>
+        <>
+            <section className="overflow-clip bg-ground text-label-1">
+                <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8 sm:py-16">
+                    <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+                        <Reveal className="flex max-w-2xl flex-col gap-4">
+                            <BracketBadge>{section.title}</BracketBadge>
+                            <h1 className="text-balance font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] sm:text-5xl lg:text-[56px]">
+                                {section.hero[0]}{' '}
+                                <span className="italic text-[#FA5D19]">{section.hero[1]}</span>
+                            </h1>
+                            <p className="text-base leading-7 text-label-2">{section.lead}</p>
+                        </Reveal>
+
+                        <div className="flex flex-wrap items-center gap-2.5 lg:justify-end">
+                            <SearchField
+                                value={query}
+                                onChange={(e) => setQuery(e.target.value)}
+                                placeholder="Rechercher une étape, un sujet…"
+                                aria-label="Rechercher dans le centre d’aide"
+                                className="w-full sm:w-64"
+                            />
+                            <Button asChild variant="outline" size="sm">
+                                <a href="/guides">
+                                    <BookOpen className="size-3.5 text-[#FA5D19]" aria-hidden />
+                                    Guides & Méthodes
+                                </a>
+                            </Button>
+                        </div>
+                    </div>
+
+                    {(categories.length > 0 || activeTag) && (
+                        <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-hairline pt-6 dark:border-white/[0.08]" role="tablist" aria-label="Rubriques du centre d’aide">
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={activeCategory === 'all'}
+                                onClick={() => setActiveCategory('all')}
+                                className={cn(
+                                    'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors',
+                                    activeCategory === 'all'
+                                        ? 'border-[#FA5D19] bg-[#FA5D19] text-white'
+                                        : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
+                                )}
+                            >
+                                <span>Toutes les étapes</span>
+                                <span className={cn('rounded-full px-1.5 py-0.5 font-mono text-[10px]', activeCategory === 'all' ? 'bg-white/20 text-white' : 'bg-fill-2 text-label-3')}>
+                                    {items.length}
+                                </span>
+                            </button>
+                            {categories.map(({ name, count }) => {
+                                const active = activeCategory === name;
+                                return (
+                                    <button
+                                        key={name}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={active}
+                                        onClick={() => setActiveCategory(name)}
+                                        className={cn(
+                                            'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors',
+                                            active
+                                                ? 'border-[#FA5D19] bg-[#FA5D19] text-white'
+                                                : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
+                                        )}
+                                    >
+                                        <span>{name}</span>
+                                        <span className={cn('rounded-full px-1.5 py-0.5 font-mono text-[10px]', active ? 'bg-white/20 text-white' : 'bg-fill-2 text-label-3')}>
+                                            {count}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                            {activeTag && (
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTag('')}
+                                    className="inline-flex items-center gap-1.5 rounded-full border border-[#FA5D19]/40 bg-[#FA5D19]/10 px-3 py-1.5 text-xs font-medium text-[#FA5D19]"
+                                >
+                                    <Tag className="size-3" aria-hidden />
+                                    #{activeTag}
+                                    <X className="size-3" aria-hidden />
+                                </button>
+                            )}
+                        </div>
+                    )}
+                </div>
+            </section>
+
+            <HatchDivider />
+
+            <section className="bg-surface text-label-1">
+                <div className={cn(wrap, 'max-w-4xl')}>
+                    {filtered.length > 0 ? (
+                        <ol className="relative grid gap-4">
+                            <span className="absolute bottom-8 left-[27px] top-8 w-px bg-gradient-to-b from-[#FA5D19]/60 via-hairline to-transparent dark:via-white/[0.1]" aria-hidden />
+                            {filtered.map((it) => {
+                                const stepIdx = items.findIndex((o) => o.slug === it.slug);
+                                return (
+                                    <Reveal key={it.slug} delay={Math.min(stepIdx, 6) * 55}>
+                                        <li className="relative flex gap-4 sm:gap-5">
+                                            <span className="relative z-10 flex size-14 shrink-0 items-center justify-center rounded-2xl border border-hairline bg-surface font-mono text-sm font-medium text-[#FA5D19] dark:border-white/[0.1]">
+                                                {num(stepIdx >= 0 ? stepIdx : 0)}
+                                            </span>
+                                            <a
+                                                href={itemPath(section, it)}
+                                                className={cn(card, 'group flex flex-1 items-center gap-4 p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FA5D19]/40 sm:p-6')}
+                                            >
+                                                {it.cover_image && (
+                                                    <img
+                                                        src={it.cover_image}
+                                                        alt=""
+                                                        loading="lazy"
+                                                        className="hidden h-16 w-24 shrink-0 rounded-lg border border-hairline object-cover sm:block"
+                                                    />
+                                                )}
+                                                <span className="grid min-w-0 flex-1 gap-1.5">
+                                                    <span className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-label-3">
+                                                        {it.category && <span className="font-medium text-[#FA5D19]">{it.category}</span>}
+                                                        {it.reading_time > 0 && (
+                                                            <span className="inline-flex items-center gap-1">
+                                                                {it.category ? '· ' : ''}
+                                                                <Clock className="size-3" aria-hidden />{it.reading_time} min
+                                                            </span>
+                                                        )}
+                                                    </span>
+                                                    <span className="text-lg font-semibold tracking-tight text-label-1 transition-colors group-hover:text-[#FA5D19]">
+                                                        {it.title}
+                                                    </span>
+                                                    {it.description && <span className="text-sm leading-6 text-label-2">{it.description}</span>}
+                                                </span>
+                                                <ArrowUpRight className="size-4 shrink-0 text-label-3 transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#FA5D19]" aria-hidden />
+                                            </a>
+                                        </li>
+                                    </Reveal>
+                                );
+                            })}
+                        </ol>
+                    ) : (
+                        <EmptyState
+                            icon={LifeBuoy}
+                            title="Aucun article d’aide trouvé"
+                            action={(
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                        setActiveCategory('all');
+                                        setActiveTag('');
+                                        setQuery('');
+                                    }}
+                                >
+                                    Réinitialiser les filtres
+                                </Button>
+                            )}
+                        >
+                            Essayez un autre mot-clé ou affichez toutes les étapes du parcours.
+                        </EmptyState>
+                    )}
+                </div>
+            </section>
+        </>
     );
 }
 
@@ -644,24 +826,218 @@ function GuidesMagazine({ section, items }) {
     );
 }
 
-/** What's new, as a changelog: the date on the left, a point on the line, the entry in full. */
-function Changelog({ items }) {
+/** Editorial Changelog page (`/nouveautes`): search, dynamic release-type filters, RSS feed, cover images, videos & permalinks. */
+function ChangelogPage({ section, items }) {
+    const [activeCategory, setActiveCategory] = useState('all');
+    const [query, setQuery] = useState('');
+
+    const categories = useMemo(() => {
+        const counts = new Map();
+        items.forEach((it) => {
+            const cat = (it.category || '').trim();
+            if (cat) counts.set(cat, (counts.get(cat) || 0) + 1);
+        });
+        return [...counts.entries()].map(([name, count]) => ({ name, count }));
+    }, [items]);
+
+    const filtered = useMemo(() => {
+        const q = query.trim().toLowerCase();
+        return items.filter((it) => {
+            if (activeCategory !== 'all' && (it.category || '') !== activeCategory) return false;
+            if (q) {
+                const hay = `${it.title} ${it.description || ''} ${it.category || ''} ${(it.tags || []).join(' ')} ${it.content || ''}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+    }, [items, activeCategory, query]);
+
+    const copyPermalink = async (slug) => {
+        const url = `${window.location.origin}/nouveautes#${slug}`;
+        try {
+            await navigator.clipboard.writeText(url);
+            toast.success('Permalien copié.');
+        } catch {
+            toast.error('Impossible de copier le lien.');
+        }
+    };
+
     return (
-        <ol className="relative grid gap-10">
-            <span className="absolute bottom-0 left-[5px] top-2 w-px bg-hairline lg:left-[calc(25%+5px)] dark:bg-white/[0.1]" aria-hidden />
-            {items.map((i, n) => (
-                <li key={i.slug} id={i.slug} className="relative grid scroll-mt-24 gap-4 pl-8 lg:grid-cols-4 lg:gap-10 lg:pl-0">
-                    <span className={cn('absolute left-0 top-1.5 size-[11px] rounded-full border-2 lg:left-[25%]', n === 0 ? 'border-[#FA5D19] bg-[#FA5D19]' : 'border-label-3/50 bg-surface')} aria-hidden />
-                    <div className="lg:sticky lg:top-24 lg:self-start lg:pr-8 lg:text-right">
-                        <span className={cn(mono, n === 0 ? 'text-[#FA5D19]' : 'text-label-3')}>{day(i.date)}</span>
+        <>
+            <section className="overflow-clip bg-ground text-label-1">
+                <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8 sm:py-16">
+                    <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+                        <Reveal className="flex max-w-2xl flex-col gap-4">
+                            <BracketBadge>{section.title}</BracketBadge>
+                            <h1 className="text-balance font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] sm:text-5xl lg:text-[56px]">
+                                {section.hero[0]}{' '}
+                                <span className="italic text-[#FA5D19]">{section.hero[1]}</span>
+                            </h1>
+                            <p className="text-base leading-7 text-label-2">{section.lead}</p>
+                        </Reveal>
+
+                        <div className="flex flex-wrap items-center gap-2.5 lg:justify-end">
+                            <SearchField
+                                value={query}
+                                onChange={(e) => setQuery(e.target.value)}
+                                placeholder="Rechercher une nouveauté…"
+                                aria-label="Rechercher dans les nouveautés"
+                                className="w-full sm:w-64"
+                            />
+                            <Button asChild variant="outline" size="sm">
+                                <a href="/nouveautes/rss.xml" target="_blank" rel="noreferrer">
+                                    <Rss className="size-3.5 text-[#FA5D19]" aria-hidden />
+                                    Flux RSS
+                                </a>
+                            </Button>
+                        </div>
                     </div>
-                    <Reveal className={cn(card, 'flex flex-col gap-4 p-6 sm:p-8 lg:col-span-3 lg:ml-8')}>
-                        <h2 className="font-editorial text-2xl leading-tight text-label-1">{i.title}</h2>
-                        <Prose text={i.content} />
-                    </Reveal>
-                </li>
-            ))}
-        </ol>
+
+                    {categories.length > 0 && (
+                        <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-hairline pt-6 dark:border-white/[0.08]" role="tablist" aria-label="Types de nouveautés">
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={activeCategory === 'all'}
+                                onClick={() => setActiveCategory('all')}
+                                className={cn(
+                                    'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors',
+                                    activeCategory === 'all'
+                                        ? 'border-[#FA5D19] bg-[#FA5D19] text-white'
+                                        : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
+                                )}
+                            >
+                                <span>Toutes</span>
+                                <span className={cn('rounded-full px-1.5 py-0.5 font-mono text-[10px]', activeCategory === 'all' ? 'bg-white/20 text-white' : 'bg-fill-2 text-label-3')}>
+                                    {items.length}
+                                </span>
+                            </button>
+                            {categories.map(({ name, count }) => {
+                                const active = activeCategory === name;
+                                return (
+                                    <button
+                                        key={name}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={active}
+                                        onClick={() => setActiveCategory(name)}
+                                        className={cn(
+                                            'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors',
+                                            active
+                                                ? 'border-[#FA5D19] bg-[#FA5D19] text-white'
+                                                : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
+                                        )}
+                                    >
+                                        <span>{name}</span>
+                                        <span className={cn('rounded-full px-1.5 py-0.5 font-mono text-[10px]', active ? 'bg-white/20 text-white' : 'bg-fill-2 text-label-3')}>
+                                            {count}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
+                </div>
+            </section>
+
+            <HatchDivider />
+
+            <section className="bg-surface text-label-1">
+                <div className={wrap}>
+                    {filtered.length > 0 ? (
+                        <ol className="relative grid gap-10">
+                            <span className="absolute bottom-0 left-[5px] top-2 w-px bg-hairline lg:left-[calc(25%+5px)] dark:bg-white/[0.1]" aria-hidden />
+                            {filtered.map((it, n) => {
+                                const badgeCls = RELEASE_BADGE_STYLES[it.category] || 'border-hairline bg-fill-1 text-label-2';
+                                return (
+                                    <li key={it.slug} id={it.slug} className="relative grid scroll-mt-24 gap-4 pl-8 lg:grid-cols-4 lg:gap-10 lg:pl-0">
+                                        <span
+                                            className={cn(
+                                                'absolute left-0 top-1.5 size-[11px] rounded-full border-2 lg:left-[25%]',
+                                                n === 0 || it.featured ? 'border-[#FA5D19] bg-[#FA5D19]' : 'border-label-3/50 bg-surface',
+                                            )}
+                                            aria-hidden
+                                        />
+                                        <div className="flex flex-wrap items-center gap-2 lg:sticky lg:top-24 lg:flex-col lg:items-end lg:self-start lg:pr-8 lg:text-right">
+                                            <span className={cn(mono, n === 0 || it.featured ? 'text-[#FA5D19]' : 'text-label-3')}>{day(it.date)}</span>
+                                            {it.category && (
+                                                <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium', badgeCls)}>
+                                                    {it.category}
+                                                </span>
+                                            )}
+                                            {it.featured && (
+                                                <span className="inline-flex items-center gap-1 rounded-full bg-[#FA5D19]/12 px-2.5 py-0.5 text-[11px] font-medium text-[#FA5D19]">
+                                                    <Star className="size-3 fill-current" aria-hidden />Version majeure
+                                                </span>
+                                            )}
+                                        </div>
+                                        <Reveal className={cn(card, 'flex flex-col gap-5 overflow-hidden p-6 sm:p-8 lg:col-span-3 lg:ml-8')}>
+                                            <div className="flex items-start justify-between gap-3">
+                                                <div className="grid gap-1.5">
+                                                    <h2 className="font-editorial text-2xl leading-tight text-label-1 sm:text-3xl">{it.title}</h2>
+                                                    {it.description && <p className="text-sm leading-6 text-label-2">{it.description}</p>}
+                                                </div>
+                                                <Tooltip label="Copier le permalien" side="top">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => copyPermalink(it.slug)}
+                                                        aria-label="Copier le permalien"
+                                                        className="grid size-8 shrink-0 place-items-center rounded-lg border border-hairline text-label-3 transition-colors hover:border-stroke hover:bg-fill-1 hover:text-label-1"
+                                                    >
+                                                        <Copy className="size-3.5" aria-hidden />
+                                                    </button>
+                                                </Tooltip>
+                                            </div>
+
+                                            {it.cover_image && (
+                                                <figure className="overflow-hidden rounded-xl border border-hairline bg-surface-2">
+                                                    <img
+                                                        src={it.cover_image}
+                                                        alt={it.cover_alt || it.title}
+                                                        loading="lazy"
+                                                        className="aspect-video w-full object-cover"
+                                                    />
+                                                </figure>
+                                            )}
+
+                                            <Prose text={it.content} editorial />
+
+                                            {Array.isArray(it.tags) && it.tags.length > 0 && (
+                                                <div className="flex flex-wrap gap-1.5 border-t border-hairline pt-4">
+                                                    {it.tags.map((t) => (
+                                                        <span key={t} className="rounded-md bg-fill-1 px-2 py-0.5 text-[11px] text-label-3">#{t}</span>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </Reveal>
+                                    </li>
+                                );
+                            })}
+                        </ol>
+                    ) : (
+                        <EmptyState
+                            icon={Sparkles}
+                            title="Aucune nouveauté trouvée"
+                            action={(
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                        setActiveCategory('all');
+                                        setQuery('');
+                                    }}
+                                >
+                                    Tout afficher
+                                </Button>
+                            )}
+                        >
+                            Essayez un autre mot-clé ou réinitialisez le filtre.
+                        </EmptyState>
+                    )}
+                </div>
+            </section>
+        </>
     );
 }
 
@@ -697,16 +1073,18 @@ function WebinarGrid({ items }) {
     );
 }
 
-/** The list of a section: guides uses the full editorial magazine layout; other sections keep their dedicated layout. */
+/** The list of a section: each document type uses its own tailored editorial layout. */
 function List({ section, items, cta }) {
     if (section.key === 'guides') {
         return <GuidesMagazine section={section} items={items} />;
     }
-    const body = {
-        aide: <HelpPath section={section} items={items} />,
-        nouveautes: <Changelog items={items} />,
-        webinaires: <WebinarGrid items={items} />,
-    }[section.key];
+    if (section.key === 'aide') {
+        return <HelpCentrePage section={section} items={items} />;
+    }
+    if (section.key === 'nouveautes') {
+        return <ChangelogPage section={section} items={items} />;
+    }
+    const body = <WebinarGrid items={items} />;
     return (
         <>
             <section className="overflow-clip bg-ground text-label-1">
@@ -983,77 +1361,165 @@ function GuideArticle({ section, article, items }) {
     );
 }
 
-/** A help article or a guide: guides uses the full editorial article experience; help keeps its step-by-step sidebar. */
-function Article({ section, article, items }) {
-    if (section.key === 'guides') {
-        return <GuideArticle section={section} article={article} items={items} />;
-    }
+/** Editorial Help Centre article (`/aide/:slug`): progress bar, breadcrumbs, step pill, share, TOC + full step path. */
+function HelpArticle({ section, article, items }) {
+    const headings = useMemo(() => extractMarkdownHeadings(article.content || ''), [article.content]);
     const at = items.findIndex((i) => i.slug === article.slug);
     const prev = at > 0 ? items[at - 1] : null;
     const next = at >= 0 && at < items.length - 1 ? items[at + 1] : null;
-    const steps = section.key === 'aide';
+
     return (
         <>
+            <ReadingProgressBar />
+
             <section className="bg-ground text-label-1">
-                <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-14 sm:px-8 sm:py-16">
-                    <a href={`/${section.key}`} className={cn(badgeLink, 'w-fit')}><ArrowLeft className="size-4" aria-hidden />{section.title}</a>
-                    <span className={cn(mono, 'text-[#FA5D19]')}>
-                        {steps && at >= 0 ? __('Step %d of %d', at + 1, items.length) : day(article.date)}
-                    </span>
-                    <h1 className="max-w-4xl text-balance font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] sm:text-5xl lg:text-[56px]">{article.title}</h1>
-                    {article.description && <p className="max-w-2xl text-base leading-7 text-label-2 sm:text-lg">{article.description}</p>}
+                <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:px-8 sm:py-14">
+                    <nav aria-label="Fil d’Ariane" className="flex flex-wrap items-center gap-1.5 text-xs text-label-3">
+                        <a href="/" className="transition-colors hover:text-label-1">Accueil</a>
+                        <ChevronRight className="size-3.5" aria-hidden />
+                        <a href="/aide" className="transition-colors hover:text-label-1">{section.title}</a>
+                        {article.category && (
+                            <>
+                                <ChevronRight className="size-3.5" aria-hidden />
+                                <a
+                                    href={`/aide?rubrique=${encodeURIComponent(article.category)}`}
+                                    className="font-medium text-[#FA5D19] hover:underline"
+                                >
+                                    {article.category}
+                                </a>
+                            </>
+                        )}
+                    </nav>
+
+                    <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs text-label-3">
+                        {at >= 0 && (
+                            <span className="rounded-full bg-[#FA5D19]/12 px-3 py-0.5 font-medium text-[#FA5D19]">
+                                {__('Step %d of %d', at + 1, items.length)}
+                            </span>
+                        )}
+                        {article.category && <span>{article.category}</span>}
+                        {article.reading_time > 0 && (
+                            <span className="inline-flex items-center gap-1">
+                                · <Clock className="size-3.5" aria-hidden /> {article.reading_time} min de lecture
+                            </span>
+                        )}
+                    </div>
+
+                    <h1 className="max-w-4xl text-balance font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] sm:text-5xl lg:text-[54px]">
+                        {article.title}
+                    </h1>
+                    {article.description && (
+                        <p className="max-w-3xl text-base leading-7 text-label-2 sm:text-lg">{article.description}</p>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-4 border-t border-hairline pt-5 dark:border-white/[0.08]">
+                        <span className="text-xs text-label-3">
+                            {article.date ? `Mis à jour le ${day(article.date)}` : 'Documentation DemoBox'}
+                        </span>
+                        <ShareBar title={article.title} compact />
+                    </div>
+
+                    {article.cover_image && (
+                        <figure className="mt-2 overflow-hidden rounded-2xl border border-hairline bg-surface-2">
+                            <img
+                                src={article.cover_image}
+                                alt={article.cover_alt || article.title}
+                                className="aspect-video w-full object-cover"
+                            />
+                            {article.cover_alt && (
+                                <figcaption className="border-t border-hairline bg-surface px-4 py-2.5 text-center text-xs text-label-3">
+                                    {article.cover_alt}
+                                </figcaption>
+                            )}
+                        </figure>
+                    )}
                 </div>
             </section>
+
             <HatchDivider />
+
             <section className="bg-surface text-label-1">
                 <div className={cn(wrap, 'grid gap-10 lg:grid-cols-12')}>
-                    <div className="flex min-w-0 flex-col gap-6 lg:col-span-8">
-                        <div className={cn(card, 'p-6 sm:p-10')}><Prose text={article.content} /></div>
+                    <article className="flex min-w-0 flex-col gap-6 lg:col-span-8">
+                        <div className={cn(card, 'p-6 sm:p-10')}>
+                            <Prose text={article.content} editorial />
+
+                            {Array.isArray(article.tags) && article.tags.length > 0 && (
+                                <div className="mt-10 flex flex-wrap items-center gap-2 border-t border-hairline pt-6">
+                                    <span className="mr-1 inline-flex items-center gap-1 text-xs font-medium text-label-3">
+                                        <Tag className="size-3.5" aria-hidden />Tags :
+                                    </span>
+                                    {article.tags.map((tag) => (
+                                        <a
+                                            key={tag}
+                                            href={`/aide?tag=${encodeURIComponent(tag)}`}
+                                            className="rounded-full border border-hairline bg-fill-1/60 px-3 py-1 text-xs font-medium text-label-2 transition-colors hover:border-[#FA5D19]/40 hover:text-[#FA5D19]"
+                                        >
+                                            #{tag}
+                                        </a>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
                         {(prev || next) && (
                             <nav className="grid gap-3 sm:grid-cols-2" aria-label={section.title}>
                                 {prev ? (
                                     <a href={itemPath(section, prev)} className={cn(card, 'group flex flex-col gap-1 p-5 transition-colors hover:border-[#FA5D19]/40')}>
-                                        <span className={cn(mono, 'inline-flex items-center gap-1.5 text-label-3')}><ArrowLeft className="size-3" aria-hidden />{steps ? __('Previous step') : __('Previous')}</span>
+                                        <span className={cn(mono, 'inline-flex items-center gap-1.5 text-label-3')}><ArrowLeft className="size-3" aria-hidden />{__('Previous step')}</span>
                                         <span className="text-sm font-semibold text-label-1">{prev.title}</span>
                                     </a>
                                 ) : <span className="hidden sm:block" />}
                                 {next && (
                                     <a href={itemPath(section, next)} className={cn(card, 'group flex flex-col items-end gap-1 p-5 text-right transition-colors hover:border-[#FA5D19]/40')}>
-                                        <span className={cn(mono, 'inline-flex items-center gap-1.5 text-[#FA5D19]')}>{steps ? __('Next step') : __('Next')}<ArrowRight className="size-3" aria-hidden /></span>
+                                        <span className={cn(mono, 'inline-flex items-center gap-1.5 text-[#FA5D19]')}>{__('Next step')}<ArrowRight className="size-3" aria-hidden /></span>
                                         <span className="text-sm font-semibold text-label-1">{next.title}</span>
                                     </a>
                                 )}
                             </nav>
                         )}
-                    </div>
-                    {items.length > 1 && (
-                        <aside className="lg:col-span-4">
-                            <div className={cn(card, 'overflow-hidden lg:sticky lg:top-24')}>
-                                <p className={cn(mono, 'border-b border-hairline bg-surface-2/60 px-5 py-3 text-label-3 dark:border-white/[0.08]')}>{__('In this section')}</p>
-                                <ol className="py-2">
-                                    {items.map((o, n) => {
-                                        const current = o.slug === article.slug;
-                                        return (
-                                            <li key={o.slug}>
-                                                <a
-                                                    href={itemPath(section, o)}
-                                                    aria-current={current ? 'page' : undefined}
-                                                    className={cn('flex items-start gap-3 border-l-2 px-5 py-2.5 text-sm transition-colors', current ? 'border-[#FA5D19] bg-[#FA5D19]/[0.06] font-medium text-label-1' : 'border-transparent text-label-2 hover:bg-surface-2/50 hover:text-label-1')}
-                                                >
-                                                    {steps && <span className={cn('font-mono text-xs leading-5', current ? 'text-[#FA5D19]' : 'text-label-3')}>{num(n)}</span>}
-                                                    <span>{o.title}</span>
-                                                </a>
-                                            </li>
-                                        );
-                                    })}
-                                </ol>
-                            </div>
-                        </aside>
-                    )}
+                    </article>
+
+                    <aside className="lg:col-span-4">
+                        <div className="grid gap-5 lg:sticky lg:top-24">
+                            <TableOfContents headings={headings} />
+
+                            {items.length > 1 && (
+                                <div className={cn(card, 'overflow-hidden')}>
+                                    <p className={cn(mono, 'border-b border-hairline bg-surface-2/60 px-5 py-3 text-label-3 dark:border-white/[0.08]')}>{__('In this section')}</p>
+                                    <ol className="py-2">
+                                        {items.map((o, n) => {
+                                            const current = o.slug === article.slug;
+                                            return (
+                                                <li key={o.slug}>
+                                                    <a
+                                                        href={itemPath(section, o)}
+                                                        aria-current={current ? 'page' : undefined}
+                                                        className={cn('flex items-start gap-3 border-l-2 px-5 py-2.5 text-sm transition-colors', current ? 'border-[#FA5D19] bg-[#FA5D19]/[0.06] font-medium text-label-1' : 'border-transparent text-label-2 hover:bg-surface-2/50 hover:text-label-1')}
+                                                    >
+                                                        <span className={cn('font-mono text-xs leading-5', current ? 'text-[#FA5D19]' : 'text-label-3')}>{num(n)}</span>
+                                                        <span>{o.title}</span>
+                                                    </a>
+                                                </li>
+                                            );
+                                        })}
+                                    </ol>
+                                </div>
+                            )}
+                        </div>
+                    </aside>
                 </div>
             </section>
         </>
     );
+}
+
+/** A help article or a guide: each section uses its tailored editorial article experience. */
+function Article({ section, article, items }) {
+    if (section.key === 'guides') {
+        return <GuideArticle section={section} article={article} items={items} />;
+    }
+    return <HelpArticle section={section} article={article} items={items} />;
 }
 
 /**
