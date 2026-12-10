@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/prune-stale-assets.mjs",
+    "build": "node scripts/split-locales.mjs && vite build && node scripts/prune-stale-assets.mjs && node scripts/precompress-assets.mjs",
     "serve": "vite preview"
   },
   "repository": {

@@ -42,6 +42,7 @@ pnpm-debug.log*
 /playwright-report/
 
 # Deployment mirrors and generated public files
+/resources/assets/locales/generated/*.public.json
 /public_html/
 /public/*
 !/public/.htaccess

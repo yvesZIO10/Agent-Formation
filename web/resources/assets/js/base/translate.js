@@ -17,26 +17,44 @@ const catalogUrls = import.meta.glob('../../locales/generated/*.json', {
 });
 
 let activeLocale = null;
-let catalogPromise = null;
+const loadedScopes = new Set();
+const inflightScopes = new Map();
 
-export async function loadLocaleCatalog(locale = globalThis.document?.documentElement.lang || 'en-US') {
-    if (activeLocale === locale && window.locale?.messages) {
+export function isLocaleScopeLoaded(locale = globalThis.document?.documentElement.lang || 'en-US', scope = 'app') {
+    if (activeLocale !== locale || !window.locale?.messages) {
+        return false;
+    }
+    return loadedScopes.has('app') || loadedScopes.has(scope);
+}
+
+export async function loadLocaleCatalog(locale = globalThis.document?.documentElement.lang || 'en-US', scope = 'app') {
+    if (activeLocale !== locale) {
+        loadedScopes.clear();
+        inflightScopes.clear();
+    }
+
+    if (isLocaleScopeLoaded(locale, scope)) {
         return window.locale.messages;
     }
 
-    if (catalogPromise) {
-        return catalogPromise;
+    const inflightKey = `${locale}:${scope}`;
+    if (inflightScopes.has(inflightKey)) {
+        return inflightScopes.get(inflightKey);
     }
 
-    const entry = Object.entries(catalogUrls).find(([path]) => path.endsWith(`/${locale}.json`));
+    const wantedSuffix = scope === 'public' ? `/${locale}.public.json` : `/${locale}.json`;
+    const entry = Object.entries(catalogUrls).find(([path]) => path.endsWith(wantedSuffix))
+        || Object.entries(catalogUrls).find(([path]) => path.endsWith(`/${locale}.json`));
+
     if (!entry) {
         window.locale = { ...(window.locale || {}), code: locale, messages: window.locale?.messages || {} };
         activeLocale = locale;
+        loadedScopes.add(scope);
         return window.locale.messages;
     }
 
-    catalogPromise = fetch(entry[1], { credentials: 'same-origin', cache: 'force-cache' })
-        .then((response) => response.ok ? response.json() : {})
+    const promise = fetch(entry[1], { credentials: 'same-origin', cache: 'force-cache' })
+        .then((response) => (response.ok ? response.json() : {}))
         .catch(() => ({}))
         .then((messages) => {
             window.locale = {
@@ -45,13 +63,18 @@ export async function loadLocaleCatalog(locale = globalThis.document?.documentEl
                 messages: { ...(window.locale?.messages || {}), ...messages },
             };
             activeLocale = locale;
+            loadedScopes.add(scope);
+            if (scope === 'app') {
+                loadedScopes.add('public');
+            }
             return window.locale.messages;
         })
         .finally(() => {
-            catalogPromise = null;
+            inflightScopes.delete(inflightKey);
         });
 
-    return catalogPromise;
+    inflightScopes.set(inflightKey, promise);
+    return promise;
 }
 
 /**

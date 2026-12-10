@@ -66,23 +66,29 @@ class AssetHelper
     }
 
     /**
-     * Resolves the built Vite URL for a locale JSON catalog (`fr-FR.json`, etc.) so `<head>`
-     * can emit `<link rel="preload" as="fetch" crossorigin>` in parallel with HTML/CSS/JS.
+     * Resolves the built Vite URL for a locale JSON catalog (`fr-FR.public.json` on public pages,
+     * `fr-FR.json` in `/app` & `/admin`) so `<head>` can emit `<link rel="preload" as="fetch" crossorigin>`.
      */
-    public function getLocaleAssetUrl(string $locale): ?string
+    public function getLocaleAssetUrl(string $locale, string $scope = 'app'): ?string
     {
         if (env('HMR')) {
             return null;
         }
         $clean = preg_replace('/[^a-zA-Z0-9_-]/', '', $locale) ?: 'fr-FR';
-        $key = "resources/assets/locales/generated/{$clean}.json";
-        $node = $this->manifest->{$key} ?? null;
-        if (is_object($node) && !empty($node->file)) {
-            return '/' . ltrim((string) $node->file, '/');
-        }
-        foreach (get_object_vars($this->manifest) as $k => $v) {
-            if (is_object($v) && !empty($v->file) && str_ends_with((string) $k, "/{$clean}.json")) {
-                return '/' . ltrim((string) $v->file, '/');
+        $candidates = $scope === 'public'
+            ? ["{$clean}.public.json", "{$clean}.json"]
+            : ["{$clean}.json"];
+
+        foreach ($candidates as $filename) {
+            $key = "resources/assets/locales/generated/{$filename}";
+            $node = $this->manifest->{$key} ?? null;
+            if (is_object($node) && !empty($node->file)) {
+                return '/' . ltrim((string) $node->file, '/');
+            }
+            foreach (get_object_vars($this->manifest) as $k => $v) {
+                if (is_object($v) && !empty($v->file) && str_ends_with((string) $k, "/{$filename}")) {
+                    return '/' . ltrim((string) $v->file, '/');
+                }
             }
         }
 

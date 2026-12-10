@@ -45,7 +45,8 @@
   {% if is_recovery|default(false) %}
   <script src="/theme.js"></script>
   {% else %}
-  <script>(function(){var d=window.matchMedia('(prefers-color-scheme: dark)').matches,p=null;try{p=localStorage.getItem('mode_preference')}catch(e){}document.documentElement.dataset.mode=p==='dark'||p==='light'?p:(d?'dark':'light')})();</script>
+  <style>@keyframes demobox-spin{to{transform:rotate(360deg)}}</style>
+  <script>(function(){var d=window.matchMedia('(prefers-color-scheme: dark)').matches,p=null;try{p=localStorage.getItem('mode_preference')}catch(e){}document.documentElement.dataset.mode=p==='dark'||p==='light'?p:(d?'dark':'light');var K='demobox:mod-reload';function showReload(){var r=document.getElementById('root');if(!r)return;r.innerHTML='<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--ground,#fff);color:var(--label-1,#111);font-family:system-ui,-apple-system,sans-serif"><div style="max-width:380px;width:100%;text-align:center;border:1px solid var(--stroke,rgba(0,0,0,.12));background:var(--surface,#fff);border-radius:16px;padding:28px 24px;box-shadow:0 6px 24px rgba(0,0,0,.06)"><p style="margin:0 0 8px;font-size:16px;font-weight:600">Le chargement a été interrompu</p><p style="margin:0 0 18px;font-size:14px;line-height:1.5;color:var(--label-2,#555)">Un module de la page n’a pas pu être téléchargé. Vérifiez votre connexion puis réessayez.</p><button id="demobox-reload-btn" type="button" style="display:inline-flex;align-items:center;justify-content:center;height:38px;padding:0 18px;border-radius:9999px;border:0;background:var(--label-1,#111);color:var(--ground,#fff);font-size:14px;font-weight:500;cursor:pointer">Recharger</button></div></div>';var b=document.getElementById('demobox-reload-btn');if(b)b.onclick=function(){try{sessionStorage.removeItem(K)}catch(e){}location.reload()};}function fail(url){if(window.__demoboxMounted)return;var now=Date.now(),prev=0;try{prev=Number(sessionStorage.getItem(K)||0)}catch(e){}if(!prev||now-prev>30000){try{sessionStorage.setItem(K,String(now))}catch(e){}if(url&&typeof fetch==='function'){fetch(url,{cache:'reload',credentials:'same-origin'}).catch(function(){}).finally(function(){location.reload()});return;}location.reload();return;}showReload();}window.__demoboxModuleFail=fail;window.addEventListener('vite:preloadError',function(ev){ev.preventDefault();fail(ev&&ev.payload&&ev.payload.href);});window.addEventListener('unhandledrejection',function(ev){var m=String(ev&&ev.reason&&(ev.reason.message||ev.reason)||'');if(/dynamically imported module|Importing a module script failed|Loading chunk/i.test(m))fail();});})();</script>
   {% endif %}
   {% if env.HMR is defined and env.HMR %}
   <script type="module" src="{{ '/@vite/client'|asset }}"></script>
@@ -99,8 +100,8 @@
 </head>
 
 <body>
-  <div id="root"><div class="flex min-h-screen items-center justify-center bg-ground"><div class="size-6 animate-spin rounded-full border-2 border-stroke border-t-primary" role="status" aria-label="Chargement"></div></div></div>
-  <script type="module" src="{{ '/resources/assets/js/product/main.jsx'|asset }}"></script>
+  <div id="root"><div id="boot-loader" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--ground,#fff)" role="status" aria-label="Chargement"><div style="width:24px;height:24px;border-radius:9999px;border:2px solid var(--stroke,rgba(0,0,0,.14));border-top-color:var(--label-1,#111);animation:demobox-spin .7s linear infinite"></div></div></div>
+  <script type="module" src="{{ '/resources/assets/js/product/main.jsx'|asset }}"{% if not is_recovery|default(false) %} onerror="window.__demoboxModuleFail&&window.__demoboxModuleFail(this.src)"{% endif %}></script>
 </body>
 
 </html>

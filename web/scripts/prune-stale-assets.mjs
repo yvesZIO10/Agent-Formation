@@ -11,8 +11,10 @@ const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 const live = new Set();
 for (const entry of Object.values(manifest)) {
     for (const file of [entry.file, ...(entry.css || []), ...(entry.assets || [])]) {
-        live.add(path.basename(file));
-        live.add(`${path.basename(file)}.map`);
+        const base = path.basename(file);
+        live.add(base);
+        live.add(`${base}.map`);
+        live.add(`${base}.gz`);
     }
 }
 // Vite ?worker bundles are emitted in public/assets without a manifest entry; keep any worker referenced by a live chunk.
@@ -29,12 +31,13 @@ for (const name of [...live]) {
     for (const match of source.matchAll(workerRef)) {
         live.add(match[1]);
         live.add(`${match[1]}.map`);
+        live.add(`${match[1]}.gz`);
     }
 }
 
 let removed = 0;
 for (const name of fs.readdirSync(assetsDir)) {
-    if (!/-[A-Za-z0-9_-]{8}\.(js|css)(\.map)?$/.test(name) || live.has(name)) {
+    if (!/-[A-Za-z0-9_-]{8}\.(js|css|json|svg)(\.map|\.gz)?$/.test(name) || live.has(name)) {
         continue;
     }
     fs.unlinkSync(path.join(assetsDir, name));

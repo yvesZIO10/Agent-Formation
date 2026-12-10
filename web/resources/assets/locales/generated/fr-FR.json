@@ -9462,5 +9462,8 @@
   "Approval workflow": "Circuit d’approbation",
   "Formal reviewer sign-off required before course publication.": "Validation formelle requise avant la publication d’une formation.",
   "You are not authorized to access this resource.": "Vous n’êtes pas autorisé à accéder à cette ressource.",
-  "The name of the software is required.": "Le nom du logiciel est obligatoire."
+  "The name of the software is required.": "Le nom du logiciel est obligatoire.",
+  "Reload": "Recharger",
+  "Page loading interrupted": "Le chargement a été interrompu",
+  "A module could not be loaded. Check your connection and try again.": "Un module de la page n’a pas pu être téléchargé. Vérifiez votre connexion puis réessayez."
 }
