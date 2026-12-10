@@ -219,17 +219,21 @@ export function FilmStage({ page, cta, api, media, chapters }) {
                     )}
                 </div>
 
-                {/* the chapters, on one line (it scrolls sideways when the screen is narrow): they follow the film and open it anywhere */}
-                <div className={scrollAreaClass({ axis: 'x', className: 'max-w-full' })} style={{ width: fit }}>
-                    <ol className="mx-auto flex w-max gap-1">
-                        {list.map((c, i) => (
-                            <li key={c.t}>
-                                <Button variant={open && i === current ? 'secondary' : 'ghost'} size="xs" onClick={() => play(c.t)} className={cn('font-mono uppercase tracking-[0.06em]', open && i === current && 'text-[#FA5D19]')}>
-                                    <span className="opacity-50">0{i + 1}</span>{c.label}
-                                </Button>
-                            </li>
-                        ))}
-                    </ol>
+                {/* the chapters, on one line (scrolls sideways with soft edge fades on narrow screens) */}
+                <div className="relative w-full max-w-full" style={{ width: fit }}>
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-ground to-transparent sm:w-8 lg:hidden" />
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-ground to-transparent sm:w-10 lg:hidden" />
+                    <div className={scrollAreaClass({ axis: 'x', className: 'max-w-full snap-x snap-mandatory pb-1' })}>
+                        <ol className="mx-auto flex w-max gap-1 px-4 lg:px-0">
+                            {list.map((c, i) => (
+                                <li key={c.t} className="snap-start">
+                                    <Button variant={open && i === current ? 'secondary' : 'ghost'} size="xs" onClick={() => play(c.t)} className={cn('whitespace-nowrap font-mono uppercase tracking-[0.06em]', open && i === current && 'text-[#FA5D19]')}>
+                                        <span className="opacity-50">0{i + 1}</span>{c.label}
+                                    </Button>
+                                </li>
+                            ))}
+                        </ol>
+                    </div>
                 </div>
             </div>
         </section>
@@ -248,7 +252,15 @@ export function ScrollStory({ badge, title, lead, steps, onSeek }) {
         refs.current.forEach((el) => el && io.observe(el));
         return () => io.disconnect();
     }, []);
-    const wide = typeof window !== 'undefined' && window.matchMedia?.('(min-width: 1024px)').matches;
+    const [wide, setWide] = useState(() => (typeof window !== 'undefined' ? window.matchMedia?.('(min-width: 1024px)').matches ?? false : false));
+    useEffect(() => {
+        const mq = window.matchMedia?.('(min-width: 1024px)');
+        if (!mq) return undefined;
+        const onChange = (e) => setWide(e.matches);
+        setWide(mq.matches);
+        mq.addEventListener?.('change', onChange);
+        return () => mq.removeEventListener?.('change', onChange);
+    }, []);
 
     return (
         <section id="comment-ca-marche" className="scroll-mt-20 bg-surface text-label-1">

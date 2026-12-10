@@ -115,7 +115,7 @@ export function ConverseHero({ cta }) {
                 aria-label={soundStatus === 'on' ? __('Mute') : __('Turn on sound')}
                 data-testid="landing-hero-sound"
                 className={cn(
-                    'absolute bottom-16 right-4 z-20 flex items-center justify-center rounded-full border backdrop-blur-md transition-colors sm:right-8',
+                    'absolute bottom-5 right-4 z-20 flex items-center justify-center rounded-full border backdrop-blur-md transition-colors sm:bottom-16 sm:right-8',
                     soundStatus === 'on'
                         ? 'size-9 border-hairline bg-surface/70 text-[#FA5D19] hover:border-[#FA5D19]/60'
                         : 'sound-call h-9 gap-2 border-[#FA5D19]/60 bg-surface/90 px-3.5 text-[13px] font-medium text-label-1',
@@ -152,11 +152,11 @@ export function ConverseHero({ cta }) {
             </div>
 
             {/* The welcome, before the story starts: a short title, the way in, and the four productions around it (hero.js) */}
-            <div ref={refs.welcome} className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-6 px-6 text-center">
+            <div ref={refs.welcome} className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 px-5 pb-14 pt-6 text-center sm:gap-6 sm:px-6 sm:py-0">
                 <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-label-2">
                     <span className="text-[#FA5D19]">DemoBox</span> · {text.welcome.eyebrow}
                 </p>
-                <h1 className="max-w-5xl font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] text-label-1 sm:text-5xl lg:text-[64px]">
+                <h1 className="max-w-5xl font-editorial text-[34px] font-normal leading-[1.06] tracking-[-0.015em] text-label-1 sm:text-5xl lg:text-[64px]">
                     <span className="sm:whitespace-nowrap">{text.welcome.title[0]}</span>
                     <br />
                     <span className="italic dark:text-[#FCE5CC]">{text.welcome.title[1]}</span>
