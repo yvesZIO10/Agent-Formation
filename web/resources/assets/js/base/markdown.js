@@ -215,6 +215,151 @@ var md = new Remarkable({
 md.use(linkify);
 md.use(rkatex);
 
+/** Deterministic URL-safe heading anchor ID shared by markdownToProductHtml and the Table of Contents. */
+export function slugifyHeading(text) {
+    return String(text || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 80) || 'section';
+}
+
+/** Extracts H2 / H3 headings from Markdown (ignoring fenced code blocks) with deduplicated anchor IDs. */
+export function extractMarkdownHeadings(markdownText) {
+    const lines = String(markdownText || '').replace(/\r\n/g, '\n').split('\n');
+    const seen = new Map();
+    const out = [];
+    let inFence = false;
+    for (const line of lines) {
+        if (/^\s*```/.test(line)) {
+            inFence = !inFence;
+            continue;
+        }
+        if (inFence) continue;
+        const m = line.match(/^(#{2,3})\s+(.+?)\s*#*\s*$/);
+        if (!m) continue;
+        const level = m[1].length;
+        const text = m[2]
+            .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+            .replace(/[*_`~]+/g, '')
+            .trim();
+        if (!text) continue;
+        const base = slugifyHeading(text);
+        const count = (seen.get(base) || 0) + 1;
+        seen.set(base, count);
+        const id = count > 1 ? `${base}-${count}` : base;
+        out.push({ level, text, id });
+    }
+    return out;
+}
+
+/**
+ * Parses a video URL into a safe, privacy-enhanced embed descriptor (YouTube nocookie,
+ * Vimeo, Loom, Dailymotion, or direct MP4/WebM). Returns null if unsupported/unsafe.
+ */
+export function parseVideoEmbed(rawUrl) {
+    const trimmed = String(rawUrl || '').trim();
+    if (!trimmed) return null;
+
+    // Direct local or HTTPS video file (.mp4, .webm, .ogg)
+    if ((trimmed.startsWith('/') || /^https?:\/\//i.test(trimmed)) && /\.(mp4|webm|ogg)(\?.*)?$/i.test(trimmed)) {
+        return { provider: 'Vidéo', type: 'video', src: trimmed };
+    }
+
+    let url;
+    try {
+        url = new URL(trimmed);
+    } catch {
+        return null;
+    }
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+        return null;
+    }
+    const host = url.hostname.replace(/^www\./, '').toLowerCase();
+
+    // YouTube (watch, youtu.be, shorts, embed)
+    if (host === 'youtu.be') {
+        const id = url.pathname.replace(/^\/+/, '').split('/')[0];
+        if (/^[a-zA-Z0-9_-]{11}$/.test(id)) {
+            return { provider: 'YouTube', type: 'iframe', src: `https://www.youtube-nocookie.com/embed/${id}` };
+        }
+    }
+    if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtube-nocookie.com') {
+        let id = url.searchParams.get('v') || '';
+        if (!id) {
+            const m = url.pathname.match(/^\/(?:embed|shorts|live)\/([a-zA-Z0-9_-]{11})/);
+            if (m) id = m[1];
+        }
+        if (/^[a-zA-Z0-9_-]{11}$/.test(id)) {
+            return { provider: 'YouTube', type: 'iframe', src: `https://www.youtube-nocookie.com/embed/${id}` };
+        }
+    }
+
+    // Vimeo
+    if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+        const m = url.pathname.match(/\/(?:video\/)?(\d{5,15})/);
+        if (m) {
+            return { provider: 'Vimeo', type: 'iframe', src: `https://player.vimeo.com/video/${m[1]}?dnt=1` };
+        }
+    }
+
+    // Loom
+    if (host === 'loom.com') {
+        const m = url.pathname.match(/^\/(?:share|embed)\/([a-f0-9]{16,40})/i);
+        if (m) {
+            return { provider: 'Loom', type: 'iframe', src: `https://www.loom.com/embed/${m[1]}` };
+        }
+    }
+
+    // Dailymotion
+    if (host === 'dailymotion.com' || host === 'dai.ly') {
+        const m = host === 'dai.ly'
+            ? url.pathname.match(/^\/([a-zA-Z0-9]{5,12})/)
+            : url.pathname.match(/\/video\/([a-zA-Z0-9]{5,12})/);
+        if (m) {
+            return { provider: 'Dailymotion', type: 'iframe', src: `https://www.dailymotion.com/embed/video/${m[1]}` };
+        }
+    }
+
+    return null;
+}
+
+function buildVideoFigure(embed, caption = '') {
+    const fig = document.createElement('figure');
+    fig.className = 'video-embed';
+
+    const frame = document.createElement('div');
+    frame.className = 'video-embed-frame';
+
+    if (embed.type === 'video') {
+        const vid = document.createElement('video');
+        vid.setAttribute('controls', '');
+        vid.setAttribute('playsinline', '');
+        vid.setAttribute('preload', 'metadata');
+        vid.setAttribute('src', embed.src);
+        frame.appendChild(vid);
+    } else {
+        const iframe = document.createElement('iframe');
+        iframe.setAttribute('src', embed.src);
+        iframe.setAttribute('title', caption || `${embed.provider} video`);
+        iframe.setAttribute('loading', 'lazy');
+        iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+        iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
+        iframe.setAttribute('allowfullscreen', '');
+        frame.appendChild(iframe);
+    }
+
+    fig.appendChild(frame);
+    if (caption) {
+        const cap = document.createElement('figcaption');
+        cap.textContent = caption;
+        fig.appendChild(cap);
+    }
+    return fig;
+}
+
 export function markdownToHtml(text, animate = false, scope = '', options = {}) {
     const nativeCode = Boolean(options?.nativeCode);
     // Preprocess the text to handle KaTeX blocks
@@ -315,6 +460,16 @@ export function markdownToHtml(text, animate = false, scope = '', options = {}) 
         const lang = match ? match[1] : 'text';
 
         if (nativeCode) {
+            if (lang.toLowerCase() === 'video') {
+                const lines = rawText.split('\n').map((l) => l.trim()).filter(Boolean);
+                const embed = parseVideoEmbed(lines[0] || '');
+                if (embed) {
+                    const caption = lines.slice(1).join(' ').trim();
+                    pre.replaceWith(buildVideoFigure(embed, caption));
+                    return;
+                }
+            }
+
             if (lang.toLowerCase() === 'mermaid') {
                 const box = document.createElement('div');
                 box.className = 'mermaid-block';
@@ -382,6 +537,37 @@ export function markdownToHtml(text, animate = false, scope = '', options = {}) 
 
         pre.replaceWith(codeEl);
     });
+
+    if (nativeCode) {
+        // Upgrade standalone video links on their own paragraph into responsive 16:9 embeds.
+        elem.querySelectorAll('p').forEach((p) => {
+            if (p.children.length !== 1 || p.firstElementChild.tagName !== 'A') return;
+            const otherText = [...p.childNodes]
+                .filter((n) => n.nodeType === Node.TEXT_NODE)
+                .map((n) => n.textContent.trim())
+                .join('');
+            if (otherText !== '') return;
+            const a = p.firstElementChild;
+            const rawHref = a.getAttribute('href') || '';
+            // Strip utm_source that we appended above before parsing the video ID.
+            const cleanHref = rawHref.replace(/([?&])utm_source=[^&]+(&?)/, (_, sep, trail) => (trail ? sep : ''));
+            const embed = parseVideoEmbed(cleanHref);
+            if (!embed) return;
+            const label = (a.textContent || '').trim();
+            const caption = label && !/^https?:\/\//i.test(label) ? label : '';
+            p.replaceWith(buildVideoFigure(embed, caption));
+        });
+
+        // Assign deterministic anchor IDs to H2 / H3 headings for sticky Table of Contents navigation.
+        const seenHeadings = new Map();
+        elem.querySelectorAll('h2, h3').forEach((h) => {
+            if (h.getAttribute('id')) return;
+            const base = slugifyHeading(h.textContent || '');
+            const count = (seenHeadings.get(base) || 0) + 1;
+            seenHeadings.set(base, count);
+            h.setAttribute('id', count > 1 ? `${base}-${count}` : base);
+        });
+    }
 
     return elem.innerHTML;
 }

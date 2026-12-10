@@ -22,6 +22,9 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 #[Route(path: '/robots.txt', method: RequestMethod::GET)]
 #[Route(path: '/sitemap.xml', method: RequestMethod::GET)]
+#[Route(path: '/guides/rss.xml', method: RequestMethod::GET)]
+#[Route(path: '/rss.xml', method: RequestMethod::GET)]
+#[Route(path: '/feed.xml', method: RequestMethod::GET)]
 class SeoFilesRequestHandler extends AbstractRequestHandler implements RequestHandlerInterface
 {
     /** The pages that answer with page.indexable: keep in step with their request handlers. */
@@ -55,15 +58,27 @@ class SeoFilesRequestHandler extends AbstractRequestHandler implements RequestHa
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        if ($request->getUri()->getPath() === '/sitemap.xml') {
-            $urls = array_map(
-                fn (string $path): string => '  <url><loc>' . htmlspecialchars($this->urls->forPath($path), ENT_XML1) . '</loc></url>',
-                [...self::PAGES, ...$this->articles()],
-            );
+        $path = $request->getUri()->getPath();
+
+        if ($path === '/guides/rss.xml' || $path === '/rss.xml' || $path === '/feed.xml') {
+            return $this->rssFeed();
+        }
+
+        if ($path === '/sitemap.xml') {
+            $entries = [];
+            foreach (self::PAGES as $p) {
+                $priority = $p === '/' ? '1.0' : ($p === '/guides' ? '0.9' : '0.7');
+                $entries[] = '  <url><loc>' . htmlspecialchars($this->urls->forPath($p), ENT_XML1) . "</loc><changefreq>weekly</changefreq><priority>{$priority}</priority></url>";
+            }
+            foreach ($this->articleEntries() as $art) {
+                $loc = htmlspecialchars($this->urls->forPath($art['path']), ENT_XML1);
+                $lastmod = $art['lastmod'] !== '' ? '<lastmod>' . htmlspecialchars($art['lastmod'], ENT_XML1) . '</lastmod>' : '';
+                $entries[] = "  <url><loc>{$loc}</loc>{$lastmod}<changefreq>monthly</changefreq><priority>0.8</priority></url>";
+            }
 
             return $this->text(
                 "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
-                    . implode("\n", $urls) . "\n</urlset>\n",
+                    . implode("\n", $entries) . "\n</urlset>\n",
                 'application/xml',
             );
         }
@@ -76,21 +91,77 @@ class SeoFilesRequestHandler extends AbstractRequestHandler implements RequestHa
         );
     }
 
-    /**
-     * The help articles and the guides, each at its own address.
-     *
-     * @return list<string>
-     */
-    private function articles(): array
+    /** Valid RSS 2.0 feed for DemoBox Guides (`/guides/rss.xml`, `/rss.xml`, `/feed.xml`). */
+    private function rssFeed(): ResponseInterface
     {
-        $paths = [];
+        $siteUrl = $this->urls->forPath('/guides');
+        $selfUrl = $this->urls->forPath('/guides/rss.xml');
+        $guides = $this->resources->all('guides');
+        $lastBuild = gmdate(DATE_RSS);
+        $itemsXml = [];
+
+        foreach ($guides as $g) {
+            $link = $this->urls->forPath('/guides/' . $g['slug']);
+            $pubRaw = (string) ($g['date'] ?? '');
+            $pubTs = $pubRaw !== '' ? strtotime($pubRaw . ' 09:00:00 UTC') : false;
+            $pubDate = gmdate(DATE_RSS, $pubTs ?: time());
+            $category = trim((string) ($g['category'] ?? ''));
+            $cover = trim((string) ($g['cover_image'] ?? ''));
+            $desc = (string) ($g['description'] ?? '');
+
+            $xml = "    <item>\n"
+                . '      <title>' . htmlspecialchars((string) $g['title'], ENT_XML1 | ENT_QUOTES, 'UTF-8') . "</title>\n"
+                . '      <link>' . htmlspecialchars($link, ENT_XML1 | ENT_QUOTES, 'UTF-8') . "</link>\n"
+                . '      <guid isPermaLink="true">' . htmlspecialchars($link, ENT_XML1 | ENT_QUOTES, 'UTF-8') . "</guid>\n"
+                . '      <pubDate>' . $pubDate . "</pubDate>\n"
+                . '      <description>' . htmlspecialchars($desc, ENT_XML1 | ENT_QUOTES, 'UTF-8') . "</description>\n";
+            if ($category !== '') {
+                $xml .= '      <category>' . htmlspecialchars($category, ENT_XML1 | ENT_QUOTES, 'UTF-8') . "</category>\n";
+            }
+            if ($cover !== '') {
+                $coverAbs = str_starts_with($cover, '/') ? $this->urls->forPath($cover) : $cover;
+                $xml .= '      <enclosure url="' . htmlspecialchars($coverAbs, ENT_XML1 | ENT_QUOTES, 'UTF-8') . "\" type=\"image/jpeg\" length=\"0\" />\n";
+            }
+            $xml .= "    </item>";
+            $itemsXml[] = $xml;
+        }
+
+        $body = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+            . "<rss version=\"2.0\" xmlns:atom=\"http://www.w3.org/2005/Atom\">\n"
+            . "  <channel>\n"
+            . "    <title>DemoBox — Guides &amp; Ressources</title>\n"
+            . '    <link>' . htmlspecialchars($siteUrl, ENT_XML1 | ENT_QUOTES, 'UTF-8') . "</link>\n"
+            . '    <atom:link href="' . htmlspecialchars($selfUrl, ENT_XML1 | ENT_QUOTES, 'UTF-8') . "\" rel=\"self\" type=\"application/rss+xml\" />\n"
+            . "    <description>Méthodes terrain, onboarding logiciel, ERP, SOP et agents IA pour former vos équipes efficacement.</description>\n"
+            . "    <language>fr-fr</language>\n"
+            . "    <lastBuildDate>{$lastBuild}</lastBuildDate>\n"
+            . implode("\n", $itemsXml) . "\n"
+            . "  </channel>\n"
+            . "</rss>\n";
+
+        return $this->text($body, 'application/rss+xml');
+    }
+
+    /**
+     * The help articles and the guides, each with its canonical path and last modification date.
+     *
+     * @return list<array{path:string,lastmod:string}>
+     */
+    private function articleEntries(): array
+    {
+        $entries = [];
         foreach (['aide', 'guides'] as $section) {
             foreach ($this->resources->all($section) as $item) {
-                $paths[] = '/' . $section . '/' . $item['slug'];
+                $updated = substr((string) ($item['updated_at'] ?? ''), 0, 10);
+                $date = (string) ($item['date'] ?? '');
+                $entries[] = [
+                    'path' => '/' . $section . '/' . $item['slug'],
+                    'lastmod' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $updated) === 1 ? $updated : $date,
+                ];
             }
         }
 
-        return $paths;
+        return $entries;
     }
 
     private function text(string $body, string $type): ResponseInterface

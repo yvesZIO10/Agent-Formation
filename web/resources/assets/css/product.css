@@ -320,6 +320,24 @@ html.theme-switching *::after {
 .prose-thread .mermaid-canvas svg { max-width: 100%; height: auto; }
 .prose-thread .mermaid-source { margin: 0; font-size: 12.5px; color: var(--label-2); background: transparent; padding: 0; }
 
+/* Responsive 16:9 Video Embeds (YouTube, Vimeo, Loom, Dailymotion, MP4) */
+.prose-thread .video-embed { margin: 20px 0; }
+.prose-thread .video-embed-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 14px; border: 1px solid var(--stroke); background: #0b0b0c; box-shadow: 0 6px 24px rgba(17, 17, 19, 0.08); }
+.prose-thread .video-embed-frame iframe,
+.prose-thread .video-embed-frame video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.prose-thread .video-embed figcaption { margin-top: 8px; text-align: center; font-size: 12.5px; color: var(--label-3); }
+
+/* Long-form editorial guide typography */
+.prose-editorial .prose-thread { font-size: 16px; line-height: 1.78; color: var(--label-1); }
+.prose-editorial .prose-thread p { margin: 0 0 18px; }
+.prose-editorial .prose-thread h2 { font-family: var(--font-editorial); font-size: 27px; line-height: 1.24; font-weight: 500; letter-spacing: -0.015em; margin: 38px 0 14px; scroll-margin-top: 6rem; }
+.prose-editorial .prose-thread h3 { font-size: 19px; line-height: 1.35; font-weight: 600; letter-spacing: -0.01em; margin: 26px 0 10px; scroll-margin-top: 6rem; }
+.prose-editorial .prose-thread blockquote { border-left: 3px solid #FA5D19; background: var(--fill-1); border-radius: 0 12px 12px 0; padding: 14px 18px; margin: 22px 0; color: var(--label-1); }
+.prose-editorial .prose-thread blockquote p:last-child { margin-bottom: 0; }
+.prose-editorial .prose-thread ul, .prose-editorial .prose-thread ol { margin: 0 0 18px; }
+.prose-editorial .prose-thread li { margin: 6px 0; }
+.prose-editorial .prose-thread img { border-radius: 14px; margin: 20px 0; }
+
 /* Clean print / Save as PDF of a conversation */
 @media print {
   aside, header, form, [data-testid="scroll-to-bottom"], [data-testid="suggestions"] { display: none !important; }
