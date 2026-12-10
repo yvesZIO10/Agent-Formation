@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
 import { Link, NavLink, Outlet, useOutletContext } from 'react-router-dom';
 import {
     Activity, BookOpen, Building2, Inbox, LayoutDashboard, MonitorSmartphone, Package, PanelLeft, Receipt, Repeat, ScrollText, Settings, ShieldCheck, Sparkles, Store, TicketPercent, Users,
@@ -59,7 +59,12 @@ const sections = () => [
 
 function AdminSidebar({ user, onNavigate, onCollapse }) {
     const [, choose] = useView(user, user.workspace_role, user.team_leads ?? []);
-    const { data: contactCounts } = useResource(() => adminApi('GET', '/contacts/counts').catch(() => null), 'admin-contacts-counts');
+    const { data: contactCounts, reload: reloadContacts } = useResource(() => adminApi('GET', '/contacts/counts').catch(() => null), 'admin-contacts-counts');
+    useEffect(() => {
+        const refresh = () => reloadContacts();
+        window.addEventListener('demobox:contacts-updated', refresh);
+        return () => window.removeEventListener('demobox:contacts-updated', refresh);
+    }, [reloadContacts]);
     const newContacts = contactCounts?.counts?.new ?? 0;
     return (
         <div className="flex h-full flex-col gap-3 px-2 py-3">

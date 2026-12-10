@@ -10,7 +10,12 @@ let loaded = null;
 export function usePricing() {
     const [pricing, setPricing] = useState(null);
     useEffect(() => {
-        loaded ??= api('GET', '/api/public/pricing').catch(() => ({ plans: {}, items: [] }));
+        if (!loaded) {
+            loaded = api('GET', '/api/public/pricing').catch(() => {
+                loaded = null;
+                return { plans: {}, items: [] };
+            });
+        }
         let live = true;
         loaded.then((data) => live && setPricing(data));
         return () => { live = false; };

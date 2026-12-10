@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, LifeBuoy, Radio, Sparkles } from 'lucide-react';
 import { __ } from '../../base/translate';
-import { markdownToProductHtml } from '../../base/markdown';
 import { EmptyState } from '../common';
 import { boot, cn } from '../lib';
 import { Button } from '../ui/button';
+import { ChatMarkdown } from '../ui/chat-primitives';
 import { badgeLink } from '../ui/misc';
 import { PublicFrame } from '../ui/public-frame';
 import { landingCta, landingFrame } from './welcome';
@@ -27,9 +27,11 @@ const num = (n) => `0${n + 1}`.slice(-2);
 const itemPath = (section, item) => `/${section.key}/${item.slug}`;
 
 function Prose({ text }) {
-    // Markdown from the repository, sanitized by markdownToProductHtml.
-    // eslint-disable-next-line react/no-danger
-    return <div className="prose-thread min-w-0 break-words text-sm leading-relaxed sm:text-base" dangerouslySetInnerHTML={{ __html: markdownToProductHtml(text) }} />;
+    return (
+        <div className="min-w-0 text-sm leading-relaxed sm:text-base">
+            <ChatMarkdown text={text || ''} scope="cms-public" />
+        </div>
+    );
 }
 
 /** A window with its three dots and its label, as on the other pages of the site. */

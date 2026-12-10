@@ -98,6 +98,7 @@ export function ContactsInbox() {
         try {
             await adminApi('PATCH', `/contacts/${contact.id}`, { status: nextStatus });
             toast.success(`Statut mis à jour : ${STATUS_META[nextStatus]?.label || nextStatus}.`);
+            window.dispatchEvent(new Event('demobox:contacts-updated'));
             await reload();
         } catch (err) {
             toast.error(humanError(err));
@@ -118,12 +119,14 @@ export function ContactsInbox() {
             body: replyBody.trim(),
         });
         toast.success(`Réponse envoyée à ${selected.email}.`);
+        window.dispatchEvent(new Event('demobox:contacts-updated'));
         await reload();
     });
 
     const removeContact = async (contact) => {
         await adminApi('DELETE', `/contacts/${contact.id}`);
         toast.success('Message supprimé.');
+        window.dispatchEvent(new Event('demobox:contacts-updated'));
         await reload();
     };
 
@@ -185,6 +188,7 @@ export function ContactsInbox() {
                         aria-label="Filtrer par sujet"
                         value={topicFilter}
                         onValueChange={setTopicFilter}
+                        className="w-44"
                         options={[
                             { value: 'all', label: 'Tous les sujets' },
                             { value: 'demo', label: 'Démo' },
@@ -268,6 +272,7 @@ export function ContactsInbox() {
                                             aria-label="Changer le statut"
                                             value={selected.status}
                                             onValueChange={(val) => updateStatus(selected, val)}
+                                            className="w-36"
                                             options={[
                                                 { value: 'new', label: 'Nouveau' },
                                                 { value: 'in_progress', label: 'En cours' },

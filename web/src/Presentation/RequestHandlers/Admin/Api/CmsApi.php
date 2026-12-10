@@ -84,7 +84,7 @@ class CmsApi extends AdminApi implements RequestHandlerInterface
             try {
                 $this->cms->reorder($section, $ids);
             } catch (InvalidArgumentException $e) {
-                throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY);
+                throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_cms_input');
             }
 
             return new JsonResponse(['ok' => true], headers: ['Cache-Control' => 'no-store']);
@@ -135,7 +135,7 @@ class CmsApi extends AdminApi implements RequestHandlerInterface
             try {
                 $updated = $this->cms->update($articleId, $body);
             } catch (InvalidArgumentException $e) {
-                throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY);
+                throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_cms_input');
             }
             if ($updated === null) {
                 throw new NotFoundException();
@@ -162,27 +162,30 @@ class CmsApi extends AdminApi implements RequestHandlerInterface
         $files = $request->getUploadedFiles();
         $file = $files['file'] ?? $files['image'] ?? null;
         if (!$file instanceof UploadedFileInterface || $file->getError() !== UPLOAD_ERR_OK) {
-            throw new HttpException(message: 'Aucune image valide reçue.', statusCode: StatusCode::UNPROCESSABLE_ENTITY);
+            throw new HttpException(message: 'Aucune image valide reçue.', statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_cms_image');
         }
         $size = (int) ($file->getSize() ?? 0);
         if ($size <= 0 || $size > self::MAX_IMAGE_BYTES) {
-            throw new HttpException(message: 'L’image doit faire moins de 5 Mo.', statusCode: StatusCode::UNPROCESSABLE_ENTITY);
+            throw new HttpException(message: 'L’image doit faire moins de 5 Mo.', statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_cms_image');
         }
         $bytes = (string) $file->getStream();
+        if ($bytes === '' || strlen($bytes) > self::MAX_IMAGE_BYTES) {
+            throw new HttpException(message: 'L’image doit faire moins de 5 Mo.', statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_cms_image');
+        }
         $finfo = new \finfo(FILEINFO_MIME_TYPE);
         $mime = (string) $finfo->buffer($bytes);
         $ext = self::ALLOWED_IMAGE_MIMES[$mime] ?? null;
         if ($ext === null) {
-            throw new HttpException(message: 'Formats acceptés : PNG, JPEG, WebP ou GIF.', statusCode: StatusCode::UNPROCESSABLE_ENTITY);
+            throw new HttpException(message: 'Formats acceptés : PNG, JPEG, WebP ou GIF.', statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_cms_image');
         }
 
         $dir = rtrim($this->webroot, '/\\') . '/uploads/cms';
         if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
-            throw new HttpException(message: 'Impossible de créer le dossier de stockage des images CMS.', statusCode: StatusCode::INTERNAL_SERVER_ERROR);
+            throw new HttpException(message: 'Impossible de créer le dossier de stockage des images CMS.', statusCode: StatusCode::INTERNAL_SERVER_ERROR, errorCode: 'cms_upload_failed');
         }
         $filename = bin2hex(random_bytes(16)) . '.' . $ext;
         if (file_put_contents($dir . '/' . $filename, $bytes) === false) {
-            throw new HttpException(message: 'Échec de l’écriture du fichier image.', statusCode: StatusCode::INTERNAL_SERVER_ERROR);
+            throw new HttpException(message: 'Échec de l’écriture du fichier image.', statusCode: StatusCode::INTERNAL_SERVER_ERROR, errorCode: 'cms_upload_failed');
         }
 
         $url = '/uploads/cms/' . $filename;
@@ -213,12 +216,13 @@ class CmsApi extends AdminApi implements RequestHandlerInterface
             $instruction = mb_substr(trim((string) ($body['instruction'] ?? '')), 0, 1000);
             $language = mb_substr(trim((string) ($body['language'] ?? 'français')), 0, 40);
             if ($selection === '') {
-                throw new HttpException(message: 'Sélectionnez un passage à retravailler.', statusCode: StatusCode::UNPROCESSABLE_ENTITY);
+                throw new HttpException(message: 'Sélectionnez un passage à retravailler.', statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_cms_input');
             }
             $rule = self::INLINE_ACTIONS[$action] ?? self::INLINE_ACTIONS['improve'];
             $rule = str_replace([':instruction', ':language'], [$instruction ?: 'Améliore ce passage.', $language], $rule);
             $system = "Tu es rédacteur technique senior pour DemoBox (plateforme B2B de formation, tutoriels filmés, SOP, Agents Live et Copilote IA).\n"
                 . "Contexte : {$sectionDesc} — « {$article['title']} ».\n"
+                . "Ne mentionne jamais de fournisseurs d’IA internes ou de noms de modèles externes : parle uniquement de DemoBox et de son agent IA.\n"
                 . "Renvoie UNIQUEMENT le passage réécrit en Markdown propre, sans préambule, sans balise ```markdown, sans commentaire.";
             $prompt = "Consigne : {$rule}\n\nPassage sélectionné :\n{$selection}";
             $role = LlmGateway::ROLE_FAST;
@@ -226,7 +230,7 @@ class CmsApi extends AdminApi implements RequestHandlerInterface
         } else {
             $instruction = mb_substr(trim((string) ($body['instruction'] ?? '')), 0, 2000);
             if ($instruction === '') {
-                throw new HttpException(message: 'Indiquez ce que vous souhaitez rédiger ou améliorer.', statusCode: StatusCode::UNPROCESSABLE_ENTITY);
+                throw new HttpException(message: 'Indiquez ce que vous souhaitez rédiger ou améliorer.', statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_cms_input');
             }
             $currentTitle = mb_substr(trim((string) ($body['title'] ?? $article['title'])), 0, 240);
             $currentDesc = mb_substr(trim((string) ($body['description'] ?? $article['description'])), 0, 500);
@@ -259,16 +263,17 @@ class CmsApi extends AdminApi implements RequestHandlerInterface
                     'thinking' => ['type' => 'disabled'],
                 ],
             );
-        } catch (Throwable $e) {
+        } catch (Throwable) {
             throw new HttpException(
-                message: 'L’assistant IA est momentanément indisponible : ' . mb_substr($e->getMessage(), 0, 200),
+                message: 'L’assistant IA est momentanément indisponible. Vérifiez vos clés dans Paramètres → Claude / OpenRouter.',
                 statusCode: StatusCode::SERVICE_UNAVAILABLE,
+                errorCode: 'cms_ai_unavailable',
             );
         }
 
         $text = trim((string) ($res['text'] ?? ''));
         if ($text === '') {
-            throw new HttpException(message: 'L’assistant IA n’a renvoyé aucun contenu.', statusCode: StatusCode::BAD_GATEWAY);
+            throw new HttpException(message: 'L’assistant IA n’a renvoyé aucun contenu.', statusCode: StatusCode::BAD_GATEWAY, errorCode: 'cms_ai_unavailable');
         }
 
         return new JsonResponse(['text' => $text], headers: ['Cache-Control' => 'no-store']);

@@ -22,9 +22,9 @@ use Shared\Infrastructure\Security\PersistentRateLimiter;
 use Throwable;
 
 /**
- * The contact form of the public site (/contact): a company tells what it needs, the message goes by e-mail to the
- * contact address of Settings › General (ADMIN_EMAIL if it is empty), with the visitor as the address to answer.
- * Nothing is kept. Open to every visitor: 5 messages an hour from one connection; a robot that fills the hidden
+ * The contact form of the public site (/contact): each submission is saved in `contact_message` (for `/admin/contacts`)
+ * and forwarded by e-mail to the contact address of Settings › General (ADMIN_EMAIL if empty).
+ * Open to every visitor: 5 messages an hour from one connection; a robot that fills the hidden
  * « website » field is answered as if it had been sent.
  */
 #[Middleware(ClientIpMiddleware::class)]

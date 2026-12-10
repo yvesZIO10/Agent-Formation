@@ -187,6 +187,9 @@ export function humanError(error) {
         sop_import_format: __('This format is not supported. Save the document as Word (.docx) or PDF, then import it.'),
         sop_import_unreadable: __('This file could not be read: it is empty or damaged.'),
         unexpected_error: __('Something went wrong on our side. Try again in a moment.'),
+        contact_reply_failed: 'L’e-mail de réponse n’a pas pu être envoyé. Vérifiez Paramètres → E-mail / SMTP et votre domaine vérifié sur Resend.',
+        cms_ai_unavailable: 'L’assistant IA est momentanément indisponible. Vérifiez vos clés dans Paramètres → Claude / OpenRouter.',
+        cms_upload_failed: 'L’image n’a pas pu être enregistrée sur le serveur.',
     };
 
     if (codes[error.code]) {

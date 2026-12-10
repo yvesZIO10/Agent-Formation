@@ -69,7 +69,7 @@ class PublicPricingRequestHandler extends AbstractRequestHandler implements Requ
         foreach ($chosen as $cycle => $plan) {
             $plans[$cycle] = [
                 'id' => (string) $plan->getId(),
-                'title' => $plan->getTitle()->value,
+                'title' => preg_replace('/^PROVISOIRE\s*-\s*/u', '', $plan->getTitle()->value),
                 'creator' => $plan->getPrice()->value,
                 'learner' => $plan->getLearnerSeatPrice(),
             ];
