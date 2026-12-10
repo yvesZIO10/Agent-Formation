@@ -639,12 +639,6 @@ export function CmsList() {
                 </Card>
             )}
 
-            <InsertVideoDialog
-                open={videoOpen}
-                onOpenChange={setVideoOpen}
-                onInsert={handleInsertVideo}
-            />
-
             <NewArticleDialog
                 open={createOpen}
                 onOpenChange={setCreateOpen}
