@@ -86,17 +86,19 @@ class AiModels
             return self::PUBLIC_ALIASES[$key][1];
         }
 
-        $raw = $model->getLabel();
-        if (ProviderNames::named($raw)) {
-            return sprintf('DemoBox Modèle #%d', $fallbackIndex);
-        }
+        // The model's own name may be shown, its supplier never (the founder, 11/12): « OpenAI: GPT-6.3 Astra »
+        // from the catalog reads « GPT-6.3 Astra ».
+        $name = trim((string) preg_replace('/\A[^:]{1,40}:\s*/u', '', $model->getLabel()));
 
-        $hidden = trim(ProviderNames::hide($raw));
-        if ($hidden === '' || $hidden === ProviderNames::NEUTRAL) {
-            return sprintf('DemoBox Modèle #%d', $fallbackIndex);
-        }
+        return $name !== '' ? $name : sprintf('DemoBox Modèle #%d', $fallbackIndex);
+    }
 
-        return $hidden;
+    /** What the picker says of a model: nothing rather than a text that names its supplier. */
+    public static function publicDescription(AiModelEntity $model): ?string
+    {
+        $description = trim((string) $model->getDescription());
+
+        return $description === '' || ProviderNames::named($description) ? null : $description;
     }
 
     /** A model a company may use in its conversation, by its public or internal key: offered, and able to converse. */
