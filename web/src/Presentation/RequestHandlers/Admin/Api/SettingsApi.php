@@ -83,6 +83,7 @@ class SettingsApi extends AdminApi implements RequestHandlerInterface
             'language_default' => $this->localeSettings->default(),
             'language_source' => LocaleSettings::SOURCE,
             'ai_models' => $this->aiModelsList(),
+            'ai_video_readers' => array_map(static fn($m): array => ['value' => $m->getModelKey(), 'label' => $m->getLabel()], $this->aiModels?->videoReaders() ?? []),
             // The texts provided, shown in the default templates of the companies until the super-admin writes its own.
             'templates' => ['certificate' => Certificates::PROVIDED, 'reminders' => array_intersect_key(Reminders::provided(), Reminders::TEXTS)],
         ]);

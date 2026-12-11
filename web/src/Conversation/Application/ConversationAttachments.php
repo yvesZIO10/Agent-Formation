@@ -6,6 +6,7 @@ namespace Conversation\Application;
 
 use Conversation\Domain\Entities\ConversationAttachmentEntity;
 use Conversation\Domain\Entities\ConversationEntity;
+use Conversation\Infrastructure\VideoReader;
 use Conversation\Infrastructure\Whisper;
 use Doctrine\ORM\EntityManagerInterface;
 use File\Domain\Entities\FileEntity;
@@ -20,8 +21,9 @@ use ZipArchive;
 /**
  * The files of a thread: any format is kept, in private storage, and turned
  * into what Claude can read. Images and PDF go as they are; text, and the
- * text of Office documents, as text; audio and video as their transcript
- * (Whisper, on our server). The rest is named, and Claude says it cannot open it.
+ * text of Office documents, as text; audio as its transcript (Whisper, on our
+ * server); video as the reference sheet the video reading model writes of it,
+ * image and sound, or its transcript when no such model is set. The rest is named, and Claude says it cannot open it.
  *
  * A file is never served back as a page: it stays a download.
  */
@@ -48,6 +50,7 @@ class ConversationAttachments
         private EntityManagerInterface $em,
         private PrivateStorageInterface $storage,
         private Whisper $whisper,
+        private ?VideoReader $videos = null,
     ) {
     }
 
@@ -110,7 +113,11 @@ class ConversationAttachments
                 case 'audio':
                 case 'video':
                     $text = $this->textOf($attachment);
-                    $what = in_array($attachment->getKind(), ['audio', 'video'], true) ? 'Transcription' : 'Contenu';
+                    $what = match (true) {
+                        $attachment->getKind() === 'video' && $this->videos?->isConfigured() === true => 'Ce que montre la vidéo, image et son',
+                        in_array($attachment->getKind(), ['audio', 'video'], true) => 'Transcription',
+                        default => 'Contenu',
+                    };
                     return [$this->text($label . "\n{$what} :\n" . mb_substr($text, 0, self::TEXT_MAX_CHARS))];
                 default:
                     return [$this->text($label . ' Ce format ne peut pas être lu : dis-le au créateur si tu en as besoin.')];
@@ -126,11 +133,20 @@ class ConversationAttachments
         if ($attachment->getText() !== null) {
             return $attachment->getText();
         }
-        $text = match ($attachment->getKind()) {
-            'office' => $this->officeText($attachment),
-            'audio', 'video' => $this->transcript($attachment),
-            default => $this->read($attachment),
-        };
+        if ($attachment->getKind() === 'video' && $this->videos?->isConfigured() === true) {
+            try {
+                $text = $this->videoSheet($attachment);
+            } catch (Throwable $e) {
+                // Not kept: the next turn watches it again.
+                return "(La vidéo n'a pas pu être regardée : {$e->getMessage()} Seule sa transcription suit.)\n" . $this->transcript($attachment);
+            }
+        } else {
+            $text = match ($attachment->getKind()) {
+                'office' => $this->officeText($attachment),
+                'audio', 'video' => $this->transcript($attachment),
+                default => $this->read($attachment),
+            };
+        }
         $text = mb_convert_encoding($text, 'UTF-8', 'UTF-8');
         $attachment->keepText($text);
         $this->em->flush();
@@ -160,6 +176,23 @@ class ConversationAttachments
             $zip->close();
 
             return trim(implode("\n\n", array_filter($parts)));
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    /** What the video reading model saw and heard, written on what Whisper heard when it can. */
+    private function videoSheet(ConversationAttachmentEntity $attachment): string
+    {
+        $path = $this->localCopy($attachment);
+        try {
+            try {
+                $heard = $this->whisper->transcribe($path);
+            } catch (Throwable) {
+                $heard = '';
+            }
+
+            return (string) $this->videos?->read($path, $heard);
         } finally {
             @unlink($path);
         }
