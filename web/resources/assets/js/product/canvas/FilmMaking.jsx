@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BookOpen, Check, Clapperboard, Hourglass, Pencil, Save, ScrollText, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { markdownToHtml } from '../../base/markdown';
@@ -34,7 +35,7 @@ function since(startedAt, now) {
  * read, and the two decisions of its creator. Validating starts hours of work and real money: a button, with what it
  * commits written above it. Cancelling loses what was made: two clicks.
  */
-export function FilmMaking({ film, workspace, mediaId, onChanged }) {
+export function FilmMaking({ film, workspace, mediaId, onChanged, footer = null }) {
     const [busy, setBusy] = useState(null);
     const [sure, setSure] = useState(false);
     const [editing, setEditing] = useState(false);
@@ -212,19 +213,20 @@ export function FilmMaking({ film, workspace, mediaId, onChanged }) {
                             dangerouslySetInnerHTML={{ __html: markdownToHtml(film.plan.text) }}
                         />
                     )}
-                    {review && !editing && (
-                        // Stays in view while the scenario is read: the decision is never a scroll away.
-                        <div className="sticky bottom-0 -mx-5 -mb-5 flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5 rounded-b-2xl border-t border-hairline bg-surface px-5 py-2">
-                            {/* What the click commits, in a few words beside it: hours of work, and it can still be cancelled. */}
-                            <p className="mr-auto text-xs text-label-3" data-testid="film-validate-warning">
-                                {style ? 'Lance un court film de démonstration dans ce style.' : 'Fabrication de une à plusieurs heures, annulable.'}
-                            </p>
-                            <Button size="sm" busy={busy === 'validate'} disabled={busy !== null} onClick={() => decide('validate')} data-testid="film-validate">
-                                <Check />{style ? 'Valider et lancer le film de démonstration' : 'Valider et lancer la fabrication'}
-                            </Button>
-                        </div>
-                    )}
                 </section>
+            )}
+            {/* The decision is the foot of the canvas: always in view, never over the text being read. */}
+            {film.plan && review && !editing && footer && createPortal(
+                <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5 border-t border-hairline bg-surface px-5 py-2">
+                    {/* What the click commits, in a few words beside it: hours of work, and it can still be cancelled. */}
+                    <p className="mr-auto text-xs text-label-3" data-testid="film-validate-warning">
+                        {style ? 'Lance un court film de démonstration dans ce style.' : 'Fabrication de une à plusieurs heures, annulable.'}
+                    </p>
+                    <Button size="sm" busy={busy === 'validate'} disabled={busy !== null} onClick={() => decide('validate')} data-testid="film-validate">
+                        <Check />{style ? 'Valider et lancer le film de démonstration' : 'Valider et lancer la fabrication'}
+                    </Button>
+                </div>,
+                footer,
             )}
         </div>
     );
