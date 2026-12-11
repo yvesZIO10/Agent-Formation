@@ -976,6 +976,24 @@ const PAGES = () => ({
                     },
                 ],
             },
+            {
+                title: __('Video reading'),
+                fields: [
+                    {
+                        key: 'openrouter.video_reading_model',
+                        type: 'select',
+                        label: __('Video reading model'),
+                        default: 'none',
+                        wide: true,
+                        // Only the models of the catalog that watch a video: add one in AI models to see it here.
+                        options: ({ catalog, options }) => [
+                            { value: 'none', label: __('None: videos are only transcribed') },
+                            ...withCurrent((catalog?.ai_video_readers || []).map((m) => [m.value, m.label]), read(options, 'openrouter.video_reading_model')),
+                        ],
+                        hint: __('Watches the videos joined in the chat, image and sound, and writes their reference sheet: shots, words, music, style. The chat model works from it.'),
+                    },
+                ],
+            },
         ],
     },
     composio: {

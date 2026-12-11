@@ -78,6 +78,7 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
         $this->normalizeBillingOptions($payload);
         $this->normalizeMarketOptions($payload);
         $this->normalizeAiRoleOptions($payload);
+        $this->normalizeVideoReadingModel($payload);
         $this->normalizeAssistantOptions($payload);
         $this->normalizeAgentOptions($payload);
         $this->normalizeWebinarOptions($payload);
@@ -297,6 +298,26 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
             $ai[$key] = $val;
         }
         $payload->ai = $ai;
+    }
+
+    /** The video reading model: empty or `none` (videos are only transcribed), or a model that can watch a video. */
+    private function normalizeVideoReadingModel(object $payload): void
+    {
+        if (!isset($payload->openrouter) || (!is_array($payload->openrouter) && !is_object($payload->openrouter))) {
+            return;
+        }
+        $openrouter = (array) $payload->openrouter;
+        if (!array_key_exists('video_reading_model', $openrouter)) {
+            return;
+        }
+        $value = trim((string) $openrouter['video_reading_model']);
+        $value = $value === 'none' ? '' : $value;
+        $readers = array_map(static fn($m): string => $m->getModelKey(), $this->aiModels?->videoReaders() ?? []);
+        if ($value !== '' && !in_array($value, $readers, true)) {
+            throw new UnprocessableEntityException('Choose a model that can watch a video.', 'openrouter.video_reading_model');
+        }
+        $openrouter['video_reading_model'] = $value === '' ? null : $value;
+        $payload->openrouter = $openrouter;
     }
 
     /** @return list<string> */

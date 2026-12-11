@@ -99,6 +99,19 @@ class AiModels
         return $hidden;
     }
 
+    /**
+     * The models that can watch a video, enabled: those the catalog says read it (OpenRouter's `input_modalities`).
+     *
+     * @return list<AiModelEntity>
+     */
+    public function videoReaders(): array
+    {
+        return array_values(array_filter(
+            $this->all(),
+            static fn(AiModelEntity $m): bool => $m->isEnabled() && in_array('video', (array) ($m->getFacts()['input'] ?? []), true),
+        ));
+    }
+
     /** A model a company may use in its conversation, by its public or internal key: offered, and able to converse. */
     public function forConversation(WorkspaceEntity $workspace, string $key): ?AiModelEntity
     {

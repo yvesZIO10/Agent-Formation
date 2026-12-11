@@ -9480,5 +9480,10 @@
   "Its key, and the studio running on the server: without both, no film is made.": "Sa clé, et l’atelier lancé sur le serveur : sans les deux, aucun film n’est fabriqué.",
   "See the status": "Voir le statut",
   "Studio of the films": "Atelier",
-  "The desktop agents reach Claude through the platform: this key stays here and never reaches them. The film studio works with it too.": "Les agents de bureau joignent Claude par la plateforme : cette clé reste ici et ne leur parvient jamais. L’atelier de films travaille aussi avec elle."
+  "The desktop agents reach Claude through the platform: this key stays here and never reaches them. The film studio works with it too.": "Les agents de bureau joignent Claude par la plateforme : cette clé reste ici et ne leur parvient jamais. L’atelier de films travaille aussi avec elle.",
+  "Video reading": "Lecture des vidéos",
+  "Video reading model": "Modèle de lecture vidéo",
+  "None: videos are only transcribed": "Aucun : les vidéos sont seulement transcrites",
+  "Watches the videos joined in the chat, image and sound, and writes their reference sheet: shots, words, music, style. The chat model works from it.": "Regarde les vidéos jointes au chat, image et son, et écrit leur fiche de référence : plans, paroles, musique, style. Le modèle du chat travaille à partir d'elle. Seuls les modèles du catalogue qui lisent la vidéo sont proposés.",
+  "Choose a model that can watch a video.": "Choisis un modèle qui sait regarder une vidéo."
 }
