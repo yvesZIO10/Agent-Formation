@@ -71,6 +71,51 @@ final class FilmStudioTest extends AgentTestCase
         }
     }
 
+    /** The scenario is a document of the canvas: its creator rewrites it there, and the studio follows their text. */
+    public function testTheCreatorRewritesTheScenarioAndTheStudioFollowsIt(): void
+    {
+        $em = $this->service(EntityManagerInterface::class);
+        $conversation = new ConversationEntity($this->c->workspace, $this->c->owner, 'Film corrigé');
+        $em->persist($conversation);
+        $em->flush();
+        /** @var MakeFilmTool $tool */
+        $tool = $this->service(MakeFilmTool::class);
+        $tool->call($conversation, $this->c->owner, ['title' => 'Corrigé', 'brief' => 'Un film court.', 'style' => 'instruction-manual']);
+        $id = $this->json($this->studio('/jobs/next'))['id'];
+        $rewrite = fn(string $text): ResponseInterface => $this->request(
+            'POST',
+            "/api/workspaces/{$this->c->id()}/media/$id/film/scenario",
+            $this->c->owner,
+            ['text' => $text],
+        );
+        self::assertSame(409, $rewrite('# Trop tôt')->getStatusCode(), 'no scenario to rewrite yet');
+        $plan = ['treatment' => '# Écrit par l\'atelier', 'bilan' => ['session' => self::SESSION]];
+        $this->studio("/jobs/$id/plan", $plan);
+
+        self::assertSame(409, $rewrite('  ')->getStatusCode(), 'never an empty scenario');
+        self::assertSame(409, $rewrite(str_repeat('a', FilmJobs::MAX_PLAN_BYTES + 1))->getStatusCode());
+        self::assertSame(200, $rewrite("# Écrit par le créateur\n\nPlan 1.")->getStatusCode());
+        $saved = $this->seen($id);
+        self::assertSame(['review', 2, "# Écrit par le créateur\n\nPlan 1."], [$saved['stage'], $saved['plan']['version'], $saved['plan']['text']]);
+        $rewrite("# Écrit par le créateur\n\nPlan 1.");
+        self::assertSame(2, $this->seen($id)['plan']['version'], 'the same text is no new version');
+
+        // A change asked in the thread after that: the studio starts from the text of the creator, then its own counts again.
+        [$conversation, $owner] = $this->again($conversation);
+        $tool->call($conversation, $owner, ['title' => 'Corrigé', 'brief' => 'Ajoute un plan.', 'revise_plan' => true]);
+        $revise = $this->json($this->studio('/jobs/next'));
+        self::assertStringStartsWith('Ajoute un plan.', $revise['brief']);
+        self::assertStringContainsString("# Écrit par le créateur\n\nPlan 1.", $revise['brief']);
+        $this->studio("/jobs/$id/plan", ['treatment' => '# Récrit par l\'atelier'] + $plan);
+
+        // Rewritten once more, then validated: the film is made from that text.
+        self::assertSame(200, $rewrite('# Le dernier mot du créateur')->getStatusCode());
+        self::assertSame(200, $this->decide($id, 'validate')->getStatusCode());
+        self::assertSame(409, $rewrite('# Trop tard')->getStatusCode(), 'validated: the scenario no longer changes');
+        $make = $this->json($this->studio('/jobs/next'));
+        self::assertSame(['make', 'produce', '# Le dernier mot du créateur'], [$make['stage'], $make['mode'], $make['brief']]);
+    }
+
     public function testAFilmIsPlannedValidatedMadePreparedThenRetouched(): void
     {
         $em = $this->service(EntityManagerInterface::class);
