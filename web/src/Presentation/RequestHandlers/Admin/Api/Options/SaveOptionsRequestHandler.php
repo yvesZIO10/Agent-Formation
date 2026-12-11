@@ -291,7 +291,8 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
                 $ai[$key] = null;
                 continue;
             }
-            if (!in_array($val, $allowed, true)) {
+            // The fast helpers turn thinking off, which Fable refuses.
+            if (!in_array($val, $allowed, true) || ($key === 'model_fast' && str_starts_with($val, 'claude-fable'))) {
                 throw new UnprocessableEntityException('Choose an enabled AI model of the list.', "ai.{$key}");
             }
             $ai[$key] = $val;

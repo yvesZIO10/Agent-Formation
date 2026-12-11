@@ -376,7 +376,7 @@ final class ConversationTest extends HttpTestCase
         $models = "/api/workspaces/{$this->a->id()}/conversation-models";
 
         // The keys a company reads are neutral (#322): never the name of a supplier.
-        self::assertSame(['demobox-fast', 'demobox-standard', 'demobox-deep'], array_column($this->json($this->request('GET', $models, $this->a->creator))['data'], 'key'));
+        self::assertSame(['demobox-fast', 'demobox-standard', 'demobox-deep', 'demobox-fable'], array_column($this->json($this->request('GET', $models, $this->a->creator))['data'], 'key'));
         self::assertSame(400, $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Un', 'model' => 'openai/gpt-test'])->getStatusCode());
 
         // A request clears the entity manager: the model is read again.
@@ -384,13 +384,13 @@ final class ConversationTest extends HttpTestCase
         $model->offerTo([(string) $this->a->subscription->getPlan()->getPlan()?->getId()]);
         $this->em()->flush();
         $listed = $this->json($this->request('GET', $models, $this->a->creator))['data'];
-        self::assertSame([AiModels::publicKey($model), ['low', 'medium', 'high']], [$listed[3]['key'], $listed[3]['efforts']]);
-        self::assertStringNotContainsString('openai', $listed[3]['key']);
+        self::assertSame([AiModels::publicKey($model), ['low', 'medium', 'high']], [$listed[4]['key'], $listed[4]['efforts']]);
+        self::assertStringNotContainsString('openai', $listed[4]['key']);
 
         $model = $this->em()->find(AiModelEntity::class, $model->getId());
         $model->configure(null, null, false, null, null, null);
         $this->em()->flush();
-        self::assertCount(3, $this->json($this->request('GET', $models, $this->a->creator))['data'], 'A model turned off leaves every plan.');
+        self::assertCount(4, $this->json($this->request('GET', $models, $this->a->creator))['data'], 'A model turned off leaves every plan.');
     }
 
     public function testAnotherModelDoesNotGetTheReasoningOfThePreviousOne(): void
