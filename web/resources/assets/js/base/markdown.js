@@ -4,6 +4,7 @@ import { Remarkable } from 'remarkable';
 import { getHighlighter, normalizeHighlightLanguage } from '../base/highlight.js';
 import { linkify } from 'remarkable/linkify';
 import { __ } from '../base/translate.js';
+import { isSameOriginUrl } from './safe-urls';
 
 const hljs = getHighlighter();
 
@@ -391,6 +392,7 @@ function buildVideoFigure(embed, caption = '') {
 
 export function markdownToHtml(text, animate = false, scope = '', options = {}) {
     const nativeCode = Boolean(options?.nativeCode);
+    const localImages = Boolean(options?.localImages);
     // Preprocess the text to handle KaTeX blocks
     text = preprocessKaTeX(text);
 
@@ -399,7 +401,7 @@ export function markdownToHtml(text, animate = false, scope = '', options = {}) 
     // Parse HTML into a DOM tree
     let elem = document.createElement('div');
     elem.innerHTML = html;
-    sanitizeRenderedMarkdown(elem);
+    sanitizeRenderedMarkdown(elem, localImages);
     scopeFootnotes(elem, scope);
     labelFootnoteBackrefs(elem);
 
@@ -602,8 +604,8 @@ export function markdownToHtml(text, animate = false, scope = '', options = {}) 
 }
 
 /** Product React UI helper: real highlighted code blocks + copy button + scrollable tables + KaTeX. */
-export function markdownToProductHtml(text, scope = '') {
-    return markdownToHtml(text || '', false, scope, { nativeCode: true });
+export function markdownToProductHtml(text, scope = '', options = {}) {
+    return markdownToHtml(text || '', false, scope, { nativeCode: true, ...options });
 }
 
 /** `fn1`, `fnref1`, `fnref1:1` — everything Remarkable's footnote rule emits. */
@@ -682,10 +684,21 @@ function labelFootnoteBackrefs(root) {
     });
 }
 
-function sanitizeRenderedMarkdown(root) {
+function sanitizeRenderedMarkdown(root, localImages = false) {
     root.querySelectorAll(
         'script,style,iframe,object,embed,form,input,button,textarea,select,meta,link,base'
     ).forEach((element) => element.remove());
+
+    if (localImages) {
+        // Text written by the assistant: an image from another site would be
+        // fetched with whatever a booby-trapped document put in its address (a
+        // data leak without a click). Images of this site only; the rest, its words.
+        root.querySelectorAll('img').forEach((img) => {
+            if (!isSameOriginUrl(img.getAttribute('src'))) {
+                img.replaceWith(document.createTextNode(img.getAttribute('alt') || ''));
+            }
+        });
+    }
 
     root.querySelectorAll('*').forEach((element) => {
         for (const attribute of [...element.attributes]) {
@@ -707,7 +720,8 @@ function sanitizeRenderedMarkdown(root) {
 
 function isSafeRenderedUrl(value, allowMail = false) {
     const trimmed = String(value || '').trim();
-    if (trimmed === '' || trimmed.startsWith('#') || trimmed.startsWith('/')) {
+    // A path of this site; //host and /\host are other sites, judged below.
+    if (trimmed === '' || trimmed.startsWith('#') || (trimmed.startsWith('/') && !/^\/[\/\\]/.test(trimmed))) {
         return true;
     }
 

@@ -38,12 +38,13 @@ class LearnerSopsRequestHandler extends WorkspaceApi implements RequestHandlerIn
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
         $workspace = $this->ac->getLearningWorkspace($user, $request->getAttribute('id'));
-        $wsRole = $this->ac->roleOf($user, $workspace)?->value ?? 'learner';
+        // A buyer reaches the learning space, never its SOPs: null, not a learner.
+        $wsRole = $this->ac->roleOf($user, $workspace)?->value;
         $kid = $request->getAttribute('kid');
 
         try {
             if (is_string($kid) && $kid !== '') {
-                return new JsonResponse(['data' => $this->knowledge->getLearnerSop($workspace, $kid)]);
+                return new JsonResponse(['data' => $this->knowledge->getLearnerSop($workspace, $kid, $wsRole)]);
             }
 
             return new JsonResponse(['data' => $this->sop->listAccessibleSops($workspace, $user, $wsRole)]);

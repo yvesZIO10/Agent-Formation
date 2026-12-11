@@ -67,6 +67,15 @@ final class FederatedIdentityService
                 return $user;
             }
 
+            // A new link or a new account takes the provider's word for the
+            // address: only a verified one, never a mere contact hint.
+            if (!$profile->emailVerified) {
+                throw new UnverifiedProviderEmailException(
+                    'The identity provider did not verify the email address.'
+                );
+            }
+            $email = new Email($profile->email);
+
             if ($transaction->linkUserId !== null) {
                 /** @var UserEntity $user */
                 $user = $this->dispatcher->dispatch(
@@ -75,7 +84,7 @@ final class FederatedIdentityService
             } else {
                 try {
                     $this->dispatcher->dispatch(
-                        new ReadUserCommand(new Email($profile->email))
+                        new ReadUserCommand($email)
                     );
                     throw new AccountLinkRequiresReauthenticationException(
                         'An existing account must be reauthenticated before linking.'
@@ -132,8 +141,9 @@ final class FederatedIdentityService
         string $provider,
         FederatedIdentityProfile $profile,
     ): void {
-        // Entra verifies tid/oid, but email and preferred_username are contact
-        // hints. New accounts use our normal mailbox verification workflow.
+        // Entra verifies tid/oid but not the e-mail: an identity already linked
+        // by its subject still signs in, nothing new is linked or created
+        // from an unverified address (see resolve()).
         if (!$profile->emailVerified && $provider !== 'microsoft') {
             throw new UnverifiedProviderEmailException(
                 'The identity provider did not verify the email address.'
@@ -150,7 +160,9 @@ final class FederatedIdentityService
         ) {
             throw new InvalidArgumentException('Incomplete provider identity.');
         }
-
-        new Email($profile->email);
+        // Absent from some Entra tokens: then only an existing link can sign in.
+        if ($profile->email !== '') {
+            new Email($profile->email);
+        }
     }
 }

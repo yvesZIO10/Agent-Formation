@@ -73,6 +73,10 @@ class TrackingRequestHandler extends WorkspaceApi implements
             if ($teams !== null && array_filter($teams, static fn(TeamEntity $team): bool => $team->hasMember($learner->getId())) === []) {
                 throw new NotFoundException(param: 'user');
             }
+            // A lead follows their team, not their own quiz: another manager grants them an attempt.
+            if ($teams !== null && $learner->getId()->equals($user->getId())) {
+                throw new HttpException(message: 'Un responsable de l’entreprise doit vous accorder cet essai.', statusCode: StatusCode::FORBIDDEN, errorCode: 'self_grant');
+            }
             try {
                 $this->attempts->grant($lesson, $learner, $user);
             } catch (RuntimeException $refused) {

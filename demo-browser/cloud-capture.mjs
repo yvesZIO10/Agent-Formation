@@ -534,6 +534,9 @@ export async function runCloudCapture({
     body,
     getBrowser,
     validateNavigationUrl,
+    makeRequestGuard,
+    watchFrames,
+    egressProxy,
     pageGuardScript,
     safeKeys,
 }) {
@@ -587,6 +590,9 @@ export async function runCloudCapture({
     try {
         const contextOptions = {
             viewport: { width, height },
+            // A service worker's requests would escape the request guard.
+            serviceWorkers: 'block',
+            proxy: egressProxy,
             deviceScaleFactor: 1,
             locale: typeof body.locale === 'string' && /^[a-z]{2}(-[A-Z]{2})?$/.test(body.locale) ? body.locale : 'fr-FR',
             acceptDownloads: false,
@@ -610,8 +616,14 @@ export async function runCloudCapture({
         // If an authenticated run redirects to an external public SSO/login host, capture it cleanly
         // so we return `auth_required: true` (needs_reauth + C18) instead of a raw network error.
         let detectedAuthRedirect = null;
+        // Frames, images, scripts and fetches of the page: never the private network either.
+        const allowedRequest = makeRequestGuard();
         await context.route('**/*', async (route) => {
             const req = route.request();
+            if (!(await allowedRequest(req.url()))) {
+                await route.abort('blockedbyclient');
+                return;
+            }
             if (req.isNavigationRequest() && req.frame() === context.pages()[0]?.mainFrame()) {
                 const reqUrl = req.url();
                 // 1. Absolute SSRF firewall (private IPs, localhost, metadata) — never bypassed.
@@ -646,6 +658,7 @@ export async function runCloudCapture({
         });
 
         const page = await context.newPage();
+        watchFrames(page, allowedRequest);
         page.on('dialog', async (dialog) => {
             try { await dialog.accept(); } catch {}
         });

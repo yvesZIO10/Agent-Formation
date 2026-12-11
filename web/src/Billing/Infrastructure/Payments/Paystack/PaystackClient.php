@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Billing\Infrastructure\Payments\Paystack;
 
 use Billing\Infrastructure\Payments\Exceptions\PaymentException;
+use Billing\Infrastructure\Payments\Exceptions\UnknownOutcomeException;
 use Easy\Container\Attributes\Inject;
 use JsonException;
 use Psr\Http\Client\ClientExceptionInterface;
@@ -39,7 +40,8 @@ class PaystackClient
     /**
      * @param array<string,mixed>|null $body
      * @return array{0:int,1:object} The HTTP status and the decoded answer.
-     * @throws PaymentException When the outcome is unknown: nothing came back that can be read.
+     * @throws UnknownOutcomeException When the outcome is unknown: nothing came back that can be read.
+     * @throws PaymentException When Paystack is not configured: nothing was sent.
      */
     public function send(string $method, string $path, ?array $body = null): array
     {
@@ -60,11 +62,11 @@ class PaystackClient
             $response = $this->http->sendRequest($request);
             $decoded = json_decode((string) $response->getBody(), false, 32, JSON_THROW_ON_ERROR);
         } catch (ClientExceptionInterface | JsonException $error) {
-            throw new PaymentException('Paystack could not be reached', previous: $error);
+            throw new UnknownOutcomeException('Paystack could not be reached', previous: $error);
         }
 
         if (!is_object($decoded)) {
-            throw new PaymentException('Invalid answer from Paystack');
+            throw new UnknownOutcomeException('Invalid answer from Paystack');
         }
 
         return [$response->getStatusCode(), $decoded];

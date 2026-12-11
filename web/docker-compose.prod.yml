@@ -46,6 +46,12 @@ services:
         condition: service_healthy
 
   # Local only: the bucket is R2 and the e-mails leave by the SMTP server.
+  # The videos live outside here (MEDIA_S3_ENDPOINT): the demo browser, which opens
+  # pages chosen by clients, reaches the application and the internet, nothing else.
+  demo-browser:
+    networks:
+      - browser_isolated
+
   storage:
     profiles: [local]
   mailpit:

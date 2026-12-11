@@ -8,7 +8,11 @@ use InvalidArgumentException;
 
 class Password
 {
+    /** Accepted when checking a password, so a longer one set before still works. */
     public const MAX_BYTES = 128;
+
+    /** What the hash reads: a new password may not be longer. */
+    public const HASHED_BYTES = 72;
 
     public readonly null|string $value;
 

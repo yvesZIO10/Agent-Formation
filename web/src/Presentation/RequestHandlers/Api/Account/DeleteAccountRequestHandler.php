@@ -20,6 +20,7 @@ use Shared\Infrastructure\CommandBus\Exception\NoHandlerFoundException;
 use Shared\Infrastructure\Tenancy\WorkspaceScope;
 use Presentation\Response\JsonResponse;
 use User\Application\Commands\DeleteAccountCommand;
+use User\Application\Services\AuthenticationRateLimiter;
 use User\Domain\Entities\UserEntity;
 use User\Domain\Exceptions\AccountDeletionBlockedException;
 use User\Domain\Exceptions\InvalidPasswordException;
@@ -33,6 +34,7 @@ class DeleteAccountRequestHandler extends AccountApi implements
         private Validator $validator,
         private Dispatcher $dispatcher,
         private WorkspaceScope $scope,
+        private AuthenticationRateLimiter $rateLimiter,
         #[Inject('option.site.allow_account_deletion')]
         private bool $allowAccountDeletion = false,
     ) {
@@ -55,6 +57,10 @@ class DeleteAccountRequestHandler extends AccountApi implements
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
         $this->validateRequest($request, $user);
+
+        if ($this->rateLimiter->consumeReauthentication((string) $user->getId()->getValue()) > 0) {
+            throw new HttpException('Too many requests. Please try again later.', StatusCode::TOO_MANY_REQUESTS);
+        }
 
         $payload = (object) ($request->getParsedBody() ?? []);
         $password = isset($payload->password) ? (string) $payload->password : null;

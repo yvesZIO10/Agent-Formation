@@ -23,6 +23,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Ramsey\Uuid\Uuid;
 use RuntimeException;
+use Shared\Infrastructure\Security\PersistentRateLimiter;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -41,6 +42,7 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
         private Connection $db,
         private Credits $credits,
         private LiveVoices $voices,
+        private PersistentRateLimiter $limiter,
     ) {
     }
 
@@ -73,6 +75,14 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
         if (trim((string) ($body['sdp'] ?? '')) === '' && !$google) {
             return new JsonResponse(['transport' => 'webrtc']);
         }
+        // Audit sécurité du 11/12: a buyer of the market spends the seller's credit; a call now and then, not a script.
+        if (!$this->limiter->consume('live-voice-open', $user->getId()->getValue()->toString(), LiveVoices::OPENS_LIMIT, LiveVoices::OPENS_WINDOW)->allowed) {
+            throw new HttpException(
+                message: 'Trop de sessions vocales ouvertes en peu de temps : réessayez dans quelques minutes.',
+                statusCode: StatusCode::TOO_MANY_REQUESTS,
+                errorCode: 'too_many_voice_sessions',
+            );
+        }
         $courses = $this->assistant->readableIn($workspace, $user);
         [$course, $lesson] = $this->resolveScope($body, $courses, $workspace);
         $ctx = $this->assistant->voiceContext($workspace, $user, $courses, $course, $lesson);
@@ -88,7 +98,7 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
                 errorCode: 'voice_unavailable',
             );
         }
-        $session['voice_id'] = $this->voices->open($workspace, $user, LiveSessions::meteredModel($session));
+        $session['voice_id'] = $this->voices->open($workspace, $user, LiveSessions::meteredModel($session), call: $session['call'] ?? null);
 
         return new JsonResponse(LiveSessions::toClientPayload($session));
     }

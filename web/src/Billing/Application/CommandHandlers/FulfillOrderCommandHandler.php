@@ -6,12 +6,17 @@ namespace Billing\Application\CommandHandlers;
 
 use Billing\Application\Commands\FulfillOrderCommand;
 use Billing\Application\Services\Credits;
+use Billing\Domain\Entities\CouponEntity;
+use Billing\Domain\Entities\OrderEntity;
 use Billing\Domain\Entities\SubscriptionEntity;
 use Billing\Domain\Events\OrderFulfilledEvent;
 use Billing\Domain\Events\SubscriptionCreatedEvent;
 use Billing\Domain\Exceptions\AlreadyFulfilledException;
+use Billing\Domain\Exceptions\CouponVoidType;
+use Billing\Domain\Exceptions\InvalidCouponException;
 use Billing\Domain\Exceptions\OrderNotFoundException;
 use Billing\Domain\Exceptions\InvalidOrderStateException;
+use Billing\Domain\Repositories\CouponRepositoryInterface;
 use Billing\Domain\Repositories\OrderRepositoryInterface;
 use Billing\Domain\ValueObjects\OrderStatus;
 use DateTimeImmutable;
@@ -25,6 +30,7 @@ class FulfillOrderCommandHandler
         private OrderRepositoryInterface $repo,
         private EventDispatcherInterface $dispatcher,
         private Credits $credits,
+        private CouponRepositoryInterface $coupons,
         #[Inject('option.billing.trial_without_payment')]
         private ?bool $trialWithoutPayment = null,
     ) {
@@ -33,6 +39,7 @@ class FulfillOrderCommandHandler
     /**
      * @throws OrderNotFoundException
      * @throws InvalidOrderStateException
+     * @throws InvalidCouponException
      */
     public function handle(FulfillOrderCommand $cmd): SubscriptionEntity
     {
@@ -57,8 +64,9 @@ class FulfillOrderCommandHandler
         $previous = $ws->getSubscription();
 
         if ($order->isForSeats()) {
-            // Seats added during the period: they join the subscription, paid, at once.
-            if ($previous === null) {
+            // Seats added during the period: they join the subscription, paid, at once. Priced at the prorata of
+            // the days left, they are refused on a period extended or replaced since, where they cost more.
+            if ($previous === null || $order->getSubtotal()->value < $order->seatsPriceOn($previous)) {
                 throw new InvalidOrderStateException($order, OrderStatus::COMPLETED);
             }
             $previous->addSeats($order->getCreatorSeats(), $order->getLearnerSeats());
@@ -78,6 +86,11 @@ class FulfillOrderCommandHandler
             $this->dispatcher->dispatch(new OrderFulfilledEvent($order));
 
             return $previous;
+        }
+
+        $coupon = $order->getCoupon();
+        if ($coupon !== null) {
+            $this->redeem($order, $coupon);
         }
 
         $subs = SubscriptionEntity::createFromOrder($order);
@@ -109,5 +122,22 @@ class FulfillOrderCommandHandler
         $this->dispatcher->dispatch($event);
 
         return $subs;
+    }
+
+    /**
+     * A coupon counts here, once its order is paid, in the transaction that fulfils it. Once per workspace: a
+     * second order prepared before the first was paid is refused too. Never past its limit for an order that cost
+     * nothing; paid with money, an order whose last use was taken meanwhile keeps the price it was offered.
+     *
+     * @throws InvalidCouponException
+     */
+    private function redeem(OrderEntity $order, CouponEntity $coupon): void
+    {
+        $used = $this->repo->filterByWorkspace($order->getWorkspace())->filterByCoupon($coupon)
+            ->filterByStatus(OrderStatus::COMPLETED)->count() > 0;
+
+        if ($used || (!$this->coupons->redeem($coupon) && $order->getExternalId()->value === null)) {
+            throw new InvalidCouponException($coupon, CouponVoidType::REDEMPTION_LIMIT);
+        }
     }
 }

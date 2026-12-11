@@ -6,6 +6,7 @@ namespace Cron\Domain\Events;
 
 use Assistant\Application\KnowledgeIndex;
 use Assistant\Application\UnansweredQuestions;
+use Billing\Application\Services\LiveVoices;
 use Cron\Infrastructure\Listeners\CalculateMRR;
 use Cron\Infrastructure\Listeners\ChargeStorage;
 use Cron\Infrastructure\Listeners\CheckWorkstationHealth;
@@ -57,6 +58,8 @@ use Learning\Application\Reminders;
 #[Listener(ScoreAbandonedLiveSessions::class)]
 // Each company pays a day of its files, once a day (crédit unifié, PR 3b).
 #[Listener(ChargeStorage::class)]
+// The live voices whose screen went silent, or past their cap: paid up to now and hung up (audit sécurité du 11/12).
+#[Listener(LiveVoices::class)]
 // The serious errors, in one e-mail every 15 minutes at most (mise en service pilote, PR 4).
 #[Listener(SendAlerts::class)]
 // Record the heartbeat before any worker evaluates scheduler health. A worker

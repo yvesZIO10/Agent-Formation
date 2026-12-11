@@ -162,8 +162,8 @@ class OrderEntity implements WorkspaceScoped
         $this->createdAt = new DateTimeImmutable();
         $this->workspace = $workspace;
         $this->plan = $plan instanceof PlanEntity ? $plan->getSnapshot() : $plan;
+        // Validated only: a use counts once the order is paid (FulfillOrderCommandHandler), never for an estimate.
         $this->coupon = $coupon;
-        $coupon?->countRedemption();
         $this->creatorSeats = $creatorSeats;
         $this->learnerSeats = $learnerSeats;
         $this->subtotal = $this->plan->seatsPrice($creatorSeats, $learnerSeats);
@@ -179,14 +179,24 @@ class OrderEntity implements WorkspaceScoped
             throw new DomainException('Seats are added one at least.');
         }
 
-        $plan = $subscription->getPlan();
         $order = self::during($subscription, $currency, self::SEATS);
         $order->creatorSeats = $creators;
         $order->learnerSeats = $learners;
-        $order->subtotal = $creators * $subscription->prorataOf($plan->getPrice()->value)
-            + $learners * $subscription->prorataOf($plan->getLearnerSeatPrice());
+        $order->subtotal = $order->seatsPriceOn($subscription);
 
         return $order;
+    }
+
+    /**
+     * What the seats of this order cost on this subscription, at the prorata of what was left of its paid period
+     * when the order was made. On a period extended or replaced since, the same seats cost more.
+     */
+    public function seatsPriceOn(SubscriptionEntity $subscription): int
+    {
+        $plan = $subscription->getPlan();
+
+        return $this->creatorSeats * $subscription->prorataOf($plan->getPrice()->value, $this->createdAt)
+            + $this->learnerSeats * $subscription->prorataOf($plan->getLearnerSeatPrice(), $this->createdAt);
     }
 
     /**

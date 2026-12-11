@@ -15,6 +15,7 @@ import { markdown, wordExtensions } from './extensions.js';
 import { BLOCKS, BlockHandle, BubbleBar, RoleMention, SlashCommand } from './menus.jsx';
 import { fromMarkdown, sameGestures, ScenarioError, toMarkdown } from './scenario-doc.js';
 import { VideoCanvas } from './VideoCanvas.jsx';
+import { OUTSIDE_IMAGE } from '../../base/safe-urls';
 
 /** The statuses where the creator may change the scenario: the agent is not on it. */
 const CORRECTABLE = ['proposed', 'validated'];
@@ -79,9 +80,6 @@ function VersionPicker({ versions, shown, onShow }) {
         </DropdownMenu>
     );
 }
-
-/** An image of a text is shown only from this site: a document cannot make the page call out (no tracking). */
-const OUTSIDE_IMAGE = /!\[[^\]]*\]\((?!\/)[^)]*\)/g;
 
 /**
  * The page of a document: the block editor itself, read only, so that what

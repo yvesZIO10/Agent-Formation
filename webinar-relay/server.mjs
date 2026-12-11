@@ -12,7 +12,8 @@ const HOST_BRIDGE_HTML = fs.readFileSync(path.join(__dirname, 'host-bridge.html'
 
 const PORT = Number(process.env.PORT || 3200);
 const CHROMIUM_PATH = process.env.CHROMIUM_PATH || '/usr/bin/chromium';
-const RELAY_SECRET = (process.env.WEBINAR_RELAY_SECRET || process.env.DEMO_BROWSER_SECRET || process.env.JWT_TOKEN || '').trim();
+// A secret of its own: the relay never falls back to the session key of the platform (JWT_TOKEN).
+const RELAY_SECRET = (process.env.WEBINAR_RELAY_SECRET || '').trim();
 const PLATFORM_URL = (process.env.PLATFORM_URL || 'http://app:8080').replace(/\/+$/, '');
 const MAX_ROOMS = Math.max(1, Number(process.env.WEBINAR_RELAY_MAX_ROOMS || 20));
 const EMPTY_ROOM_GRACE_MS = Math.max(5_000, Number(process.env.WEBINAR_RELAY_EMPTY_GRACE_MS || 60_000));
@@ -59,7 +60,8 @@ function verifyJoinTicket(ticket, expectedRoomKey) {
         webinarId: String(payload.webinar_id),
         participantId: String(payload.participant_id),
         name: String(payload.name || 'Participant').slice(0, 120),
-        firstName: String(payload.first_name || payload.name || 'Participant').split(/\s+/)[0].slice(0, 60),
+        // Spoken by the model inside its instructions: letters only, never words for it to obey.
+        firstName: String(payload.first_name || payload.name || '').split(/\s+/)[0].replace(/[^\p{L}\p{M}'’.-]/gu, '').slice(0, 40) || 'Participant',
         role: payload.role === 'host' ? 'host' : 'attendee',
         isDryRun: Boolean(payload.is_dry_run),
     };

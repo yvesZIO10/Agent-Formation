@@ -160,7 +160,15 @@ final class WebinarLiveSessionTest extends AgentTestCase
         ]);
         self::assertSame(503, $noKey->getStatusCode(), (string) $noKey->getBody());
 
-        // Stop-word-filtered `search_knowledge` finds chunks matching meaningful words ("facture"), not stop-word "comment".
+        // A tool this agent was not given is refused, even called straight by the public client (422).
+        $notGiven = $this->request('POST', "/api/public/webinars/$slug/live/tools", null, [
+            'token' => $token,
+            'name' => 'complete_onboarding_step',
+            'arguments' => ['status' => 'completed'],
+        ]);
+        self::assertSame(422, $notGiven->getStatusCode(), (string) $notGiven->getBody());
+
+        // `search_knowledge` reads only the sources chosen for this agent: none chosen, a company course stays out of reach.
         $courseResp = $this->request('POST', "$this->base/courses", $this->c->creator, ['title' => 'Compta']);
         self::assertSame(201, $courseResp->getStatusCode(), (string) $courseResp->getBody());
         $courseId = $this->json($courseResp)['data']['id'];
@@ -175,9 +183,8 @@ final class WebinarLiveSessionTest extends AgentTestCase
             'arguments' => ['query' => 'Comment annuler une facture ?'],
         ]);
         self::assertSame(200, $kbResp->getStatusCode(), (string) $kbResp->getBody());
-        $kbMatches = $this->json($kbResp)['data']['output']['matches'];
-        self::assertNotEmpty($kbMatches);
-        self::assertStringContainsString('avoir', $kbMatches[0]['excerpt']);
+        self::assertSame([], $this->json($kbResp)['data']['output']['matches']);
+        self::assertStringNotContainsString('avoir', (string) $kbResp->getBody());
 
         // 6. Conclude webinar marks left_at and returns conclusion stage command + CTA.
         $conclude = $this->request('POST', "/api/public/webinars/$slug/live/tools", null, [
@@ -188,5 +195,30 @@ final class WebinarLiveSessionTest extends AgentTestCase
         self::assertSame(200, $conclude->getStatusCode(), (string) $conclude->getBody());
         self::assertSame('conclude', $this->json($conclude)['data']['stage_command']['action']);
         self::assertNotNull($this->connection()->fetchOne("SELECT left_at FROM webinar_registration WHERE email = 'participant@client.test'"));
+
+        // Concluding again (the hang-up after the agent, a replay) redoes nothing and returns the result kept.
+        $again = $this->request('POST', "/api/public/webinars/$slug/live/tools", null, [
+            'token' => $token,
+            'name' => 'conclude_webinar',
+            'arguments' => ['summary' => 'Encore'],
+        ]);
+        self::assertSame(200, $again->getStatusCode(), (string) $again->getBody());
+        self::assertSame('conclude', $this->json($again)['data']['stage_command']['action']);
+        self::assertSame(
+            $this->json($conclude)['data']['stage_command']['qualification_score'],
+            $this->json($again)['data']['stage_command']['qualification_score'],
+        );
+        self::assertSame(1, (int) $this->connection()->fetchOne(
+            "SELECT COUNT(*) FROM webinar_live_turn t JOIN webinar_registration r ON r.id = t.registration_id
+             WHERE r.email = 'participant@client.test' AND t.kind = 'concluded'",
+        ));
+
+        // The room writes what is said, never a stage turn such as the conclusion (422).
+        $forged = $this->request('POST', "/api/public/webinars/$slug/live/turns", null, [
+            'token' => $token,
+            'kind' => 'concluded',
+            'content' => 'Fin',
+        ]);
+        self::assertSame(422, $forged->getStatusCode(), (string) $forged->getBody());
     }
 }

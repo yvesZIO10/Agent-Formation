@@ -7,7 +7,9 @@
  */
 $t = $doc['theme'];
 $accentHex = (string) ($t['accent'] ?? '#fa5d19');
-$css = static fn(string $text): string => '"' . addcslashes(str_replace(["\r", "\n"], ' ', $text), "\"\\") . '"';
+// A CSS string inside <style>: quotes and backslashes escaped, and "<" written \3c so a
+// title holding </style> cannot close the style element.
+$css = static fn(string $text): string => '"' . str_replace('<', '\\3c ', addcslashes(str_replace(["\r", "\n"], ' ', $text), "\"\\")) . '"';
 $shown = array_filter($doc['steps'], static fn(array $s): bool => !isset($s['layout']['in']));
 $last = $doc['steps'] === [] ? null : $doc['steps'][array_key_last($doc['steps'])];
 $count = count($doc['steps']);

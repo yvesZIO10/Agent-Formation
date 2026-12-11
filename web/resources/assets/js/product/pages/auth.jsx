@@ -8,11 +8,7 @@ import { Logo, logout, ThemeToggle } from '../shell';
 import { Button } from '../ui/button';
 import { Alert, Card, badgeLink } from '../ui/misc';
 import { Checkbox } from '../ui/switch';
-
-/** Only a path of this site: the query string comes from anywhere. */
-function safeRedirect(path) {
-    return path && path.startsWith('/') && !path.startsWith('//') && !path.includes('\\') ? path : null;
-}
+import { safeRedirect } from '../../base/safe-urls';
 
 function Page({ title, description, children, footer, audience = __('For companies and their teams.') }) {
     return (

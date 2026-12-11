@@ -28,6 +28,17 @@ class WorkspaceSsoConfigEntity implements WorkspaceScoped
 
     public const DEFAULT_ROLES = ['learner', 'creator'];
 
+    /**
+     * Mail anyone can open: such a domain never proves a company.
+     * ponytail: the big public providers only; add one when a client meets another.
+     */
+    private const PUBLIC_MAIL_DOMAINS = [
+        'gmail.com', 'googlemail.com', 'msn.com', 'icloud.com', 'me.com', 'mac.com', 'aol.com',
+        'proton.me', 'protonmail.com', 'pm.me', 'mail.ru', 'mail.com', 'ymail.com', 'zoho.com',
+        'orange.fr', 'wanadoo.fr', 'free.fr', 'sfr.fr', 'laposte.net',
+    ];
+    private const PUBLIC_MAIL_FAMILIES = '/\A(?:outlook|hotmail|live|yahoo|gmx|yandex)\.[a-z]{2,3}(?:\.[a-z]{2})?\z/';
+
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]
     private Id $id;
 
@@ -99,6 +110,28 @@ class WorkspaceSsoConfigEntity implements WorkspaceScoped
         return $this->allowedDomains;
     }
 
+    /**
+     * The allowed domains the workspace has proven it owns: the domain of a verified e-mail of its owner or of
+     * an active admin, never a public mail domain. Read at each use, so a domain stops counting as soon as that
+     * e-mail changes or that admin leaves.
+     *
+     * @return list<string>
+     */
+    public function provenDomains(): array
+    {
+        $owned = $this->workspace->verifiedManagerDomains();
+
+        return array_values(array_filter(
+            $this->allowedDomains,
+            static fn(string $d): bool => in_array($d, $owned, true) && !self::isPublicMailDomain($d),
+        ));
+    }
+
+    private static function isPublicMailDomain(string $domain): bool
+    {
+        return in_array($domain, self::PUBLIC_MAIL_DOMAINS, true) || preg_match(self::PUBLIC_MAIL_FAMILIES, $domain) === 1;
+    }
+
     public function isEnforceSso(): bool
     {
         return $this->enforceSso;
@@ -143,6 +176,7 @@ class WorkspaceSsoConfigEntity implements WorkspaceScoped
         }
 
         $cleanDomains = [];
+        $owned = $this->workspace->verifiedManagerDomains();
         foreach ($domains as $d) {
             $dom = strtolower(trim($d));
             if ($dom === '') {
@@ -150,6 +184,12 @@ class WorkspaceSsoConfigEntity implements WorkspaceScoped
             }
             if (preg_match('/\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+\z/', $dom) !== 1) {
                 throw new InvalidArgumentException("Domaine e-mail invalide : {$dom}.");
+            }
+            // Turned on, it holds proven domains only; turned off, it still saves, inert.
+            if ($enabled && (!in_array($dom, $owned, true) || self::isPublicMailDomain($dom))) {
+                throw new InvalidArgumentException(
+                    "Le domaine {$dom} doit être celui de l’adresse e-mail vérifiée du propriétaire ou d’un administrateur de l’espace, et pas celui d’une messagerie publique.",
+                );
             }
             $cleanDomains[$dom] = $dom;
         }

@@ -12,6 +12,7 @@ use InvalidArgumentException;
 use Learning\Application\DemoBrowserClient;
 use RuntimeException;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
+use Shared\Infrastructure\Http\AddressGuard;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Infrastructure\Security\KeyEncryptionKeyProviderInterface;
@@ -321,12 +322,14 @@ final class CloudBrowserSessions
             || str_ends_with($host, '.localhost')
             || str_ends_with($host, '.local')
             || str_ends_with($host, '.internal')
+            || AddressGuard::isReservedHost($host)
         ) {
             throw new InvalidArgumentException('Les adresses locales ou privées ne sont pas autorisées dans le navigateur cloud.');
         }
 
         if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
-            $isPublic = filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+            // The shared guard, not filter_var: it also refuses ::7f00:1, 64:ff9b::a9fe:a9fe and 100.64.0.0/10.
+            $isPublic = AddressGuard::isPublicAddress($host);
             if (!$isPublic) {
                 throw new InvalidArgumentException('Les adresses IP locales, privées ou de métadonnées ne sont pas autorisées.');
             }

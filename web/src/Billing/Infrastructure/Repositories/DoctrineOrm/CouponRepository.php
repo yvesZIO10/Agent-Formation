@@ -14,6 +14,7 @@ use Billing\Domain\ValueObjects\CouponSortParameter;
 use Billing\Domain\ValueObjects\DiscountType;
 use Billing\Domain\ValueObjects\Status;
 use DateTimeInterface;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\NonUniqueResultException;
@@ -51,15 +52,31 @@ class CouponRepository extends AbstractRepository implements
     #[Override]
     public function remove(CouponEntity $coupon): static
     {
-        $count = $coupon->getRedemptionCount();
+        // An order points at it, paid or not (a use counts only once paid): kept, marked deleted.
+        $ordered = $this->em->getConnection()->fetchOne(
+            'SELECT 1 FROM `order` WHERE coupon_id = ? LIMIT 1',
+            [$coupon->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY],
+        );
 
-        if ($count > 0) {
+        if ($ordered !== false || $coupon->getRedemptionCount() > 0) {
             $coupon->markAsDeleted();
         } else {
             $this->em->remove($coupon);
         }
 
         return $this;
+    }
+
+    #[Override]
+    public function redeem(CouponEntity $coupon): bool
+    {
+        return $this->em->getConnection()->executeStatement(
+            'UPDATE coupon SET redemption_count = redemption_count + 1'
+            . ' WHERE id = ? AND (max_redemption_count IS NULL OR redemption_count < max_redemption_count)',
+            [$coupon->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY],
+        ) === 1;
     }
 
     #[Override]

@@ -90,7 +90,7 @@ class InternalWebinarRelayRequestHandler extends AbstractRequestHandler implemen
 
                 $session = $this->live->openSharedBroadcastSession($ctx, $sdp);
                 // Crédit unifié: the one voice of the room, paid by the minute by the company; the relay signals.
-                $session['voice_id'] = $this->voices->open($ctx['workspace'], null, $session['model']);
+                $session['voice_id'] = $this->voices->open($ctx['workspace'], null, $session['model'], call: $session['call'] ?? null);
 
                 return new JsonResponse($session, headers: ['Cache-Control' => 'no-store']);
             }

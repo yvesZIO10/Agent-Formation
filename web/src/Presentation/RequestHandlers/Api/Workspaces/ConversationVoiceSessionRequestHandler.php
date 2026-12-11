@@ -19,6 +19,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
+use Shared\Infrastructure\Security\PersistentRateLimiter;
 
 /** The voice mode opens: the browser's SDP offer goes to GPT-Live with the key of the platform, which never leaves the server. */
 #[Route(path: '/[uuid:id]/conversations/[uuid:cid]/voice/session', method: RequestMethod::POST)]
@@ -31,6 +32,7 @@ class ConversationVoiceSessionRequestHandler extends ConversationApi implements 
         private LiveSessions $sessions,
         private Credits $credits,
         private LiveVoices $voices,
+        private PersistentRateLimiter $limiter,
     ) {
     }
 
@@ -47,6 +49,14 @@ class ConversationVoiceSessionRequestHandler extends ConversationApi implements 
         if ($offer === '' && !$this->sessions->usesSocket()) {
             return new JsonResponse(['transport' => 'webrtc']);
         }
+        $user = $request->getAttribute(\User\Domain\Entities\UserEntity::class);
+        if ($user !== null && !$this->limiter->consume('live-voice-open', $user->getId()->getValue()->toString(), LiveVoices::OPENS_LIMIT, LiveVoices::OPENS_WINDOW)->allowed) {
+            throw new HttpException(
+                message: 'Trop de sessions vocales ouvertes en peu de temps : réessayez dans quelques minutes.',
+                statusCode: StatusCode::TOO_MANY_REQUESTS,
+                errorCode: 'too_many_voice_sessions',
+            );
+        }
         try {
             $session = $this->sessions->usesSocket()
                 ? $this->sessions->openGoogle($conversation)
@@ -58,7 +68,7 @@ class ConversationVoiceSessionRequestHandler extends ConversationApi implements 
                 errorCode: 'voice_unavailable',
             );
         }
-        $session['voice_id'] = $this->voices->open($workspace, $request->getAttribute(\User\Domain\Entities\UserEntity::class), LiveSessions::meteredModel($session));
+        $session['voice_id'] = $this->voices->open($workspace, $user, LiveSessions::meteredModel($session), call: $session['call'] ?? null);
 
         return new JsonResponse(LiveSessions::toClientPayload($session));
     }

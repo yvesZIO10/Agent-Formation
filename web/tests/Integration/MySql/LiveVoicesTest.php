@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\MySql;
 
 use Billing\Application\Services\LiveVoices;
+use Cron\Domain\Events\CronEvent;
 use Doctrine\DBAL\ParameterType;
 use Ramsey\Uuid\Uuid;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -70,6 +71,28 @@ final class LiveVoicesTest extends HttpTestCase
 
         $refused = $this->request('POST', "/api/workspaces/{$this->c->id()}/dictation/session", $this->c->creator, ['sdp' => "v=0\r\n"]);
         self::assertSame(402, $refused->getStatusCode(), 'no new call either');
+    }
+
+    public function testTheCronPaysUpToNowAndEndsACallWhoseScreenWentSilent(): void
+    {
+        // Audit sécurité du 11/12: a screen that never signals no longer talks for free.
+        $id = $this->voices->open($this->workspace(), $this->c->creator, 'gpt-live-1.1', call: 'live/sessions/sess_silent');
+        $this->ago($id, 5);
+
+        ($this->voices)(new CronEvent());
+
+        self::assertEqualsWithDelta(-125.0 * 5, $this->entries()[0], 2.0);
+        self::assertTrue($this->voices->signal($id, false), 'ended');
+    }
+
+    public function testAPersonHasOneCallAtATimeAmongThoseTheServerCanHangUp(): void
+    {
+        $socket = $this->voices->open($this->workspace(), $this->c->creator, 'gpt-live-1.1');
+        $first = $this->voices->open($this->workspace(), $this->c->creator, 'gpt-live-1.1', call: 'realtime/calls/rtc_first');
+        $this->voices->open($this->workspace(), $this->c->creator, 'gpt-live-1.1');
+
+        self::assertTrue($this->voices->signal($first, false), 'ended by the next one');
+        self::assertFalse($this->voices->signal($socket, false), 'no handle: ending it would only stop paying for it');
     }
 
     private function workspace(): WorkspaceEntity

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Learning\Application;
 
 use Billing\Infrastructure\Payments\Exceptions\PaymentException;
+use Billing\Infrastructure\Payments\Exceptions\UnknownOutcomeException;
 use Billing\Infrastructure\Payments\Paystack\Paystack;
 use Cron\Domain\Events\CronEvent;
 use Doctrine\DBAL\Connection;
@@ -13,6 +14,8 @@ use Easy\Container\Attributes\Inject;
 use InvalidArgumentException;
 use Psr\Log\LoggerInterface;
 use Ramsey\Uuid\Uuid;
+use Shared\Infrastructure\Email\EmailService;
+use Throwable;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -36,6 +39,7 @@ class Payouts
         #[Inject('option.market.payout_every')]
         private mixed $every = null,
         private ?LoggerInterface $logger = null,
+        private ?EmailService $emails = null,
     ) {
     }
 
@@ -170,6 +174,37 @@ class Payouts
         } else {
             $this->db->update('payout_account', $values, ['workspace_id' => $this->bytes($workspace)], ['workspace_id' => ParameterType::BINARY]);
         }
+        $this->tellOwner($workspace, $values);
+    }
+
+    /**
+     * Where the sales go changes with a session alone: the owner is told at once by e-mail, whoever did it, so that
+     * a stolen session cannot divert them unnoticed.
+     *
+     * @param array<string,mixed> $account
+     */
+    private function tellOwner(WorkspaceEntity $workspace, array $account): void
+    {
+        $owner = $workspace->getOwner();
+        $email = $owner->getEmail()?->value;
+        if ($this->emails === null || $email === null) {
+            return;
+        }
+        try {
+            $this->emails->sendTextOrFail([$email], 'Le compte de reversement de vos ventes a changé', sprintf(
+                "Bonjour %s,\n\nLes ventes de %s sur la place de marché seront désormais versées sur ce compte : %s ••••%s, au nom de %s. Modifié par %s.\n\n"
+                . "Si ce changement ne vient pas de vous, changez votre mot de passe sans attendre et corrigez le compte de reversement dans Ventes.\n",
+                $owner->getFirstName()->value,
+                $workspace->getName()->value,
+                $account['bank_name'],
+                $account['last4'],
+                $account['holder'],
+                $account['updated_by'],
+            ));
+        } catch (Throwable $error) {
+            // The account is saved: a mail that does not leave is reported, it does not undo it.
+            $this->logger?->warning('Payout account change not e-mailed', ['exception' => $error]);
+        }
     }
 
     /**
@@ -216,7 +251,8 @@ class Payouts
     }
 
     /**
-     * A failed payout sent again, under a new reference: Paystack refuses one it has seen.
+     * A failed payout sent again, under a new reference: Paystack refuses one it has seen. Failed means refused or
+     * failed for sure (see send()); taken by one click only, so that a second one sends nothing.
      *
      * @throws InvalidArgumentException
      */
@@ -228,7 +264,14 @@ class Payouts
         }
         $attempts = (int) $row['attempts'] + 1;
         $reference = 'pay-' . Uuid::fromBytes($row['id'])->toString() . '-' . $attempts;
-        $this->db->update('payout', ['attempts' => $attempts, 'reference' => $reference, 'failure' => null], ['id' => $row['id']], ['id' => ParameterType::BINARY]);
+        $claimed = $this->db->executeStatement(
+            'UPDATE payout SET status = ?, attempts = ?, reference = ?, failure = NULL WHERE id = ? AND status = ? AND attempts = ?',
+            [self::SENT, $attempts, $reference, $row['id'], self::FAILED, $attempts - 1],
+            [ParameterType::STRING, ParameterType::INTEGER, ParameterType::STRING, ParameterType::BINARY, ParameterType::STRING, ParameterType::INTEGER],
+        );
+        if ($claimed !== 1) {
+            throw new InvalidArgumentException('Ce reversement vient déjà d’être renvoyé.');
+        }
         $this->send($row['id'], $row['workspace_id'], (int) $row['amount'], $reference);
     }
 
@@ -283,29 +326,37 @@ class Payouts
         return true;
     }
 
-    /** The transfer itself; refused, the payout is marked failed with what Paystack said, for the super-admin. */
+    /**
+     * The transfer itself. Refused, the payout is marked failed with what Paystack said, for the super-admin to send
+     * it again. Gone with no clear answer, or waiting for a code by SMS, it stays sent with a note: only Paystack's
+     * word (its webhook) settles it, since a transfer under a new reference could pay the company twice.
+     */
     private function send(string $payout, string $company, int $amount, string $reference): void
     {
         $account = $this->db->fetchAssociative('SELECT * FROM payout_account WHERE workspace_id = ?', [$company], [ParameterType::BINARY]);
+        $status = self::SENT;
         $failure = null;
         $code = null;
         if ($account === false) {
-            $failure = 'The company has no payout account.';
+            [$status, $failure] = [self::FAILED, 'The company has no payout account.'];
         } else {
             try {
                 $sent = $this->paystack->transfer($account['recipient_code'], $amount, $reference, 'Ventes de la place de marché');
                 $code = $sent['code'];
-                // A code by SMS asked for each transfer stops the automatic payouts: the super-admin turns it off.
+                // A code by SMS asked for each transfer: this one waits for it, the next ones once it is turned off.
                 if ($sent['status'] === 'otp') {
-                    $failure = 'Paystack asks for an OTP for each transfer: turn it off in the Paystack dashboard.';
+                    $failure = 'Ce virement attend un code OTP : il reste en cours tant qu’il n’est ni validé ni annulé chez le prestataire de paiement. Désactivez l’OTP des virements pour les suivants.';
                 }
+            } catch (UnknownOutcomeException $unknown) {
+                $failure = 'Aucune réponse lisible à l’envoi : le virement est peut-être parti. Il reste en cours jusqu’à la confirmation du prestataire de paiement.';
+                $this->logger?->warning('Payout outcome unknown', ['reference' => $reference, 'reason' => $unknown->getMessage()]);
             } catch (PaymentException $refused) {
-                $failure = mb_substr($refused->getMessage(), 0, 255);
+                [$status, $failure] = [self::FAILED, mb_substr($refused->getMessage(), 0, 255)];
                 $this->logger?->warning('Payout refused by Paystack', ['reference' => $reference, 'reason' => $failure]);
             }
         }
         $this->db->update('payout', [
-            'status' => $failure === null ? self::SENT : self::FAILED,
+            'status' => $status,
             'failure' => $failure,
             'transfer_code' => $code,
             'sent_at' => time(),
@@ -325,7 +376,7 @@ class Payouts
         return match (true) {
             in_array($row['refund_status'], [Refunds::SENT, Refunds::PROCESSED], true) => 'refunded',
             $row['payout_id'] !== null => $paid ? 'in_payout' : 'paying',
-            $row['refund_status'] === Refunds::REQUESTED || (int) $row['paid_at'] + $this->refunds->days() * 86400 > time() => 'waiting',
+            in_array($row['refund_status'], [Refunds::REQUESTED, Refunds::PROCESSING], true) || (int) $row['paid_at'] + $this->refunds->days() * 86400 > time() => 'waiting',
             default => 'due',
         };
     }

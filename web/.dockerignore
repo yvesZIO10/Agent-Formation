@@ -1,8 +1,11 @@
 .git
 .github
 .githooks
-.env
-.env.local
+# No secrets file reaches an image (.env.media, .env.film, .env.qdrant…): the
+# containers get them at run time through env_file. Only the examples go in.
+.env*
+!.env.example
+!.env.workers.example
 node_modules
 vendor
 # Nothing of the local runtime state reaches the image (C2-50 found a local

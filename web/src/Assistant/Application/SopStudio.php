@@ -750,12 +750,16 @@ MD,
 
     /**
      * Lists all active SOPs accessible to a given workspace member (published learner-visible SOPs,
-     * SOPs shared via @roles/teams/members/organization, and the member's own drafts).
+     * SOPs shared via @roles/teams/members/organization, and the member's own drafts). None for a
+     * non-member (`$workspaceRole` null, e.g. a marketplace buyer).
      *
      * @return list<array<string,mixed>>
      */
-    public function listAccessibleSops(WorkspaceEntity $workspace, UserEntity $user, string $workspaceRole): array
+    public function listAccessibleSops(WorkspaceEntity $workspace, UserEntity $user, ?string $workspaceRole): array
     {
+        if ($workspaceRole === null) {
+            return [];
+        }
         $wid = $workspace->getId()->getValue()->getBytes();
         $meBytes = $user->getId()->getValue()->getBytes();
         $rows = $this->db->fetchAllAssociative(

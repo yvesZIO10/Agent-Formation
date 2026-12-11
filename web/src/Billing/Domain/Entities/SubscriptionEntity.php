@@ -386,15 +386,13 @@ class SubscriptionEntity implements WorkspaceScoped
         $this->reminderSentFor = null;
     }
 
-    /** Pays for the same plan before the end: the days left are not lost. */
+    /**
+     * Pays for the same plan before the end: the days left are not lost. The seats are the ones this order paid
+     * for, never more: seats added at the prorata of the last days of a period must not ride into the next one.
+     */
     public function continueAfter(self $previous): void
     {
         $this->paidUntil = $previous->paidUntil;
-        // Paying early a period of seats added meanwhile: they stay.
-        if ($previous->creatorSeats !== null && $this->creatorSeats !== null) {
-            $this->creatorSeats = max($this->creatorSeats, $previous->creatorSeats);
-            $this->learnerSeats = max((int) $this->learnerSeats, (int) $previous->learnerSeats);
-        }
         $this->extendPaidPeriod();
     }
 

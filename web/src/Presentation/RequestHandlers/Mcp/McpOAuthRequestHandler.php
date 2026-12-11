@@ -10,12 +10,14 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
+use Presentation\Middlewares\ClientIpMiddleware;
 use Presentation\Middlewares\SecurityHeadersMiddleware;
 use Presentation\Response\Response;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Domain\ProviderNames;
+use Shared\Infrastructure\Security\PersistentRateLimiter;
 use Workspace\Application\McpOAuthService;
 
 /**
@@ -26,14 +28,22 @@ use Workspace\Application\McpOAuthService;
  * - `POST /oauth/mcp/token` (OAuth 2.1 Authorization Code + PKCE S256 token endpoint)
  */
 #[Middleware(SecurityHeadersMiddleware::class)]
+#[Middleware(ClientIpMiddleware::class)]
 #[Route(path: '/.well-known/oauth-protected-resource', method: RequestMethod::GET)]
 #[Route(path: '/.well-known/oauth-authorization-server', method: RequestMethod::GET)]
 #[Route(path: '/oauth/mcp/register', method: RequestMethod::POST)]
 #[Route(path: '/oauth/mcp/token', method: RequestMethod::POST)]
 class McpOAuthRequestHandler implements RequestHandlerInterface
 {
+    /**
+     * Anyone may register a client and each one is a row: capped per network
+     * address, high enough for a team adding the connector behind one NAT.
+     */
+    public const REGISTRATIONS_PER_HOUR_IP = 30;
+
     public function __construct(
         private McpOAuthService $oauth,
+        private PersistentRateLimiter $limiter,
     ) {
     }
 
@@ -68,6 +78,20 @@ class McpOAuthRequestHandler implements RequestHandlerInterface
         $payload = $this->readPayload($request);
 
         if ($path === '/oauth/mcp/register') {
+            $ip = $request->getAttribute(ClientIpMiddleware::class);
+            $decision = $this->limiter->consume(
+                'mcp-register-ip',
+                is_string($ip) && $ip !== '' ? $ip : 'unknown',
+                self::REGISTRATIONS_PER_HOUR_IP,
+                3600,
+            );
+            if (!$decision->allowed) {
+                return $this->json([
+                    'error' => 'too_many_requests',
+                    'error_description' => 'Trop de demandes. Réessayez plus tard.',
+                ], StatusCode::TOO_MANY_REQUESTS)->withHeader('Retry-After', (string) $decision->retryAfter);
+            }
+
             try {
                 $name = is_string($payload['client_name'] ?? null) ? $payload['client_name'] : '';
                 $uris = is_array($payload['redirect_uris'] ?? null) ? $payload['redirect_uris'] : [];

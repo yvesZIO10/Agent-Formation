@@ -175,7 +175,8 @@ class LiveSessions
         $isGoogle = $provider === 'google';
         $isConvAi = $provider === 'elevenlabs';
         $payload = $session;
-        unset($payload['provider'], $payload['model']);
+        // The call is the server's handle to hang up: the screen has its own id (voice_id).
+        unset($payload['provider'], $payload['model'], $payload['call']);
         $payload['transport'] = ($isGoogle || $isConvAi) ? 'ws_live' : 'webrtc';
         if ($isGoogle && isset($session['model']) && is_string($session['model'])) {
             $payload['handshake'] = base64_encode('models/' . $session['model']);
@@ -364,7 +365,7 @@ class LiveSessions
      *
      * @param list<array<string,mixed>> $history
      * @param list<array<string,mixed>> $directExtracts
-     * @return array{sdp:string,session_id:string,model:string}
+     * @return array{sdp:string,session_id:string,model:string,call:?string}
      */
     public function openLearner(string $offer, array $history, ?string $readingContext, array $directExtracts): array
     {
@@ -500,7 +501,7 @@ class LiveSessions
      * Opens a live WebRTC voice interview session dedicated to authoring & refining a SOP in real time.
      *
      * @param array<string,mixed> $sop Full SopStudio::get() payload
-     * @return array{sdp:string,session_id:string,model:string}
+     * @return array{sdp:string,session_id:string,model:string,call:?string}
      */
     public function openSopInterview(array $sop, string $offer): array
     {
@@ -582,7 +583,7 @@ class LiveSessions
     /**
      * Opens the session with the browser's SDP offer, from `/v1/live/sessions`.
      *
-     * @return array{sdp:string,session_id:string,model:string}
+     * @return array{sdp:string,session_id:string,model:string,call:?string}
      */
     public function open(ConversationEntity $conversation, string $offer): array
     {
@@ -625,7 +626,7 @@ class LiveSessions
      * `conversation.item.input_audio_transcription.delta` and `.completed` events over the
      * `oai-events` DataChannel. Neither the API key nor the ephemeral secret ever leaves PHP.
      *
-     * @return array{sdp:string,model:string}
+     * @return array{sdp:string,model:string,call:?string} `call`: to hang up from the server, never for the screen
      */
     public function openDictation(string $offer, string $language = 'fr'): array
     {
@@ -699,10 +700,43 @@ class LiveSessions
             throw new RuntimeException('Échange audio refusé (' . $callStatus . ($error !== '' ? ' : ' . mb_substr($error, 0, 180) : '') . ').');
         }
 
+        // The call's id comes in the Location header: the server hangs up with it, not on the screen's word.
+        $location = (string) parse_url($callResponse->getHeaderLine('Location'), PHP_URL_PATH);
+
         return [
             'sdp' => $sdpAnswer,
             'model' => self::DEFAULT_TRANSCRIPTION_MODEL,
+            'call' => preg_match('#/realtime/calls/([A-Za-z0-9_-]+)\z#', $location, $id) === 1 ? self::call('realtime/calls', $id[1]) : null,
         ];
+    }
+
+    /**
+     * Hangs a call up from the server: at the screen's end, at its cap, when the company's credit runs out or when the
+     * screen stops signalling, so the provider's audio never outlives what is paid. Best effort: the provider's own
+     * limit still ends a call this fails to reach.
+     *
+     * @param string $call `realtime/calls/{id}` or `live/sessions/{id}`, as open*() return it
+     */
+    public function hangUp(string $call): void
+    {
+        $key = trim((string) $this->apiKey);
+        if ($key === '' || preg_match('#\A(realtime/calls|live/sessions)/[A-Za-z0-9_-]{1,128}\z#', $call) !== 1) {
+            return;
+        }
+        try {
+            $this->http->withHttpsOnly()->withMaxBytes(64 * 1024)->withMaxDuration(10.0)->sendRequest(
+                $this->requests->createRequest('POST', $this->baseUrl . '/v1/' . $call . '/hangup')
+                    ->withHeader('Authorization', 'Bearer ' . $key),
+            );
+        } catch (Throwable) {
+            // Unreachable now: the call ends at the provider's own limit.
+        }
+    }
+
+    /** The handle of a call to hang it up, when the provider's id is one we can put in a path. */
+    private static function call(string $kind, string $id): ?string
+    {
+        return preg_match('/\A[A-Za-z0-9_-]{1,128}\z/', $id) === 1 ? "$kind/$id" : null;
     }
 
     /**
@@ -750,7 +784,7 @@ class LiveSessions
     /**
      * Lot 17, PR 17.2: Opens an AI Oral Roleplay live session over WebRTC (no creator tools).
      *
-     * @return array{sdp:string,session_id:string,model:string}
+     * @return array{sdp:string,session_id:string,model:string,call:?string}
      */
     public function openRoleplay(RoleplayScenarioEntity $scenario, string $offer): array
     {
@@ -784,7 +818,7 @@ class LiveSessions
 
     /**
      * @param array<string,mixed> $body
-     * @return array{sdp:string,session_id:string,model:string}
+     * @return array{sdp:string,session_id:string,model:string,call:?string} `call`: to hang up from the server
      */
     private function sendOffer(string $key, array $body): array
     {
@@ -806,7 +840,9 @@ class LiveSessions
             throw new RuntimeException('OpenAI a répondu ' . $status . ($error !== '' ? ' : ' . mb_substr($error, 0, 200) : '.'));
         }
 
-        return ['sdp' => $answer['transport']['sdp'], 'session_id' => (string) ($answer['session']['id'] ?? ''), 'model' => $this->model()];
+        $sessionId = (string) ($answer['session']['id'] ?? '');
+
+        return ['sdp' => $answer['transport']['sdp'], 'session_id' => $sessionId, 'model' => $this->model(), 'call' => self::call('live/sessions', $sessionId)];
     }
 
     /**

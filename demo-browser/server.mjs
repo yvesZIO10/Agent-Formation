@@ -8,7 +8,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { chromium } from 'playwright-core';
+import { isMetadataIp, isPrivateOrLoopbackIp } from './addresses.mjs';
 import { runCloudCapture } from './cloud-capture.mjs';
+import { startEgressProxy } from './egress-proxy.mjs';
 import { clampMaxDurationSeconds, verifyMirrorStep } from './mirror-n2.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -22,6 +24,8 @@ const MAX_HEAVY_CONCURRENCY = Math.max(1, Number(process.env.DEMO_BROWSER_MAX_HE
 const MAX_HEAVY_QUEUE = Math.max(4, Number(process.env.DEMO_BROWSER_MAX_HEAVY_QUEUE || 24));
 const SESSION_TTL_MS = Math.max(60_000, Number(process.env.DEMO_BROWSER_SESSION_TTL_MS || 15 * 60 * 1000));
 const VIEWPORT = { width: 1280, height: 720 };
+// Every page chosen by a client reaches the network through this proxy only.
+const EGRESS_PROXY = { server: `http://127.0.0.1:${(await startEgressProxy({ allowPrivate: ALLOW_PRIVATE_HOSTS })).address().port}` };
 
 let heavyActive = 0;
 const heavyQueue = [];
@@ -84,45 +88,6 @@ function timingEqual(a, b) {
     return crypto.timingSafeEqual(ba, bb);
 }
 
-function ipToInt(ip) {
-    return ip.split('.').reduce((acc, oct) => ((acc << 8) | Number(oct)) >>> 0, 0);
-}
-
-function isMetadataIp(ip) {
-    if (net.isIPv4(ip)) {
-        const n = ipToInt(ip);
-        // 169.254.0.0/16 (link-local / cloud metadata), 100.64.0.0/10 (CGNAT / metadata)
-        return ((n & 0xffff0000) >>> 0) === 0xa9fe0000 || ((n & 0xffc00000) >>> 0) === 0x64400000;
-    }
-    const low = ip.toLowerCase();
-    return low.startsWith('fe80:') || low.startsWith('fd00:ec2:') || low.startsWith('::ffff:169.254.');
-}
-
-function isPrivateOrLoopbackIp(ip) {
-    if (net.isIPv4(ip)) {
-        const n = ipToInt(ip);
-        return (
-            ((n & 0xff000000) >>> 0) === 0x0a000000 // 10.0.0.0/8
-            || ((n & 0xff000000) >>> 0) === 0x7f000000 // 127.0.0.0/8
-            || ((n & 0xff000000) >>> 0) === 0x00000000 // 0.0.0.0/8
-            || ((n & 0xfff00000) >>> 0) === 0xac100000 // 172.16.0.0/12
-            || ((n & 0xffff0000) >>> 0) === 0xc0a80000 // 192.168.0.0/16
-            || isMetadataIp(ip)
-        );
-    }
-    const low = ip.toLowerCase();
-    return (
-        low === '::1'
-        || low === '::'
-        || low.startsWith('fc')
-        || low.startsWith('fd')
-        || low.startsWith('::ffff:127.')
-        || low.startsWith('::ffff:10.')
-        || low.startsWith('::ffff:192.168.')
-        || isMetadataIp(ip)
-    );
-}
-
 function normalizeHost(raw) {
     return String(raw || '').trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0].split(':')[0];
 }
@@ -175,6 +140,78 @@ async function validateNavigationUrl(rawUrl, allowedDomains = []) {
         }
     }
     return parsed.href;
+}
+
+async function isPublicHost(host) {
+    const refused = (ip) => isMetadataIp(ip) || (!ALLOW_PRIVATE_HOSTS && isPrivateOrLoopbackIp(ip));
+    if (net.isIP(host)) return !refused(host);
+    try {
+        const records = await dns.lookup(host, { all: true });
+        return records.length > 0 && !records.some((r) => refused(r.address));
+    } catch {
+        return false;
+    }
+}
+
+// Every request of a page chosen by a client, not only its first address: a
+// script redirect, a frame, an image or a fetch may not reach the private
+// network or the metadata service either. One DNS answer per host and context.
+function makeRequestGuard() {
+    const verdicts = new Map();
+    return (rawUrl) => {
+        let parsed;
+        try {
+            parsed = new URL(String(rawUrl || ''));
+        } catch {
+            return Promise.resolve(false);
+        }
+        if (['data:', 'blob:', 'about:'].includes(parsed.protocol)) return Promise.resolve(true);
+        if (!['http:', 'https:', 'ws:', 'wss:'].includes(parsed.protocol)) return Promise.resolve(false);
+        const host = parsed.hostname.replace(/^\[|\]$/g, '');
+        if (!verdicts.has(host)) verdicts.set(host, isPublicHost(host));
+        return verdicts.get(host);
+    };
+}
+
+// A server redirect is followed without a second call of the route handler:
+// the address each frame finally shows is checked as well. A frame on a
+// refused address blanks the page and is reported through onRefused.
+function watchFrames(page, allowed, onRefused = () => {}) {
+    page.on('framenavigated', (frame) => {
+        const url = frame.url();
+        allowed(url).then((ok) => {
+            if (ok) return;
+            onRefused(url);
+            page.goto('about:blank').catch(() => {});
+        });
+    });
+}
+
+async function assertFramesAllowed(page, allowed, refusedUrl) {
+    const verdicts = await Promise.all(page.frames().map((f) => allowed(f.url())));
+    if (refusedUrl || verdicts.includes(false)) {
+        throw Object.assign(new Error('Adresse cible refusée.'), { status: 403 });
+    }
+}
+
+// Screenshots and clips: the guard above on every request, and main-frame
+// navigations kept inside the allowed domains.
+async function guardCaptureContext(context, allowedDomains) {
+    const allowed = makeRequestGuard();
+    await context.route('**/*', async (route) => {
+        const req = route.request();
+        try {
+            if (!(await allowed(req.url()))) throw new Error('blocked');
+            if (req.isNavigationRequest() && req.frame() === context.pages()[0]?.mainFrame()) {
+                await validateNavigationUrl(req.url(), allowedDomains);
+            }
+        } catch {
+            await route.abort('blockedbyclient');
+            return;
+        }
+        await route.continue();
+    });
+    return allowed;
 }
 
 let sharedBrowser = null;
@@ -500,6 +537,9 @@ async function createSession(body) {
 
     const contextOptions = {
         viewport: VIEWPORT,
+        // A service worker's requests would escape the request guard.
+        serviceWorkers: 'block',
+        proxy: EGRESS_PROXY,
         locale,
         acceptDownloads: false,
         ignoreHTTPSErrors: false,
@@ -512,9 +552,15 @@ async function createSession(body) {
 
     await context.addInitScript(PAGE_GUARD_SCRIPT);
 
-    // Block top-level navigations that escape allowedDomains (prevents redirect/link escapes).
+    // Block top-level navigations that escape allowedDomains (prevents redirect/link escapes),
+    // and any request of the page that would reach the private network.
+    const allowedRequest = makeRequestGuard();
     await context.route('**/*', async (route) => {
         const req = route.request();
+        if (!(await allowedRequest(req.url()))) {
+            await route.abort('blockedbyclient');
+            return;
+        }
         if (req.isNavigationRequest() && req.frame() === context.pages()[0]?.mainFrame()) {
             try {
                 await validateNavigationUrl(req.url(), allowedDomains);
@@ -527,6 +573,7 @@ async function createSession(body) {
     });
 
     const page = await context.newPage();
+    watchFrames(page, allowedRequest);
     page.on('dialog', async (dialog) => {
         try { await dialog.accept(); } catch {}
     });
@@ -1057,7 +1104,7 @@ function sendJson(res, status, data) {
 }
 
 function requireControlAuth(req) {
-    if (!CONTROL_SECRET) return true;
+    // Fails closed: without DEMO_BROWSER_SECRET nobody may drive the browser.
     const provided = req.headers['x-demo-browser-secret'];
     return timingEqual(provided, CONTROL_SECRET);
 }
@@ -1141,9 +1188,14 @@ async function captureScreenshot(body) {
         deviceScaleFactor: 1,
         locale: 'fr-FR',
         ignoreHTTPSErrors: false,
+        serviceWorkers: 'block',
+        proxy: EGRESS_PROXY,
     });
     try {
+        const allowed = await guardCaptureContext(context, allowedDomains);
         const page = await context.newPage();
+        let refusedUrl = null;
+        watchFrames(page, allowed, (url) => { refusedUrl = url; });
         await page.addInitScript(PAGE_GUARD_SCRIPT);
         await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 20_000 });
         await page.waitForLoadState('networkidle', { timeout: 4500 }).catch(() => {});
@@ -1165,6 +1217,7 @@ async function captureScreenshot(body) {
         } else {
             buf = await page.screenshot({ type: 'png', fullPage });
         }
+        await assertFramesAllowed(page, allowed, refusedUrl);
         const title = await page.title().catch(() => '');
         return {
             ok: true,
@@ -1203,8 +1256,13 @@ async function captureClip(body) {
             deviceScaleFactor: 1,
             locale: 'fr-FR',
             ignoreHTTPSErrors: false,
+            serviceWorkers: 'block',
+            proxy: EGRESS_PROXY,
         });
+        const allowed = await guardCaptureContext(context, allowedDomains);
         const page = await context.newPage();
+        let refusedUrl = null;
+        watchFrames(page, allowed, (url) => { refusedUrl = url; });
         await page.addInitScript(PAGE_GUARD_SCRIPT);
         await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 20_000 });
         await page.waitForLoadState('networkidle', { timeout: 4500 }).catch(() => {});
@@ -1286,6 +1344,7 @@ async function captureClip(body) {
         const finalUrl = page.url();
         await cdp.send('Page.stopScreencast').catch(() => {});
         await ffDone;
+        await assertFramesAllowed(page, allowed, refusedUrl);
 
         const mp4Buf = await fs.readFile(outMp4);
         return {
@@ -1462,6 +1521,9 @@ const server = http.createServer(async (req, res) => {
                 body,
                 getBrowser,
                 validateNavigationUrl,
+                makeRequestGuard,
+                watchFrames,
+                egressProxy: EGRESS_PROXY,
                 pageGuardScript: PAGE_GUARD_SCRIPT,
                 safeKeys: SAFE_KEYS,
             }));

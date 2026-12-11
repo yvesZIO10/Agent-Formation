@@ -487,7 +487,7 @@ function AnnouncementOfCard({ input, workspace }) {
                     className="prose-thread min-w-0 break-words text-label-2"
                     // The Markdown is sanitised by markdownToHtml, as everywhere in the thread.
                     // eslint-disable-next-line react/no-danger
-                    dangerouslySetInnerHTML={{ __html: markdownToHtml(input?.body ?? '') }}
+                    dangerouslySetInnerHTML={{ __html: markdownToHtml(input?.body ?? '', false, '', { localImages: true }) }}
                 />
             </div>
         </div>
