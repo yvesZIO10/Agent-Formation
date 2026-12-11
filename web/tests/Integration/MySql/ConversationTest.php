@@ -376,7 +376,7 @@ final class ConversationTest extends HttpTestCase
         $models = "/api/workspaces/{$this->a->id()}/conversation-models";
 
         // The keys a company reads are neutral (#322): never the name of a supplier.
-        self::assertSame(['demobox-fast', 'demobox-standard', 'demobox-deep'], array_column($this->json($this->request('GET', $models, $this->a->creator))['data'], 'key'));
+        self::assertSame(['demobox-fast', 'demobox-standard', 'demobox-deep', 'demobox-fable'], array_column($this->json($this->request('GET', $models, $this->a->creator))['data'], 'key'));
         self::assertSame(400, $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Un', 'model' => 'openai/gpt-test'])->getStatusCode());
 
         // A request clears the entity manager: the model is read again.

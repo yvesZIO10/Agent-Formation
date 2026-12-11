@@ -57,7 +57,7 @@ final class AiModelsTest extends HttpTestCase
     {
         $models = $this->json($this->request('GET', '/admin/api/ai-models', $this->admin))['data'];
 
-        self::assertSame(['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'], array_column($models, 'key'));
+        self::assertSame(['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-2'], array_column($models, 'key'));
         self::assertTrue($models[1]['can_converse']);
         self::assertSame(['low', 'medium', 'high'], $models[1]['efforts']);
         self::assertSame(400, $this->request('DELETE', "/admin/api/ai-models/{$models[0]['id']}", $this->admin)->getStatusCode());

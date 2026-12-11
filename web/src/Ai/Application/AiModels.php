@@ -22,6 +22,8 @@ class AiModels
         ['claude-haiku-5-5', 'Claude Haiku 5.5', 10],
         ['claude-sonnet-5-5', 'Claude Sonnet 5.5', 20],
         ['claude-opus-5-5', 'Claude Opus 5.5', 30],
+        // Thinking always on: never the fast role, whose helpers turn thinking off.
+        ['claude-fable-5-2', 'Claude Fable 5.2', 40],
     ];
 
     public function __construct(
@@ -67,6 +69,7 @@ class AiModels
         'claude-haiku-5-5' => ['demobox-fast', 'DemoBox Rapide'],
         'claude-sonnet-5-5' => ['demobox-standard', 'DemoBox Standard'],
         'claude-opus-5-5' => ['demobox-deep', 'DemoBox Approfondi'],
+        'claude-fable-5-2' => ['demobox-fable', 'Fable 5.2'],
     ];
 
     public static function publicKey(AiModelEntity $model): string

@@ -898,7 +898,7 @@ const PAGES = () => ({
                 title: __('Agentic engine model roles'),
                 fields: [
                     { key: 'ai.model_primary', type: 'select', label: __('Primary model'), default: 'claude-sonnet-5-5', options: aiModelOptions, hint: __('Powers Creator Chat, SOP Studio, Post-Production and Live Agent preparation (Anthropic or OpenRouter).') },
-                    { key: 'ai.model_fast', type: 'select', label: __('Fast model'), default: 'claude-haiku-5-5', options: aiModelOptions, hint: __('Powers short titles, slide scripts, clustering, context compaction and fast helper tasks.') },
+                    { key: 'ai.model_fast', type: 'select', label: __('Fast model'), default: 'claude-haiku-5-5', options: (ctx) => aiModelOptions(ctx).filter((m) => !String(m.value).startsWith('claude-fable')), hint: __('Powers short titles, slide scripts, clustering, context compaction and fast helper tasks.') },
                     { key: 'ai.model_complex', type: 'select', label: __('Complex reasoning model'), default: 'claude-sonnet-5-5', options: aiModelOptions, hint: __('Used when an AI surface escalates multi-source or deep synthesis tasks.') },
                 ],
             },
