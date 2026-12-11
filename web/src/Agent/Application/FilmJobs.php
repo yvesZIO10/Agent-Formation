@@ -76,6 +76,15 @@ class FilmJobs
         );
     }
 
+    /** The films of every company no studio has taken yet, for Statut: with no studio, they wait for ever. */
+    public function waiting(): int
+    {
+        return (int) $this->em->getConnection()->fetchOne(
+            'SELECT COUNT(*) FROM media_asset WHERE ' . self::WAITING . ' AND attempts = 0',
+            [MediaAssetEntity::UPLOADING],
+        );
+    }
+
     public static function stage(MediaAssetEntity $asset): ?string
     {
         $stage = $asset->getNarration()['film']['stage'] ?? null;
@@ -469,6 +478,10 @@ class FilmJobs
         if ($prompt === '' || strlen($prompt) > 20_000) {
             throw new InvalidArgumentException('A drawing is asked by its prompt.');
         }
+        // Refused before anything is spent or counted when the company of the film has no credit left: a film already
+        // started does not draw on.
+        $by = $asset->getTrainingRequest()->getRequestedBy();
+        $this->meter->assertCanPay($asset->getWorkspace(), $by);
         if (!$this->images->isConfigured()) {
             throw new InvalidArgumentException('The image generator of the platform is not set.');
         }
@@ -491,8 +504,12 @@ class FilmJobs
         $this->em->flush();
         // As the library writes it (`2.35:1`, `3:2`): the generator draws that format, or the nearest its model has.
         $aspect = is_string($asked['aspect'] ?? null) ? $asked['aspect'] : '16:9';
-        // The studio works for every company: the one of the film pays its drawings (crédit unifié).
-        $made = $this->scope->within($asset->getWorkspace(), fn(): array => $this->images->generate($prompt, $aspect, null, $references, raw: true));
+        // The studio works for every company: the one of the film pays its drawings (crédit unifié), in the name of
+        // who asked for the film, as its scenario and its making are.
+        $made = $this->scope->within(
+            $asset->getWorkspace(),
+            fn(): array => $this->images->generate($prompt, $aspect, null, $references, raw: true, by: $by),
+        );
 
         return ['image' => base64_encode($made['bytes']), 'mime' => $made['mime']];
     }

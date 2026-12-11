@@ -59,6 +59,17 @@ class CreditMeter
     }
 
     /**
+     * The same refusal for a payer a worker names (a drawing of a film, asked by the studio): checked each time, the
+     * studio serves every company, and against the cap of who asked for the film.
+     *
+     * @throws InsufficientCreditsException
+     */
+    public function assertCanPay(WorkspaceEntity $payer, ?UserEntity $by = null): void
+    {
+        $this->credits->assertCanConsume($payer, null, $by?->getId());
+    }
+
+    /**
      * Takes the credits of these quantities, each on its line of « Coûts et crédits ». The payer is the workspace of
      * the request, unless a worker or the cron names it (and who is named in the journal).
      *

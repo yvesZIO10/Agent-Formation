@@ -52,6 +52,34 @@ final class CostCentersTest extends HttpTestCase
         self::assertSame([['media', -50.0]], $this->entries(), '0.04 $ at 20 %: 0.05 $, 50 credits');
     }
 
+    /**
+     * An image made is never free: when the provider says no price, the price of one image the founder set (0.04 $).
+     * And an image a worker asks for a company (a drawing of a film) is written in the name of who asked for the film.
+     */
+    public function testAnImageWithNoPriceSaidIsPaidAtTheFlatPriceInTheNameOfWhoAsked(): void
+    {
+        $png = "PNG
+
+" . str_repeat('x', 300);
+        $http = new FakeGuardedClient([
+            new JsonResponse(['data' => []]),
+            new JsonResponse(['data' => [['b64_json' => base64_encode($png)]]]),
+        ]);
+        $workspace = $this->scope()->global(fn() => $this->em()->find(WorkspaceEntity::class, $this->c->workspace->getId()));
+        $owner = $this->em()->find(UserEntity::class, $this->c->owner->getId());
+        // As the film studio calls it: no person in the request, only the company of the film.
+        $this->scope()->reset();
+        $generator = new SceneVisualGenerator($http, new RequestFactory(), new StreamFactory(), 'sk-or-test', meter: $this->meter());
+        $this->scope()->within($workspace, fn() => $generator->generate('Un cariste', model: 'google/test-image', by: $owner));
+
+        self::assertSame([['media', -50.0]], $this->entries(), 'no price said: one image at 0.04 $ and 20 %, 50 credits');
+        self::assertSame(
+            $this->c->owner->getId()->getValue()->getBytes(),
+            $this->connection()->fetchOne('SELECT user_id FROM credit_entry WHERE kind = ?', ['media']),
+            'in the name of who asked',
+        );
+    }
+
     public function testTheTokensOfTheMeaningArePaid(): void
     {
         $vector = array_fill(0, Embeddings::DIMENSIONS, 0.1);
