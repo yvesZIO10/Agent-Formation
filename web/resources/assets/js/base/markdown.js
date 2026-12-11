@@ -481,6 +481,13 @@ export function markdownToHtml(text, animate = false, scope = '', options = {}) 
         table.parentNode.insertBefore(wrapper, table);
         wrapper.appendChild(table);
     });
+    // A short cell of one word (a time range, a number, a date) stays on one line: « 0:00–0:08 », not cut at its dash.
+    elem.querySelectorAll('td').forEach((cell) => {
+        const text = cell.textContent.trim();
+        if (text.length <= 24 && !/\s/.test(text)) {
+            cell.classList.add('cell-tight');
+        }
+    });
 
     elem.querySelectorAll('pre code').forEach((el) => {
         const pre = el.closest('pre');

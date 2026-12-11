@@ -287,8 +287,6 @@ html.theme-switching *::after {
 /* Nothing in an answer widens the thread: a long word or link wraps, a table or an image stays in the column. */
 .prose-thread { min-width: 0; overflow-wrap: anywhere; }
 .prose-thread code { overflow-wrap: anywhere; }
-.prose-thread table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 0 0 12px; font-size: 14px; }
-.prose-thread th, .prose-thread td { border: 1px solid var(--separator); padding: 6px 10px; text-align: left; vertical-align: top; }
 .prose-thread img { max-width: 100%; height: auto; }
 
 /* Rich code blocks with language header & Copy button */
@@ -299,13 +297,30 @@ html.theme-switching *::after {
 .prose-thread .code-block .code-copy:hover { background: var(--fill-2); color: var(--label-1); }
 .prose-thread .code-block pre { margin: 0; border-radius: 0; background: transparent; padding: 14px 16px; }
 
-/* Scrollable Markdown tables in thread */
-.prose-thread .table-scroll { max-width: 100%; overflow-x: auto; margin: 12px 0; border: 1px solid var(--stroke); border-radius: 12px; }
-.prose-thread table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 21px; }
-.prose-thread th, .prose-thread td { border-bottom: 1px solid var(--hairline); padding: 8px 12px; text-align: left; vertical-align: top; }
-.prose-thread th { background: var(--fill-1); font-weight: 600; color: var(--label-1); white-space: nowrap; }
-.prose-thread tr:last-child td { border-bottom: 0; }
-.prose-thread tbody tr:hover td { background: var(--fill-1); }
+/* Tables, read or edited, one look (the founder, 11/12): a rounded box, rules between rows only, a quiet
+   header. A wide table scrolls by itself; words are never cut, so a column keeps the width of its words. */
+.prose-thread .table-scroll, .canvas-doc .tableWrapper { max-width: 100%; overflow-x: auto; margin: 12px 0 16px; }
+.prose-thread table, .canvas-doc table {
+  width: 100%; margin: 12px 0 16px; border: 1px solid var(--stroke); border-radius: 12px;
+  border-collapse: separate; border-spacing: 0;
+  font-size: 14px; line-height: 21px; overflow-wrap: normal; word-break: normal; font-variant-numeric: tabular-nums;
+}
+.prose-thread .table-scroll table, .canvas-doc .tableWrapper table { margin: 0; }
+.prose-thread th, .prose-thread td, .canvas-doc th, .canvas-doc td {
+  border: 0; border-bottom: 1px solid var(--hairline); padding: 10px 14px; text-align: left; vertical-align: top; min-width: 64px;
+}
+.prose-thread th, .canvas-doc th {
+  background: var(--fill-1); color: var(--label-2); font-size: 12.5px; font-weight: 500; line-height: 18px;
+  padding-top: 8px; padding-bottom: 8px; vertical-align: bottom; white-space: nowrap;
+}
+.prose-thread tr:first-child > :first-child, .canvas-doc tr:first-child > :first-child { border-top-left-radius: 11px; }
+.prose-thread tr:first-child > :last-child, .canvas-doc tr:first-child > :last-child { border-top-right-radius: 11px; }
+.prose-thread tr:last-child > td, .canvas-doc tr:last-child > td { border-bottom: 0; }
+.prose-thread tbody tr:hover > td { background: var(--fill-1); }
+.prose-thread td.cell-tight { white-space: nowrap; }
+.canvas-doc th p, .canvas-doc td p { margin: 0; }
+/* Editing: the cells being selected show, and an empty cell is still a place to click. */
+.canvas-doc .selectedCell { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 
 /* KaTeX display blocks */
 .prose-thread .katex-block { overflow-x: auto; padding: 8px 0; text-align: center; }
@@ -433,10 +448,6 @@ html.theme-switching *::after {
 .canvas-doc { overflow-wrap: anywhere; }
 /* What to write, while the page is empty. */
 .canvas-doc p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--label-3); }
-/* A wide table scrolls by itself, the document does not (the founder, 08/11). */
-.canvas-doc .tableWrapper { max-width: 100%; overflow-x: auto; margin: 0 0 16px; }
-.canvas-doc table { border-collapse: collapse; font-size: 14px; line-height: 22px; overflow-wrap: normal; }
-.canvas-doc .tableWrapper table { margin: 0; }
 .canvas-doc pre { max-width: 100%; }
 .canvas-doc ul[data-type=taskList] li > label {
   display: inline-flex;
@@ -458,9 +469,6 @@ html.theme-switching *::after {
 .canvas-doc ul[data-type=taskList] li > div { flex: 1; min-width: 0; }
 .canvas-doc ul[data-type=taskList] li > div > p { margin-top: 0; margin-bottom: 0; line-height: 1.6; }
 .canvas-doc ul[data-type=taskList] li[data-checked="true"] > div > p { color: var(--label-3); text-decoration: line-through; }
-.canvas-doc th, .canvas-doc td { border: 1px solid var(--separator); padding: 6px 10px; text-align: left; vertical-align: top; min-width: 60px; }
-.canvas-doc th { background: var(--fill-1); font-weight: 600; }
-.canvas-doc th p, .canvas-doc td p { margin: 0; }
 
 /* Claude-like assistant voice: editorial serif for prose paragraphs & lists, crisp sans for code/tables/UI. */
 [data-assistant-prose] .prose {
