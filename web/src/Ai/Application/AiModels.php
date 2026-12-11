@@ -22,6 +22,8 @@ class AiModels
         ['claude-haiku-5-5', 'Claude Haiku 5.5', 10],
         ['claude-sonnet-5-5', 'Claude Sonnet 5.5', 20],
         ['claude-opus-5-5', 'Claude Opus 5.5', 30],
+        // Thinking always on: never the fast role, whose helpers turn thinking off.
+        ['claude-fable-5-2', 'Claude Fable 5.2', 40],
     ];
 
     public function __construct(
@@ -67,6 +69,7 @@ class AiModels
         'claude-haiku-5-5' => ['demobox-fast', 'DemoBox Rapide'],
         'claude-sonnet-5-5' => ['demobox-standard', 'DemoBox Standard'],
         'claude-opus-5-5' => ['demobox-deep', 'DemoBox Approfondi'],
+        'claude-fable-5-2' => ['demobox-fable', 'Fable 5.2'],
     ];
 
     public static function publicKey(AiModelEntity $model): string
@@ -86,17 +89,19 @@ class AiModels
             return self::PUBLIC_ALIASES[$key][1];
         }
 
-        $raw = $model->getLabel();
-        if (ProviderNames::named($raw)) {
-            return sprintf('DemoBox Modèle #%d', $fallbackIndex);
-        }
+        // The model's own name may be shown, its supplier never (the founder, 11/12): « OpenAI: GPT-6.3 Astra »
+        // from the catalog reads « GPT-6.3 Astra ».
+        $name = trim((string) preg_replace('/\A[^:]{1,40}:\s*/u', '', $model->getLabel()));
 
-        $hidden = trim(ProviderNames::hide($raw));
-        if ($hidden === '' || $hidden === ProviderNames::NEUTRAL) {
-            return sprintf('DemoBox Modèle #%d', $fallbackIndex);
-        }
+        return $name !== '' ? $name : sprintf('DemoBox Modèle #%d', $fallbackIndex);
+    }
 
-        return $hidden;
+    /** What the picker says of a model: nothing rather than a text that names its supplier. */
+    public static function publicDescription(AiModelEntity $model): ?string
+    {
+        $description = trim((string) $model->getDescription());
+
+        return $description === '' || ProviderNames::named($description) ? null : $description;
     }
 
     /**
