@@ -177,17 +177,21 @@ async function validateNavigationUrl(rawUrl, allowedDomains = []) {
     return parsed.href;
 }
 
-let sharedBrowser = null;
-let browserLaunching = null;
+// Two Chromiums: a headed one (under Xvfb) for live sessions and Cloud Capture, so a human can
+// pass a site's own challenge in the stream; a headless one for PDF (page.pdf is headless-only),
+// screenshots and clips.
+const browsers = { headed: null, headless: null };
+const launching = { headed: null, headless: null };
 
-async function getBrowser() {
-    if (sharedBrowser && sharedBrowser.isConnected()) {
-        return sharedBrowser;
+async function getBrowser({ headless = true } = {}) {
+    const key = headless ? 'headless' : 'headed';
+    if (browsers[key] && browsers[key].isConnected()) {
+        return browsers[key];
     }
-    if (!browserLaunching) {
-        browserLaunching = chromium.launch({
+    if (!launching[key]) {
+        launching[key] = chromium.launch({
             executablePath: CHROMIUM_PATH,
-            headless: true,
+            headless,
             args: [
                 '--no-sandbox',
                 '--disable-dev-shm-usage',
@@ -200,16 +204,16 @@ async function getBrowser() {
                 '--window-size=1280,720',
             ],
         }).then((b) => {
-            sharedBrowser = b;
+            browsers[key] = b;
             b.on('disconnected', () => {
-                if (sharedBrowser === b) sharedBrowser = null;
+                if (browsers[key] === b) browsers[key] = null;
             });
             return b;
         }).finally(() => {
-            browserLaunching = null;
+            launching[key] = null;
         });
     }
-    return browserLaunching;
+    return launching[key];
 }
 
 /** @type {Map<string, any>} */
@@ -495,7 +499,7 @@ async function createSession(body) {
         ].filter(Boolean)));
 
     const safeUrl = await validateNavigationUrl(rawUrl, allowedDomains);
-    const browser = await getBrowser();
+    const browser = await getBrowser({ headless: false });
     const locale = typeof body.locale === 'string' && /^[a-z]{2}(-[A-Z]{2})?$/.test(body.locale) ? body.locale : 'fr-FR';
 
     const contextOptions = {
@@ -654,6 +658,31 @@ async function executeAction(session, body) {
         session.status = 'acting';
         const action = String(body.action || '').trim();
         const page = session.page;
+
+        // A person signing in through the cloud session window: act at once, no animated cursor,
+        // no page scan. The screencast refreshes `lastFrame` on its own.
+        if (body.human === true && ['click', 'type', 'press_key', 'scroll'].includes(action)) {
+            try {
+                if (action === 'click') {
+                    const x = Math.max(0, Math.min(VIEWPORT.width - 1, Number(body.x) || 0));
+                    const y = Math.max(0, Math.min(VIEWPORT.height - 1, Number(body.y) || 0));
+                    await page.mouse.click(x, y);
+                } else if (action === 'type') {
+                    await page.keyboard.type(String(body.text ?? '').slice(0, 400));
+                } else if (action === 'press_key') {
+                    const key = String(body.key || 'Enter');
+                    if (!SAFE_KEYS.has(key)) {
+                        throw Object.assign(new Error(`Touche non autorisée : ${key}`), { status: 422 });
+                    }
+                    await page.keyboard.press(key);
+                } else {
+                    await page.mouse.wheel(0, Math.max(-1800, Math.min(1800, Number(body.delta_y) || 460)));
+                }
+                return { ok: true, action };
+            } finally {
+                session.status = 'ready';
+            }
+        }
 
         try {
             if (action === 'observe') {
@@ -1460,7 +1489,7 @@ const server = http.createServer(async (req, res) => {
             const body = await readJsonBody(req, 10 * 1024 * 1024);
             const result = await withHeavySlot(() => runCloudCapture({
                 body,
-                getBrowser,
+                getBrowser: () => getBrowser({ headless: false }),
                 validateNavigationUrl,
                 pageGuardScript: PAGE_GUARD_SCRIPT,
                 safeKeys: SAFE_KEYS,
@@ -1549,8 +1578,8 @@ const shutdown = async () => {
     for (const id of Array.from(sessions.keys())) {
         await closeSession(id);
     }
-    if (sharedBrowser) {
-        await sharedBrowser.close().catch(() => {});
+    for (const b of Object.values(browsers)) {
+        if (b) await b.close().catch(() => {});
     }
     server.close(() => process.exit(0));
 };

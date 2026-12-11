@@ -11,6 +11,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         fonts-liberation \
         ca-certificates \
         dumb-init \
+        xvfb \
+        xauth \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --home /app --create-home browser
 
@@ -30,4 +32,5 @@ USER browser
 EXPOSE 3100
 
 ENTRYPOINT ["/usr/bin/dumb-init", "--"]
-CMD ["node", "server.mjs"]
+# Xvfb gives the headed Chromium (live sessions, Cloud Capture) a virtual display.
+CMD ["xvfb-run", "-a", "--server-args=-screen 0 1280x720x24", "node", "server.mjs"]

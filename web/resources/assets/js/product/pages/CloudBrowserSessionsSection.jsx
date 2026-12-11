@@ -97,15 +97,14 @@ function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, initialLab
 
     const sendAction = async (payload) => {
         if (!session?.id) return;
-        setBusy('action');
         setError(null);
+        // No busy lock: gestures queue up on the server, so the person can keep clicking.
         try {
-            await api('POST', `/api/workspaces/${workspace.id}/cloud-sessions/${session.id}/action`, payload);
+            await api('POST', `/api/workspaces/${workspace.id}/cloud-sessions/${session.id}/action`, { ...payload, human: true });
             setFrameTick((t) => t + 1);
+            setTimeout(() => setFrameTick((t) => t + 1), 700);
         } catch (err) {
             setError(humanError(err));
-        } finally {
-            setBusy(null);
         }
     };
 
