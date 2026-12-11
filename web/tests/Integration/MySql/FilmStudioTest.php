@@ -349,12 +349,15 @@ final class FilmStudioTest extends AgentTestCase
         $id = $job['id'];
         self::assertSame((string) $gathered->getId(), $id, 'the media gathered in the thread go with the film');
         self::assertSame('Maison', $job['new_style']);
-        self::assertSame(['capture_accueil.png', 'upload_pub.mp4'], array_column($job['media'], 'name'), 'only well named media');
-        self::assertTrue($job['media'][1]['reference']);
-        self::assertSame('## Plans', (string) (new Client())->get($job['media'][1]['sheet_url'])->getBody());
+        // MySQL orders the keys of a JSON object its own way: the media are read by name.
+        $media = array_column($job['media'], null, 'name');
+        self::assertEqualsCanonicalizing(['capture_accueil.png', 'upload_pub.mp4'], array_keys($media), 'only well named media');
+        self::assertTrue($media['upload_pub.mp4']['reference']);
+        self::assertArrayNotHasKey('reference', $media['capture_accueil.png']);
+        self::assertSame('## Plans', (string) (new Client())->get($media['upload_pub.mp4']['sheet_url'])->getBody());
         self::assertStringContainsString('Vidéos de référence, dans `medias/` : `upload_pub.mp4` (sa fiche : `upload_pub.mp4.reference.md`)', $job['brief']);
         self::assertStringNotContainsString('`capture_accueil.png`, `upload_pub.mp4`', $job['brief'], 'a reference is never a media to show');
-        self::assertSame('une capture', (string) (new Client())->get($job['media'][0]['url'])->getBody());
+        self::assertSame('une capture', (string) (new Client())->get($media['capture_accueil.png']['url'])->getBody());
         self::assertStringContainsString('crée un style propre à l\'entreprise, nommé « Maison » : pars du style Whiteboard Explainer', $job['brief']);
         self::assertStringContainsString('Médias fournis par le créateur, dans `medias/` : `capture_accueil.png`', $job['brief']);
 
@@ -363,7 +366,8 @@ final class FilmStudioTest extends AgentTestCase
         self::assertSame('Maison', $this->seen($id)['new_style']);
         self::assertSame(200, $this->decide($id, 'validate')->getStatusCode());
         $make = $this->json($this->studio('/jobs/next'));
-        self::assertSame(['make', 'Maison', ['capture_accueil.png', 'upload_pub.mp4']], [$make['stage'], $make['new_style'], array_column($make['media'], 'name')]);
+        self::assertSame(['make', 'Maison'], [$make['stage'], $make['new_style']]);
+        self::assertEqualsCanonicalizing(['capture_accueil.png', 'upload_pub.mp4'], array_column($make['media'], 'name'));
 
         // The studio made the demo film and kept the files of the style on its side; a slug of the library is never taken.
         $film = 'un film de démonstration';
