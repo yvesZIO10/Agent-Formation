@@ -770,7 +770,15 @@ class ConversationTurns
             // The files first, then the words of the creator about them.
             $read = [];
             foreach ($files[(string) $message->getId()] ?? [] as $file) {
+                // A video not yet watched takes a minute or more: the creator sees it is being watched.
+                $watching = $file->getKind() === 'video' && $file->getText() === null;
+                if ($watching) {
+                    $this->events->append($conversation, 'progress', ['focus' => 'Je regarde la vidéo…']);
+                }
                 $read = [...$read, ...$this->attachments->blocks($file)];
+                if ($watching) {
+                    $this->events->append($conversation, 'progress', ['focus' => '']);
+                }
             }
             $content = [...$read, ...$content];
             // A tool called without arguments was {}: stored and read back, it is []. Claude wants an object.
