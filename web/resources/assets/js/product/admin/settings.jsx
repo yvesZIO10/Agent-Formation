@@ -893,7 +893,7 @@ const PAGES = () => ({
     claude: {
         title: 'Claude',
         sections: [
-            { fields: [secret('anthropic.api_key', __('Anthropic API key'), { hint: __('The desktop agents reach Claude through the platform: this key stays here and never reaches them.') })] },
+            { fields: [secret('anthropic.api_key', __('Anthropic API key'), { hint: __('The desktop agents reach Claude through the platform: this key stays here and never reaches them. The film studio works with it too.') })] },
             {
                 title: __('Agentic engine model roles'),
                 fields: [
@@ -1579,6 +1579,42 @@ function Check({ label, ok, text, hint }) {
     );
 }
 
+/** The film studio: whether it answers, whether it has a key to work with, and the films that wait for it. */
+function FilmsCard({ films }) {
+    const ready = films.studio === 'healthy' && films.key;
+    return (
+        <Card data-testid="films-status">
+            <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-1">
+                <h2 className="font-semibold">{__('Film studio')}</h2>
+                <Link to="/admin/settings/claude" className={badgeLink}>{__('Configure')}</Link>
+            </div>
+            <ul className="divide-y divide-border">
+                <Check
+                    label={__('Studio of the films')}
+                    ok={films.studio === 'healthy'}
+                    text={films.seen_at ? dateTimeOf(Date.parse(films.seen_at) / 1000) : __('Never')}
+                    hint={{
+                        missing: __('No call since the start. Start it on the server: docker compose --profile films up -d film-studio.'),
+                        stale: __('Silent for more than two minutes. See docker compose logs film-studio.'),
+                    }[films.studio]}
+                />
+                <Check
+                    label={__('Key of the studio')}
+                    ok={films.key}
+                    text={films.key ? __('Configured') : __('Missing')}
+                    hint={films.key ? null : __('Configure in Settings → Claude.')}
+                />
+                <Check
+                    label={__('Films waiting for the studio')}
+                    ok={films.waiting === 0 || ready ? null : false}
+                    text={String(films.waiting)}
+                    hint={films.waiting > 0 && !ready ? __('Nothing is made until the studio answers and has its key.') : null}
+                />
+            </ul>
+        </Card>
+    );
+}
+
 /**
  * The storage of the videos, whether the player may read it from this domain (its CORS rule), and the media worker,
  * silent while it prepares a video (mise en service pilote, PR 2).
@@ -1722,6 +1758,7 @@ export function StatusScreen() {
                         </ul>
                     </Card>
                     <VideosCard videos={data.videos} />
+                    {data.films && <FilmsCard films={data.films} />}
                     <KnowledgeCard />
                     {data.integrations && (
                         <Card data-testid="integrations-status">

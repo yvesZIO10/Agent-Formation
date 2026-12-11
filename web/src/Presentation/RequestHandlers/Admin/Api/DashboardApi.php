@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Admin\Api;
 
+use Agent\Infrastructure\FilmStudioHeartbeat;
 use Billing\Application\Commands\CountPlansCommand;
 use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
@@ -33,11 +34,14 @@ class DashboardApi extends AdminApi implements RequestHandlerInterface
         private ?string $openrouterKey = null,
         #[Inject('option.site')]
         private array $site = [],
+        private ?FilmStudioHeartbeat $studio = null,
     ) {
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        $films = $this->studio === null ? null : StatusApi::films($this->studio, 0, trim((string) $this->anthropicKey) !== '');
+
         return new JsonResponse([
             'setup' => [
                 'plans' => $this->dispatcher->dispatch(new CountPlansCommand()) > 0,
@@ -47,6 +51,8 @@ class DashboardApi extends AdminApi implements RequestHandlerInterface
                 'openai' => trim((string) $this->openaiKey) !== '',
                 'openrouter' => trim((string) $this->openrouterKey) !== '',
                 'composio' => $this->composio->isConfigured(),
+                // The film studio answers and has a key to work with: a key alone makes no film.
+                'films' => $films !== null && $films['studio'] === 'healthy' && $films['key'],
             ],
         ]);
     }

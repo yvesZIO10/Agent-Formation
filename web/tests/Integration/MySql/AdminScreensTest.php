@@ -64,7 +64,7 @@ final class AdminScreensTest extends HttpTestCase
     {
         $setup = $this->json($this->request('GET', '/admin/api/dashboard', $this->admin))['setup'];
 
-        self::assertSame(['plans', 'payments', 'company', 'claude', 'openai', 'openrouter', 'composio'], array_keys($setup));
+        self::assertSame(['plans', 'payments', 'company', 'claude', 'openai', 'openrouter', 'composio', 'films'], array_keys($setup));
         foreach ($setup as $step => $done) {
             self::assertIsBool($done, "{$step} is a yes or a no, never a value of the settings");
         }
@@ -187,6 +187,9 @@ final class AdminScreensTest extends HttpTestCase
         foreach (['debug', 'cache', 'environment', 'database', 'cron', 'version'] as $fact) {
             self::assertArrayHasKey($fact, $status);
         }
+        // The film studio: whether it answers, has a key, and how many films wait. Never the key.
+        self::assertSame(['studio', 'seen_at', 'key', 'waiting'], array_keys($status['films']));
+        self::assertIsBool($status['films']['key']);
         self::assertContains($this->request('POST', '/admin/api/status', $this->admin)->getStatusCode(), [404, 405]);
     }
 

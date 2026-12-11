@@ -282,7 +282,7 @@ Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos
 | ☐ | Mettre à jour l'agent de ton PC | Il a encore l'ancienne version |
 | ☐ | Créer les comptes du pilote : Cloudflare (le domaine, deux compartiments R2), Hetzner (CPX31, environ 15 € par mois), Brevo, Better Stack Uptime (gratuit), Microsoft Partner Center (particulier, gratuit) | Pour les PR 2 à 6 de la mise en service |
 | ☐ | Fixer un plafond de dépense dans la console d'Anthropic | 50 $ par mois proposé |
-| ☐ | Créer une clé Anthropic réservée à l'atelier de films, avec son propre plafond, et la mettre dans `web/.env.film` | L'agent de l'atelier voit cette clé : elle ne doit servir qu'à lui. Aujourd'hui c'est ta clé d'essai |
+| ☐ | Option, plus un prérequis (décidé le 10/12 : l'atelier prend la clé principale de l'administration) : créer une clé Anthropic réservée à l'atelier de films, avec son propre plafond, et la mettre dans `web/.env.film` | L'agent de l'atelier voit cette clé : elle ne doit servir qu'à lui. Aujourd'hui c'est ta clé d'essai |
 
 ### À décider
 

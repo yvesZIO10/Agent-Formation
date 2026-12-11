@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDown, ArrowRight, ArrowUp, AudioLines, Building2, CircleCheck, CreditCard, Package, Plug, Receipt, Repeat, Route, Search, Sparkles, Users } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, AudioLines, Building2, CircleCheck, Clapperboard, CreditCard, Package, Plug, Receipt, Repeat, Route, Search, Sparkles, Users } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { PageHeader } from '../common';
 import { cn, dateOf, useResource } from '../lib';
@@ -21,6 +21,7 @@ function Setup() {
         { key: 'payments', icon: CreditCard, title: __('Configure payment gateways'), text: __('Setup your payment gateways for transactions.'), href: '/admin/settings/payments/paystack', action: __('Configure') },
         { key: 'company', icon: Building2, title: __('Set business details'), text: __('Set your business details'), href: '/admin/settings/general', action: __('Business details') },
         { key: 'claude', icon: Sparkles, title: __('Connect Claude'), text: __('The key of the API of Anthropic, for the conversation and the agent.'), href: '/admin/settings/claude', action: __('Configure') },
+        { key: 'films', icon: Clapperboard, title: __('Start the film studio'), text: __('Its key, and the studio running on the server: without both, no film is made.'), href: '/admin/status', action: __('See the status') },
         { key: 'openai', icon: AudioLines, title: __('Connect OpenAI (Voice, GPT-Live & Webinars)'), text: __('Powers tutorial voice-overs, voice chat, AI live webinars and Qdrant semantic search.'), href: '/admin/settings/voice', action: __('Configure') },
         { key: 'openrouter', icon: Route, title: __('Connect OpenRouter (AI Media & Models)'), text: __('Powers extra catalog LLMs, AI visuals, videos and Lyria 3 soundtracks.'), href: '/admin/settings/openrouter', action: __('Configure') },
         { key: 'composio', icon: Plug, title: __('Connect Composio (MCP external tools)'), text: __('Optional: lets companies connect HubSpot, Google Calendar, Slack or Notion to webinar funnels.'), href: '/admin/settings/composio', action: __('Configure') },

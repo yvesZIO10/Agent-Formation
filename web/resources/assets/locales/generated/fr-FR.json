@@ -9469,5 +9469,16 @@
   "Swipe to compare": "Glisser pour comparer",
   "Search a course or software…": "Chercher une formation ou un logiciel…",
   "Search a course…": "Rechercher une formation…",
-  "Search…": "Rechercher…"
+  "Search…": "Rechercher…",
+  "Film studio": "Atelier de films",
+  "No call since the start. Start it on the server: docker compose --profile films up -d film-studio.": "Aucun appel depuis le démarrage. Lancez-le sur le serveur : docker compose --profile films up -d film-studio.",
+  "Silent for more than two minutes. See docker compose logs film-studio.": "Silencieux depuis plus de deux minutes. Voyez docker compose logs film-studio.",
+  "Key of the studio": "Clé de l’atelier",
+  "Films waiting for the studio": "Films en attente de l’atelier",
+  "Nothing is made until the studio answers and has its key.": "Rien n’est fabriqué tant que l’atelier ne répond pas et n’a pas sa clé.",
+  "Start the film studio": "Mettre en marche l’atelier de films",
+  "Its key, and the studio running on the server: without both, no film is made.": "Sa clé, et l’atelier lancé sur le serveur : sans les deux, aucun film n’est fabriqué.",
+  "See the status": "Voir le statut",
+  "Studio of the films": "Atelier",
+  "The desktop agents reach Claude through the platform: this key stays here and never reaches them. The film studio works with it too.": "Les agents de bureau joignent Claude par la plateforme : cette clé reste ici et ne leur parvient jamais. L’atelier de films travaille aussi avec elle."
 }
