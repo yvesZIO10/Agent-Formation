@@ -1243,7 +1243,7 @@ function Message({ message, className, onDecide, last, running, models, hasPendi
     const cards = message.tool_calls.filter((call) => call.confirm && call.name !== 'ask_questions');
     const documents = message.tool_calls.filter((call) => !call.confirm && CANVAS_TOOLS.includes(call.name));
     const finished = message.status === 'complete' || message.status === 'waiting';
-    const hasActivity = Boolean(message.thinking?.trim()) || Boolean(message.progress?.steps?.length) || message.tool_calls.some((c) => !c.confirm && c.name !== 'update_progress');
+    const hasActivity = Boolean(message.thinking?.trim()) || Boolean(message.progress?.focus) || Boolean(message.progress?.steps?.length) || message.tool_calls.some((c) => !c.confirm && c.name !== 'update_progress');
 
     // What the platform writes when the agent works: a card of its own, not a voice of Claude.
     if (message.note) {
@@ -1361,7 +1361,7 @@ function applyEvent(messages, type, data) {
                         ...m,
                         progress: {
                             ...prev,
-                            ...(data.focus ? { focus: data.focus } : {}),
+                            ...(typeof data.focus === 'string' ? { focus: data.focus } : {}),
                             ...(Array.isArray(data.steps) ? { steps: data.steps } : {}),
                         },
                     };
