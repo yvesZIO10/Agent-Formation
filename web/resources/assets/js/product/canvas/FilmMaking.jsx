@@ -43,6 +43,7 @@ export function FilmMaking({ film, workspace, mediaId, onChanged, footer = null 
     const [draft, setDraft] = useState(null);
     const [now, setNow] = useState(() => Date.now());
     const top = useRef(null);
+    const links = useRef(new Map());
     useEffect(() => {
         const timer = setInterval(() => setNow(Date.now()), 30000);
         return () => clearInterval(timer);
@@ -194,9 +195,12 @@ export function FilmMaking({ film, workspace, mediaId, onChanged, footer = null 
                     </div>
                     {film.plan.images.length > 0 && (
                         <div className={cn('grid gap-2', film.plan.images.length > 1 ? 'sm:grid-cols-2' : '')}>
-                            {film.plan.images.map((url, i) => (
-                                <img key={url} src={url} alt={`Image du style ${i + 1}`} className="w-full rounded-xl border border-hairline bg-fill-1 object-contain" />
-                            ))}
+                            {film.plan.images.map((url, i) => {
+                                // Each refresh signs the same picture anew: keep the first link, or the picture reloads.
+                                const path = url.split('?')[0];
+                                const src = links.current.get(path) || links.current.set(path, url).get(path);
+                                return <img key={path} src={src} alt={`Image du style ${i + 1}`} className="w-full rounded-xl border border-hairline bg-fill-1 object-contain" />;
+                            })}
                         </div>
                     )}
                     {review && editing ? (
