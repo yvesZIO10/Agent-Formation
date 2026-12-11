@@ -127,8 +127,8 @@ class ConversationAttachments
         }
     }
 
-    /** The text of a file, kept after the first reading: a transcript is not made twice. */
-    private function textOf(ConversationAttachmentEntity $attachment): string
+    /** The text of a file, kept after the first reading: a transcript or a video's sheet is not made twice. */
+    public function textOf(ConversationAttachmentEntity $attachment): string
     {
         if ($attachment->getText() !== null) {
             return $attachment->getText();
