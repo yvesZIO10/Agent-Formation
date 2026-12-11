@@ -1975,29 +1975,29 @@ function ExecutionTargetPicker({ value = 'workstation', onChange }) {
             <DropdownMenuContent align="start" side="top" className="w-max min-w-64 max-w-[min(22rem,calc(100vw-2rem))]" data-testid="composer-execution-target-menu">
                 <DropdownMenuItem
                     onSelect={() => onChange?.('workstation')}
-                    className="gap-2.5"
+                    className="h-auto items-start gap-2.5 py-2"
                     data-testid="execution-target-workstation"
                 >
-                    <Monitor className="size-4 shrink-0 text-label-2" aria-hidden />
-                    <span className="grid min-w-0 flex-1">
+                    <Monitor className="mt-0.5 size-4 shrink-0 text-label-2" aria-hidden />
+                    <span className="grid min-w-0 flex-1 gap-0.5">
                         <span className="font-medium text-label-1">{__('Windows PC')}</span>
                         <span className="text-xs text-label-3">{__('Paired workstation (Desktop & Web)')}</span>
                     </span>
-                    <span className="ml-2 grid size-4 shrink-0 place-items-center">
+                    <span className="ml-2 mt-0.5 grid size-4 shrink-0 place-items-center">
                         {!isCloud && <Check className="size-4 text-primary" />}
                     </span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
                     onSelect={() => onChange?.('cloud')}
-                    className="gap-2.5"
+                    className="h-auto items-start gap-2.5 py-2"
                     data-testid="execution-target-cloud"
                 >
-                    <Cloud className="size-4 shrink-0 text-primary" aria-hidden />
-                    <span className="grid min-w-0 flex-1">
+                    <Cloud className="mt-0.5 size-4 shrink-0 text-label-2" aria-hidden />
+                    <span className="grid min-w-0 flex-1 gap-0.5">
                         <span className="font-medium text-label-1">{__('Cloud browser')}</span>
                         <span className="text-xs text-label-3">{__('No install · Web apps')}</span>
                     </span>
-                    <span className="ml-2 grid size-4 shrink-0 place-items-center">
+                    <span className="ml-2 mt-0.5 grid size-4 shrink-0 place-items-center">
                         {isCloud && <Check className="size-4 text-primary" />}
                     </span>
                 </DropdownMenuItem>
