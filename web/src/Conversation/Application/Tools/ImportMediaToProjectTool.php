@@ -10,6 +10,7 @@ use Agent\Infrastructure\MediaStore;
 use Ai\Application\Agent\AgentContext;
 use Ai\Application\Agent\AgentToolInterface;
 use Assistant\Application\WorkspaceKnowledge;
+use Conversation\Application\ConversationAttachments;
 use Conversation\Application\ConversationTool;
 use Conversation\Domain\Entities\ConversationAttachmentEntity;
 use Conversation\Domain\Entities\ConversationEntity;
@@ -44,6 +45,7 @@ final class ImportMediaToProjectTool implements ConversationTool, AgentToolInter
         private WorkspaceKnowledge $knowledge,
         private EntityManagerInterface $em,
         private WorkspaceMembershipRepositoryInterface $memberships,
+        private ?ConversationAttachments $attachments = null,
     ) {
     }
 
@@ -60,7 +62,8 @@ final class ImportMediaToProjectTool implements ConversationTool, AgentToolInter
                 . "(1) `source: \"tutorial\"` : importe les captures d'écran réelles d'un tutoriel filmé (par étapes, poster, clips d'étapes MP4 ou vidéo MP4) ; "
                 . "(2) `source: \"attachment\"` : importe une image, vidéo ou piste audio déposée par le créateur dans la conversation ; "
                 . "(3) `source: \"knowledge\"` : importe un visuel, une vidéo ou un audio de la Base de connaissances (avec `use_as_music: true` pour l'utiliser comme bande-son musicale mixée). "
-                . "Les images importées sont renvoyées en Vision pour que tu puisses les cadrer précisément dans tes scènes.",
+                . "Les images importées sont renvoyées en Vision pour que tu puisses les cadrer précisément dans tes scènes. "
+                . "VIDÉO DE RÉFÉRENCE : quand le créateur veut que le film S'INSPIRE d'une vidéo jointe (son style, son rythme, son montage) sans la montrer, importe-la avec `as_reference: true` : l'atelier reçoit la vidéo et sa fiche (plans, textes, son, palette, typographie) pour l'imiter, jamais pour l'incruster.",
             'input_schema' => [
                 'type' => 'object',
                 'properties' => (object) [
@@ -90,6 +93,10 @@ final class ImportMediaToProjectTool implements ConversationTool, AgentToolInter
                         'type' => 'array',
                         'items' => ['type' => 'string'],
                         'description' => 'Pour source=knowledge : UUIDs des éléments de la Base de connaissances.',
+                    ],
+                    'as_reference' => [
+                        'type' => 'boolean',
+                        'description' => "Pour source=attachment : les vidéos importées sont des modèles à imiter (style, rythme, montage), pas des plans à montrer dans le film.",
                     ],
                     'use_as_music' => [
                         'type' => 'boolean',
@@ -153,6 +160,7 @@ final class ImportMediaToProjectTool implements ConversationTool, AgentToolInter
         $storedAssets = is_array($narration['assets'] ?? null) ? $narration['assets'] : [];
         $assetUrlBase = sprintf('/api/workspaces/%s/media/%s/assets/', $workspace->getId(), $project->getId());
         $useAsMusic = ($input['use_as_music'] ?? false) === true;
+        $asReference = ($input['as_reference'] ?? false) === true;
 
         $imported = [];
         $previewKeys = [];
@@ -343,6 +351,19 @@ final class ImportMediaToProjectTool implements ConversationTool, AgentToolInter
                     'source' => 'attachment',
                     'attachment_id' => (string) $att->getId(),
                 ];
+                if ($asReference && $att->getKind() === 'video') {
+                    // What the video reading model saw and heard (or its transcript), kept beside it for the studio.
+                    try {
+                        $sheet = trim((string) $this->attachments?->textOf($att));
+                    } catch (\Throwable) {
+                        $sheet = '';
+                    }
+                    $storedAssets[$dstName]['reference'] = true;
+                    if ($sheet !== '') {
+                        $this->store->put($dstKey . '.reference.md', $sheet, 'text/markdown; charset=utf-8');
+                        $storedAssets[$dstName]['sheet_key'] = $dstKey . '.reference.md';
+                    }
+                }
                 if ($att->getKind() === 'audio' && $useAsMusic) {
                     $narration['music'] = [
                         'key' => $dstKey,
@@ -357,6 +378,7 @@ final class ImportMediaToProjectTool implements ConversationTool, AgentToolInter
                     'attachment_id' => (string) $att->getId(),
                     'name' => $att->getName(),
                     'kind' => $att->getKind(),
+                    'reference' => $storedAssets[$dstName]['reference'] ?? false,
                     'asset_path' => 'assets/' . $dstName,
                     'preview_url' => $assetUrlBase . $dstName,
                 ];
@@ -428,7 +450,9 @@ final class ImportMediaToProjectTool implements ConversationTool, AgentToolInter
             'music_wired' => $musicWired,
             'assets' => $imported,
             'preview_keys' => $previewKeys,
-            'next' => "Ces médias sont réunis pour le film : l'atelier les recevra tous avec `make_film` et les montrera tels quels. Dis dans son `brief` où chacun doit servir, en le nommant par son fichier.",
+            'next' => $asReference
+                ? "Ces vidéos sont réunies comme références : l'atelier les recevra avec leur fiche avec `make_film`, pour en imiter le style, le rythme et le montage, sans les montrer. Dis dans son `brief` ce qu'il faut en reprendre."
+                : "Ces médias sont réunis pour le film : l'atelier les recevra tous avec `make_film` et les montrera tels quels. Dis dans son `brief` où chacun doit servir, en le nommant par son fichier.",
         ];
     }
 
