@@ -214,17 +214,14 @@ export function FilmMaking({ film, workspace, mediaId, onChanged }) {
                     )}
                     {review && !editing && (
                         // Stays in view while the scenario is read: the decision is never a scroll away.
-                        <div className="sticky bottom-0 -mx-5 -mb-5 grid gap-2 rounded-b-2xl border-t border-hairline bg-surface px-5 py-3">
-                            <p className="rounded-lg bg-fill-1 px-3 py-2 text-sm text-label-1" data-testid="film-validate-warning">
-                                {style
-                                    ? 'En validant, vous lancez un court film de démonstration dans ce style. Une fois le film vu, vous déciderez de garder le style pour votre entreprise.'
-                                    : 'En validant, vous lancez la fabrication du film tel qu’il est écrit ici : elle dure de une à plusieurs heures (les styles 3D sont les plus longs). Vous pourrez encore l’annuler, mais ce qui aura été fabriqué sera perdu.'}
+                        <div className="sticky bottom-0 -mx-5 -mb-5 flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5 rounded-b-2xl border-t border-hairline bg-surface px-5 py-2">
+                            {/* What the click commits, in a few words beside it: hours of work, and it can still be cancelled. */}
+                            <p className="mr-auto text-xs text-label-3" data-testid="film-validate-warning">
+                                {style ? 'Lance un court film de démonstration dans ce style.' : 'Fabrication de une à plusieurs heures, annulable.'}
                             </p>
-                            <div className="flex justify-end">
-                                <Button size="sm" busy={busy === 'validate'} disabled={busy !== null} onClick={() => decide('validate')} data-testid="film-validate">
-                                    <Check />{style ? 'Valider et lancer le film de démonstration' : 'Valider et lancer la fabrication'}
-                                </Button>
-                            </div>
+                            <Button size="sm" busy={busy === 'validate'} disabled={busy !== null} onClick={() => decide('validate')} data-testid="film-validate">
+                                <Check />{style ? 'Valider et lancer le film de démonstration' : 'Valider et lancer la fabrication'}
+                            </Button>
                         </div>
                     )}
                 </section>
