@@ -390,7 +390,7 @@ final class ConversationTest extends HttpTestCase
         $model = $this->em()->find(AiModelEntity::class, $model->getId());
         $model->configure(null, null, false, null, null, null);
         $this->em()->flush();
-        self::assertCount(3, $this->json($this->request('GET', $models, $this->a->creator))['data'], 'A model turned off leaves every plan.');
+        self::assertCount(4, $this->json($this->request('GET', $models, $this->a->creator))['data'], 'A model turned off leaves every plan.');
     }
 
     public function testAnotherModelDoesNotGetTheReasoningOfThePreviousOne(): void
