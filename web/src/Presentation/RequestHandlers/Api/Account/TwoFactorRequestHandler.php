@@ -14,6 +14,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
+use User\Application\Services\AuthenticationRateLimiter;
 use User\Application\Services\TwoFactorService;
 use User\Domain\Entities\UserEntity;
 
@@ -27,8 +28,10 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/two-factor', method: RequestMethod::DELETE)]
 class TwoFactorRequestHandler extends AccountApi implements RequestHandlerInterface
 {
-    public function __construct(private TwoFactorService $twoFactor)
-    {
+    public function __construct(
+        private TwoFactorService $twoFactor,
+        private AuthenticationRateLimiter $rateLimiter,
+    ) {
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -38,6 +41,17 @@ class TwoFactorRequestHandler extends AccountApi implements RequestHandlerInterf
         $method = $request->getMethod();
         $path = $request->getUri()->getPath();
         $body = self::body($request);
+        $password = is_string($body['password'] ?? null) ? $body['password'] : null;
+        $code = is_string($body['code'] ?? null) ? $body['code'] : '';
+        $regenerates = $method === RequestMethod::POST->value && str_ends_with($path, '/recovery-codes');
+
+        // Both checks of the current password are counted per person.
+        if (
+            ($regenerates || $method === RequestMethod::DELETE->value)
+            && $this->rateLimiter->consumeReauthentication((string) $user->getId()->getValue()) > 0
+        ) {
+            throw new HttpException('Too many requests. Please try again later.', StatusCode::TOO_MANY_REQUESTS);
+        }
 
         try {
             if ($method === RequestMethod::GET->value) {
@@ -55,17 +69,14 @@ class TwoFactorRequestHandler extends AccountApi implements RequestHandlerInterf
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/confirm')) {
-                $code = is_string($body['code'] ?? null) ? $body['code'] : '';
-
                 return new JsonResponse(
                     ['data' => $this->twoFactor->confirmSetup($user, $code)],
                     headers: ['Cache-Control' => 'no-store'],
                 );
             }
 
-            if ($method === RequestMethod::POST->value && str_ends_with($path, '/recovery-codes')) {
-                $code = is_string($body['code'] ?? null) ? $body['code'] : '';
-                $codes = $this->twoFactor->regenerateRecoveryCodes($user, $code);
+            if ($regenerates) {
+                $codes = $this->twoFactor->regenerateRecoveryCodes($user, $password, $code);
 
                 return new JsonResponse(
                     ['data' => ['recovery_codes' => $codes]],
@@ -74,8 +85,6 @@ class TwoFactorRequestHandler extends AccountApi implements RequestHandlerInterf
             }
 
             if ($method === RequestMethod::DELETE->value) {
-                $password = is_string($body['password'] ?? null) ? $body['password'] : null;
-                $code = is_string($body['code'] ?? null) ? $body['code'] : '';
                 $this->twoFactor->disable($user, $password, $code);
 
                 return new JsonResponse(

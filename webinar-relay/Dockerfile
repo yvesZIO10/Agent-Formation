@@ -13,8 +13,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && useradd --system --home /app --create-home relay
 
 WORKDIR /app
-COPY package.json ./
-RUN npm install --omit=dev --no-audit --no-fund
+# The exact versions of the lockfile, every build alike.
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
 
 COPY guardrails.mjs host-bridge.html server.mjs ./
 RUN chown -R relay:relay /app

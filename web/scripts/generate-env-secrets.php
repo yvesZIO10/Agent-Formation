@@ -2,7 +2,8 @@
 
 /**
  * Prints freshly generated secrets in .env syntax: JWT, encryption key, audit
- * and key encryption keyrings, and the MySQL passwords used by docker-compose.
+ * and key encryption keyrings, the MySQL passwords used by docker-compose and
+ * the secrets shared with the demo browser and the webinar relay.
  *
  * Usage (append to your local .env, never commit the output):
  *   php scripts/generate-env-secrets.php >> .env
@@ -20,6 +21,8 @@ $auditKey = base64_encode(random_bytes(32));
 $kek = base64_encode(random_bytes(32));
 $dbPassword = bin2hex(random_bytes(16));
 $rootPassword = bin2hex(random_bytes(16));
+$demoBrowserSecret = bin2hex(random_bytes(32));
+$webinarRelaySecret = bin2hex(random_bytes(32));
 $generatedAt = gmdate('Y-m-d H:i:s') . ' UTC';
 
 echo <<<ENV
@@ -33,5 +36,8 @@ OPTION_KEK_KEYRING='{"1":"{$kek}"}'
 OPTION_KEK_CURRENT_VERSION=1
 DB_PASSWORD={$dbPassword}
 MYSQL_ROOT_PASSWORD={$rootPassword}
+# One secret per side service: neither ever sees JWT_TOKEN.
+DEMO_BROWSER_SECRET={$demoBrowserSecret}
+WEBINAR_RELAY_SECRET={$webinarRelaySecret}
 
 ENV;

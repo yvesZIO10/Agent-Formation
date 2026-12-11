@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace Tests\Unit\Presentation;
 
 use DateTimeImmutable;
+use Doctrine\DBAL\Connection;
+use Doctrine\ORM\EntityManagerInterface;
 use Laminas\Diactoros\ServerRequest;
 use Laminas\Diactoros\Uri;
 use PHPUnit\Framework\TestCase;
+use Presentation\Middlewares\ClientIpMiddleware;
+use Shared\Infrastructure\Security\PersistentRateLimiter;
 use User\Infrastructure\SSO\IdentityProviderFactoryInterface;
 use User\Infrastructure\SSO\IdentityProviderInterface;
 use User\Infrastructure\SSO\OAuthTransaction;
@@ -66,7 +70,7 @@ final class OAuthStartRequestHandlerTest extends TestCase
             ->with('google', true, null)
             ->willReturn($transaction);
 
-        $response = (new OAuthStartRequestHandler($factory, $transactions))->handle(
+        $response = (new OAuthStartRequestHandler($factory, $transactions, $this->limiterAt(1)))->handle(
             (new ServerRequest(uri: '/oauth/start/google'))
                 ->withAttribute('provider', 'google')
         );
@@ -110,6 +114,7 @@ final class OAuthStartRequestHandlerTest extends TestCase
         $response = (new OAuthStartRequestHandler(
             $factory,
             $transactions,
+            $this->limiterAt(1),
         ))->handle(
             (new ServerRequest(uri: '/oauth/start/microsoft'))
                 ->withAttribute('provider', 'microsoft'),
@@ -122,5 +127,35 @@ final class OAuthStartRequestHandlerTest extends TestCase
         self::assertStringNotContainsString('user=', $cookies);
         self::assertStringNotContainsString('csrf=', $cookies);
         self::assertStringNotContainsString('Max-Age=0', $cookies);
+    }
+
+    public function testOAuthStartWritesNoTransactionPastThePerAddressCap(): void
+    {
+        $factory = $this->createStub(IdentityProviderFactoryInterface::class);
+        $factory->method('getIdentityProvider')->willReturn($this->createStub(IdentityProviderInterface::class));
+        $transactions = $this->getMockBuilder(OAuthTransactionStore::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['begin'])
+            ->getMock();
+        $transactions->expects(self::never())->method('begin');
+
+        $response = (new OAuthStartRequestHandler($factory, $transactions, $this->limiterAt(OAuthStartRequestHandler::STARTS_PER_5MIN_IP + 1)))->handle(
+            (new ServerRequest(uri: '/oauth/start/google'))
+                ->withAttribute('provider', 'google')
+                ->withAttribute(ClientIpMiddleware::class, '198.51.100.7'),
+        );
+
+        self::assertSame('/login?error=sso', $response->getHeaderLine('Location'));
+    }
+
+    /** The limiter as it stands after this many attempts in the window. */
+    private function limiterAt(int $attempts): PersistentRateLimiter
+    {
+        $connection = $this->createStub(Connection::class);
+        $connection->method('fetchOne')->willReturn($attempts);
+        $em = $this->createStub(EntityManagerInterface::class);
+        $em->method('getConnection')->willReturn($connection);
+
+        return new PersistentRateLimiter($em, 'test-hmac-key');
     }
 }

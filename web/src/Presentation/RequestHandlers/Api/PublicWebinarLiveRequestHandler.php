@@ -179,7 +179,7 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
                 }
                 $session = $this->live->openFor($ctx, $rawSdp);
                 // Crédit unifié: the company of the Agent Live pays its minutes.
-                $session['voice_id'] = $this->voices->open($ctx['workspace'], null, LiveSessions::meteredModel($session));
+                $session['voice_id'] = $this->voices->open($ctx['workspace'], null, LiveSessions::meteredModel($session), call: $session['call'] ?? null);
 
                 return new JsonResponse(LiveSessions::toClientPayload($session), headers: ['Cache-Control' => 'no-store']);
             }
@@ -213,6 +213,10 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
                     );
                 }
                 $kind = is_string($body['kind'] ?? null) ? $body['kind'] : 'participant_q';
+                // The room writes what is said; the other kinds (the conclusion among them) are the agent tools' own record.
+                if (!in_array($kind, ['participant_q', 'presenter_a'], true)) {
+                    throw new InvalidArgumentException('Type de tour live invalide.');
+                }
                 $content = is_string($body['content'] ?? null) ? $body['content'] : '';
                 $pos = isset($body['slide_position']) && is_numeric($body['slide_position']) ? (int) $body['slide_position'] : null;
                 $turn = $this->live->recordTurn($ctx, $kind, $content, $pos);

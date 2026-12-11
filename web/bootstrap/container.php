@@ -52,6 +52,10 @@ ProductionConfigurationGuard::assertSafe(
     (string) env('AUDIT_LOG_HMAC_KEYS', '{}'),
     (int) env('AUDIT_LOG_HMAC_CURRENT_VERSION', 0)
 );
+ProductionConfigurationGuard::assertSideServiceSecrets($environment, (string) env('JWT_TOKEN', ''), [
+    'DEMO_BROWSER_SECRET' => (string) env('DEMO_BROWSER_SECRET', ''),
+    'WEBINAR_RELAY_SECRET' => (string) env('WEBINAR_RELAY_SECRET', ''),
+]);
 // Load configuration.
 $config = new Config();
 

@@ -31,7 +31,7 @@ final class WebinarRelayClient
         ?string $secret = null,
     ) {
         $this->baseUrl = rtrim($baseUrl ?? (string) env('WEBINAR_RELAY_URL', 'http://webinar-relay:3200'), '/');
-        $this->secret = trim($secret ?? (string) env('WEBINAR_RELAY_SECRET', (string) env('DEMO_BROWSER_SECRET', (string) env('JWT_TOKEN', ''))));
+        $this->secret = trim($secret ?? (string) env('WEBINAR_RELAY_SECRET', ''));
     }
 
     public function isConfigured(): bool

@@ -64,10 +64,10 @@ services:
       QDRANT_URL: "${QDRANT_URL:-http://qdrant:6333}"
       # Live AI Demo Browser runner (isolated Chromium sessions for real-time SaaS piloting).
       DEMO_BROWSER_URL: "${DEMO_BROWSER_URL:-http://demo-browser:3100}"
-      DEMO_BROWSER_SECRET: "${DEMO_BROWSER_SECRET:-${JWT_TOKEN}}"
+      DEMO_BROWSER_SECRET: "${DEMO_BROWSER_SECRET:?DEMO_BROWSER_SECRET must be set in .env (scripts/first-start.sh adds it)}"
       # Shared 1-to-N GPT-Live Webinar Audio Relay & Raise-Hand Floor Control.
       WEBINAR_RELAY_URL: "${WEBINAR_RELAY_URL:-http://webinar-relay:3200}"
-      WEBINAR_RELAY_SECRET: "${WEBINAR_RELAY_SECRET:-${JWT_TOKEN}}"
+      WEBINAR_RELAY_SECRET: "${WEBINAR_RELAY_SECRET:?WEBINAR_RELAY_SECRET must be set in .env (scripts/first-start.sh adds it)}"
     # PHP moves a request body over 16 KB to a temporary file. In memory, the
     # screenshots of the Claude relay never reach a disk (docker/nginx.conf).
     tmpfs:
@@ -85,6 +85,7 @@ services:
     networks:
       - default
       - film_isolated
+      - browser_isolated
 
   # The search index of the assistant of the learners (lot 7): the fragments of the
   # published courses, by meaning and by words, filtered by company. MySQL keeps the
@@ -205,12 +206,15 @@ services:
     memswap_limit: "${DEMO_BROWSER_MEMSWAP_LIMIT:-2560m}"
     oom_score_adj: 400
     shm_size: 512m
-    env_file:
-      - .env
+    # Only what it reads: it opens pages chosen by clients, so it never holds
+    # the keys of the application (no env_file: .env).
     environment:
       PORT: "3100"
-      DEMO_BROWSER_SECRET: "${DEMO_BROWSER_SECRET:-${JWT_TOKEN}}"
+      DEMO_BROWSER_SECRET: "${DEMO_BROWSER_SECRET:?DEMO_BROWSER_SECRET must be set in .env (scripts/first-start.sh adds it)}"
       DEMO_BROWSER_MAX_SESSIONS: "${DEMO_BROWSER_MAX_SESSIONS:-6}"
+      DEMO_BROWSER_MAX_HEAVY: "${DEMO_BROWSER_MAX_HEAVY:-}"
+      DEMO_BROWSER_MAX_HEAVY_QUEUE: "${DEMO_BROWSER_MAX_HEAVY_QUEUE:-}"
+      DEMO_BROWSER_SESSION_TTL_MS: "${DEMO_BROWSER_SESSION_TTL_MS:-}"
       DEMO_BROWSER_ALLOW_PRIVATE_HOSTS: "${DEMO_BROWSER_ALLOW_PRIVATE_HOSTS:-false}"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3100/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
@@ -233,13 +237,17 @@ services:
     memswap_limit: "${WEBINAR_RELAY_MEMSWAP_LIMIT:-2g}"
     oom_score_adj: 400
     shm_size: 256m
-    env_file:
-      - .env
+    # Only what it reads (no env_file: .env): its Chromium shows pages of the
+    # webinar, so it never holds the keys of the application.
     environment:
       PORT: "3200"
       PLATFORM_URL: "http://app:8080"
-      WEBINAR_RELAY_SECRET: "${WEBINAR_RELAY_SECRET:-${JWT_TOKEN}}"
+      WEBINAR_RELAY_SECRET: "${WEBINAR_RELAY_SECRET:?WEBINAR_RELAY_SECRET must be set in .env (scripts/first-start.sh adds it)}"
       WEBINAR_RELAY_MAX_ROOMS: "${WEBINAR_RELAY_MAX_ROOMS:-20}"
+      WEBINAR_RELAY_EMPTY_GRACE_MS: "${WEBINAR_RELAY_EMPTY_GRACE_MS:-}"
+    # The application and the internet only: never MySQL, Qdrant or the storage.
+    networks:
+      - browser_isolated
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3200/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 15s
@@ -372,4 +380,8 @@ volumes:
 networks:
   # Dedicated bridge for film-studio: zero reachability to db, qdrant, storage or other workers.
   film_isolated:
+    driver: bridge
+  # The browsers that open pages chosen by clients (webinar-relay, and demo-browser
+  # in production where the videos live outside): the application and the internet.
+  browser_isolated:
     driver: bridge

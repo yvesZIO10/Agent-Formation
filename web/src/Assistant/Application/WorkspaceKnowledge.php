@@ -1769,6 +1769,8 @@ class WorkspaceKnowledge
         return match (trim((string) $kind)) {
             'assets', 'asset' => ['image', 'audio', 'video'],
             'knowledge' => ['document', 'text', 'url', 'sop'],
+            // What a public agent may quote: the documents, texts and pages, never a process.
+            'documents' => ['document', 'text', 'url'],
             'process', 'sop' => ['sop'],
             'document', 'text', 'url', 'image', 'audio', 'video' => [trim((string) $kind)],
             default => null,
@@ -1806,13 +1808,14 @@ class WorkspaceKnowledge
     }
 
     /**
-     * Returns one published learner-visible SOP (read-only).
+     * Returns one published learner-visible SOP (read-only), to a member only: external marketplace
+     * buyers (`$workspaceRole === null`) never read internal company SOPs.
      *
      * @return array<string,mixed>
      */
-    public function getLearnerSop(WorkspaceEntity $workspace, string $itemId): array
+    public function getLearnerSop(WorkspaceEntity $workspace, string $itemId, ?string $workspaceRole): array
     {
-        if (!Uuid::isValid($itemId)) {
+        if ($workspaceRole === null || trim($workspaceRole) === '' || !Uuid::isValid($itemId)) {
             throw new RuntimeException('Process introuvable.');
         }
         $wid = $workspace->getId()->getValue()->getBytes();

@@ -13,18 +13,6 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 final class ClientIpMiddleware implements MiddlewareInterface
 {
-    /**
-     * @var string[] The trusted proxy headers
-     */
-    private array $proxyHeaders = [
-        'Forwarded',
-        'Forwarded-For',
-        'X-Forwarded',
-        'X-Forwarded-For',
-        'X-Cluster-Client-Ip',
-        'Client-Ip',
-    ];
-
     private TrustedProxies $proxies;
 
     /**
@@ -83,21 +71,19 @@ final class ClientIpMiddleware implements MiddlewareInterface
     }
 
     /**
-     * Returns the first valid proxied IP found.
+     * The client as seen by the last trusted proxy: the right-most
+     * X-Forwarded-For hop that is not itself a trusted proxy. Hops to its left,
+     * and every other forwarding header (Forwarded, Client-Ip...), come from
+     * the client and are never believed: the proxy (Caddy) rewrites only
+     * X-Forwarded-For.
      */
     private function getProxiedIp(ServerRequestInterface $request): ?string
     {
-        foreach ($this->proxyHeaders as $name) {
-            if ($request->hasHeader($name)) {
-                if (substr($name, -9) === 'Forwarded') {
-                    $ip = $this->getForwardedHeaderIp($request->getHeaderLine($name));
-                } else {
-                    $ip = $this->getHeaderIp($request->getHeaderLine($name));
-                }
+        $hops = array_map('trim', explode(',', $request->getHeaderLine('X-Forwarded-For')));
 
-                if ($ip !== null) {
-                    return $ip;
-                }
+        foreach (array_reverse($hops) as $hop) {
+            if (!$this->isInProxiedIps($hop)) {
+                return self::isValid($hop) ? $hop : null;
             }
         }
 
@@ -113,42 +99,6 @@ final class ClientIpMiddleware implements MiddlewareInterface
         $ip = trim($server['REMOTE_ADDR'] ?? '', '[]');
 
         return self::isValid($ip) ? $ip : null;
-    }
-
-    /**
-     * Returns the first valid ip found in the Forwarded or X-Forwarded header.
-     */
-    private function getForwardedHeaderIp(string $header): ?string
-    {
-        foreach (array_reverse(array_map('trim', explode(',', strtolower($header)))) as $values) {
-            foreach (array_reverse(array_map('trim', explode(';', $values))) as $directive) {
-                if (strpos($directive, 'for=') !== 0) {
-                    continue;
-                }
-
-                $ip = trim(substr($directive, 4));
-
-                if (self::isValid($ip) && !$this->isInProxiedIps($ip)) {
-                    return $ip;
-                }
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Returns the first valid ip found in the header.
-     */
-    private function getHeaderIp(string $header): ?string
-    {
-        foreach (array_reverse(array_map('trim', explode(',', $header))) as $ip) {
-            if (self::isValid($ip) && !$this->isInProxiedIps($ip)) {
-                return $ip;
-            }
-        }
-
-        return null;
     }
 
     /**

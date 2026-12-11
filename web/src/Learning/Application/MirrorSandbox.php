@@ -16,6 +16,7 @@ use Learning\Domain\Entities\SimulationAttemptEntity;
 use RuntimeException;
 use Shared\Domain\ProviderNames;
 use Shared\Domain\ValueObjects\Id;
+use Shared\Infrastructure\Http\AddressGuard;
 use Throwable;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -423,7 +424,8 @@ class MirrorSandbox
             throw new InvalidArgumentException('URL du bac à sable invalide.');
         }
         $scheme = strtolower((string) ($parsed['scheme'] ?? ''));
-        $host = strtolower((string) ($parsed['host'] ?? ''));
+        // parse_url keeps the brackets of an IPv6 host: [::1] is ::1.
+        $host = strtolower(trim((string) ($parsed['host'] ?? ''), '[]'));
         if (!in_array($scheme, ['http', 'https'], true) || $host === '') {
             throw new InvalidArgumentException('Seules les adresses http:// et https:// publiques sont autorisées.');
         }
@@ -434,12 +436,13 @@ class MirrorSandbox
             || str_ends_with($host, '.localhost')
             || str_ends_with($host, '.local')
             || str_ends_with($host, '.internal')
+            || AddressGuard::isReservedHost($host)
         ) {
             throw new InvalidArgumentException('Adresse locale ou privée refusée pour le bac à sable cloud.');
         }
 
         if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
-            if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+            if (!AddressGuard::isPublicAddress($host)) {
                 throw new InvalidArgumentException('Adresse IP privée ou réservée refusée pour le bac à sable cloud.');
             }
         }

@@ -409,7 +409,7 @@ function AiPanel({ editor, ai, setAi, assist }) {
                         {ai.phase === 'error'
                             ? <p className="text-destructive">{ai.error || __('The AI could not answer.')}</p>
                             : ai.result
-                                ? <div className="prose-thread" dangerouslySetInnerHTML={{ __html: markdownToHtml(ai.result) }} />
+                                ? <div className="prose-thread" dangerouslySetInnerHTML={{ __html: markdownToHtml(ai.result, false, '', { localImages: true }) }} />
                                 : <Loader2 className="size-4 animate-spin text-label-3" aria-label={__('The AI is writing…')} />}
                     </div>
                     <div className="flex flex-wrap justify-end gap-1.5">

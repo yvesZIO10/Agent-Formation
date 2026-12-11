@@ -31,6 +31,7 @@ final class PasswordRecoveryExchangeTest extends TestCase
 {
     private const USER_ID = '4e745ba9-e6d2-46e9-a6f4-b4585f0b5e89';
     private const TOKEN = 'aJ7vC0xQ91bnM4fRgW5kT8yH2uL6sD3pE9zN1cB7mKo';
+    private const FRESH_TOKEN = 'Zq3xW8vB1nM6kR4tY7uI0oP2aS5dF9gH3jK1lE8cV4b';
 
     private ?string $previousEnvironment;
 
@@ -54,17 +55,24 @@ final class PasswordRecoveryExchangeTest extends TestCase
     public function testLegacyLinkIsExchangedForScopedHttpOnlyCookie(): void
     {
         $user = $this->createMock(UserEntity::class);
+        // The link's token is spent: only a fresh one reaches the cookie.
+        $user->expects(self::once())
+            ->method('exchangeRecoveryToken')
+            ->with(self::callback(
+                static fn(RecoveryToken $token): bool => $token->value === self::TOKEN
+            ))
+            ->willReturn(new RecoveryToken(self::FRESH_TOKEN));
         $user->expects(self::once())
             ->method('validateRecoveryToken')
             ->with(self::callback(
-                static fn(RecoveryToken $token): bool => $token->value === self::TOKEN
+                static fn(RecoveryToken $token): bool => $token->value === self::FRESH_TOKEN
             ))
             ->willReturn(true);
         $user->method('getRecoveryTokenExpiresAt')
             ->willReturn(new DateTimeImmutable('+30 minutes'));
 
         $dispatcher = $this->createMock(Dispatcher::class);
-        $dispatcher->expects(self::once())
+        $dispatcher->expects(self::exactly(2))
             ->method('dispatch')
             ->with(self::isInstanceOf(ReadUserCommand::class))
             ->willReturn($user);
@@ -90,6 +98,8 @@ final class PasswordRecoveryExchangeTest extends TestCase
             $cookie,
         );
         self::assertStringNotContainsString(self::TOKEN, $response->getHeaderLine('Location'));
+        self::assertStringContainsString(self::FRESH_TOKEN, $cookie);
+        self::assertStringNotContainsString(self::TOKEN, $cookie);
     }
 
     public function testCleanPageContainsNoRecoveryTokenOrThirdPartyLayout(): void
@@ -197,7 +207,7 @@ final class PasswordRecoveryExchangeTest extends TestCase
         return new ViewHandler(new PasswordRecoveryExchange(
             $dispatcher,
             new PasswordRecoveryCookieManager(true),
-        ));
+        ), $dispatcher);
     }
 
     private function apiHandler(

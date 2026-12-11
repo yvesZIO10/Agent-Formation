@@ -778,6 +778,37 @@ class WorkspaceEntity
         return $taken;
     }
 
+    /** Room for one more active member of a role, as an invitation asks: under the member cap, within the seats bought (SSO, SCIM). */
+    public function hasRoomForMember(WorkspaceMembershipRole $role): bool
+    {
+        return $this->hasRoomFor(1) && $this->hasSeatFor($role, 1);
+    }
+
+    /**
+     * The domains of the verified e-mails of the owner and of the active admins: those the company proves it owns.
+     *
+     * @return list<string>
+     */
+    public function verifiedManagerDomains(): array
+    {
+        $managers = [$this->owner];
+        foreach ($this->memberships as $membership) {
+            if ($membership->isActive() && $membership->getRole()->canManage()) {
+                $managers[] = $membership->getUser();
+            }
+        }
+
+        $domains = [];
+        foreach ($managers as $user) {
+            $email = $user->hasVerifiedContactEmail() ? mb_strtolower((string) $user->getEmail()?->value) : '';
+            if (str_contains($email, '@')) {
+                $domains[] = substr($email, strrpos($email, '@') + 1);
+            }
+        }
+
+        return array_values(array_unique($domains));
+    }
+
     /** Room for more people of a role among the seats bought. A plan not bought by the seat has no seat limit. */
     private function hasSeatFor(WorkspaceMembershipRole $role, int $more): bool
     {

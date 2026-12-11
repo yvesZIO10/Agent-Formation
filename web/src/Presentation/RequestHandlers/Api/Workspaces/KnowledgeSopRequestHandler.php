@@ -302,7 +302,7 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
                 $state = $this->sop->get($workspace, $kid);
 
                 $session = $google ? $this->live->openSopGoogle($state) : $this->live->openSopInterview($state, $sdp);
-                $session['voice_id'] = $this->voices->open($workspace, $user, LiveSessions::meteredModel($session));
+                $session['voice_id'] = $this->voices->open($workspace, $user, LiveSessions::meteredModel($session), call: $session['call'] ?? null);
 
                 return new JsonResponse(LiveSessions::toClientPayload($session));
             }

@@ -68,6 +68,15 @@ elif [ "$MISSING" -gt 0 ]; then
     exit 2
 fi
 
+# The secrets of the side services came later: an older .env gets them added,
+# never replaced. Until then they fell back to JWT_TOKEN, the session key.
+for name in DEMO_BROWSER_SECRET WEBINAR_RELAY_SECRET; do
+    if [ -z "$(value "$name")" ]; then
+        printf '%s=%s\n' "$name" "$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n')" >> .env
+        log "$name ajouté à .env."
+    fi
+done
+
 # The keys of the video storage and of the media worker, in a file of their own.
 if [ ! -f .env.media ]; then
     umask 077

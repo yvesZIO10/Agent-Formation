@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Learning\Application;
 
 use Billing\Infrastructure\Payments\Exceptions\PaymentException;
+use Billing\Infrastructure\Payments\Exceptions\UnknownOutcomeException;
 use Billing\Infrastructure\Payments\Paystack\Paystack;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
@@ -24,6 +25,8 @@ use User\Domain\Entities\UserEntity;
 class Refunds
 {
     public const REQUESTED = 'requested';
+    /** Taken by a super-admin while it is decided: a second click finds it decided already. */
+    public const PROCESSING = 'processing';
     public const REFUSED = 'refused';
     /** Asked of Paystack: the course is closed already. */
     public const SENT = 'sent';
@@ -138,6 +141,7 @@ class Refunds
      * Granted, Paystack refunds the line and the course closes; refused, with a reason. The buyer is told.
      *
      * @throws InvalidArgumentException
+     * @throws UnknownOutcomeException when Paystack gave no clear answer: the request stays taken, to be checked
      * @throws PaymentException when Paystack does not take the refund: nothing changes
      */
     public function decide(string $id, string $decision, mixed $reason, UserEntity $by): void
@@ -161,9 +165,26 @@ class Refunds
         }
         $who = mb_substr(trim($by->getFirstName()->value . ' ' . $by->getLastName()->value), 0, 255);
         $changes = ['decided_at' => time(), 'decided_by' => $who];
+        // Taken once, before Paystack is asked: a second click, or another super-admin, finds it decided already.
+        $claimed = $this->db->executeStatement(
+            'UPDATE purchase_refund SET status = ?, decided_at = ?, decided_by = ? WHERE id = ? AND status = ?',
+            [self::PROCESSING, $changes['decided_at'], $who, $row['id'], self::REQUESTED],
+            [ParameterType::STRING, ParameterType::INTEGER, ParameterType::STRING, ParameterType::BINARY, ParameterType::STRING],
+        );
+        if ($claimed !== 1) {
+            throw new InvalidArgumentException('This request is decided already.');
+        }
         if ($decision === 'grant') {
-            // Paystack first: refused there, nothing changes here.
-            $changes += ['status' => self::SENT, 'paystack_refund_id' => $this->paystack->refund((string) $row['reference'], (int) $row['price'], (string) $row['title'])];
+            try {
+                $changes += ['status' => self::SENT, 'paystack_refund_id' => $this->paystack->refund((string) $row['reference'], (int) $row['price'], (string) $row['title'])];
+            } catch (PaymentException $error) {
+                // Refused there, the request waits again as it was. With no clear answer it may be refunded: it
+                // stays taken, never refunded twice, until the super-admin has checked with Paystack.
+                if (!$error instanceof UnknownOutcomeException) {
+                    $this->db->update('purchase_refund', ['status' => self::REQUESTED, 'decided_at' => null, 'decided_by' => null], ['id' => $row['id']], ['id' => ParameterType::BINARY]);
+                }
+                throw $error;
+            }
         } else {
             $changes += ['status' => self::REFUSED, 'refusal' => $reason];
         }

@@ -53,7 +53,7 @@ const itemPath = (section, item) => `/${section.key}/${item.slug}`;
 function Prose({ text, editorial = false }) {
     return (
         <div className={cn('min-w-0', editorial ? 'prose-editorial' : 'text-sm leading-relaxed sm:text-base')}>
-            <ChatMarkdown text={text || ''} scope="cms-public" />
+            <ChatMarkdown text={text || ''} scope="cms-public" localImages={false} />
         </div>
     );
 }

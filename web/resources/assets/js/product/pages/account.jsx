@@ -267,6 +267,7 @@ function TwoFactorAuth() {
     const [recoveryCodes, setRecoveryCodes] = useState(null);
     const [confirmCode, setConfirmCode] = useState('');
     const [regenCode, setRegenCode] = useState('');
+    const [regenPassword, setRegenPassword] = useState('');
     const [disablePassword, setDisablePassword] = useState('');
     const [disableCode, setDisableCode] = useState('');
     const [busy, setBusy] = useState(false);
@@ -323,9 +324,14 @@ function TwoFactorAuth() {
         setBusy(true);
         setError('');
         try {
-            const res = await api('POST', '/api/account/two-factor/recovery-codes', { code: regenCode });
+            // New codes replace the old ones: the current password is asked too, as to turn 2FA off.
+            const res = await api('POST', '/api/account/two-factor/recovery-codes', {
+                ...(user.has_password ? { password: regenPassword } : {}),
+                code: regenCode,
+            });
             setRecoveryCodes(res?.data?.recovery_codes || []);
             setRegenCode('');
+            setRegenPassword('');
             await loadStatus();
             toast.success('Nouveaux codes de secours générés.');
         } catch (err) {
@@ -466,7 +472,21 @@ function TwoFactorAuth() {
                 {status?.enabled && (
                     <div className="grid gap-4 border-t border-hairline pt-4">
                         <form className="grid gap-3 sm:max-w-sm" onSubmit={regenerate}>
-                            <Label htmlFor="totp-regen-code">Régénérer les codes de secours (code à 6 chiffres)</Label>
+                            <p className="text-sm font-medium">Régénérer les codes de secours</p>
+                            {user.has_password && (
+                                <div className="grid gap-1.5">
+                                    <Label htmlFor="totp-regen-password">Mot de passe actuel</Label>
+                                    <Input
+                                        id="totp-regen-password"
+                                        type="password"
+                                        value={regenPassword}
+                                        onChange={(e) => setRegenPassword(e.target.value)}
+                                        autoComplete="current-password"
+                                        required
+                                    />
+                                </div>
+                            )}
+                            <Label htmlFor="totp-regen-code">Code à 6 chiffres</Label>
                             <div className="flex gap-2">
                                 <Input
                                     id="totp-regen-code"

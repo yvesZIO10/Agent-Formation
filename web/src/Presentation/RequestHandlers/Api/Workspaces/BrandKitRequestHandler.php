@@ -144,11 +144,15 @@ class BrandKitRequestHandler extends ConversationApi implements RequestHandlerIn
         if ($bytes === '' || strlen($bytes) > self::MAX_IMG_BYTES) {
             throw new ValidationException('Fichier image vide ou trop volumineux.', 'file');
         }
-        $mime = strtolower(trim((string) $file->getClientMediaType()));
-        if (!isset(self::ALLOWED_IMG_MIMES[$mime])) {
-            $finfo = new \finfo(FILEINFO_MIME_TYPE);
-            $detected = strtolower((string) $finfo->buffer($bytes));
-            $mime = isset(self::ALLOWED_IMG_MIMES[$detected]) ? $detected : '';
+        // The type is read from the bytes, never taken from the browser. An SVG
+        // without its XML header may be read as XML or text: the <svg tag decides.
+        $mime = strtolower((string) (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes));
+        if (
+            !isset(self::ALLOWED_IMG_MIMES[$mime])
+            && in_array($mime, ['text/xml', 'application/xml', 'text/plain', 'image/svg'], true)
+            && stripos($bytes, '<svg') !== false
+        ) {
+            $mime = 'image/svg+xml';
         }
         if ($mime === '' || !isset(self::ALLOWED_IMG_MIMES[$mime])) {
             throw new ValidationException('Formats acceptés : PNG, JPG, WebP, GIF ou SVG.', 'file');

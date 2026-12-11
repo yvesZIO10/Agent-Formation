@@ -10,7 +10,6 @@ use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
-use Easy\Container\Attributes\Inject;
 use InvalidArgumentException;
 use Presentation\Security\CanonicalPublicUrl;
 use Psr\Container\ContainerInterface;
@@ -29,23 +28,20 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  *    as the one-time plans of Avatawork.
  *  - A long action reserves its estimate (`allocated`) and settles the real price at the end; ours to fail, it gives
  *    everything back.
- *  - Nothing covers it: refused before it starts. The negative balance is an option, and blocks until the debt is paid.
+ *  - Nothing covers it: refused before it starts. What an action already started costs past the balance is a debt,
+ *    never written off (audit sécurité du 11/12: thirty answers started at once on 0.01 credit were free): nothing new
+ *    starts until it is paid, by a recharge or by the credits of the next 30 days.
  *
  * Every change runs in one transaction on the locked row of the company (SELECT … FOR UPDATE): two debits at once never
  * read the same balance. Every debit and every addition is journaled in `credit_entry`, with who spent it.
  */
 class Credits
 {
-    private bool $allowNegative;
-
     public function __construct(
         private EntityManagerInterface $em,
-        #[Inject('option.billing.negative_balance_enabled')]
-        mixed $allowNegative = null,
         // Read when needed: the e-mails are paid in credits, so the mailer needs this service first.
         private ?ContainerInterface $container = null,
     ) {
-        $this->allowNegative = (bool) $allowNegative;
     }
 
     /**
@@ -103,7 +99,8 @@ class Credits
 
     /**
      * Refuses before the action starts when nothing covers it. Without an estimate (a chat answer, whose price is
-     * known only at the end), any credit left lets it start, as in Avatawork. An estimate of 0 is free by choice.
+     * known only at the end), any credit left lets it start, as in Avatawork, and what it costs past the balance is a
+     * debt (consume). An estimate of 0 is free by choice.
      */
     public function assertCanConsume(WorkspaceEntity $workspace, ?float $estimate = null, ?Id $member = null): void
     {
@@ -246,8 +243,8 @@ class Credits
             }
             $fromPlan = min($cost, $state['included']);
             $row['plan_used'] = (float) $row['plan_used'] + $fromPlan;
-            $credits = (float) $row['credits'] - ($cost - $fromPlan);
-            $row['credits'] = $credits < 0 && !$this->allowNegative ? min(0.0, (float) $row['credits']) : $credits;
+            // Past the balance, a debt that blocks until paid; written off, answers started at once on a last cent were free.
+            $row['credits'] = (float) $row['credits'] - ($cost - $fromPlan);
             $this->journal($workspace, $user, $kind, -$cost, $reference);
 
             return $row;
@@ -325,7 +322,8 @@ class Credits
     }
 
     /**
-     * The row as of the current 30-day window: a new window puts the plan's credits back to full.
+     * The row as of the current 30-day window: a new window puts the plan's credits back to full, less a debt left by
+     * the last one, paid with them once (left in `credits`, it would cut every window after).
      *
      * @param array<string,mixed> $row
      * @return array<string,mixed>
@@ -334,7 +332,9 @@ class Credits
     {
         $end = $subscription?->usageWindowEnd()->format('Y-m-d H:i:s');
         if ($end !== null && $row['window_end'] !== $end) {
-            $row['plan_used'] = 0.0;
+            $paid = min(self::planCredits($subscription), max(0.0, -(float) $row['credits']));
+            $row['plan_used'] = $paid;
+            $row['credits'] = (float) $row['credits'] + $paid;
             $row['window_end'] = $end;
         }
 

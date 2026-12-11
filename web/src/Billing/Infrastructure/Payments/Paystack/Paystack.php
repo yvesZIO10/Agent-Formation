@@ -7,6 +7,7 @@ namespace Billing\Infrastructure\Payments\Paystack;
 use Billing\Domain\Entities\OrderEntity;
 use Billing\Domain\Entities\SubscriptionEntity;
 use Billing\Infrastructure\Payments\Exceptions\PaymentException;
+use Billing\Infrastructure\Payments\Exceptions\UnknownOutcomeException;
 use Billing\Infrastructure\Payments\Helper;
 use Billing\Infrastructure\Payments\OffsitePaymentGatewayInterface;
 use Billing\Infrastructure\Payments\WebhookHandlerInterface;
@@ -128,10 +129,11 @@ class Paystack implements OffsitePaymentGatewayInterface
      * is told later by its webhook.
      *
      * @throws PaymentException When Paystack does not take it.
+     * @throws UnknownOutcomeException When nothing says whether it took it.
      */
     public function refund(string $reference, int $francs, string $note): string
     {
-        [, $answer] = $this->client->send('POST', '/refund', [
+        [$http, $answer] = $this->client->send('POST', '/refund', [
             'transaction' => $reference,
             'amount' => $francs * self::SUBUNITS,
             'currency' => CurrencyCode::XOF->value,
@@ -139,7 +141,7 @@ class Paystack implements OffsitePaymentGatewayInterface
         ]);
         $id = $answer->data->id ?? null;
         if (($answer->status ?? null) !== true || !is_scalar($id)) {
-            throw new PaymentException('Paystack refused the refund');
+            throw self::refusal($http, $answer, 'Paystack refused the refund');
         }
 
         return (string) $id;
@@ -198,10 +200,11 @@ class Paystack implements OffsitePaymentGatewayInterface
      *
      * @return array{code: ?string, status: string}
      * @throws PaymentException When Paystack refuses it.
+     * @throws UnknownOutcomeException When nothing says whether it left.
      */
     public function transfer(string $recipient, int $francs, string $reference, string $reason): array
     {
-        [, $answer] = $this->client->send('POST', '/transfer', [
+        [$http, $answer] = $this->client->send('POST', '/transfer', [
             'source' => 'balance',
             'amount' => $francs * self::SUBUNITS,
             'currency' => CurrencyCode::XOF->value,
@@ -210,10 +213,20 @@ class Paystack implements OffsitePaymentGatewayInterface
             'reason' => mb_substr($reason, 0, 100),
         ]);
         if (($answer->status ?? null) !== true || !is_object($answer->data ?? null)) {
-            throw new PaymentException(is_string($answer->message ?? null) ? $answer->message : 'Paystack refused the transfer');
+            throw self::refusal($http, $answer, 'Paystack refused the transfer');
         }
 
         return ['code' => is_string($answer->data->transfer_code ?? null) ? $answer->data->transfer_code : null, 'status' => (string) ($answer->data->status ?? 'pending')];
+    }
+
+    /** Only a clear no is a refusal: a server error, or a yes without what it took, may have moved the money. */
+    private static function refusal(int $http, object $answer, string $default): PaymentException
+    {
+        $message = is_string($answer->message ?? null) ? $answer->message : $default;
+
+        return ($answer->status ?? null) === false && $http < 500
+            ? new PaymentException($message)
+            : new UnknownOutcomeException($message);
     }
 
     /** CFA francs, from the subunits Paystack counts in. */

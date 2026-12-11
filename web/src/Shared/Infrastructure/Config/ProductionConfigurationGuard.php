@@ -57,6 +57,32 @@ final class ProductionConfigurationGuard
     }
 
     /**
+     * The demo browser and the webinar relay open pages chosen by clients: in
+     * production each one holds a secret of its own, never the session key.
+     *
+     * @param array<string,string> $secrets variable name => value
+     */
+    public static function assertSideServiceSecrets(
+        string $environment,
+        string $jwtSecret,
+        array $secrets,
+    ): void {
+        if (strtolower(trim($environment)) !== 'prod') {
+            return;
+        }
+
+        foreach ($secrets as $name => $secret) {
+            if (strlen($secret) < 32 || hash_equals($jwtSecret, $secret)) {
+                throw new RuntimeException(sprintf(
+                    'Unsafe production configuration: %s must be a secret of its own, '
+                    . 'at least 32 characters and never JWT_TOKEN.',
+                    $name,
+                ));
+            }
+        }
+    }
+
+    /**
      * Invitations, receipts and password resets must reach people: in
      * production, neither the local catcher nor the silent NullTransport.
      */

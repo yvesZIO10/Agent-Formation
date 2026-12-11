@@ -168,7 +168,7 @@ class RoleplayAttempts
         }
 
         // Open per-minute credit meter with strict roleplay duration ceiling (<= 5 min).
-        $voiceId = $this->voices->open($workspace, $user, LiveSessions::meteredModel($session), $maxMinutes);
+        $voiceId = $this->voices->open($workspace, $user, LiveSessions::meteredModel($session), $maxMinutes, $session['call'] ?? null);
 
         // Mark any previously unfinished attempt as cancelled cleanly before recording the new one.
         foreach ($existing as $prev) {

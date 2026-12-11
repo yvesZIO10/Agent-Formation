@@ -14,6 +14,7 @@ use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\Middlewares\CaptchaMiddleware;
 use Presentation\Middlewares\ClientIpMiddleware;
+use Presentation\Response\JsonResponse;
 use Presentation\Validation\Validator;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -21,6 +22,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\IpService;
 use User\Application\Commands\CreateUserCommand;
+use User\Application\Services\AuthenticationRateLimiter;
 use User\Domain\Entities\UserEntity;
 use User\Domain\Exceptions\EmailTakenException;
 
@@ -34,6 +36,7 @@ class SignupRequestHandler extends AuthApi implements
         private Validator $validator,
         private Dispatcher $dispatcher,
         private IpService $ipService,
+        private AuthenticationRateLimiter $rateLimiter,
         #[Inject('option.site.user_accounts_enabled')]
         private bool $userAccountsEnabled = true,
         #[Inject('option.site.user_signup_enabled')]
@@ -47,6 +50,19 @@ class SignupRequestHandler extends AuthApi implements
     {
         $this->validateRequest($request);
         $payload = (object) $request->getParsedBody();
+
+        // Limited even when the captcha is off: per e-mail and per network address.
+        $retryAfter = $this->rateLimiter->consumeSignup(
+            (string) $payload->email,
+            (string) ($request->getAttribute(ClientIpMiddleware::class) ?: 'unknown'),
+        );
+        if ($retryAfter > 0) {
+            return new JsonResponse(
+                ['message' => function_exists('__') ? __('Too many requests. Please try again later.') : 'Trop de tentatives. Veuillez réessayer plus tard.'],
+                StatusCode::TOO_MANY_REQUESTS,
+                ['Retry-After' => (string) $retryAfter],
+            );
+        }
 
         $cmd = new CreateUserCommand(
             $payload->email,

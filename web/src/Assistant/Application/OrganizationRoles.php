@@ -297,16 +297,20 @@ final class OrganizationRoles
 
     /**
      * Resolves a user's effective permission level on a SOP (`manage` > `edit` > `read` > `none`).
+     * Someone outside the company (`$workspaceRole` null, e.g. a marketplace buyer) gets `none`.
      */
     public function resolveSopAccess(
         WorkspaceEntity $workspace,
         UserEntity $user,
         string $sopId,
-        string $workspaceRole,
+        ?string $workspaceRole,
         ?string $createdByBin,
         bool $learnerVisible,
         int $publishedVersion,
     ): string {
+        if ($workspaceRole === null || trim($workspaceRole) === '') {
+            return 'none';
+        }
         if (in_array($workspaceRole, ['owner', 'admin'], true)) {
             return 'manage';
         }

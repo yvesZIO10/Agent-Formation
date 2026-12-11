@@ -18,6 +18,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
+use Shared\Infrastructure\Security\PersistentRateLimiter;
 use User\Domain\Entities\UserEntity;
 
 /**
@@ -34,6 +35,7 @@ class DictationSessionRequestHandler extends WorkspaceApi implements RequestHand
         private LiveSessions $sessions,
         private Credits $credits,
         private LiveVoices $voices,
+        private PersistentRateLimiter $limiter,
     ) {
     }
 
@@ -56,6 +58,14 @@ class DictationSessionRequestHandler extends WorkspaceApi implements RequestHand
         $body = (array) $request->getParsedBody();
         $sdp = (string) ($body['sdp'] ?? '');
         $language = is_string($body['language'] ?? null) ? $body['language'] : 'fr';
+        // Audit sécurité du 11/12: a buyer of the market spends the seller's credit; a mic pressed now and then, not a script.
+        if (!$this->limiter->consume('live-voice-open', $user->getId()->getValue()->toString(), LiveVoices::OPENS_LIMIT, LiveVoices::OPENS_WINDOW)->allowed) {
+            throw new HttpException(
+                message: 'Trop de sessions vocales ouvertes en peu de temps : réessayez dans quelques minutes.',
+                statusCode: StatusCode::TOO_MANY_REQUESTS,
+                errorCode: 'too_many_voice_sessions',
+            );
+        }
 
         try {
             $session = $this->sessions->openDictation($sdp, $language);
@@ -66,7 +76,9 @@ class DictationSessionRequestHandler extends WorkspaceApi implements RequestHand
                 errorCode: 'dictation_realtime_unavailable',
             );
         }
-        $session['voice_id'] = $this->voices->open($workspace, $user, $session['model']);
+        $session['voice_id'] = $this->voices->open($workspace, $user, $session['model'], call: $session['call']);
+        // The call is the server's handle to hang up, never the screen's.
+        unset($session['call']);
 
         return new JsonResponse($session);
     }

@@ -224,16 +224,13 @@ class CouponEntity
         $this->plan = $plan;
     }
 
-    /** A column: the limit counts every workspace, the orders of one only are readable. */
+    /**
+     * A column: the limit counts every workspace, the orders of one only are readable. Raised in SQL, once an
+     * order is paid: {@see \Billing\Domain\Repositories\CouponRepositoryInterface::redeem()}.
+     */
     public function getRedemptionCount(): int
     {
         return $this->redemptionCount;
-    }
-
-    /** @internal Called by the order that uses this coupon. */
-    public function countRedemption(): void
-    {
-        $this->redemptionCount++;
     }
 
     #[ORM\PreUpdate]
