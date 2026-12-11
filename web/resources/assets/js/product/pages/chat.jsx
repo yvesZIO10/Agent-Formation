@@ -2407,7 +2407,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
     const ready = hasContent && !sending && !uploading;
     const showModeChip = Boolean(activeModeObj) && !activeTemplate;
     const showCloudGuide = cloudTargetSelected && cloudInfo !== null && cloudInfo.activeCount === 0;
-    const hasTopTray = Boolean(activeTemplate) || showModeChip || showCloudGuide || files.length > 0 || queued.length > 0;
+    const hasTopTray = Boolean(activeTemplate) || showCloudGuide || files.length > 0 || queued.length > 0;
 
     return (
         <>
@@ -2502,33 +2502,6 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                             </button>
                         </div>
                     )}
-                    {showModeChip && (
-                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                            <span className="inline-flex h-7 items-center gap-1.5 rounded-md border border-hairline bg-fill-1 pl-2.5 pr-1 text-xs font-medium text-label-1">
-                                <activeModeObj.icon className="size-3.5 text-label-2" aria-hidden />
-                                <span>{activeModeObj.label}</span>
-                                <button
-                                    type="button"
-                                    aria-label="Retirer le mode"
-                                    onClick={() => setCreationMode?.(null)}
-                                    className="grid size-5 place-items-center rounded-sm text-label-3 hover:bg-fill-2 hover:text-label-1"
-                                >
-                                    <X className="size-3" />
-                                </button>
-                            </span>
-                            {cloudTargetSelected && cloudInfo?.quota?.discovery_mode && (
-                                <Badge
-                                    variant={(cloudInfo.quota.remaining ?? 0) === 0 ? 'warning' : 'outline'}
-                                    data-testid="composer-cloud-trial-badge"
-                                >
-                                    {__('Free trial: :remaining/:limit captures left', {
-                                        remaining: cloudInfo.quota.remaining ?? 0,
-                                        limit: cloudInfo.quota.monthly_limit ?? 5,
-                                    })}
-                                </Badge>
-                            )}
-                        </div>
-                    )}
                     {showCloudGuide && (
                         <div
                             className="flex min-w-0 flex-col gap-2 rounded-lg border border-primary/25 bg-fill-1/70 px-3 py-2 text-xs text-label-2 sm:flex-row sm:items-center sm:justify-between"
@@ -2572,6 +2545,33 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                     >
                         <Plus className={cn('transition-transform duration-150', plus && 'rotate-45')} />
                     </IconButton>
+                    {showModeChip && (
+                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                            <span className="inline-flex h-7 items-center gap-1.5 rounded-md border border-hairline bg-fill-1 pl-2.5 pr-1 text-xs font-medium text-label-1">
+                                <activeModeObj.icon className="size-3.5 text-label-2" aria-hidden />
+                                <span>{activeModeObj.label}</span>
+                                <button
+                                    type="button"
+                                    aria-label="Retirer le mode"
+                                    onClick={() => setCreationMode?.(null)}
+                                    className="grid size-5 place-items-center rounded-sm text-label-3 hover:bg-fill-2 hover:text-label-1"
+                                >
+                                    <X className="size-3" />
+                                </button>
+                            </span>
+                            {cloudTargetSelected && cloudInfo?.quota?.discovery_mode && (
+                                <Badge
+                                    variant={(cloudInfo.quota.remaining ?? 0) === 0 ? 'warning' : 'outline'}
+                                    data-testid="composer-cloud-trial-badge"
+                                >
+                                    {__('Free trial: :remaining/:limit captures left', {
+                                        remaining: cloudInfo.quota.remaining ?? 0,
+                                        limit: cloudInfo.quota.monthly_limit ?? 5,
+                                    })}
+                                </Badge>
+                            )}
+                        </div>
+                    )}
                     {workspace?.id && <BrandKitDotPicker workspace={workspace} />}
                     {showExecutionTarget && <ExecutionTargetPicker value={executionTarget} onChange={setExecutionTarget} />}
                     {videoFormat && setAspectRatio && <AspectRatioPicker value={aspectRatio} onChange={setAspectRatio} />}
@@ -3358,8 +3358,8 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                             </div>
                         </>
                     )}
-                    footerHint={!voiceHere
-                        ? (running ? __('The assistant is answering. You can close this page: the answer goes on.') : __('Enter sends, Shift+Enter goes to a new line, / opens the templates.'))
+                    footerHint={!voiceHere && running
+                        ? __('The assistant is answering. You can close this page: the answer goes on.')
                         : null}
                 >
                     {(() => {
