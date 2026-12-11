@@ -474,7 +474,7 @@ export function ChatComposer({
                     ref={area}
                     aria-label={ariaLabel || __('Your message')}
                     autoFocus={autoFocus}
-                    rows={compact ? 1 : 2}
+                    rows={1}
                     maxLength={maxLength}
                     value={text}
                     disabled={disabled}
