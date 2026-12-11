@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Admin\Api;
 
+use Agent\Application\FilmJobs;
 use Agent\Application\MediaJobs;
+use Agent\Infrastructure\FilmStudioHeartbeat;
 use Agent\Application\WorkstationSupervision;
 use Agent\Infrastructure\MediaStore;
 use Agent\Infrastructure\MediaWorkerHeartbeat;
@@ -51,6 +53,8 @@ class StatusApi extends AdminApi implements
         private ?string $paystackKey = null,
         #[Inject('option.mail.transport')]
         private ?string $mailTransport = null,
+        private ?FilmStudioHeartbeat $studio = null,
+        private ?FilmJobs $films = null,
     ) {
     }
 
@@ -90,6 +94,9 @@ class StatusApi extends AdminApi implements
         $data['version'] = $this->version;
         $data['cron'] = $this->scheduler->status();
         $data['videos'] = $this->videos($request);
+        $data['films'] = $this->studio === null || $this->films === null
+            ? null
+            : self::films($this->studio, $this->films->waiting(), trim((string) $this->anthropicKey) !== '');
         $data['workstations'] = $this->supervision->fleetHealthCounts();
         $data['integrations'] = [
             'claude' => trim((string) $this->anthropicKey) !== '',
@@ -138,6 +145,25 @@ class StatusApi extends AdminApi implements
                 default => 'stale',
             },
             'worker_seen_at' => $seen === null ? null : date(DATE_ATOM, $seen),
+        ];
+    }
+
+    /**
+     * The film studio: it calls every 15 to 20 seconds, even while it makes a film, so two minutes of silence mean it
+     * is stopped. Its key is the one of the administration (Settings → Claude), or one it holds itself (.env.film).
+     *
+     * @return array{studio:string,seen_at:?string,key:bool,waiting:int}
+     */
+    public static function films(FilmStudioHeartbeat $studio, int $waiting, bool $adminKey): array
+    {
+        $seen = $studio->last();
+        $alive = $seen !== null && time() - $seen <= 120;
+
+        return [
+            'studio' => $seen === null ? 'missing' : ($alive ? 'healthy' : 'stale'),
+            'seen_at' => $seen === null ? null : date(DATE_ATOM, $seen),
+            'key' => $adminKey || ($alive && $studio->ownKey()),
+            'waiting' => $waiting,
         ];
     }
 

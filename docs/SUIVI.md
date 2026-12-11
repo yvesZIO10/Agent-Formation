@@ -295,7 +295,7 @@ Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos
 | ☐ | Mettre à jour l'agent de ton PC | Il a encore l'ancienne version |
 | ☐ | Créer les comptes du pilote : Cloudflare (le domaine, deux compartiments R2), Hetzner (CPX31, environ 15 € par mois), Brevo, Better Stack Uptime (gratuit), Microsoft Partner Center (particulier, gratuit) | Pour les PR 2 à 6 de la mise en service |
 | ☐ | Fixer un plafond de dépense dans la console d'Anthropic | 50 $ par mois proposé |
-| ☐ | Créer une clé Anthropic réservée à l'atelier de films, avec son propre plafond, et la mettre dans `web/.env.film` | L'agent de l'atelier voit cette clé : elle ne doit servir qu'à lui. Aujourd'hui c'est ta clé d'essai |
+| ☐ | Option, plus un prérequis (décidé le 10/12 : l'atelier prend la clé principale de l'administration) : créer une clé Anthropic réservée à l'atelier de films, avec son propre plafond, et la mettre dans `web/.env.film` | L'agent de l'atelier voit cette clé : elle ne doit servir qu'à lui. Aujourd'hui c'est ta clé d'essai |
 
 ### À décider
 
@@ -379,7 +379,7 @@ Ce qu'il faut du lot 9 pour un premier client : le serveur en HTTPS, les vidéos
 | ☑ | 5. Toute l'application | Fusionné le 25/11 (PR 123). Un outil général sur toute l'API, avec les droits du créateur ; le clic reste pour l'irréversible et ce qui sort |
 | ☑ | 6. Chat moderne, Inspiration & GPT-Live | Fusionné du 23 au 26/11 (PR 119, 124, 125, 129, 132, 133). Chat moderne (étapes en direct, Thinking, sources, code, tableaux, Cmd+K, Mémoire, édition in-place, Mermaid, Canvas mobile), cartes d'élicitation `ask_questions` avec garde-fous de palettes, accueil en galerie Inspiration Pinterest par catégories, et refonte GPT-Live (outils atomiques non bloquants, navigation dans l'app, console studio et dock persistant) |
 
-| ◐ | 7. Atelier de films | Branche `feat/film-studio` (03/12). La bibliothèque Lemo-Opuscar figée à une version, un agent sans écran, le scénario à valider avant la fabrication, l'avancement en direct, la file et l'annulation, la livraison au lecteur avec sous-titres et MP4, la galerie des styles, les retouches. Détail en section 1 |
+| ◐ | 7. Atelier de films | Branche `feat/film-studio` (03/12). La bibliothèque Lemo-Opuscar figée à une version, un agent sans écran, le scénario à valider avant la fabrication, l'avancement en direct, la file et l'annulation, la livraison au lecteur avec sous-titres et MP4, la galerie des styles, les retouches. Recette du 11/12 : l'atelier prend la clé principale de l'administration et son état se voit dans Statut (PR 347), il reçoit les adresses publiques du stockage (PR 348), et le scénario à valider se modifie dans le canevas comme tout document (Lecture, Modifier, Enregistrer) : l'atelier suit le texte du créateur. Détail en section 1 |
 
 **L'ordre de la suite** : la mise en service pilote, puis les lots 8 et 9. Au début de chaque lot, je te soumets son plan et je ne code rien avant ton accord.
 

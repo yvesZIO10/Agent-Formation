@@ -20,8 +20,11 @@ const PORT_IMAGES = 8090;
 const UUID = /^[0-9a-f-]{36}$/i;
 const EN_COURS = path.join(DONNEES, 'en-cours.json');
 const SOUS_STUDIO = ['--reuid=studio', '--regid=studio', '--init-groups'];
-if (!PLATEFORME || !JETON || !process.env.ANTHROPIC_API_KEY) {
-  console.error('✗ PLATFORM_URL, FILM_STUDIO_TOKEN et ANTHROPIC_API_KEY sont attendus');
+// La clé du réalisateur vient de la plateforme avec chaque film (Paramètres → Claude, la clé principale). Une clé
+// posée dans .env.film est une clé à part pour l'atelier : elle passe devant.
+const CLE_PROPRE = (process.env.ANTHROPIC_API_KEY || '').trim();
+if (!PLATEFORME || !JETON) {
+  console.error('✗ PLATFORM_URL et FILM_STUDIO_TOKEN sont attendus');
   process.exit(2);
 }
 
@@ -67,6 +70,8 @@ function relaisImages(film) {
 
 async function fabriquer(tache) {
   if (!UUID.test(tache.job) || !UUID.test(tache.workspace)) throw new Error('tâche mal formée');
+  const cle = CLE_PROPRE || (typeof tache.api_key === 'string' ? tache.api_key.trim() : '');
+  if (!cle) throw new Error("l'atelier n'a pas de clé pour travailler");
   const scenario = tache.stage === 'plan';
   const dossier = path.join(DONNEES, 'jobs', tache.job);
   const styles = path.join(DONNEES, 'styles', tache.workspace);
@@ -138,7 +143,7 @@ async function fabriquer(tache) {
         detached: true,
         env: {
           PATH: process.env.PATH, HOME: '/home/studio', LANG: 'C.UTF-8',
-          ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
+          ANTHROPIC_API_KEY: cle,
           LEMO_OPUSCAR_HOME: process.env.LEMO_OPUSCAR_HOME,
           FILM_JOB_DIR: dossier, CLAUDE_CONFIG_DIR: path.join(dossier, '.claude'),
           FILM_STAGE: scenario ? 'plan' : 'make', FILM_MODE: String(tache.mode || 'first'),
@@ -278,7 +283,7 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   for (;;) {
     let tache = null;
     try {
-      const reponse = await appel('/jobs/next');
+      const reponse = await appel('/jobs/next', { own_key: CLE_PROPRE !== '' });
       if (reponse.status === 200) tache = await reponse.json();
       else if (reponse.status !== 204) console.error(`la plateforme répond ${reponse.status}`);
     } catch (e) {

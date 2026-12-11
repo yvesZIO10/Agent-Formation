@@ -89,13 +89,13 @@ if [ ! -f .env.media ]; then
 fi
 
 # The token of the film studio, in a file of its own: the studio never reads the keys of the storage.
-# Its ANTHROPIC_API_KEY (a key of its own, with a spending limit) is added by hand.
+# Its key is the one of the administration (Settings → Claude); a key of its own can be added here instead.
 if [ ! -f .env.film ]; then
     umask 077
     printf 'FILM_STUDIO_TOKEN=%s
 ' "$(od -An -tx1 -N32 /dev/urandom | tr -d ' 
 ')" > .env.film
-    log "Jeton de l'atelier de films généré dans .env.film (ajoutez-y ANTHROPIC_API_KEY)."
+    log "Jeton de l'atelier de films généré dans .env.film (il travaille avec la clé de l'administration, Paramètres → Claude ; il démarre avec COMPOSE_PROFILES=films dans .env)."
 fi
 
 # The key of the search index of the assistant (lot 7), shared by the index and the application only.

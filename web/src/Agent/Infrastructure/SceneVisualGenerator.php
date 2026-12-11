@@ -11,6 +11,7 @@ use Psr\Http\Message\StreamFactoryInterface;
 use RuntimeException;
 use Shared\Infrastructure\Http\GuardedClientInterface;
 use Throwable;
+use User\Domain\Entities\UserEntity;
 
 /**
  * Generates high-craft raster scene images (studio photography, editorial illustrations,
@@ -91,6 +92,7 @@ class SceneVisualGenerator
         ?string $model = null,
         array $references = [],
         bool $raw = false,
+        ?UserEntity $by = null,
     ): array {
         $cleanPrompt = trim($prompt) . ($raw ? '' : self::NO_TEXT_SUFFIX);
         $references = array_map(
@@ -106,7 +108,7 @@ class SceneVisualGenerator
         if ($hasOr) {
             $orModel = trim((string) $model) ?: $this->configuredModel();
             try {
-                return $this->viaOpenRouterImages($cleanPrompt, $aspect, $orModel, $references);
+                return $this->viaOpenRouterImages($cleanPrompt, $aspect, $orModel, $references, $by);
             } catch (Throwable $e) {
                 if (!$hasOai) {
                     throw $e;
@@ -114,7 +116,7 @@ class SceneVisualGenerator
             }
         }
 
-        return $this->viaOpenAi($cleanPrompt, $aspect, $references);
+        return $this->viaOpenAi($cleanPrompt, $aspect, $references, $by);
     }
 
     /**
@@ -123,7 +125,7 @@ class SceneVisualGenerator
      * @param list<string> $references data URIs
      * @return array{bytes:string,mime:string,ext:string,provider:string,model:string}
      */
-    private function viaOpenRouterImages(string $prompt, string $aspect, string $modelKey, array $references = []): array
+    private function viaOpenRouterImages(string $prompt, string $aspect, string $modelKey, array $references = [], ?UserEntity $by = null): array
     {
         $ratio = self::nearestAspect($aspect, $this->supportedAspects($modelKey));
         $payload = json_encode([
@@ -174,9 +176,11 @@ class SceneVisualGenerator
         }
 
         [$mime, $ext] = self::detectImageFormat($bytes);
-        // Crédit unifié: the price OpenRouter billed for this image.
+        // Crédit unifié: the price OpenRouter billed for this image; when it says none, the price of one image the
+        // founder set (decided on 10/12): an image made is never free.
         $cost = $data['usage']['cost'] ?? null;
-        $this->meter?->charge('media', ['real:image' => is_numeric($cost) ? (float) $cost : null], $modelKey);
+        $line = is_numeric($cost) ? ['real:image' => (float) $cost] : ['openai/gpt-image:image' => 1];
+        $this->meter?->charge('media', $line, $modelKey, null, $by);
 
         return ['bytes' => $bytes, 'mime' => $mime, 'ext' => $ext, 'provider' => 'openrouter', 'model' => $modelKey];
     }
@@ -185,7 +189,7 @@ class SceneVisualGenerator
      * @param list<string> $references data URIs; with them, the edits endpoint, which draws from input images
      * @return array{bytes:string,mime:string,ext:string,provider:string,model:string}
      */
-    private function viaOpenAi(string $prompt, string $aspect, array $references = []): array
+    private function viaOpenAi(string $prompt, string $aspect, array $references = [], ?UserEntity $by = null): array
     {
         $modelKey = trim((string) $this->openAiImageModel) ?: self::OPENAI_DEFAULT_MODEL;
         $size = match (true) {
@@ -230,7 +234,7 @@ class SceneVisualGenerator
 
         [$mime, $ext] = self::detectImageFormat($bytes);
         // Crédit unifié: OpenAI does not say its price; the founder sets the price of one image.
-        $this->meter?->charge('media', ['openai/gpt-image:image' => 1], $modelKey);
+        $this->meter?->charge('media', ['openai/gpt-image:image' => 1], $modelKey, null, $by);
 
         return ['bytes' => $bytes, 'mime' => $mime, 'ext' => $ext, 'provider' => 'openai', 'model' => $modelKey];
     }

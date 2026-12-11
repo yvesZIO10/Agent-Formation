@@ -4,7 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Integration\MySql;
 
+use Adbar\Dot;
 use Agent\Application\FilmJobs;
+use Agent\Infrastructure\FilmStudioHeartbeat;
+use Option\Application\Commands\SaveOptionCommand;
+use Option\Infrastructure\OptionResolver;
+use Presentation\RequestHandlers\Admin\Api\StatusApi;
+use ReflectionProperty;
+use Shared\Infrastructure\CommandBus\Dispatcher;
 use Agent\Application\MediaJobs;
 use Agent\Application\MediaPlayback;
 use Agent\Domain\Entities\MediaAssetEntity;
@@ -36,6 +43,77 @@ final class FilmStudioTest extends AgentTestCase
     {
         parent::setUp();
         $this->token = $_ENV['FILM_STUDIO_TOKEN'] = str_repeat('f', 40);
+    }
+
+    /** The studio is cut off from the inner storage: every address it is given is the public one. */
+    public function testTheStudioIsGivenThePublicAddressesOfTheStorage(): void
+    {
+        $em = $this->service(EntityManagerInterface::class);
+        $conversation = new ConversationEntity($this->c->workspace, $this->c->owner, 'Film adresses');
+        $em->persist($conversation);
+        $em->flush();
+        $this->service(MakeFilmTool::class)->call($conversation, $this->c->owner, ['title' => 'Adresses', 'brief' => 'Un film court.', 'style' => 'instruction-manual']);
+
+        $store = $this->service(MediaStore::class);
+        $public = new \ReflectionProperty(MediaStore::class, 'publicEndpoint');
+        $client = new \ReflectionProperty(MediaStore::class, 'outside');
+        $before = $public->getValue($store);
+        $public->setValue($store, 'https://storage.outside.test');
+        $client->setValue($store, null);
+        try {
+            $job = $this->json($this->studio('/jobs/next'));
+        } finally {
+            $public->setValue($store, $before);
+            $client->setValue($store, null);
+        }
+        foreach ([...array_values($job['plan_upload_urls']), $job['upload_url'], $job['download_upload_url']] as $url) {
+            self::assertSame('storage.outside.test', parse_url($url, PHP_URL_HOST));
+        }
+    }
+
+    /** The scenario is a document of the canvas: its creator rewrites it there, and the studio follows their text. */
+    public function testTheCreatorRewritesTheScenarioAndTheStudioFollowsIt(): void
+    {
+        $em = $this->service(EntityManagerInterface::class);
+        $conversation = new ConversationEntity($this->c->workspace, $this->c->owner, 'Film corrigé');
+        $em->persist($conversation);
+        $em->flush();
+        /** @var MakeFilmTool $tool */
+        $tool = $this->service(MakeFilmTool::class);
+        $tool->call($conversation, $this->c->owner, ['title' => 'Corrigé', 'brief' => 'Un film court.', 'style' => 'instruction-manual']);
+        $id = $this->json($this->studio('/jobs/next'))['id'];
+        $rewrite = fn(string $text): ResponseInterface => $this->request(
+            'POST',
+            "/api/workspaces/{$this->c->id()}/media/$id/film/scenario",
+            $this->c->owner,
+            ['text' => $text],
+        );
+        self::assertSame(409, $rewrite('# Trop tôt')->getStatusCode(), 'no scenario to rewrite yet');
+        $plan = ['treatment' => '# Écrit par l\'atelier', 'bilan' => ['session' => self::SESSION]];
+        $this->studio("/jobs/$id/plan", $plan);
+
+        self::assertSame(409, $rewrite('  ')->getStatusCode(), 'never an empty scenario');
+        self::assertSame(409, $rewrite(str_repeat('a', FilmJobs::MAX_PLAN_BYTES + 1))->getStatusCode());
+        self::assertSame(200, $rewrite("# Écrit par le créateur\n\nPlan 1.")->getStatusCode());
+        $saved = $this->seen($id);
+        self::assertSame(['review', 2, "# Écrit par le créateur\n\nPlan 1."], [$saved['stage'], $saved['plan']['version'], $saved['plan']['text']]);
+        $rewrite("# Écrit par le créateur\n\nPlan 1.");
+        self::assertSame(2, $this->seen($id)['plan']['version'], 'the same text is no new version');
+
+        // A change asked in the thread after that: the studio starts from the text of the creator, then its own counts again.
+        [$conversation, $owner] = $this->again($conversation);
+        $tool->call($conversation, $owner, ['title' => 'Corrigé', 'brief' => 'Ajoute un plan.', 'revise_plan' => true]);
+        $revise = $this->json($this->studio('/jobs/next'));
+        self::assertStringStartsWith('Ajoute un plan.', $revise['brief']);
+        self::assertStringContainsString("# Écrit par le créateur\n\nPlan 1.", $revise['brief']);
+        $this->studio("/jobs/$id/plan", ['treatment' => '# Récrit par l\'atelier'] + $plan);
+
+        // Rewritten once more, then validated: the film is made from that text.
+        self::assertSame(200, $rewrite('# Le dernier mot du créateur')->getStatusCode());
+        self::assertSame(200, $this->decide($id, 'validate')->getStatusCode());
+        self::assertSame(409, $rewrite('# Trop tard')->getStatusCode(), 'validated: the scenario no longer changes');
+        $make = $this->json($this->studio('/jobs/next'));
+        self::assertSame(['make', 'produce', '# Le dernier mot du créateur'], [$make['stage'], $make['mode'], $make['brief']]);
     }
 
     public function testAFilmIsPlannedValidatedMadePreparedThenRetouched(): void
@@ -78,6 +156,17 @@ final class FilmStudioTest extends AgentTestCase
         self::assertSame(422, $this->studio("/jobs/$id/image", ['prompt' => ''])->getStatusCode());
         self::assertSame(404, $this->studio('/jobs/' . self::SESSION . '/image', ['prompt' => 'A panel.'])->getStatusCode());
         self::assertSame(404, $this->studio("/jobs/$id/image", ['prompt' => 'A panel.'], str_repeat('e', 40))->getStatusCode());
+
+        // A company with no credit left gets no more drawings, even for a film already started: a plain 402, and
+        // the drawing refused is not counted on the film.
+        $em->getConnection()->executeStatement(
+            'UPDATE plan_snapshot SET creator_credits = 0 WHERE id = ?',
+            [$this->c->subscription->getPlan()->getId()->getValue()->getBytes()],
+        );
+        $refused = $this->studio("/jobs/$id/image", ['prompt' => 'A panel.']);
+        self::assertSame(402, $refused->getStatusCode(), (string) $refused->getBody());
+        self::assertSame('credits_exhausted', $this->json($refused)['code']);
+        self::assertSame(0, (int) $em->getConnection()->fetchOne("SELECT COALESCE(JSON_EXTRACT(narration, '$.film.images'), 0) FROM media_asset WHERE attempts = 1"));
 
         // No film without a validated scenario, and no validation of a scenario not written.
         $film = 'un film de test';
@@ -187,6 +276,45 @@ final class FilmStudioTest extends AgentTestCase
         self::assertSame('failed', $em->getConnection()->fetchOne('SELECT status FROM media_asset WHERE attempts = 1'));
         $workspace = $em->find($this->c->workspace::class, $this->c->workspace->getId());
         self::assertSame(2, $this->service(FilmJobs::class)->active($workspace), 'its place is free again');
+    }
+
+    /**
+     * The key of the studio is the administration's (Settings → Claude, the one of the conversation), given with each film. A studio with no key at
+     * all is given nothing: the film waits, its try is not spent, and Statut says what is missing.
+     */
+    public function testTheStudioWorksWithTheKeyOfTheAdministration(): void
+    {
+        $em = $this->service(EntityManagerInterface::class);
+        $conversation = new ConversationEntity($this->c->workspace, $this->c->owner, 'Vœux');
+        $em->persist($conversation);
+        $em->flush();
+        $this->service(MakeFilmTool::class)->call($conversation, $this->c->owner, ['title' => 'Vœux', 'brief' => 'Un film de vœux.']);
+        $heartbeat = $this->service(FilmStudioHeartbeat::class);
+        $films = $this->service(FilmJobs::class);
+        // The options are read once per process: read again here, as a new request would (and whatever a test before left).
+        $setKey = function (string $key): void {
+            $this->service(Dispatcher::class)->dispatch(new SaveOptionCommand('anthropic', json_encode(['api_key' => $key])));
+            $this->service(EntityManagerInterface::class)->flush();
+            $resolver = $this->service(OptionResolver::class);
+            (new ReflectionProperty(OptionResolver::class, 'isRetrieved'))->setValue($resolver, false);
+            (new ReflectionProperty(OptionResolver::class, 'map'))->setValue($resolver, new Dot());
+        };
+        $setKey('');
+
+        self::assertSame(204, $this->studio('/jobs/next', ['own_key' => false])->getStatusCode(), 'no key anywhere: nothing is given');
+        self::assertSame(1, $films->waiting(), 'the film waits, its try is not spent');
+        self::assertSame(['healthy', false, 1], array_values(array_intersect_key(StatusApi::films($heartbeat, $films->waiting(), false), ['studio' => 0, 'key' => 0, 'waiting' => 0])));
+
+        // A studio of before this change says nothing of its key: it holds one, and is served as before.
+        $old = $this->json($this->studio('/jobs/next'));
+        self::assertNull($old['api_key']);
+        self::assertTrue(StatusApi::films($heartbeat, 0, false)['key'], 'its own key (.env.film) counts');
+        self::assertSame(200, $this->studio("/jobs/{$old['id']}/fail", ['reason' => 'atelier redémarré', 'interrupted' => true])->getStatusCode());
+
+        $setKey('sk-ant-film-test');
+        $job = $this->json($this->studio('/jobs/next', ['own_key' => false]));
+        self::assertSame('sk-ant-film-test', $job['api_key'], 'the key of the administration comes with the film');
+        self::assertSame(0, $films->waiting());
     }
 
     public function testAHybridFilmCarriesItsMediaAndACompanyKeepsTheStyleItMade(): void

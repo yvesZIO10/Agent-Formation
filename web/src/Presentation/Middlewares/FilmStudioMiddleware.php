@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\Middlewares;
 
+use Agent\Infrastructure\FilmStudioHeartbeat;
 use Presentation\Exceptions\NotFoundException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -18,8 +19,10 @@ use Shared\Infrastructure\Tenancy\WorkspaceScope;
  */
 final class FilmStudioMiddleware implements MiddlewareInterface
 {
-    public function __construct(private WorkspaceScope $scope)
-    {
+    public function __construct(
+        private WorkspaceScope $scope,
+        private FilmStudioHeartbeat $heartbeat,
+    ) {
     }
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
@@ -35,6 +38,7 @@ final class FilmStudioMiddleware implements MiddlewareInterface
             throw new NotFoundException();
         }
         $this->scope->disable();
+        $this->heartbeat->beat();
 
         return $handler->handle($request);
     }

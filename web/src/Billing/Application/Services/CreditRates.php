@@ -66,7 +66,7 @@ final class CreditRates
         'google/gemini-3.8-flash-lite-tts:audio_out' => ['voice', 'Voix off Google (Gemini Flash-Lite) — voix produite', self::MILLION, 'tokens', 6.0, '2026-12-06'],
         'openai/whisper-1:minute' => ['files', 'Transcription des fichiers (Whisper)', 1, 'minute', 0.006, null],
         'openai/text-embedding-3-small:input' => ['files', 'Recherche dans la base de connaissances (embeddings)', self::MILLION, 'tokens', 0.02, null],
-        'openai/gpt-image:image' => ['media', 'Images (OpenAI, quand OpenRouter manque)', 1, 'image', 0.04, '2026-12-09'],
+        'openai/gpt-image:image' => ['media', 'Images (forfait : générateur de secours ou coût non annoncé)', 1, 'image', 0.04, '2026-12-09'],
         'real:image' => ['media', 'Images (coût réel facturé)', 1, '$ facturé', 1.0, null],
         'real:video' => ['media', 'Vidéos (coût réel facturé)', 1, '$ facturé', 1.0, null],
         'real:music' => ['media', 'Musique (coût réel facturé)', 1, '$ facturé', 1.0, null],

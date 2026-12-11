@@ -76,6 +76,15 @@ class FilmJobs
         );
     }
 
+    /** The films of every company no studio has taken yet, for Statut: with no studio, they wait for ever. */
+    public function waiting(): int
+    {
+        return (int) $this->em->getConnection()->fetchOne(
+            'SELECT COUNT(*) FROM media_asset WHERE ' . self::WAITING . ' AND attempts = 0',
+            [MediaAssetEntity::UPLOADING],
+        );
+    }
+
     public static function stage(MediaAssetEntity $asset): ?string
     {
         $stage = $asset->getNarration()['film']['stage'] ?? null;
@@ -117,7 +126,7 @@ class FilmJobs
             $version = (int) ($film['plan']['version'] ?? 0) + 1;
             $pictures = [];
             for ($n = 1; $stage === self::PLAN && $n <= self::PLAN_IMAGES; $n++) {
-                $pictures["plan{$version}_{$n}.png"] = $this->store->putUrl($asset->prefix() . "hls/plan{$version}_{$n}.png", self::LINK_SECONDS);
+                $pictures["plan{$version}_{$n}.png"] = $this->store->putUrl($asset->prefix() . "hls/plan{$version}_{$n}.png", self::LINK_SECONDS, public: true);
             }
 
             return [
@@ -139,9 +148,9 @@ class FilmJobs
                 'workspace' => (string) $asset->getWorkspace()->getId(),
                 'resume' => is_string($film['session'] ?? null) ? $film['session'] : null,
                 'brief' => $this->brief($asset),
-                'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
-                'upload_url' => $this->store->putUrl($asset->sourceKey(), self::LINK_SECONDS),
-                'download_upload_url' => $this->store->putUrl($asset->prefix() . 'hls/' . self::DOWNLOAD, self::LINK_SECONDS),
+                'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS, inside: false),
+                'upload_url' => $this->store->putUrl($asset->sourceKey(), self::LINK_SECONDS, public: true),
+                'download_upload_url' => $this->store->putUrl($asset->prefix() . 'hls/' . self::DOWNLOAD, self::LINK_SECONDS, public: true),
             ];
         }
 
@@ -162,7 +171,7 @@ class FilmJobs
                 $media[] = [
                     'name' => $name,
                     'kind' => ($meta['kind'] ?? null) === 'video' ? 'video' : 'image',
-                    'url' => $this->store->getUrl($meta['key'], self::LINK_SECONDS, inside: true),
+                    'url' => $this->store->getUrl($meta['key'], self::LINK_SECONDS),
                 ];
             }
         }
@@ -175,11 +184,14 @@ class FilmJobs
     {
         $film = $asset->getNarration()['film'];
         // The studio already has the brief in its session: it reads only what changes, or nothing at all.
+        // The scenario its creator rewrote by hand is the one that counts: the studio has an older one in its session.
+        $written = ($film['plan']['edited'] ?? false) === true ? trim((string) ($film['plan']['text'] ?? '')) : '';
         if (($film['mode'] ?? null) === 'revise') {
-            return trim((string) ($film['changes'] ?? ''));
+            return trim((string) ($film['changes'] ?? ''))
+                . ($written === '' ? '' : "\n\nLe créateur a aussi corrigé le scénario à la main. Pars de son texte, que voici, et non de ton TREATMENT.md :\n\n" . $written);
         }
         if (($film['mode'] ?? null) === 'produce') {
-            return '';
+            return $written;
         }
         if (($film['mode'] ?? null) === 'retouch') {
             return trim((string) $film['brief']);
@@ -313,6 +325,28 @@ class FilmJobs
         $this->em->flush();
 
         return true;
+    }
+
+    /**
+     * The creator rewrote the scenario in the canvas: a new version, the one the studio will follow.
+     */
+    public function rewrite(MediaAssetEntity $asset, string $text): void
+    {
+        $text = trim($text);
+        if ($asset->getStatus() !== MediaAssetEntity::UPLOADING || self::stage($asset) !== self::REVIEW) {
+            throw new InvalidArgumentException('This film has no scenario waiting for its creator.');
+        }
+        if ($text === '' || strlen($text) > self::MAX_PLAN_BYTES) {
+            throw new InvalidArgumentException('A scenario is a text, neither empty nor too long.');
+        }
+        $narration = $asset->getNarration() ?? [];
+        $plan = $narration['film']['plan'];
+        if ($text === trim((string) $plan['text'])) {
+            return;
+        }
+        $narration['film']['plan'] = ['version' => (int) $plan['version'] + 1, 'text' => $text, 'edited' => true] + $plan;
+        $asset->narrate($narration);
+        $this->em->flush();
     }
 
     /** The creator validated the scenario: the film joins the queue of the studio. */
@@ -469,6 +503,10 @@ class FilmJobs
         if ($prompt === '' || strlen($prompt) > 20_000) {
             throw new InvalidArgumentException('A drawing is asked by its prompt.');
         }
+        // Refused before anything is spent or counted when the company of the film has no credit left: a film already
+        // started does not draw on.
+        $by = $asset->getTrainingRequest()->getRequestedBy();
+        $this->meter->assertCanPay($asset->getWorkspace(), $by);
         if (!$this->images->isConfigured()) {
             throw new InvalidArgumentException('The image generator of the platform is not set.');
         }
@@ -491,8 +529,12 @@ class FilmJobs
         $this->em->flush();
         // As the library writes it (`2.35:1`, `3:2`): the generator draws that format, or the nearest its model has.
         $aspect = is_string($asked['aspect'] ?? null) ? $asked['aspect'] : '16:9';
-        // The studio works for every company: the one of the film pays its drawings (crédit unifié).
-        $made = $this->scope->within($asset->getWorkspace(), fn(): array => $this->images->generate($prompt, $aspect, null, $references, raw: true));
+        // The studio works for every company: the one of the film pays its drawings (crédit unifié), in the name of
+        // who asked for the film, as its scenario and its making are.
+        $made = $this->scope->within(
+            $asset->getWorkspace(),
+            fn(): array => $this->images->generate($prompt, $aspect, null, $references, raw: true, by: $by),
+        );
 
         return ['image' => base64_encode($made['bytes']), 'mime' => $made['mime']];
     }
