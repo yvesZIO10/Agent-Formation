@@ -14,7 +14,7 @@ export function LogoMark({ className }) {
     );
 }
 
-/** Something is being made: the box turns on itself while it goes round, as a planet does (`.box-loader`, product.css). */
+/** Something is being made: the box turns on itself, where it stands (`.box-loader`, product.css). */
 export function BoxLoader({ className }) {
     return (
         <span className={cn('box-loader', className)} aria-hidden="true">
