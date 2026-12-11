@@ -391,14 +391,11 @@ html.theme-switching *::after {
 
 @keyframes demobox-spin { to { transform: rotate(360deg); } }
 
-/* The box at work: it goes round a centre (revolution) while it turns on itself (rotation). */
-@keyframes demobox-orbit { to { transform: rotate(360deg); } }
-@keyframes demobox-turn { to { transform: rotate(-720deg); } }
-.box-loader { position: relative; display: inline-block; width: 1.125rem; height: 1.125rem; flex: none; animation: demobox-orbit 2.4s linear infinite; }
-.box-loader > svg { position: absolute; left: 28%; top: -6%; width: 56%; height: 56%; animation: demobox-turn 1.2s linear infinite; }
+/* The box at work: it turns on itself, where it stands. */
+.box-loader { display: inline-block; width: 1.125rem; height: 1.125rem; flex: none; }
+.box-loader > svg { display: block; width: 100%; height: 100%; animation: demobox-spin 1.6s linear infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .box-loader, .box-loader > svg { animation: none; }
-  .box-loader > svg { left: 15%; top: 15%; width: 70%; height: 70%; }
+  .box-loader > svg { animation: none; }
 }
 
 /* Clean print / Save as PDF of a conversation */
