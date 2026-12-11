@@ -384,8 +384,8 @@ final class ConversationTest extends HttpTestCase
         $model->offerTo([(string) $this->a->subscription->getPlan()->getPlan()?->getId()]);
         $this->em()->flush();
         $listed = $this->json($this->request('GET', $models, $this->a->creator))['data'];
-        self::assertSame([AiModels::publicKey($model), ['low', 'medium', 'high']], [$listed[3]['key'], $listed[3]['efforts']]);
-        self::assertStringNotContainsString('openai', $listed[3]['key']);
+        self::assertSame([AiModels::publicKey($model), ['low', 'medium', 'high']], [$listed[4]['key'], $listed[4]['efforts']]);
+        self::assertStringNotContainsString('openai', $listed[4]['key']);
 
         $model = $this->em()->find(AiModelEntity::class, $model->getId());
         $model->configure(null, null, false, null, null, null);
