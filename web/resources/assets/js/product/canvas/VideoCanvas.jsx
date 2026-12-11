@@ -270,6 +270,7 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
     // A film the studio is still making goes through none of these steps: it shows none, rather than false ones.
     const stepsList = isFilm && status === 'uploading' ? [] : is2d ? RENDER_STEPS : WORKSTATION_STEPS;
 
+    const [foot, setFoot] = useState(null);
     return (
         <div className="flex min-h-0 flex-1 flex-col" data-testid="canvas-video">
             {(showTabs || specs.length > 0) && (
@@ -357,7 +358,7 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
                         </Suspense>
                     </>
                 ) : media?.film && activeId ? (
-                    <FilmMaking film={media.film} workspace={workspace} mediaId={activeId} onChanged={setMedia} />
+                    <FilmMaking film={media.film} workspace={workspace} mediaId={activeId} onChanged={setMedia} footer={foot} />
                 ) : isFailed ? (
                     <div className="grid place-items-center gap-3 rounded-2xl border border-destructive/20 bg-destructive/5 p-8 text-center" data-testid="canvas-video-failed">
                         <TriangleAlert className="size-8 text-destructive" />
@@ -473,6 +474,8 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
                     </div>
                 )}
             </div>
+            {/* The foot of the canvas, outside what scrolls: a film puts its decision there. */}
+            <div ref={setFoot} className="shrink-0" />
         </div>
     );
 }
