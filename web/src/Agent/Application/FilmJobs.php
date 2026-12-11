@@ -126,7 +126,7 @@ class FilmJobs
             $version = (int) ($film['plan']['version'] ?? 0) + 1;
             $pictures = [];
             for ($n = 1; $stage === self::PLAN && $n <= self::PLAN_IMAGES; $n++) {
-                $pictures["plan{$version}_{$n}.png"] = $this->store->putUrl($asset->prefix() . "hls/plan{$version}_{$n}.png", self::LINK_SECONDS);
+                $pictures["plan{$version}_{$n}.png"] = $this->store->putUrl($asset->prefix() . "hls/plan{$version}_{$n}.png", self::LINK_SECONDS, public: true);
             }
 
             return [
@@ -148,9 +148,9 @@ class FilmJobs
                 'workspace' => (string) $asset->getWorkspace()->getId(),
                 'resume' => is_string($film['session'] ?? null) ? $film['session'] : null,
                 'brief' => $this->brief($asset),
-                'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
-                'upload_url' => $this->store->putUrl($asset->sourceKey(), self::LINK_SECONDS),
-                'download_upload_url' => $this->store->putUrl($asset->prefix() . 'hls/' . self::DOWNLOAD, self::LINK_SECONDS),
+                'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS, inside: false),
+                'upload_url' => $this->store->putUrl($asset->sourceKey(), self::LINK_SECONDS, public: true),
+                'download_upload_url' => $this->store->putUrl($asset->prefix() . 'hls/' . self::DOWNLOAD, self::LINK_SECONDS, public: true),
             ];
         }
 
@@ -171,7 +171,7 @@ class FilmJobs
                 $media[] = [
                     'name' => $name,
                     'kind' => ($meta['kind'] ?? null) === 'video' ? 'video' : 'image',
-                    'url' => $this->store->getUrl($meta['key'], self::LINK_SECONDS, inside: true),
+                    'url' => $this->store->getUrl($meta['key'], self::LINK_SECONDS),
                 ];
             }
         }

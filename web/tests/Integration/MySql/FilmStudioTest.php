@@ -45,6 +45,32 @@ final class FilmStudioTest extends AgentTestCase
         $this->token = $_ENV['FILM_STUDIO_TOKEN'] = str_repeat('f', 40);
     }
 
+    /** The studio is cut off from the inner storage: every address it is given is the public one. */
+    public function testTheStudioIsGivenThePublicAddressesOfTheStorage(): void
+    {
+        $em = $this->service(EntityManagerInterface::class);
+        $conversation = new ConversationEntity($this->c->workspace, $this->c->owner, 'Film adresses');
+        $em->persist($conversation);
+        $em->flush();
+        $this->service(MakeFilmTool::class)->call($conversation, $this->c->owner, ['title' => 'Adresses', 'brief' => 'Un film court.', 'style' => 'instruction-manual']);
+
+        $store = $this->service(MediaStore::class);
+        $public = new \ReflectionProperty(MediaStore::class, 'publicEndpoint');
+        $client = new \ReflectionProperty(MediaStore::class, 'outside');
+        $before = $public->getValue($store);
+        $public->setValue($store, 'https://storage.outside.test');
+        $client->setValue($store, null);
+        try {
+            $job = $this->json($this->studio('/jobs/next'));
+        } finally {
+            $public->setValue($store, $before);
+            $client->setValue($store, null);
+        }
+        foreach ([...array_values($job['plan_upload_urls']), $job['upload_url'], $job['download_upload_url']] as $url) {
+            self::assertSame('storage.outside.test', parse_url($url, PHP_URL_HOST));
+        }
+    }
+
     public function testAFilmIsPlannedValidatedMadePreparedThenRetouched(): void
     {
         $em = $this->service(EntityManagerInterface::class);
