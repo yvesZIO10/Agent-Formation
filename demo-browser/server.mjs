@@ -177,17 +177,21 @@ async function validateNavigationUrl(rawUrl, allowedDomains = []) {
     return parsed.href;
 }
 
-let sharedBrowser = null;
-let browserLaunching = null;
+// Two Chromiums: a headed one (under Xvfb) for live sessions and Cloud Capture, so a human can
+// pass a site's own challenge in the stream; a headless one for PDF (page.pdf is headless-only),
+// screenshots and clips.
+const browsers = { headed: null, headless: null };
+const launching = { headed: null, headless: null };
 
-async function getBrowser() {
-    if (sharedBrowser && sharedBrowser.isConnected()) {
-        return sharedBrowser;
+async function getBrowser({ headless = true } = {}) {
+    const key = headless ? 'headless' : 'headed';
+    if (browsers[key] && browsers[key].isConnected()) {
+        return browsers[key];
     }
-    if (!browserLaunching) {
-        browserLaunching = chromium.launch({
+    if (!launching[key]) {
+        launching[key] = chromium.launch({
             executablePath: CHROMIUM_PATH,
-            headless: true,
+            headless,
             args: [
                 '--no-sandbox',
                 '--disable-dev-shm-usage',
@@ -200,16 +204,16 @@ async function getBrowser() {
                 '--window-size=1280,720',
             ],
         }).then((b) => {
-            sharedBrowser = b;
+            browsers[key] = b;
             b.on('disconnected', () => {
-                if (sharedBrowser === b) sharedBrowser = null;
+                if (browsers[key] === b) browsers[key] = null;
             });
             return b;
         }).finally(() => {
-            browserLaunching = null;
+            launching[key] = null;
         });
     }
-    return browserLaunching;
+    return launching[key];
 }
 
 /** @type {Map<string, any>} */
@@ -495,7 +499,7 @@ async function createSession(body) {
         ].filter(Boolean)));
 
     const safeUrl = await validateNavigationUrl(rawUrl, allowedDomains);
-    const browser = await getBrowser();
+    const browser = await getBrowser({ headless: false });
     const locale = typeof body.locale === 'string' && /^[a-z]{2}(-[A-Z]{2})?$/.test(body.locale) ? body.locale : 'fr-FR';
 
     const contextOptions = {
@@ -1460,7 +1464,7 @@ const server = http.createServer(async (req, res) => {
             const body = await readJsonBody(req, 10 * 1024 * 1024);
             const result = await withHeavySlot(() => runCloudCapture({
                 body,
-                getBrowser,
+                getBrowser: () => getBrowser({ headless: false }),
                 validateNavigationUrl,
                 pageGuardScript: PAGE_GUARD_SCRIPT,
                 safeKeys: SAFE_KEYS,
@@ -1549,8 +1553,8 @@ const shutdown = async () => {
     for (const id of Array.from(sessions.keys())) {
         await closeSession(id);
     }
-    if (sharedBrowser) {
-        await sharedBrowser.close().catch(() => {});
+    for (const b of Object.values(browsers)) {
+        if (b) await b.close().catch(() => {});
     }
     server.close(() => process.exit(0));
 };
