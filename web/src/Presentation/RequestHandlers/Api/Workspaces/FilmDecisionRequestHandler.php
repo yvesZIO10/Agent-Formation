@@ -20,9 +20,10 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /**
  * What the creator decides about a film of the film studio, by a button of the canvas: `validate` its scenario, and
- * the studio makes the film (hours, and real money: a click, never a sentence); or `cancel` it, whatever its stage.
+ * the studio makes the film (hours, and real money: a click, never a sentence); `scenario` saves the scenario they
+ * rewrote by hand; or `cancel` it, whatever its stage.
  */
-#[Route(path: '/[uuid:id]/media/[uuid:mid]/film/[validate|cancel|keep-style|drop-style:decision]', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/media/[uuid:mid]/film/[validate|cancel|scenario|keep-style|drop-style:decision]', method: RequestMethod::POST)]
 class FilmDecisionRequestHandler extends MediaApi implements RequestHandlerInterface
 {
     public function __construct(
@@ -40,6 +41,8 @@ class FilmDecisionRequestHandler extends MediaApi implements RequestHandlerInter
             match ($request->getAttribute('decision')) {
                 'validate' => $this->films->validate($asset),
                 'cancel' => $this->films->cancel($asset),
+                // The scenario, rewritten by its creator in the canvas.
+                'scenario' => $this->films->rewrite($asset, is_string($text = json_decode((string) json_encode($request->getParsedBody()), true)['text'] ?? null) ? $text : ''),
                 // The style a finished film was the demo of: kept, the company has it in its gallery.
                 'keep-style' => $this->films->keepStyle($asset, true),
                 default => $this->films->keepStyle($asset, false),

@@ -55,6 +55,8 @@ try {
       ? `Ta session a été interrompue : l'atelier a redémarré, les commandes en cours ont été coupées et les processus d'arrière-plan n'existent plus. Regarde où en est le dossier ${JOB}, reprends où tu en étais sans refaire ce qui est déjà bon, et va ${BUT}.`
       : reprise && mode === 'revise'
       ? `Le créateur a relu le scénario et demande ces changements :\n\n${brief}\n\nMets à jour TREATMENT.md et, si le changement se voit, les images du style ; récris ${JOB}/plan.json, puis arrête-toi.`
+      : reprise && mode === 'produce' && brief
+      ? `Le créateur a corrigé le scénario à la main, puis l'a validé. Son texte, ci-dessous, fait foi : remplace le contenu de TREATMENT.md par ce texte, mot pour mot, puis fabrique le film tel qu'il l'écrit, jusqu'à la livraison (${JOB}/livraison.json).\n\n${brief}`
       : reprise && mode === 'produce'
       ? `Le créateur a validé le scénario. Fabrique maintenant le film tel que TREATMENT.md l'écrit, jusqu'à la livraison (${JOB}/livraison.json).`
       : reprise

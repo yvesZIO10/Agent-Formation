@@ -184,11 +184,14 @@ class FilmJobs
     {
         $film = $asset->getNarration()['film'];
         // The studio already has the brief in its session: it reads only what changes, or nothing at all.
+        // The scenario its creator rewrote by hand is the one that counts: the studio has an older one in its session.
+        $written = ($film['plan']['edited'] ?? false) === true ? trim((string) ($film['plan']['text'] ?? '')) : '';
         if (($film['mode'] ?? null) === 'revise') {
-            return trim((string) ($film['changes'] ?? ''));
+            return trim((string) ($film['changes'] ?? ''))
+                . ($written === '' ? '' : "\n\nLe créateur a aussi corrigé le scénario à la main. Pars de son texte, que voici, et non de ton TREATMENT.md :\n\n" . $written);
         }
         if (($film['mode'] ?? null) === 'produce') {
-            return '';
+            return $written;
         }
         if (($film['mode'] ?? null) === 'retouch') {
             return trim((string) $film['brief']);
@@ -322,6 +325,28 @@ class FilmJobs
         $this->em->flush();
 
         return true;
+    }
+
+    /**
+     * The creator rewrote the scenario in the canvas: a new version, the one the studio will follow.
+     */
+    public function rewrite(MediaAssetEntity $asset, string $text): void
+    {
+        $text = trim($text);
+        if ($asset->getStatus() !== MediaAssetEntity::UPLOADING || self::stage($asset) !== self::REVIEW) {
+            throw new InvalidArgumentException('This film has no scenario waiting for its creator.');
+        }
+        if ($text === '' || strlen($text) > self::MAX_PLAN_BYTES) {
+            throw new InvalidArgumentException('A scenario is a text, neither empty nor too long.');
+        }
+        $narration = $asset->getNarration() ?? [];
+        $plan = $narration['film']['plan'];
+        if ($text === trim((string) $plan['text'])) {
+            return;
+        }
+        $narration['film']['plan'] = ['version' => (int) $plan['version'] + 1, 'text' => $text, 'edited' => true] + $plan;
+        $asset->narrate($narration);
+        $this->em->flush();
     }
 
     /** The creator validated the scenario: the film joins the queue of the studio. */

@@ -1,9 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
-import { Check, Clapperboard, Hourglass, ScrollText, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { BookOpen, Check, Clapperboard, Hourglass, Pencil, Save, ScrollText, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { markdownToHtml } from '../../base/markdown';
+import { __ } from '../../base/translate';
 import { api, cn, humanError } from '../lib';
 import { Button } from '../ui/button';
+
+// The block editor of the documents of the canvas: a scenario is modified as they are.
+const DocumentEditor = lazy(() => import('./Canvas.jsx').then((m) => ({ default: m.DocumentEditor })));
 
 /** What the film studio says it is doing (FilmJobs::STEPS), in the creator's words. */
 const STEP_LABELS = {
@@ -33,6 +37,9 @@ function since(startedAt, now) {
 export function FilmMaking({ film, workspace, mediaId, onChanged }) {
     const [busy, setBusy] = useState(null);
     const [sure, setSure] = useState(false);
+    const [editing, setEditing] = useState(false);
+    // What the creator typed, not saved yet; null until they change something.
+    const [draft, setDraft] = useState(null);
     const [now, setNow] = useState(() => Date.now());
     const top = useRef(null);
     useEffect(() => {
@@ -56,6 +63,25 @@ export function FilmMaking({ film, workspace, mediaId, onChanged }) {
         }
     };
 
+    const saveScenario = async () => {
+        setBusy('scenario');
+        try {
+            const answer = await api('POST', `/api/workspaces/${workspace.id}/media/${mediaId}/film/scenario`, { text: draft });
+            onChanged?.(answer.data);
+            setEditing(false);
+            setDraft(null);
+            toast.success("Scénario enregistré : l'atelier suivra votre texte.");
+        } catch (e) {
+            toast.error(humanError(e));
+        } finally {
+            setBusy(null);
+        }
+    };
+    const read = () => {
+        setEditing(false);
+        setDraft(null);
+    };
+
     const review = film.stage === 'review';
     // A style of its own the company is making: what is read first is the style, and the film is its short demo.
     const style = film.new_style || null;
@@ -72,7 +98,7 @@ export function FilmMaking({ film, workspace, mediaId, onChanged }) {
                     ? (style ? `L'atelier dessine le style « ${style} ».` : "L'atelier écrit le scénario du film.")
                     : (style ? `L'atelier fabrique le film de démonstration du style « ${style} ».` : "L'atelier fabrique le film.");
     const hint = review
-        ? 'Pour le corriger, dites dans le fil ce qu’il faut changer : l’atelier le récrit.'
+        ? 'Pour le corriger, modifiez-le ici vous-même, ou dites dans le fil ce qu’il faut changer : l’atelier le récrit.'
         : scenario
             ? 'Quelques minutes en général. Vous pourrez le relire et le faire corriger avant que rien ne soit fabriqué.'
             : 'De une à plusieurs heures selon la durée et le style. Vous pouvez fermer cette page : un message vous préviendra dans le fil.';
@@ -135,10 +161,39 @@ export function FilmMaking({ film, workspace, mediaId, onChanged }) {
 
             {film.plan && (
                 <section className="grid gap-3 rounded-2xl border border-hairline bg-surface p-5" data-testid="film-plan">
-                    <h2 className="text-sm font-semibold text-label-1">
-                        {style ? (review ? 'Le style à valider' : 'Le style validé') : review ? 'Le scénario à valider' : 'Le scénario validé'}
-                        {film.plan.version > 1 && <span className="font-normal text-label-3"> · version {film.plan.version}</span>}
-                    </h2>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="mr-auto text-sm font-semibold text-label-1">
+                            {style ? (review ? 'Le style à valider' : 'Le style validé') : review ? 'Le scénario à valider' : 'Le scénario validé'}
+                            {film.plan.version > 1 && <span className="font-normal text-label-3"> · version {film.plan.version}</span>}
+                        </h2>
+                        {review && editing && <span className="text-xs text-label-3">{draft === null ? __('No change yet.') : __('Changes not saved.')}</span>}
+                        {review && (
+                            // The same switch as on a document of the canvas: read first, « Modify » opens the editor.
+                            <div className="inline-flex h-7 items-center gap-0.5 rounded-lg bg-fill-1/80 p-0.5 text-xs font-medium" role="group" aria-label={__('Display')}>
+                                {[[false, BookOpen, __('Reading'), 'film-plan-read'], [true, Pencil, __('Modify'), 'film-plan-edit']].map(([key, ModeIcon, label, testId]) => (
+                                    <button
+                                        key={testId}
+                                        type="button"
+                                        aria-pressed={editing === key}
+                                        disabled={busy !== null}
+                                        onClick={() => (key ? setEditing(true) : read())}
+                                        data-testid={testId}
+                                        className={cn(
+                                            'inline-flex h-6 items-center gap-1.5 rounded-md px-2.5 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-3.5',
+                                            editing === key ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(17,17,19,0.06)] ring-1 ring-hairline/70' : 'text-label-2 enabled:hover:text-label-1',
+                                        )}
+                                    >
+                                        <ModeIcon />{label}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                        {review && editing && (
+                            <Button size="sm" busy={busy === 'scenario'} disabled={busy !== null || draft === null || draft.trim() === ''} onClick={saveScenario} data-testid="film-plan-save">
+                                <Save />{__('Save')}
+                            </Button>
+                        )}
+                    </div>
                     {film.plan.images.length > 0 && (
                         <div className={cn('grid gap-2', film.plan.images.length > 1 ? 'sm:grid-cols-2' : '')}>
                             {film.plan.images.map((url, i) => (
@@ -146,13 +201,21 @@ export function FilmMaking({ film, workspace, mediaId, onChanged }) {
                             ))}
                         </div>
                     )}
-                    <div
-                        className="prose-thread min-w-0 break-words text-sm"
-                        // The Markdown is sanitised by markdownToHtml, as in a text lesson.
-                        // eslint-disable-next-line react/no-danger
-                        dangerouslySetInnerHTML={{ __html: markdownToHtml(film.plan.text) }}
-                    />
-                    {review && (
+                    {review && editing ? (
+                        <div className="flex h-[62dvh] min-h-[320px] flex-col overflow-hidden rounded-xl border border-hairline" data-testid="film-plan-editor">
+                            <Suspense fallback={<p className="p-4 text-sm text-label-3">{__('Loading…')}</p>}>
+                                <DocumentEditor key={film.plan.version} content={film.plan.text} onChange={setDraft} />
+                            </Suspense>
+                        </div>
+                    ) : (
+                        <div
+                            className="prose-thread min-w-0 break-words text-sm"
+                            // The Markdown is sanitised by markdownToHtml, as in a text lesson.
+                            // eslint-disable-next-line react/no-danger
+                            dangerouslySetInnerHTML={{ __html: markdownToHtml(film.plan.text) }}
+                        />
+                    )}
+                    {review && !editing && (
                         // Stays in view while the scenario is read: the decision is never a scroll away.
                         <div className="sticky bottom-0 -mx-5 -mb-5 grid gap-2 rounded-b-2xl border-t border-hairline bg-surface px-5 py-3">
                             <p className="rounded-lg bg-fill-1 px-3 py-2 text-sm text-label-1" data-testid="film-validate-warning">
