@@ -40,7 +40,7 @@
   <script type="application/ld+json">{{ page.json_ld|json_encode(constant('JSON_UNESCAPED_UNICODE') b-or constant('JSON_UNESCAPED_SLASHES') b-or constant('JSON_HEX_TAG'))|raw }}</script>
   {% endif %}
   <base href="/">
-  <link rel="icon" href="/assets/favicon.svg?v=6" type="image/svg+xml">
+  <link rel="icon" href="/assets/favicon.svg?v=7" type="image/svg+xml">
   {# Inline theme bootstrap saves a render-blocking HTTP RTT; keep external on /recovery where strict CSP forbids inline scripts. #}
   {% if is_recovery|default(false) %}
   <script src="/theme.js"></script>
