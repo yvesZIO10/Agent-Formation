@@ -4,15 +4,30 @@ import { __ } from '../../base/translate';
 import { boot, cn } from '../lib';
 import { IconButton } from './icon-button';
 
+/** The mark of DemoBox alone: a die seen from a corner, three equal faces, every corner rounded. */
+export function LogoMark({ className }) {
+    return (
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="5 2 54 61" fill="none" className={cn('shrink-0', className)} aria-hidden="true">
+            <path d="M25.5 10.3Q32 6.5 38.5 10.3L48 15.7Q54.5 19.5 54.5 27V38Q54.5 45.5 48 49.3L38.5 54.7Q32 58.5 25.5 54.7L16 49.3Q9.5 45.5 9.5 38V27Q9.5 19.5 16 15.7Z" fill="#fa5d19" stroke="currentColor" strokeWidth="4.6" strokeLinejoin="round" />
+            <path d="M11.1 20.4 28.5 30.5Q32 32.5 35.5 30.5L52.9 20.4M32 56.6V33.7" stroke="currentColor" strokeWidth="4.2" strokeLinejoin="round" strokeLinecap="round" />
+        </svg>
+    );
+}
+
+/** Something is being made: the box turns on itself while it goes round, as a planet does (`.box-loader`, product.css). */
+export function BoxLoader({ className }) {
+    return (
+        <span className={cn('box-loader', className)} aria-hidden="true">
+            <LogoMark />
+        </span>
+    );
+}
+
 /** The logo and the theme switch, on their own so that the public pages draw them without loading the whole app. */
 export function Logo({ className }) {
     return (
         <span className={cn('inline-flex items-center gap-1.5 font-serif text-lg font-semibold tracking-tight text-foreground', className)}>
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="4 3 56 59" fill="none" className="size-6 shrink-0" aria-hidden="true">
-                <path d="M8.5 9.5 46.5 6.8 56.5 14.5V52.5C56.5 54.4 55.1 55.9 53.2 56.1L17.5 58.6 8.5 46.8V9.5Z" fill="#fa5d19" />
-                <path d="M8.5 9.5 46.5 6.8 56.5 14.5V52.5C56.5 54.4 55.1 55.9 53.2 56.1L17.5 58.6 8.5 46.8V9.5Z" stroke="currentColor" strokeWidth="4.6" strokeLinejoin="round" />
-                <path d="M8.5 9.5 17.5 17.2 56.5 14.5M17.5 17.2V58.6" stroke="currentColor" strokeWidth="4.2" strokeLinejoin="round" strokeLinecap="round" />
-            </svg>
+            <LogoMark className="size-6" />
             <span className="truncate">{boot.site_name}</span>
         </span>
     );

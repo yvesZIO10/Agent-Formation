@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <style>
+    .edge { stroke: #111111; }
+    @media (prefers-color-scheme: dark) {
+      .edge { stroke: #f5f5f4; }
+    }
+  </style>
+  <!-- A die seen from a corner: three equal faces in #FA5D19, every corner rounded -->
+  <path d="M25.5 10.3Q32 6.5 38.5 10.3L48 15.7Q54.5 19.5 54.5 27V38Q54.5 45.5 48 49.3L38.5 54.7Q32 58.5 25.5 54.7L16 49.3Q9.5 45.5 9.5 38V27Q9.5 19.5 16 15.7Z" fill="#fa5d19"/>
+  <!-- Bold rounded edges (black in Light Mode, white in Dark Mode) -->
+  <path class="edge" d="M25.5 10.3Q32 6.5 38.5 10.3L48 15.7Q54.5 19.5 54.5 27V38Q54.5 45.5 48 49.3L38.5 54.7Q32 58.5 25.5 54.7L16 49.3Q9.5 45.5 9.5 38V27Q9.5 19.5 16 15.7Z" stroke-width="4.6" stroke-linejoin="round"/>
+  <path class="edge" d="M11.1 20.4 28.5 30.5Q32 32.5 35.5 30.5L52.9 20.4M32 56.6V33.7" stroke-width="4.2" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

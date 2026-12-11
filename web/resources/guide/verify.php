@@ -225,10 +225,9 @@
 <header>
     <div class="bar">
         <a class="brand" href="/">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="4 3 56 59" width="24" height="24" fill="none" aria-hidden="true">
-                <path d="M8.5 9.5 46.5 6.8 56.5 14.5V52.5C56.5 54.4 55.1 55.9 53.2 56.1L17.5 58.6 8.5 46.8V9.5Z" fill="#fa5d19"/>
-                <path d="M8.5 9.5 46.5 6.8 56.5 14.5V52.5C56.5 54.4 55.1 55.9 53.2 56.1L17.5 58.6 8.5 46.8V9.5Z" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round"/>
-                <path d="M8.5 9.5 17.5 17.2 56.5 14.5M17.5 17.2V58.6" stroke="currentColor" stroke-width="4.2" stroke-linejoin="round" stroke-linecap="round"/>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="5 2 54 61" width="24" height="24" fill="none" aria-hidden="true">
+                <path d="M25.5 10.3Q32 6.5 38.5 10.3L48 15.7Q54.5 19.5 54.5 27V38Q54.5 45.5 48 49.3L38.5 54.7Q32 58.5 25.5 54.7L16 49.3Q9.5 45.5 9.5 38V27Q9.5 19.5 16 15.7Z" fill="#fa5d19" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round"/>
+                <path d="M11.1 20.4 28.5 30.5Q32 32.5 35.5 30.5L52.9 20.4M32 56.6V33.7" stroke="currentColor" stroke-width="4.2" stroke-linejoin="round" stroke-linecap="round"/>
             </svg>
             <span>DemoBox</span>
         </a>

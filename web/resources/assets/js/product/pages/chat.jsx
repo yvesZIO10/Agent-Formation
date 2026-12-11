@@ -11,6 +11,7 @@ import { EmptyState, Forbidden, LoadError, Loading } from '../common';
 import { announceCreditsExhausted, api, cn, humanError, upload, useResource } from '../lib';
 import { ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
 import { ArtifactCard } from '../ui/artifact-card';
+import { BoxLoader } from '../ui/brand';
 import { Button, buttonVariants } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Input } from '../ui/input';
@@ -1607,7 +1608,7 @@ function RequestProgress({ path, workspace, onChange, onRequest, tick }) {
                 {isPaused
                     ? <PauseCircle className="size-3.5 shrink-0 text-warning" />
                     : (ACTIVE.includes(request.status) || phase || (request.software === 'animation_2d' && request.video?.status === 'uploading')
-                        ? <Loader2 className="size-3.5 shrink-0 animate-spin" />
+                        ? <BoxLoader />
                         : <FileVideo className="size-3.5 shrink-0" />)}
             <Tooltip label={[line, workstationLine(request)].filter(Boolean).join(' ')} side="top">
                 <span className="min-w-0 flex-1 truncate">
