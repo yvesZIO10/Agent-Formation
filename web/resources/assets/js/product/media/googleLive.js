@@ -4,29 +4,9 @@
  * The caller gets events: transcripts, tool calls, interruptions, the end of a turn, and the handle to resume with.
  */
 
-// A worklet that turns the microphone into 16 kHz 16-bit PCM, in chunks of 100 ms.
-const CAPTURE = `
-class Capture extends AudioWorkletProcessor {
-    constructor() { super(); this.ratio = sampleRate / 16000; this.acc = 0; this.out = []; }
-    process(inputs) {
-        const ch = inputs[0] && inputs[0][0];
-        if (ch) {
-            for (let i = 0; i < ch.length; i++) {
-                this.acc += 1;
-                if (this.acc >= this.ratio) { this.acc -= this.ratio; this.out.push(Math.max(-1, Math.min(1, ch[i]))); }
-            }
-            if (this.out.length >= 1600) {
-                const pcm = new Int16Array(this.out.length);
-                for (let i = 0; i < this.out.length; i++) pcm[i] = this.out[i] * 0x7fff;
-                this.port.postMessage(pcm.buffer, [pcm.buffer]);
-                this.out = [];
-            }
-        }
-        return true;
-    }
-}
-registerProcessor('google-capture', Capture);
-`;
+// A worklet that turns the microphone into 16 kHz 16-bit PCM, in chunks of 100 ms: a file of its own, never inlined,
+// since the security policy refuses a module from a blob: or data: address.
+import captureWorklet from './capture-worklet.js?url&no-inline';
 
 const toBase64 = (buffer) => {
     const bytes = new Uint8Array(buffer);
@@ -72,9 +52,7 @@ export async function openGoogleLive({
     output.connect(analyser);
     analyser.connect(context.destination);
 
-    const url = URL.createObjectURL(new Blob([CAPTURE], { type: 'application/javascript' }));
-    await context.audioWorklet.addModule(url);
-    URL.revokeObjectURL(url);
+    await context.audioWorklet.addModule(captureWorklet);
     const source = context.createMediaStreamSource(mic);
     const capture = new AudioWorkletNode(context, 'google-capture');
     source.connect(capture);
