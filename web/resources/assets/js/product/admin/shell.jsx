@@ -91,8 +91,8 @@ function AdminSidebar({ user, onNavigate, onCollapse }) {
                     </div>
                 ))}
             </nav>
-            <div className="grid gap-1">
-                <div className="flex items-center gap-1">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
+                <div className="flex min-w-0 items-center gap-1">
                     <UserMenu user={user} />
                     <ThemeToggle />
                 </div>

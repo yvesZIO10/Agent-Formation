@@ -705,7 +705,7 @@ export function UserMenu({ user, role }) {
     const inAdmin = useLocation().pathname.startsWith('/admin');
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger className={cn(entry(false), 'h-11 flex-1 text-left')}>
+            <DropdownMenuTrigger className={cn(entry(false), 'h-11 min-w-0 flex-1 text-left')}>
                 <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
                     {`${user.first_name?.[0] ?? ''}${user.last_name?.[0] ?? ''}`.toUpperCase()}
                 </span>
@@ -898,9 +898,10 @@ function SidebarContent({ session, onNavigate, onCollapse }) {
                 {/* The conversations and their folders, for whoever may hold one: not a learner. */}
                 {company && canSeeTeams(role) && <Threads onNavigate={onNavigate} />}
             </div>
-            <div className="grid gap-1">
+            {/* The bottom of the sidebar keeps to its width: the name is cut short, the buttons stay in sight. */}
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
                 <CompanySwitcher user={user} reload={reload} />
-                <div className="flex items-center gap-1">
+                <div className="flex min-w-0 items-center gap-1">
                     <UserMenu user={user} role={role} />
                     {session.workspace && !session.workspace.is_personal && <Notifications workspace={session.workspace} onNavigate={onNavigate} />}
                     <ThemeToggle />
