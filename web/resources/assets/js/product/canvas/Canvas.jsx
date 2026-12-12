@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { Placeholder } from '@tiptap/extensions';
-import { BookOpen, Check, ChevronDown, Copy, Download, FileText, Film, GraduationCap, History, Image as ImageIcon, ListChecks, ListVideo, Loader2, Maximize2, MessageSquare, Minimize2, Minus, MoreHorizontal, Pencil, Play, Redo2, Sparkles, Table as TableIcon, Trash2, Type, Undo2, X } from 'lucide-react';
+import { BookOpen, Check, FileDown, Presentation, ChevronDown, Copy, Download, FileText, Film, GraduationCap, History, Image as ImageIcon, ListChecks, ListVideo, Loader2, Maximize2, MessageSquare, Minimize2, Minus, MoreHorizontal, Pencil, Play, Redo2, Sparkles, Table as TableIcon, Trash2, Type, Undo2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { getCsrfToken } from '../../helpers';
@@ -14,6 +14,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { CommentMarks, commentMarksKey } from './comment-marks.js';
 import { markdown, wordExtensions } from './extensions.js';
 import { BLOCKS, BlockHandle, BubbleBar, RoleMention, SlashCommand } from './menus.jsx';
+import { Presenter, SlidesEditor, SlidesView, printSlides, splitSlides } from './Slides.jsx';
 import { fromMarkdown, sameGestures, ScenarioError, toMarkdown } from './scenario-doc.js';
 import { VideoCanvas } from './VideoCanvas.jsx';
 
@@ -474,6 +475,8 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
     const [deleteDocOpen, setDeleteDocOpen] = useState(false);
     const [deletingDoc, setDeletingDoc] = useState(false);
     const [zoom, setZoom] = useState(null);
+    const [presenting, setPresenting] = useState(false);
+    const [laying, setLaying] = useState(false);
     const [wide, setWide] = useState(false);
     const [width, setWidth] = useState(() => {
         try {
@@ -568,6 +571,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
             number: doc.version,
             latest: doc.version === doc.latest,
             content: doc.content,
+            layout: doc.layout || 'document',
             versions: doc.versions.map((v) => ({ number: v.number, source: sourceLabel(v.source), state: null, stateLabel: '', current: v.number === doc.latest })),
             editable: doc.version === doc.latest,
             latestNumber: doc.latest,
@@ -592,7 +596,11 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                 }),
             };
         }
-        return { title: typeof live.input.title === 'string' ? live.input.title : '', content: typeof live.input.content === 'string' ? live.input.content : '' };
+        return {
+            title: typeof live.input.title === 'string' ? live.input.title : '',
+            content: typeof live.input.content === 'string' ? live.input.content : '',
+            layout: live.input.layout === 'slides' ? 'slides' : 'document',
+        };
     }, [live]);
 
     // For the scenario, the button says when the save also rehearses.
@@ -714,6 +722,22 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
     };
 
     const editing = !isVideo && mode === 'edit' && view;
+    const slides = !scenario && view?.layout === 'slides';
+    // Shown as a page or as slides: the same text, no new version.
+    const lay = async (layout) => {
+        if (!target?.id || laying || view?.layout === layout) {
+            return;
+        }
+        setLaying(true);
+        try {
+            await api('PUT', `${base}/documents/${target.id}`, { layout });
+            await load();
+        } catch (e) {
+            toast.error(humanError(e));
+        } finally {
+            setLaying(false);
+        }
+    };
     const activeExports = isVideo ? videoMeta?.exports : exports;
     const title = isVideo
         ? (videoMeta?.title || request?.video?.title || request?.prompt || 'Vidéo studio')
@@ -877,6 +901,11 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                             <DropdownMenuContent align="end" className="w-56">
                                 <DropdownMenuItem onSelect={copy}><Copy />{__('Copy the text')}</DropdownMenuItem>
                                 <DropdownMenuItem onSelect={download}><Download />{__('Download (.md)')}</DropdownMenuItem>
+                                {slides && (
+                                    <DropdownMenuItem onSelect={() => printSlides(splitSlides(view.content))} data-testid="canvas-slides-pdf">
+                                        <FileDown />{__('Export as PDF (16:9)')}
+                                    </DropdownMenuItem>
+                                )}
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem onSelect={() => setWide((w) => !w)} className="hidden md:flex">
                                     {wide ? <Minimize2 /> : <Maximize2 />}{wide ? __('Narrow the canvas') : __('Widen the canvas')}
@@ -969,6 +998,31 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                                     );
                                 })}
                             </div>}
+                            {!scenario && !editing && (
+                                <div className="inline-flex h-7 items-center gap-0.5 rounded-lg bg-fill-1/80 p-0.5 text-xs font-medium" role="group" aria-label={__('Layout')}>
+                                    {[['document', FileText, __('Document')], ['slides', Presentation, __('Presentation')]].map(([key, Icon, label]) => (
+                                        <button
+                                            key={key}
+                                            type="button"
+                                            aria-pressed={view.layout === key}
+                                            disabled={laying}
+                                            onClick={() => lay(key)}
+                                            data-testid={`canvas-layout-${key}`}
+                                            className={cn(
+                                                'inline-flex h-6 items-center gap-1.5 rounded-md px-2.5 transition-colors duration-150 disabled:opacity-60 [&_svg]:size-3.5',
+                                                view.layout === key ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(17,17,19,0.06)] ring-1 ring-hairline/70' : 'text-label-2 enabled:hover:text-label-1',
+                                            )}
+                                        >
+                                            <Icon />{label}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                            {slides && !editing && (
+                                <Button size="sm" variant="outline" onClick={() => setPresenting(true)} data-testid="canvas-present">
+                                    <Play />{__('Present')}
+                                </Button>
+                            )}
                             {editing
                                 ? <span className="ml-auto text-xs text-label-3">{draft === null ? __('No change yet.') : __('Changes not saved.')}</span>
                                 : view.note && <span className="ml-auto text-xs text-label-3">{view.note}</span>}
@@ -981,7 +1035,9 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                                 <Loader2 className="size-3.5 animate-spin text-primary" />
                                 {__('The assistant is writing…')}
                             </p>
-                            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden"><Page content={writing.content} /></div>
+                            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+                                {writing.layout === 'slides' ? <SlidesView content={writing.content} /> : <Page content={writing.content} />}
+                            </div>
                         </>
                     ) : !view ? (
                         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center" data-testid="canvas-empty">
@@ -1004,6 +1060,15 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                                 <VideoSteps workspace={workspace} mediaId={video.id} />
                             </Suspense>
                         </div>
+                    ) : editing && slides ? (
+                        <SlidesEditor
+                            key={`${target.id}-${view.number}`}
+                            content={view.content}
+                            onChange={setDraft}
+                            renderEditor={({ key, ...props }) => (
+                                <DocumentEditor key={key} {...props} assist={assist} hideTopBar autofocus="end" placeholder={__('Write the slide, or type / for a block…')} />
+                            )}
+                        />
                     ) : editing ? (
                         <DocumentEditor key={`${target.kind}-${target.id}-${view.number}`} content={view.content} onChange={setDraft} assist={assist} scenario={scenario} />
                     ) : (
@@ -1018,12 +1083,14 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                                 </div>
                             )}
                             <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-                                <Page content={view.content} onZoom={setZoom} />
+                                {slides ? <SlidesView content={view.content} /> : <Page content={view.content} onZoom={setZoom} />}
                             </div>
                         </>
                     )}
                 </>
             )}
+
+            {presenting && slides && <Presenter slides={splitSlides(view.content)} onClose={() => setPresenting(false)} />}
 
             {zoom && (
                 <button type="button" className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-6" onClick={() => setZoom(null)} aria-label={__('Close')}>

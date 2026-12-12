@@ -26,10 +26,11 @@ class ConversationDocuments
     {
     }
 
-    public function create(ConversationEntity $conversation, string $title, string $content, string $source): ConversationDocumentVersionEntity
+    public function create(ConversationEntity $conversation, string $title, string $content, string $source, string $layout = 'document'): ConversationDocumentVersionEntity
     {
         $content = self::content($content);
         $document = new ConversationDocumentEntity($conversation, $title);
+        $document->lay($layout);
         $version = new ConversationDocumentVersionEntity($document, $content, $source);
         $this->em->persist($document);
         $this->em->persist($version);
@@ -53,6 +54,13 @@ class ConversationDocuments
         $this->em->flush();
 
         return $version;
+    }
+
+    /** Shown as a page or as slides: the content and its versions do not change. */
+    public function lay(ConversationDocumentEntity $document, string $layout): void
+    {
+        $document->lay($layout);
+        $this->em->flush();
     }
 
     /** A document of this thread, or null: an id of another thread or company finds nothing. */
@@ -105,6 +113,7 @@ class ConversationDocuments
             'id' => (string) $document->getId(),
             'title' => $document->getTitle(),
             'format' => 'markdown',
+            'layout' => $document->getLayout(),
             'version' => $version->getNumber(),
             'latest' => $document->getVersion(),
             'source' => $version->getSource(),

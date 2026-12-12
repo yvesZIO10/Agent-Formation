@@ -65,6 +65,23 @@ final class ConversationDocumentsTest extends AgentTestCase
         self::assertSame(422, $big->getStatusCode(), 'bounded in size');
     }
 
+    public function testAPresentationIsTheSameDocumentShownAsSlides(): void
+    {
+        [$doc] = $this->tool(['title' => 'Accueil', 'content' => "# Bienvenue\n\n---\n\n# Étape 1", 'layout' => 'slides']);
+        self::assertSame('slides', $doc['layout']);
+
+        // The layout alone: no new version, the content does not move.
+        $laid = $this->request('PUT', $this->path("/documents/{$doc['id']}"), $this->c->creator, ['layout' => 'document']);
+        self::assertSame(200, $laid->getStatusCode(), (string) $laid->getBody());
+        self::assertSame(['document', 1, "# Bienvenue\n\n---\n\n# Étape 1"], [$this->json($laid)['data']['layout'], $this->json($laid)['data']['version'], $this->json($laid)['data']['content']]);
+
+        $refused = $this->request('PUT', $this->path("/documents/{$doc['id']}"), $this->c->creator, ['layout' => 'poster']);
+        self::assertSame(422, $refused->getStatusCode());
+
+        [$plain] = $this->tool(['title' => 'Fiche', 'content' => 'Un']);
+        self::assertSame('document', $plain['layout']);
+    }
+
     public function testAnAnswerOpensInTheCanvas(): void
     {
         $note = $this->service(ConversationTurns::class)->note($this->conversation(), "## Les étapes\n\nOuvrir le logiciel.");
