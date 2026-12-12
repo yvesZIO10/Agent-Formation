@@ -36,6 +36,12 @@ class ConversationDocumentEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::STRING, length: 255)]
     private string $title;
 
+    /** How it is shown: a page, or slides (one per `---` or level-1 heading). */
+    public const LAYOUTS = ['document', 'slides'];
+
+    #[ORM\Column(type: Types::STRING, length: 16, options: ['default' => 'document'])]
+    private string $layout = 'document';
+
     /** The number of its latest version. */
     #[ORM\Column(type: Types::INTEGER)]
     private int $version = 0;
@@ -86,6 +92,19 @@ class ConversationDocumentEntity implements WorkspaceScoped
     public function entitle(string $title): void
     {
         $this->title = self::clean($title);
+    }
+
+    public function getLayout(): string
+    {
+        return $this->layout;
+    }
+
+    public function lay(string $layout): void
+    {
+        if (!in_array($layout, self::LAYOUTS, true)) {
+            throw new \InvalidArgumentException('Mise en page inconnue : ' . $layout);
+        }
+        $this->layout = $layout;
     }
 
     public function getVersion(): int

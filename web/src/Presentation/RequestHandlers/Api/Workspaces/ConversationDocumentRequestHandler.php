@@ -55,12 +55,18 @@ class ConversationDocumentRequestHandler extends ConversationApi implements Requ
             $body = json_decode((string) json_encode($request->getParsedBody()), true);
             $body = is_array($body) ? $body : [];
             try {
-                $version = $this->documents->write(
-                    $document,
-                    is_string($body['content'] ?? null) ? $body['content'] : '',
-                    ConversationDocumentVersionEntity::SOURCE_EDITOR,
-                    (int) ($body['base'] ?? 0),
-                );
+                // The layout alone: shown as a page or as slides, no new version.
+                if (array_key_exists('layout', $body) && !array_key_exists('content', $body)) {
+                    $this->documents->lay($document, is_string($body['layout']) ? $body['layout'] : '');
+                    $version = $this->documents->version($document) ?? throw new NotFoundException(param: 'version');
+                } else {
+                    $version = $this->documents->write(
+                        $document,
+                        is_string($body['content'] ?? null) ? $body['content'] : '',
+                        ConversationDocumentVersionEntity::SOURCE_EDITOR,
+                        (int) ($body['base'] ?? 0),
+                    );
+                }
             } catch (DocumentChanged $changed) {
                 throw new HttpException(message: $changed->getMessage(), statusCode: StatusCode::CONFLICT, errorCode: 'document_changed');
             } catch (InvalidArgumentException $invalid) {

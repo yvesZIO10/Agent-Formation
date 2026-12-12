@@ -699,3 +699,32 @@ html.theme-switching *::after {
     rgba(255, 255, 255, 0.075) 7px 8px
   );
 }
+
+/* A slide of a presentation: the text is sized from the width of its frame, so a thumbnail,
+ * the canvas and the full screen show the same slide. */
+.canvas-slide { container-type: inline-size; }
+.canvas-slide .canvas-doc { font-size: 2.6cqw; line-height: 1.45; padding: 5cqw 6cqw !important; min-height: 100%; }
+.canvas-slide .canvas-doc > * + * { margin-top: 0; }
+.canvas-slide .canvas-doc p, .canvas-slide .canvas-doc ul, .canvas-slide .canvas-doc ol, .canvas-slide .canvas-doc blockquote { margin: 0 0 0.6em; }
+.canvas-slide .canvas-doc h1 { font-size: 2.1em; line-height: 1.15; margin: 0 0 0.45em; letter-spacing: -0.01em; }
+.canvas-slide .canvas-doc h2 { font-size: 1.6em; line-height: 1.2; margin: 0 0 0.45em; }
+.canvas-slide .canvas-doc h3 { font-size: 1.25em; line-height: 1.25; margin: 0 0 0.4em; }
+.canvas-slide .canvas-doc li { margin: 0.2em 0; }
+.canvas-slide .canvas-doc code, .canvas-slide .canvas-doc pre code { font-size: 0.85em; line-height: 1.4; }
+.canvas-slide .canvas-doc img { max-height: 30cqw; width: auto; margin: 0.4em 0; }
+.canvas-slide .canvas-doc table { font-size: 0.8em; }
+.canvas-slide .canvas-doc th, .canvas-slide .canvas-doc td { font-size: inherit; line-height: 1.35; padding: 0.45em 0.8em; }
+.canvas-slide .canvas-doc .tableWrapper { margin: 0.4em 0 0.6em; }
+/* In the editor the slide scrolls when it holds more than it shows. */
+.canvas-slide .chat-scroll { height: 100%; }
+
+/* « Export as PDF »: only the slides, one per landscape page. */
+.slides-print { display: none; }
+@media print {
+  @page { size: 1280px 720px; margin: 0; }
+  body.printing-slides > *:not(.slides-print) { display: none !important; }
+  body.printing-slides .slides-print { display: block; }
+  .slides-print-page { width: 1280px; height: 720px; overflow: hidden; break-after: page; background: #fff; color: #111113; }
+  .slides-print-page:last-child { break-after: auto; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

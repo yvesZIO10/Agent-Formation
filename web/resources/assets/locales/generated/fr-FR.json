@@ -9485,5 +9485,14 @@
   "Video reading model": "Modèle de lecture vidéo",
   "None: videos are only transcribed": "Aucun : les vidéos sont seulement transcrites",
   "Watches the videos joined in the chat, image and sound, and writes their reference sheet: shots, words, music, style. The chat model works from it.": "Regarde les vidéos jointes au chat, image et son, et écrit leur fiche de référence : plans, paroles, musique, style. Le modèle du chat travaille à partir d'elle. Seuls les modèles du catalogue qui lisent la vidéo sont proposés.",
-  "Choose a model that can watch a video.": "Choisis un modèle qui sait regarder une vidéo."
+  "Choose a model that can watch a video.": "Choisis un modèle qui sait regarder une vidéo.",
+  "Layout": "Mise en page",
+  "Present": "Présenter",
+  "Export as PDF (16:9)": "Exporter en PDF (16:9)",
+  "Write the slide, or type / for a block…": "Écris la diapositive, ou tape / pour un bloc…",
+  "A slide after this one": "Une diapositive après celle-ci",
+  "Slide :n": "Diapositive :n",
+  "Slide :n of :total": "Diapositive :n sur :total",
+  "Delete the slide": "Supprimer la diapositive",
+  "Add a slide": "Ajouter"
 }
