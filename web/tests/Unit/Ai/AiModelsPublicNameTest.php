@@ -18,6 +18,14 @@ final class AiModelsPublicNameTest extends TestCase
         self::assertSame('GPT-6.3 Astra', AiModels::publicLabel($model, 5));
     }
 
+    public function testTheMainModelsShowTheirNameWithoutTheirSupplier(): void
+    {
+        $model = new AiModelEntity('anthropic', 'claude-sonnet-5-5', 'llm', 'Claude Sonnet 5.5', []);
+
+        self::assertSame('Sonnet 5.5', AiModels::publicLabel($model));
+        self::assertSame('demobox-standard', AiModels::publicKey($model), 'the key a thread keeps does not change');
+    }
+
     public function testANameWithoutSupplierStaysAsItIs(): void
     {
         $model = new AiModelEntity('openrouter', 'amazon/ergo-1.0', 'llm', 'Amazon Ergo', []);
