@@ -299,6 +299,14 @@ html.theme-switching *::after {
 
 /* Tables, read or edited, one look (the founder, 11/12): a rounded box, rules between rows only, a quiet
    header. A wide table scrolls by itself; words are never cut, so a column keeps the width of its words. */
+/* A passage under an open comment, as in Notion: tinted and underlined; a click opens its comment. */
+.canvas-doc .comment-mark {
+    background: color-mix(in oklab, var(--color-primary) 20%, transparent);
+    border-bottom: 2px solid color-mix(in oklab, var(--color-primary) 55%, transparent);
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+.canvas-doc .comment-mark:hover, .canvas-doc .comment-mark-flash { background: color-mix(in oklab, var(--color-primary) 34%, transparent); }
 .prose-thread .table-scroll, .canvas-doc .tableWrapper { max-width: 100%; overflow-x: auto; margin: 12px 0 16px; }
 .prose-thread table, .canvas-doc table {
   width: 100%; margin: 12px 0 16px; border: 1px solid var(--stroke); border-radius: 12px;
