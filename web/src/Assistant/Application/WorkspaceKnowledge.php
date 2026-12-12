@@ -153,7 +153,12 @@ class WorkspaceKnowledge
             $sql .= " AND i.kind IN ('image', 'audio', 'video')";
         } elseif ($kind === 'knowledge') {
             $sql .= " AND i.kind IN ('document', 'text', 'url', 'sop')";
-        } elseif ($kind !== '' && in_array($kind, ['document', 'text', 'url', 'sop', 'image', 'audio', 'video'], true)) {
+        } elseif ($kind === 'presentation') {
+            // A presentation is a document of the SOP editor read as slides.
+            $sql .= " AND i.kind = 'sop' AND JSON_UNQUOTE(JSON_EXTRACT(i.sop_meta, '$.layout')) = 'slides'";
+        } elseif ($kind === 'sop') {
+            $sql .= " AND i.kind = 'sop' AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(i.sop_meta, '$.layout')), 'document') <> 'slides'";
+        } elseif ($kind !== '' && in_array($kind, ['document', 'text', 'url', 'image', 'audio', 'video'], true)) {
             $sql .= ' AND i.kind = ?';
             $params[] = $kind;
             $types[] = ParameterType::STRING;

@@ -47,7 +47,7 @@ import {
     Users,
     UsersRound,
     Workflow,
-    X,
+    X, Play, Presentation,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -88,10 +88,15 @@ import { Badge } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Switch } from '../ui/switch';
 import { Tooltip } from '../ui/tooltip';
+import { splitSlides } from '../canvas/slide-split.js';
 import { RoleMentionPicker, roleColorStyle } from './roles';
 import { VoiceConsole, useVoice } from './VoiceMode.jsx';
 
 const DocumentEditor = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.DocumentEditor })));
+// A presentation: the same document read as 16:9 slides.
+const SlidesEditor = lazy(() => import('../canvas/Slides.jsx').then((m) => ({ default: m.SlidesEditor })));
+const SlidesView = lazy(() => import('../canvas/Slides.jsx').then((m) => ({ default: m.SlidesView })));
+const Presenter = lazy(() => import('../canvas/Slides.jsx').then((m) => ({ default: m.Presenter })));
 
 const SOURCE_LABELS = {
     live_interview: 'Interview vocale IA',
@@ -275,11 +280,12 @@ function computeLineDiff(beforeText, afterText) {
  * Immediately creates a SOP draft (blank by default or from a chosen starter template)
  * so clicking a creation tile or `+` lands straight on the Studio canvas without modal friction.
  */
-export async function createBlankSop(base, { folderId = null, template = 'blank' } = {}) {
+export async function createBlankSop(base, { folderId = null, template = 'blank', layout = 'document' } = {}) {
     const res = await api('POST', `${base}/sop`, {
-        title: 'Nouveau process SOP',
+        title: layout === 'slides' ? 'Nouvelle présentation' : 'Nouveau process SOP',
         template: template || 'blank',
         folder_id: folderId || null,
+        layout,
     });
     return res.data;
 }
@@ -1012,6 +1018,7 @@ export function SopStudioPage() {
 
     // Document-first UX: land directly on the SOP document; open right drawer for AI Interview or Collaborative Comments.
     const [docMode, setDocMode] = useState('read'); // 'read' | 'edit'
+    const [presenting, setPresenting] = useState(false);
     const [shownVersion, setShownVersion] = useState('draft'); // 'draft' | number
     const [aiOpen, setAiOpen] = useState(() => Boolean(location.state?.openInterview));
     const [commentsOpen, setCommentsOpen] = useState(false);
@@ -1789,6 +1796,19 @@ export function SopStudioPage() {
         }
     };
 
+    const slidesLayout = meta?.layout === 'slides';
+    // Shown as a page or as slides: the same text, kept in the settings of the SOP.
+    const setLayout = async (layout) => {
+        if ((meta?.layout || 'document') === layout) return;
+        const nextMeta = { ...meta, layout };
+        setMeta(nextMeta);
+        await persistDraft({ sop_meta: nextMeta });
+    };
+    const exportSlidesPdf = async () => {
+        const { printSlides } = await import('../canvas/Slides.jsx');
+        printSlides(splitSlides(displayedDocMd));
+    };
+
     const handleInlineRolesChange = async (nextRolesStr) => {
         const nextMeta = { ...meta, roles: nextRolesStr };
         setMeta(nextMeta);
@@ -2148,11 +2168,17 @@ export function SopStudioPage() {
 
                                     <DropdownMenuSeparator />
 
-                                    <DropdownMenuItem asChild className="whitespace-nowrap">
-                                        <a href={`${base}/sop/${sopId}/pdf`} data-testid="sop-export-pdf">
-                                            <Download /><span>{__('Export SOP as PDF')}</span>
-                                        </a>
-                                    </DropdownMenuItem>
+                                    {slidesLayout ? (
+                                        <DropdownMenuItem className="whitespace-nowrap" onSelect={exportSlidesPdf} data-testid="sop-export-slides-pdf">
+                                            <Download /><span>{__('Export as PDF (16:9)')}</span>
+                                        </DropdownMenuItem>
+                                    ) : (
+                                        <DropdownMenuItem asChild className="whitespace-nowrap">
+                                            <a href={`${base}/sop/${sopId}/pdf`} data-testid="sop-export-pdf">
+                                                <Download /><span>{__('Export SOP as PDF')}</span>
+                                            </a>
+                                        </DropdownMenuItem>
+                                    )}
                                     <DropdownMenuItem
                                         className="whitespace-nowrap"
                                         onSelect={() => {
@@ -2650,6 +2676,12 @@ export function SopStudioPage() {
                                 )}
                             </div>
 
+                            <div className="flex items-center gap-2">
+                            {slidesLayout && docMode !== 'flow' && (
+                                <Button type="button" size="sm" variant="outline" className="h-8 rounded-lg text-xs" onClick={() => setPresenting(true)} data-testid="sop-present">
+                                    <Play className="size-3.5" /><span>{__('Present')}</span>
+                                </Button>
+                            )}
                             <div className="inline-flex h-8 items-center divide-x divide-hairline rounded-lg border border-stroke/80 bg-surface text-xs font-medium text-label-1 shadow-2xs">
                                 <DropdownMenu modal={false}>
                                     <DropdownMenuTrigger
@@ -2707,6 +2739,24 @@ export function SopStudioPage() {
                                             <span>{__('Flowchart')}</span>
                                             {docMode === 'flow' && <Check className="ml-auto text-primary" />}
                                         </DropdownMenuItem>
+                                        {canEdit && (
+                                            <>
+                                                <DropdownMenuSeparator />
+                                                {[['document', FileText, __('Document')], ['slides', Presentation, __('Presentation')]].map(([key, Icon, label]) => (
+                                                    <DropdownMenuItem
+                                                        key={key}
+                                                        data-testid={`sop-layout-${key}`}
+                                                        disabled={isReadingHistorical}
+                                                        onSelect={() => setLayout(key)}
+                                                        className="whitespace-nowrap"
+                                                    >
+                                                        <Icon />
+                                                        <span>{label}</span>
+                                                        {(meta?.layout || 'document') === key && <Check className="ml-auto text-primary" />}
+                                                    </DropdownMenuItem>
+                                                ))}
+                                            </>
+                                        )}
                                     </DropdownMenuContent>
                                 </DropdownMenu>
 
@@ -2731,6 +2781,7 @@ export function SopStudioPage() {
                                         ))}
                                     </DropdownMenuContent>
                                 </DropdownMenu>
+                            </div>
                             </div>
                         </div>
                     );
@@ -2870,6 +2921,32 @@ export function SopStudioPage() {
                                 {cornerControlsNode}
                                 {floatingCommentNode}
                                 <Suspense fallback={<Loading />}>
+                                    {slidesLayout ? (
+                                        <div className="flex min-h-0 flex-1 flex-col">
+                                            <div className="shrink-0 px-8">{docHeaderNode}</div>
+                                            <SlidesEditor
+                                                key={`${sopId}-${editorRevision}`}
+                                                content={draftDocMd}
+                                                onChange={handleEditorChange}
+                                                renderEditor={({ key, slashItems: slideItems, ...props }) => (
+                                                    <DocumentEditor
+                                                        key={key}
+                                                        {...props}
+                                                        assist={sopAssist}
+                                                        onComment={handleOpenCommentWithQuote}
+                                                        comments={openComments}
+                                                        onOpenComment={openCommentFromPage}
+                                                        hideTopBar
+                                                        autofocus="end"
+                                                        scenario={false}
+                                                        mention={mentionConfig}
+                                                        slashItems={[...slideItems, ...sopSlashItems]}
+                                                        placeholder={__('Write the slide, or type / for a block…')}
+                                                    />
+                                                )}
+                                            />
+                                        </div>
+                                    ) : (
                                     <DocumentEditor
                                         key={`${sopId}-${editorRevision}`}
                                         content={draftDocMd}
@@ -2904,6 +2981,7 @@ export function SopStudioPage() {
                                         pageHeader={<div className="px-8 pt-4 sm:pt-6">{docHeaderNode}</div>}
                                         placeholder={__('Start typing, or press / for templates, AI or blocks…')}
                                     />
+                                    )}
                                 </Suspense>
                             </div>
                         </div>
@@ -2919,12 +2997,18 @@ export function SopStudioPage() {
                                 >
                                     <div className="mx-auto w-full max-w-[920px] px-4 pb-24 pt-4 sm:px-8 sm:pt-6" style={zoomStyle}>
                                         {docHeaderNode}
-                                        <div className="prose-thread canvas-doc pt-4">
-                                            <ChatMarkdown
-                                                text={displayedDocMd}
-                                                scope={`sop-doc-${sopId}-${shownVersion}-${editorRevision}`}
-                                            />
-                                        </div>
+                                        {slidesLayout ? (
+                                            <Suspense fallback={<Loading />}>
+                                                <div className="-mx-4 sm:-mx-8"><SlidesView content={displayedDocMd} /></div>
+                                            </Suspense>
+                                        ) : (
+                                            <div className="prose-thread canvas-doc pt-4">
+                                                <ChatMarkdown
+                                                    text={displayedDocMd}
+                                                    scope={`sop-doc-${sopId}-${shownVersion}-${editorRevision}`}
+                                                />
+                                            </div>
+                                        )}
                                     </div>
 
                                     {/* Compact bottom floating pill in Reading mode (Comments + Ask AI) */}
@@ -3429,6 +3513,11 @@ export function SopStudioPage() {
                 onRestore={handleRestore}
             />
 
+            {presenting && slidesLayout && (
+                <Suspense fallback={null}>
+                    <Presenter slides={splitSlides(displayedDocMd)} onClose={() => setPresenting(false)} />
+                </Suspense>
+            )}
             <SaveTemplateDialog
                 open={templateDialogOpen}
                 onOpenChange={setTemplateDialogOpen}

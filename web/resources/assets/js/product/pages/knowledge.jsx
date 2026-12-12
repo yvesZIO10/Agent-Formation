@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-    ArrowUpDown, BookOpenText, Check, ChevronRight, ClipboardList, Database, Download, ExternalLink, Eye, EyeOff, FileText, FileUp, Film, Folder, FolderOpen, FolderPlus, Globe, Image as ImageIcon, LayoutGrid, List, Loader2, MoreHorizontal, Music, Pencil, Pin, Plus, RefreshCw, Search, SlidersHorizontal, Sparkles, Tag, Trash2, Type, Upload, UserRound, X,
+    ArrowUpDown, BookOpenText, Check, ChevronRight, ClipboardList, Presentation, Database, Download, ExternalLink, Eye, EyeOff, FileText, FileUp, Film, Folder, FolderOpen, FolderPlus, Globe, Image as ImageIcon, LayoutGrid, List, Loader2, MoreHorizontal, Music, Pencil, Pin, Plus, RefreshCw, Search, SlidersHorizontal, Sparkles, Tag, Trash2, Type, Upload, UserRound, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
@@ -38,6 +38,7 @@ function formatDate(sqlDate) {
 
 const KIND_META = {
     sop: { label: 'Process SOP', icon: ClipboardList, tone: 'bg-[#FA5D19]/12 text-[#FA5D19]' },
+    presentation: { label: 'Présentation', icon: Presentation, tone: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400' },
     document: { label: 'Document', icon: FileText, tone: 'bg-blue-500/10 text-blue-600 dark:text-blue-400' },
     text: { label: 'Texte', icon: Type, tone: 'bg-primary/12 text-primary' },
     url: { label: 'URL', icon: Globe, tone: 'bg-violet-500/10 text-violet-600 dark:text-violet-400' },
@@ -66,7 +67,13 @@ function decodeHtmlEntities(str) {
         .replace(/&nbsp;/g, ' ');
 }
 
+/** A presentation is a document of the SOP editor read as slides: its own badge, tab and colour. */
+function kindKey(item) {
+    return item?.kind === 'sop' && item.sop_meta?.layout === 'slides' ? 'presentation' : item?.kind;
+}
+
 function kbCoverWash(item) {
+    if (kindKey(item) === 'presentation') return 'bg-indigo-100/65 dark:bg-indigo-950/30';
     if (item.kind === 'sop') {
         return item.published_version > 0
             ? 'bg-sky-100/75 dark:bg-sky-950/35'
@@ -92,7 +99,7 @@ function urlDomain(sourceUrl) {
 /** Two-sheet stacked paper miniature echoing Claude Artifacts & /app/sops cards. */
 function KbPaperMiniature({ item }) {
     const lines = Array.isArray(item.preview_lines) ? item.preview_lines : [];
-    const meta = KIND_META[item.kind] || KIND_META.document;
+    const meta = KIND_META[kindKey(item)] || KIND_META.document;
     const Icon = meta.icon;
     const host = item.kind === 'url' ? urlDomain(item.source_url) : '';
 
@@ -761,7 +768,7 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat 
         }
     };
 
-    const kind = item ? (KIND_META[item.kind] || KIND_META.document) : null;
+    const kind = item ? (KIND_META[kindKey(item)] || KIND_META.document) : null;
     const statusInfo = item ? (STATUS_BADGE[item.rag_status] || STATUS_BADGE.ready) : null;
 
     return (
@@ -1159,6 +1166,19 @@ export function KnowledgeBase() {
         return <Forbidden />;
     }
 
+    const handleCreatePresentation = async () => {
+        if (creatingSop) return;
+        setCreatingSop(true);
+        try {
+            const created = await createBlankSop(base, { folderId, layout: 'slides' });
+            if (created?.id) navigate(`/app/knowledge/sop/${created.id}`);
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setCreatingSop(false);
+        }
+    };
+
     const handleCreateSop = async () => {
         if (creatingSop) return;
         setCreatingSop(true);
@@ -1175,7 +1195,7 @@ export function KnowledgeBase() {
     const usedPct = Math.min(100, Math.round((100 * stats.used_bytes) / Math.max(1, stats.quota_bytes)));
     const hasFilters = Boolean(debouncedQ || kind || creatorId || statusFilter || tagFilter);
     const hasPopoverFilter = Boolean(
-        (kind && !['', 'knowledge', 'sop', 'assets'].includes(kind))
+        (kind && !['', 'knowledge', 'sop', 'presentation', 'assets'].includes(kind))
         || creatorId
         || statusFilter
         || tagFilter
@@ -1186,6 +1206,7 @@ export function KnowledgeBase() {
     const kindLabels = {
         '': __('All types'),
         sop: __('Process SOP'),
+        presentation: __('Presentations'),
         knowledge: __('Documents, URLs & Texts'),
         assets: __('Visual & media assets'),
         document: __('Files (PDF, DOCX, MD…)'),
@@ -1214,6 +1235,15 @@ export function KnowledgeBase() {
             onClick: handleCreateSop,
             busy: creatingSop,
             testId: 'kb-tile-sop',
+        },
+        {
+            id: 'presentation',
+            label: __('Create a presentation'),
+            icon: Presentation,
+            tileBg: 'bg-indigo-100/80 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/20',
+            onClick: handleCreatePresentation,
+            busy: creatingSop,
+            testId: 'kb-tile-presentation',
         },
         {
             id: 'url',
@@ -1270,7 +1300,7 @@ export function KnowledgeBase() {
                 <DropdownMenuItem className="whitespace-nowrap" onSelect={() => toggleItemFlag(item, 'pinned')}>
                     <Pin /><span>{item.pinned ? __('Unpin') : __('Pin')}</span>
                 </DropdownMenuItem>
-                {item.kind === 'sop' && (
+                {item.kind === 'sop' && kindKey(item) !== 'presentation' && (
                     <DropdownMenuItem asChild className="whitespace-nowrap">
                         <a href={`${base}/sop/${item.id}/pdf`}>
                             <Download /><span>{__('Export SOP as PDF')}</span>
@@ -1296,7 +1326,7 @@ export function KnowledgeBase() {
         </DropdownMenu>
     );
 
-    const activeTab = ['', 'knowledge', 'sop', 'assets'].includes(kind) ? kind : '';
+    const activeTab = ['', 'knowledge', 'sop', 'presentation', 'assets'].includes(kind) ? kind : '';
 
     return (
         <div
@@ -1360,6 +1390,7 @@ export function KnowledgeBase() {
                             { id: '', label: __('All') },
                             { id: 'knowledge', label: __('Documents') },
                             { id: 'sop', label: __('Process SOP') },
+                            { id: 'presentation', label: __('Presentations') },
                             { id: 'assets', label: __('Media') },
                         ].map((t) => {
                             const active = activeTab === t.id && kind === t.id;
@@ -1712,7 +1743,7 @@ export function KnowledgeBase() {
             {data && items.length > 0 && viewMode === 'grid' && (
                 <div className="grid min-w-0 grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3" data-testid="kb-grid">
                     {items.map((item) => {
-                        const meta = KIND_META[item.kind] || KIND_META.document;
+                        const meta = KIND_META[kindKey(item)] || KIND_META.document;
                         const st = STATUS_BADGE[item.rag_status] || STATUS_BADGE.ready;
                         const subtitleParts = [
                             item.kind === 'sop'
@@ -1798,7 +1829,7 @@ export function KnowledgeBase() {
                 <div className="min-w-0 overflow-hidden rounded-2xl border border-hairline bg-surface" data-testid="kb-list">
                     <ul className="divide-y divide-hairline">
                         {items.map((item) => {
-                            const meta = KIND_META[item.kind] || KIND_META.document;
+                            const meta = KIND_META[kindKey(item)] || KIND_META.document;
                             const Icon = meta.icon;
                             const st = STATUS_BADGE[item.rag_status] || STATUS_BADGE.ready;
                             return (
