@@ -64,11 +64,11 @@ class AiModels
         ));
     }
 
-    /** Public neutral keys and labels exposed to non-admin clients (never expose supplier/model brands). */
+    /** Public keys and labels shown to clients: the model's own name, never its supplier (the founder, 11/12). */
     private const PUBLIC_ALIASES = [
-        'claude-haiku-5-5' => ['demobox-fast', 'DemoBox Rapide'],
-        'claude-sonnet-5-5' => ['demobox-standard', 'DemoBox Standard'],
-        'claude-opus-5-5' => ['demobox-deep', 'DemoBox Approfondi'],
+        'claude-haiku-5-5' => ['demobox-fast', 'Haiku 5.5'],
+        'claude-sonnet-5-5' => ['demobox-standard', 'Sonnet 5.5'],
+        'claude-opus-5-5' => ['demobox-deep', 'Opus 5.5'],
         'claude-fable-5-2' => ['demobox-fable', 'Fable 5.2'],
     ];
 
