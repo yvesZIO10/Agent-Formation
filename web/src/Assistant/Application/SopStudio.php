@@ -407,9 +407,11 @@ MD,
      */
     public function create(WorkspaceEntity $workspace, UserEntity $user, array $input): array
     {
+        $slides = ($input['layout'] ?? null) === 'slides'
+            || (is_array($input['sop_meta'] ?? null) && ($input['sop_meta']['layout'] ?? null) === 'slides');
         $title = mb_substr(trim((string) ($input['title'] ?? '')), 0, 255);
         if ($title === '') {
-            $title = 'Nouveau process SOP';
+            $title = $slides ? 'Nouvelle présentation' : 'Nouveau process SOP';
         }
         $templateId = trim((string) ($input['template'] ?? 'blank'));
         $tpl = self::findTemplate($templateId);
@@ -449,11 +451,11 @@ MD,
             'frequency' => '',
             'sla' => '',
             'objective' => $description ?? '',
-        ], is_array($input['sop_meta'] ?? null) ? $input['sop_meta'] : []));
+        ], is_array($input['sop_meta'] ?? null) ? $input['sop_meta'] : [], $slides ? ['layout' => 'slides'] : []));
 
         $draftMarkdown = is_string($input['content_markdown'] ?? null) && trim($input['content_markdown']) !== ''
             ? trim($input['content_markdown'])
-            : $tpl['markdown'];
+            : ($slides && $tpl['markdown'] === '' ? "# Titre de la présentation\n\nUne phrase pour dire de quoi elle parle." : $tpl['markdown']);
 
         $wid = $workspace->getId()->getValue()->getBytes();
         $folderBytes = $folderId !== null && Uuid::isValid($folderId) ? Uuid::fromString($folderId)->getBytes() : null;
@@ -2166,6 +2168,8 @@ TXT;
             'frequency' => mb_substr(trim((string) ($raw['frequency'] ?? '')), 0, 120),
             'sla' => mb_substr(trim((string) ($raw['sla'] ?? '')), 0, 120),
             'objective' => mb_substr(trim((string) ($raw['objective'] ?? '')), 0, 500),
+            // Read as a page, or as 16:9 slides (a new one at each `---` or level-1 heading).
+            'layout' => ($raw['layout'] ?? null) === 'slides' ? 'slides' : 'document',
         ];
     }
 

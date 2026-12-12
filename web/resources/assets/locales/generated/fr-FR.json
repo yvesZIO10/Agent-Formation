@@ -9494,5 +9494,7 @@
   "Slide :n": "Diapositive :n",
   "Slide :n of :total": "Diapositive :n sur :total",
   "Delete the slide": "Supprimer la diapositive",
-  "Add a slide": "Ajouter"
+  "Add a slide": "Ajouter",
+  "Presentations": "Présentations",
+  "Create a presentation": "Créer une présentation"
 }

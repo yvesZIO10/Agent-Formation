@@ -747,11 +747,27 @@ export function BubbleBar({ editor, assist, onComment = null, scrollTarget = nul
     }, [editor]);
 
     useEffect(() => {
-        const dom = editor?.view?.dom;
-        if (!dom) return undefined;
+        if (!editor) return undefined;
+        // The view may not be mounted yet (a slide's editor just opened): listen once it is.
+        let dom = null;
         const onOpen = () => openLinkEditor();
-        dom.addEventListener('demobox:open-link-editor', onOpen);
-        return () => dom.removeEventListener('demobox:open-link-editor', onOpen);
+        const attach = () => {
+            if (dom || editor.isDestroyed) return;
+            try {
+                dom = editor.view.dom;
+            } catch {
+                return;
+            }
+            dom.addEventListener('demobox:open-link-editor', onOpen);
+        };
+        attach();
+        editor.on('mount', attach);
+        editor.on('create', attach);
+        return () => {
+            editor.off('mount', attach);
+            editor.off('create', attach);
+            dom?.removeEventListener('demobox:open-link-editor', onOpen);
+        };
     }, [editor, openLinkEditor]);
 
     const marks = [
