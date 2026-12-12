@@ -1017,6 +1017,7 @@ export function SopStudioPage() {
     const [commentsOpen, setCommentsOpen] = useState(false);
     const [comments, setComments] = useState([]);
     const [commentFilter, setCommentFilter] = useState('open'); // 'open' | 'resolved'
+    const [focusedComment, setFocusedComment] = useState(null); // the id of the comment whose passage was clicked
     const [pendingQuote, setPendingQuote] = useState('');
     const [floatingComment, setFloatingComment] = useState(null); // { quote, top } | null
     const [composerOpen, setComposerOpen] = useState(false);
@@ -1874,7 +1875,8 @@ export function SopStudioPage() {
     const showAiPanel = canEdit && (aiOpen || isVoiceActiveHere);
     const showCommentsPanel = !showAiPanel && commentsOpen;
     const hasRightPanel = showAiPanel || showCommentsPanel;
-    const openCommentsCount = comments.filter((c) => !c.resolved).length;
+    const openComments = comments.filter((c) => !c.resolved);
+    const openCommentsCount = openComments.length;
     const resolvedCommentsCount = comments.length - openCommentsCount;
     const filteredComments = comments.filter((c) => (commentFilter === 'resolved' ? c.resolved : !c.resolved));
     const headings = extractHeadings(displayedDocMd);
@@ -1897,6 +1899,25 @@ export function SopStudioPage() {
             setAiOpen(false);
             setCommentsOpen(true);
         }
+    };
+
+    // A passage underlined in the page opens its comment in the panel, and a comment's quote leads back to its passage.
+    const openCommentFromPage = (id) => {
+        if (isVoiceActiveHere) voice.stop();
+        setAiOpen(false);
+        setCommentFilter('open');
+        setCommentsOpen(true);
+        setFocusedComment(String(id));
+        setTimeout(() => document.querySelector(`[data-testid="sop-comment-${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 80);
+    };
+    const showCommentedPassage = (id) => {
+        setFocusedComment(String(id));
+        const marks = document.querySelectorAll(`.comment-mark[data-comment-id="${id}"]`);
+        marks[0]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        marks.forEach((m) => {
+            m.classList.add('comment-mark-flash');
+            setTimeout(() => m.classList.remove('comment-mark-flash'), 1600);
+        });
     };
 
     const toggleAiPane = () => {
@@ -2863,6 +2884,8 @@ export function SopStudioPage() {
                                         }}
                                         assist={sopAssist}
                                         onComment={handleOpenCommentWithQuote}
+                                        comments={openComments}
+                                        onOpenComment={openCommentFromPage}
                                         hideTopBar
                                         dock={{
                                             onInsertImage: () => imageInputRef.current?.click(),
@@ -3237,7 +3260,10 @@ export function SopStudioPage() {
                                         <div
                                             key={c.id}
                                             data-testid={`sop-comment-${c.id}`}
-                                            className="group grid gap-2 rounded-xl border border-stroke/80 bg-surface p-3 shadow-2xs transition-colors hover:border-stroke"
+                                            className={cn(
+                                                'group grid gap-2 rounded-xl border border-stroke/80 bg-surface p-3 shadow-2xs transition-colors hover:border-stroke',
+                                                focusedComment === String(c.id) && 'border-primary/70 ring-2 ring-primary/15 hover:border-primary/70',
+                                            )}
                                         >
                                             <div className="flex items-start justify-between gap-2">
                                                 <div className="flex min-w-0 items-center gap-2">
@@ -3278,9 +3304,14 @@ export function SopStudioPage() {
                                             </div>
 
                                             {c.quote && (
-                                                <div className="line-clamp-2 border-l-2 border-primary/60 pl-2 text-xs italic text-label-3">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => showCommentedPassage(c.id)}
+                                                    disabled={c.resolved}
+                                                    className="line-clamp-2 border-l-2 border-primary/60 pl-2 text-left text-xs italic text-label-3 transition-colors enabled:hover:text-label-1"
+                                                >
                                                     « {c.quote} »
-                                                </div>
+                                                </button>
                                             )}
 
                                             <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-label-1">{c.body}</p>

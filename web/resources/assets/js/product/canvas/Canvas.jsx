@@ -11,6 +11,7 @@ import { Dialog, DialogContent } from '../ui/dialog';
 import { IconButton } from '../ui/icon-button';
 import { Tooltip } from '../ui/tooltip';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import { CommentMarks, commentMarksKey } from './comment-marks.js';
 import { markdown, wordExtensions } from './extensions.js';
 import { BLOCKS, BlockHandle, BubbleBar, RoleMention, SlashCommand } from './menus.jsx';
 import { fromMarkdown, sameGestures, ScenarioError, toMarkdown } from './scenario-doc.js';
@@ -172,6 +173,8 @@ export function DocumentEditor({
     mention = null,
     slashItems = null,
     onComment = null,
+    comments = null,
+    onOpenComment = null,
     hideTopBar = false,
     dock = null,
 }) {
@@ -181,6 +184,8 @@ export function DocumentEditor({
     saveRef.current = onSave;
     const commentRef = useRef(onComment);
     commentRef.current = onComment;
+    const openCommentRef = useRef(onOpenComment);
+    openCommentRef.current = onOpenComment;
     const mentionRef = useRef(mention);
     mentionRef.current = mention;
     const slashItemsRef = useRef(slashItems);
@@ -198,6 +203,7 @@ export function DocumentEditor({
                 getItems: () => mentionRef.current?.getItems?.() || [],
                 onCreateRole: (name) => mentionRef.current?.onCreateRole?.(name),
             })] : []),
+            CommentMarks.configure({ onOpen: (id) => openCommentRef.current?.(id) }),
         ],
         // The same page as when reading, screenshots included: they are left out when the scenario is read back.
         content: md.parse((content || '').replace(OUTSIDE_IMAGE, '')),
@@ -231,6 +237,13 @@ export function DocumentEditor({
         },
         onUpdate: ({ editor: e }) => change.current(md.serialize(e.getJSON())),
     });
+    // The passages of the open comments, underlined in the page.
+    const quoted = JSON.stringify((comments || []).filter((c) => c.quote).map((c) => ({ id: c.id, quote: c.quote })));
+    useEffect(() => {
+        if (editor && !editor.isDestroyed) {
+            editor.view.dispatch(editor.state.tr.setMeta(commentMarksKey, JSON.parse(quoted)));
+        }
+    }, [editor, quoted]);
     const history = useEditorState({
         editor,
         selector: ({ editor: e }) => ({ undo: e?.can().undo() ?? false, redo: e?.can().redo() ?? false }),
