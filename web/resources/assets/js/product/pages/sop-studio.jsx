@@ -2678,7 +2678,7 @@ export function SopStudioPage() {
 
                             <div className="flex items-center gap-2">
                             {slidesLayout && docMode !== 'flow' && (
-                                <Button type="button" size="sm" variant="outline" className="h-8 rounded-lg text-xs" onClick={() => setPresenting(true)} data-testid="sop-present">
+                                <Button type="button" size="sm" variant="outline" onClick={() => setPresenting(true)} data-testid="sop-present">
                                     <Play className="size-3.5" /><span>{__('Present')}</span>
                                 </Button>
                             )}
