@@ -49,6 +49,9 @@ final class PostProductionDirector
         if (($narration['postprod_director_ran'] ?? false) === true) {
             return false;
         }
+        if ($asset->isIngested() && VisualEffects::of($asset)['effects'] !== []) {
+            return false;
+        }
         $chapters = $narration['filmed'] ?? $asset->getChapters();
         if (!is_array($chapters) || $chapters === []) {
             return false;

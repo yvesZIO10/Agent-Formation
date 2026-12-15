@@ -50420,3 +50420,336 @@ msgstr "Vous n’êtes pas autorisé à accéder à cette ressource."
 
 msgid "The name of the software is required."
 msgstr "Le nom du logiciel est obligatoire."
+
+msgid "Visible to collaborators"
+msgstr "Visible par les collaborateurs"
+
+msgid "Private by default (AI only). Enable to share in the learners’ Knowledge Base."
+msgstr "Privé par défaut (IA uniquement). Activez pour partager dans l’espace collaborateurs."
+
+msgid "Hide from collaborators"
+msgstr "Masquer aux collaborateurs"
+
+msgid "Share with collaborators"
+msgstr "Partager aux collaborateurs"
+
+msgid "Shared"
+msgstr "Partagé"
+
+msgid "No coupon yet."
+msgstr "Aucun coupon pour le moment."
+
+msgid "Only the owner or an administrator can edit marketplace pricing, listing details, and coupons."
+msgstr "Seuls le propriétaire ou un administrateur peuvent modifier le tarif, la fiche de vente et les coupons."
+
+msgid "Type @ to pick a business role…"
+msgstr "Tapez @ pour choisir un rôle métier…"
+
+msgid "Your usage"
+msgstr "Votre utilisation"
+
+msgid ":count min ago"
+msgstr "il y a :count min"
+
+msgid ":count h ago"
+msgstr "il y a :count h"
+
+msgid "Now: :h h :m of 24 h"
+msgstr "Maintenant : :h h :m sur 24 h"
+
+msgid "No active subscription. Choose a plan to unlock monthly credits."
+msgstr "Aucun abonnement actif. Choisissez un forfait pour disposer de crédits mensuels."
+
+msgid "No active subscription on this company space."
+msgstr "Aucun abonnement actif sur cet espace entreprise."
+
+msgid "You have reached your personal credit cap for this cycle."
+msgstr "Vous avez atteint votre plafond personnel pour ce cycle."
+
+msgid "Company credits are exhausted for this cycle."
+msgstr "Les crédits de l’entreprise sont épuisés pour ce cycle."
+
+msgid "Monthly plan credits reached. Extra top-up credits are taking over automatically."
+msgstr "Forfait mensuel atteint. Les crédits supplémentaires prennent automatiquement le relais."
+
+msgid "High pace. You are approaching your personal cap ahead of the :date reset."
+msgstr "Rythme élevé. Vous approchez de votre plafond personnel avant la réinitialisation du :date."
+
+msgid "High pace. You are approaching your personal cap for this cycle."
+msgstr "Rythme élevé. Vous approchez de votre plafond personnel pour ce cycle."
+
+msgid "Elevated pace. At this rate, monthly plan credits may run out before :date."
+msgstr "Rythme soutenu. À cette cadence, les crédits du forfait risquent d’être atteints avant le :date."
+
+msgid "Elevated pace. Monthly plan credits are being consumed faster than average."
+msgstr "Rythme soutenu. Les crédits du forfait sont consommés plus vite que la moyenne."
+
+msgid "On track. You should reach the :date reset with room to spare."
+msgstr "En bonne voie. Vous devriez atteindre la réinitialisation du :date avec de la marge."
+
+msgid "Transparent tracking of your credit usage on :name."
+msgstr "Suivi transparent de votre consommation de crédits sur :name."
+
+msgid "Credits are managed per company workspace."
+msgstr "Les crédits sont gérés par espace entreprise."
+
+msgid "Switch to one of your company spaces to track your personal credit consumption, your cap, and the renewal cycle."
+msgstr "Basculez sur l’un de vos espaces entreprise pour suivre votre consommation personnelle, votre plafond et le cycle de renouvellement."
+
+msgid "Resets on :date"
+msgstr "Réinitialisation le :date"
+
+msgid "30-day rolling cycle"
+msgstr "Cycle glissant de 30 jours"
+
+msgid "Now: day :day of :total"
+msgstr "Maintenant : jour :day sur :total"
+
+msgid "Your personal cap"
+msgstr "Votre plafond personnel"
+
+msgid "This cycle (30 days)"
+msgstr "Ce cycle (30 jours)"
+
+msgid "Your share"
+msgstr "Votre part"
+
+msgid "today"
+msgstr "aujourd’hui"
+
+msgid "Company plan"
+msgstr "Forfait entreprise"
+
+msgid ":count left in plan"
+msgstr ":count restants sur le forfait"
+
+msgid "Your breakdown by usage"
+msgstr "Votre répartition par usage"
+
+msgid "You have not spent any credits during this cycle yet."
+msgstr "Vous n’avez encore consommé aucun crédit sur ce cycle."
+
+msgid "Your recent activity"
+msgstr "Votre activité récente"
+
+msgid "Your consumption over the last 30 days"
+msgstr "Votre consommation sur les 30 derniers jours"
+
+msgid "Daily assistant"
+msgstr "Assistant du jour"
+
+msgid "Resets at 00:00"
+msgstr "Réinitialisation à 00:00"
+
+msgid "questions today"
+msgstr "questions aujourd’hui"
+
+msgid "Your personal consumption this cycle"
+msgstr "Votre consommation personnelle sur ce cycle"
+
+msgid "See breakdown"
+msgstr "Voir le détail"
+
+msgid "Extra credits"
+msgstr "Crédits supplémentaires"
+
+msgid "Top-up credits never expire and automatically take over once monthly plan credits reach 100%."
+msgstr "Les crédits de recharge n’expirent pas et prennent automatiquement le relais lorsque le forfait mensuel atteint 100 %."
+
+msgid "Top-up balance"
+msgstr "Solde de recharge"
+
+msgid "Total available now"
+msgstr "Total disponible"
+
+msgid ":count credits currently reserved for actions in progress."
+msgstr ":count crédits actuellement réservés pour des actions en cours."
+
+msgid "Personal spend cap"
+msgstr "Plafond personnel"
+
+msgid ":count credits / 30d"
+msgstr ":count crédits / 30 j"
+
+msgid ":left credits left before reaching your cap for this cycle."
+msgstr "Il vous reste :left crédits avant d’atteindre votre plafond pour ce cycle."
+
+msgid "No individual limit set. You share the company’s active credit pool."
+msgstr "Aucune limite individuelle définie. Vous partagez le forfait de crédits de l’entreprise."
+
+msgid "Next renewal: :date."
+msgstr "Prochain renouvellement : :date."
+
+msgid "Manage in Subscription"
+msgstr "Gérer dans Abonnement"
+
+msgid "Last updated: :time"
+msgstr "Dernière mise à jour : :time"
+
+msgid "Team breakdown & invoices"
+msgstr "Détail par membre & reçus"
+
+msgid "Personal space"
+msgstr "Espace personnel"
+
+msgid "View usage"
+msgstr "Voir l’utilisation"
+
+msgid "The owner of the company set it. Ask them to raise it in one click: they get an alert and an e-mail."
+msgstr "Le propriétaire de l’entreprise l’a fixé. Demandez-lui de le relever en un clic : il reçoit une alerte et un e-mail."
+
+msgid "Only the owner of the company recharges it. Ask them in one click: they get an alert and an e-mail."
+msgstr "Seul le propriétaire de l’entreprise peut recharger. Demandez-lui en un clic : il reçoit une alerte et un e-mail."
+
+msgid "Low credits: :count left"
+msgstr "Crédits bas : :count restants"
+
+msgid "Recharge from Subscription."
+msgstr "Rechargez depuis Abonnement."
+
+msgid "Company credits exhausted"
+msgstr "Crédits de l’entreprise épuisés"
+
+msgid "Recharge to resume AI and voice actions."
+msgstr "Rechargez pour reprendre les actions IA et vocales."
+
+msgid "Recharge requested by :name"
+msgstr "Demande de recharge de :name"
+
+msgid "Open Subscription to add credits."
+msgstr "Ouvrez Abonnement pour ajouter des crédits."
+
+msgid "Cap raise requested by :name"
+msgstr "Demande de hausse de plafond de :name"
+
+msgid "Open Subscription to adjust member caps."
+msgstr "Ouvrez Abonnement pour ajuster les plafonds."
+
+msgid "Company credits are exhausted. AI and voice actions are paused until you recharge."
+msgstr "Les crédits de l’entreprise sont épuisés. Les actions IA et la voix sont en pause jusqu’à la recharge."
+
+msgid "Less than 15% of monthly plan credits remain."
+msgstr "Il reste moins de 15 % des crédits du forfait mensuel."
+
+msgid "The exchange was saved automatically."
+msgstr "L’échange a été enregistré automatiquement."
+
+msgid "The live voice is temporarily unavailable. Continue in text mode."
+msgstr "La voix en direct est momentanément indisponible. Vous pouvez continuer à l’écrit."
+
+msgid "Exhausted"
+msgstr "Épuisé"
+
+msgid "Credits are exhausted: recharge with a pack or any amount below to resume AI and voice immediately."
+msgstr "Les crédits sont épuisés : achetez un pack ou un montant libre ci-dessous pour reprendre immédiatement l’IA et la voix."
+
+msgid "Need more seats and monthly credits?"
+msgstr "Besoin de plus de sièges et de crédits mensuels ?"
+
+msgid "Switch to seat-based billing"
+msgstr "Passer à la facturation par siège"
+
+msgid "Credit top-up"
+msgstr "Achat recharge"
+
+msgid "Credits added (support)"
+msgstr "Crédit ajouté (support)"
+
+msgid "Credit refund"
+msgstr "Restitution crédits"
+
+msgid "Converted credits"
+msgstr "Crédits convertis"
+
+msgid "Manage seats"
+msgstr "Gérer les sièges"
+
+msgid "Buy extra credits to keep using AI and voice once your monthly plan credits reach 100%. Top-up credits never expire."
+msgstr "Achetez des crédits supplémentaires pour continuer à utiliser l’IA et la voix lorsque votre forfait mensuel atteint 100 %. Les recharges n’expirent jamais."
+
+msgid "Available credits"
+msgstr "Crédits disponibles"
+
+msgid "Included every 30 days"
+msgstr "Inclus tous les 30 jours"
+
+msgid "Extra credits balance"
+msgstr "Solde de recharge"
+
+msgid "+:count credits added during this cycle (top-ups & support)."
+msgstr "+:count crédits ajoutés sur ce cycle (recharges et gestes support)."
+
+msgid "Top-up credits never expire while your subscription is active."
+msgstr "Les crédits de recharge n’expirent jamais tant que votre abonnement est actif."
+
+msgid "Credit movements"
+msgstr "Mouvements de crédits"
+
+msgid "Recent top-ups, support credits and usage deductions on this workspace."
+msgstr "Dernières recharges, crédits ajoutés par le support et consommations de cet espace."
+
+msgid "No credit movement for this filter."
+msgstr "Aucun mouvement de crédit pour ce filtre."
+
+msgid "View receipt"
+msgstr "Voir le reçu"
+
+msgid "Consumption & caps per member"
+msgstr "Consommation et plafonds par membre"
+
+msgid "Credits spent over the current 30-day cycle and optional individual cap per member. Leave empty for no cap."
+msgstr "Crédits consommés sur le cycle de 30 jours en cours et plafond individuel optionnel par membre. Laissez vide pour aucun plafond."
+
+msgid "Your plan, credit balance, recent movements and receipts."
+msgstr "Votre forfait, solde de crédits, derniers mouvements et reçus."
+
+msgid "credits / creator"
+msgstr "crédits / créateur"
+
+msgid "credits / learner"
+msgstr "crédits / apprenant"
+
+msgid "Renewed every 30 days"
+msgstr "Renouvelés tous les 30 jours"
+
+msgid "Your subscription renews automatically on :date."
+msgstr "Votre abonnement se renouvelle automatiquement le :date."
+
+msgid "Paid until :date (manual renewal)."
+msgstr "Payé jusqu’au :date (renouvellement manuel)."
+
+msgid "Seats & storage"
+msgstr "Sièges et stockage"
+
+msgid "Invoices & receipts"
+msgstr "Factures et reçus"
+
+msgid "All AI and voice usage draws from the company’s shared credit pool. Set a default cap for learners and/or individual overrides per member over 30 days."
+msgstr "Toute l’utilisation IA et voix est prélevée sur le pot commun de l’entreprise. Définissez un plafond par défaut pour les apprenants et/ou un plafond individuel par membre sur 30 jours."
+
+msgid "Default cap for learners (30 days)"
+msgstr "Plafond par défaut pour les apprenants (30 jours)"
+
+msgid "Applies automatically to every learner without an individual cap below. Leave empty for no limit."
+msgstr "S’applique automatiquement à chaque apprenant sans plafond individuel ci-dessous. Laissez vide pour aucune limite."
+
+msgid "Default: :count"
+msgstr "Par défaut : :count"
+
+msgid "Shared company credit pool, renewed every 30 days"
+msgstr "Pot commun entreprise, renouvelé tous les 30 jours"
+
+msgid "Default learner cap"
+msgstr "Plafond par défaut apprenant"
+
+msgid "Pooled for the whole company every 30 days (including learners). What is left is not carried over."
+msgstr "Pot commun pour toute l’entreprise tous les 30 jours (apprenants compris). Le reliquat n’est pas reporté."
+
+msgid "Each Creator seat feeds the company’s shared monthly credit pool covering AI chat, learner assistant, voice-overs, live voice sessions, capsules and MCP calls. Learner seats grant platform access without separate credits; you can top up anytime or set a default learner cap and per-member 30-day caps."
+msgstr "Chaque siège Créateur alimente le pot commun mensuel de l’entreprise (chat IA, assistant apprenant, voix off, sessions vocales live, capsules et appels MCP). Les sièges Apprenant donnent accès à la plateforme sans crédits séparés ; vous pouvez recharger à tout moment et fixer un plafond par défaut pour les apprenants ainsi que des plafonds individuels sur 30 jours."
+
+msgid "Shared company credit pool included with each Creator seat, rechargeable on demand."
+msgstr "Pot commun de crédits inclus avec chaque siège Créateur, rechargeable à la demande."
+
+msgid "Too many requests. Wait a moment before asking again."
+msgstr "Trop de requêtes en peu de temps. Patientez quelques secondes avant de réessayer."

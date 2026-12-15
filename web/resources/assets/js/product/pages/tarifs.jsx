@@ -35,7 +35,7 @@ const questions = () => [
     },
     {
         q: __('How do unified credits work?'),
-        a: __('Each Creator seat includes monthly unified credits covering AI chat, voice-overs, live voice sessions, capsules and MCP calls. You can top up anytime or set a 30-day cap per member.'),
+        a: __('Each Creator seat feeds the company’s shared monthly credit pool covering AI chat, learner assistant, voice-overs, live voice sessions, capsules and MCP calls. Learner seats grant platform access without separate credits; you can top up anytime or set a default learner cap and per-member 30-day caps.'),
     },
     {
         q: __('In which currency?'),
@@ -140,7 +140,7 @@ function Ticket() {
                     <span className="font-editorial text-3xl tabular-nums tracking-[-0.02em] text-label-1 sm:text-4xl" aria-live="polite">{plan ? price(shown) : '—'}</span>
                 </div>
                 <p className="px-6 pb-5 pt-3 text-xs text-label-3">
-                    {__('Unified credits included with each seat, rechargeable on demand.')}
+                    {__('Shared company credit pool included with each Creator seat, rechargeable on demand.')}
                 </p>
             </DottedFrameCard>
         </div>

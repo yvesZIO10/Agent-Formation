@@ -102,8 +102,9 @@ class UpdateWorkspaceRequestHandler extends WorkspaceApi implements
         /** @var UserEntity */
         $user = $req->getAttribute(UserEntity::class);
 
+        $parsed = $req->getParsedBody();
         $this->ac->denyUnlessGranted(
-            property_exists($req->getParsedBody(), 'owner_id')
+            is_object($parsed) && property_exists($parsed, 'owner_id')
                 ? Permission::WORKSPACE_OWNER
                 : Permission::WORKSPACE_MANAGE,
             $user,

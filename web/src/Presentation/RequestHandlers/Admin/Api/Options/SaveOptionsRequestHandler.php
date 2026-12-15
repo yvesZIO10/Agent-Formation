@@ -6,6 +6,7 @@ namespace Presentation\RequestHandlers\Admin\Api\Options;
 
 use Adbar\Dot;
 use Ai\Application\AiModels;
+use Ai\Application\VideoVision\VideoVisionEngine;
 use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use JsonException;
@@ -79,6 +80,7 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
         $this->normalizeMarketOptions($payload);
         $this->normalizeAiRoleOptions($payload);
         $this->normalizeVideoReadingModel($payload);
+        $this->normalizeVideoVisionOptions($payload);
         $this->normalizeAssistantOptions($payload);
         $this->normalizeAgentOptions($payload);
         $this->normalizeWebinarOptions($payload);
@@ -319,6 +321,51 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
         }
         $openrouter['video_reading_model'] = $value === '' ? null : $value;
         $payload->openrouter = $openrouter;
+    }
+
+    /** Multi-provider Video Vision Engine settings (`option.video_vision`). */
+    private function normalizeVideoVisionOptions(object $payload): void
+    {
+        if (!isset($payload->video_vision) || (!is_array($payload->video_vision) && !is_object($payload->video_vision))) {
+            return;
+        }
+        $vv = (array) $payload->video_vision;
+        if (array_key_exists('provider', $vv)) {
+            $provider = trim((string) $vv['provider']);
+            if ($provider !== '' && !in_array($provider, VideoVisionEngine::PROVIDERS, true)) {
+                throw new UnprocessableEntityException('Choose a supported video vision provider.', 'video_vision.provider');
+            }
+            $vv['provider'] = $provider === '' ? null : $provider;
+        }
+        if (array_key_exists('model', $vv)) {
+            $model = trim((string) $vv['model']);
+            if (mb_strlen($model) > 120) {
+                throw new UnprocessableEntityException('Model identifier is too long.', 'video_vision.model');
+            }
+            $vv['model'] = $model === '' ? null : $model;
+        }
+        if (array_key_exists('execution', $vv)) {
+            $execution = trim((string) $vv['execution']);
+            if ($execution !== '' && !in_array($execution, VideoVisionEngine::EXECUTIONS, true)) {
+                throw new UnprocessableEntityException('Execution mode must be server or client.', 'video_vision.execution');
+            }
+            $vv['execution'] = $execution === '' ? null : $execution;
+        }
+        if (array_key_exists('persistent_mode', $vv)) {
+            $pm = trim((string) $vv['persistent_mode']);
+            if ($pm !== '' && !in_array($pm, VideoVisionEngine::PERSISTENT_MODES, true)) {
+                throw new UnprocessableEntityException('Invalid persistent mode setting.', 'video_vision.persistent_mode');
+            }
+            $vv['persistent_mode'] = $pm === '' ? null : $pm;
+        }
+        if (array_key_exists('persistent_deadline', $vv)) {
+            $dl = trim((string) $vv['persistent_deadline']);
+            if ($dl !== '' && !in_array($dl, VideoVisionEngine::PERSISTENT_DEADLINES, true)) {
+                throw new UnprocessableEntityException('Invalid persistent deadline.', 'video_vision.persistent_deadline');
+            }
+            $vv['persistent_deadline'] = $dl === '' ? null : $dl;
+        }
+        $payload->video_vision = $vv;
     }
 
     /** @return list<string> */

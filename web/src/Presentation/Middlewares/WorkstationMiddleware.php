@@ -13,6 +13,8 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\Tenancy\WorkspaceScope;
+use User\Domain\ValueObjects\Status;
+use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
 
 /**
  * The only door of a workstation token: it opens the agent API, into the
@@ -54,7 +56,25 @@ final class WorkstationMiddleware implements MiddlewareInterface
             throw new UnauthorizedException();
         }
 
-        $this->scope->enterAsWorkstation($workstation->getWorkspace());
+        $workspace = $workstation->getWorkspace();
+        $this->scope->enterAsWorkstation($workspace);
+
+        // Enforce live user status & active non-learner membership on every request (covers SCIM & Admin suspension).
+        $user = $workstation->getUser();
+        $role = $user !== null ? $workspace->roleOf($user) : null;
+        if (
+            $user !== null
+            && (
+                $user->getStatus() !== Status::ACTIVE
+                || $role === null
+                || $role === WorkspaceMembershipRole::LEARNER
+            )
+        ) {
+            $this->audit->record($workstation, 'agent.token.refused', 'workstation', (string) $workstation->getId(), 'denied');
+
+            throw new UnauthorizedException();
+        }
+
         $workstation->markSeen();
 
         return $handler->handle($request->withAttribute(WorkstationEntity::class, $workstation));

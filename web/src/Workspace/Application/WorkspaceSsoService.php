@@ -6,10 +6,12 @@ namespace Workspace\Application;
 
 use Billing\Application\Services\PlanEntitlements;
 use Doctrine\ORM\EntityManagerInterface;
+use InvalidArgumentException;
 use Learning\Application\OnboardingRules;
 use Shared\Infrastructure\Tenancy\WorkspaceScope;
 use User\Domain\Entities\FederatedIdentityEntity;
 use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\Role;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Entities\WorkspaceMembershipEntity;
 use Workspace\Domain\Entities\WorkspaceSsoConfigEntity;
@@ -82,22 +84,59 @@ final class WorkspaceSsoService
         $defaultRole = is_string($payload['default_role'] ?? null) ? $payload['default_role'] : $config->getDefaultRole();
 
         $config->configure($provider, $enabled, $tenantId, $domains, $enforceSso, $defaultRole, $actor);
+
+        // Prevent cross-tenant domain hijacking: each corporate domain may only be claimed by one workspace.
+        $claimed = $config->getAllowedDomains();
+        if ($claimed !== []) {
+            $conflict = $this->scope->global(function () use ($workspace, $claimed): ?string {
+                /** @var list<WorkspaceSsoConfigEntity> $allConfigs */
+                $allConfigs = $this->em->getRepository(WorkspaceSsoConfigEntity::class)->findAll();
+                foreach ($allConfigs as $other) {
+                    if ($other->getWorkspace()->getId()->equals($workspace->getId())) {
+                        continue;
+                    }
+                    foreach ($claimed as $dom) {
+                        if (in_array($dom, $other->getAllowedDomains(), true)) {
+                            return $dom;
+                        }
+                    }
+                }
+
+                return null;
+            });
+            if ($conflict !== null) {
+                throw new InvalidArgumentException("Le domaine « {$conflict} » est déjà configuré par une autre organisation.");
+            }
+        }
+
         $this->em->flush();
 
         return $this->read($workspace);
     }
 
     /**
-     * Checks whether password login must be rejected for `$user` because a workspace they belong to
-     * (or whose verified `allowed_domains` match their email) enforces SSO (`enforce_sso = true`).
-     * Workspace owners retain break-glass password access to prevent accidental lockout.
+     * Checks whether password login must be rejected for `$user` because a workspace they actively belong to
+     * enforces SSO (`enforce_sso = true`).
+     * Platform admins and workspace owners retain break-glass password access to prevent cross-tenant or accidental lockout.
      */
     public function isPasswordLoginBlocked(UserEntity $user): ?string
     {
+        if ($user->getRole() === Role::ADMIN) {
+            return null;
+        }
         $email = strtolower(trim($user->getEmail()->value));
         $domain = str_contains($email, '@') ? substr($email, strpos($email, '@') + 1) : '';
 
         return $this->scope->global(function () use ($user, $domain): ?string {
+            // Never allow another tenant's SSO config to lock out the owner of any non-personal workspace.
+            $ownsCompany = (bool) $this->em->getConnection()->fetchOne(
+                'SELECT 1 FROM workspace WHERE owner_id = ? AND is_personal = 0 LIMIT 1',
+                [$user->getId()->getValue()->getBytes()],
+            );
+            if ($ownsCompany) {
+                return null;
+            }
+
             /** @var list<WorkspaceSsoConfigEntity> $configs */
             $configs = $this->em->getRepository(WorkspaceSsoConfigEntity::class)->findBy([
                 'enabled' => true,
@@ -114,18 +153,17 @@ final class WorkspaceSsoService
                     continue;
                 }
 
-                $domainMatches = $domain !== '' && in_array($domain, $config->getAllowedDomains(), true);
-                $isMember = false;
-                if (!$domainMatches) {
-                    $m = $this->em->getRepository(WorkspaceMembershipEntity::class)->findOneBy([
-                        'workspace' => $ws,
-                        'user' => $user,
-                        'status' => WorkspaceMembershipStatus::ACTIVE,
-                    ]);
-                    $isMember = $m !== null;
+                // Require active membership in this workspace (prevent unverified domain-only cross-tenant DoS).
+                $m = $this->em->getRepository(WorkspaceMembershipEntity::class)->findOneBy([
+                    'workspace' => $ws,
+                    'user' => $user,
+                    'status' => WorkspaceMembershipStatus::ACTIVE,
+                ]);
+                if ($m === null) {
+                    continue;
                 }
-
-                if ($domainMatches || $isMember) {
+                $domainMatches = $domain !== '' && in_array($domain, $config->getAllowedDomains(), true);
+                if ($domainMatches || $m->getOrigin() !== WorkspaceMembershipOrigin::LOCAL) {
                     $providerName = $config->getProvider() === WorkspaceSsoConfigEntity::PROVIDER_GOOGLE
                         ? 'Google Workspace'
                         : 'Microsoft Entra ID';
@@ -191,6 +229,9 @@ final class WorkspaceSsoService
                     continue;
                 }
 
+                if ($ws->getOwner()->getId()->equals($user->getId())) {
+                    continue;
+                }
                 $membership = $this->em->getRepository(WorkspaceMembershipEntity::class)->findOneBy([
                     'workspace' => $ws,
                     'user' => $user,
@@ -199,12 +240,17 @@ final class WorkspaceSsoService
                     $role = $config->getDefaultRole() === 'creator'
                         ? WorkspaceMembershipRole::CREATOR
                         : WorkspaceMembershipRole::LEARNER;
+                    if (!$ws->canProvisionSeat($role)) {
+                        continue;
+                    }
                     $origin = $prov === WorkspaceSsoConfigEntity::PROVIDER_MICROSOFT
                         ? WorkspaceMembershipOrigin::MICROSOFT
                         : WorkspaceMembershipOrigin::LOCAL;
                     $membership = new WorkspaceMembershipEntity($ws, $user, $role, $origin);
                     $this->em->persist($membership);
-                    $user->setCurrentWorkspace($ws);
+                    if ($user->getCurrentWorkspace()?->isPersonal() !== false) {
+                        $user->setCurrentWorkspace($ws);
+                    }
                     $this->em->flush();
                     $joined++;
                 } elseif ($membership->getStatus() !== WorkspaceMembershipStatus::ACTIVE) {

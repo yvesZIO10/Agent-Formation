@@ -40,15 +40,19 @@ class CouponsRequestHandler extends WorkspaceApi implements RequestHandlerInterf
     {
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
-        $workspace = $this->ac->getGrantedWorkspace(Permission::TRAINING_REQUEST, $user, $request->getAttribute('id'));
+        $method = $request->getMethod();
+        $permission = $method === RequestMethod::GET->value
+            ? Permission::TRAINING_REQUEST
+            : Permission::WORKSPACE_MANAGE;
+        $workspace = $this->ac->getGrantedWorkspace($permission, $user, $request->getAttribute('id'));
         $course = $this->courses->find(CourseEntity::class, $request->getAttribute('kid'), $workspace);
         if (!$course instanceof CourseEntity) {
             throw new NotFoundException(param: 'kid');
         }
         try {
-            if ($request->getMethod() === RequestMethod::POST->value) {
+            if ($method === RequestMethod::POST->value) {
                 $this->coupons->add($course, $this->payload($request));
-            } elseif ($request->getMethod() === RequestMethod::DELETE->value) {
+            } elseif ($method === RequestMethod::DELETE->value) {
                 $this->coupons->remove($course, (string) $request->getAttribute('cid'));
             }
         } catch (InvalidArgumentException $invalid) {

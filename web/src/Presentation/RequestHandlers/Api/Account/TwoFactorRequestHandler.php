@@ -14,6 +14,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
+use Shared\Infrastructure\Security\PersistentRateLimiter;
 use User\Application\Services\TwoFactorService;
 use User\Domain\Entities\UserEntity;
 
@@ -27,8 +28,12 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/two-factor', method: RequestMethod::DELETE)]
 class TwoFactorRequestHandler extends AccountApi implements RequestHandlerInterface
 {
-    public function __construct(private TwoFactorService $twoFactor)
-    {
+    private const ATTEMPTS_PER_5MIN = 10;
+
+    public function __construct(
+        private TwoFactorService $twoFactor,
+        private PersistentRateLimiter $limiter,
+    ) {
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -38,6 +43,17 @@ class TwoFactorRequestHandler extends AccountApi implements RequestHandlerInterf
         $method = $request->getMethod();
         $path = $request->getUri()->getPath();
         $body = self::body($request);
+
+        if ($method !== RequestMethod::GET->value && !str_ends_with($path, '/setup')) {
+            $decision = $this->limiter->consume('account-2fa-user', (string) $user->getId()->getValue(), self::ATTEMPTS_PER_5MIN, 300);
+            if (!$decision->allowed) {
+                return new JsonResponse(
+                    ['code' => 'too_many_requests', 'message' => 'Trop de tentatives. Réessayez dans quelques minutes.'],
+                    StatusCode::TOO_MANY_REQUESTS,
+                    ['Retry-After' => (string) max(1, $decision->retryAfter)],
+                );
+            }
+        }
 
         try {
             if ($method === RequestMethod::GET->value) {

@@ -748,6 +748,12 @@ class WorkspaceEntity
         return $invitation;
     }
 
+    /** Whether SSO/SCIM provisioning has room and a paid seat for one additional member with `$role`. */
+    public function canProvisionSeat(WorkspaceMembershipRole $role): bool
+    {
+        return $this->hasRoomFor(1) && $this->hasSeatFor($role, 1);
+    }
+
     /** No right, no new member: the cap of a lapsed plan is zero, not unlimited. */
     private function hasRoomFor(int $newMembers): bool
     {

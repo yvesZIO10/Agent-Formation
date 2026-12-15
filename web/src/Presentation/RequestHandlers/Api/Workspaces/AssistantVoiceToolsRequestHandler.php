@@ -68,6 +68,7 @@ class AssistantVoiceToolsRequestHandler extends WorkspaceApi implements RequestH
             ? strtolower($body['course'])
             : null;
         $lesson = $course !== null && is_string($body['lesson'] ?? null) && Uuid::isValid($body['lesson'])
+            && $this->assistant->isLessonAccessible($workspace, $user, $course, strtolower($body['lesson']))
             ? strtolower($body['lesson'])
             : null;
 

@@ -58,13 +58,6 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
                 errorCode: 'subscription_required',
             );
         }
-        if ($this->assistant->askedToday($user) >= $this->assistant->settings()['daily_limit']) {
-            throw new HttpException(
-                message: 'You have asked every question of the day.',
-                statusCode: StatusCode::TOO_MANY_REQUESTS,
-                errorCode: 'too_many_questions',
-            );
-        }
 
         $this->validator->validateRequest($request, ['sdp' => 'nullable|string|max:65536']);
         $body = (array) $request->getParsedBody();
@@ -74,7 +67,7 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
             return new JsonResponse(['transport' => 'webrtc']);
         }
         $courses = $this->assistant->readableIn($workspace, $user);
-        [$course, $lesson] = $this->resolveScope($body, $courses, $workspace);
+        [$course, $lesson] = $this->resolveScope($body, $courses, $workspace, $user);
         $ctx = $this->assistant->voiceContext($workspace, $user, $courses, $course, $lesson);
 
         try {
@@ -98,7 +91,7 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
      * @param list<string> $courses
      * @return array{0: ?string, 1: ?string}
      */
-    private function resolveScope(array $body, array $courses, WorkspaceEntity $workspace): array
+    private function resolveScope(array $body, array $courses, WorkspaceEntity $workspace, UserEntity $user): array
     {
         $id = static fn(string $key): ?string => is_string($body[$key] ?? null) && Uuid::isValid($body[$key]) ? strtolower($body[$key]) : null;
         $course = $id('course');
@@ -112,7 +105,7 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
                 [Uuid::fromString($lesson)->getBytes(), Uuid::fromString((string) $course)->getBytes(), $workspace->getId()->getValue()->getBytes()],
                 [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY],
             ) !== false;
-            if (!$found) {
+            if (!$found || !$this->assistant->isLessonAccessible($workspace, $user, (string) $course, $lesson)) {
                 throw new NotFoundException(param: 'lesson');
             }
         }

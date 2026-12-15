@@ -20,7 +20,7 @@ final class SopPresentationTest extends AgentTestCase
         $read = $this->json($this->request('GET', "$base/$id", $this->c->owner))['data'];
         self::assertSame('Nouvelle présentation', $read['title']);
         self::assertSame('slides', $read['sop_meta']['layout']);
-        self::assertStringStartsWith('# Titre de la présentation', $read['draft_markdown']);
+        self::assertSame('', $read['draft_markdown']);
 
         $listed = fn (string $kind): array => array_column($this->json($this->request('GET', "/api/workspaces/{$this->c->id()}/knowledge?kind=$kind", $this->c->owner))['data']['items'], 'id');
         $sop = $this->json($this->request('POST', $base, $this->c->owner, []))['data']['id'];

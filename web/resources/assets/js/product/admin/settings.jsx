@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
-    ArrowLeft, Award, AudioLines, Building2, ChevronRight, Code, Copy, CreditCard, Database, Eye, EyeOff, FileText, Fingerprint, Image,
+    ArrowLeft, Award, AudioLines, Building2, ChevronRight, Code, Copy, CreditCard, Database, Eye, EyeOff, FileText, Film, Fingerprint, Image,
     Languages, Loader2, Mail, MonitorSmartphone, Palette, Play, Plug, Radio, Receipt, RefreshCw, Route, Server, Settings, ShieldCheck, Smartphone, Sparkles, Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -908,7 +908,6 @@ const PAGES = () => ({
                 fields: [
                     { key: 'assistant.model', type: 'select', label: __('Model'), default: 'claude-haiku-5-5', options: aiModelOptions, hint: __('Answers the questions, from the extracts of the courses.') },
                     { key: 'assistant.model_complex', type: 'select', label: __('Model for the questions that mix several courses'), default: 'claude-sonnet-5-5', options: aiModelOptions, hint: __('When the extracts found come from three courses or more.') },
-                    { key: 'assistant.daily_limit', type: 'number', min: 1, max: 500, required: true, default: '30', label: __('Questions a day per person'), hint: __('The counter starts again at midnight.') },
                 ],
             },
         ],
@@ -1166,6 +1165,7 @@ const GROUPS = () => [
             ['storage', Database, __('Storage'), __('Where the files are stored')],
             ['claude', Sparkles, 'Claude', __('Key used by the desktop agents & assistant')],
             ['openrouter', Route, 'OpenRouter', __('Models catalog, images, videos & Lyria 3 music')],
+            ['video-vision', Film, 'Visionnage vidéo IA', 'GPT-6.3 Astra (OpenAI), OpenRouter ou Claude — audio natif, zoom temporel et mode persistant'],
             ['voice', AudioLines, __('Voice, GPT-Live & AI Webinars'), __('OpenAI, GPT-Live, ElevenLabs or Piper')],
             ['composio', Plug, 'Composio (MCP)', __('External tools (CRM, calendar, Slack) for webinars & funnels')],
         ],
@@ -1185,6 +1185,9 @@ const GROUPS = () => [
 function enabled(slug, options, data) {
     if (slug === 'composio') {
         return SENTINELS.includes(read(options, 'composio.api_key')) || Boolean(data?.composio_env_configured);
+    }
+    if (slug === 'video-vision') {
+        return Boolean(data?.video_vision?.configured);
     }
     const on = {
         'identity-providers/google': 'google.is_sso_enabled',
@@ -1553,11 +1556,225 @@ function VoiceSettingsForm({ data, reload }) {
 }
 
 /** One settings page, from its address. */
+const OPENAI_VIDEO_VISION_MODELS = [
+    ['gpt-6.3-astra', 'gpt-6.3-astra (Recommandé)'],
+];
+
+const ANTHROPIC_VIDEO_VISION_MODELS = [
+    ['claude-sonnet-5-5', 'claude-sonnet-5-5 (Recommandé)'],
+    ['claude-opus-5-5', 'claude-opus-5-5 (Approfondi)'],
+    ['claude-fable-5-2', 'claude-fable-5-2 (Créatif / complexe)'],
+];
+
+function VideoVisionSettingsForm({ data, reload }) {
+    const resolved = data?.video_vision || {};
+    const storedProvider = read(data.options, 'video_vision.provider');
+    const storedModel = read(data.options, 'video_vision.model');
+    const storedExecution = read(data.options, 'video_vision.execution');
+    const storedPersistentMode = read(data.options, 'video_vision.persistent_mode');
+    const storedPersistentDeadline = read(data.options, 'video_vision.persistent_deadline');
+
+    const [provider, setProvider] = useState(() => storedProvider || resolved.provider || 'openai');
+    const [model, setModel] = useState(() => storedModel || resolved.model || 'gpt-6.3-astra');
+    const [customModel, setCustomModel] = useState('');
+    const [execution, setExecution] = useState(() => storedExecution || resolved.execution || 'server');
+    const [persistentMode, setPersistentMode] = useState(() => storedPersistentMode || resolved.persistent_mode || 'auto');
+    const [persistentDeadline, setPersistentDeadline] = useState(() => storedPersistentDeadline || resolved.persistent_deadline || '24h');
+
+    const keysReady = {
+        openai: SENTINELS.includes(read(data.options, 'openai.api_key')),
+        openrouter: SENTINELS.includes(read(data.options, 'openrouter.api_key')),
+        anthropic: SENTINELS.includes(read(data.options, 'anthropic.api_key')),
+    };
+
+    const presetsFor = (prov) => {
+        if (prov === 'openai') return OPENAI_VIDEO_VISION_MODELS;
+        if (prov === 'anthropic') return ANTHROPIC_VIDEO_VISION_MODELS;
+        if (prov === 'openrouter') {
+            return (data?.ai_video_readers || []).map((m) => [m.value, m.label]);
+        }
+        return [];
+    };
+
+    const handleProviderChange = (next) => {
+        setProvider(next);
+        setCustomModel('');
+        const list = presetsFor(next);
+        setModel(list[0]?.[0] || '');
+    };
+
+    const activeModel = (customModel.trim() || model || '').trim();
+    const presets = presetsFor(provider);
+    const modelOptions = withCurrent(presets, model);
+
+    const submission = useSubmit(async () => {
+        await adminApi('POST', '/options', {
+            video_vision: {
+                provider,
+                model: provider === 'none' ? '' : activeModel,
+                execution,
+                persistent_mode: persistentMode,
+                persistent_deadline: persistentDeadline,
+            },
+        });
+        toast.success(__('Changes saved.'));
+        await reload();
+    });
+
+    const keyLink = provider === 'openai'
+        ? '/admin/settings/voice'
+        : provider === 'openrouter'
+            ? '/admin/settings/openrouter'
+            : '/admin/settings/claude';
+
+    return (
+        <form className="grid gap-4" onSubmit={submission.submit} data-testid="video-vision-settings">
+            <Card className="grid gap-5 p-5 sm:p-6">
+                <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                        <h2 className="font-semibold">Moteur de visionnage vidéo</h2>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            Regarde et écoute les vidéos déposées dans le chat créateur (gestes techniques fins, signaux sonores, erreurs, captures clés, script voix off et quiz). Aucun modèle n’est verrouillé : changez de fournisseur ou de modèle à tout moment.
+                        </p>
+                    </div>
+                    <Badge variant={resolved.configured ? 'success' : 'warning'} className="shrink-0 whitespace-nowrap">
+                        {resolved.configured ? 'Actif' : 'À configurer'}
+                    </Badge>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="grid gap-1.5 sm:col-span-2">
+                        <Label htmlFor="vv_provider">Fournisseur</Label>
+                        <Select
+                            id="vv_provider"
+                            value={provider}
+                            onValueChange={handleProviderChange}
+                            options={[
+                                { value: 'openai', label: 'OpenAI direct — Recommandé (audio natif, zoom temporel, mode persistant)' },
+                                { value: 'openrouter', label: 'OpenRouter — Modèles vidéo du catalogue (Gemini Neon, Qwen VL, etc.)' },
+                                { value: 'anthropic', label: 'Anthropic (Claude) — Échantillonnage multi-images + zoom HD' },
+                                { value: 'none', label: 'Désactivé (transcription audio uniquement)' },
+                            ]}
+                        />
+                        {provider !== 'none' && !keysReady[provider] && (
+                            <p className="text-xs text-warning">
+                                La clé API {provider === 'openai' ? 'OpenAI' : provider === 'openrouter' ? 'OpenRouter' : 'Anthropic'} n’est pas encore renseignée.{' '}
+                                <Link to={keyLink} className="underline">La configurer</Link>
+                            </p>
+                        )}
+                    </div>
+
+                    {provider !== 'none' && (
+                        <>
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="vv_model">Modèle proposé</Label>
+                                <Select
+                                    id="vv_model"
+                                    value={model || NONE}
+                                    onValueChange={(v) => setModel(v === NONE ? '' : v)}
+                                    options={modelOptions.length > 0 ? modelOptions : [{ value: NONE, label: 'Aucun modèle vidéo dans le catalogue' }]}
+                                />
+                                <p className="text-xs text-muted-foreground">
+                                    {provider === 'openrouter'
+                                        ? 'Ajoutez un modèle vidéo dans Modèles IA pour le voir apparaître ici.'
+                                        : 'Modèle utilisé par défaut pour le visionnage dans le chat créateur.'}
+                                </p>
+                            </div>
+
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="vv_custom_model">Ou identifiant de modèle libre (futurs modèles)</Label>
+                                <Input
+                                    id="vv_custom_model"
+                                    value={customModel}
+                                    onChange={(e) => setCustomModel(e.target.value)}
+                                    placeholder={provider === 'openai' ? 'Ex. gpt-6.3-astra' : provider === 'openrouter' ? 'Ex. openai/gpt-6.3-astra' : 'Ex. claude-sonnet-5-5'}
+                                />
+                                <p className="text-xs text-muted-foreground">
+                                    Laissez vide pour utiliser le modèle sélectionné à gauche. Permet de brancher un nouveau modèle sans mise à jour de code.
+                                </p>
+                            </div>
+                        </>
+                    )}
+                </div>
+            </Card>
+
+            {provider === 'openai' && (
+                <Card className="grid gap-5 p-5 sm:p-6">
+                    <div>
+                        <h2 className="font-semibold">Options avancées OpenAI (Responses API · video_read)</h2>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            Contrôle la localisation du fichier vidéo et l’activation du mode persistant pour les vidéos longues (jusqu’à 24 h sans bridage).
+                        </p>
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-1.5 sm:col-span-2">
+                            <Label htmlFor="vv_execution">Mode d’exécution vidéo (video_read)</Label>
+                            <Select
+                                id="vv_execution"
+                                value={execution}
+                                onValueChange={setExecution}
+                                options={[
+                                    { value: 'server', label: 'Serveur OpenAI (Files API + suppression immédiate après analyse — recommandé)' },
+                                    { value: 'client', label: 'Client DemoBox (la vidéo reste 100 % sur notre stockage MinIO, envoi à la demande)' },
+                                ]}
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                En mode Serveur, la vidéo est envoyée temporairement sur l’API Files puis supprimée automatiquement dès la fin du visionnage. En mode Client, la vidéo brute ne quitte jamais vos serveurs.
+                            </p>
+                        </div>
+
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="vv_persistent_mode">Mode persistant (analyse longue autonome)</Label>
+                            <Select
+                                id="vv_persistent_mode"
+                                value={persistentMode}
+                                onValueChange={setPersistentMode}
+                                options={[
+                                    { value: 'auto', label: 'Automatique (activé dès 3 min de vidéo — recommandé)' },
+                                    { value: 'always', label: 'Toujours actif' },
+                                    { value: 'never', label: 'Désactivé (requêtes standard)' },
+                                ]}
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                Permet au modèle de travailler en arrière-plan sans timeout sur des vidéos longues (30 min, 1 h ou plus).
+                            </p>
+                        </div>
+
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="vv_persistent_deadline">Délai maximum du mode persistant (deadline)</Label>
+                            <Select
+                                id="vv_persistent_deadline"
+                                value={persistentDeadline}
+                                onValueChange={setPersistentDeadline}
+                                options={[
+                                    { value: '24h', label: '24 heures (capacité maximale — recommandé)' },
+                                    { value: '12h', label: '12 heures' },
+                                    { value: '6h', label: '6 heures' },
+                                    { value: '1h', label: '1 heure' },
+                                ]}
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                Laissé à 24 h par défaut pour ne brider aucune capacité d’analyse approfondie.
+                            </p>
+                        </div>
+                    </div>
+                </Card>
+            )}
+
+            <FormError submission={submission} />
+            <div className="flex justify-end">
+                <Button type="submit" busy={submission.busy}>{__('Save changes')}</Button>
+            </div>
+        </form>
+    );
+}
+
 export function SettingsScreen() {
     const slug = useParams()['*'];
     const { data, error, loading, reload } = useSettings();
     const page = PAGES()[slug];
-    const custom = { languages: __('Languages'), pwa: 'PWA', voice: __('Voice, GPT-Live & AI Webinars') }[slug];
+    const custom = { languages: __('Languages'), pwa: 'PWA', voice: __('Voice, GPT-Live & AI Webinars'), 'video-vision': 'Visionnage vidéo IA' }[slug];
     const title = page?.title || custom;
 
     if (!title) {
@@ -1577,6 +1794,7 @@ export function SettingsScreen() {
             {data && slug === 'languages' && <LanguagesForm data={data} reload={reload} />}
             {data && slug === 'pwa' && <Pwa data={data} reload={reload} />}
             {data && slug === 'voice' && <VoiceSettingsForm data={data} reload={reload} />}
+            {data && slug === 'video-vision' && <VideoVisionSettingsForm data={data} reload={reload} />}
             {data && page && <SettingsForm key={slug} page={page} data={data} reload={reload} />}
         </>
     );

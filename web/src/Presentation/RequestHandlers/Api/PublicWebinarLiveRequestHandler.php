@@ -15,6 +15,7 @@ use Laminas\Diactoros\Stream;
 use Learning\Application\WebinarBroadcastService;
 use Learning\Application\WebinarLiveSessions;
 use Billing\Application\Services\LiveVoices;
+use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\Exceptions\UnauthorizedException;
@@ -27,6 +28,9 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
 use Shared\Infrastructure\Security\PersistentRateLimiter;
+use Shared\Infrastructure\Tenancy\WorkspaceScope;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
 
 /**
  * Public Registrant Live Webinar Room API (`/api/public/webinars/{slug}/live/*`) (Lot 10, PR 3).
@@ -59,6 +63,8 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
         private WebinarBroadcastService $broadcast,
         private PersistentRateLimiter $limiter,
         private LiveVoices $voices,
+        private WorkspaceScope $scope,
+        private WorkspaceAccessControl $ac,
     ) {
     }
 
@@ -79,6 +85,13 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
             throw new UnauthorizedException('Lien d’accès au webinaire invalide ou expiré.');
         }
 
+        $authUser = $request->getAttribute(UserEntity::class);
+        $ctx['viewer_role'] = $authUser instanceof UserEntity
+            ? $this->ac->roleOf($authUser, $ctx['workspace'])?->value
+            : null;
+
+        // Public registrant or user signed into another workspace: scope Doctrine's workspace filter to this Agent Live's company.
+        return $this->scope->within($ctx['workspace'], function () use ($ctx, $request, $slug, $path, $method, $body, $clientIp, $token): ResponseInterface {
         try {
             if ($method === RequestMethod::GET->value && str_ends_with($path, '/live/state')) {
                 return new JsonResponse(['data' => $this->live->roomState($ctx)], headers: ['Cache-Control' => 'no-store']);
@@ -130,6 +143,14 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/live/questions/answer-next')) {
+                $caller = $request->getAttribute(UserEntity::class);
+                $role = $caller instanceof UserEntity ? $this->ac->roleOf($caller, $ctx['workspace']) : null;
+                if ($role === null || $role === WorkspaceMembershipRole::LEARNER) {
+                    throw new HttpException(
+                        message: 'Seul un animateur ou créateur de l’espace peut déclencher une réponse Q&A en direct.',
+                        statusCode: StatusCode::FORBIDDEN,
+                    );
+                }
                 $qid = is_string($body['question_id'] ?? null) && trim($body['question_id']) !== '' ? trim($body['question_id']) : null;
 
                 return new JsonResponse([
@@ -161,6 +182,8 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/live/session')) {
+                // Crédit unifié: fail fast with 402 before probing/opening any upstream voice session or burning rate limits.
+                $this->voices->assertCanOpen($ctx['workspace'], null);
                 $rawSdp = is_string($body['sdp'] ?? null) ? $body['sdp'] : '';
                 // Without an offer the browser asks who speaks: Google opens at once, OpenAI waits for its WebRTC offer.
                 if (trim($rawSdp) === '' && !$this->live->usesGoogle()) {
@@ -274,6 +297,7 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
         }
 
         return new JsonResponse(['data' => $this->live->roomState($ctx)], headers: ['Cache-Control' => 'no-store']);
+        });
     }
 
     /** @return array<string,mixed> */

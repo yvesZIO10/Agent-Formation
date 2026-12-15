@@ -5,15 +5,18 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Easy\Http\Message\RequestMethod;
+use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
+use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\Resources\Api\WorkspaceResource;
 use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use User\Domain\Entities\UserEntity;
 use Workspace\Application\Commands\DeleteInvitationCommand;
@@ -63,10 +66,21 @@ class DeleteInvitationRequestHandler extends WorkspaceApi implements
         /** @var UserEntity */
         $user = $req->getAttribute(UserEntity::class);
 
-        $this->ac->denyUnlessGranted(
+        $ws = $this->ac->getGrantedWorkspace(
             Permission::WORKSPACE_MANAGE,
             $user,
             $req->getAttribute("wid")
         );
+
+        try {
+            $invitation = $ws->getInvitationById(new Id($req->getAttribute("id")));
+        } catch (InvitationNotFoundException $th) {
+            throw new NotFoundException(previous: $th, param: "id");
+        }
+
+        $actorRole = $this->ac->roleOf($user, $ws);
+        if ($actorRole === null || !$actorRole->outranks($invitation->getRole())) {
+            throw new HttpException(statusCode: StatusCode::FORBIDDEN);
+        }
     }
 }

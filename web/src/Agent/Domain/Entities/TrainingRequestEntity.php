@@ -139,7 +139,7 @@ class TrainingRequestEntity implements WorkspaceScoped
         $this->prompt = $prompt;
         $this->software = $software;
         $this->url = $software === TrainingSoftware::WEB ? $url : null;
-        $this->application = $software === TrainingSoftware::APPLICATION ? $application : null;
+        $this->application = in_array($software, [TrainingSoftware::APPLICATION, TrainingSoftware::INGESTED_VIDEO], true) ? $application : null;
         $this->createdAt = new DateTimeImmutable();
     }
 
@@ -546,6 +546,20 @@ class TrainingRequestEntity implements WorkspaceScoped
     public function markServerRendered(): void
     {
         $this->status = TrainingRequestStatus::COMPLETED;
+    }
+
+    /**
+     * Ingested videos analyzed by the Video Vision Engine (Step 2) arrive with an already-grounded
+     * step-by-step scenario and never go through a desktop workstation exploration/recording queue.
+     *
+     * @param array<mixed> $scenario
+     */
+    public function initializeIngestedScenario(array $scenario, ?UserEntity $author = null): void
+    {
+        $scenario['rejouable'] = true;
+        $this->version($scenario, TrainingScenarioEntity::SOURCE_AGENT, $author, ScenarioRehearsal::SUCCEEDED);
+        $this->status = TrainingRequestStatus::COMPLETED;
+        $this->failureReason = null;
     }
 
     /** @param array<mixed> $scenario */

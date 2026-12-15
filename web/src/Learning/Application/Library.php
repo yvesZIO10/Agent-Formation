@@ -132,7 +132,9 @@ class Library
         $name = match ($kind) {
             TrainingSoftware::WEB => (string) (parse_url((string) $request->getUrl(), PHP_URL_HOST) ?: 'Site web'),
             TrainingSoftware::APPLICATION => trim((string) $request->getApplication()) ?: 'Autre logiciel',
-            default => self::OFFICE[$kind->value],
+            TrainingSoftware::INGESTED_VIDEO => trim((string) $request->getApplication()) ?: 'Vidéo importée',
+            TrainingSoftware::ANIMATION_2D => 'Animation 2D',
+            default => self::OFFICE[$kind->value] ?? 'Autre',
         };
         // A place on the workstation (C:\...\logiciel.exe) is named by its file.
         if ($kind === TrainingSoftware::APPLICATION && preg_match('#[\\\\/]([^\\\\/]+?)(\.exe)?$#i', $name, $m) === 1) {

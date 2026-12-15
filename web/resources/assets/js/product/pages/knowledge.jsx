@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-    ArrowUpDown, BookOpenText, Check, ChevronRight, ClipboardList, Presentation, Database, Download, ExternalLink, Eye, EyeOff, FileText, FileUp, Film, Folder, FolderOpen, FolderPlus, Globe, Image as ImageIcon, LayoutGrid, List, Loader2, MoreHorizontal, Music, Pencil, Pin, Plus, RefreshCw, Search, SlidersHorizontal, Sparkles, Tag, Trash2, Type, Upload, UserRound, X,
+    ArrowUpDown, BookOpenText, Check, ChevronDown, ChevronRight, ClipboardList, Presentation, Database, Download, ExternalLink, Eye, EyeOff, FileText, FileUp, Film, Folder, FolderOpen, FolderPlus, Globe, Image as ImageIcon, LayoutGrid, LayoutTemplate, List, Loader2, MoreHorizontal, Music, Pencil, Pin, Plus, RefreshCw, Search, SlidersHorizontal, Sparkles, Tag, Trash2, Type, Upload, UserRound, Users, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ConfirmDialog, Forbidden, LoadError, Loading } from '../common';
+import { ConfirmDialog, LoadError, Loading } from '../common';
 import { api, canSeeTeams, cn, humanError, upload, useResource } from '../lib';
 import { useConversations, useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, SheetContent } from '../ui/dialog';
 import {
-    DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+    DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 import { IconButton } from '../ui/icon-button';
 import { Input, Label, SearchField, Textarea } from '../ui/input';
@@ -19,7 +19,7 @@ import { Badge } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Switch } from '../ui/switch';
 import { Tooltip } from '../ui/tooltip';
-import { createBlankSop } from './sop-studio';
+import { ARTIFACT_CREATION_TILES, createBlankSop } from './sop-studio';
 
 function formatBytes(bytes) {
     const n = Number(bytes || 0);
@@ -684,8 +684,8 @@ function RagPlaygroundDialog({ open, onOpenChange, base, onOpenItem }) {
     );
 }
 
-/** Right Inspector Drawer for viewing, editing, tagging, syncing, and using an item in AI creations. */
-function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat }) {
+/** Right Inspector Drawer for viewing (and, for creators, editing, tagging, syncing, and using an item in AI creations). */
+function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat, readOnly = false }) {
     const { data, error, loading, reload } = useResource(
         () => (itemId ? api('GET', `${base}/items/${itemId}`) : null),
         itemId || 'none',
@@ -699,6 +699,7 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat 
     const [extractedText, setExtractedText] = useState('');
     const [active, setActive] = useState(true);
     const [pinned, setPinned] = useState(false);
+    const [learnerVisible, setLearnerVisible] = useState(false);
     const [saving, setSaving] = useState(false);
     const [syncing, setSyncing] = useState(false);
 
@@ -711,6 +712,7 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat 
         setExtractedText(item.extracted_text || '');
         setActive(Boolean(item.active));
         setPinned(Boolean(item.pinned));
+        setLearnerVisible(Boolean(item.learner_visible));
         setTab('details');
     }, [item]);
 
@@ -727,6 +729,9 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat 
                 active,
                 pinned,
             };
+            if (item.kind !== 'sop') {
+                payload.learner_visible = learnerVisible;
+            }
             if (item.kind === 'text') {
                 payload.extracted_text = extractedText;
             }
@@ -795,8 +800,12 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat 
                     <div className="grid min-w-0 gap-5 pb-4">
                         {/* Top status & quick actions */}
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
-                            <Badge variant={statusInfo.variant} className="shrink-0 whitespace-nowrap">{statusInfo.label}</Badge>
-                            <Badge variant="outline" className="shrink-0 whitespace-nowrap">{item.chunk_count} fragment{item.chunk_count > 1 ? 's' : ''} RAG</Badge>
+                            {!readOnly && (
+                                <>
+                                    <Badge variant={statusInfo.variant} className="shrink-0 whitespace-nowrap">{statusInfo.label}</Badge>
+                                    <Badge variant="outline" className="shrink-0 whitespace-nowrap">{item.chunk_count} fragment{item.chunk_count > 1 ? 's' : ''} RAG</Badge>
+                                </>
+                            )}
                             {item.source_url && (
                                 <a
                                     href={item.source_url}
@@ -809,29 +818,46 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat 
                                 </a>
                             )}
                             <div className="ml-auto flex items-center gap-1.5">
-                                <Button type="button" size="sm" onClick={() => onUseInChat(item)}>
-                                    <Sparkles />{__('Use in a creation')}
-                                </Button>
-                                {item.kind === 'url' && (
+                                {!readOnly && (
+                                    <Button type="button" size="sm" onClick={() => onUseInChat(item)}>
+                                        <Sparkles />{__('Use in a creation')}
+                                    </Button>
+                                )}
+                                {!readOnly && item.kind === 'url' && (
                                     <Tooltip label={__('Sync now')} side="bottom">
                                         <Button type="button" size="sm" variant="outline" busy={syncing} onClick={syncOne}>
                                             <RefreshCw className="size-3.5" />
                                         </Button>
                                     </Tooltip>
                                 )}
+                                {readOnly && item.source_url && (
+                                    <Button asChild size="sm" variant="outline">
+                                        <a href={item.source_url} target="_blank" rel="noopener noreferrer">
+                                            <ExternalLink className="size-3.5" />{__('Open link')}
+                                        </a>
+                                    </Button>
+                                )}
                                 {item.has_file && item.file_url && (
-                                    <Tooltip label={__('Download')} side="bottom">
+                                    readOnly ? (
                                         <Button asChild size="sm" variant="outline">
                                             <a href={`${item.file_url}?download=1`} download={item.original_name || true}>
-                                                <Download className="size-3.5" />
+                                                <Download className="size-3.5" />{__('Download')}
                                             </a>
                                         </Button>
-                                    </Tooltip>
+                                    ) : (
+                                        <Tooltip label={__('Download')} side="bottom">
+                                            <Button asChild size="sm" variant="outline">
+                                                <a href={`${item.file_url}?download=1`} download={item.original_name || true}>
+                                                    <Download className="size-3.5" />
+                                                </a>
+                                            </Button>
+                                        </Tooltip>
+                                    )
                                 )}
                             </div>
                         </div>
 
-                        {item.rag_error && (
+                        {!readOnly && item.rag_error && (
                             <p className="rounded-xl border border-destructive/25 bg-destructive/5 px-3 py-2 text-xs text-destructive">
                                 {item.rag_error}
                             </p>
@@ -860,128 +886,175 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat 
                             </div>
                         )}
 
-                        {/* Sub-tabs: Details & Settings vs RAG Chunks */}
-                        <div className="flex gap-1 border-b border-hairline">
-                            {[
-                                ['details', __('Settings & content')],
-                                ['chunks', `${__('RAG chunks')} (${item.chunks?.length || 0})`],
-                            ].map(([key, label]) => (
-                                <button
-                                    key={key}
-                                    type="button"
-                                    onClick={() => setTab(key)}
-                                    className={cn(
-                                        'relative px-3 py-2 text-xs font-medium transition-colors',
-                                        tab === key
-                                            ? 'text-label-1 after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-primary'
-                                            : 'text-label-3 hover:text-label-1',
-                                    )}
-                                >
-                                    {label}
-                                </button>
-                            ))}
-                        </div>
-
-                        {tab === 'details' ? (
-                            <form className="grid gap-4" onSubmit={save}>
-                                <div className="grid gap-1.5">
-                                    <Label htmlFor="ins-title">{__('Title')}</Label>
-                                    <Input id="ins-title" required value={title} maxLength={255} onChange={(e) => setTitle(e.target.value)} />
-                                </div>
-                                <div className="grid gap-1.5">
-                                    <Label htmlFor="ins-desc">{__('AI usage description')}</Label>
-                                    <Textarea
-                                        id="ins-desc"
-                                        rows={2}
-                                        value={description}
-                                        onChange={(e) => setDescription(e.target.value)}
-                                        placeholder={__('Describe what this asset depicts or when the AI should cite it…')}
-                                    />
-                                </div>
-                                <div className="grid gap-3 sm:grid-cols-2">
-                                    <div className="grid gap-1.5">
-                                        <Label>{__('Folder')}</Label>
-                                        <Select
-                                            value={folderId || '__root__'}
-                                            onValueChange={(v) => setFolderId(v === '__root__' ? '' : v)}
-                                            options={[{ value: '__root__', label: __('Root (no folder)') }, ...folders.map((f) => ({ value: f.id, label: f.name }))]}
-                                        />
+                        {readOnly ? (
+                            <div className="grid min-w-0 gap-4">
+                                {(item.folder_name || (item.tags && item.tags.length > 0)) && (
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                        {item.folder_name && (
+                                            <Badge variant="outline" className="gap-1">
+                                                <Folder className="size-3" />
+                                                {item.folder_name}
+                                            </Badge>
+                                        )}
+                                        {(item.tags || []).map((t) => (
+                                            <Badge key={t} variant="outline" className="gap-1">
+                                                <Tag className="size-3" />
+                                                {t}
+                                            </Badge>
+                                        ))}
                                     </div>
-                                    <div className="grid gap-1.5">
-                                        <Label htmlFor="ins-tags">{__('Tags')}</Label>
-                                        <Input id="ins-tags" value={tagsInput} onChange={(e) => setTagsInput(e.target.value)} placeholder="logo, charte, produit" />
+                                )}
+                                {item.description && (
+                                    <div className="grid gap-1">
+                                        <p className="text-xs font-medium text-label-3">{__('Description')}</p>
+                                        <p className="whitespace-pre-line text-sm leading-6 text-label-2">{item.description}</p>
                                     </div>
-                                </div>
-
-                                <div className="grid gap-2">
-                                    <label className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-fill-1/40 px-3 py-2 text-xs">
-                                        <span className="grid gap-0.5">
-                                            <span className="font-medium text-label-1">{__('Active for AI creations')}</span>
-                                            <span className="text-label-3">{__('Disable to keep stored without feeding the AI.')}</span>
-                                        </span>
-                                        <Switch checked={active} onCheckedChange={setActive} />
-                                    </label>
-                                    <label className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-fill-1/40 px-3 py-2 text-xs">
-                                        <span className="grid gap-0.5">
-                                            <span className="font-medium text-label-1">{__('Pin as priority context')}</span>
-                                            <span className="text-label-3">{__('Always surfaced first to the Creator AI.')}</span>
-                                        </span>
-                                        <Switch checked={pinned} onCheckedChange={setPinned} />
-                                    </label>
-                                </div>
-
-                                {item.kind === 'text' ? (
-                                    <div className="grid gap-1.5">
-                                        <Label htmlFor="ins-body">{__('Text content')}</Label>
-                                        <Textarea
-                                            id="ins-body"
-                                            rows={8}
-                                            value={extractedText}
-                                            onChange={(e) => setExtractedText(e.target.value)}
-                                            className="font-mono text-xs leading-5"
-                                        />
-                                    </div>
-                                ) : item.extracted_text ? (
+                                )}
+                                {item.extracted_text ? (
                                     <div className="grid min-w-0 gap-1.5">
-                                        <Label>{__('Extracted text preview')}</Label>
-                                        <pre className="chat-scroll max-h-56 overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-hairline bg-fill-1/50 p-3 font-sans text-xs leading-5 text-label-2">
-                                            {item.extracted_text.slice(0, 6000)}
-                                            {item.extracted_text.length > 6000 ? '\n…' : ''}
+                                        <p className="text-xs font-medium text-label-3">{__('Content')}</p>
+                                        <pre className="chat-scroll max-h-[55vh] overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-hairline bg-fill-1/50 p-3.5 font-sans text-xs leading-5 text-label-2">
+                                            {item.extracted_text.slice(0, 12000)}
+                                            {item.extracted_text.length > 12000 ? '\n…' : ''}
                                         </pre>
                                     </div>
                                 ) : null}
-
-                                <div className="flex items-center justify-between gap-2 border-t border-hairline pt-4">
-                                    <ConfirmDialog
-                                        trigger={<Button type="button" variant="outline" size="sm" className="text-destructive"><Trash2 />{__('Delete')}</Button>}
-                                        title={__('Delete « :name »?', { name: item.title })}
-                                        description={__('This removes the item, its stored asset, and its RAG vectors permanently.')}
-                                        confirm={__('Delete')}
-                                        onConfirm={remove}
-                                    />
-                                    <Button type="submit" size="sm" busy={saving} disabled={!title.trim()}>
-                                        <Check />{__('Save')}
-                                    </Button>
-                                </div>
-                            </form>
-                        ) : (
-                            <div className="grid min-w-0 gap-2.5">
-                                {(item.chunks || []).length === 0 ? (
-                                    <p className="py-8 text-center text-xs text-label-3">{__('No RAG chunk generated for this item yet.')}</p>
-                                ) : item.chunks.map((chunk) => (
-                                    <div key={chunk.id} className="grid min-w-0 gap-1 overflow-hidden rounded-xl border border-hairline bg-fill-1/40 p-3">
-                                        <div className="flex min-w-0 items-center justify-between gap-2 text-[11px]">
-                                            <span className="min-w-0 flex-1 truncate font-semibold text-label-1">
-                                                #{chunk.position + 1} · {chunk.label}
-                                            </span>
-                                            <Badge variant={chunk.indexed ? 'success' : 'outline'} className="shrink-0 whitespace-nowrap">
-                                                {chunk.indexed ? 'Qdrant' : 'Local'}
-                                            </Badge>
-                                        </div>
-                                        <p className="break-words whitespace-pre-line text-xs leading-5 text-label-2">{chunk.body}</p>
-                                    </div>
-                                ))}
                             </div>
+                        ) : (
+                            <>
+                                {/* Sub-tabs: Details & Settings vs RAG Chunks */}
+                                <div className="flex gap-1 border-b border-hairline">
+                                    {[
+                                        ['details', __('Settings & content')],
+                                        ['chunks', `${__('RAG chunks')} (${item.chunks?.length || 0})`],
+                                    ].map(([key, label]) => (
+                                        <button
+                                            key={key}
+                                            type="button"
+                                            onClick={() => setTab(key)}
+                                            className={cn(
+                                                'relative px-3 py-2 text-xs font-medium transition-colors',
+                                                tab === key
+                                                    ? 'text-label-1 after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-primary'
+                                                    : 'text-label-3 hover:text-label-1',
+                                            )}
+                                        >
+                                            {label}
+                                        </button>
+                                    ))}
+                                </div>
+
+                                {tab === 'details' ? (
+                                    <form className="grid gap-4" onSubmit={save}>
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="ins-title">{__('Title')}</Label>
+                                            <Input id="ins-title" required value={title} maxLength={255} onChange={(e) => setTitle(e.target.value)} />
+                                        </div>
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="ins-desc">{__('AI usage description')}</Label>
+                                            <Textarea
+                                                id="ins-desc"
+                                                rows={2}
+                                                value={description}
+                                                onChange={(e) => setDescription(e.target.value)}
+                                                placeholder={__('Describe what this asset depicts or when the AI should cite it…')}
+                                            />
+                                        </div>
+                                        <div className="grid gap-3 sm:grid-cols-2">
+                                            <div className="grid gap-1.5">
+                                                <Label>{__('Folder')}</Label>
+                                                <Select
+                                                    value={folderId || '__root__'}
+                                                    onValueChange={(v) => setFolderId(v === '__root__' ? '' : v)}
+                                                    options={[{ value: '__root__', label: __('Root (no folder)') }, ...folders.map((f) => ({ value: f.id, label: f.name }))]}
+                                                />
+                                            </div>
+                                            <div className="grid gap-1.5">
+                                                <Label htmlFor="ins-tags">{__('Tags')}</Label>
+                                                <Input id="ins-tags" value={tagsInput} onChange={(e) => setTagsInput(e.target.value)} placeholder="logo, charte, produit" />
+                                            </div>
+                                        </div>
+
+                                        <div className="grid gap-2">
+                                            <label className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-fill-1/40 px-3 py-2 text-xs">
+                                                <span className="grid gap-0.5">
+                                                    <span className="font-medium text-label-1">{__('Active for AI creations')}</span>
+                                                    <span className="text-label-3">{__('Disable to keep stored without feeding the AI.')}</span>
+                                                </span>
+                                                <Switch checked={active} onCheckedChange={setActive} />
+                                            </label>
+                                            <label className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-fill-1/40 px-3 py-2 text-xs">
+                                                <span className="grid gap-0.5">
+                                                    <span className="font-medium text-label-1">{__('Pin as priority context')}</span>
+                                                    <span className="text-label-3">{__('Always surfaced first to the Creator AI.')}</span>
+                                                </span>
+                                                <Switch checked={pinned} onCheckedChange={setPinned} />
+                                            </label>
+                                            {item.kind !== 'sop' && (
+                                                <label className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-fill-1/40 px-3 py-2 text-xs">
+                                                    <span className="grid gap-0.5">
+                                                        <span className="font-medium text-label-1">{__('Visible to collaborators')}</span>
+                                                        <span className="text-label-3">{__('Private by default (AI only). Enable to share in the learners’ Knowledge Base.')}</span>
+                                                    </span>
+                                                    <Switch checked={learnerVisible} onCheckedChange={setLearnerVisible} />
+                                                </label>
+                                            )}
+                                        </div>
+
+                                        {item.kind === 'text' ? (
+                                            <div className="grid gap-1.5">
+                                                <Label htmlFor="ins-body">{__('Text content')}</Label>
+                                                <Textarea
+                                                    id="ins-body"
+                                                    rows={8}
+                                                    value={extractedText}
+                                                    onChange={(e) => setExtractedText(e.target.value)}
+                                                    className="font-mono text-xs leading-5"
+                                                />
+                                            </div>
+                                        ) : item.extracted_text ? (
+                                            <div className="grid min-w-0 gap-1.5">
+                                                <Label>{__('Extracted text preview')}</Label>
+                                                <pre className="chat-scroll max-h-56 overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-hairline bg-fill-1/50 p-3 font-sans text-xs leading-5 text-label-2">
+                                                    {item.extracted_text.slice(0, 6000)}
+                                                    {item.extracted_text.length > 6000 ? '\n…' : ''}
+                                                </pre>
+                                            </div>
+                                        ) : null}
+
+                                        <div className="flex items-center justify-between gap-2 border-t border-hairline pt-4">
+                                            <ConfirmDialog
+                                                trigger={<Button type="button" variant="outline" size="sm" className="text-destructive"><Trash2 />{__('Delete')}</Button>}
+                                                title={__('Delete « :name »?', { name: item.title })}
+                                                description={__('This removes the item, its stored asset, and its RAG vectors permanently.')}
+                                                confirm={__('Delete')}
+                                                onConfirm={remove}
+                                            />
+                                            <Button type="submit" size="sm" busy={saving} disabled={!title.trim()}>
+                                                <Check />{__('Save')}
+                                            </Button>
+                                        </div>
+                                    </form>
+                                ) : (
+                                    <div className="grid min-w-0 gap-2.5">
+                                        {(item.chunks || []).length === 0 ? (
+                                            <p className="py-8 text-center text-xs text-label-3">{__('No RAG chunk generated for this item yet.')}</p>
+                                        ) : item.chunks.map((chunk) => (
+                                            <div key={chunk.id} className="grid min-w-0 gap-1 overflow-hidden rounded-xl border border-hairline bg-fill-1/40 p-3">
+                                                <div className="flex min-w-0 items-center justify-between gap-2 text-[11px]">
+                                                    <span className="min-w-0 flex-1 truncate font-semibold text-label-1">
+                                                        #{chunk.position + 1} · {chunk.label}
+                                                    </span>
+                                                    <Badge variant={chunk.indexed ? 'success' : 'outline'} className="shrink-0 whitespace-nowrap">
+                                                        {chunk.indexed ? 'Qdrant' : 'Local'}
+                                                    </Badge>
+                                                </div>
+                                                <p className="break-words whitespace-pre-line text-xs leading-5 text-label-2">{chunk.body}</p>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </>
                         )}
                     </div>
                 )}
@@ -991,12 +1064,12 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat 
     );
 }
 
-/** Enterprise Knowledge Base & Company Assets workbench (/app/knowledge). */
+/** Enterprise Knowledge Base & Company Assets workbench (/app/knowledge). Shared by Creators (full management) and Learners (read-only + invited co-editing). */
 export function KnowledgeBase() {
-    const { role, workspace } = useSession();
+    const { role, view, workspace } = useSession();
     const navigate = useNavigate();
     const { create: createChat } = useConversations();
-    const allowed = canSeeTeams(role);
+    const isCreator = canSeeTeams(role);
     const base = `/api/workspaces/${workspace.id}/knowledge`;
 
     const [query, setQuery] = useState('');
@@ -1021,6 +1094,16 @@ export function KnowledgeBase() {
     const [syncing, setSyncing] = useState(false);
     const [pageDrag, setPageDrag] = useState(false);
 
+    const { data: sopTemplatesData } = useResource(
+        () => (isCreator ? api('GET', `${base}/sop/templates`).then((r) => r.data || []).catch(() => []) : []),
+        `kb-sop-templates-${workspace.id}-${isCreator ? 'c' : 'l'}`,
+    );
+    const customSopTemplates = useMemo(
+        () => (sopTemplatesData || []).filter((t) => t.is_custom),
+        [sopTemplatesData],
+    );
+    const sopTemplateItems = useMemo(() => ARTIFACT_CREATION_TILES(), []);
+
     useEffect(() => {
         if (searchOpen) {
             searchInputRef.current?.focus();
@@ -1037,21 +1120,21 @@ export function KnowledgeBase() {
         if (debouncedQ) sp.set('q', debouncedQ);
         if (kind) sp.set('kind', kind);
         if (creatorId) sp.set('created_by', creatorId);
-        if (statusFilter) sp.set('status', statusFilter);
+        if (isCreator && statusFilter) sp.set('status', statusFilter);
         if (tagFilter) sp.set('tag', tagFilter);
         if (sort && sort !== 'recent') sp.set('sort', sort);
         // Only filter by folder when not actively searching globally.
-        if (!debouncedQ && !kind && !creatorId && !statusFilter && !tagFilter) {
+        if (!debouncedQ && !kind && !creatorId && !(isCreator && statusFilter) && !tagFilter) {
             sp.set('folder_id', folderId || 'root');
         } else if (folderId) {
             sp.set('folder_id', folderId);
         }
         return sp.toString();
-    }, [debouncedQ, kind, creatorId, statusFilter, tagFilter, sort, folderId]);
+    }, [debouncedQ, kind, creatorId, isCreator, statusFilter, tagFilter, sort, folderId]);
 
     const { data, error, loading, reload } = useResource(
-        () => (allowed ? api('GET', `${base}${params ? `?${params}` : ''}`) : null),
-        `${workspace.id}:${params}`,
+        () => api('GET', `${base}${params ? `?${params}` : ''}`),
+        `${workspace.id}:${view || role}:${params}`,
     );
 
     const overview = data?.data;
@@ -1148,11 +1231,14 @@ export function KnowledgeBase() {
 
     const openItem = useCallback((item) => {
         if (item?.kind === 'sop') {
-            navigate(`/app/knowledge/sop/${item.id}`);
+            navigate(
+                isCreator ? `/app/knowledge/sop/${item.id}` : `/app/sops/${item.id}`,
+                { state: { from: '/app/knowledge' } },
+            );
             return;
         }
         setInspectId(item.id);
-    }, [navigate]);
+    }, [isCreator, navigate]);
 
     const useInChat = (item) => {
         const prompt = ['image', 'audio', 'video'].includes(item.kind)
@@ -1161,10 +1247,6 @@ export function KnowledgeBase() {
         setInspectId(null);
         createChat(prompt);
     };
-
-    if (!allowed) {
-        return <Forbidden />;
-    }
 
     const handleCreatePresentation = async () => {
         if (creatingSop) return;
@@ -1179,12 +1261,13 @@ export function KnowledgeBase() {
         }
     };
 
-    const handleCreateSop = async () => {
+    const handleCreateSop = async (templateId = 'blank') => {
         if (creatingSop) return;
+        const tpl = typeof templateId === 'string' ? templateId : 'blank';
         setCreatingSop(true);
         try {
-            const created = await createBlankSop(base, { folderId });
-            if (created?.id) navigate(`/app/knowledge/sop/${created.id}`, { state: { openInterview: true } });
+            const created = await createBlankSop(base, { folderId, template: tpl });
+            if (created?.id) navigate(`/app/knowledge/sop/${created.id}`, { state: { openInterview: tpl === 'blank' } });
         } catch (err) {
             toast.error(humanError(err));
         } finally {
@@ -1193,11 +1276,12 @@ export function KnowledgeBase() {
     };
 
     const usedPct = Math.min(100, Math.round((100 * stats.used_bytes) / Math.max(1, stats.quota_bytes)));
-    const hasFilters = Boolean(debouncedQ || kind || creatorId || statusFilter || tagFilter);
+    const activeStatusFilter = isCreator ? statusFilter : '';
+    const hasFilters = Boolean(debouncedQ || kind || creatorId || activeStatusFilter || tagFilter);
     const hasPopoverFilter = Boolean(
         (kind && !['', 'knowledge', 'sop', 'presentation', 'assets'].includes(kind))
         || creatorId
-        || statusFilter
+        || activeStatusFilter
         || tagFilter
         || sort !== 'recent',
     );
@@ -1287,41 +1371,82 @@ export function KnowledgeBase() {
                 </IconButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-auto min-w-[13.5rem]">
-                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => openItem(item)}>
-                    <Pencil /><span>{__('Inspect & edit')}</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => useInChat(item)}>
-                    <Sparkles /><span>{__('Use in a creation')}</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => toggleItemFlag(item, 'active')}>
-                    {item.active ? <EyeOff /> : <Eye />}
-                    <span>{item.active ? __('Exclude from AI') : __('Activate for AI')}</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => toggleItemFlag(item, 'pinned')}>
-                    <Pin /><span>{item.pinned ? __('Unpin') : __('Pin')}</span>
-                </DropdownMenuItem>
-                {item.kind === 'sop' && kindKey(item) !== 'presentation' && (
-                    <DropdownMenuItem asChild className="whitespace-nowrap">
-                        <a href={`${base}/sop/${item.id}/pdf`}>
-                            <Download /><span>{__('Export SOP as PDF')}</span>
-                        </a>
-                    </DropdownMenuItem>
+                {isCreator ? (
+                    <>
+                        <DropdownMenuItem className="whitespace-nowrap" onSelect={() => openItem(item)}>
+                            <Pencil /><span>{__('Inspect & edit')}</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem className="whitespace-nowrap" onSelect={() => useInChat(item)}>
+                            <Sparkles /><span>{__('Use in a creation')}</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem className="whitespace-nowrap" onSelect={() => toggleItemFlag(item, 'active')}>
+                            {item.active ? <EyeOff /> : <Eye />}
+                            <span>{item.active ? __('Exclude from AI') : __('Activate for AI')}</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem className="whitespace-nowrap" onSelect={() => toggleItemFlag(item, 'pinned')}>
+                            <Pin /><span>{item.pinned ? __('Unpin') : __('Pin')}</span>
+                        </DropdownMenuItem>
+                        {item.kind !== 'sop' && (
+                            <DropdownMenuItem className="whitespace-nowrap" onSelect={() => toggleItemFlag(item, 'learner_visible')}>
+                                <Users />
+                                <span>{item.learner_visible ? __('Hide from collaborators') : __('Share with collaborators')}</span>
+                            </DropdownMenuItem>
+                        )}
+                        {item.kind === 'sop' && kindKey(item) !== 'presentation' && (
+                            <DropdownMenuItem asChild className="whitespace-nowrap">
+                                <a href={`${base}/sop/${item.id}/pdf`}>
+                                    <Download /><span>{__('Export SOP as PDF')}</span>
+                                </a>
+                            </DropdownMenuItem>
+                        )}
+                        {item.has_file && item.file_url && (
+                            <DropdownMenuItem asChild className="whitespace-nowrap">
+                                <a href={`${item.file_url}?download=1`} download={item.original_name || true}>
+                                    <Download /><span>{__('Download')}</span>
+                                </a>
+                            </DropdownMenuItem>
+                        )}
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                            className="whitespace-nowrap text-destructive focus:text-destructive"
+                            onSelect={() => deleteItemQuick(item)}
+                            data-testid={`kb-item-delete-${item.id}`}
+                        >
+                            <Trash2 /><span>{__('Delete')}</span>
+                        </DropdownMenuItem>
+                    </>
+                ) : (
+                    <>
+                        <DropdownMenuItem className="whitespace-nowrap" onSelect={() => openItem(item)}>
+                            {item.kind === 'sop' && item.my_access === 'edit' ? (
+                                <><Pencil /><span>{__('Open to edit')}</span></>
+                            ) : (
+                                <><Eye /><span>{__('Open')}</span></>
+                            )}
+                        </DropdownMenuItem>
+                        {item.kind === 'sop' && kindKey(item) !== 'presentation' && (
+                            <DropdownMenuItem asChild className="whitespace-nowrap">
+                                <a href={`${base}/sop/${item.id}/pdf`}>
+                                    <Download /><span>{__('Export SOP as PDF')}</span>
+                                </a>
+                            </DropdownMenuItem>
+                        )}
+                        {item.has_file && item.file_url && (
+                            <DropdownMenuItem asChild className="whitespace-nowrap">
+                                <a href={`${item.file_url}?download=1`} download={item.original_name || true}>
+                                    <Download /><span>{__('Download')}</span>
+                                </a>
+                            </DropdownMenuItem>
+                        )}
+                        {item.source_url && (
+                            <DropdownMenuItem asChild className="whitespace-nowrap">
+                                <a href={item.source_url} target="_blank" rel="noopener noreferrer">
+                                    <ExternalLink /><span>{__('Open link')}</span>
+                                </a>
+                            </DropdownMenuItem>
+                        )}
+                    </>
                 )}
-                {item.has_file && item.file_url && (
-                    <DropdownMenuItem asChild className="whitespace-nowrap">
-                        <a href={`${item.file_url}?download=1`} download={item.original_name || true}>
-                            <Download /><span>{__('Download')}</span>
-                        </a>
-                    </DropdownMenuItem>
-                )}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                    className="whitespace-nowrap text-destructive focus:text-destructive"
-                    onSelect={() => deleteItemQuick(item)}
-                    data-testid={`kb-item-delete-${item.id}`}
-                >
-                    <Trash2 /><span>{__('Delete')}</span>
-                </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
     );
@@ -1331,13 +1456,13 @@ export function KnowledgeBase() {
     return (
         <div
             className="relative mx-auto grid w-full max-w-[1000px] min-w-0 gap-6 pb-10"
-            onDragOver={(e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); setPageDrag(true); } }}
-            onDragLeave={(e) => { if (e.currentTarget === e.target) setPageDrag(false); }}
-            onDrop={handleDirectDrop}
+            onDragOver={isCreator ? (e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); setPageDrag(true); } } : undefined}
+            onDragLeave={isCreator ? (e) => { if (e.currentTarget === e.target) setPageDrag(false); } : undefined}
+            onDrop={isCreator ? handleDirectDrop : undefined}
             data-testid="knowledge-base-page"
         >
-            {/* Full-page drag-and-drop veil */}
-            {pageDrag && (
+            {/* Full-page drag-and-drop veil (creators only) */}
+            {isCreator && pageDrag && (
                 <div
                     onDragLeave={() => setPageDrag(false)}
                     onDrop={handleDirectDrop}
@@ -1362,25 +1487,27 @@ export function KnowledgeBase() {
                     >
                         {__('Knowledge Base')}
                     </h1>
-                    <Tooltip
-                        label={`${stats.indexed_chunks} fragment(s) vectorisés · ${stats.assets_count} asset(s) médias · ${usedPct}% du quota`}
-                        side="bottom"
-                    >
-                        <div
-                            className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs text-label-3"
-                            data-testid="kb-rag-storage"
+                    {isCreator && (
+                        <Tooltip
+                            label={`${stats.indexed_chunks} fragment(s) vectorisés · ${stats.assets_count} asset(s) médias · ${usedPct}% du quota`}
+                            side="bottom"
                         >
-                            <span
-                                className={cn(
-                                    'size-1.5 shrink-0 rounded-full',
-                                    stats.vector_reachable ? 'bg-success' : 'bg-warning',
-                                )}
-                                aria-hidden
-                            />
-                            <span className="font-medium tabular-nums text-label-2">{formatBytes(stats.used_bytes)}</span>
-                            <span className="tabular-nums text-label-3">/ {formatBytes(stats.quota_bytes)}</span>
-                        </div>
-                    </Tooltip>
+                            <div
+                                className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs text-label-3"
+                                data-testid="kb-rag-storage"
+                            >
+                                <span
+                                    className={cn(
+                                        'size-1.5 shrink-0 rounded-full',
+                                        stats.vector_reachable ? 'bg-success' : 'bg-warning',
+                                    )}
+                                    aria-hidden
+                                />
+                                <span className="font-medium tabular-nums text-label-2">{formatBytes(stats.used_bytes)}</span>
+                                <span className="tabular-nums text-label-3">/ {formatBytes(stats.quota_bytes)}</span>
+                            </div>
+                        </Tooltip>
+                    )}
                 </div>
 
                 {/* Sticky compact tab + utility icon bar */}
@@ -1492,18 +1619,22 @@ export function KnowledgeBase() {
                                         <span>{label}</span>
                                     </DropdownMenuItem>
                                 ))}
-                                <DropdownMenuSeparator />
-                                <DropdownMenuLabel>{__('RAG status')}</DropdownMenuLabel>
-                                <DropdownMenuItem onSelect={() => setStatusFilter('')}>
-                                    <Check className={cn('size-3.5', !statusFilter ? 'opacity-100 text-primary' : 'opacity-0')} />
-                                    <span>{__('All statuses')}</span>
-                                </DropdownMenuItem>
-                                {Object.entries(STATUS_BADGE).map(([key, meta]) => (
-                                    <DropdownMenuItem key={key} onSelect={() => setStatusFilter(key)}>
-                                        <Check className={cn('size-3.5', statusFilter === key ? 'opacity-100 text-primary' : 'opacity-0')} />
-                                        <span>{meta.label}</span>
-                                    </DropdownMenuItem>
-                                ))}
+                                {isCreator && (
+                                    <>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuLabel>{__('RAG status')}</DropdownMenuLabel>
+                                        <DropdownMenuItem onSelect={() => setStatusFilter('')}>
+                                            <Check className={cn('size-3.5', !statusFilter ? 'opacity-100 text-primary' : 'opacity-0')} />
+                                            <span>{__('All statuses')}</span>
+                                        </DropdownMenuItem>
+                                        {Object.entries(STATUS_BADGE).map(([key, meta]) => (
+                                            <DropdownMenuItem key={key} onSelect={() => setStatusFilter(key)}>
+                                                <Check className={cn('size-3.5', statusFilter === key ? 'opacity-100 text-primary' : 'opacity-0')} />
+                                                <span>{meta.label}</span>
+                                            </DropdownMenuItem>
+                                        ))}
+                                    </>
+                                )}
                                 {creators.length > 0 && (
                                     <>
                                         <DropdownMenuSeparator />
@@ -1568,7 +1699,8 @@ export function KnowledgeBase() {
                             {viewMode === 'grid' ? <List /> : <LayoutGrid />}
                         </IconButton>
 
-                        {/* Primary compact `+` add dropdown */}
+                        {/* Primary compact `+` add dropdown (creators only) */}
+                        {isCreator && (
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                                 <IconButton
@@ -1582,8 +1714,46 @@ export function KnowledgeBase() {
                                 </IconButton>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-auto min-w-[14rem]">
-                                <DropdownMenuItem className="whitespace-nowrap" onSelect={handleCreateSop} disabled={creatingSop} data-testid="kb-action-sop">
-                                    <ClipboardList /><span>{__('Add Process (SOP)')}</span>
+                                <DropdownMenuSub>
+                                    <DropdownMenuSubTrigger className="whitespace-nowrap" disabled={creatingSop} data-testid="kb-action-sop">
+                                        <ClipboardList /><span>{__('Add Process (SOP)')}</span>
+                                    </DropdownMenuSubTrigger>
+                                    <DropdownMenuSubContent className="w-auto min-w-[14rem]">
+                                        {sopTemplateItems.map((tpl) => {
+                                            const TplIcon = tpl.icon;
+                                            return (
+                                                <DropdownMenuItem
+                                                    key={tpl.id}
+                                                    className="whitespace-nowrap"
+                                                    disabled={creatingSop}
+                                                    data-testid={`kb-action-sop-${tpl.id}`}
+                                                    onSelect={() => handleCreateSop(tpl.id)}
+                                                >
+                                                    <TplIcon /><span>{tpl.label}</span>
+                                                </DropdownMenuItem>
+                                            );
+                                        })}
+                                        {customSopTemplates.length > 0 && (
+                                            <>
+                                                <DropdownMenuSeparator />
+                                                <DropdownMenuLabel>{__('Team templates')}</DropdownMenuLabel>
+                                                {customSopTemplates.map((tpl) => (
+                                                    <DropdownMenuItem
+                                                        key={tpl.id}
+                                                        className="whitespace-nowrap"
+                                                        disabled={creatingSop}
+                                                        onSelect={() => handleCreateSop(tpl.id)}
+                                                    >
+                                                        <LayoutTemplate />
+                                                        <span className="truncate">{tpl.name}</span>
+                                                    </DropdownMenuItem>
+                                                ))}
+                                            </>
+                                        )}
+                                    </DropdownMenuSubContent>
+                                </DropdownMenuSub>
+                                <DropdownMenuItem className="whitespace-nowrap" onSelect={handleCreatePresentation} disabled={creatingSop} data-testid="kb-action-presentation">
+                                    <Presentation /><span>{__('Create a presentation')}</span>
                                 </DropdownMenuItem>
                                 <DropdownMenuItem className="whitespace-nowrap" onSelect={() => setFilesOpen(true)} data-testid="kb-action-files">
                                     <FileUp /><span>{__('Add Files')}</span>
@@ -1606,25 +1776,20 @@ export function KnowledgeBase() {
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
+                        )}
                     </div>
                 </div>
             </div>
 
-            {/* Claude Artifacts Pastel Creation Strip */}
+            {/* Claude Artifacts Pastel Creation Strip (creators only) */}
+            {isCreator && (
             <section className="grid gap-2.5" aria-label={__('Add to Knowledge Base')}>
                 <p className="text-xs font-medium text-label-3">{__('Add to Knowledge Base')}</p>
                 <div className="no-scrollbar flex items-start gap-2.5 overflow-x-auto pb-1">
                     {creationTiles.map((t) => {
                         const Icon = t.icon;
-                        return (
-                            <button
-                                key={t.id}
-                                type="button"
-                                disabled={t.busy}
-                                onClick={t.onClick}
-                                data-testid={t.testId}
-                                className="group flex w-[158px] shrink-0 flex-col gap-1.5 text-left focus-visible:outline-none disabled:opacity-60"
-                            >
+                        const tileBody = (
+                            <>
                                 <span
                                     className={cn(
                                         'relative grid h-[84px] w-full place-items-center overflow-hidden rounded-xl transition-all duration-150 group-hover:scale-[1.015] group-active:scale-[0.98] group-focus-visible:ring-2 group-focus-visible:ring-primary',
@@ -1643,14 +1808,78 @@ export function KnowledgeBase() {
                                         ? <Loader2 className="relative size-6 animate-spin" />
                                         : <Icon className="relative size-6 stroke-[1.75]" aria-hidden />}
                                 </span>
-                                <span className="px-0.5 text-[13px] font-medium leading-snug text-label-1">
-                                    {t.label}
+                                <span className="flex items-center justify-between gap-1 px-0.5 text-[13px] font-medium leading-snug text-label-1">
+                                    <span className="truncate">{t.label}</span>
+                                    {t.id === 'sop' && <ChevronDown className="size-3.5 shrink-0 text-label-3 transition-transform group-data-[state=open]:rotate-180" aria-hidden />}
                                 </span>
+                            </>
+                        );
+                        if (t.id === 'sop') {
+                            return (
+                                <DropdownMenu key={t.id}>
+                                    <DropdownMenuTrigger asChild>
+                                        <button
+                                            type="button"
+                                            disabled={t.busy}
+                                            data-testid={t.testId}
+                                            className="group flex w-[158px] shrink-0 flex-col gap-1.5 text-left focus-visible:outline-none disabled:opacity-60"
+                                        >
+                                            {tileBody}
+                                        </button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="start" className="w-auto min-w-[14.5rem]">
+                                        <DropdownMenuLabel>{__('SOP Templates')}</DropdownMenuLabel>
+                                        {sopTemplateItems.map((tpl) => {
+                                            const TplIcon = tpl.icon;
+                                            return (
+                                                <DropdownMenuItem
+                                                    key={tpl.id}
+                                                    className="whitespace-nowrap"
+                                                    disabled={creatingSop}
+                                                    data-testid={`kb-sop-tpl-${tpl.id}`}
+                                                    onSelect={() => handleCreateSop(tpl.id)}
+                                                >
+                                                    <TplIcon /><span>{tpl.label}</span>
+                                                </DropdownMenuItem>
+                                            );
+                                        })}
+                                        {customSopTemplates.length > 0 && (
+                                            <>
+                                                <DropdownMenuSeparator />
+                                                <DropdownMenuLabel>{__('Team templates')}</DropdownMenuLabel>
+                                                {customSopTemplates.map((tpl) => (
+                                                    <DropdownMenuItem
+                                                        key={tpl.id}
+                                                        className="whitespace-nowrap"
+                                                        disabled={creatingSop}
+                                                        onSelect={() => handleCreateSop(tpl.id)}
+                                                    >
+                                                        <LayoutTemplate />
+                                                        <span className="truncate">{tpl.name}</span>
+                                                    </DropdownMenuItem>
+                                                ))}
+                                            </>
+                                        )}
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            );
+                        }
+                        return (
+                            <button
+                                key={t.id}
+                                type="button"
+                                disabled={t.busy}
+                                onClick={t.onClick}
+                                data-testid={t.testId}
+                                className="group flex w-[158px] shrink-0 flex-col gap-1.5 text-left focus-visible:outline-none disabled:opacity-60"
+                            >
+                                {tileBody}
                             </button>
                         );
                     })}
                 </div>
             </section>
+            )}
 
             {/* Folder Breadcrumb Trail */}
             {breadcrumbs.length > 0 && (
@@ -1696,22 +1925,24 @@ export function KnowledgeBase() {
                                     </span>
                                 </span>
                             </button>
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <IconButton size="xs" label={__('Folder actions')} className="opacity-0 group-hover:opacity-100 data-[state=open]:opacity-100">
-                                        <MoreHorizontal />
-                                    </IconButton>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="w-auto min-w-[11rem]">
-                                    <DropdownMenuItem className="whitespace-nowrap" onSelect={() => setFolderDialog({ editing: folder })}>
-                                        <Pencil /><span>{__('Rename')}</span>
-                                    </DropdownMenuItem>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem className="whitespace-nowrap text-destructive focus:text-destructive" onSelect={() => deleteFolderQuick(folder)}>
-                                        <Trash2 /><span>{__('Delete')}</span>
-                                    </DropdownMenuItem>
-                                </DropdownMenuContent>
-                            </DropdownMenu>
+                            {isCreator && (
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <IconButton size="xs" label={__('Folder actions')} className="opacity-0 group-hover:opacity-100 data-[state=open]:opacity-100">
+                                            <MoreHorizontal />
+                                        </IconButton>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end" className="w-auto min-w-[11rem]">
+                                        <DropdownMenuItem className="whitespace-nowrap" onSelect={() => setFolderDialog({ editing: folder })}>
+                                            <Pencil /><span>{__('Rename')}</span>
+                                        </DropdownMenuItem>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem className="whitespace-nowrap text-destructive focus:text-destructive" onSelect={() => deleteFolderQuick(folder)}>
+                                            <Trash2 /><span>{__('Delete')}</span>
+                                        </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            )}
                         </div>
                     ))}
                 </div>
@@ -1729,12 +1960,16 @@ export function KnowledgeBase() {
                     <FolderOpen className="size-7 text-label-3" aria-hidden />
                     <div className="grid gap-1">
                         <h2 className="text-sm font-medium text-label-1">
-                            {hasFilters ? __('No document matches your filters') : __('No documents found')}
+                            {hasFilters
+                                ? __('No document matches your filters')
+                                : (isCreator ? __('No documents found') : __('No shared documents yet'))}
                         </h2>
                         <p className="max-w-md text-xs leading-5 text-label-3">
                             {hasFilters
                                 ? __('Try another keyword or clear your active filters.')
-                                : __('Upload PDFs, Word docs, web pages, notes, or your company logos & visuals to power every AI creation.')}
+                                : (isCreator
+                                    ? __('Upload PDFs, Word docs, web pages, notes, or your company logos & visuals to power every AI creation.')
+                                    : __('Documents, SOP procedures, presentations, and resources shared by your company will appear here.'))}
                         </p>
                     </div>
                 </div>
@@ -1743,20 +1978,26 @@ export function KnowledgeBase() {
             {data && items.length > 0 && viewMode === 'grid' && (
                 <div className="grid min-w-0 grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3" data-testid="kb-grid">
                     {items.map((item) => {
-                        const meta = KIND_META[kindKey(item)] || KIND_META.document;
+                        const resolvedKind = kindKey(item);
+                        const meta = KIND_META[resolvedKind] || KIND_META.document;
                         const st = STATUS_BADGE[item.rag_status] || STATUS_BADGE.ready;
-                        const subtitleParts = [
-                            item.kind === 'sop'
+                        const typeLabel = resolvedKind === 'presentation'
+                            ? meta.label
+                            : item.kind === 'sop'
                                 ? (item.published_version > 0 ? `SOP v${item.published_version}` : __('Draft'))
-                                : meta.label,
-                            item.active ? st.label : __('Inactive'),
+                                : meta.label;
+                        const subtitleParts = [
+                            typeLabel,
+                            isCreator ? (item.active ? st.label : __('Inactive')) : null,
+                            isCreator && item.kind !== 'sop' && item.learner_visible ? __('Shared') : null,
                             item.folder_name || formatDate(item.updated_at),
                         ].filter(Boolean);
+                        const canCollaborateEdit = !isCreator && item.kind === 'sop' && item.my_access === 'edit';
 
                         return (
                             <article
                                 key={item.id}
-                                className={cn('group flex min-w-0 flex-col gap-2.5', !item.active && 'opacity-65')}
+                                className={cn('group flex min-w-0 flex-col gap-2.5', isCreator && !item.active && 'opacity-65')}
                                 data-testid={`kb-card-${item.id}`}
                             >
                                 {/* Soft pastel cover frame with two-sheet miniature (or image) + hover-only ⋯ */}
@@ -1787,12 +2028,19 @@ export function KnowledgeBase() {
                                         )}
                                     </button>
 
-                                    {item.pinned && (
+                                    {isCreator && item.pinned && (
                                         <span
                                             aria-label={__('Pinned')}
                                             className="pointer-events-none absolute left-2.5 top-2.5 grid size-6 place-items-center rounded-lg bg-surface/90 text-primary shadow-xs backdrop-blur-sm"
                                         >
                                             <Pin className="size-3" />
+                                        </span>
+                                    )}
+
+                                    {canCollaborateEdit && (
+                                        <span className="pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-surface/95 px-2 py-0.5 text-[11px] font-medium text-primary shadow-xs backdrop-blur-sm">
+                                            <Pencil className="size-2.5" aria-hidden />
+                                            {__('Can edit')}
                                         </span>
                                     )}
 
@@ -1812,7 +2060,7 @@ export function KnowledgeBase() {
                                             {decodeHtmlEntities(item.title)}
                                         </span>
                                         <span className="flex items-center gap-1.5 truncate text-[12px] text-label-3">
-                                            {item.active && item.rag_status === 'indexed' && (
+                                            {isCreator && item.active && item.rag_status === 'indexed' && (
                                                 <span className="size-1.5 shrink-0 rounded-full bg-success" aria-hidden />
                                             )}
                                             <span className="truncate">{subtitleParts.join(' · ')}</span>
@@ -1829,15 +2077,22 @@ export function KnowledgeBase() {
                 <div className="min-w-0 overflow-hidden rounded-2xl border border-hairline bg-surface" data-testid="kb-list">
                     <ul className="divide-y divide-hairline">
                         {items.map((item) => {
-                            const meta = KIND_META[kindKey(item)] || KIND_META.document;
+                            const resolvedKind = kindKey(item);
+                            const meta = KIND_META[resolvedKind] || KIND_META.document;
                             const Icon = meta.icon;
                             const st = STATUS_BADGE[item.rag_status] || STATUS_BADGE.ready;
+                            const typeLabel = resolvedKind === 'presentation'
+                                ? meta.label
+                                : item.kind === 'sop'
+                                    ? (item.published_version > 0 ? `SOP v${item.published_version}` : __('Draft'))
+                                    : meta.label;
+                            const canCollaborateEdit = !isCreator && item.kind === 'sop' && item.my_access === 'edit';
                             return (
                                 <li
                                     key={item.id}
                                     className={cn(
                                         'group flex min-h-[54px] min-w-0 items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-fill-1/60',
-                                        !item.active && 'opacity-60',
+                                        isCreator && !item.active && 'opacity-60',
                                     )}
                                 >
                                     <button
@@ -1863,18 +2118,20 @@ export function KnowledgeBase() {
 
                                         <span className="grid min-w-0 flex-1 gap-0.5 overflow-hidden">
                                             <span className="flex min-w-0 items-center gap-1.5">
-                                                {item.pinned && <Pin className="size-3 shrink-0 text-primary" aria-hidden />}
+                                                {isCreator && item.pinned && <Pin className="size-3 shrink-0 text-primary" aria-hidden />}
                                                 <span className="min-w-0 truncate text-[13.5px] font-medium text-label-1 group-hover:text-primary">
                                                     {decodeHtmlEntities(item.title)}
                                                 </span>
+                                                {canCollaborateEdit && (
+                                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10.5px] font-medium text-primary">
+                                                        <Pencil className="size-2.5" aria-hidden />
+                                                        {__('Can edit')}
+                                                    </span>
+                                                )}
                                             </span>
                                             <span className="flex min-w-0 items-center gap-1.5 truncate text-[12px] text-label-3">
-                                                <span className="shrink-0">
-                                                    {item.kind === 'sop'
-                                                        ? (item.published_version > 0 ? `SOP v${item.published_version}` : __('Draft'))
-                                                        : meta.label}
-                                                </span>
-                                                <span className="shrink-0">· {st.label}</span>
+                                                <span className="shrink-0">{typeLabel}</span>
+                                                {isCreator && <span className="shrink-0">· {st.label}</span>}
                                                 {item.folder_name && <span className="max-w-[14rem] truncate">· {item.folder_name}</span>}
                                                 <span className="hidden shrink-0 sm:inline">· {formatDate(item.updated_at)}</span>
                                             </span>
@@ -1883,15 +2140,17 @@ export function KnowledgeBase() {
 
                                     <div className="flex shrink-0 items-center gap-2.5">
                                         <span className="hidden whitespace-nowrap text-xs tabular-nums text-label-3 md:inline">{formatBytes(item.size_bytes)}</span>
-                                        <Tooltip label={item.active ? __('Active in AI creations') : __('Excluded from AI creations')} side="top">
-                                            <span>
-                                                <Switch
-                                                    checked={item.active}
-                                                    onCheckedChange={() => toggleItemFlag(item, 'active')}
-                                                    aria-label={__('Active in AI creations')}
-                                                />
-                                            </span>
-                                        </Tooltip>
+                                        {isCreator && (
+                                            <Tooltip label={item.active ? __('Active in AI creations') : __('Excluded from AI creations')} side="top">
+                                                <span>
+                                                    <Switch
+                                                        checked={item.active}
+                                                        onCheckedChange={() => toggleItemFlag(item, 'active')}
+                                                        aria-label={__('Active in AI creations')}
+                                                    />
+                                                </span>
+                                            </Tooltip>
+                                        )}
                                         {renderItemMenu(item)}
                                     </div>
                                 </li>
@@ -1901,20 +2160,24 @@ export function KnowledgeBase() {
                 </div>
             )}
 
-            {/* Modals & Right Inspector */}
-            <AddUrlDialog open={urlOpen} onOpenChange={setUrlOpen} base={base} folders={folders} defaultFolderId={folderId} onCreated={reload} />
-            <UploadFilesDialog open={filesOpen} onOpenChange={setFilesOpen} base={base} folders={folders} defaultFolderId={folderId} onCreated={reload} />
-            <CreateTextDialog open={textOpen} onOpenChange={setTextOpen} base={base} folders={folders} defaultFolderId={folderId} onCreated={reload} />
-            <FolderDialog
-                open={folderDialog !== null}
-                onOpenChange={(next) => !next && setFolderDialog(null)}
-                base={base}
-                folders={folders}
-                editing={folderDialog?.editing || null}
-                defaultParentId={folderId}
-                onSaved={reload}
-            />
-            <RagPlaygroundDialog open={ragOpen} onOpenChange={setRagOpen} base={base} onOpenItem={setInspectId} />
+            {/* Modals (creators only) & Right Inspector */}
+            {isCreator && (
+                <>
+                    <AddUrlDialog open={urlOpen} onOpenChange={setUrlOpen} base={base} folders={folders} defaultFolderId={folderId} onCreated={reload} />
+                    <UploadFilesDialog open={filesOpen} onOpenChange={setFilesOpen} base={base} folders={folders} defaultFolderId={folderId} onCreated={reload} />
+                    <CreateTextDialog open={textOpen} onOpenChange={setTextOpen} base={base} folders={folders} defaultFolderId={folderId} onCreated={reload} />
+                    <FolderDialog
+                        open={folderDialog !== null}
+                        onOpenChange={(next) => !next && setFolderDialog(null)}
+                        base={base}
+                        folders={folders}
+                        editing={folderDialog?.editing || null}
+                        defaultParentId={folderId}
+                        onSaved={reload}
+                    />
+                    <RagPlaygroundDialog open={ragOpen} onOpenChange={setRagOpen} base={base} onOpenItem={setInspectId} />
+                </>
+            )}
             <ItemInspector
                 itemId={inspectId}
                 base={base}
@@ -1922,6 +2185,7 @@ export function KnowledgeBase() {
                 onClose={() => setInspectId(null)}
                 onChanged={reload}
                 onUseInChat={useInChat}
+                readOnly={!isCreator}
             />
         </div>
     );

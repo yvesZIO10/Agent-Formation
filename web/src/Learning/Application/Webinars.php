@@ -1409,14 +1409,196 @@ final class Webinars
         return $items;
     }
 
-    public function catalogueOnboardingAgents(WorkspaceEntity $workspace, UserEntity $learner): array
-    {
+    /**
+     * Granular internal sharing rules stored in `live_demo_config.share_rules`.
+     *
+     * @param list<array<string,mixed>> $rules
+     * @return array<string,mixed>|null
+     */
+    public function updateAccess(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        string $id,
+        array $rules,
+        ?string $visibility = null,
+        ?bool $showInCatalogue = null,
+    ): ?array {
+        if (!Uuid::isValid($id)) {
+            return null;
+        }
+        $wsBytes = $workspace->getId()->getValue()->getBytes();
+        $idBytes = Uuid::fromString($id)->getBytes();
+        $row = $this->db->fetchAssociative(
+            'SELECT id, agent_mode, visibility, live_demo_config_json FROM webinar WHERE id = ? AND workspace_id = ?',
+            [$idBytes, $wsBytes],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if ($row === false) {
+            return null;
+        }
+
+        $agentMode = self::cleanAgentMode($row['agent_mode'] ?? self::AGENT_SALES);
+        $currentVis = self::cleanVisibility($row['visibility'] ?? self::VISIBILITY_PUBLIC);
+        $rawCfg = is_string($row['live_demo_config_json'] ?? null) ? json_decode($row['live_demo_config_json'], true) : [];
+        $cfg = is_array($rawCfg) ? $rawCfg : [];
+        $cleanRules = self::cleanShareRules($rules);
+
+        $cfg['share_rules'] = $cleanRules;
+        if ($showInCatalogue !== null) {
+            $cfg['show_in_catalogue'] = $showInCatalogue;
+        } elseif ($cleanRules !== []) {
+            $cfg['show_in_catalogue'] = true;
+        }
+
+        $nextVis = $visibility !== null ? self::cleanVisibility($visibility) : $currentVis;
+        if ($visibility === null && $cleanRules !== [] && $nextVis === self::VISIBILITY_PUBLIC) {
+            $nextVis = self::VISIBILITY_BOTH;
+        }
+
+        $this->db->update(
+            'webinar',
+            [
+                'visibility' => $nextVis,
+                'live_demo_config_json' => json_encode($cfg, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                'updated_at' => self::nowSql(),
+            ],
+            ['id' => $idBytes, 'workspace_id' => $wsBytes],
+            ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY],
+        );
+
+        return $this->find($workspace, $id);
+    }
+
+    /**
+     * Checks whether a workspace member is allowed to launch an internally shared Live Agent directly.
+     */
+    public function canMemberLaunch(
+        WorkspaceEntity $workspace,
+        string $webinarId,
+        UserEntity $learner,
+        string $workspaceRole = 'learner',
+    ): bool {
+        if (!Uuid::isValid($webinarId)) {
+            return false;
+        }
+        $wsBytes = $workspace->getId()->getValue()->getBytes();
+        $widBytes = Uuid::fromString($webinarId)->getBytes();
+        $row = $this->db->fetchAssociative(
+            "SELECT id, agent_mode, status, visibility, live_demo_config_json
+             FROM webinar
+             WHERE id = ? AND workspace_id = ? AND status IN ('scheduled', 'live')",
+            [$widBytes, $wsBytes],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if ($row === false) {
+            return false;
+        }
+        if (in_array($workspaceRole, ['owner', 'admin', 'creator'], true)) {
+            return true;
+        }
+        $rawCfg = is_string($row['live_demo_config_json'] ?? null) ? json_decode($row['live_demo_config_json'], true) : [];
+        $cfg = is_array($rawCfg) ? $rawCfg : [];
+        $agentMode = self::cleanAgentMode($row['agent_mode'] ?? self::AGENT_SALES);
+        $visibility = self::cleanVisibility($row['visibility'] ?? self::VISIBILITY_PUBLIC);
+
+        return $this->memberMatchesShareRules($workspace, $learner, $agentMode, $visibility, $cfg, $workspaceRole);
+    }
+
+    /**
+     * Evaluates whether a workspace member can see & launch a Live Agent internally.
+     *
+     * @param array<string,mixed> $cfg
+     */
+    private function memberMatchesShareRules(
+        WorkspaceEntity $workspace,
+        UserEntity $learner,
+        string $agentMode,
+        string $visibility,
+        array $cfg,
+        string $workspaceRole = 'learner',
+    ): bool {
+        if (!in_array($visibility, [self::VISIBILITY_WORKSPACE, self::VISIBILITY_BOTH], true)) {
+            return false;
+        }
+        if (array_key_exists('show_in_catalogue', $cfg) && !$cfg['show_in_catalogue']) {
+            return false;
+        }
+
+        $rules = self::cleanShareRules($cfg['share_rules'] ?? []);
+        if ($rules === []) {
+            // Backwards compatibility: onboarding agents with internal visibility and no explicit
+            // restrictions stay visible to the entire organization.
+            return $agentMode === self::AGENT_ONBOARDING;
+        }
+
+        // Creators/admins previewing the Learner Catalogue see every internally shared agent.
+        if (in_array($workspaceRole, ['owner', 'admin', 'creator'], true)) {
+            return true;
+        }
+
+        $wsBytes = $workspace->getId()->getValue()->getBytes();
+        $userBytes = $learner->getId()->getValue()->getBytes();
+        $userIdStr = strtolower($learner->getId()->getValue()->toString());
+
+        $userTeams = null;
+        $userRoles = null;
+
+        foreach ($rules as $rule) {
+            $type = $rule['grantee_type'];
+            $gid = $rule['grantee_id'];
+            if ($type === 'workspace') {
+                return true;
+            }
+            if ($type === 'user' && is_string($gid) && strtolower($gid) === $userIdStr) {
+                return true;
+            }
+            if ($type === 'team' && is_string($gid)) {
+                if ($userTeams === null) {
+                    $bins = $this->db->fetchFirstColumn(
+                        'SELECT team_id FROM team_membership WHERE workspace_id = ? AND user_id = ?',
+                        [$wsBytes, $userBytes],
+                        [ParameterType::BINARY, ParameterType::BINARY],
+                    );
+                    $userTeams = array_map(
+                        static fn(mixed $b): string => is_string($b) && strlen($b) === 16 ? strtolower(Uuid::fromBytes($b)->toString()) : '',
+                        $bins,
+                    );
+                }
+                if (in_array(strtolower($gid), $userTeams, true)) {
+                    return true;
+                }
+            }
+            if ($type === 'role' && is_string($gid)) {
+                if ($userRoles === null) {
+                    $bins = $this->db->fetchFirstColumn(
+                        'SELECT rm.role_id FROM org_role_member rm INNER JOIN org_role r ON r.id = rm.role_id WHERE r.workspace_id = ? AND rm.user_id = ?',
+                        [$wsBytes, $userBytes],
+                        [ParameterType::BINARY, ParameterType::BINARY],
+                    );
+                    $userRoles = array_map(
+                        static fn(mixed $b): string => is_string($b) && strlen($b) === 16 ? strtolower(Uuid::fromBytes($b)->toString()) : '',
+                        $bins,
+                    );
+                }
+                if (in_array(strtolower($gid), $userRoles, true)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    public function catalogueOnboardingAgents(
+        WorkspaceEntity $workspace,
+        UserEntity $learner,
+        string $workspaceRole = 'learner',
+    ): array {
         $wsBytes = $workspace->getId()->getValue()->getBytes();
         $rows = $this->db->fetchAllAssociative(
-            "SELECT id, slug, title, subtitle, description, status, duration_min, agent_name, language, product_url, visibility, live_demo_config_json, hot_score_threshold
+            "SELECT id, slug, title, subtitle, description, status, agent_mode, duration_min, agent_name, language, product_url, visibility, live_demo_config_json, hot_score_threshold
              FROM webinar
              WHERE workspace_id = ?
-               AND agent_mode = 'onboarding'
                AND status IN ('scheduled', 'live')
                AND visibility IN ('workspace', 'both')
              ORDER BY updated_at DESC",
@@ -1431,9 +1613,12 @@ final class Webinars
         foreach ($rows as $row) {
             $rawCfg = is_string($row['live_demo_config_json'] ?? null) ? json_decode($row['live_demo_config_json'], true) : [];
             $cfg = is_array($rawCfg) ? $rawCfg : [];
-            if (array_key_exists('show_in_catalogue', $cfg) && !$cfg['show_in_catalogue']) {
+            $agentMode = self::cleanAgentMode($row['agent_mode'] ?? self::AGENT_ONBOARDING);
+            $visibility = self::cleanVisibility($row['visibility'] ?? self::VISIBILITY_WORKSPACE);
+            if (!$this->memberMatchesShareRules($workspace, $learner, $agentMode, $visibility, $cfg, $workspaceRole)) {
                 continue;
             }
+            $rules = self::cleanShareRules($cfg['share_rules'] ?? []);
             $steps = is_array($cfg['guide_steps'] ?? null) ? array_values($cfg['guide_steps']) : [];
             $reg = $this->db->fetchAssociative(
                 "SELECT attended_at, left_at, qualification_score, completed_steps_json
@@ -1463,13 +1648,18 @@ final class Webinars
                 $completed = $reg['left_at'] !== null && ($score === null || $score >= $threshold || (count($steps) > 0 && $doneSteps >= count($steps)));
             }
 
+            $defaultName = $agentMode === self::AGENT_ONBOARDING
+                ? self::DEFAULT_ONBOARDING_AGENT_NAME
+                : ($agentMode === self::AGENT_WEBINAR ? self::DEFAULT_WEBINAR_AGENT_NAME : self::DEFAULT_AGENT_NAME);
+
             $out[] = [
                 'id' => Uuid::fromBytes($row['id'])->toString(),
                 'slug' => (string) $row['slug'],
                 'title' => (string) $row['title'],
                 'subtitle' => is_string($row['subtitle']) ? $row['subtitle'] : null,
                 'description' => is_string($row['description']) ? $row['description'] : '',
-                'agent_name' => is_string($row['agent_name'] ?? null) && trim($row['agent_name']) !== '' ? trim($row['agent_name']) : self::DEFAULT_ONBOARDING_AGENT_NAME,
+                'agent_mode' => $agentMode,
+                'agent_name' => is_string($row['agent_name'] ?? null) && trim($row['agent_name']) !== '' ? trim($row['agent_name']) : $defaultName,
                 'language' => is_string($row['language'] ?? null) ? (string) $row['language'] : self::DEFAULT_LANGUAGE,
                 'duration_min' => (int) $row['duration_min'],
                 'product_url' => is_string($row['product_url'] ?? null) ? $row['product_url'] : null,
@@ -1478,6 +1668,9 @@ final class Webinars
                 'attended' => $attended,
                 'completed' => $completed,
                 'score' => $score,
+                'share_scope' => $rules === [] || array_filter($rules, static fn(array $r): bool => $r['grantee_type'] === 'workspace') !== []
+                    ? 'organization'
+                    : 'targeted',
             ];
         }
 
@@ -1703,6 +1896,11 @@ final class Webinars
         $slug = (string) $row['slug'];
         $webinarCfg = WebinarSchedule::cleanConfig($row['webinar_config_json'] ?? null);
         $nextStartsAt = WebinarSchedule::effectiveStartsAt($row);
+        $agentMode = self::cleanAgentMode($row['agent_mode'] ?? self::AGENT_SALES);
+        $rawLiveCfg = is_string($row['live_demo_config_json'] ?? null)
+            ? json_decode($row['live_demo_config_json'], true)
+            : null;
+        $liveCfg = is_array($rawLiveCfg) ? $rawLiveCfg : [];
 
         return [
             'id' => Uuid::fromBytes($row['id'])->toString(),
@@ -1728,10 +1926,16 @@ final class Webinars
                 ? trim($row['language'])
                 : self::DEFAULT_LANGUAGE,
             'demo_mode' => self::MODE_LIVE_DEMO,
-            'agent_mode' => self::cleanAgentMode($row['agent_mode'] ?? self::AGENT_SALES),
+            'agent_mode' => $agentMode,
             'stage_type' => self::cleanStageType($row['stage_type'] ?? self::STAGE_LIVE_APP),
             'visibility' => self::cleanVisibility($row['visibility'] ?? self::VISIBILITY_PUBLIC),
             'listed' => (bool) ($row['listed'] ?? false),
+            'live_demo_config' => [
+                'show_in_catalogue' => array_key_exists('show_in_catalogue', $liveCfg)
+                    ? (bool) $liveCfg['show_in_catalogue']
+                    : ($agentMode === self::AGENT_ONBOARDING),
+                'share_rules' => self::cleanShareRules($liveCfg['share_rules'] ?? []),
+            ],
             'deck_kb_item_id' => is_string($row['deck_kb_item_id'] ?? null) ? Uuid::fromBytes($row['deck_kb_item_id'])->toString() : null,
             'product_url' => is_string($row['product_url'] ?? null) && trim($row['product_url']) !== ''
                 ? trim($row['product_url'])
@@ -2454,6 +2658,10 @@ final class Webinars
                 ? (bool) $existingRaw['show_in_catalogue']
                 : ($agentMode === self::AGENT_ONBOARDING));
 
+        $shareRules = array_key_exists('share_rules', $in)
+            ? self::cleanShareRules($in['share_rules'])
+            : self::cleanShareRules(is_array($existingRaw) ? ($existingRaw['share_rules'] ?? []) : []);
+
         return [
             'target_url' => $targetUrl,
             'allowed_domains' => $allowed,
@@ -2471,7 +2679,44 @@ final class Webinars
             'scoring_criteria' => $scoringCriteria,
             'auto_complete_lesson' => $autoCompleteLesson,
             'show_in_catalogue' => $showInCatalogue,
+            'share_rules' => $shareRules,
         ];
+    }
+
+    /**
+     * @return list<array{grantee_type:string,grantee_id:?string}>
+     */
+    public static function cleanShareRules(mixed $raw): array
+    {
+        if (!is_array($raw)) {
+            return [];
+        }
+        $out = [];
+        $seen = [];
+        foreach (array_slice($raw, 0, 50) as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $type = (string) ($item['grantee_type'] ?? '');
+            if (!in_array($type, ['workspace', 'role', 'team', 'user'], true)) {
+                continue;
+            }
+            $gid = $type === 'workspace' ? null : trim((string) ($item['grantee_id'] ?? ''));
+            if ($type !== 'workspace' && ($gid === '' || !Uuid::isValid($gid))) {
+                continue;
+            }
+            $key = $type . ':' . ($gid ?? 'all');
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $out[] = [
+                'grantee_type' => $type,
+                'grantee_id' => $gid,
+            ];
+        }
+
+        return $out;
     }
 
     /**
@@ -2524,6 +2769,7 @@ final class Webinars
             'show_in_catalogue' => array_key_exists('show_in_catalogue', $cfg)
                 ? (bool) $cfg['show_in_catalogue']
                 : ($agentMode === self::AGENT_ONBOARDING),
+            'share_rules' => self::cleanShareRules($cfg['share_rules'] ?? []),
         ];
     }
 

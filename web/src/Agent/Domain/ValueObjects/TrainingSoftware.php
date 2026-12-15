@@ -19,4 +19,6 @@ enum TrainingSoftware: string
     case APPLICATION = 'application';
     /** Une leçon 2D animée rendue côté serveur avec HyperFrames (PR 3). */
     case ANIMATION_2D = 'animation_2d';
+    /** Une vidéo brute importée (machine, geste terrain, démo) analysée par le moteur de visionnage IA. */
+    case INGESTED_VIDEO = 'ingested_video';
 }

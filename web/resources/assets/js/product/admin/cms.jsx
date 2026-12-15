@@ -1306,7 +1306,7 @@ export function CmsEditor() {
                                 pageClassName="mx-auto w-full max-w-[820px]"
                                 placeholder="Rédigez votre article, ou tapez / pour insérer un bloc (titre, liste, tableau, schéma Mermaid, image)…"
                                 pageHeader={(
-                                    <div className="grid gap-2 px-8 pt-4 pb-2 sm:pt-6" data-page-header>
+                                    <div className="grid gap-2 pb-2 pl-16 pr-5 pt-4 sm:pl-[68px] sm:pr-8 sm:pt-6" data-page-header>
                                         <textarea
                                             rows={1}
                                             value={form.title}

@@ -5,8 +5,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { EmptyState, Loading } from '../common';
-import { api, boot, cn, humanError, meterVoice } from '../lib';
+import { EmptyState, Forbidden, Loading, PageHeader } from '../common';
+import { api, boot, canSeeTeams, cn, humanError, meterVoice } from '../lib';
 import { WebinarRelayClient } from '../lib/webinar-relay-client';
 import { UnfoldSidebar, accentStyle, useSession } from '../shell';
 import { Button } from '../ui/button';
@@ -22,6 +22,19 @@ import { VoiceBars } from './VoiceMode.jsx';
 import { openGoogleLive } from '../media/googleLive';
 
 const LazyPdfViewer = lazy(() => import('../media/PdfViewer').then((m) => ({ default: m.PdfViewer })));
+
+/** Conservative detector for explicit spoken hang-up commands in 1-to-1 voice calls (fallback if the voice model forgets `conclude_webinar`). */
+function isExplicitHangUpPhrase(text) {
+    const clean = String(text || '').trim().toLowerCase();
+    if (!clean || clean.length > 180) return false;
+    if (/\b(ne\s+\w+\s+pas|coupe[rz]?\s+pas|raccroche[rz]?\s+pas|arr[êe]te[rz]?\s+pas|pas\s+encore|sans\s+couper|don't\s+hang\s+up|not\s+yet)\b/i.test(clean)) {
+        return false;
+    }
+    if (/\b(micro|son|audio|vid[ée]o|musique|cam[ée]ra|partage)\b/i.test(clean)) {
+        return false;
+    }
+    return /(?:^|[\s,;.!?])(?:raccroche[rz]?|tu\s+peux\s+(?:te\s+)?couper|tu\s+peux\s+raccrocher|on\s+(?:peut\s+)?(?:couper|raccrocher)|coupe(?:[- ]toi|\s+(?:l['’]appel|la\s+d[ée]mo|la\s+session|le\s+live|tout|maintenant))?|se\s+couper|(?:arr[êe]te[rz]?|termine[rz]?|cl[ôo]ture[rz]?|ferme[rz]?|quitte[rz]?)\s+(?:l['’]appel|la\s+d[ée]mo|la\s+session|le\s+live|l['’]onboarding)|fin\s+de\s+(?:l['’]appel|la\s+d[ée]mo|la\s+session)|hang\s+up|end\s+(?:the\s+)?(?:call|demo|session)|disconnect(?:\s+now)?)(?:$|[\s,;.!?])/i.test(clean);
+}
 
 function formatCountdown(totalSec) {
     const s = Math.max(0, Math.floor(totalSec));
@@ -310,6 +323,19 @@ function PreparingDemoScreen({ room, agentName, step, errorText, onRetryMic, onC
  * - Full-duplex GPT-Live turn segmentation & WebAudio reactive audio levels (ported from `VoiceMode.jsx`).
  */
 export function WebinarLiveRoom({ dryRun = false }) {
+    const session = useSession();
+    if (dryRun && (!session || !canSeeTeams(session.role))) {
+        return (
+            <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 lg:py-8">
+                <PageHeader title={__('Live agents')} />
+                <Forbidden />
+            </div>
+        );
+    }
+    return <WebinarLiveRoomInner dryRun={dryRun} />;
+}
+
+function WebinarLiveRoomInner({ dryRun = false }) {
     const { slug, id } = useParams();
     const [search] = useSearchParams();
     const token = search.get('token') || '';
@@ -397,6 +423,8 @@ export function WebinarLiveRoom({ dryRun = false }) {
     const [muted, setMuted] = useState(false);
     const [streamingTurn, setStreamingTurn] = useState(null); // { role: 'user'|'assistant', text: string } | null
     const [liveError, setLiveError] = useState(null);
+    const [voiceCreditsExhausted, setVoiceCreditsExhausted] = useState(false);
+    const [askingCredits, setAskingCredits] = useState(false);
 
     const viewportRef = useRef(null);
     const transportRef = useRef(null);
@@ -410,6 +438,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
     mutedRef.current = muted || paused;
     const agentNameRef = useRef('Aria');
     const participantNameRef = useRef('');
+    const hangUpRef = useRef(null);
 
     // Load room state.
     useEffect(() => {
@@ -483,6 +512,14 @@ export function WebinarLiveRoom({ dryRun = false }) {
                 return false;
             }
         }
+        if (evt?.type === 'session.commentary.append' && evt?.content && transportRef.current?.google?.note) {
+            try {
+                transportRef.current.google.note(evt.content);
+                return true;
+            } catch {
+                return false;
+            }
+        }
         return false;
     }, []);
 
@@ -521,6 +558,8 @@ export function WebinarLiveRoom({ dryRun = false }) {
         rt.disposed = true;
         clearTimeout(rt.quiet);
         clearTimeout(rt.reconnectTimer);
+        clearTimeout(rt.hangupTimer);
+        clearTimeout(rt.userHangupTimer);
         clearTimeout(rt.pause?.user);
         clearTimeout(rt.pause?.assistant);
         try {
@@ -982,8 +1021,24 @@ export function WebinarLiveRoom({ dryRun = false }) {
                 setSharedLinks(cmd.shared_links);
             }
             setCtaOverlay(true);
+            if (isSharedWebinar) {
+                relayRef.current?.disconnect();
+            }
+            const rt = transportRef.current;
+            if (rt && !rt.disposed) {
+                // Mute mic immediately, let the agent finish its brief goodbye sentence, then hang up automatically.
+                rt.concluding = true;
+                clearTimeout(rt.userHangupTimer);
+                rt.mic?.getAudioTracks().forEach((t) => { t.enabled = false; });
+                clearTimeout(rt.hangupTimer);
+                rt.hangupTimer = setTimeout(() => {
+                    stopLive();
+                }, 5000);
+            } else {
+                stopLive();
+            }
         }
-    }, [closeBrowser]);
+    }, [closeBrowser, isSharedWebinar, stopLive]);
 
     const persistTurn = useCallback(async (kind, content, { requestReply = false } = {}) => {
         const text = String(content || '').trim();
@@ -1020,14 +1075,27 @@ export function WebinarLiveRoom({ dryRun = false }) {
         }
     }, [apiPrefix, applyStageCommand, dryRun, token]);
 
-    const startLive = useCallback(async (attempt = 0) => {
+    const startLive = useCallback(async (attempt = 0, { force = false } = {}) => {
         if (!room?.voice_available) {
             const msg = 'La voix en direct n’est pas disponible pour le moment. Vous pouvez continuer à l’écrit.';
             setLiveError(msg);
             setPrepError(msg);
+            setLiveState('error');
+            return;
+        }
+        if (room?.voice_credits_exhausted && !force) {
+            const msg = room?.viewer?.is_member
+                ? `${__('The credit of the company is used up.')} ${__('The live voice is no longer available. Continue in text mode.')}`
+                : __('The live voice is temporarily unavailable. Continue in text mode.');
+            setVoiceCreditsExhausted(true);
+            setLiveError(msg);
+            setPrepError(msg);
+            setLiveState('error');
+            setPhase('room');
             return;
         }
         stopLive();
+        setVoiceCreditsExhausted(false);
         setLiveError(null);
         setPrepError(null);
         setLiveState('connecting');
@@ -1035,6 +1103,8 @@ export function WebinarLiveRoom({ dryRun = false }) {
 
         const rt = {
             disposed: false,
+            concluding: false,
+            userHangupRequested: false,
             pc: null,
             dc: null,
             mic: null,
@@ -1048,6 +1118,8 @@ export function WebinarLiveRoom({ dryRun = false }) {
             pause: { user: null, assistant: null },
             quiet: null,
             reconnectTimer: null,
+            hangupTimer: null,
+            userHangupTimer: null,
             wasConnected: false,
             attempt,
         };
@@ -1065,6 +1137,16 @@ export function WebinarLiveRoom({ dryRun = false }) {
             if (!text || (text.length < 2 && !/[0-9a-zA-ZÀ-ÿ]/.test(text))) return;
             if (role === 'assistant' && FILLER_NOISE.test(text)) return;
             persistTurn(role === 'assistant' ? 'presenter_a' : 'participant_q', text);
+            // Safety net for 1-to-1 voice calls: if user explicitly asks to cut/hang up and the voice model forgets `conclude_webinar`, hang up after its brief goodbye.
+            if (role === 'user' && !isSharedWebinar && !rt.concluding && isExplicitHangUpPhrase(text)) {
+                rt.userHangupRequested = true;
+                clearTimeout(rt.userHangupTimer);
+                rt.userHangupTimer = setTimeout(() => {
+                    if (!rt.disposed && !rt.concluding && transportRef.current === rt) {
+                        hangUpRef.current?.();
+                    }
+                }, 6000);
+            }
         };
 
         const scheduleCommit = (role, delayMs) => {
@@ -1096,7 +1178,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
         };
 
         const scheduleReconnect = (reason) => {
-            if (rt.disposed || transportRef.current !== rt) return;
+            if (rt.disposed || rt.concluding || transportRef.current !== rt) return;
             if (rt.attempt >= 2) {
                 setLiveError(reason || __('Live audio connection interrupted. Click the mic to reconnect.'));
                 setLiveState('error');
@@ -1199,12 +1281,14 @@ export function WebinarLiveRoom({ dryRun = false }) {
                     reply(call, output);
                 }
                 if (!rt.disposed) {
-                    setLiveState('listening');
+                    if (!rt.concluding) {
+                        setLiveState('listening');
+                    }
                     resume();
                 }
             };
 
-            const asked = await api('POST', `${apiPrefix}/session`, { ...(dryRun ? {} : { token }) }).catch(() => null);
+            const asked = await api('POST', `${apiPrefix}/session`, { ...(dryRun ? {} : { token }) });
             if (rt.disposed) return;
             if (asked?.transport === 'ws_live') {
                 rt.endVoice = meterVoice(asked.voice_id, () => {
@@ -1248,6 +1332,17 @@ export function WebinarLiveRoom({ dryRun = false }) {
                             case 'turn':
                                 scheduleCommit('user', 450);
                                 scheduleCommit('assistant', 350);
+                                if (rt.concluding) {
+                                    clearTimeout(rt.hangupTimer);
+                                    rt.hangupTimer = setTimeout(() => stopLive(), 900);
+                                } else if (rt.userHangupRequested && rt.said.assistant.trim()) {
+                                    clearTimeout(rt.userHangupTimer);
+                                    rt.userHangupTimer = setTimeout(() => {
+                                        if (!rt.disposed && !rt.concluding && transportRef.current === rt) {
+                                            hangUpRef.current?.();
+                                        }
+                                    }, 1100);
+                                }
                                 break;
                             case 'tools':
                                 runCalls(
@@ -1352,6 +1447,17 @@ export function WebinarLiveRoom({ dryRun = false }) {
                         break;
                     case 'session.output_transcript.done':
                         scheduleCommit('assistant', 350);
+                        if (rt.concluding) {
+                            clearTimeout(rt.hangupTimer);
+                            rt.hangupTimer = setTimeout(() => stopLive(), 900);
+                        } else if (rt.userHangupRequested) {
+                            clearTimeout(rt.userHangupTimer);
+                            rt.userHangupTimer = setTimeout(() => {
+                                if (!rt.disposed && !rt.concluding && transportRef.current === rt) {
+                                    hangUpRef.current?.();
+                                }
+                            }, 1100);
+                        }
                         break;
                     case 'response.event': {
                         const inner = evt.event || {};
@@ -1413,17 +1519,36 @@ export function WebinarLiveRoom({ dryRun = false }) {
             // Crédit unifié: the company pays the minutes; its credit used up, the voice stops and the text goes on.
             rt.endVoice = meterVoice(answer.voice_id, () => {
                 stopLive();
-                setLiveError(__('The live voice is no longer available. Continue in text mode.'));
+                setVoiceCreditsExhausted(true);
+                setLiveError(
+                    room?.viewer?.is_member
+                        ? `${__('The credit of the company is used up.')} ${__('The live voice is no longer available. Continue in text mode.')}`
+                        : __('The live voice is temporarily unavailable. Continue in text mode.'),
+                );
             });
         } catch (err) {
             if (!rt.disposed) {
-                const msg = err?.code === 'voice_unavailable' && err?.message ? err.message : humanError(err);
+                const isCredits = err?.status === 402
+                    || err?.code === 'credits_exhausted'
+                    || err?.code === 'member_credits_exhausted'
+                    || err?.code === 'member_credit_cap';
+                if (isCredits) {
+                    setVoiceCreditsExhausted(true);
+                }
+                const msg = isCredits
+                    ? (room?.viewer?.is_member
+                        ? `${humanError(err)} ${__('The live voice is no longer available. Continue in text mode.')}`
+                        : __('The live voice is temporarily unavailable. Continue in text mode.'))
+                    : (err?.code === 'voice_unavailable' && err?.message ? err.message : humanError(err));
                 setLiveError(msg);
                 setPrepError(msg);
                 setLiveState('error');
+                if (isCredits) {
+                    setPhase('room');
+                }
             }
         }
-    }, [apiPrefix, applyStageCommand, dryRun, persistTurn, room?.voice_available, roomAgentMode, sendDc, stopLive, token]);
+    }, [apiPrefix, applyStageCommand, dryRun, isSharedWebinar, persistTurn, room?.viewer?.is_member, room?.voice_available, room?.voice_credits_exhausted, roomAgentMode, sendDc, stopLive, token]);
 
     // Automatically run preparing sequence once room state is loaded (only for 1-to-1 Sales/Onboarding;
     // 1-to-N Webinars connect directly to the single shared GPT-Live relay without opening per-attendee WebRTC).
@@ -1452,12 +1577,25 @@ export function WebinarLiveRoom({ dryRun = false }) {
             await persistTurn('participant_q', q, { requestReply: !voiceActive });
             viewportRef.current?.scrollToBottom?.(true);
             if (voiceActive) {
+                const wantsHangUp = !isSharedWebinar && isExplicitHangUpPhrase(q);
+                const rt = transportRef.current;
+                if (wantsHangUp && rt && !rt.disposed && !rt.concluding) {
+                    rt.userHangupRequested = true;
+                    clearTimeout(rt.userHangupTimer);
+                    rt.userHangupTimer = setTimeout(() => {
+                        if (!rt.disposed && !rt.concluding && transportRef.current === rt) {
+                            hangUpRef.current?.();
+                        }
+                    }, 6000);
+                }
                 sendDc({
                     type: 'session.commentary.append',
                     delegation_id: null,
-                    content: (roomAgentMode === 'onboarding'
-                        ? `Question écrite par l'apprenant pendant l'onboarding : ${q} — Réponds clairement et pédagogiquement depuis la base de connaissances puis poursuis l'étape en cours.`
-                        : `Message écrit par le prospect pendant la démo : ${q} — Réponds clairement et brièvement en t'appuyant sur la base de connaissances puis poursuis la démo.`).slice(0, 1400),
+                    content: (wantsHangUp
+                        ? `Le participant demande de couper/raccrocher la session (« ${q} ») : dis une courte phrase d'au revoir chaleureuse et appelle IMMÉDIATEMENT conclude_webinar.`
+                        : (roomAgentMode === 'onboarding'
+                            ? `Question écrite par l'apprenant pendant l'onboarding : ${q} — Réponds clairement et pédagogiquement depuis la base de connaissances puis poursuis l'étape en cours.`
+                            : `Message écrit par le prospect pendant la démo : ${q} — Réponds clairement et brièvement en t'appuyant sur la base de connaissances puis poursuis la démo.`)).slice(0, 1400),
                 });
             }
         } finally {
@@ -1567,6 +1705,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
             setConcluding(false);
         }
     };
+    hangUpRef.current = hangUp;
 
     const closeEmbed = () => {
         stopLive();
@@ -1636,7 +1775,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                     isEmbed={isEmbed}
                     dryRun={dryRun}
                     onCloseEmbed={closeEmbed}
-                    onRetryMic={() => startLive(0)}
+                    onRetryMic={() => startLive(0, { force: true })}
                     onContinueText={() => {
                         stopLive();
                         setPrepStep(4);
@@ -1838,17 +1977,24 @@ export function WebinarLiveRoom({ dryRun = false }) {
                         <div className="min-w-0">
                             <div className="flex items-center gap-2">
                                 <h1 className="truncate text-sm font-semibold text-label-1">{room.webinar.title}</h1>
-                                <Badge variant={dryRun && !isHostLiveMode ? 'warning' : 'success'} className="shrink-0">
-                                    <span className={cn('mr-1 size-1.5 rounded-full', dryRun && !isHostLiveMode ? 'bg-warning' : 'bg-success animate-pulse')} />
-                                    {isHostLiveMode
-                                        ? __('Host moderation')
-                                        : dryRun
-                                            ? __('Test mode')
-                                            : isOnboarding
-                                                ? __('Guided onboarding')
-                                                : isWebinar
-                                                    ? __('Live webinar')
-                                                    : __('Live')}
+                                <Badge variant={concluded ? 'outline' : (dryRun && !isHostLiveMode ? 'warning' : 'success')} className="shrink-0">
+                                    <span className={cn(
+                                        'mr-1 size-1.5 rounded-full',
+                                        concluded
+                                            ? 'bg-label-3'
+                                            : (dryRun && !isHostLiveMode ? 'bg-warning' : 'bg-success animate-pulse'),
+                                    )} />
+                                    {concluded
+                                        ? __('Completed')
+                                        : isHostLiveMode
+                                            ? __('Host moderation')
+                                            : dryRun
+                                                ? __('Test mode')
+                                                : isOnboarding
+                                                    ? __('Guided onboarding')
+                                                    : isWebinar
+                                                        ? __('Live webinar')
+                                                        : __('Live')}
                                 </Badge>
                             </div>
                         </div>
@@ -1874,10 +2020,12 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                 </Tooltip>
                             </>
                         )}
-                        <span className="hidden items-center gap-1 rounded-full border border-hairline bg-fill-1/60 px-2.5 py-1 text-xs text-label-2 tabular-nums sm:inline-flex">
-                            <Clock className="size-3.5 text-label-3" />
-                            {__(':time left', { time: formatMmSs(remainingSec) })}
-                        </span>
+                        {!concluded && (
+                            <span className="hidden items-center gap-1 rounded-full border border-hairline bg-fill-1/60 px-2.5 py-1 text-xs text-label-2 tabular-nums sm:inline-flex">
+                                <Clock className="size-3.5 text-label-3" />
+                                {__(':time left', { time: formatMmSs(remainingSec) })}
+                            </span>
+                        )}
                         <Button
                             variant="outline"
                             size="sm"
@@ -2363,7 +2511,7 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                         ) : null
                                     )
                                 ) : !isVoiceConnected && !concluded ? (
-                                    <Button size="sm" variant="outline" className="px-3 text-xs" onClick={() => startLive(0)}>
+                                    <Button size="sm" variant="outline" className="px-3 text-xs" onClick={() => startLive(0, { force: true })}>
                                         <Mic className="size-3.5" />{__('Connect voice')}
                                     </Button>
                                 ) : (
@@ -2407,8 +2555,46 @@ export function WebinarLiveRoom({ dryRun = false }) {
                             </div>
                         </div>
                         {((isSharedWebinar ? relayError : liveError) && !isVoiceConnected) && (
-                            <div className="flex items-center justify-between gap-2 border-t border-hairline bg-fill-1/50 px-3.5 py-2 text-[11px] leading-snug text-label-2">
-                                <span className="min-w-0 truncate">{isSharedWebinar ? relayError : liveError}</span>
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline bg-fill-1/50 px-3.5 py-2 text-[11px] leading-snug text-label-2">
+                                <span className="min-w-0 flex-1 break-words">{isSharedWebinar ? relayError : liveError}</span>
+                                {!isSharedWebinar && (voiceCreditsExhausted || room?.voice_credits_exhausted) && room?.viewer?.is_member && (
+                                    room.viewer.can_recharge ? (
+                                        <Button
+                                            type="button"
+                                            size="xs"
+                                            variant="outline"
+                                            asChild
+                                            className="shrink-0 whitespace-nowrap px-2"
+                                        >
+                                            <a href="/app/billing" target="_blank" rel="noreferrer">{__('Recharge')}</a>
+                                        </Button>
+                                    ) : room.viewer.workspace_id ? (
+                                        <Button
+                                            type="button"
+                                            size="xs"
+                                            variant="outline"
+                                            busy={askingCredits}
+                                            className="shrink-0 whitespace-nowrap px-2"
+                                            onClick={async () => {
+                                                setAskingCredits(true);
+                                                try {
+                                                    await api('POST', `/api/workspaces/${room.viewer.workspace_id}/credits/request`, { cap: false });
+                                                    toast.success(__('The owner of the company was asked to recharge.'));
+                                                } catch (reqErr) {
+                                                    if (reqErr.code === 'credits_request_sent') {
+                                                        toast.success(__('The owner was already asked this hour.'));
+                                                    } else {
+                                                        toast.error(humanError(reqErr));
+                                                    }
+                                                } finally {
+                                                    setAskingCredits(false);
+                                                }
+                                            }}
+                                        >
+                                            {__('Ask for a recharge')}
+                                        </Button>
+                                    ) : null
+                                )}
                                 {isSharedWebinar && isRelayHost && (
                                     <Button
                                         type="button"
@@ -2503,16 +2689,18 @@ export function WebinarLiveRoom({ dryRun = false }) {
                                     <span className="text-xs font-medium text-label-2">
                                         {__(':n question(s) waiting', { n: pendingQaCount })}
                                     </span>
-                                    <Button
-                                        type="button"
-                                        size="xs"
-                                        busy={answeringQa}
-                                        onClick={() => answerTopQaQuestion()}
-                                        data-testid="qa-answer-next-btn"
-                                    >
-                                        <Sparkles className="size-3" />
-                                        {__('Answer top question')}
-                                    </Button>
+                                    {(dryRun || relayRole === 'host') && (
+                                        <Button
+                                            type="button"
+                                            size="xs"
+                                            busy={answeringQa}
+                                            onClick={() => answerTopQaQuestion()}
+                                            data-testid="qa-answer-next-btn"
+                                        >
+                                            <Sparkles className="size-3" />
+                                            {__('Answer top question')}
+                                        </Button>
+                                    )}
                                 </div>
                             )}
 

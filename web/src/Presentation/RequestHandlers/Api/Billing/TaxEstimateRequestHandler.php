@@ -11,6 +11,7 @@ use Billing\Domain\Entities\OrderEntity;
 use Billing\Domain\Entities\PlanEntity;
 use Billing\Domain\Exceptions\CouponNotFoundException;
 use Billing\Domain\Exceptions\PlanNotFoundException;
+use Billing\Domain\ValueObjects\Status;
 use Billing\Domain\ValueObjects\TrialPeriodDays;
 use Billing\Infrastructure\Tax\NullTaxEngine;
 use Billing\Infrastructure\Tax\TaxEngineInterface;
@@ -54,6 +55,10 @@ class TaxEstimateRequestHandler extends BillingApi implements RequestHandlerInte
             $plan = $this->dispatcher->dispatch(new ReadPlanCommand($id));
         } catch (PlanNotFoundException $th) {
             throw new NotFoundException(param: 'id', previous: $th);
+        }
+
+        if ($plan->getStatus() !== Status::ACTIVE) {
+            throw new NotFoundException(param: 'id');
         }
 
         $coupon = null;

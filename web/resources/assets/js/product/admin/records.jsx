@@ -17,6 +17,7 @@ import {
 import { SeatGauge, seatMax } from './credits';
 import { usePlans } from './lists';
 import { useAdmin } from './shell';
+import { WorkspaceDetailView } from './workspace-detail';
 
 const GIGABYTE = 1073741824;
 const NONE = 'all';
@@ -51,11 +52,14 @@ const Back = ({ to, label }) => (
     </Link>
 );
 
-const Section = ({ title, action, children, className }) => (
+const Section = ({ title, description, action, children, className }) => (
     <Card className={`p-5 sm:p-6 ${className || ''}`}>
-        {(title || action) && (
-            <div className="mb-4 flex items-center justify-between gap-2">
-                <h2 className="font-semibold">{title}</h2>
+        {(title || description || action) && (
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                    {title && <h2 className="font-semibold">{title}</h2>}
+                    {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
+                </div>
                 {action}
             </div>
         )}
@@ -349,31 +353,31 @@ function Kind({ company, onDone }) {
     const label = review && kind === company.kind ? __('Confirm the classification') : __('Save the type');
 
     return (
-        <div className="grid gap-3">
-            {review && <Alert variant="warning">{__('An old classification, to be checked by an administrator.')}</Alert>}
+        <div className="grid gap-1.5">
+            {review && <Alert variant="warning" className="mb-1.5">{__('An old classification, to be checked by an administrator.')}</Alert>}
             <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                <div className="flex-1">
+                <div className="min-w-0 flex-1">
                     <Choice
                         id="kind"
                         label={__('Type of company')}
                         value={kind}
                         onValueChange={setKind}
                         options={[{ value: 'shared', label: __('Shared, a team') }, { value: 'personal', label: __('Personal, no SharePoint') }]}
-                        hint={__('Only a shared company can use Microsoft 365 and SharePoint.')}
                     />
                 </div>
                 {kind === 'personal' && !unchanged
                     ? (
                         <ConfirmDialog
-                            trigger={<Button variant="outline">{label}</Button>}
+                            trigger={<Button variant="outline" className="shrink-0 whitespace-nowrap">{label}</Button>}
                             title={__('Make this company personal?')}
                             description={__('Microsoft 365 and SharePoint are cut at once for this company.')}
                             confirm={__('Make it personal')}
                             onConfirm={save}
                         />
                     )
-                    : <Button variant="outline" disabled={unchanged} onClick={() => save().catch((error) => toast.error(humanError(error)))}>{label}</Button>}
+                    : <Button variant="outline" className="shrink-0 whitespace-nowrap" disabled={unchanged} onClick={() => save().catch((error) => toast.error(humanError(error)))}>{label}</Button>}
             </div>
+            <p className="text-xs text-muted-foreground">{__('Only a shared company can use Microsoft 365 and SharePoint.')}</p>
         </div>
     );
 }
@@ -497,70 +501,16 @@ export function WorkspaceScreen() {
             <Record path={`/workspaces/${id}`} back={back}>
                 {(company, reload) => {
                     const onDone = () => reload();
-                    const address = company.address;
-                    // The owner first: the API lists the members without them.
-                    const team = [company.owner, ...(company.users || []).filter((u) => u.id !== company.owner?.id)].filter(Boolean);
                     return (
-                        <>
-                            <PageHeader title={company.name} description={<Id id={company.id} />}>
-                                <Rename company={company} onDone={onDone} />
-                                <Button asChild variant="outline"><Link to={`/admin/workspaces/${company.id}/support`}><Eye />{__('Open read only')}</Link></Button>
-                                <Button asChild variant="ghost"><Link to={`/admin/audit?workspace=${company.id}`}><ScrollText />{__('Audit journal')}</Link></Button>
-                            </PageHeader>
-                            <div className="grid gap-4 lg:grid-cols-2">
-                                <Section title={__('General')} className="lg:col-span-2">
-                                    <div className="grid gap-6">
-                                        <Facts
-                                            items={[
-                                                [__('Created on'), dateOf(company.created_at)],
-                                                company.owner && [__('Owner'), <Link key="o" to={`/admin/users/${company.owner.id}`} className={badgeLink}>{company.owner.first_name} {company.owner.last_name}</Link>],
-                                                address && [__('Billing address'), [address.line1, address.line2, address.city, address.state, address.zip, address.country].filter(Boolean).join(', ')],
-                                            ]}
-                                        />
-                                        <Kind key={company.kind + String(company.kind_review_required)} company={company} onDone={onDone} />
-                                    </div>
-                                </Section>
-                                <CompanyFigures id={company.id} />
-                                <Section
-                                    title={__('Subscription')}
-                                    action={company.subscription && <Button asChild variant="ghost" size="sm"><Link to={`/admin/subscriptions/${company.subscription.id}`}>{__('See the details')}</Link></Button>}
-                                >
-                                    <div className="grid gap-4">
-                                        <SubscriptionSummary subscription={company.subscription} />
-                                        <div className="flex flex-wrap gap-2">
-                                            <AssignPlan company={company} onDone={onDone} />
-                                            <Button asChild variant="ghost"><Link to={`/admin/subscriptions?workspace=${company.id}`}>{__('History')}</Link></Button>
-                                        </div>
-                                    </div>
-                                </Section>
-                                <Section title={__('Team')}>
-                                    {team.length + (company.invitations || []).length === 0
-                                        ? <p className="text-sm text-muted-foreground">{__('This company has no members yet.')}</p>
-                                        : (
-                                            <ul className="-mx-5 divide-y divide-border sm:-mx-6">
-                                                {team.map((u) => (
-                                                    <li key={u.id} className="flex items-center gap-3 px-5 py-2.5 text-sm sm:px-6">
-                                                        <div className="min-w-0 flex-1">
-                                                            <Link to={`/admin/users/${u.id}`} className="block truncate font-medium hover:underline">{u.first_name} {u.last_name}</Link>
-                                                            <span className="block truncate text-muted-foreground">{u.email}</span>
-                                                        </div>
-                                                        {u.id === me.id && <Badge variant="outline">{__('You')}</Badge>}
-                                                        <Badge variant="outline">{u.id === company.owner?.id ? __('Owner') : __('Member')}</Badge>
-                                                    </li>
-                                                ))}
-                                                {(company.invitations || []).map((invitation) => (
-                                                    <li key={invitation.id} className="flex items-center gap-3 px-5 py-2.5 text-sm sm:px-6">
-                                                        <span className="min-w-0 flex-1 truncate text-muted-foreground">{invitation.email}</span>
-                                                        <Badge variant="warning">{__('Invited')}</Badge>
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        )}
-                                </Section>
-                                <div className="lg:col-span-2"><AdjustCreditsCard company={company} onDone={reload} /></div>
-                                <div className="lg:col-span-2"><LatestOrders query={`workspace=${company.id}`} /></div>
-                            </div>
-                        </>
+                        <WorkspaceDetailView
+                            company={company}
+                            reload={reload}
+                            me={me}
+                            renameSlot={<Rename company={company} onDone={onDone} />}
+                            kindSlot={<Kind key={company.kind + String(company.kind_review_required)} company={company} onDone={onDone} />}
+                            assignPlanSlot={<AssignPlan company={company} onDone={onDone} />}
+                            latestOrdersSlot={<LatestOrders query={`workspace=${company.id}`} />}
+                        />
                     );
                 }}
             </Record>
@@ -624,7 +574,7 @@ function PlanForm({ plan, duplicate }) {
             member_cap: pack ? null : cap(model.member_cap),
             storage_cap_bytes: pack || storage === null ? null : Math.round(storage * GIGABYTE),
             creator_credits: Math.max(0, Math.round(Number(model.creator_credits) || 0)),
-            learner_credits: pack ? 0 : Math.max(0, Math.round(Number(model.learner_credits) || 0)),
+            learner_credits: 0,
             status: model.status,
             is_featured: model.is_featured ? 1 : 0,
         };
@@ -738,8 +688,7 @@ function PlanForm({ plan, duplicate }) {
                     </div>}
                     {!pack && <Field label={__('Member limit')} name="member_cap" type="number" min={0} step={1} value={model.member_cap} onChange={set('member_cap')} error={submission.error} placeholder={__('Unlimited')} hint={__('The seats one can buy, the owner aside: 149 for 150 seats. Empty for unlimited.')} />}
                     {!pack && <Field label={__('Storage per Creator seat (GB)')} name="storage_cap_gb" type="number" min={0} step="any" value={model.storage_cap_gb} onChange={set('storage_cap_gb')} error={submission.error} placeholder={__('Unlimited')} hint={__('Pooled for the company. Empty for unlimited.')} />}
-                    <Field label={pack ? __('Credits of the pack') : __('Credits per Creator seat, per 30 days')} name="creator_credits" type="number" min={0} step={1} value={model.creator_credits} onChange={set('creator_credits')} error={submission.error} hint={pack ? __('Added once to the company’s credit.') : __('Given to the company every 30 days, even on a yearly plan. What is left is not carried over.')}>{gauge(model.price, model.creator_credits)}</Field>
-                    {!pack && <Field label={__('Credits per Learner seat, per 30 days')} name="learner_credits" type="number" min={0} step={1} value={model.learner_credits} onChange={set('learner_credits')} error={submission.error} hint={__('Given to the company every 30 days.')}>{gauge(model.learner_seat_price, model.learner_credits)}</Field>}
+                    <Field label={pack ? __('Credits of the pack') : __('Credits per Creator seat, per 30 days')} name="creator_credits" type="number" min={0} step={1} value={model.creator_credits} onChange={set('creator_credits')} error={submission.error} hint={pack ? __('Added once to the company’s credit.') : __('Pooled for the whole company every 30 days (including learners). What is left is not carried over.')}>{gauge(model.price, model.creator_credits)}</Field>
                 </div>
             </Section>
             {!pack && (
@@ -865,6 +814,7 @@ export function SnapshotScreen() {
                                             : []),
                                         [__('Billing cycle'), billingCycleLabels()[snapshot.billing_cycle] || snapshot.billing_cycle],
                                         [__('Price'), price(snapshot.price)],
+                                        [__('Credits per Creator seat, per 30 days'), snapshot.creator_credits ?? 0],
                                         [__('Member limit'), unlimited(snapshot.member_cap)],
                                         [__('Storage limit'), unlimited(snapshot.storage_cap_bytes, (b) => __(':count GB', { count: b / GIGABYTE }))],
                                     ]}

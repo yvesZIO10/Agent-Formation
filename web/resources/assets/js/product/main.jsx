@@ -143,7 +143,7 @@ const Workstations = page(() => import('./pages/workstations'), 'Workstations');
 const Library = page(() => import('./pages/library'), 'Library');
 const KnowledgeBase = page(() => import('./pages/knowledge'), 'KnowledgeBase');
 const BrandKitPage = page(() => import('./pages/brand-kit'), 'BrandKitPage');
-const LearnerSopsPage = page(() => import('./pages/sop-studio'), 'LearnerSopsPage');
+const LearnerLiveAgentsPage = page(() => import('./pages/learner-agents'), 'LearnerLiveAgentsPage');
 const SopStudioPage = page(() => import('./pages/sop-studio'), 'SopStudioPage');
 const Courses = page(() => import('./pages/courses'), 'Courses');
 const Webinars = page(() => import('./pages/webinars'), 'Webinars');
@@ -275,8 +275,9 @@ function App() {
                     <Route path="knowledge" element={<KnowledgeBase />} />
                     <Route path="brand-kit" element={<BrandKitPage />} />
                     <Route path="knowledge/sop/:id" element={<SopStudioPage />} />
-                    <Route path="sops" element={<LearnerSopsPage />} />
+                    <Route path="sops" element={<Navigate to="/app/knowledge" replace />} />
                     <Route path="sops/:id" element={<SopStudioPage />} />
+                    <Route path="live-agents" element={<LearnerLiveAgentsPage />} />
                     <Route path="library" element={<Library />} />
                     <Route path="courses" element={<Courses />} />
                     <Route path="courses/:id" element={<Course />} />
@@ -324,6 +325,7 @@ function App() {
                         <Route path="billing/orders/:id" element={<Navigate to="receipt" replace />} />
                         <Route path="account/*" element={<Account />} />
                     </Route>
+                    <Route path="usage" element={<Navigate to="/app/account?tab=usage" replace />} />
                     <Route path="*" element={<NotFound />} />
                 </Route>
                 <Route path="/admin" element={<AdminShell />}>

@@ -5,6 +5,7 @@ import Highlight from '@tiptap/extension-highlight';
 import { TableKit } from '@tiptap/extension-table';
 import Image from '@tiptap/extension-image';
 import { MarkdownManager } from '@tiptap/markdown';
+import { stripSlideDeckBlock } from './slide-deck.js';
 
 /**
  * Standard document editor keyboard shortcuts (Notion / Google Docs / Claude Docs parity):
@@ -40,12 +41,13 @@ const DocumentShortcuts = Extension.create({
  * The blocks of the canvas, the ones of Avatawork's block editor: headings
  * 1 to 3, lists, checklists, quote, code, divider, link, highlight and tables.
  */
-export function wordExtensions() {
+export function wordExtensions(options = {}) {
     return [
         StarterKit.configure({
             heading: { levels: [1, 2, 3] },
             link: { openOnClick: false, autolink: true },
             undoRedo: { depth: 200, newGroupDelay: 350 },
+            ...(options.codeBlock === false ? { codeBlock: false } : {}),
         }),
         TaskList,
         TaskItem.configure({ nested: true }),
@@ -94,7 +96,7 @@ export function decodeMarkdownEntities(raw) {
 export function markdown() {
     const manager = new MarkdownManager({ extensions: wordExtensions() });
     return {
-        parse: (raw) => manager.parse(decodeMarkdownEntities(raw)),
+        parse: (raw) => manager.parse(decodeMarkdownEntities(stripSlideDeckBlock(raw))),
         serialize: (doc) => decodeMarkdownEntities(manager.serialize(doc)),
     };
 }

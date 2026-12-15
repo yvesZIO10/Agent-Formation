@@ -11,6 +11,7 @@ use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use Laminas\Diactoros\Response;
+use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\Response\JsonResponse;
@@ -58,17 +59,27 @@ class BrandKitRequestHandler extends ConversationApi implements RequestHandlerIn
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $workspace = $this->workspace($this->ac, $request);
+        $user = $this->user($request);
+        $wsId = (string) $request->getAttribute('id');
         $path = $request->getUri()->getPath();
         $method = $request->getMethod();
 
         if ($method === RequestMethod::GET->value && str_contains($path, '/brand-kit/assets/')) {
+            // Allow workspace members to load embedded Brand Kit logo/media inside shared slides & SOPs.
+            $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $wsId);
+
             return $this->streamAsset($workspace, (string) $request->getAttribute('key'));
         }
 
         if ($method === RequestMethod::GET->value) {
+            // Creators read Brand Kit to apply it to Slides & Visuals; Admin/Owner manage it.
+            $workspace = $this->ac->getGrantedWorkspace(Permission::TEAM_READ, $user, $wsId);
+
             return new JsonResponse(['data' => BrandKitExtractor::normalize($workspace->getBrandKit(), $workspace)]);
         }
+
+        // Modifying company-wide Brand Kit, extracting guidelines, or uploading brand assets is strictly Admin/Owner.
+        $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_MANAGE, $user, $wsId);
 
         if ($method === RequestMethod::PATCH->value) {
             $body = json_decode(json_encode($request->getParsedBody() ?? [], JSON_THROW_ON_ERROR), true);
@@ -84,6 +95,8 @@ class BrandKitRequestHandler extends ConversationApi implements RequestHandlerIn
         }
 
         if ($method === RequestMethod::POST->value && str_ends_with($path, '/brand-kit/extract')) {
+            $this->ensureSubscribed($workspace);
+
             return $this->handleExtract($request, $workspace);
         }
 

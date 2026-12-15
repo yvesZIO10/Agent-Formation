@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Account;
 
+use Billing\Application\Services\Credits;
 use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Path;
@@ -26,6 +27,7 @@ class AccountApi extends Api implements RequestHandlerInterface
         private ?bool $isApiEnabled = null,
         #[Inject('option.features.admin_api.is_enabled')]
         private ?bool $isAdminApiEnabled = null,
+        private ?Credits $credits = null,
     ) {
     }
 
@@ -34,6 +36,7 @@ class AccountApi extends Api implements RequestHandlerInterface
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
         $apiKeysEnabled = ($user->getRole() === Role::ADMIN && $this->isAdminApiEnabled) || (bool) $this->isApiEnabled;
+        $ws = $user->getCurrentWorkspace();
 
         return new JsonResponse([
             ...(new UserResource($user, [
@@ -44,9 +47,10 @@ class AccountApi extends Api implements RequestHandlerInterface
                 'api_key',
             ]))->jsonSerialize(),
             'api_keys_enabled' => $apiKeysEnabled,
-            'workspace_role' => $user->getCurrentWorkspace()?->roleOf($user)?->value,
+            'workspace_role' => $ws?->roleOf($user)?->value,
             // The teams this person leads in the company shown: their tracking and their assignments.
-            'team_leads' => array_map(static fn($team): string => (string) $team->getId(), $user->getCurrentWorkspace()?->teamsLedBy($user->getId()) ?? []),
+            'team_leads' => array_map(static fn($team): string => (string) $team->getId(), $ws?->teamsLedBy($user->getId()) ?? []),
+            'credits_status' => ($this->credits !== null && $ws !== null && !$ws->isPersonal()) ? $this->credits->statusFor($ws, $user) : null,
         ]);
     }
 }

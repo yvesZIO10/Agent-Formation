@@ -20,6 +20,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
+use Shared\Infrastructure\Tenancy\WorkspaceScope;
 
 /**
  * Internal service-to-service callbacks used exclusively by the `webinar-relay` Docker container
@@ -41,11 +42,21 @@ class InternalWebinarRelayRequestHandler extends AbstractRequestHandler implemen
         private WebinarRelayClient $relay,
         private WebinarLiveSessions $live,
         private LiveVoices $voices,
+        private WorkspaceScope $scope,
     ) {
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        // Internal callbacks arrive directly from the `webinar-relay` Docker container, never via an external proxy.
+        if ($request->hasHeader('X-Forwarded-For') || $request->hasHeader('Forwarded')) {
+            throw new HttpException(
+                message: 'Accès interne refusé.',
+                statusCode: StatusCode::FORBIDDEN,
+                errorCode: 'forbidden_relay_request',
+            );
+        }
+
         $providedSecret = $request->getHeaderLine('X-Webinar-Relay-Secret');
         if (!$this->relay->verifySecret($providedSecret)) {
             throw new HttpException(
@@ -76,12 +87,14 @@ class InternalWebinarRelayRequestHandler extends AbstractRequestHandler implemen
             throw new NotFoundException(param: 'webinar_id');
         }
 
+        return $this->scope->within($ctx['workspace'], function () use ($ctx, $path, $body): ResponseInterface {
         try {
             if (str_ends_with($path, '/room-config')) {
                 return new JsonResponse($this->live->roomConfigForRelay($ctx), headers: ['Cache-Control' => 'no-store']);
             }
 
             if (str_ends_with($path, '/session')) {
+                $this->voices->assertCanOpen($ctx['workspace'], null);
                 $rawSdp = is_string($body['sdp'] ?? null) ? $body['sdp'] : '';
                 if (trim($rawSdp) === '' || strlen($rawSdp) > 65536) {
                     throw new InvalidArgumentException('Offre SDP WebRTC invalide.');
@@ -132,6 +145,7 @@ class InternalWebinarRelayRequestHandler extends AbstractRequestHandler implemen
         }
 
         throw new NotFoundException(param: 'path');
+        });
     }
 
     /** @return array<string,mixed> */

@@ -55,15 +55,24 @@ class CatalogueRequestHandler extends WorkspaceApi implements
 
         if (str_ends_with($path, '/catalogue/onboarding-agents')) {
             $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $request->getAttribute('id'));
+            $wsRole = $this->ac->roleOf($user, $workspace)?->value ?? 'learner';
 
             return new JsonResponse(
-                ['object' => 'list', 'data' => $this->webinars->catalogueOnboardingAgents($workspace, $user)],
+                ['object' => 'list', 'data' => $this->webinars->catalogueOnboardingAgents($workspace, $user, $wsRole)],
                 headers: ['Cache-Control' => 'no-store'],
             );
         }
 
         if ($request->getAttribute('wid') !== null && $request->getMethod() === RequestMethod::POST->value && str_ends_with($path, '/launch')) {
             $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $request->getAttribute('id'));
+            $wsRole = $this->ac->roleOf($user, $workspace)?->value ?? 'learner';
+            if (!$this->webinars->canMemberLaunch($workspace, (string) $request->getAttribute('wid'), $user, $wsRole)) {
+                throw new HttpException(
+                    message: 'Vous n’avez pas accès à cet agent.',
+                    statusCode: StatusCode::FORBIDDEN,
+                    errorCode: 'agent_access_denied',
+                );
+            }
             try {
                 $registration = $this->funnel->registerLmsDirect($workspace, (string) $request->getAttribute('wid'), $user);
             } catch (InvalidArgumentException $e) {

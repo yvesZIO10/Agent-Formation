@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Ai\Application\AiModels;
+use Billing\Application\Services\Credits;
 use Conversation\Application\ConversationEvents;
 use Conversation\Application\ConversationTurns;
 use Conversation\Infrastructure\AfterResponse;
@@ -33,6 +34,7 @@ class ConversationRegenerateRequestHandler extends ConversationApi implements Re
         private AfterResponse $after,
         private Validator $validator,
         private AiModels $models,
+        private Credits $credits,
     ) {
     }
 
@@ -41,6 +43,8 @@ class ConversationRegenerateRequestHandler extends ConversationApi implements Re
         $workspace = $this->workspace($this->ac, $request);
         $conversation = $this->conversation($this->em, $request, $workspace);
         $this->ensureSubscribed($workspace);
+        $user = $this->user($request);
+        $this->credits->assertCanConsume($workspace, null, $user->getId());
 
         $body = $request->getParsedBody();
         $model = is_object($body) && isset($body->model) && is_string($body->model) && trim($body->model) !== ''
@@ -75,7 +79,7 @@ class ConversationRegenerateRequestHandler extends ConversationApi implements Re
                 errorCode: 'nothing_to_regenerate',
             );
         }
-        $this->after->later($this->turns->later($conversation, $this->user($request)));
+        $this->after->later($this->turns->later($conversation, $user));
 
         return new JsonResponse(['after' => $since, 'model' => $conversation->getModel()], StatusCode::ACCEPTED);
     }

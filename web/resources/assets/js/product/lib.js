@@ -17,9 +17,61 @@ export class ApiError extends Error {
     }
 }
 
+export const VIEW_KEY = 'demobox.view';
+
+export function getActiveView() {
+    try {
+        const v = localStorage.getItem(VIEW_KEY);
+        return v === 'learner' || v === 'company' ? v : null;
+    } catch {
+        return null;
+    }
+}
+
+export function setActiveView(view) {
+    if (view !== 'learner' && view !== 'company') return;
+    try {
+        localStorage.setItem(VIEW_KEY, view);
+    } catch { /* ignore */ }
+    try {
+        document.cookie = `demobox_view=${view}; path=/; max-age=31536000; SameSite=Lax`;
+    } catch { /* ignore */ }
+    window.dispatchEvent(new Event(VIEW_KEY));
+}
+
+export function clearActiveView() {
+    try {
+        localStorage.removeItem(VIEW_KEY);
+    } catch { /* ignore */ }
+    try {
+        document.cookie = 'demobox_view=; path=/; max-age=0; SameSite=Lax';
+    } catch { /* ignore */ }
+    window.dispatchEvent(new Event(VIEW_KEY));
+}
+
+/** Standard headers for raw streaming/SSE fetch calls (CSRF + active view parity). */
+export function requestHeaders(extra = {}, includeCsrf = true) {
+    const headers = { ...extra };
+    const activeView = getActiveView();
+    if (activeView) {
+        headers['X-DemoBox-View'] = activeView;
+    }
+    if (includeCsrf) {
+        const csrf = getCsrfToken();
+        if (csrf) {
+            headers['X-CSRF-Token'] = decodeURIComponent(csrf);
+        }
+    }
+    return headers;
+}
+
 /** A multipart POST (a file, a recording), with the same errors as `api`. */
 export async function upload(path, form) {
     const headers = { Accept: 'application/json' };
+    const activeView = getActiveView();
+    if (activeView) {
+        headers['X-DemoBox-View'] = activeView;
+    }
     const csrf = getCsrfToken();
     if (csrf) {
         headers['X-CSRF-Token'] = decodeURIComponent(csrf);
@@ -38,7 +90,7 @@ export async function upload(path, form) {
         // An HTML error page: its status says enough.
     }
     if (!response.ok) {
-        if (response.status === 402 && (data?.code === 'credits_exhausted' || data?.code === 'member_credits_exhausted')) {
+        if (response.status === 402 && isCreditsExhaustedCode(data?.code)) {
             announceCreditsExhausted(data.code);
         }
         throw new ApiError(response.status, data || {}, response.headers.get('Retry-After'));
@@ -48,6 +100,10 @@ export async function upload(path, form) {
 
 export async function api(method, path, body) {
     const headers = { Accept: 'application/json' };
+    const activeView = getActiveView();
+    if (activeView) {
+        headers['X-DemoBox-View'] = activeView;
+    }
     if (body !== undefined) {
         headers['Content-Type'] = 'application/json';
     }
@@ -77,7 +133,7 @@ export async function api(method, path, body) {
     }
 
     if (!response.ok) {
-        if (response.status === 402 && (data?.code === 'credits_exhausted' || data?.code === 'member_credits_exhausted')) {
+        if (response.status === 402 && isCreditsExhaustedCode(data?.code)) {
             announceCreditsExhausted(data.code);
         }
         throw new ApiError(response.status, data || {}, response.headers.get('Retry-After'));
@@ -119,7 +175,7 @@ export function meterVoice(voiceId, onExhausted) {
     let ended = false;
     const timer = setInterval(() => {
         api('POST', path, {}).catch((error) => {
-            if ((error.code === 'credits_exhausted' || error.code === 'member_credits_exhausted') && !ended) {
+            if (isCreditsExhaustedCode(error.code) && !ended) {
                 end();
                 onExhausted?.(error);
             }
@@ -146,8 +202,22 @@ export function meterVoice(voiceId, onExhausted) {
 
 /** Crédit unifié, PR 4: the company's credit is used up; the shell opens the dialog with Recharger / Demander. */
 export const CREDITS_EXHAUSTED = 'credits-exhausted';
+export const CREDITS_UPDATED = 'credits-updated';
+export const CREDITS_UPDATED_STORAGE_KEY = 'demobox:credits-updated';
+export const isMemberCapCode = (code) => code === 'member_credits_exhausted' || code === 'member_credit_cap';
+export const isCreditsExhaustedCode = (code) => code === 'credits_exhausted' || isMemberCapCode(code);
 export function announceCreditsExhausted(code = 'credits_exhausted') {
-    window.dispatchEvent(new CustomEvent(CREDITS_EXHAUSTED, { detail: { code } }));
+    const normalized = isMemberCapCode(code) ? 'member_credits_exhausted' : 'credits_exhausted';
+    window.dispatchEvent(new CustomEvent(CREDITS_EXHAUSTED, { detail: { code: normalized } }));
+}
+/** Broadcasts a credit balance/cap change to the current tab and all other open tabs of this origin. */
+export function announceCreditsUpdated(workspaceId = null) {
+    window.dispatchEvent(new CustomEvent(CREDITS_UPDATED, { detail: { workspaceId } }));
+    try {
+        localStorage.setItem(CREDITS_UPDATED_STORAGE_KEY, JSON.stringify({ at: Date.now(), workspaceId }));
+    } catch {
+        // Ignore storage quota or private-mode restrictions; same-tab event already fired.
+    }
 }
 
 /** The message a person can act on, for every error the API can give. */
@@ -175,8 +245,11 @@ export function humanError(error) {
         quiz_empty: __('This quiz has no question yet.'),
         quiz_not_written: __('The AI could not write the quiz this time. Try again in a moment, or write the questions yourself.'),
         audit_unavailable: __('The audit journal cannot be written right now, so nothing was opened. Try again in a moment.'),
-        too_many_questions: __('No question left today. The counter starts again at midnight.'),
+        too_many_requests: __('Too many requests. Wait a moment before asking again.'),
         claude_unavailable: __('The assistant is not available on this platform yet.'),
+        credits_exhausted: __('The credit of the company is used up.'),
+        member_credits_exhausted: __('Your credit cap for these 30 days is reached.'),
+        member_credit_cap: __('Your credit cap for these 30 days is reached.'),
         subscription_required: __('This company has no active subscription.'),
         index_unavailable: __('The search index cannot be reached right now. Try again in a moment.'),
         payment_gateway_error: __('The payment could not be started. No money was taken: try again in a moment.'),
@@ -198,6 +271,9 @@ export function humanError(error) {
 
     if (error.status === 401) {
         return __('Your session has ended. Sign in again.');
+    }
+    if (error.status === 402) {
+        return error.message || __('The credit of the company is used up.');
     }
     if (error.status === 403) {
         return error.message === 'The request could not be verified.'

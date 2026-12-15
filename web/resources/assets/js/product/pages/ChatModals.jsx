@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Brain, Building2, FileText, GraduationCap, LibraryBig, Loader2, MessageSquare, MessageSquarePlus, Pin, Plus, Save, Search, Trash2, UsersRound } from 'lucide-react';
 import { toast } from 'sonner';
-import { api, cn, humanError } from '../lib';
+import { api, canManage, cn, humanError } from '../lib';
+import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Input } from '../ui/input';
@@ -36,6 +37,8 @@ function formatSize(bytes) {
  */
 export function SearchPalette({ open, onOpenChange, workspace, threads, onNewChat, onOpenMemory }) {
     const navigate = useNavigate();
+    const session = useSession();
+    const manager = canManage(session?.role);
     const inputRef = useRef(null);
     const [query, setQuery] = useState('');
     const [results, setResults] = useState(null);
@@ -82,8 +85,8 @@ export function SearchPalette({ open, onOpenChange, workspace, threads, onNewCha
         { key: 'act:courses', label: 'Formations', hint: 'Aller aux formations', icon: GraduationCap, run: () => navigate('/app/courses') },
         { key: 'act:library', label: 'Bibliothèque de tutoriels', hint: 'Aller à la bibliothèque', icon: LibraryBig, run: () => navigate('/app/library') },
         { key: 'act:teams', label: 'Équipes', hint: 'Gérer les équipes', icon: UsersRound, run: () => navigate('/app/teams') },
-        { key: 'act:company', label: 'Paramètres de l\'entreprise', hint: 'Apparence, logo, thème', icon: Building2, run: () => navigate('/app/company') },
-    ], [navigate, onNewChat, onOpenMemory]);
+        manager && { key: 'act:company', label: 'Paramètres de l\'entreprise', hint: 'Apparence, logo, thème', icon: Building2, run: () => navigate('/app/company') },
+    ].filter(Boolean), [manager, navigate, onNewChat, onOpenMemory]);
 
     const trimmed = query.trim().toLowerCase();
     const visibleActions = trimmed

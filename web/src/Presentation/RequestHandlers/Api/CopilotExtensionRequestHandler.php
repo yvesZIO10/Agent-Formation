@@ -97,15 +97,8 @@ class CopilotExtensionRequestHandler implements RequestHandlerInterface
                 return $this->json(['data' => ['recorded' => true]]);
             }
 
-            $channel = strtolower(trim((string) ($payload['channel'] ?? 'web')));
-            if ($channel === 'desktop') {
-                $payload['channel'] = 'desktop';
-                $result = $this->resolver->resolve($workspace, $user, $payload);
-
-                return $this->json(['data' => $result]);
-            }
-
-            // Browser extension channel strictly enforces enterprise domain allowlist (and forbids visual capture)
+            // Browser extension channel strictly enforces enterprise domain allowlist (and forbids visual capture),
+            // ignoring any client-supplied channel parameter so callers cannot bypass domain rules with `channel: desktop`.
             $payload['channel'] = 'web';
             $result = $this->resolver->resolveForExtension($workspace, $user, $payload);
 
@@ -124,6 +117,11 @@ class CopilotExtensionRequestHandler implements RequestHandlerInterface
             return $this->json(
                 ['message' => ProviderNames::hide($e->getMessage())],
                 StatusCode::UNPROCESSABLE_ENTITY,
+            );
+        } catch (\Throwable) {
+            return $this->json(
+                ['message' => 'Une erreur interne est survenue.', 'code' => 'internal_error'],
+                StatusCode::INTERNAL_SERVER_ERROR,
             );
         }
     }

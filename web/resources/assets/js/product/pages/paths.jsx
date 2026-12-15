@@ -66,7 +66,7 @@ export function Paths() {
     const list = useListTools({ placeholder: 'Rechercher un parcours', testId: 'paths-tools' });
     const allowed = canSeeTeams(role);
     const base = `/api/workspaces/${workspace.id}`;
-    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/paths`) : null), workspace.id);
+    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/paths`) : null), `${workspace.id}:${allowed ? '1' : '0'}`);
 
     const handleDeletePath = async () => {
         if (!deleteTarget || deleting) return;
@@ -219,7 +219,7 @@ export function PathBuilder() {
     const allowed = canSeeTeams(role);
     const base = `/api/workspaces/${workspace.id}`;
     const path = `${base}/paths/${id}`;
-    const { data, error, loading, reload } = useResource(() => (allowed ? Promise.all([api('GET', path), api('GET', `${base}/courses`)]) : null), `${workspace.id}:${id}`);
+    const { data, error, loading, reload } = useResource(() => (allowed ? Promise.all([api('GET', path), api('GET', `${base}/courses`)]) : null), `${workspace.id}:${id}:${allowed ? '1' : '0'}`);
     const [now, setNow] = useState(null);
     const [adding, setAdding] = useState('');
 

@@ -51,6 +51,13 @@ class CloudBrowserSessionCaptureRequestHandler extends WorkspaceApi implements R
         if (!$session instanceof CloudBrowserSessionEntity || !$session->getWorkspace()->getId()->equals($workspace->getId())) {
             throw new NotFoundException(param: 'csid');
         }
+        $creator = $session->getCreatedBy();
+        if ($creator === null || !$creator->getId()->equals($user->getId())) {
+            throw new HttpException(
+                message: 'Seul le créateur ayant ouvert cette session de connexion peut la capturer.',
+                statusCode: StatusCode::FORBIDDEN,
+            );
+        }
 
         try {
             $saved = $this->sessions->captureAndEncrypt($session, $user);

@@ -59,6 +59,9 @@ class ListingRequestHandler extends WorkspaceApi implements
                 }
                 $action === 'submit' ? $this->listings->submit($course) : $this->listings->takeBack($course);
             } elseif ($request->getMethod() === RequestMethod::PUT->value) {
+                if (!$manages) {
+                    throw new HttpException(message: 'The owner or an admin manages marketplace listings and pricing.', statusCode: StatusCode::FORBIDDEN, errorCode: 'listing_not_allowed');
+                }
                 $this->listings->save($course, $body);
             }
         } catch (InvalidArgumentException $invalid) {

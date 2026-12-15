@@ -435,11 +435,53 @@ fn monter(
             }
         }
     }
+    let mix_audio = tache.get("audio_mix").and_then(|am| am.as_object()).map(|am| {
+        let mode = match am.get("mode").and_then(Value::as_str).unwrap_or("replace_with_voiceover") {
+            "duck_original_under_voiceover" => montage::ModeAudio::DuckOriginalUnderVoiceover,
+            "keep_original_only" => montage::ModeAudio::KeepOriginalOnly,
+            _ => montage::ModeAudio::ReplaceWithVoiceover,
+        };
+        let highlights: Vec<(u64, u64)> = am
+            .get("highlights")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|h| {
+                let s = h.get("start_ms").or_else(|| h.get("at_ms")).and_then(Value::as_u64)?;
+                let e = h.get("end_ms").and_then(Value::as_u64).unwrap_or(s.saturating_add(600));
+                Some((s, e.max(s)))
+            })
+            .collect();
+        let keep_original_steps: Vec<u64> = am
+            .get("keep_original_steps")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_u64)
+            .collect();
+        let voice_windows: Vec<(u64, u64)> = plan
+            .voix
+            .iter()
+            .zip(&voix)
+            .map(|(&debut, &(_, duree))| (debut, debut.saturating_add(duree)))
+            .collect();
+        montage::MixAudio {
+            mode,
+            duck_gain: am.get("duck_gain").and_then(Value::as_f64).unwrap_or(0.18),
+            idle_gain: am.get("idle_gain").and_then(Value::as_f64).unwrap_or(0.65),
+            highlight_gain: am.get("highlight_gain").and_then(Value::as_f64).unwrap_or(0.95),
+            highlights,
+            keep_original_steps,
+            voice_windows,
+        }
+    });
+
     let rendu = montage::Rendu {
         tempo: Some(tempo),
         sous_titres: incruste,
         intro_video: intro_mp4.as_deref(),
         outro_video: outro_mp4.as_ref().map(|(p, d)| (p.as_path(), *d)),
+        mix_audio: mix_audio.as_ref(),
     };
     montage::monter(source, &fichiers, carton.as_ref(), &plan, &video, &rendu)?;
     if let Some(vfx) = tache.get("visual_effects").filter(|v| v.is_object()) {

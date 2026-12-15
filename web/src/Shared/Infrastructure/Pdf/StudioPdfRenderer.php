@@ -153,7 +153,7 @@ final class StudioPdfRenderer
             'footer_note' => 'Document SOP géré dans la Base de connaissances DemoBox.',
         ];
 
-        $html = GuidePages::template('sop', ['doc' => $doc]);
+        $html = PdfText::injectVisualRendererScript(GuidePages::template('sop', ['doc' => $doc]));
 
         try {
             return $this->browser->renderPdf([
@@ -207,7 +207,7 @@ final class StudioPdfRenderer
         $accent = (string) ($doc['theme']['accent'] ?? self::DEFAULT_ACCENT);
         $title = PdfText::cleanPlain((string) ($doc['title'] ?? 'Guide'));
         $company = PdfText::cleanPlain((string) ($doc['company'] ?? 'DemoBox'));
-        $html = GuidePages::template('guide', ['doc' => $doc]);
+        $html = PdfText::injectVisualRendererScript(GuidePages::template('guide', ['doc' => $doc]));
 
         try {
             return $this->browser->renderPdf([
@@ -310,7 +310,8 @@ final class StudioPdfRenderer
      */
     private function parseMarkdownSections(string $markdown, string $fallbackTitle, ?callable $imageResolver): array
     {
-        $clean = str_replace(["\r\n", "\r"], "\n", PdfText::decodeEntities($markdown));
+        $stripped = preg_replace('/\n?<!--\s*slides-deck:v1\s*\n[\s\S]*?(?:\n-->|$)\s*/u', "\n", $markdown) ?? $markdown;
+        $clean = str_replace(["\r\n", "\r"], "\n", PdfText::decodeEntities($stripped));
         $lines = explode("\n", trim($clean));
         $rawSections = [];
         $currentHeading = '';
@@ -352,7 +353,17 @@ final class StudioPdfRenderer
         foreach ($rawSections as $idx => $sec) {
             $num = $idx + 1;
             $bodyMd = $sec['body'];
-            $plain = trim(preg_replace('/```mermaid[\s\S]*?```/i', '[Diagramme de flux]', $bodyMd) ?? $bodyMd);
+            $plain = preg_replace_callback(
+                '/```visual\s*\n([\s\S]*?)```/i',
+                static function (array $m): string {
+                    $d = json_decode(trim($m[1]), true);
+                    $t = is_array($d) && is_string($d['title'] ?? null) ? trim($d['title']) : '';
+
+                    return $t !== '' ? "[Schéma visuel : {$t}]" : '[Schéma visuel]';
+                },
+                $bodyMd,
+            ) ?? $bodyMd;
+            $plain = trim(preg_replace('/```mermaid[\s\S]*?```/i', '[Diagramme]', $plain) ?? $plain);
             $plain = str_replace(['**', '__', '`'], '', $plain);
 
             $sections[] = [

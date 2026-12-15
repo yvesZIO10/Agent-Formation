@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Workspace\Application;
 
+use Agent\Application\WorkstationRevocation;
 use Billing\Application\Services\PlanEntitlements;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 use Learning\Application\OnboardingRules;
@@ -18,10 +20,13 @@ use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
 use User\Domain\ValueObjects\LastName;
+use User\Domain\ValueObjects\Role;
+use Workspace\Domain\Entities\McpTokenEntity;
 use Workspace\Domain\Entities\ScimTokenEntity;
 use Workspace\Domain\Entities\TeamEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Entities\WorkspaceMembershipEntity;
+use Workspace\Domain\Entities\WorkspaceSsoConfigEntity;
 use Workspace\Domain\ValueObjects\Name;
 use Workspace\Domain\ValueObjects\WorkspaceMembershipOrigin;
 use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
@@ -47,6 +52,7 @@ final class ScimService
         private Dispatcher $dispatcher,
         private OnboardingRules $onboardingRules,
         private WorkspaceScope $scope,
+        private ?WorkstationRevocation $workstations = null,
     ) {
     }
 
@@ -220,17 +226,32 @@ final class ScimService
         $active = !array_key_exists('active', $payload) || self::parseScimBool($payload['active'], true);
 
         $isNewUser = false;
-        $user = $this->em->getRepository(UserEntity::class)->findOneBy(['email.value' => strtolower($emailStr)]);
+        $normalizedEmail = strtolower($emailStr);
+        $emailDomain = str_contains($normalizedEmail, '@') ? substr($normalizedEmail, strpos($normalizedEmail, '@') + 1) : '';
+        $ssoConfig = $this->em->getRepository(WorkspaceSsoConfigEntity::class)->findOneBy(['workspace' => $workspace]);
+        $allowedDomains = $ssoConfig?->getAllowedDomains() ?? [];
+        if ($allowedDomains !== [] && ($emailDomain === '' || !in_array($emailDomain, $allowedDomains, true))) {
+            throw new InvalidArgumentException("Le domaine « {$emailDomain} » n’est pas autorisé dans les domaines SSO/SCIM de cette organisation.");
+        }
+
+        $user = $this->em->getRepository(UserEntity::class)->findOneBy(['email.value' => $normalizedEmail]);
         if ($user === null) {
-            $cmd = new CreateUserCommand(strtolower($emailStr), $first, $last);
+            if ($active && !$workspace->canProvisionSeat(WorkspaceMembershipRole::LEARNER)) {
+                throw new InvalidArgumentException('Aucun siège apprenant disponible pour provisionner cet utilisateur.');
+            }
+            $cmd = new CreateUserCommand($normalizedEmail, $first, $last);
             $cmd->setIsEmailVerified(true);
             /** @var UserEntity $user */
             $user = $this->dispatcher->dispatch($cmd);
             $isNewUser = true;
         }
 
-        if (!$active && $workspace->getOwner()->getId()->equals($user->getId())) {
-            throw new InvalidArgumentException('Le propriétaire de l’espace de travail ne peut pas être suspendu via SCIM.');
+        if ($workspace->getOwner()->getId()->equals($user->getId())) {
+            if (!$active) {
+                throw new InvalidArgumentException('Le propriétaire de l’espace de travail ne peut pas être suspendu via SCIM.');
+            }
+
+            return $this->scimOwnerResource($user);
         }
 
         $membership = $this->em->getRepository(WorkspaceMembershipEntity::class)->findOneBy([
@@ -239,6 +260,13 @@ final class ScimService
         ]);
 
         if ($membership === null) {
+            // Cross-tenant protection: refuse silent attachment of platform admins or users belonging to another company unless domain is explicitly owned via SSO config.
+            if ($user->getRole() === Role::ADMIN || ($allowedDomains === [] && $this->hasOtherActiveWorkspaceMembership($user, $workspace))) {
+                throw new InvalidArgumentException('Cet utilisateur appartient déjà à une autre organisation et doit être invité explicitement.');
+            }
+            if ($active && !$workspace->canProvisionSeat(WorkspaceMembershipRole::LEARNER)) {
+                throw new InvalidArgumentException('Aucun siège apprenant disponible pour provisionner cet utilisateur.');
+            }
             $membership = new WorkspaceMembershipEntity(
                 $workspace,
                 $user,
@@ -246,6 +274,8 @@ final class ScimService
                 WorkspaceMembershipOrigin::SCIM,
             );
             $this->em->persist($membership);
+        } elseif ($active && !$membership->isActive() && !$workspace->canProvisionSeat($membership->getRole())) {
+            throw new InvalidArgumentException('Aucun siège disponible pour réactiver cet utilisateur.');
         }
 
         if ($isNewUser) {
@@ -256,6 +286,7 @@ final class ScimService
             $membership->synchronizeRole($membership->getRole());
         } else {
             $membership->suspend();
+            $this->revokeUserCredentials($workspace, $user);
         }
         $this->em->flush();
 
@@ -359,7 +390,11 @@ final class ScimService
         if ($active === false) {
             // Reversible deactivation: preserves all enrollments, certificates, and audit history.
             $membership->suspend();
+            $this->revokeUserCredentials($workspace, $user);
         } elseif ($active === true) {
+            if (!$membership->isActive() && !$workspace->canProvisionSeat($membership->getRole())) {
+                throw new InvalidArgumentException('Aucun siège disponible pour réactiver cet utilisateur.');
+            }
             $membership->synchronizeRole($membership->getRole());
         }
 
@@ -382,6 +417,7 @@ final class ScimService
         }
         $membership = $this->findMembership($workspace, $userId);
         $membership->suspend();
+        $this->revokeUserCredentials($workspace, $membership->getUser());
         $this->em->flush();
     }
 
@@ -603,6 +639,7 @@ final class ScimService
             $membership = $this->em->getRepository(WorkspaceMembershipEntity::class)->findOneBy([
                 'workspace' => $workspace,
                 'user' => new Id($uid),
+                'status' => WorkspaceMembershipStatus::ACTIVE,
             ]);
             if ($membership === null) {
                 continue;
@@ -681,20 +718,85 @@ final class ScimService
 
     private function hasOtherActiveWorkspaceMembership(UserEntity $user, WorkspaceEntity $currentWorkspace): bool
     {
+        if ($user->getRole() === Role::ADMIN) {
+            return true;
+        }
+
         return (bool) $this->scope->global(function () use ($user, $currentWorkspace): bool {
-            /** @var list<WorkspaceMembershipEntity> $all */
-            $all = $this->em->getRepository(WorkspaceMembershipEntity::class)->findBy([
-                'user' => $user,
-                'status' => WorkspaceMembershipStatus::ACTIVE,
-            ]);
-            foreach ($all as $m) {
-                if (!$m->getWorkspace()->getId()->equals($currentWorkspace->getId())) {
-                    return true;
-                }
+            $uidBin = $user->getId()->getValue()->getBytes();
+            $wsBin = $currentWorkspace->getId()->getValue()->getBytes();
+            $db = $this->em->getConnection();
+
+            // Check other active workspace memberships.
+            $otherMember = $db->fetchOne(
+                "SELECT 1 FROM workspace_membership WHERE user_id = ? AND workspace_id <> ? AND status = 'active' LIMIT 1",
+                [$uidBin, $wsBin],
+                [ParameterType::BINARY, ParameterType::BINARY],
+            );
+            if ($otherMember !== false) {
+                return true;
             }
 
-            return false;
+            // Check owned non-personal workspaces (owners have no workspace_membership row for workspaces they own).
+            $otherOwner = $db->fetchOne(
+                'SELECT 1 FROM workspace WHERE owner_id = ? AND id <> ? AND is_personal = 0 LIMIT 1',
+                [$uidBin, $wsBin],
+                [ParameterType::BINARY, ParameterType::BINARY],
+            );
+            if ($otherOwner !== false) {
+                return true;
+            }
+
+            // Check marketplace purchases outside this workspace.
+            $hasPurchase = $db->fetchOne(
+                "SELECT 1 FROM purchase WHERE user_id = ? AND status = 'paid' LIMIT 1",
+                [$uidBin],
+                [ParameterType::BINARY],
+            );
+
+            return $hasPurchase !== false;
         });
+    }
+
+    private function revokeUserCredentials(WorkspaceEntity $workspace, UserEntity $user): void
+    {
+        $this->workstations?->revokeAllOf($workspace, $user);
+        /** @var list<McpTokenEntity> $oauthTokens */
+        $oauthTokens = $this->em->getRepository(McpTokenEntity::class)->findBy([
+            'workspace' => $workspace,
+            'createdBy' => $user,
+            'grantType' => McpTokenEntity::GRANT_OAUTH,
+        ]);
+        foreach ($oauthTokens as $tok) {
+            $tok->revoke();
+        }
+    }
+
+    /** @return array<string,mixed> */
+    private function scimOwnerResource(UserEntity $u): array
+    {
+        $email = $u->getEmail()->value;
+        $first = $u->getFirstName()->value;
+        $last = $u->getLastName()->value;
+
+        return [
+            'schemas' => [self::SCHEMA_USER],
+            'id' => (string) $u->getId(),
+            'userName' => $email,
+            'name' => [
+                'givenName' => $first,
+                'familyName' => $last,
+                'formatted' => trim($first . ' ' . $last),
+            ],
+            'displayName' => trim($first . ' ' . $last) ?: $email,
+            'emails' => [
+                ['value' => $email, 'primary' => true],
+            ],
+            'active' => true,
+            'meta' => [
+                'resourceType' => 'User',
+            ],
+        ];
     }
 
     /** @return array<string,mixed> */

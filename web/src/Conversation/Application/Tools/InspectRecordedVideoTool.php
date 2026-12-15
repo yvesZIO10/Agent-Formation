@@ -114,7 +114,8 @@ final class InspectRecordedVideoTool implements ConversationTool, AgentToolInter
         }
 
         $asset = $this->resolveAsset($workspace, $conversation, $input);
-        if ($asset->getStatus() !== MediaAssetEntity::READY) {
+        $allowedProcessing = $asset->isIngested() && $asset->getStatus() === MediaAssetEntity::PROCESSING;
+        if ($asset->getStatus() !== MediaAssetEntity::READY && !$allowedProcessing) {
             throw new RuntimeException("La vidéo n'est pas encore prête (statut : {$asset->getStatus()}).");
         }
 
@@ -137,9 +138,13 @@ final class InspectRecordedVideoTool implements ConversationTool, AgentToolInter
                 'start_ms' => (int) ($ch['start_ms'] ?? 0),
                 'end_ms' => (int) ($ch['end_ms'] ?? 0),
                 'click_ms' => isset($ch['click_ms']) ? (int) $ch['click_ms'] : null,
+                'title' => is_string($sc['titre'] ?? null) ? $sc['titre'] : null,
                 'action' => is_string($sc['action'] ?? null) ? $sc['action'] : null,
                 'target' => is_string($sc['cible'] ?? null) ? $sc['cible'] : null,
                 'expected' => is_string($sc['attendu'] ?? null) ? $sc['attendu'] : null,
+                'gesture' => is_string($sc['geste'] ?? null) && $sc['geste'] !== '' ? $sc['geste'] : null,
+                'warnings' => is_array($sc['vigilance'] ?? null) && $sc['vigilance'] !== [] ? $sc['vigilance'] : null,
+                'audio_cues' => is_array($sc['reperes_sonores'] ?? null) && $sc['reperes_sonores'] !== [] ? $sc['reperes_sonores'] : null,
                 'point' => is_array($meta['point'] ?? null) ? $meta['point'] : null,
                 'screen_change' => isset($meta['change']) && is_numeric($meta['change']) ? round((float) $meta['change'], 3) : null,
             ];
@@ -167,10 +172,17 @@ final class InspectRecordedVideoTool implements ConversationTool, AgentToolInter
         // Collect real visual frames for Claude Vision (`ConversationTurns::hydratePreviewVision` & `AgentRuntime`).
         $previewKeys = $this->collectPreviewKeys($asset, $chapters, $stepsMeta);
 
-        return [
+        $videoVision = is_array($asset->getNarration()['video_vision'] ?? null)
+            ? $asset->getNarration()['video_vision']
+            : null;
+
+        return array_filter([
             'asset_id' => (string) $asset->getId(),
+            'request_id' => (string) $asset->getTrainingRequest()->getId(),
+            'status' => $asset->getStatus(),
             'title' => $this->playback->tutorialTitle($asset),
             'is_2d' => $asset->is2d(),
+            'is_ingested' => $asset->isIngested(),
             'software' => $asset->getTrainingRequest()->getSoftware()->value,
             'application' => $asset->getTrainingRequest()->getApplication(),
             'duration_ms' => $asset->getDurationMs(),
@@ -178,13 +190,23 @@ final class InspectRecordedVideoTool implements ConversationTool, AgentToolInter
             'telemetry' => $telemetry,
             'voice_over' => $this->narrations->summary($asset),
             'visual_effects' => VisualEffects::of($asset),
+            'video_vision' => $videoVision,
             'retouch_status' => $asset->getRetouch(),
             'frames_attached' => count($previewKeys),
             'preview_keys' => $previewKeys,
-            'next' => 'Observe les images réelles et les coordonnées [x, y] (0..1) des étapes. '
-                . 'Tu peux appliquer des effets ciblés (arrow, callout, spotlight, ripple, zoom, blur, keystroke, motion_insert) '
-                . 'via edit_video (sans rien monter), puis proposer mount_video pour validation 1 clic du créateur.',
-        ];
+            'next' => $asset->getStatus() !== MediaAssetEntity::READY
+                ? 'Les captures HD et le dossier complet sont déjà disponibles ci-dessus ; la préparation lecteur/HLS se termine en arrière-plan. '
+                    . 'Dès que la vidéo est prête, tu peux ajuster la voix off, le mixage audio terrain (`audio_mode`), ou les repères visuels avec edit_video, '
+                    . 'proposer mount_video (1 clic), ou assembler la formation complète via build_course (avec `request_id`, `video_vision.vigilance_sheet_markdown` et `video_vision.course_quiz`).'
+                : ($asset->isIngested()
+                    ? 'Observe les captures HD, les coordonnées [x, y] (0..1), le `audio_mode` actif (ducking audio terrain) et le dossier `video_vision`. '
+                        . 'Tu peux ajuster la voix off, `audio_mode` (`duck_original_under_voiceover` | `keep_original_only` | `replace_with_voiceover`), '
+                        . 'ou les effets visuels via edit_video puis proposer mount_video (1 clic), ET/OU assembler la formation complète via build_course '
+                        . 'en combinant la leçon vidéo (`request_id`), la fiche écrite (`video_vision.vigilance_sheet_markdown`) et le quiz pré-construit (`video_vision.course_quiz`).'
+                    : 'Observe les images réelles et les coordonnées [x, y] (0..1) des étapes. '
+                        . 'Tu peux appliquer ou ajuster des effets ciblés (arrow, callout, spotlight, ripple, zoom, blur, keystroke, motion_insert) et la voix off '
+                        . 'via edit_video (sans rien monter), proposer mount_video pour validation 1 clic du créateur, ou assembler le module complet via build_course.'),
+        ], static fn(mixed $v): bool => $v !== null);
     }
 
     /** @param array<string,mixed> $input */

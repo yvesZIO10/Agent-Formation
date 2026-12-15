@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Assistant\Application\LearnerAssistant;
+use Billing\Application\Services\Credits;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Easy\Http\Message\RequestMethod;
@@ -20,6 +21,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Ramsey\Uuid\Uuid;
+use Shared\Infrastructure\Security\PersistentRateLimiter;
 use Throwable;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -27,16 +29,21 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 /**
  * The assistant of the learners (lot 7, PR 2): every member asks it about the courses they may read, and finds their
  * questions again; a buyer of the market place about the courses they bought of this company (PR 5). The answer comes as Claude writes it (server-sent `delta`, then `done` or `error`), or whole as
- * JSON for a client that does not read a stream. Everything is checked before Claude is called.
+ * JSON for a client that does not read a stream. Governed by unified company credits and company-defined member caps
+ * (with a lightweight technical anti-spam burst limiter).
  */
 #[Route(path: '/[uuid:id]/assistant/questions', method: RequestMethod::GET)]
 #[Route(path: '/[uuid:id]/assistant/questions', method: RequestMethod::POST)]
 class AssistantRequestHandler extends WorkspaceApi implements RequestHandlerInterface
 {
+    private const BURST_PER_MINUTE = 15;
+
     public function __construct(
         private WorkspaceAccessControl $ac,
         private LearnerAssistant $assistant,
         private Connection $db,
+        private Credits $credits,
+        private PersistentRateLimiter $limiter,
     ) {
     }
 
@@ -48,11 +55,9 @@ class AssistantRequestHandler extends WorkspaceApi implements RequestHandlerInte
         $workspace = $this->ac->getLearningWorkspace($user, $request->getAttribute('id'));
 
         if ($request->getMethod() === RequestMethod::GET->value) {
-            $settings = $this->assistant->settings();
-
             return new JsonResponse([
                 'data' => $this->assistant->history($workspace, $user),
-                'left' => max(0, $settings['daily_limit'] - $this->assistant->askedToday($user)),
+                'left' => null,
             ], headers: ['Cache-Control' => 'no-store']);
         }
 
@@ -65,10 +70,17 @@ class AssistantRequestHandler extends WorkspaceApi implements RequestHandlerInte
             throw new HttpException(message: 'This company has no active subscription.', statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'subscription_required');
         }
         $courses = $this->assistant->readableIn($workspace, $user);
-        [$course, $lesson, $follows] = $this->context($body, $courses, $workspace);
-        if ($this->assistant->askedToday($user) >= $this->assistant->settings()['daily_limit']) {
-            throw new HttpException(message: 'You have asked every question of the day.', statusCode: StatusCode::TOO_MANY_REQUESTS, errorCode: 'too_many_questions');
+        [$course, $lesson, $follows] = $this->context($body, $courses, $workspace, $user);
+
+        // Technical anti-spam burst limiter (protects server against runaway loops without capping normal usage).
+        $burstKey = $workspace->getId()->getValue()->toString() . ':' . $user->getId()->getValue()->toString();
+        if (!$this->limiter->consume('assistant-question-burst', $burstKey, self::BURST_PER_MINUTE, 60)->allowed) {
+            throw new HttpException(message: 'Too many requests. Wait a moment before asking again.', statusCode: StatusCode::TOO_MANY_REQUESTS, errorCode: 'too_many_requests');
         }
+
+        // Unified company credits + individual/default-learner cap check (402 credits_exhausted / member_credits_exhausted).
+        $this->credits->assertCanConsume($workspace, null, $user->getId());
+
         if (!$this->assistant->isConfigured($workspace)) {
             throw new HttpException(message: 'Claude is not configured.', statusCode: StatusCode::SERVICE_UNAVAILABLE, errorCode: 'claude_unavailable');
         }
@@ -119,7 +131,7 @@ class AssistantRequestHandler extends WorkspaceApi implements RequestHandlerInte
      * @param list<string> $courses
      * @return array{0: ?string, 1: ?string, 2: ?string}
      */
-    private function context(array $body, array $courses, WorkspaceEntity $workspace): array
+    private function context(array $body, array $courses, WorkspaceEntity $workspace, UserEntity $user): array
     {
         $id = static fn(string $key): ?string => is_string($body[$key] ?? null) && Uuid::isValid($body[$key]) ? strtolower($body[$key]) : null;
         $course = $id('course');
@@ -127,13 +139,15 @@ class AssistantRequestHandler extends WorkspaceApi implements RequestHandlerInte
             throw new NotFoundException(param: 'course');
         }
         $lesson = $course === null ? null : $id('lesson');
-        $found = $lesson === null || $this->db->fetchOne(
-            'SELECT 1 FROM lesson l JOIN course_section s ON s.id = l.course_section_id WHERE l.id = ? AND s.course_id = ? AND l.workspace_id = ?',
-            [Uuid::fromString($lesson)->getBytes(), Uuid::fromString((string) $course)->getBytes(), $workspace->getId()->getValue()->getBytes()],
-            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY],
-        ) !== false;
-        if (!$found) {
-            throw new NotFoundException(param: 'lesson');
+        if ($lesson !== null) {
+            $found = $this->db->fetchOne(
+                'SELECT 1 FROM lesson l JOIN course_section s ON s.id = l.course_section_id WHERE l.id = ? AND s.course_id = ? AND l.workspace_id = ?',
+                [Uuid::fromString($lesson)->getBytes(), Uuid::fromString((string) $course)->getBytes(), $workspace->getId()->getValue()->getBytes()],
+                [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY],
+            ) !== false;
+            if (!$found || !$this->assistant->isLessonAccessible($workspace, $user, (string) $course, $lesson)) {
+                throw new NotFoundException(param: 'lesson');
+            }
         }
 
         return [$course, $lesson, $id('follows')];

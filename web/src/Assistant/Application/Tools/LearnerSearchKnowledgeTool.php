@@ -85,15 +85,28 @@ final class LearnerSearchKnowledgeTool implements AgentToolInterface
             $targetCourses = in_array($requestedCourse, $readableCourses, true) ? [$requestedCourse] : [];
         }
 
+        /** @var array<string,true> $lockedLessons */
+        $lockedLessons = is_array($context->metadata['locked_lessons'] ?? null)
+            ? $context->metadata['locked_lessons']
+            : [];
+
         $wsId = (string) $context->workspace->getId();
         $collected = [];
 
         if ($scope !== 'sops' && $targetCourses !== []) {
             try {
                 $meaning = $this->index->meaning($query);
-                $courseHits = $this->index->search($wsId, $targetCourses, $query, 6, $meaning ?? false);
+                $fetchLimit = $lockedLessons === [] ? 6 : min(20, 6 + count($lockedLessons));
+                $courseHits = $this->index->search($wsId, $targetCourses, $query, $fetchLimit, $meaning ?? false);
                 foreach ($courseHits as $hit) {
+                    $lid = isset($hit['lesson']) && is_string($hit['lesson']) ? strtolower($hit['lesson']) : null;
+                    if ($lid !== null && isset($lockedLessons[$lid])) {
+                        continue;
+                    }
                     $collected[] = $hit;
+                    if (count($collected) >= 6) {
+                        break;
+                    }
                 }
             } catch (Throwable) {
                 // Continue gracefully so SOP search still returns results if Qdrant course search hiccups.

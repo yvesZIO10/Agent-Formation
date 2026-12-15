@@ -142,22 +142,29 @@ class MediaJobs
     {
         $kept = Narrations::kept($asset, $this->filmed($asset));
         $visualEffects = VisualEffects::forWorker($asset, $kept);
+        $audioMix = self::audioMix($asset);
+        $keepOriginalOnly = ($audioMix['mode'] ?? null) === Narrations::AUDIO_KEEP_ORIGINAL;
         $tracks = [];
-        try {
-            // The worker works for every company: the one of the video pays its voice (crédit unifié).
-            $narration = $this->scope->within($asset->getWorkspace(), fn(): array => $this->narrations->prepare($asset));
-            $tracks = array_map(fn(array $t): array => [
-                'part' => $t['part'],
-                'step' => $t['step'],
-                'text' => $t['text'],
-                'duration_ms' => $t['duration_ms'],
-                'url' => $this->store->getUrl($t['key'], self::LINK_SECONDS, inside: true),
-            ], $narration['tracks']);
-        } catch (VoiceUnavailable $e) {
-            if ($visualEffects === null) {
-                $this->fail($asset, $e->getMessage());
+        if (!$keepOriginalOnly) {
+            try {
+                // The worker works for every company: the one of the video pays its voice (crédit unifié).
+                $narration = $this->scope->within($asset->getWorkspace(), fn(): array => $this->narrations->prepare($asset));
+                $tracks = array_map(fn(array $t): array => [
+                    'part' => $t['part'],
+                    'step' => $t['step'],
+                    'text' => $t['text'],
+                    'duration_ms' => $t['duration_ms'],
+                    'url' => $this->store->getUrl($t['key'], self::LINK_SECONDS, inside: true),
+                ], $narration['tracks']);
+            } catch (VoiceUnavailable $e) {
+                if ($visualEffects === null && !$asset->isIngested()) {
+                    $this->fail($asset, $e->getMessage());
 
-                return null;
+                    return null;
+                }
+                if ($asset->isIngested() && $audioMix !== null) {
+                    $audioMix['mode'] = Narrations::AUDIO_KEEP_ORIGINAL;
+                }
             }
         }
         $number = (int) ($asset->getOutput()['montage'] ?? 0) + 1;
@@ -183,9 +190,51 @@ class MediaJobs
             'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
             'brand' => self::brand($asset),
             'visual_effects' => $visualEffects,
+            'audio_mix' => $audioMix,
             'music_track' => $this->musicTrack($asset),
             'telemetry_url' => $this->telemetryUrl($asset),
             'tracks' => $tracks,
+        ];
+    }
+
+    /**
+     * Builds the field/machine audio ducking payload for `media-worker` (Step 3).
+     *
+     * @return array<string,mixed>|null
+     */
+    private static function audioMix(MediaAssetEntity $asset): ?array
+    {
+        $mode = Narrations::audioMode($asset);
+        if ($mode === Narrations::AUDIO_REPLACE && !$asset->isIngested()) {
+            return null;
+        }
+
+        $vv = is_array($asset->getNarration()['video_vision'] ?? null) ? $asset->getNarration()['video_vision'] : [];
+        $highlights = [];
+        foreach (is_array($vv['audio_highlights'] ?? null) ? $vv['audio_highlights'] : [] as $h) {
+            if (!is_array($h) || !is_numeric($h['at_ms'] ?? null)) {
+                continue;
+            }
+            $start = max(0, (int) round((float) $h['at_ms']));
+            $end = is_numeric($h['end_ms'] ?? null) ? max($start + 250, (int) round((float) $h['end_ms'])) : $start + 600;
+            $highlights[] = [
+                'start_ms' => $start,
+                'end_ms' => $end,
+                'kind' => is_string($h['kind'] ?? null) ? $h['kind'] : 'other',
+            ];
+        }
+        $keepSteps = array_values(array_unique(array_filter(
+            array_map('intval', is_array($vv['keep_original_audio_steps'] ?? null) ? $vv['keep_original_audio_steps'] : []),
+            static fn(int $n): bool => $n > 0,
+        )));
+
+        return [
+            'mode' => $mode,
+            'duck_gain' => 0.18,
+            'idle_gain' => 0.65,
+            'highlight_gain' => 0.95,
+            'highlights' => array_slice($highlights, 0, 24),
+            'keep_original_steps' => $keepSteps,
         ];
     }
 
@@ -846,10 +895,16 @@ class MediaJobs
         $this->simulationBuilder?->buildForAsset($asset);
         $this->entitle($asset);
         // The voice-over comes next, when one is set: what nobody wrote, the fast model writes (essai du 11/11).
-        if ($this->voices->current()->isConfigured()) {
+        $audioMode = Narrations::audioMode($asset);
+        $keepOriginalOnly = $audioMode === Narrations::AUDIO_KEEP_ORIGINAL;
+        if (!$keepOriginalOnly && $this->voices->current()->isConfigured()) {
             $this->scope->within($asset->getWorkspace(), fn() => $this->texts->complete($asset));
         }
-        if ($this->voices->current()->isConfigured() && $this->narrations->parts($asset) !== []) {
+        $hasEffects = VisualEffects::of($asset)['effects'] !== [];
+        if (
+            (!$keepOriginalOnly && $this->voices->current()->isConfigured() && $this->narrations->parts($asset) !== [])
+            || ($asset->isIngested() && $hasEffects)
+        ) {
             $asset->queueMontage();
         }
         // The staged guide next, after the montage when there is one.

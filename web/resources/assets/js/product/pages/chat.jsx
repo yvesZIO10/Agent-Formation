@@ -8,7 +8,7 @@ import { ActivityProgress, CitationsBar, CompactionDivider, GeneratedMediaGaller
 import { AddToCourseDialog } from './AddToCourseDialog';
 import { QuestionCard } from './QuestionCard';
 import { EmptyState, Forbidden, LoadError, Loading } from '../common';
-import { announceCreditsExhausted, api, cn, humanError, upload, useResource } from '../lib';
+import { announceCreditsExhausted, api, canSeeTeams, cn, humanError, isCreditsExhaustedCode, requestHeaders, upload, useResource } from '../lib';
 import { ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
 import { ArtifactCard } from '../ui/artifact-card';
 import { BoxLoader } from '../ui/brand';
@@ -69,6 +69,7 @@ const toolLabels = () => ({
     post_announcement: __('Publish the announcement'),
     open_questions: __('Questions waiting'),
     inspect_recorded_video: 'Vidéo enregistrée inspectée',
+    watch_video: 'Visionnage vidéo IA',
     edit_video: __('Video retouched'),
     mount_video: __('Mount the video'),
     retouch_in_openscreen: __('Retouch in OpenScreen'),
@@ -398,8 +399,11 @@ function FileChip({ file, onRemove, onZoom }) {
 
             {/* Uploading overlay */}
             {file.uploading && (
-                <span className="pointer-events-none absolute inset-x-0 top-0 grid h-[66px] place-items-center bg-surface/65 backdrop-blur-[1px]">
-                    <Loader2 className="size-4 animate-spin text-primary" />
+                <span className="pointer-events-none absolute inset-x-0 top-0 flex h-[66px] flex-col items-center justify-center gap-0.5 bg-surface/75 backdrop-blur-[1px]">
+                    <BoxLoader className="size-4" />
+                    {typeof file.progress === 'number' && (
+                        <span className="text-[10px] font-medium tabular-nums text-label-1">{file.progress} %</span>
+                    )}
                 </span>
             )}
 
@@ -1388,7 +1392,7 @@ function applyEvent(messages, type, data) {
         case 'tool-result':
             return withCall(data, data.status !== 'done' && data.status !== 'failed' ? true : undefined);
         case 'error': {
-            if (data.code === 'credits_exhausted' || data.code === 'member_credits_exhausted') announceCreditsExhausted(data.code);
+            if (isCreditsExhaustedCode(data.code)) announceCreditsExhausted(data.code);
             const last = messages.findLast((m) => m.role === 'assistant');
             return last ? update(last.id, () => ({ status: 'failed', error: data.message })) : messages;
         }
@@ -1417,7 +1421,7 @@ function applyEvent(messages, type, data) {
     }
 }
 
-const TYPES = ['user-message', 'message', 'text-delta', 'thinking-delta', 'progress', 'message-meta', 'tool-call', 'confirmation', 'tool-result', 'error', 'finish', 'regenerate', 'title', 'note', 'tool-input-delta'];
+const TYPES = ['user-message', 'message', 'text-delta', 'thinking-delta', 'progress', 'message-meta', 'tool-call', 'confirmation', 'tool-result', 'error', 'finish', 'regenerate', 'title', 'note', 'tool-input-delta', 'video-job'];
 
 /** While the agent works, the bar asks often; otherwise it only follows what the turns change. */
 const ACTIVE = ['submitted', 'exploring', 'rehearsal_queued', 'rehearsing', 'recording_queued', 'recording', 'retouch_queued', 'retouching', 'needs_code', 'needs_decision'];
@@ -1431,6 +1435,17 @@ function requestLine(request) {
         const film = { plan: "L'atelier écrit le scénario du film…", review: 'Le scénario du film attend votre validation.', make: "L'atelier fabrique le film…" }[request.video?.film_stage];
         if (film) return film;
         return 'Vidéo studio en préparation…';
+    }
+    if (request.software === 'ingested_video') {
+        const vStatus = request.video?.status;
+        if (vStatus === 'ready') {
+            return request.video?.montage === 'pending'
+                ? 'Montage en cours (voix off, effets visuels, guide illustré)…'
+                : 'Module vidéo prêt (chapitres, captures HD et guide illustré).';
+        }
+        if (vStatus === 'processing') return 'Préparation de la vidéo (lecteur, chapitres et guide illustré)…';
+        if (vStatus === 'failed') return 'La préparation de la vidéo a échoué.';
+        return 'Module vidéo en préparation…';
     }
     const run = request.run && request.run.status === 'running' ? request.run : null;
     const step = run?.step && run.total ? __(': step :step of :total', { step: run.step, total: run.total }) : '';
@@ -1643,7 +1658,9 @@ function suggestionsFor(request) {
         case 'validated':
             return [__('Start the recording')];
         case 'completed':
-            return [__('Make another tutorial')];
+            return request.software === 'ingested_video'
+                ? ['Ajuster la voix off ou les repères visuels', 'Assembler la formation avec le quiz']
+                : [__('Make another tutorial')];
         case 'failed':
         case 'rejected':
             return [__('Start the request again')];
@@ -1719,7 +1736,10 @@ function KnowledgeBasePickerDialog({ open, onOpenChange, workspace, onAttachFile
                 let fileObj = null;
                 if (isBinaryKind) {
                     try {
-                        const res = await fetch(`/api/workspaces/${workspace.id}/knowledge/items/${item.id}/file`, { credentials: 'same-origin' });
+                        const res = await fetch(`/api/workspaces/${workspace.id}/knowledge/items/${item.id}/file`, {
+                            credentials: 'same-origin',
+                            headers: requestHeaders({}, false),
+                        });
                         if (res.ok) {
                             const blob = await res.blob();
                             const fname = item.original_name || item.title || 'fichier';
@@ -2733,6 +2753,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     const [targetLesson, setTargetLesson] = useState(() => location.state?.targetLesson || readTargetLesson(id));
     const [placingTarget, setPlacingTarget] = useState(false);
     const [files, setFiles] = useState([]);
+    const [videoJobs, setVideoJobs] = useState([]);
     // What the creator writes while Claude answers: sent one after the other.
     const [queued, setQueued] = useState([]);
     // A tool that ran (a click on a card included) changed the request: the bar reads it at once.
@@ -2862,6 +2883,16 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 if (type === 'tool-result' && VIDEO_TOOLS.includes(data.name)) {
                     onOpen?.({ kind: 'video', mediaId: data.result?.video_id || undefined, drafting: null });
                 }
+                if (type === 'video-job') {
+                    setVideoJobs((prev) => {
+                        const rest = prev.filter((j) => j.id !== data.id);
+                        return [data, ...rest];
+                    });
+                    if (data.status === 'completed' || data.status === 'failed') {
+                        setRan((n) => n + 1);
+                    }
+                    return;
+                }
                 if (type === 'note' && typeof data.text === 'string' && data.text.startsWith(VIDEO_READY)) {
                     setRan((n) => n + 1);
                     onOpen?.({ kind: 'video', drafting: null });
@@ -2902,6 +2933,12 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             }
         }).catch((e) => alive && setError(e));
 
+        api('GET', `${path}/video-jobs`).then((res) => {
+            if (alive && Array.isArray(res?.data)) {
+                setVideoJobs(res.data);
+            }
+        }).catch(() => {});
+
         return () => {
             alive = false;
             close();
@@ -2918,6 +2955,27 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             cursor.current = Math.max(cursor.current, thread.last_event);
         }).catch(() => {});
     }, [path]);
+
+    // Poll active asynchronous video vision jobs every 12s and refresh thread notes + bridged video card when one finishes.
+    const hasActiveVideoJob = videoJobs.some((j) => ['queued', 'uploading', 'running'].includes(j.status));
+    useEffect(() => {
+        if (!hasActiveVideoJob) return undefined;
+        const timer = window.setInterval(async () => {
+            try {
+                const res = await api('GET', `${path}/video-jobs`);
+                const next = Array.isArray(res?.data) ? res.data : [];
+                setVideoJobs(next);
+                const stillActive = next.some((j) => ['queued', 'uploading', 'running'].includes(j.status));
+                if (!stillActive) {
+                    setRan((n) => n + 1);
+                    refresh();
+                }
+            } catch {
+                // Retry next tick.
+            }
+        }, 12000);
+        return () => window.clearInterval(timer);
+    }, [hasActiveVideoJob, path, refresh]);
 
     const post = async (value, attached) => {
         setSending(true);
@@ -3055,25 +3113,69 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         }
     };
 
-    /** Each file goes up at once with an instant local thumbnail for images and text preview lines. 95 MB at most each. */
+    /** Uploads a large file (> 20 MB video or > 95 MB) in 8 MB multipart chunks to S3/MinIO (up to 2 GB). */
+    const uploadMultipartFile = async (file, onProgress) => {
+        const init = await api('POST', `${path}/files/multipart`, {
+            name: file.name,
+            size: file.size,
+            media_type: file.type || undefined,
+        });
+        const { token, part_bytes: partBytes, parts_count: partsCount } = init;
+        try {
+            for (let part = 1; part <= partsCount; part++) {
+                const start = (part - 1) * partBytes;
+                const chunk = file.slice(start, Math.min(file.size, start + partBytes));
+                const res = await fetch(`${path}/files/multipart/${token}/parts/${part}`, {
+                    method: 'PUT',
+                    credentials: 'same-origin',
+                    headers: requestHeaders({ 'Content-Type': 'application/octet-stream' }),
+                    body: chunk,
+                });
+                if (!res.ok) {
+                    let err = { code: 'unexpected_error', status: res.status };
+                    try { err = { ...(await res.json()), status: res.status }; } catch {}
+                    throw err;
+                }
+                onProgress?.(Math.min(99, Math.round((part / partsCount) * 100)));
+            }
+            const stored = await api('POST', `${path}/files/multipart/${token}/complete`);
+            onProgress?.(100);
+            return stored;
+        } catch (err) {
+            api('DELETE', `${path}/files/multipart/${token}`).catch(() => {});
+            throw err;
+        }
+    };
+
+    /** Each file goes up at once; videos & large files up to 2 GB automatically stream via 8 MB multipart chunks. */
     const addFiles = (list) => {
         for (const file of list.slice(0, 10)) {
             const key = `${file.name}-${file.size}-${Math.random()}`;
-            if (file.size > 95 * 1024 * 1024) {
-                toast.error(__(':name is too large: 95 MB at most.', { name: file.name }));
+            const kind = inferFileKind(file);
+            const isVideo = kind === 'video';
+            const maxBytes = isVideo ? 2 * 1024 * 1024 * 1024 : 95 * 1024 * 1024;
+            if (file.size > maxBytes) {
+                toast.error(isVideo
+                    ? `${file.name} dépasse la limite de 2 Go.`
+                    : __(':name is too large: 95 MB at most.', { name: file.name }));
                 continue;
             }
-            const kind = inferFileKind(file);
             const preview = kind === 'image' ? URL.createObjectURL(file) : null;
-            setFiles((now) => [...now, { key, name: file.name, kind, mime_type: file.type, size: file.size, preview, previewLines: [], uploading: true }]);
+            const useMultipart = isVideo && file.size > 20 * 1024 * 1024;
+            setFiles((now) => [...now, { key, name: file.name, kind, mime_type: file.type, size: file.size, preview, previewLines: [], uploading: true, progress: useMultipart ? 0 : null }]);
             readFilePreviewLines(file).then((lines) => {
                 if (lines.length > 0) {
                     setFiles((now) => now.map((f) => (f.key === key ? { ...f, previewLines: lines } : f)));
                 }
             });
-            const form = new FormData();
-            form.append('file', file, file.name);
-            upload(`${path}/files`, form)
+            const task = useMultipart
+                ? uploadMultipartFile(file, (pct) => setFiles((now) => now.map((f) => (f.key === key ? { ...f, progress: pct } : f))))
+                : (() => {
+                    const form = new FormData();
+                    form.append('file', file, file.name);
+                    return upload(`${path}/files`, form);
+                })();
+            task
                 .then((stored) => setFiles((now) => now.map((f) => (f.key === key ? { ...stored, key, preview, previewLines: f.previewLines } : f))))
                 .catch((e) => {
                     if (preview) URL.revokeObjectURL(preview);
@@ -3191,6 +3293,28 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         </div>
     ) : null;
 
+    const activeVideoJobs = videoJobs.filter((j) => ['queued', 'uploading', 'running'].includes(j.status));
+    const videoJobBanner = activeVideoJobs.length > 0 ? (
+        <div className="mb-2 grid gap-1.5" data-testid="chat-video-vision-banner">
+            {activeVideoJobs.map((job) => {
+                const modeLabel = job.mode === 'training' ? 'Module de formation' : job.mode === 'reference' ? 'Référence de style' : 'Analyse vidéo';
+                return (
+                    <div key={job.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-fill-1/70 px-3 py-2 text-xs">
+                        <div className="flex min-w-0 items-center gap-2">
+                            <BoxLoader />
+                            <span className="truncate font-medium text-label-1">{job.attachment_name}</span>
+                            <Badge variant="outline" className="shrink-0 whitespace-nowrap text-[10px]">{modeLabel}</Badge>
+                            {job.persistent && (
+                                <Badge variant="outline" className="shrink-0 whitespace-nowrap text-[10px]">Mode persistant</Badge>
+                            )}
+                        </div>
+                        <span className="truncate text-label-3">{job.progress_label || 'Visionnage en cours…'}</span>
+                    </div>
+                );
+            })}
+        </div>
+    ) : null;
+
     const composer = voiceHere ? (
         <VoiceConsole
             onOpenVideo={() => onOpen?.({ kind: 'video', mediaId: request?.video?.id || undefined, drafting: voiceSession?.activeTool?.name || null })}
@@ -3198,6 +3322,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     ) : (
         <div>
             {targetBanner}
+            {videoJobBanner}
             <Composer
                 onVoice={() => voiceSession?.start({ id, path, title: title || __('New conversation') })}
                 folder={thread?.folder_id ? <FolderPicker workspace={workspace} thread={thread} /> : null}
@@ -3460,7 +3585,7 @@ export function Chat() {
     // The scenario Claude is writing, shown in the canvas until its tool runs.
     const [live, setLive] = useState(null);
     const opened = useRef(null);
-    const allowed = role !== 'learner';
+    const allowed = canSeeTeams(role);
 
     useEffect(() => {
         setRequest(null);

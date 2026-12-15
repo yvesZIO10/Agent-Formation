@@ -8,6 +8,8 @@ use Agent\Application\RunUsage;
 use Agent\Application\WorkstationAudit;
 use Agent\Domain\Entities\AgentRunEntity;
 use Agent\Infrastructure\ClaudeRelay;
+use Billing\Application\Services\CreditMeter;
+use Billing\Application\Services\Credits;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
@@ -19,6 +21,7 @@ use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Shared\Infrastructure\Security\PersistentRateLimiter;
 
 /**
  * A Messages request passes through, with the key of the platform. The body
@@ -36,17 +39,31 @@ class ClaudeMessagesRequestHandler extends WorkstationApi implements RequestHand
     /** What the agent can do something about. The rest is ours: key, rate limit, outage. */
     private const CALLER_FAULTS = [400, 413, 422];
 
+    /** Per-run burst cap (requests per minute) to bound runaway agent loops. */
+    private const REQUESTS_PER_MINUTE_PER_RUN = 120;
+
     public function __construct(
         private EntityManagerInterface $em,
         private ClaudeRelay $relay,
         private RunUsage $usage,
         private WorkstationAudit $audit,
+        private Credits $credits,
+        private CreditMeter $meter,
+        private PersistentRateLimiter $limiter,
     ) {
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $run = $this->ownRun($this->em, $request);
+        $decision = $this->limiter->consume('agent-claude-run', (string) $run->getId(), self::REQUESTS_PER_MINUTE_PER_RUN, 60);
+        if (!$decision->allowed) {
+            return new JsonResponse(
+                ['code' => 'too_many_requests', 'message' => 'Too many AI requests for this run. Slow down and retry.'],
+                StatusCode::TOO_MANY_REQUESTS,
+                ['Retry-After' => (string) max(1, $decision->retryAfter)],
+            );
+        }
         $this->ensureCanRun($request, $run);
 
         $body = $this->body($request, self::MAX_BODY_BYTES);
@@ -94,13 +111,18 @@ class ClaudeMessagesRequestHandler extends WorkstationApi implements RequestHand
             );
         }
 
-        if ($this->workstation($request)->getWorkspace()->getEntitledSubscription() === null) {
+        $workstation = $this->workstation($request);
+        $workspace = $workstation->getWorkspace();
+        if ($workspace->getEntitledSubscription() === null) {
             throw new HttpException(
                 message: 'This company has no active subscription.',
                 statusCode: StatusCode::UNPROCESSABLE_ENTITY,
                 errorCode: 'subscription_required',
             );
         }
+
+        // Enforce unified credit balance & per-member cap before forwarding to Anthropic.
+        $this->credits->assertCanConsume($workspace, null, $workstation->getUser()->getId());
     }
 
     /** Streaming is refused: the usage comes from the final answer, read here. */
@@ -162,9 +184,22 @@ class ClaudeMessagesRequestHandler extends WorkstationApi implements RequestHand
         array $tokens,
         ResponseInterface $answer,
     ): ResponseInterface {
+        $workstation = $this->workstation($request);
         $cost = $this->usage->add($run, $model, $tokens);
+        $this->meter->charge(
+            'text',
+            [
+                "anthropic/{$model}:input" => $tokens['input'],
+                "anthropic/{$model}:output" => $tokens['output'],
+                "anthropic/{$model}:cache_read" => $tokens['cache_read'],
+                "anthropic/{$model}:cache_write" => $tokens['cache_write'],
+            ],
+            $model,
+            $workstation->getWorkspace(),
+            $workstation->getUser(),
+        );
 
-        $this->audit->record($this->workstation($request), 'agent.relay', 'agent_run', (string) $run->getId(), 'success', [
+        $this->audit->record($workstation, 'agent.relay', 'agent_run', (string) $run->getId(), 'success', [
             'model' => $model,
             'input_tokens' => $tokens['input'],
             'output_tokens' => $tokens['output'],

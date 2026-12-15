@@ -238,7 +238,7 @@ export function Workstations() {
     const allowed = canSeeTeams(role);
     const manager = canManage(role);
     const path = `/api/workspaces/${workspace.id}/workstations`;
-    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', path) : null), workspace.id);
+    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', path) : null), `${workspace.id}:${allowed ? '1' : '0'}`);
     const [pairOpen, setPairOpen] = useState(false);
     const [cloudConnectOpen, setCloudConnectOpen] = useState(false);
     const { store: agentStore, installer: agentInstaller } = boot.agent ?? {};

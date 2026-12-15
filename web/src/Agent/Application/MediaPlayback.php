@@ -68,6 +68,7 @@ class MediaPlayback
             'review_status' => $asset->getReviewStatus(),
             'is_2d' => $asset->is2d(),
             'is_film' => $asset->isFilm(),
+            'is_ingested' => $asset->isIngested(),
             // Where a film not finished is: its scenario being written, waiting for its creator, or being made.
             'film_stage' => $asset->getStatus() === MediaAssetEntity::UPLOADING ? FilmJobs::stage($asset) : null,
             'width' => $width > 0 ? $width : 1920,
@@ -113,6 +114,9 @@ class MediaPlayback
             'review_status' => $asset->getReviewStatus(),
             'is_2d' => $asset->is2d(),
             'is_film' => $asset->isFilm(),
+            'is_ingested' => $asset->isIngested(),
+            'audio_mode' => Narrations::audioMode($asset),
+            'montage_version' => (int) ($output['montage'] ?? 0),
             'film' => $this->film($asset),
             // The style this film was the demo of, once made: its creator keeps it, or not.
             'film_style' => $this->madeStyle($asset),
@@ -486,9 +490,15 @@ class MediaPlayback
         return $spans;
     }
 
-    /** The gesture of a step in the words of the canvas: « Clic sur « Nouvelle facture » ». */
+    /** The gesture of a step in the words of the canvas: « Clic sur « Nouvelle facture » » or natural step title for ingested videos. */
     public static function title(int $number, array $step): string
     {
+        $explicitTitle = is_string($step['titre'] ?? null) ? trim($step['titre']) : '';
+        if ($explicitTitle !== '' || ($step['action'] ?? '') === 'gesture') {
+            $label = $explicitTitle !== '' ? $explicitTitle : trim((string) ($step['cible'] ?? ''));
+
+            return $label !== '' ? "Étape {$number} · {$label}" : "Étape {$number}";
+        }
         $target = (string) ($step['cible'] ?? '');
         $value = (string) ($step['valeur'] ?? '');
         $named = self::named($target);

@@ -1,0 +1,117 @@
+import { Check, Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
+import { __ } from '../../base/translate';
+import { cn } from '../lib';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '../ui/dropdown-menu';
+import { Tooltip } from '../ui/tooltip';
+
+const DEFAULT_PRESETS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
+/**
+ * Quiet, Claude/Figma-minimal floating zoom pill tucked in the bottom-right corner of
+ * Presentation (`Slides.jsx`) and Atelier Visuel (`VisualStudioView.jsx`).
+ * Works seamlessly alongside `Ctrl + Mouse Wheel` and `Ctrl + +/-/0`.
+ */
+export function CanvasZoomControl({
+    zoom = 1,
+    min = 0.4,
+    max = 3,
+    isFit = false,
+    onZoomIn,
+    onZoomOut,
+    onSetZoom,
+    onFit = null,
+    presets = DEFAULT_PRESETS,
+    testIdPrefix = 'canvas-zoom',
+    className = '',
+}) {
+    const pct = Math.round((zoom || 1) * 100);
+    const canZoomOut = (zoom || 1) > min + 0.001;
+    const canZoomIn = (zoom || 1) < max - 0.001;
+
+    return (
+        <div
+            className={cn(
+                'pointer-events-auto inline-flex h-8 items-center gap-0.5 rounded-xl border border-stroke/80 bg-surface/95 p-0.5 shadow-sm backdrop-blur-md',
+                className,
+            )}
+            role="group"
+            aria-label={__('Zoom')}
+            data-testid={testIdPrefix}
+        >
+            <Tooltip label={`${__('Zoom out')} (Ctrl+-)`} side="top">
+                <button
+                    type="button"
+                    aria-label={__('Zoom out')}
+                    disabled={!canZoomOut}
+                    onClick={onZoomOut}
+                    data-testid={`${testIdPrefix}-out`}
+                    className="grid size-7 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 disabled:opacity-35"
+                >
+                    <ZoomOut className="size-3.5" />
+                </button>
+            </Tooltip>
+
+            <DropdownMenu modal={false}>
+                <Tooltip label={`${__('Zoom')} (Ctrl + ${__('Mouse wheel')})`} side="top">
+                    <DropdownMenuTrigger
+                        data-testid={`${testIdPrefix}-value`}
+                        className="inline-flex h-7 min-w-[50px] items-center justify-center rounded-lg px-1.5 text-xs font-medium tabular-nums text-label-1 transition-colors hover:bg-fill-1 data-[state=open]:bg-fill-1"
+                    >
+                        <span>{pct}%</span>
+                    </DropdownMenuTrigger>
+                </Tooltip>
+                <DropdownMenuContent side="top" align="end" sideOffset={10} className="w-auto min-w-[215px]">
+                    {onFit && (
+                        <>
+                            <DropdownMenuItem onSelect={onFit} data-testid={`${testIdPrefix}-fit`} className="whitespace-nowrap">
+                                <Maximize2 className="size-3.5 shrink-0" />
+                                <span className="whitespace-nowrap">{__('Fit to screen')}</span>
+                                <span className="ml-auto pl-4 text-[11px] text-label-3">Ctrl+0</span>
+                                {isFit && <Check className="ml-1.5 size-3.5 shrink-0 text-primary" />}
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                        </>
+                    )}
+                    {presets.map((val) => {
+                        const labelPct = Math.round(val * 100);
+                        const active = !isFit && Math.abs((zoom || 1) - val) < 0.015;
+                        return (
+                            <DropdownMenuItem
+                                key={val}
+                                onSelect={() => onSetZoom?.(val)}
+                                className="whitespace-nowrap tabular-nums"
+                            >
+                                <span className="whitespace-nowrap">{labelPct}%</span>
+                                {active && <Check className="ml-auto size-3.5 shrink-0 text-primary" />}
+                            </DropdownMenuItem>
+                        );
+                    })}
+                    <DropdownMenuSeparator />
+                    <div className="flex items-center justify-between gap-3 whitespace-nowrap px-2 py-1 text-[11px] text-label-3">
+                        <span>{__('Mouse shortcut')}</span>
+                        <span className="font-medium text-label-2">Ctrl + {__('Mouse wheel')}</span>
+                    </div>
+                </DropdownMenuContent>
+            </DropdownMenu>
+
+            <Tooltip label={`${__('Zoom in')} (Ctrl++)`} side="top">
+                <button
+                    type="button"
+                    aria-label={__('Zoom in')}
+                    disabled={!canZoomIn}
+                    onClick={onZoomIn}
+                    data-testid={`${testIdPrefix}-in`}
+                    className="grid size-7 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 disabled:opacity-35"
+                >
+                    <ZoomIn className="size-3.5" />
+                </button>
+            </Tooltip>
+        </div>
+    );
+}

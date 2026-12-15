@@ -56,6 +56,7 @@ export function RoleMentionPicker({
     value = '',
     onChange,
     onRoleCreated,
+    canCreate = false,
     placeholder,
 }) {
     const [query, setQuery] = useState('');
@@ -87,7 +88,7 @@ export function RoleMentionPicker({
     const exactExists = cleanQuery !== '' && roles.some((r) => r.name.toLowerCase() === cleanQuery.toLowerCase());
 
     const handleCreateInline = async () => {
-        if (!cleanQuery || creating) return;
+        if (!canCreate || !cleanQuery || creating) return;
         setCreating(true);
         try {
             const res = await api('POST', `/api/workspaces/${workspaceId}/roles`, {
@@ -144,15 +145,15 @@ export function RoleMentionPicker({
                             if (filtered.length === 1 && filtered[0].name.toLowerCase() === cleanQuery.toLowerCase()) {
                                 toggleRole(filtered[0].name);
                                 setQuery('');
-                            } else if (!exactExists) {
+                            } else if (!exactExists && canCreate) {
                                 handleCreateInline();
-                            } else {
+                            } else if (filtered.length > 0) {
                                 toggleRole(filtered[0].name);
                                 setQuery('');
                             }
                         }
                     }}
-                    placeholder={placeholder || __('Type @ to pick or create a business role…')}
+                    placeholder={placeholder || (canCreate ? __('Type @ to pick or create a business role…') : __('Type @ to pick a business role…'))}
                     data-testid="role-mention-picker-input"
                 />
             </div>
@@ -177,7 +178,7 @@ export function RoleMentionPicker({
                         </button>
                     );
                 })}
-                {cleanQuery && !exactExists && (
+                {canCreate && cleanQuery && !exactExists && (
                     <Button
                         type="button"
                         size="xs"

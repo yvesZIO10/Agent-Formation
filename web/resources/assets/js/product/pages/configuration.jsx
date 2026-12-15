@@ -1,7 +1,7 @@
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { __ } from '../../base/translate';
 import { canFollow, canManage, canSeeTeams } from '../lib';
-import { useSession, useView } from '../shell';
+import { useSession } from '../shell';
 import { ArtifactSubToolbar } from '../ui/artifact-card';
 
 /**
@@ -13,7 +13,7 @@ export function configurationTabs(role, leads) {
     return [
         canManage(role) && { key: '/app/members', label: __('Members & teams'), match: ['/app/members', '/app/invitations', '/app/teams', '/app/roles'] },
         !canManage(role) && canSeeTeams(role) && { key: '/app/teams', label: __('Teams'), match: ['/app/teams'] },
-        canFollow(role, leads) && { key: '/app/tracking', label: __('Tracking & operations'), match: ['/app/tracking', '/app/assignments', '/app/questions', '/app/moderation', '/app/certificates/company'] },
+        canFollow(role, leads) && { key: '/app/tracking', label: __('Tracking & operations'), match: ['/app/tracking', '/app/assignments', '/app/questions', '/app/moderation', '/app/certificates/company', '/app/value', '/app/copilot', '/app/roleplay-reviews'] },
         canSeeTeams(role) && { key: '/app/workstations', label: __('Workstations'), match: ['/app/workstations'] },
         canManage(role) && { key: '/app/company', label: __('Settings'), match: ['/app/company'] },
         canSeeTeams(role) && { key: '/app/integrations', label: 'Intégrations', match: ['/app/integrations'] },
@@ -24,8 +24,7 @@ export function configurationTabs(role, leads) {
 }
 
 export function ConfigurationLayout() {
-    const { user, role, leads } = useSession();
-    const [view] = useView(user, role, leads);
+    const { role, leads, view } = useSession();
     const { pathname } = useLocation();
     const navigate = useNavigate();
     const tabs = configurationTabs(role, leads);
