@@ -219,17 +219,19 @@ final class VideoVisionAssetBridge
                     $keepOriginalAudioSteps[] = $stepNo;
                 }
 
-                // Convert step annotation_targets into declarative kinetic VisualEffects (capped for readability).
-                $addedForStep = 0;
+                // Convert step annotation_targets into declarative kinetic VisualEffects (capped & deconflicted for readability).
+                $stepEffects = [];
                 foreach ($targets as $target) {
-                    if (count($rawEffects) >= self::MAX_EFFECTS || $addedForStep >= self::MAX_EFFECTS_PER_STEP) {
+                    if (count($rawEffects) + count($stepEffects) >= self::MAX_EFFECTS || count($stepEffects) >= self::MAX_EFFECTS_PER_STEP) {
                         break;
                     }
                     $fx = self::targetToVisualEffect($target, $stepNo, $startMs, $endMs);
                     if ($fx !== null) {
-                        $rawEffects[] = $fx;
-                        $addedForStep++;
+                        $stepEffects[] = $fx;
                     }
+                }
+                foreach (self::deconflictStepEffects($stepEffects, max(1000, $endMs - $startMs)) as $fx) {
+                    $rawEffects[] = $fx;
                 }
             }
 
@@ -539,6 +541,110 @@ final class VideoVisionAssetBridge
             ],
             default => null,
         };
+    }
+
+    /**
+     * Prevents simultaneous visual annotations (`spotlight`, `arrow`, `callout`, `blur`) inside the
+     * same step from overlapping on the same screen area: staggers them sequentially when the step
+     * has enough room, or drops redundant colliding secondary annotations on very short clips.
+     *
+     * @param list<array<string,mixed>> $effects
+     * @return list<array<string,mixed>>
+     */
+    public static function deconflictStepEffects(array $effects, int $stepDurationMs): array
+    {
+        if (count($effects) <= 1) {
+            return $effects;
+        }
+
+        $minDuration = 1200;
+        $gapMs = 150;
+        $minSpatialDistance = 0.24;
+        $kept = [];
+
+        foreach ($effects as $fx) {
+            $kind = (string) ($fx['kind'] ?? '');
+            // Camera zoom never draws a label/box that collides visually with annotations.
+            if ($kind === 'zoom') {
+                $kept[] = $fx;
+                continue;
+            }
+
+            $center = self::effectCenter($fx);
+            $offset = max(0, (int) ($fx['offset_ms'] ?? 0));
+            $duration = max($minDuration, (int) ($fx['duration_ms'] ?? 2200));
+
+            $collidingIndex = null;
+            foreach ($kept as $idx => $prev) {
+                if (($prev['kind'] ?? '') === 'zoom') {
+                    continue;
+                }
+                $prevOffset = max(0, (int) ($prev['offset_ms'] ?? 0));
+                $prevEnd = $prevOffset + max($minDuration, (int) ($prev['duration_ms'] ?? 2200));
+                $timeOverlaps = $offset < $prevEnd && ($offset + $duration) > $prevOffset;
+                if (!$timeOverlaps) {
+                    continue;
+                }
+
+                $prevCenter = self::effectCenter($prev);
+                $dist = hypot($center[0] - $prevCenter[0], $center[1] - $prevCenter[1]);
+                if ($dist < $minSpatialDistance || $stepDurationMs < 3000) {
+                    $collidingIndex = $idx;
+                    break;
+                }
+            }
+
+            if ($collidingIndex === null) {
+                $kept[] = $fx;
+                continue;
+            }
+
+            // Try staggering sequentially if the step is long enough to display both cleanly.
+            $prev = $kept[$collidingIndex];
+            $prevOffset = max(0, (int) ($prev['offset_ms'] ?? 0));
+            $prevDuration = max($minDuration, (int) ($prev['duration_ms'] ?? 2200));
+            $availableAfterPrevStart = $stepDurationMs - $prevOffset;
+            if ($availableAfterPrevStart < ($minDuration * 2 + $gapMs)) {
+                // Step too short for two sequential annotations: keep only the primary one.
+                continue;
+            }
+
+            $slotDuration = min($prevDuration, (int) floor(($availableAfterPrevStart - $gapMs) / 2));
+            $slotDuration = max($minDuration, $slotDuration);
+            $kept[$collidingIndex]['duration_ms'] = $slotDuration;
+
+            $nextOffset = $prevOffset + $slotDuration + $gapMs;
+            $nextDuration = min($duration, $stepDurationMs - $nextOffset);
+            if ($nextDuration < $minDuration) {
+                continue;
+            }
+
+            $fx['offset_ms'] = $nextOffset;
+            $fx['duration_ms'] = $nextDuration;
+            $kept[] = $fx;
+        }
+
+        return $kept;
+    }
+
+    /**
+     * @param array<string,mixed> $fx
+     * @return array{0: float, 1: float}
+     */
+    private static function effectCenter(array $fx): array
+    {
+        $kind = (string) ($fx['kind'] ?? '');
+        if ($kind === 'arrow' && is_array($fx['to'] ?? null) && count($fx['to']) >= 2) {
+            return [(float) $fx['to'][0], (float) $fx['to'][1]];
+        }
+        if (($kind === 'spotlight' || $kind === 'blur') && is_array($fx['box'] ?? null) && count($fx['box']) >= 4) {
+            return [
+                (float) $fx['box'][0] + ((float) $fx['box'][2] / 2.0),
+                (float) $fx['box'][1] + ((float) $fx['box'][3] / 2.0),
+            ];
+        }
+
+        return [(float) ($fx['x'] ?? 0.5), (float) ($fx['y'] ?? 0.5)];
     }
 
     /**
