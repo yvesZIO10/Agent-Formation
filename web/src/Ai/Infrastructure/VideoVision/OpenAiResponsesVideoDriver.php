@@ -382,7 +382,7 @@ class OpenAiResponsesVideoDriver implements VideoVisionDriverInterface
             }
         }
 
-        if (in_array('audio', $modalities, true) && ($request->facts['has_audio'] ?? false)) {
+        if (in_array('audio', $modalities, true) && $request->facts['has_audio']) {
             $seg = $this->inspector->extractAudioSegment($request->localPath, $startSec, $endSec);
             if ($seg !== null) {
                 $output['audio'] = [

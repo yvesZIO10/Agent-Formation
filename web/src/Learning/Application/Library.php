@@ -134,7 +134,7 @@ class Library
             TrainingSoftware::APPLICATION => trim((string) $request->getApplication()) ?: 'Autre logiciel',
             TrainingSoftware::INGESTED_VIDEO => trim((string) $request->getApplication()) ?: 'Vidéo importée',
             TrainingSoftware::ANIMATION_2D => 'Animation 2D',
-            default => self::OFFICE[$kind->value] ?? 'Autre',
+            default => self::OFFICE[$kind->value],
         };
         // A place on the workstation (C:\...\logiciel.exe) is named by its file.
         if ($kind === TrainingSoftware::APPLICATION && preg_match('#[\\\\/]([^\\\\/]+?)(\.exe)?$#i', $name, $m) === 1) {

@@ -306,6 +306,7 @@ class Credits
      *     cycle: array{started_at:int,renews_at:?int,days_elapsed:int,days_total:int,pace_pct:?float},
      *     spent_cycle_total: float,
      *     spent_today: float,
+     *     added_cycle: float,
      *     kinds: list<array{kind:string,amount:float}>,
      *     by_member: list<array{id:?string,name:?string,email:?string,total:float,kinds:array<string,float>}>,
      *     caps: array<string,float>,

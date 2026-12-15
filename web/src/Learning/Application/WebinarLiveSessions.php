@@ -417,7 +417,7 @@ final class WebinarLiveSessions
      *
      * `is_host` is only set for workspace members, `raw_token` only for public registrants.
      *
-     * @param array{webinar:array<string,mixed>,workspace:WorkspaceEntity,registration:?array<string,mixed>,is_dry_run:bool,participant_name:string,is_host?:bool,raw_token?:string} $ctx
+     * @param array{webinar:array<string,mixed>,workspace:WorkspaceEntity,registration:?array<string,mixed>,is_dry_run:bool,participant_name:string,is_host?:bool,raw_token?:string,viewer_role?:?string} $ctx
      * @return array<string,mixed>
      */
     public function roomState(array $ctx): array

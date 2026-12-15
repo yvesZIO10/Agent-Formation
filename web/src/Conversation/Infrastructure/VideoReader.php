@@ -74,7 +74,7 @@ class VideoReader
                     'size' => $facts['size'] ?? null,
                     'fps' => null,
                     'has_audio' => true,
-                    'cuts' => $facts['cuts'] ?? [],
+                    'cuts' => $facts['cuts'],
                 ],
                 transcript: $transcript,
             ),

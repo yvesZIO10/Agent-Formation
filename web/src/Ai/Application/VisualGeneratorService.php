@@ -125,7 +125,7 @@ SYS;
                     'thinking' => ['type' => 'disabled'],
                 ],
             );
-            $decoded = self::decodeJsonObject((string) ($res['text'] ?? ''));
+            $decoded = self::decodeJsonObject($res['text']);
             if (is_array($decoded) && !empty($decoded['items'])) {
                 return self::normalizeSpec($decoded, $text, $preferredArchetype, $style, $palette, 'ai');
             }

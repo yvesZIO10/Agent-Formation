@@ -439,7 +439,7 @@ class FfmpegVideoInspector
         }
         proc_close($process);
 
-        return (int) ($status['exitcode'] ?? 1);
+        return $status['exitcode'];
     }
 
     private function ffmpeg(): string

@@ -303,10 +303,7 @@ class WorkspaceKnowledge
                 $folderById[$f['id']] = $f;
             }
             $keepFolders = [];
-            foreach ($folderCounts as $fidStr => $cnt) {
-                if ($cnt <= 0) {
-                    continue;
-                }
+            foreach ($folderCounts as $fidStr => $_cnt) {
                 $cursor = $fidStr;
                 $guard = 0;
                 while ($cursor !== null && isset($folderById[$cursor]) && $guard < 16) {

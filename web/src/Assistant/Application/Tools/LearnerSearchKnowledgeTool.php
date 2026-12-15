@@ -99,7 +99,7 @@ final class LearnerSearchKnowledgeTool implements AgentToolInterface
                 $fetchLimit = $lockedLessons === [] ? 6 : min(20, 6 + count($lockedLessons));
                 $courseHits = $this->index->search($wsId, $targetCourses, $query, $fetchLimit, $meaning ?? false);
                 foreach ($courseHits as $hit) {
-                    $lid = isset($hit['lesson']) && is_string($hit['lesson']) ? strtolower($hit['lesson']) : null;
+                    $lid = isset($hit['lesson']) ? strtolower($hit['lesson']) : null;
                     if ($lid !== null && isset($lockedLessons[$lid])) {
                         continue;
                     }
