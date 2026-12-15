@@ -13,7 +13,6 @@ use Conversation\Domain\Entities\VideoVisionJobEntity;
  */
 final class VideoVisionPrompts
 {
-    /** @param array{duration:?float,size:?string,fps:?float,has_audio:bool,cuts:list<float>} $facts */
     public static function time(float $seconds): string
     {
         $seconds = max(0.0, $seconds);
@@ -32,7 +31,7 @@ final class VideoVisionPrompts
     public static function buildPrompt(VideoVisionRequest $request, bool $nativeAudio): string
     {
         $facts = $request->facts;
-        $cuts = ($facts['cuts'] ?? []) === []
+        $cuts = $facts['cuts'] === []
             ? 'aucune coupe nette (plan continu ou fondus)'
             : implode(', ', array_map(self::time(...), $facts['cuts']));
         $measures = sprintf(
@@ -40,7 +39,7 @@ final class VideoVisionPrompts
             $facts['duration'] === null ? 'inconnue' : self::time((float) $facts['duration']),
             $facts['size'] ?? 'inconnue',
             $facts['fps'] !== null ? number_format((float) $facts['fps'], 1) : 'inconnue',
-            ($facts['has_audio'] ?? false) ? 'présente' : 'absente',
+            $facts['has_audio'] ? 'présente' : 'absente',
             $cuts,
         );
         $extra = $request->instructions !== null && $request->instructions !== ''

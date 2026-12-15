@@ -41,7 +41,7 @@ class FilmDecisionRequestHandler extends MediaApi implements RequestHandlerInter
     {
         $asset = $this->asset($this->ac, $this->em, $request, ready: false);
         $decision = (string) $request->getAttribute('decision');
-        if ($decision === 'validate') {
+        if ($decision === 'validate' && FilmJobs::stage($asset) === 'review') {
             $workspace = $asset->getWorkspace();
             if ($workspace->getEntitledSubscription() === null) {
                 throw new HttpException(

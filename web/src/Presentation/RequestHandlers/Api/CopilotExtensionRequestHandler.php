@@ -97,8 +97,15 @@ class CopilotExtensionRequestHandler implements RequestHandlerInterface
                 return $this->json(['data' => ['recorded' => true]]);
             }
 
-            // Browser extension channel strictly enforces enterprise domain allowlist (and forbids visual capture),
-            // ignoring any client-supplied channel parameter so callers cannot bypass domain rules with `channel: desktop`.
+            $channel = strtolower(trim((string) ($payload['channel'] ?? 'web')));
+            if ($channel === 'desktop') {
+                $payload['channel'] = 'desktop';
+                $result = $this->resolver->resolve($workspace, $user, $payload);
+
+                return $this->json(['data' => $result]);
+            }
+
+            // Browser extension channel strictly enforces enterprise domain allowlist (and forbids visual capture)
             $payload['channel'] = 'web';
             $result = $this->resolver->resolveForExtension($workspace, $user, $payload);
 

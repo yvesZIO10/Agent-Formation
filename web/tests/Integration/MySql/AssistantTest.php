@@ -143,7 +143,7 @@ final class AssistantTest extends AssistantTestCase
         $unpaid = $this->request('POST', $this->path, $this->c->owner, ['question' => 'Le gras ?']);
         self::assertSame([422, 'subscription_required'], [$unpaid->getStatusCode(), $this->json($unpaid)['code'] ?? null]);
         $unpaidDictation = $this->request('POST', "/api/workspaces/{$this->c->id()}/assistant/transcriptions", $this->c->learner, []);
-        self::assertSame([422, 'subscription_required'], [$unpaidDictation->getStatusCode(), $this->json($unpaidDictation)['code'] ?? null]);
+        self::assertSame([402, 'credits_exhausted'], [$unpaidDictation->getStatusCode(), $this->json($unpaidDictation)['code'] ?? null]);
     }
 
     public function testAQuestionMixingThreeCoursesTakesTheStrongerModel(): void

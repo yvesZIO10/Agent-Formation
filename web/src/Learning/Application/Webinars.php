@@ -1930,12 +1930,11 @@ final class Webinars
             'stage_type' => self::cleanStageType($row['stage_type'] ?? self::STAGE_LIVE_APP),
             'visibility' => self::cleanVisibility($row['visibility'] ?? self::VISIBILITY_PUBLIC),
             'listed' => (bool) ($row['listed'] ?? false),
-            'live_demo_config' => [
-                'show_in_catalogue' => array_key_exists('show_in_catalogue', $liveCfg)
-                    ? (bool) $liveCfg['show_in_catalogue']
-                    : ($agentMode === self::AGENT_ONBOARDING),
-                'share_rules' => self::cleanShareRules($liveCfg['share_rules'] ?? []),
-            ],
+            'live_demo_config' => self::publicLiveDemoConfig(
+                $liveCfg,
+                is_string($row['product_url'] ?? null) ? $row['product_url'] : null,
+                $agentMode,
+            ),
             'deck_kb_item_id' => is_string($row['deck_kb_item_id'] ?? null) ? Uuid::fromBytes($row['deck_kb_item_id'])->toString() : null,
             'product_url' => is_string($row['product_url'] ?? null) && trim($row['product_url']) !== ''
                 ? trim($row['product_url'])

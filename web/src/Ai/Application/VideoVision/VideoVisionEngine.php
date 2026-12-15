@@ -208,9 +208,9 @@ class VideoVisionEngine
 
         $prefix = $provider . '/' . $model . ':';
         $quantities = [
-            $prefix . 'input' => (float) ($usage['input_tokens'] ?? 0),
-            $prefix . 'cache_read' => (float) ($usage['cached_tokens'] ?? 0),
-            $prefix . 'output' => (float) ($usage['output_tokens'] ?? 0),
+            $prefix . 'input' => (float) $usage['input_tokens'],
+            $prefix . 'cache_read' => (float) $usage['cached_tokens'],
+            $prefix . 'output' => (float) $usage['output_tokens'],
         ];
 
         $charged = $this->meter->charge('text', $quantities, $model, $workspace, $by);
@@ -218,9 +218,9 @@ class VideoVisionEngine
             // Fallback for custom OpenAI vision models not yet listed in CreditRates::GRID: use GPT-6.3 Astra pricing.
             $fallback = 'openai/' . self::DEFAULT_OPENAI_MODEL . ':';
             $charged = $this->meter->charge('text', [
-                $fallback . 'input' => (float) ($usage['input_tokens'] ?? 0),
-                $fallback . 'cache_read' => (float) ($usage['cached_tokens'] ?? 0),
-                $fallback . 'output' => (float) ($usage['output_tokens'] ?? 0),
+                $fallback . 'input' => (float) $usage['input_tokens'],
+                $fallback . 'cache_read' => (float) $usage['cached_tokens'],
+                $fallback . 'output' => (float) $usage['output_tokens'],
             ], $model, $workspace, $by);
         }
 
