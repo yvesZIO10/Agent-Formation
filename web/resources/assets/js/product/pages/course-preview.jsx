@@ -371,6 +371,114 @@ function WebinarLessonView({ lesson, courseId, base, onCourseUpdated, preview = 
     );
 }
 
+/** Interactive embedded video player (YouTube, Vimeo, Loom) with clickable chapter timestamps & optional notes. */
+function ChapteredVideoEmbed({ lesson }) {
+    const chapters = Array.isArray(lesson.chapters) ? lesson.chapters : [];
+    const [activeStart, setActiveStart] = useState(null);
+
+    useEffect(() => {
+        setActiveStart(null);
+    }, [lesson.id, lesson.embed?.url]);
+
+    const embedSrc = (() => {
+        const base = lesson.embed?.url || '';
+        if (!base) return '';
+        const kind = lesson.embed?.kind;
+        if (activeStart === null) {
+            return kind === 'youtube' ? `${base}?rel=0` : base;
+        }
+        if (kind === 'youtube') {
+            return `${base}?start=${activeStart}&autoplay=1&rel=0`;
+        }
+        if (kind === 'vimeo') {
+            return `${base}?autoplay=1#t=${activeStart}s`;
+        }
+        if (kind === 'loom') {
+            return `${base}?t=${activeStart}`;
+        }
+        return base;
+    })();
+
+    const extraNotes = (() => {
+        const raw = (lesson.body || '').trim();
+        if (!raw) return '';
+        if (chapters.length === 0) return raw;
+        const lines = raw.split(/\r?\n/);
+        const kept = lines.filter((line) => {
+            const t = line.trim();
+            if (/^#{1,4}\s+chapitres?\s*$/i.test(t)) return false;
+            if (/^(?:[-•*]\s*)?`?[\[(]?\d{1,2}:\d{2}(?::\d{2})?[\])]?`?\s*(?:[-–—:|]\s*)?.+$/.test(t)) return false;
+            return true;
+        });
+        return kept.join('\n').trim();
+    })();
+
+    return (
+        <div className="grid gap-4" data-testid="chaptered-video-embed">
+            <iframe
+                key={`${lesson.id}-${activeStart ?? 'init'}`}
+                src={embedSrc}
+                title={lesson.title}
+                allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+                allowFullScreen
+                className="aspect-video w-full rounded-xl border-0 bg-black shadow-xs"
+            />
+            {chapters.length > 0 && (
+                <div className="grid gap-2 rounded-xl border border-hairline bg-surface p-3.5" data-testid="embed-chapter-list">
+                    <div className="flex items-center justify-between gap-2 px-1">
+                        <span className="flex items-center gap-1.5 text-xs font-medium text-label-2">
+                            <ListVideo className="size-3.5 text-primary" aria-hidden />
+                            {__('Chapters')}
+                        </span>
+                        <span className="text-[11px] text-label-3">
+                            {__('Click a timestamp to jump straight to that moment')}
+                        </span>
+                    </div>
+                    <div className="grid gap-1">
+                        {chapters.map((ch) => {
+                            const selected = activeStart === ch.start_s;
+                            return (
+                                <button
+                                    key={`${ch.start_s}-${ch.title}`}
+                                    type="button"
+                                    onClick={() => setActiveStart(ch.start_s)}
+                                    data-testid={`embed-chapter-${ch.start_s}`}
+                                    className={cn(
+                                        'flex w-full items-start gap-3 rounded-lg px-2.5 py-2 text-left text-sm transition-colors duration-150',
+                                        selected
+                                            ? 'bg-primary/10 text-label-1'
+                                            : 'hover:bg-fill-1 text-label-1',
+                                    )}
+                                >
+                                    <span className={cn(
+                                        'mt-0.5 shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums',
+                                        selected ? 'bg-primary text-primary-foreground' : 'bg-fill-2 text-label-2',
+                                    )}>
+                                        {ch.label}
+                                    </span>
+                                    <span className="min-w-0 flex-1 grid gap-0.5">
+                                        <span className="font-medium leading-snug">{ch.title}</span>
+                                        {ch.description && (
+                                            <span className="text-xs leading-relaxed text-label-2">{ch.description}</span>
+                                        )}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
+            {extraNotes && (
+                <div
+                    className="prose-thread max-w-none"
+                    // eslint-disable-next-line react/no-danger
+                    dangerouslySetInnerHTML={{ __html: markdownToHtml(extraNotes) }}
+                />
+            )}
+        </div>
+    );
+}
+
 /** What a lesson shows, as the learner will see it. */
 function LessonContent({ lesson, courseId, workspace, base, startAt = 0, onTime, quizOf, onCourseUpdated, preview = false, onSale = false, onMediaState = null, onOpenSteps = null }) {
     const fileUrl = lesson.file ? `${base}/course-files/${lesson.file.id}/content` : null;
@@ -406,15 +514,7 @@ function LessonContent({ lesson, courseId, workspace, base, startAt = 0, onTime,
             );
         case 'link':
             if (lesson.embed?.url) {
-                return (
-                    <iframe
-                        src={lesson.embed.url}
-                        title={lesson.title}
-                        allow="encrypted-media; fullscreen; picture-in-picture"
-                        allowFullScreen
-                        className="aspect-video w-full rounded-md border-0 bg-black"
-                    />
-                );
+                return <ChapteredVideoEmbed lesson={lesson} />;
             }
             return (
                 <div className="grid gap-2">

@@ -70,8 +70,22 @@ final class BuildCourseTool extends TrainingTool implements AgentToolInterface
                                         'request_id' => ['type' => 'string', 'description' => 'Requis si type=tutorial : identifiant du tuto prêt (de find_tutorials).'],
                                         'webinar_id' => ['type' => 'string', 'description' => 'Requis si type=webinar : identifiant de l’Agent Live / Onboarding / Webinaire (de find_tutorials.webinars).'],
                                         'brief' => ['type' => 'string', 'description' => 'Pour type=planned : ce que cette leçon « à produire » devra montrer (ex. vidéo animée 45 s sur…, tuto filmé dans Excel pour…).'],
-                                        'body' => ['type' => 'string', 'description' => 'Pour type=text : contenu Markdown complet de la fiche/leçon écrite.'],
-                                        'url' => ['type' => 'string', 'description' => 'Pour type=link : adresse HTTPS.'],
+                                        'body' => ['type' => 'string', 'description' => 'Pour type=text : contenu Markdown complet de la fiche/leçon écrite. Pour type=link : notes optionnelles ou chapitres horodatés (`[mm:ss] Titre — détail`).'],
+                                        'url' => ['type' => 'string', 'description' => 'Pour type=link : adresse HTTPS (YouTube, Vimeo, Loom ou page web).'],
+                                        'chapters' => [
+                                            'type' => 'array',
+                                            'description' => 'Pour type=link (vidéo YouTube/Vimeo/Loom chapitrée sans téléchargement) : chapitres cliquables permettant de sauter au bon moment dans le lecteur embarqué.',
+                                            'items' => [
+                                                'type' => 'object',
+                                                'properties' => [
+                                                    'start_s' => ['type' => 'integer', 'description' => 'Position en secondes (ex. 0, 135).'],
+                                                    'time' => ['type' => 'string', 'description' => 'Alternative lisible `mm:ss` (ex. `02:15`).'],
+                                                    'title' => ['type' => 'string', 'description' => 'Titre du chapitre.'],
+                                                    'description' => ['type' => 'string', 'description' => 'Résumé court du passage (optionnel).'],
+                                                ],
+                                                'required' => ['title'],
+                                            ],
+                                        ],
                                         'quiz' => [
                                             'type' => 'object',
                                             'description' => 'Pour type=quiz : règles et questions (`type`: single|multiple|true_false|blank, `prompt`, `choices`, `answers`).',

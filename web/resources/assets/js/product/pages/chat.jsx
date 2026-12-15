@@ -1,11 +1,12 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowUpRight, AudioLines, BookOpen, Box, Brain, Building2, Captions, Check, Clapperboard, Clock, Cloud, Download, Film, GraduationCap, Layers, ListOrdered, MessageSquare, Monitor, Palette, PauseCircle, Play, RectangleHorizontal, RectangleVertical, Square, Upload, ChevronDown, CircleAlert, CircleCheck, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, MonitorSmartphone, PanelRight, Paperclip, Plus, Radio, RotateCcw, Sparkles, WifiOff, X } from 'lucide-react';
+import { ArrowUpRight, AudioLines, BookOpen, Box, Brain, Building2, Captions, Check, Clapperboard, Clock, Cloud, Download, Film, GraduationCap, Layers, Link2, ListOrdered, MessageSquare, Monitor, Palette, PauseCircle, Play, RectangleHorizontal, RectangleVertical, Square, Upload, ChevronDown, CircleAlert, CircleCheck, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, MonitorSmartphone, PanelRight, Paperclip, Plus, Radio, RotateCcw, Sparkles, WifiOff, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
 import { ActivityProgress, CitationsBar, CompactionDivider, GeneratedMediaGallery, GeneratedSandboxFiles } from './ChatActivity';
 import { AddToCourseDialog } from './AddToCourseDialog';
+import { VideoUrlImportDialog } from './VideoUrlImportDialog';
 import { QuestionCard } from './QuestionCard';
 import { EmptyState, Forbidden, LoadError, Loading } from '../common';
 import { announceCreditsExhausted, api, canSeeTeams, cn, humanError, isCreditsExhaustedCode, requestHeaders, upload, useResource } from '../lib';
@@ -70,6 +71,7 @@ const toolLabels = () => ({
     open_questions: __('Questions waiting'),
     inspect_recorded_video: 'Vidéo enregistrée inspectée',
     watch_video: 'Visionnage vidéo IA',
+    import_video_url: 'Import de vidéo par lien',
     edit_video: __('Video retouched'),
     mount_video: __('Mount the video'),
     retouch_in_openscreen: __('Retouch in OpenScreen'),
@@ -241,7 +243,7 @@ function FolderPicker({ workspace, thread }) {
 
 /** The composer with its tray below, slightly narrower, as in the reference design. */
 
-const fileIcons = { image: FileImage, pdf: FileText, text: FileText, office: FileText, audio: FileAudio, video: FileVideo, other: File };
+const fileIcons = { image: FileImage, pdf: FileText, text: FileText, office: FileText, audio: FileAudio, video: FileVideo, video_link: Link2, other: File };
 
 const TEXT_PREVIEW_EXTS = new Set(['md', 'markdown', 'txt', 'csv', 'tsv', 'json', 'yml', 'yaml', 'xml', 'html', 'htm', 'css', 'js', 'jsx', 'ts', 'tsx', 'py', 'php', 'sql', 'log', 'ini', 'env']);
 
@@ -284,9 +286,13 @@ function fileExtensionRaw(name) {
 }
 
 function fileExtensionLabel(file) {
+    if (file?.kind === 'video_link') {
+        const src = (file?.source || '').toUpperCase();
+        return src || 'LIEN VIDÉO';
+    }
     const ext = fileExtensionRaw(file?.name);
     if (ext) return ext.toUpperCase();
-    return { image: 'IMG', pdf: 'PDF', office: 'DOC', text: 'TXT', audio: 'AUDIO', video: 'VIDÉO', other: 'FICHIER' }[file?.kind] || 'FICHIER';
+    return { image: 'IMG', pdf: 'PDF', office: 'DOC', text: 'TXT', audio: 'AUDIO', video: 'VIDÉO', video_link: 'LIEN VIDÉO', other: 'FICHIER' }[file?.kind] || 'FICHIER';
 }
 
 function fileDisplayStem(name) {
@@ -306,6 +312,8 @@ function fileStageTone(kind) {
             return { stage: 'bg-rose-100/55 dark:bg-rose-950/25', badge: 'bg-rose-500/12 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300' };
         case 'video':
             return { stage: 'bg-teal-100/55 dark:bg-teal-950/25', badge: 'bg-teal-500/12 text-teal-700 dark:bg-teal-500/20 dark:text-teal-300' };
+        case 'video_link':
+            return { stage: 'bg-rose-100/55 dark:bg-rose-950/25', badge: 'bg-rose-500/12 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300' };
         case 'text':
             return { stage: 'bg-fill-1/90 dark:bg-fill-2/45', badge: 'bg-fill-2/90 text-label-2' };
         default:
@@ -324,10 +332,12 @@ function formatBytes(bytes) {
 function FileChip({ file, onRemove, onZoom }) {
     const kind = file.kind && file.kind !== 'other' ? file.kind : inferFileKind({ name: file.name, type: file.mime_type || file.type });
     const Icon = fileIcons[kind] || File;
-    const thumb = kind === 'image' ? (file.preview || file.url) : null;
+    const thumb = kind === 'image' ? (file.preview || file.url) : (kind === 'video_link' ? file.thumbnail_url || null : null);
     const ext = fileExtensionLabel({ ...file, kind });
-    const stem = fileDisplayStem(file.name);
-    const meta = [ext, file.size > 0 ? formatBytes(file.size) : null].filter(Boolean).join(' · ');
+    const stem = kind === 'video_link' ? (file.name || 'Vidéo') : fileDisplayStem(file.name);
+    const meta = kind === 'video_link'
+        ? [ext, file.chapters_count > 0 ? `${file.chapters_count} chap.` : 'Chapitré'].filter(Boolean).join(' · ')
+        : [ext, file.size > 0 ? formatBytes(file.size) : null].filter(Boolean).join(' · ');
     const tone = fileStageTone(kind);
     const lines = Array.isArray(file.previewLines) ? file.previewLines : [];
 
@@ -2323,13 +2333,14 @@ function ArcadeChatHome({ user, workspace, currentThreadId, composer, onPickTemp
     );
 }
 
-export function Composer({ text, setText, onSend, onStop, running = false, sending = false, models, model, effort, setModel, creationMode, setCreationMode, executionTarget = 'workstation', setExecutionTarget = null, aspectRatio = null, setAspectRatio = null, targetDurationS = null, setTargetDurationS = null, selectedTemplate = null, onSelectTemplate = null, workspace, files = [], onFiles, onRemoveFile, onZoomFile, onEditLast, queued = [], onRemoveQueued, folder = null, onVoice, quote = '', onClearQuote = null, placeholderOverride = null, textareaRef = null }) {
+export function Composer({ text, setText, onSend, onStop, running = false, sending = false, models, model, effort, setModel, creationMode, setCreationMode, executionTarget = 'workstation', setExecutionTarget = null, aspectRatio = null, setAspectRatio = null, targetDurationS = null, setTargetDurationS = null, selectedTemplate = null, onSelectTemplate = null, workspace, conversationId = null, files = [], onFiles, onVideoUrlImported = null, onRemoveFile, onZoomFile, onEditLast, queued = [], onRemoveQueued, folder = null, onVoice, quote = '', onClearQuote = null, placeholderOverride = null, textareaRef = null }) {
     const innerArea = useRef(null);
     const area = textareaRef || innerArea;
     const picker = useRef(null);
     const navigate = useNavigate();
     const [plus, setPlus] = useState(false);
     const [kbOpen, setKbOpen] = useState(false);
+    const [videoUrlOpen, setVideoUrlOpen] = useState(false);
     const [active, setActive] = useState(-1);
     const [localTemplate, setLocalTemplate] = useState(null);
     const [cloudInfo, setCloudInfo] = useState(null);
@@ -2386,6 +2397,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
         : plus
             ? [
                 { key: 'files', label: __('Add files and images'), hint: __('PDF, Office, images, audio, video…'), icon: Paperclip, action: 'files' },
+                ...(workspace?.id && conversationId ? [{ key: 'video-url', label: __('Import a video from a link'), hint: __('YouTube, Loom, Vimeo, Drive, SharePoint, MP4…'), icon: Link2, action: 'video-url' }] : []),
                 ...(workspace?.id ? [{ key: 'knowledge', label: __('Add from Knowledge Base'), hint: __('SOPs, internal documents, files…'), icon: BookOpen, action: 'knowledge' }] : []),
                 ...(workspace?.id ? [{ key: 'brand-kit', label: 'Brand Kit', hint: 'Charte graphique, couleurs, polices, voix', icon: Palette, action: 'brand-kit' }] : []),
                 { key: 'inspiration', label: __('Explore inspiration'), hint: __('Templates, your tutorials, examples'), icon: Lightbulb, action: 'inspiration' },
@@ -2403,6 +2415,8 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
         setPlus(false);
         if (item.action === 'files') {
             picker.current?.click();
+        } else if (item.action === 'video-url') {
+            setVideoUrlOpen(true);
         } else if (item.action === 'knowledge') {
             setKbOpen(true);
         } else if (item.action === 'brand-kit') {
@@ -2627,6 +2641,15 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                 onOpenChange={setKbOpen}
                 workspace={workspace}
                 onAttachFiles={(list) => onFiles?.(list)}
+            />
+        )}
+        {workspace?.id && conversationId && (
+            <VideoUrlImportDialog
+                open={videoUrlOpen}
+                onOpenChange={setVideoUrlOpen}
+                workspace={workspace}
+                conversationId={conversationId}
+                onImported={(data) => onVideoUrlImported?.(data)}
             />
         )}
         </>
@@ -3349,8 +3372,28 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 selectedTemplate={selectedTemplate}
                 onSelectTemplate={setSelectedTemplate}
                 workspace={workspace}
+                conversationId={id}
                 files={files}
                 onFiles={addFiles}
+                onVideoUrlImported={(data) => {
+                    const imported = data?.file;
+                    if (!imported?.id) return;
+                    const key = `url-${imported.id}-${Date.now()}`;
+                    setFiles((now) => [...now, {
+                        key,
+                        id: imported.id,
+                        name: imported.name,
+                        kind: imported.kind,
+                        media_type: imported.media_type,
+                        size: imported.size,
+                        url: imported.url,
+                        source: imported.source || data.source,
+                        thumbnail_url: imported.thumbnail_url || data.thumbnail_url || null,
+                        chapters_count: imported.chapters_count ?? (data.chapters?.length || 0),
+                        has_transcript: Boolean(imported.has_transcript ?? data.has_transcript),
+                        uploading: false,
+                    }]);
+                }}
                 onRemoveFile={(key) => setFiles((now) => {
                     const target = now.find((f) => f.key === key);
                     if (target?.preview) URL.revokeObjectURL(target.preview);

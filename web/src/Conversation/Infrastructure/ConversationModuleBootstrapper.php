@@ -27,6 +27,7 @@ use Conversation\Application\Tools\CreateTrainingRequestTool;
 use Conversation\Application\Tools\FindTutorialsTool;
 use Conversation\Application\Tools\GetReplayDiffTool;
 use Conversation\Application\Tools\ImportMediaToProjectTool;
+use Conversation\Application\Tools\ImportVideoUrlTool;
 use Conversation\Application\Tools\InspectRecordedVideoTool;
 use Conversation\Application\Tools\ListAppEndpointsTool;
 use Conversation\Application\Tools\PublishCourseTool;
@@ -147,6 +148,8 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         SynthesizeWebinarInsightsTool::class,
         // Modular Video Vision Engine (Astra 6.3 / OpenRouter / Claude — native audio, temporal zoom, persistent mode).
         WatchVideoTool::class,
+        // Video-by-URL importer (Direct/Cloud links, best-effort YouTube/Vimeo download, or chaptered embed).
+        ImportVideoUrlTool::class,
     ];
 
     public function __construct(

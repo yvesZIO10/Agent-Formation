@@ -35,6 +35,7 @@ class ConversationAttachments
     public const MULTIPART_PART_BYTES = 8 * 1024 * 1024;
     public const MULTIPART_MAX_BYTES = 2 * 1024 * 1024 * 1024;
     public const MEDIA_S3_STORAGE = 'media_s3';
+    public const VIDEO_LINK_MIME = 'application/vnd.demobox.video-link+json';
 
     /** What Claude takes as an image or a document, under the limits of the API. */
     private const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
@@ -93,11 +94,87 @@ class ConversationAttachments
         return $attachment;
     }
 
+    /**
+     * Streams a local file (e.g. downloaded from a direct/cloud/YouTube URL) into MediaStore S3
+     * (O(1) RAM) when available, or PrivateStorage when smaller than MAX_BYTES.
+     */
+    public function storeFromLocalFile(
+        ConversationEntity $conversation,
+        string $localPath,
+        string $name,
+        string $mediaType,
+    ): ConversationAttachmentEntity {
+        $size = (int) @filesize($localPath);
+        if ($size <= 0) {
+            throw new RuntimeException('Le fichier vidéo est vide.');
+        }
+
+        $workspace = $conversation->getWorkspace();
+        if ($this->mediaStore !== null && $this->mediaStore->isConfigured()) {
+            $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+            $suffix = preg_match('/^[a-z0-9]{1,8}$/', $ext) === 1 ? '.' . $ext : '.mp4';
+            $objectKey = sprintf('conversations/%s/%s%s', $workspace->getId(), bin2hex(random_bytes(16)), $suffix);
+            $this->mediaStore->putFile($objectKey, $localPath, $mediaType);
+
+            return $this->storeFromMediaStore($conversation, $objectKey, $name, $mediaType, $size);
+        }
+
+        if ($size > self::MAX_BYTES) {
+            throw new RuntimeException('Cette vidéo dépasse 95 Mo et le stockage objet n’est pas configuré.');
+        }
+
+        $contents = (string) @file_get_contents($localPath);
+        if ($contents === '') {
+            throw new RuntimeException('Impossible de lire le fichier vidéo importé.');
+        }
+
+        $key = sprintf('conversations/%s/%s', $workspace->getId(), bin2hex(random_bytes(16)));
+        $this->storage->write($key, $contents);
+
+        $file = new FileEntity($workspace, new Storage(PrivateStorageInterface::LOOKUP_KEY), new ObjectKey($key), new Url(null), new Size(strlen($contents)));
+        $this->em->persist($file);
+        $attachment = new ConversationAttachmentEntity($conversation, $file, $name, $mediaType, self::kindOf($name, $mediaType), strlen($contents));
+        $this->em->persist($attachment);
+        $this->em->flush();
+
+        return $attachment;
+    }
+
+    /**
+     * Stores an external chaptered video link (`embed_chapters` mode, zero video download) with its
+     * structured JSON metadata and pre-cached Markdown dossier for the chat agent.
+     *
+     * @param array<string,mixed> $metadata
+     */
+    public function storeVideoLink(
+        ConversationEntity $conversation,
+        string $title,
+        array $metadata,
+        string $dossierMarkdown,
+    ): ConversationAttachmentEntity {
+        $json = json_encode($metadata, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}';
+        $workspace = $conversation->getWorkspace();
+        $key = sprintf('conversations/%s/%s.json', $workspace->getId(), bin2hex(random_bytes(16)));
+        $this->storage->write($key, $json);
+
+        $file = new FileEntity($workspace, new Storage(PrivateStorageInterface::LOOKUP_KEY), new ObjectKey($key), new Url(null), new Size(strlen($json)));
+        $this->em->persist($file);
+
+        $cleanName = mb_substr(trim($title) !== '' ? trim($title) : 'Vidéo externe', 0, 220);
+        $attachment = new ConversationAttachmentEntity($conversation, $file, $cleanName, self::VIDEO_LINK_MIME, 'video_link', strlen($json));
+        $attachment->keepText(mb_convert_encoding($dossierMarkdown, 'UTF-8', 'UTF-8'));
+        $this->em->persist($attachment);
+        $this->em->flush();
+
+        return $attachment;
+    }
+
     public static function kindOf(string $name, string $mediaType): string
     {
         $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
 
         return match (true) {
+            $mediaType === self::VIDEO_LINK_MIME => 'video_link',
             in_array($mediaType, self::IMAGE_TYPES, true) => 'image',
             $mediaType === 'application/pdf' => 'pdf',
             isset(self::OFFICE_PARTS[$extension]) => 'office',
@@ -156,6 +233,20 @@ class ConversationAttachments
                         . "2. Utiliser comme référence de style pour créer un film (`watch_video` avec `mode=\"reference\"` ou `import_media_to_project` avec `as_reference=true`)\n"
                         . "3. Juste analyser la vidéo (`watch_video` avec `mode=\"analyze\"`).\n"
                         . "Si le créateur a déjà clairement exprimé son choix, lance directement `watch_video` avec `attachment_id=\"" . $attachment->getId() . "\"` et le `mode` correspondant."
+                    )];
+                case 'video_link':
+                    $dossier = trim((string) ($attachment->getText() ?? ''));
+                    if ($dossier === '') {
+                        $dossier = $this->read($attachment);
+                    }
+
+                    return [$this->text(
+                        sprintf(
+                            "Lien vidéo embarqué joint par le créateur : « %s » (attachment_id=%s, mode lecteur chapitré sans téléchargement).\n\n%s",
+                            $attachment->getName(),
+                            (string) $attachment->getId(),
+                            mb_substr($dossier, 0, self::TEXT_MAX_CHARS),
+                        )
                     )];
                 case 'text':
                 case 'office':

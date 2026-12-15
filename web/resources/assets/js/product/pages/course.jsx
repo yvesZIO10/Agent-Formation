@@ -406,7 +406,7 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
             simulation: { request_id: picked[0]?.request_id, pass_percent: Number(passPercent) || 80 },
             text: { body },
             planned: { brief },
-            link: { url },
+            link: { url, body },
             video: { file_id: file?.id },
             audio: { file_id: file?.id, downloadable },
             document: { file_id: file?.id, downloadable },
@@ -634,16 +634,32 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
                         </div>
                     )}
                     {activeType === 'link' && (
-                        <Field
-                            label={__('Address')}
-                            name="url"
-                            type="url"
-                            defaultValue={lesson.url ?? ''}
-                            required
-                            maxLength={2000}
-                            placeholder="https://"
-                            hint={__('A YouTube or Vimeo video plays in the page. Another page opens in a frame, or in a new tab if its site refuses.')}
-                        />
+                        <div className="grid gap-3">
+                            <Field
+                                label={__('Address')}
+                                name="url"
+                                type="url"
+                                defaultValue={lesson.url ?? ''}
+                                required
+                                maxLength={2000}
+                                placeholder="https://"
+                                hint={__('A YouTube, Vimeo, or Loom video plays in the page. Another page opens in a frame, or in a new tab if its site refuses.')}
+                            />
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="lesson-link-chapters">{__('Chapters & notes (optional)')}</Label>
+                                <Textarea
+                                    id="lesson-link-chapters"
+                                    rows={5}
+                                    value={body}
+                                    onChange={(e) => setBody(e.target.value)}
+                                    maxLength={60000}
+                                    placeholder={"[00:00] Introduction — Présentation rapide\n[02:15] Réglage — Points de vigilance"}
+                                />
+                                <p className="text-xs text-muted-foreground">
+                                    {__('Add one timestamped chapter per line (e.g. [02:15] Title) so learners can jump directly to each key moment.')}
+                                </p>
+                            </div>
+                        </div>
                     )}
                     {activeType === 'webinar' && (
                         <div className="grid gap-2">

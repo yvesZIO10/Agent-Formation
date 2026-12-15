@@ -25,7 +25,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[ORM\Table(name: 'conversation_attachment')]
 class ConversationAttachmentEntity implements WorkspaceScoped
 {
-    public const KINDS = ['image', 'pdf', 'text', 'office', 'audio', 'video', 'other'];
+    public const KINDS = ['image', 'pdf', 'text', 'office', 'audio', 'video', 'video_link', 'other'];
 
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]
     private Id $id;
