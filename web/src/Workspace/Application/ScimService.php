@@ -739,7 +739,7 @@ final class ScimService
 
             // Check owned non-personal workspaces (owners have no workspace_membership row for workspaces they own).
             $otherOwner = $db->fetchOne(
-                'SELECT 1 FROM workspace WHERE owner_id = ? AND id <> ? AND is_personal = 0 LIMIT 1',
+                'SELECT 1 FROM workspace WHERE owner_id = ? AND id <> ? AND kind <> \'personal\' LIMIT 1',
                 [$uidBin, $wsBin],
                 [ParameterType::BINARY, ParameterType::BINARY],
             );

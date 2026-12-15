@@ -20,6 +20,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'video_vision_job')]
+#[ORM\Index(name: 'idx_vvj_status_updated', columns: ['status', 'updated_at'])]
 class VideoVisionJobEntity implements WorkspaceScoped
 {
     public const MODE_TRAINING = 'training';

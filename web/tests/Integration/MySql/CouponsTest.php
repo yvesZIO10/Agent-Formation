@@ -46,10 +46,10 @@ final class CouponsTest extends PaystackTestCase
             'a last day gone' => ['code' => 'PASSE', 'percent' => 20, 'ends_on' => '2020-01-01'],
             'no use' => ['code' => 'AUCUN', 'percent' => 20, 'max_uses' => 0],
         ] as $case => $body) {
-            $answer = $this->request('POST', $coupons, $this->c->creator, $body);
+            $answer = $this->request('POST', $coupons, $this->c->owner, $body);
             self::assertSame([422, 'invalid_coupon'], [$answer->getStatusCode(), $this->json($answer)['code'] ?? null], $case);
         }
-        $made = $this->json($this->request('POST', $coupons, $this->c->creator, ['code' => 'rentree20', 'percent' => 20, 'ends_on' => date('Y-m-d'), 'max_uses' => 2]))['data'];
+        $made = $this->json($this->request('POST', $coupons, $this->c->owner, ['code' => 'rentree20', 'percent' => 20, 'ends_on' => date('Y-m-d'), 'max_uses' => 2]))['data'];
         self::assertSame([['RENTREE20', 20, date('Y-m-d'), 2, 0, true]], array_map(static fn(array $c): array => [$c['code'], $c['percent'], $c['ends_on'], $c['max_uses'], $c['uses'], $c['valid']], $made));
         self::assertSame(422, $this->request('POST', $coupons, $this->c->admin, ['code' => 'RENTREE20', 'percent' => 10])->getStatusCode(), 'one code a course');
 
@@ -69,7 +69,7 @@ final class CouponsTest extends PaystackTestCase
         $other = $this->company('autre');
         [, $excel] = $this->onSale($other, 'Filtrer un tableau', 5000);
         $coupons = "/api/workspaces/{$this->c->id()}/courses/$course/listing/coupons";
-        $this->request('POST', $coupons, $this->c->creator, ['code' => 'RENTREE20', 'percent' => 33, 'max_uses' => 1]);
+        $this->request('POST', $coupons, $this->c->owner, ['code' => 'RENTREE20', 'percent' => 33, 'max_uses' => 1]);
 
         // Seen in the basket: the course it belongs to only, the reduction rounded down for the buyer.
         $cards = $this->json($this->request('GET', "/api/market/cards?ids=$word,$excel&coupon=rentree20", null))['data'];
@@ -95,7 +95,7 @@ final class CouponsTest extends PaystackTestCase
         self::assertSame(201, $this->request('POST', '/api/market/purchases', $next, ['listings' => [$word]])->getStatusCode());
 
         // Deleted: the purchase keeps what it paid.
-        $this->request('DELETE', "$coupons/" . $this->json($this->request('GET', $coupons, $this->c->creator))['data'][0]['id'], $this->c->creator);
+        $this->request('DELETE', "$coupons/" . $this->json($this->request('GET', $coupons, $this->c->owner))['data'][0]['id'], $this->c->owner);
         self::assertSame([], $this->json($this->request('GET', $coupons, $this->c->creator))['data']);
         self::assertSame([10050, 0], array_map('intval', array_values($this->connection()->fetchAssociative('SELECT MIN(price), COUNT(coupon_id) FROM purchase_item WHERE list_price = 15000'))));
     }
@@ -104,7 +104,7 @@ final class CouponsTest extends PaystackTestCase
     {
         [$course, $word] = $this->onSale($this->c, 'Insérer un tableau', 15000);
         $coupons = "/api/workspaces/{$this->c->id()}/courses/$course/listing/coupons";
-        $this->request('POST', $coupons, $this->c->creator, ['code' => 'FLASH', 'percent' => 50, 'ends_on' => date('Y-m-d')]);
+        $this->request('POST', $coupons, $this->c->owner, ['code' => 'FLASH', 'percent' => 50, 'ends_on' => date('Y-m-d')]);
         self::assertSame(7500, $this->json($this->request('GET', "/api/market/cards?ids=$word&coupon=FLASH", null))['data'][0]['price']);
         $this->connection()->executeStatement('UPDATE listing_coupon SET ends_at = ?', [time() - 1]);
         self::assertSame(422, $this->request('GET', "/api/market/cards?ids=$word&coupon=FLASH", null)->getStatusCode());
@@ -131,7 +131,7 @@ final class CouponsTest extends PaystackTestCase
         self::assertSame(200, $this->request('PATCH', $path, $company->creator, ['status' => 'published'])->getStatusCode());
         $this->request('POST', '/admin/api/market/categories', $this->root, ['name' => 'Bureautique']);
         $category = array_column($this->json($this->request('GET', '/admin/api/market/categories', $this->root))['data'], 'id', 'name')['Bureautique'];
-        $this->request('PUT', "$path/listing", $company->creator, ['price' => $price, 'category' => $category, 'pitch' => 'Apprendre.']);
+        $this->request('PUT', "$path/listing", $company->owner, ['price' => $price, 'category' => $category, 'pitch' => 'Apprendre.']);
         $sheet = $this->json($this->request('POST', "$path/listing/submit", $company->owner))['data']['id'];
         self::assertSame(200, $this->request('POST', "/admin/api/market/listings/$sheet/approve", $this->root, [])->getStatusCode());
 

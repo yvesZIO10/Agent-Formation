@@ -68,7 +68,7 @@ class LiveVoices
      */
     public function signal(string $id, bool $end, ?UserEntity $caller = null): bool
     {
-        return $this->settleSignal($id, $end, null, $caller, requireMatchingUserWhenOwned: true);
+        return $this->settleSignal($id, $end, null, $caller, requireMatchingUserWhenOwned: $caller !== null);
     }
 
     /**

@@ -124,19 +124,7 @@ final class WorkspaceSsoService
         if ($user->getRole() === Role::ADMIN) {
             return null;
         }
-        $email = strtolower(trim($user->getEmail()->value));
-        $domain = str_contains($email, '@') ? substr($email, strpos($email, '@') + 1) : '';
-
-        return $this->scope->global(function () use ($user, $domain): ?string {
-            // Never allow another tenant's SSO config to lock out the owner of any non-personal workspace.
-            $ownsCompany = (bool) $this->em->getConnection()->fetchOne(
-                'SELECT 1 FROM workspace WHERE owner_id = ? AND is_personal = 0 LIMIT 1',
-                [$user->getId()->getValue()->getBytes()],
-            );
-            if ($ownsCompany) {
-                return null;
-            }
-
+        return $this->scope->global(function () use ($user): ?string {
             /** @var list<WorkspaceSsoConfigEntity> $configs */
             $configs = $this->em->getRepository(WorkspaceSsoConfigEntity::class)->findBy([
                 'enabled' => true,
@@ -162,14 +150,11 @@ final class WorkspaceSsoService
                 if ($m === null) {
                     continue;
                 }
-                $domainMatches = $domain !== '' && in_array($domain, $config->getAllowedDomains(), true);
-                if ($domainMatches || $m->getOrigin() !== WorkspaceMembershipOrigin::LOCAL) {
-                    $providerName = $config->getProvider() === WorkspaceSsoConfigEntity::PROVIDER_GOOGLE
-                        ? 'Google Workspace'
-                        : 'Microsoft Entra ID';
+                $providerName = $config->getProvider() === WorkspaceSsoConfigEntity::PROVIDER_GOOGLE
+                    ? 'Google Workspace'
+                    : 'Microsoft Entra ID';
 
-                    return "La connexion par SSO ({$providerName}) est exigée par votre organisation.";
-                }
+                return "La connexion par SSO ({$providerName}) est exigée par votre organisation.";
             }
 
             return null;
