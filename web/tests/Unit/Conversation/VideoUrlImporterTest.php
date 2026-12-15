@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Conversation;
 
+use Conversation\Application\VideoVisionAssetBridge;
 use Conversation\Infrastructure\VideoUrlImporter;
 use Learning\Application\Courses;
 use Learning\Domain\Entities\CourseSectionEntity;
@@ -183,5 +184,35 @@ XML;
         $lesson->link('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
         $lesson->annotateLink($formatted);
         self::assertSame($formatted, $lesson->getBody());
+    }
+
+    public function testDeconflictStepEffectsStaggersOrDropsCollidingAnnotations(): void
+    {
+        $spotlight = [
+            'kind' => 'spotlight',
+            'step' => 1,
+            'offset_ms' => 0,
+            'duration_ms' => 2400,
+            'box' => [0.36, 0.33, 0.22, 0.22],
+        ];
+        $arrow = [
+            'kind' => 'arrow',
+            'step' => 1,
+            'offset_ms' => 0,
+            'duration_ms' => 2400,
+            'from' => [0.58, 0.58],
+            'to' => [0.46, 0.44],
+        ];
+
+        // On a 5-second step, colliding spotlight + arrow are staggered sequentially (zero time overlap).
+        $staggered = VideoVisionAssetBridge::deconflictStepEffects([$spotlight, $arrow], 5000);
+        self::assertCount(2, $staggered);
+        $firstEnd = $staggered[0]['offset_ms'] + $staggered[0]['duration_ms'];
+        self::assertGreaterThanOrEqual($firstEnd + 150, $staggered[1]['offset_ms']);
+
+        // On a very short 2-second step, secondary colliding annotation is dropped cleanly.
+        $dropped = VideoVisionAssetBridge::deconflictStepEffects([$spotlight, $arrow], 2000);
+        self::assertCount(1, $dropped);
+        self::assertSame('spotlight', $dropped[0]['kind']);
     }
 }

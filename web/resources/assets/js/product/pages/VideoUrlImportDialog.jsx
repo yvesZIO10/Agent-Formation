@@ -93,7 +93,10 @@ export function VideoUrlImportDialog({ open, onOpenChange, workspace, conversati
             }
             onOpenChange(false);
         } catch (err) {
-            setError(humanError(err));
+            const detail = err?.status === 422 && typeof err?.message === 'string' && !err.message.startsWith('HTTP ')
+                ? err.message
+                : humanError(err);
+            setError(detail);
         } finally {
             setBusy(false);
         }
