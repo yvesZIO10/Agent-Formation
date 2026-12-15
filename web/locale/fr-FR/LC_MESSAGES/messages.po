@@ -50753,3 +50753,78 @@ msgstr "Pot commun de crédits inclus avec chaque siège Créateur, rechargeable
 
 msgid "Too many requests. Wait a moment before asking again."
 msgstr "Trop de requêtes en peu de temps. Patientez quelques secondes avant de réessayer."
+
+msgid "Import a video from a link"
+msgstr "Importer une vidéo par lien"
+
+msgid "YouTube, Loom, Vimeo, Drive, SharePoint, MP4…"
+msgstr "YouTube, Loom, Vimeo, Drive, SharePoint, MP4…"
+
+msgid "Click a timestamp to jump straight to that moment"
+msgstr "Cliquez sur un repère temporel pour aller directement à ce moment"
+
+msgid "A YouTube, Vimeo, or Loom video plays in the page. Another page opens in a frame, or in a new tab if its site refuses."
+msgstr "Une vidéo YouTube, Vimeo ou Loom se lit directement dans la page. Une autre page s’ouvre dans un cadre, ou dans un nouvel onglet si le site le refuse."
+
+msgid "Chapters & notes (optional)"
+msgstr "Chapitres et notes (optionnel)"
+
+msgid "Add one timestamped chapter per line (e.g. [02:15] Title) so learners can jump directly to each key moment."
+msgstr "Ajoutez un chapitre horodaté par ligne (ex. [02:15] Titre) pour que les apprenants sautent directement à chaque moment clé."
+
+msgid "HTTPS required"
+msgstr "HTTPS requis"
+
+msgid "Enterprise cloud"
+msgstr "Cloud entreprise"
+
+msgid "Direct video link"
+msgstr "Lien vidéo direct"
+
+msgid "Invalid URL"
+msgstr "Adresse invalide"
+
+msgid "Video imported in chaptered embed mode."
+msgstr "Vidéo importée en mode lecteur chapitré."
+
+msgid "Video imported."
+msgstr "Vidéo importée."
+
+msgid "Paste a YouTube, Vimeo, Loom, Google Drive, SharePoint, OneDrive, or direct video link."
+msgstr "Collez un lien YouTube, Vimeo, Loom, Google Drive, SharePoint, OneDrive ou une vidéo directe."
+
+msgid "Video URL"
+msgstr "Lien de la vidéo"
+
+msgid "Import mode"
+msgstr "Mode d’import"
+
+msgid "Full AI watching & studio editing"
+msgstr "Visionnage IA complet et montage studio"
+
+msgid "Imports the video file for deep audio+visual analysis, annotated HD screenshots, voice-over, and studio montage. Automatically falls back to chaptered embed if the platform restricts downloads."
+msgstr "Importe la vidéo pour l’analyse approfondie (image + son), les captures HD annotées, la voix off et le montage studio. Bascule automatiquement en mode chapitré si la plateforme restreint le téléchargement."
+
+msgid "Chaptered embedded player (no download)"
+msgstr "Lecteur intégré chapitré (sans téléchargement)"
+
+msgid "Keeps the video hosted on its platform, extracts public chapters and captions, and lets you build an embedded chaptered lesson, summary sheet, and quiz."
+msgstr "Conserve la vidéo sur sa plateforme, extrait les chapitres et sous-titres publics et permet de créer une leçon embarquée chapitrée, une fiche récapitulative et un quiz."
+
+msgid "Make sure the link is shared publicly (“Anyone with the link”). The video will be imported directly for AI watching and full studio editing."
+msgstr "Vérifiez que le lien est partagé en accès public (« Toute personne ayant le lien »). La vidéo sera importée directement pour le visionnage IA et le montage studio."
+
+msgid "The video file will be streamed directly into this thread for AI watching (audio + gestures), annotated captures, and full studio editing."
+msgstr "Le fichier vidéo sera importé directement dans ce fil pour le visionnage IA (son + gestes), les captures annotées et le montage studio."
+
+msgid "Reading chapters…"
+msgstr "Lecture des chapitres…"
+
+msgid "Importing video…"
+msgstr "Import de la vidéo…"
+
+msgid "Link chaptered video"
+msgstr "Lier la vidéo chapitrée"
+
+msgid "Import video"
+msgstr "Importer la vidéo"

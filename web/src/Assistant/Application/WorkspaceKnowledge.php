@@ -8,6 +8,7 @@ use Agent\Infrastructure\MediaStore;
 use Assistant\Infrastructure\Embeddings;
 use Assistant\Infrastructure\FileTexts;
 use Assistant\Infrastructure\WorkspaceQdrant;
+use Conversation\Infrastructure\VideoUrlImporter;
 use DateTimeImmutable;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
@@ -107,6 +108,7 @@ class WorkspaceKnowledge
         #[Inject('config.dirs.root')]
         private string $root,
         private ?LoggerInterface $logger = null,
+        private ?VideoUrlImporter $videoUrlImporter = null,
     ) {
     }
 
@@ -1592,6 +1594,50 @@ class WorkspaceKnowledge
      */
     private function crawlUrl(string $url): array
     {
+        // Dedicated video-platform extraction (YouTube, Vimeo, Loom): clean title, chapters & public captions
+        // instead of noisy SPA HTML chrome.
+        if ($this->videoUrlImporter !== null && str_starts_with(strtolower($url), 'https://')) {
+            try {
+                $classified = VideoUrlImporter::classify($url);
+                if ($classified['supports_embed']) {
+                    $meta = $this->videoUrlImporter->fetchExternalVideoMetadata($url);
+                    $parts = [$meta['title']];
+                    if ($meta['author'] !== null) {
+                        $parts[] = 'Auteur : ' . $meta['author'];
+                    }
+                    if ($meta['chapters'] !== []) {
+                        $parts[] = "Chapitres :\n" . implode("\n", array_map(
+                            static fn(array $c): string => "[{$c['label']}] {$c['title']}",
+                            $meta['chapters'],
+                        ));
+                    }
+                    if ($meta['description'] !== '') {
+                        $parts[] = $meta['description'];
+                    }
+                    if ($meta['transcript'] !== []) {
+                        $parts[] = "Sous-titres horodatés :\n" . implode("\n", array_map(
+                            static fn(array $t): string => "[{$t['label']}] {$t['text']}",
+                            $meta['transcript'],
+                        ));
+                    }
+                    $videoText = trim(implode("\n\n", array_filter($parts, static fn(string $p): bool => trim($p) !== '')));
+                    if (mb_strlen($videoText) >= 20) {
+                        if (strlen($videoText) > self::MAX_TEXT_BYTES) {
+                            $videoText = mb_strcut($videoText, 0, self::MAX_TEXT_BYTES, 'UTF-8');
+                        }
+
+                        return [
+                            'title' => mb_substr($meta['title'], 0, 255),
+                            'text' => $videoText,
+                            'mime' => 'text/markdown',
+                        ];
+                    }
+                }
+            } catch (Throwable) {
+                // Fall through to generic HTML crawl below.
+            }
+        }
+
         $request = $this->requests->createRequest('GET', $url)
             ->withHeader('User-Agent', 'AgentFormationKnowledgeBot/1.0 (+https://agent-formation.com)')
             ->withHeader('Accept', 'text/html,text/plain,text/markdown,application/json;q=0.9,*/*;q=0.5');

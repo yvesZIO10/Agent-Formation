@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
     ArrowDown, ArrowUp, Check, CircleAlert, CircleCheck, Clock, Copy, CornerDownRight, FilePen, Info, Loader2, Mic, Pencil, Plus, RotateCcw, Sparkles, Square, ThumbsDown, ThumbsUp, X,
 } from 'lucide-react';
@@ -1834,48 +1835,89 @@ export function ChatDictation({
 
 const PANEL_MAX = 320;
 
-/** Shared floating `+` / `/` command & quick-action panel anchored to any ChatComposer (auto-flips above/below). */
+/** Shared floating `+` / `/` command & quick-action panel anchored to any ChatComposer (portaled, auto-flips above/below). */
 export function ChatComposerPanel({ items, active, onChoose, onHover }) {
+    const anchor = useRef(null);
     const panel = useRef(null);
-    const [place, setPlace] = useState({ above: false, height: PANEL_MAX });
+    const [place, setPlace] = useState({
+        ready: false,
+        above: false,
+        top: null,
+        bottom: null,
+        left: 0,
+        width: 0,
+        height: PANEL_MAX,
+    });
+
     useLayoutEffect(() => {
+        const host = anchor.current?.parentElement;
+        if (!host) {
+            return undefined;
+        }
         const measure = () => {
-            const box = panel.current?.parentElement?.getBoundingClientRect();
-            if (!box) {
+            const box = host.getBoundingClientRect();
+            if (!box || box.width === 0) {
                 return;
             }
-            const naturalHeight = panel.current?.scrollHeight || Math.min(PANEL_MAX, Math.max(120, items.length * 40 + 16));
+            const estimated = Math.min(PANEL_MAX, Math.max(96, items.length * 40 + 20));
+            const naturalHeight = panel.current?.scrollHeight
+                ? Math.min(PANEL_MAX, panel.current.scrollHeight)
+                : estimated;
+            const gap = 8;
+            const margin = 12;
             const pos = computePopdownPlacement(box, {
                 width: box.width,
                 height: naturalHeight,
                 maxHeight: PANEL_MAX,
                 preferredSide: 'bottom',
-                gap: 8,
-                margin: 12,
+                gap,
+                margin,
             });
-            setPlace({ above: pos.side === 'top', height: pos.maxHeight });
+            const above = pos.side === 'top';
+            const vh = window.innerHeight;
+            setPlace({
+                ready: true,
+                above,
+                top: above ? null : Math.round(box.bottom + gap),
+                bottom: above ? Math.round(vh - box.top + gap) : null,
+                left: Math.round(pos.left),
+                width: Math.round(box.width),
+                height: pos.maxHeight,
+            });
         };
         measure();
+        const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+        ro?.observe(host);
         window.addEventListener('resize', measure);
         window.addEventListener('scroll', measure, true);
         return () => {
+            ro?.disconnect();
             window.removeEventListener('resize', measure);
             window.removeEventListener('scroll', measure, true);
         };
     }, [items.length]);
-    return (
+
+    const content = (
         <div
             ref={panel}
+            onMouseDown={(e) => e.preventDefault()}
             className={cn(
-                'motion-menu chat-scroll scroll-rounded absolute inset-x-0 z-30 overflow-y-auto rounded-2xl bg-surface px-1.5 shadow-float ring-1 ring-stroke [--scroll-corner:1rem]',
-                place.above ? 'bottom-full mb-2 origin-bottom' : 'top-full mt-2 origin-top',
+                'motion-menu chat-scroll scroll-rounded @container fixed z-50 overflow-y-auto rounded-2xl border border-stroke bg-surface p-1.5 shadow-float [--scroll-corner:1rem]',
+                place.above ? 'origin-bottom' : 'origin-top',
             )}
-            style={{ maxHeight: place.height }}
+            style={{
+                top: place.top ?? undefined,
+                bottom: place.bottom ?? undefined,
+                left: place.left,
+                width: place.width || undefined,
+                maxHeight: place.height,
+                visibility: place.ready ? 'visible' : 'hidden',
+            }}
             data-state="open"
             role="listbox"
         >
             {items.map((item, index) => (item.section ? (
-                <p key={`s-${item.section}`} className="px-2.5 pt-2 pb-1 text-xs text-label-3">{item.section}</p>
+                <p key={`s-${item.section}`} className={cn('px-2.5 pb-1 text-xs text-label-3', index === 0 ? 'pt-1' : 'pt-2')}>{item.section}</p>
             ) : (
                 <button
                     key={item.key}
@@ -1896,6 +1938,13 @@ export function ChatComposerPanel({ items, active, onChoose, onHover }) {
                 </button>
             )))}
         </div>
+    );
+
+    return (
+        <>
+            <span ref={anchor} className="hidden" aria-hidden />
+            {typeof document !== 'undefined' ? createPortal(content, document.body) : content}
+        </>
     );
 }
 

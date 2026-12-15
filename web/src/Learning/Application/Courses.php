@@ -276,7 +276,14 @@ class Courses
                         $made[] = $lesson;
                     } elseif ($type === LessonEntity::LINK) {
                         $lesson = new LessonEntity($section, LessonEntity::LINK, $lTitle, $i);
-                        $this->fill($lesson, ['url' => is_string($item['url'] ?? null) ? $item['url'] : ''], true);
+                        $linkPayload = ['url' => is_string($item['url'] ?? null) ? $item['url'] : ''];
+                        if (is_array($item['chapters'] ?? null)) {
+                            $linkPayload['chapters'] = $item['chapters'];
+                        }
+                        if (is_string($item['body'] ?? null)) {
+                            $linkPayload['body'] = $item['body'];
+                        }
+                        $this->fill($lesson, $linkPayload, true);
                         $made[] = $lesson;
                     } elseif ($type === LessonEntity::QUIZ) {
                         $lesson = new LessonEntity($section, LessonEntity::QUIZ, $lTitle !== '' ? $lTitle : 'Quiz', $i);
@@ -361,7 +368,12 @@ class Courses
                     $lesson->getVideo() !== null => $lessonCopy->show($lesson->getVideo()),
                     $lesson->getType() === LessonEntity::TEXT => $lessonCopy->write((string) $lesson->getBody()),
                     $lesson->getType() === LessonEntity::PLANNED => $lessonCopy->plan((string) $lesson->getBody()),
-                    $lesson->getType() === LessonEntity::LINK => $lessonCopy->link((string) $lesson->getUrl()),
+                    $lesson->getType() === LessonEntity::LINK => (static function (LessonEntity $src, LessonEntity $dst): void {
+                        $dst->link((string) $src->getUrl());
+                        if ($src->getBody() !== null && trim($src->getBody()) !== '') {
+                            $dst->annotateLink($src->getBody());
+                        }
+                    })($lesson, $lessonCopy),
                     $lesson->getFile() !== null => $lessonCopy->attach($lesson->getFile()),
                     $lesson->getType() === LessonEntity::QUIZ => $this->quizzes->copy($lesson, $lessonCopy),
                     $lesson->getType() === LessonEntity::ROLEPLAY => $this->roleplays->copy($lesson, $lessonCopy),
@@ -869,6 +881,14 @@ class Courses
                 if ($new || $given('url')) {
                     $lesson->link(is_string($input['url'] ?? null) ? $input['url'] : '');
                 }
+                if ($given('chapters') || $given('body')) {
+                    $notes = is_string($input['body'] ?? null) ? $input['body'] : '';
+                    if ($given('chapters') && is_array($input['chapters'])) {
+                        $lesson->annotateLink(self::formatLinkChaptersBody($input['chapters'], $notes));
+                    } else {
+                        $lesson->annotateLink($notes);
+                    }
+                }
                 break;
             case LessonEntity::QUIZ:
                 if ($new || $given('quiz')) {
@@ -1042,7 +1062,12 @@ class Courses
             // Its rules only: the questions and their answers are read by the editor alone (Quizzes::view).
             LessonEntity::QUIZ => ['quiz' => $this->quizzes->rules($this->quizzes->of($lesson))],
             LessonEntity::ROLEPLAY => ['roleplay' => $this->roleplays->summary($lesson)],
-            LessonEntity::LINK => ['url' => (string) $lesson->getUrl(), 'embed' => self::embed((string) $lesson->getUrl())],
+            LessonEntity::LINK => [
+                'url' => (string) $lesson->getUrl(),
+                'embed' => self::embed((string) $lesson->getUrl()),
+                'body' => (string) ($lesson->getBody() ?? ''),
+                'chapters' => self::parseLinkChapters($lesson->getBody()),
+            ],
             LessonEntity::AUDIO, LessonEntity::DOCUMENT => $file === null ? [] : [
                 'file' => $this->files->view($file),
                 'duration_ms' => $file->getDurationMs(),
@@ -1092,7 +1117,120 @@ class Courses
         if (in_array($host, ['vimeo.com', 'player.vimeo.com'], true) && preg_match('#/(\d{5,12})(/|$)#', $path, $m) === 1) {
             return ['kind' => 'vimeo', 'url' => "https://player.vimeo.com/video/{$m[1]}"];
         }
+        if ($host === 'loom.com' && preg_match('#^/(share|embed)/([A-Za-z0-9]{16,48})#', $path, $m) === 1) {
+            return ['kind' => 'loom', 'url' => "https://www.loom.com/embed/{$m[2]}"];
+        }
 
         return ['kind' => 'page', 'url' => null];
+    }
+
+    /**
+     * Parses timestamped chapters from a `link` lesson's Markdown body:
+     * supports `[00:00] Titre — description`, `- [02:15] Titre`, `02:15 - Titre`, `1:05:10 Titre`.
+     *
+     * @return list<array{start_s: int, label: string, title: string, description: string}>
+     */
+    public static function parseLinkChapters(?string $body): array
+    {
+        if ($body === null || trim($body) === '') {
+            return [];
+        }
+
+        $lines = preg_split('/\R/u', $body) ?: [];
+        $chapters = [];
+        $seen = [];
+
+        foreach ($lines as $line) {
+            $trimmed = trim($line);
+            if ($trimmed === '') {
+                continue;
+            }
+            if (preg_match('/^(?:[-•*]\s*)?`?[\[(]?(\d{1,2}:\d{2}(?::\d{2})?)[\])]?`?\s*(?:[-–—:|]\s*)?(.+)$/u', $trimmed, $m) !== 1) {
+                continue;
+            }
+            $parts = array_map('intval', explode(':', $m[1]));
+            $seconds = match (count($parts)) {
+                2 => ($parts[1] < 60) ? ($parts[0] * 60 + $parts[1]) : null,
+                3 => ($parts[1] < 60 && $parts[2] < 60) ? ($parts[0] * 3600 + $parts[1] * 60 + $parts[2]) : null,
+                default => null,
+            };
+            if ($seconds === null || isset($seen[$seconds])) {
+                continue;
+            }
+            $rest = trim($m[2]);
+            if ($rest === '') {
+                continue;
+            }
+            $title = $rest;
+            $description = '';
+            if (preg_match('/^(.+?)\s+[—–-]\s+(.+)$/u', $rest, $split) === 1) {
+                $title = trim($split[1]);
+                $description = trim($split[2]);
+            }
+            $title = trim(preg_replace('/\*\*([^*]+)\*\*/', '$1', $title) ?: $title);
+            if ($title === '') {
+                continue;
+            }
+            $seen[$seconds] = true;
+            $h = intdiv($seconds, 3600);
+            $min = intdiv($seconds % 3600, 60);
+            $sec = $seconds % 60;
+            $chapters[] = [
+                'start_s' => $seconds,
+                'label' => $h > 0 ? sprintf('%d:%02d:%02d', $h, $min, $sec) : sprintf('%02d:%02d', $min, $sec),
+                'title' => mb_substr($title, 0, 140),
+                'description' => mb_substr($description, 0, 400),
+            ];
+        }
+
+        usort($chapters, static fn(array $a, array $b): int => $a['start_s'] <=> $b['start_s']);
+
+        return array_slice($chapters, 0, 40);
+    }
+
+    /**
+     * Formats structured chapter items + optional Markdown notes into clean `LessonEntity::LINK` body text.
+     *
+     * @param array<int,mixed> $chapters
+     */
+    public static function formatLinkChaptersBody(array $chapters, string $notes = ''): string
+    {
+        $lines = [];
+        foreach ($chapters as $ch) {
+            if (!is_array($ch)) {
+                continue;
+            }
+            $title = trim((string) ($ch['title'] ?? ''));
+            if ($title === '') {
+                continue;
+            }
+            $startS = null;
+            if (isset($ch['start_s']) && is_numeric($ch['start_s'])) {
+                $startS = max(0, (int) $ch['start_s']);
+            } elseif (isset($ch['time']) && is_string($ch['time']) && preg_match('/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/', trim($ch['time']), $m) === 1) {
+                $startS = isset($m[3]) && $m[3] !== ''
+                    ? ((int) $m[1] * 3600 + (int) $m[2] * 60 + (int) $m[3])
+                    : ((int) $m[1] * 60 + (int) $m[2]);
+            }
+            if ($startS === null) {
+                continue;
+            }
+            $h = intdiv($startS, 3600);
+            $min = intdiv($startS % 3600, 60);
+            $sec = $startS % 60;
+            $clock = $h > 0 ? sprintf('%d:%02d:%02d', $h, $min, $sec) : sprintf('%02d:%02d', $min, $sec);
+            $desc = trim((string) ($ch['description'] ?? ''));
+            $lines[] = $desc !== '' ? "- [{$clock}] **{$title}** — {$desc}" : "- [{$clock}] **{$title}**";
+        }
+
+        $parts = [];
+        if ($lines !== []) {
+            $parts[] = "### Chapitres\n" . implode("\n", $lines);
+        }
+        if (trim($notes) !== '') {
+            $parts[] = trim($notes);
+        }
+
+        return implode("\n\n", $parts);
     }
 }

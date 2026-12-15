@@ -108,10 +108,14 @@ CMD ["vendor/bin/phpunit"]
 # ==============================================================================
 FROM php-base AS app
 
-# Whisper and ffmpeg (which turns any audio or video into the 16 kHz mono WAV Whisper reads).
+# Whisper, ffmpeg (which turns any audio or video into the 16 kHz mono WAV Whisper reads),
+# and yt-dlp (best-effort public video URL import alongside direct/cloud video links).
 # Installed before COPY . . so source code edits keep these heavy layers cached.
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
-    && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg python3 ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && curl -fL --retry 3 -o /usr/local/bin/yt-dlp \
+        https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp \
+    && chmod 0755 /usr/local/bin/yt-dlp
 COPY --from=whisper-builder /usr/local/bin/whisper-cli /usr/local/bin/whisper-cli
 COPY --from=whisper-builder /opt/whisper /opt/whisper
 

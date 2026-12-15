@@ -301,6 +301,18 @@ class LessonEntity implements WorkspaceScoped
         $this->updatedAt = new DateTimeImmutable();
     }
 
+    /** Optional chapter list & Markdown summary attached to a `link` lesson (YouTube/Vimeo/Loom). */
+    public function annotateLink(string $body): void
+    {
+        $this->only(self::LINK);
+        $trimmed = trim($body);
+        if (mb_strlen($trimmed) > self::BODY_MAX) {
+            throw new InvalidArgumentException('A text has ' . self::BODY_MAX . ' characters at most.');
+        }
+        $this->body = $trimmed === '' ? null : $trimmed;
+        $this->updatedAt = new DateTimeImmutable();
+    }
+
     /** The file of an audio or a document lesson: ready, and of the kind of the lesson. */
     public function attach(CourseFileEntity $file): void
     {
