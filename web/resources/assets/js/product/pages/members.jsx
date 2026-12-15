@@ -503,10 +503,10 @@ export function PeopleHub({ activeTab = 'members' }) {
     const [inviteFocus, setInviteFocus] = useState(0);
     const [pendingTeamId, setPendingTeamId] = useState(null);
 
-    const allowedHere = activeTab === 'teams' || activeTab === 'roles' ? canViewTeams : manager;
+    const allowedHere = activeTab === 'teams' ? canViewTeams : manager;
 
     const { data, error, loading, reload } = useResource(async () => {
-        if (!canViewTeams) {
+        if (!allowedHere) {
             return null;
         }
         const [company, teamsResponse, rolesResponse] = await Promise.all([
@@ -515,7 +515,7 @@ export function PeopleHub({ activeTab = 'members' }) {
             api('GET', `/api/workspaces/${workspace.id}/roles`).catch(() => ({ data: { roles: [] } })),
         ]);
         return { company, teams: teamsResponse.data, orgRoles: rolesResponse.data?.roles || [] };
-    }, `${workspace.id}:${canViewTeams ? '1' : '0'}`);
+    }, `${workspace.id}:${allowedHere ? '1' : '0'}:${role}`);
 
     const clearPendingTeam = useCallback(() => setPendingTeamId(null), []);
 

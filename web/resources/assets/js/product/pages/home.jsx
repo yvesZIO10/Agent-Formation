@@ -3,8 +3,8 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Check, ChevronDown, ChevronUp, CreditCard, Mail, UsersRound } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { Field, FormError, LoadError, Loading, PageHeader } from '../common';
-import { api, canManage, cn, dateOf, roleLabels, useResource, useSubmit } from '../lib';
-import { useSession, useView } from '../shell';
+import { api, canManage, clearActiveView, cn, dateOf, roleLabels, useResource, useSubmit } from '../lib';
+import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Badge, Card } from '../ui/misc';
 import { LearningHome } from './learning';
@@ -29,7 +29,7 @@ function Setup({ workspace, role, whenDone = null }) {
     const { data, error, loading, reload } = useResource(() => Promise.all([
         api('GET', `/api/workspaces/${workspace.id}`),
         api('GET', `/api/workspaces/${workspace.id}/teams`),
-    ]), workspace.id);
+    ]), `${workspace.id}:${role}`);
 
     if (loading) {
         return <Loading rows={3} />;
@@ -111,6 +111,7 @@ function CreateCompany() {
     const navigate = useNavigate();
     const submission = useSubmit(async ({ name }) => {
         await api('POST', '/api/workspaces', { name });
+        clearActiveView();
         await reload();
         navigate('/app');
     });
@@ -129,9 +130,7 @@ function CreateCompany() {
 }
 
 export function Home() {
-    const { user, role, leads, workspace } = useSession();
-    // The company's setup in its own view only: the learner's view is the learner's home (the founder, 03/12).
-    const [view] = useView(user, role, leads);
+    const { user, role, workspace, view } = useSession();
 
     // The company's view starts in the chat; its setup comes first while it is not done (the founder, 03/12).
     if (!workspace.is_personal && view === 'company') {

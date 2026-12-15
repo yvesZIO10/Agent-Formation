@@ -15,6 +15,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Shared\Infrastructure\Email\EmailService;
+use Shared\Infrastructure\Notifications\Notifications;
 use Shared\Infrastructure\Security\PersistentRateLimiter;
 use User\Domain\Entities\UserEntity;
 
@@ -31,6 +32,7 @@ class CreditsRequestRequestHandler extends WorkspaceApi implements RequestHandle
         private EmailService $emails,
         private PersistentRateLimiter $limiter,
         private CanonicalPublicUrl $publicUrls,
+        private Notifications $notifications,
     ) {
     }
 
@@ -47,15 +49,25 @@ class CreditsRequestRequestHandler extends WorkspaceApi implements RequestHandle
                 errorCode: 'credits_request_sent',
             );
         }
+        $isCap = !empty(((array) $request->getParsedBody())['cap'] ?? false);
+        $memberName = trim((string) $user->getFirstName()->value . ' ' . (string) $user->getLastName()->value) ?: (string) $user->getEmail()?->value;
+        $this->notifications->notify(
+            $workspace->getOwner()->getId()->getValue()->toString(),
+            $workspace->getId()->getValue()->toString(),
+            $isCap ? 'credits_cap_request' : 'credits_request',
+            $memberName,
+            '/app/billing',
+            $workspace->getName()->value,
+        );
         $this->emails->sendTemplate(
             (string) $workspace->getOwner()->getEmail()?->value,
             '@emails/credits-request.twig',
             [
                 'workspace_name' => $workspace->getName()->value,
-                'member_name' => trim((string) $user->getFirstName()->value . ' ' . (string) $user->getLastName()->value) ?: (string) $user->getEmail()?->value,
+                'member_name' => $memberName,
                 'recharge_url' => $this->publicUrls->forPath('/app/billing'),
                 // PR 4b: the member reached their own cap, not the company its credit.
-                'cap' => !empty(((array) $request->getParsedBody())['cap'] ?? false),
+                'cap' => $isCap,
             ],
         );
 

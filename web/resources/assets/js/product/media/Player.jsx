@@ -1,12 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, Check, ChevronDown, Download, LayoutTemplate, ListVideo, Loader2, Play, TriangleAlert } from 'lucide-react';
+import { AudioLines, BookOpen, Check, ChevronDown, Download, LayoutTemplate, ListVideo, Loader2, Play, TriangleAlert } from 'lucide-react';
+import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { api, cn } from '../lib';
+import { api, cn, humanError } from '../lib';
 import { MediaControls } from './Controls';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { Tooltip } from '../ui/tooltip';
 
 const SPEEDS = ['0.5', '0.75', '1', '1.25', '1.5', '2'];
+const AUDIO_MODES = [
+    {
+        value: 'duck_original_under_voiceover',
+        label: 'Son terrain + voix off',
+        hint: 'Voix off avec sons machine préservés',
+    },
+    {
+        value: 'keep_original_only',
+        label: 'Son terrain uniquement',
+        hint: 'Bande son d’origine sans voix off',
+    },
+    {
+        value: 'replace_with_voiceover',
+        label: 'Voix off uniquement',
+        hint: 'Remplace le son d’origine',
+    },
+];
 const WAITING = ['uploading', 'processing'];
 /** The links of a playlist live five minutes: the player reads it again a little before. */
 const RELOAD_MS = 4 * 60 * 1000;
@@ -260,6 +278,7 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
     const [controlsAwake, setControlsAwake] = useState(true);
     const [menuPinned, setMenuPinned] = useState(false);
     const [guide, setGuide] = useState(false);
+    const [savingAudio, setSavingAudio] = useState(false);
     const video = useRef(null);
     const frame = useRef(null);
     const hls = useRef(null);
@@ -302,6 +321,48 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
         };
     }, [load]);
 
+    const montagePending = media?.retouch?.montage === 'pending';
+    const wasMontagePending = useRef(false);
+    useEffect(() => {
+        if (!montagePending) {
+            if (wasMontagePending.current) {
+                wasMontagePending.current = false;
+                toast.success('Mixage audio mis à jour.');
+            }
+            return undefined;
+        }
+        wasMontagePending.current = true;
+        let alive = true;
+        const timer = setInterval(async () => {
+            if (!alive) {
+                return;
+            }
+            await load();
+        }, 3000);
+        return () => {
+            alive = false;
+            clearInterval(timer);
+        };
+    }, [montagePending, load]);
+
+    const changeAudioMode = useCallback(async (nextMode) => {
+        if (!workspace || !mediaId || savingAudio || montagePending || media?.audio_mode === nextMode) {
+            return;
+        }
+        setSavingAudio(true);
+        try {
+            const { data } = await api('PUT', `/api/workspaces/${workspace.id}/media/${mediaId}/audio-mode`, {
+                audio_mode: nextMode,
+            });
+            setMedia(data);
+            toast.info('Montage audio relancé…');
+        } catch (e) {
+            toast.error(humanError(e));
+        } finally {
+            setSavingAudio(false);
+        }
+    }, [workspace, mediaId, savingAudio, montagePending, media?.audio_mode]);
+
     const ready = media?.status === 'ready';
     useEffect(() => {
         const element = video.current;
@@ -334,7 +395,7 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
             hls.current?.destroy();
             hls.current = null;
         };
-    }, [ready, media?.master_url]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [ready, media?.master_url, media?.montage_version]); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
         if (video.current) {
@@ -500,8 +561,48 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
         }
     };
 
+    const canSwitchAudioMode = inStudio && Boolean(workspace) && Boolean(media.is_ingested) && !media.is_2d && !media.is_film;
     const extraOverlayRight = (
         <>
+            {canSwitchAudioMode && (
+                <DropdownMenu modal={false} onOpenChange={setMenuPinned}>
+                    <Tooltip label={montagePending ? 'Montage audio en cours…' : 'Mode audio'} side="top">
+                        <DropdownMenuTrigger
+                            type="button"
+                            disabled={savingAudio}
+                            aria-label="Mode audio"
+                            data-testid="video-audio-mode-trigger"
+                            className={cn(OVERLAY_ICON_BTN, (montagePending || savingAudio) && 'bg-white/20 text-white')}
+                        >
+                            {montagePending || savingAudio ? <Loader2 className="animate-spin" /> : <AudioLines />}
+                        </DropdownMenuTrigger>
+                    </Tooltip>
+                    <DropdownMenuContent align="end" side="top" sideOffset={8} className="w-72 max-h-none overflow-visible">
+                        <DropdownMenuLabel className="flex items-center justify-between gap-2 whitespace-nowrap">
+                            <span>Mode audio</span>
+                            {montagePending && <span className="text-[11px] font-normal text-label-3">Montage…</span>}
+                        </DropdownMenuLabel>
+                        {AUDIO_MODES.map((opt) => {
+                            const active = media.audio_mode === opt.value;
+                            return (
+                                <DropdownMenuItem
+                                    key={opt.value}
+                                    disabled={savingAudio || montagePending}
+                                    onSelect={() => changeAudioMode(opt.value)}
+                                    data-testid={`video-audio-mode-${opt.value}`}
+                                    className="h-auto! min-h-0 items-start gap-2.5 py-2"
+                                >
+                                    <span className="grid min-w-0 flex-1 gap-0.5">
+                                        <span className="whitespace-nowrap text-xs font-medium leading-4 text-label-1">{opt.label}</span>
+                                        <span className="whitespace-nowrap text-[11px] leading-4 text-label-3">{opt.hint}</span>
+                                    </span>
+                                    {active && <Check className="mt-0.5 size-3.5 shrink-0 text-primary" />}
+                                </DropdownMenuItem>
+                            );
+                        })}
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            )}
             {inThread && onSteps && media.chapters.length > 0 && (
                 <Tooltip label={__('Steps')} side="top">
                     <button

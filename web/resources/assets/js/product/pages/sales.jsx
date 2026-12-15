@@ -121,7 +121,7 @@ export function Sales() {
     const { role, workspace } = useSession();
     const allowed = canManage(role);
     const path = `/api/workspaces/${workspace.id}`;
-    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${path}/sales`) : null), `${workspace.id}:sales`);
+    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${path}/sales`) : null), `${workspace.id}:sales:${allowed ? '1' : '0'}`);
     const [account, setAccount] = useState(undefined);
     const list = useListTools({ text: (sale) => `${sale.title} ${sale.buyer ?? ''}`, placeholder: 'Rechercher une vente : formation ou acheteur', testId: 'sales-tools' });
 

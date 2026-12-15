@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Admin\Api\Users;
 
+use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
+use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
+use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -22,6 +25,8 @@ use User\Domain\ValueObjects\Role;
 use User\Domain\ValueObjects\Status;
 use User\Domain\Entities\UserEntity;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
+use Workspace\Domain\Entities\McpTokenEntity;
+use Agent\Domain\Entities\WorkstationEntity;
 
 #[Route(path: '/[uuid:id]', method: RequestMethod::PATCH)]
 #[Route(path: '/[uuid:id]', method: RequestMethod::POST)]
@@ -37,6 +42,7 @@ class UpdateUserRequestHandler extends UserApi implements
         private Validator $validator,
         private Dispatcher $dispatcher,
         private ?SecurityAuditTrail $audit = null,
+        private ?EntityManagerInterface $em = null,
     ) {
     }
 
@@ -51,8 +57,29 @@ class UpdateUserRequestHandler extends UserApi implements
     {
         $this->validateRequest($request);
         $payload = (object) $request->getParsedBody();
+        /** @var UserEntity|null $actor */
+        $actor = $request->getAttribute(UserEntity::class);
+        $targetId = (string) $request->getAttribute('id');
 
-        $cmd = new UpdateUserCommand($request->getAttribute('id'));
+        // Prevent super-admin self-demotion or self-deactivation lockout.
+        if ($actor !== null && (string) $actor->getId()->getValue() === $targetId) {
+            if (property_exists($payload, 'role') && (int) $payload->role !== Role::ADMIN->value) {
+                throw new HttpException(
+                    message: 'Vous ne pouvez pas retirer votre propre rôle administrateur.',
+                    statusCode: StatusCode::UNPROCESSABLE_ENTITY,
+                    errorCode: 'cannot_self_demote',
+                );
+            }
+            if (property_exists($payload, 'status') && (int) $payload->status !== Status::ACTIVE->value) {
+                throw new HttpException(
+                    message: 'Vous ne pouvez pas désactiver votre propre compte.',
+                    statusCode: StatusCode::UNPROCESSABLE_ENTITY,
+                    errorCode: 'cannot_self_deactivate',
+                );
+            }
+        }
+
+        $cmd = new UpdateUserCommand($targetId);
 
         if (property_exists($payload, 'first_name')) {
             $cmd->setFirstName($payload->first_name);
@@ -96,11 +123,30 @@ class UpdateUserRequestHandler extends UserApi implements
         }
 
         if (
+            property_exists($payload, 'status')
+            && (int) $payload->status !== Status::ACTIVE->value
+            && $this->em !== null
+        ) {
+            /** @var list<WorkstationEntity> $workstations */
+            $workstations = $this->em->getRepository(WorkstationEntity::class)->findBy(['user' => $user]);
+            foreach ($workstations as $wsDev) {
+                $wsDev->revoke();
+            }
+            /** @var list<McpTokenEntity> $oauthTokens */
+            $oauthTokens = $this->em->getRepository(McpTokenEntity::class)->findBy([
+                'createdBy' => $user,
+                'grantType' => McpTokenEntity::GRANT_OAUTH,
+            ]);
+            foreach ($oauthTokens as $tok) {
+                $tok->revoke();
+            }
+            $this->em->flush();
+        }
+
+        if (
             property_exists($payload, 'role')
             || property_exists($payload, 'status')
         ) {
-            /** @var UserEntity|null $actor */
-            $actor = $request->getAttribute(UserEntity::class);
             $this->audit?->recordBestEffort(
                 'admin.account_change',
                 'success',

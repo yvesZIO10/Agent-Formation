@@ -19,13 +19,16 @@ use Doctrine\DBAL\ParameterType;
 use Easy\Container\Attributes\Inject;
 use Learning\Application\Catalogue;
 use Learning\Application\Certificates;
+use Learning\Application\LessonLocked;
 use Learning\Application\PurchaseAccess;
 use Ramsey\Uuid\Uuid;
 use RuntimeException;
+use Shared\Infrastructure\Tenancy\WorkspaceScope;
 use Throwable;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
+use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
 
 /**
  * The assistant of the learners (Chantier 5: unified on `AgentRuntime` + `LlmGateway`).
@@ -59,7 +62,26 @@ final class LearnerAssistant
         private WorkspaceMembershipRepositoryInterface $memberships,
         #[Inject(WorkspaceKnowledge::class)]
         private ?WorkspaceKnowledge $workspaceKnowledge = null,
+        #[Inject(WorkspaceScope::class)]
+        private ?WorkspaceScope $scope = null,
     ) {
+    }
+
+    /**
+     * Effective role of the user inside this workspace, honoring Learner view (`X-DemoBox-View: learner`)
+     * and personal workspaces (identical to `WorkspaceAccessControl::roleOf()`).
+     */
+    private function effectiveRole(WorkspaceEntity $workspace, UserEntity $user): ?WorkspaceMembershipRole
+    {
+        $role = $this->memberships->roleOf($workspace, $user);
+        if ($role === null) {
+            return null;
+        }
+        if ($this->scope?->isLearnerView() || $workspace->isPersonal()) {
+            return WorkspaceMembershipRole::LEARNER;
+        }
+
+        return $role;
     }
 
     /**
@@ -94,7 +116,7 @@ final class LearnerAssistant
         if ($this->workspaceKnowledge === null) {
             return [];
         }
-        $wsRole = $this->memberships->roleOf($workspace, $user)?->value;
+        $wsRole = $this->effectiveRole($workspace, $user)?->value;
 
         return $this->workspaceKnowledge->accessibleLearnerSopIds($workspace, $user, $wsRole, $this->orgRoles);
     }
@@ -116,7 +138,49 @@ final class LearnerAssistant
      */
     public function readable(UserEntity $user): array
     {
-        return array_values(array_map(static fn(array $c): string => (string) $c['id'], $this->catalogue->all($user)));
+        return array_values(array_map(
+            static fn(array $c): string => (string) $c['id'],
+            array_filter($this->catalogue->all($user), static fn(array $c): bool => empty($c['locked'])),
+        ));
+    }
+
+    /**
+     * Checks whether a specific lesson inside a readable course is unlocked for this learner
+     * (enforces ordered learning paths and progressive lesson locks).
+     */
+    public function isLessonAccessible(WorkspaceEntity $workspace, UserEntity $user, string $courseId, string $lessonId): bool
+    {
+        $course = $this->catalogue->find($courseId, $workspace, $user);
+        if ($course === null) {
+            return false;
+        }
+        try {
+            return $this->catalogue->lesson($course, $lessonId, $user) !== null;
+        } catch (LessonLocked) {
+            return false;
+        }
+    }
+
+    /**
+     * Map of lowercase lesson UUIDs that are still locked for this user across the given courses.
+     *
+     * @param list<string> $courses
+     * @return array<string,true>
+     */
+    public function lockedLessonIds(WorkspaceEntity $workspace, UserEntity $user, array $courses): array
+    {
+        $locked = [];
+        foreach ($courses as $cid) {
+            $course = $this->catalogue->find($cid, $workspace, $user);
+            if ($course === null) {
+                continue;
+            }
+            foreach ($this->catalogue->locked($course, $user) as $lid => $_) {
+                $locked[strtolower((string) $lid)] = true;
+            }
+        }
+
+        return $locked;
     }
 
     /**
@@ -129,7 +193,7 @@ final class LearnerAssistant
     {
         $ids = [$workspace->getId()->getValue()->getBytes(), $user->getId()->getValue()->getBytes()];
         $member = (bool) $this->db->fetchOne(
-            'SELECT 1 FROM workspace w WHERE w.id = ? AND (w.owner_id = ? OR EXISTS (SELECT 1 FROM workspace_membership m WHERE m.workspace_id = w.id AND m.user_id = ?))',
+            "SELECT 1 FROM workspace w WHERE w.id = ? AND (w.owner_id = ? OR EXISTS (SELECT 1 FROM workspace_membership m WHERE m.workspace_id = w.id AND m.user_id = ? AND m.status = 'active'))",
             [...$ids, $ids[1]],
             [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY],
         );
@@ -176,8 +240,9 @@ final class LearnerAssistant
         $search = $lastPrev === null ? $question : "{$lastPrev['question']}\n$question";
 
         $allowedSops = $this->readableSopIds($workspace, $user);
+        $lockedLessons = $this->lockedLessonIds($workspace, $user, $courses);
         $meaning = $courses === [] ? null : $this->index->meaning($search);
-        $hits = $this->findExtracts((string) $workspace->getId(), $courses, $search, $course, $lesson, $meaning ?? false);
+        $hits = $this->findExtracts((string) $workspace->getId(), $courses, $search, $course, $lesson, $meaning ?? false, $lockedLessons);
         $hits = $this->appendLearnerSopHits($workspace, $hits, $search, $allowedSops);
 
         $answer = null;
@@ -187,7 +252,7 @@ final class LearnerAssistant
         $cited = [];
         $error = null;
 
-        $wsRole = $this->memberships->roleOf($workspace, $user);
+        $wsRole = $this->effectiveRole($workspace, $user);
         $hitCollector = new ArrayObject($hits);
         $recordedGaps = new ArrayObject();
         $complex = count(array_unique(array_filter(array_column(array_slice($hits, 0, 5), 'course')))) >= 3
@@ -204,6 +269,7 @@ final class LearnerAssistant
             metadata: [
                 'readable_courses' => $courses,
                 'readable_sops' => $allowedSops,
+                'locked_lessons' => $lockedLessons,
                 'hit_collector' => $hitCollector,
                 'recorded_gaps' => $recordedGaps,
                 'open_course' => $course,
@@ -286,8 +352,11 @@ final class LearnerAssistant
             $history = array_values(array_filter($history, static fn(array $row): bool => $row['course'] === $course));
         }
         $reading = $course !== null ? $this->readingContext($workspace, $course, $lesson) : null;
+        $lockedLessons = $course !== null && in_array($course, $courses, true)
+            ? $this->lockedLessonIds($workspace, $user, [$course])
+            : [];
         $extracts = $course !== null && in_array($course, $courses, true)
-            ? $this->directChunks((string) $workspace->getId(), $course, $lesson, 6)
+            ? $this->directChunks((string) $workspace->getId(), $course, $lesson, 6, $lockedLessons)
             : [];
 
         return [
@@ -317,8 +386,9 @@ final class LearnerAssistant
             return ['extracts' => [], 'sources' => []];
         }
         $allowedSops = $user !== null ? $this->readableSopIds($workspace, $user) : [];
+        $lockedLessons = $user !== null ? $this->lockedLessonIds($workspace, $user, $courses) : [];
         $meaning = $courses === [] ? null : $this->index->meaning($clean);
-        $hits = $courses === [] ? [] : $this->findExtracts((string) $workspace->getId(), $courses, $clean, $course, $lesson, $meaning ?? false);
+        $hits = $courses === [] ? [] : $this->findExtracts((string) $workspace->getId(), $courses, $clean, $course, $lesson, $meaning ?? false, $lockedLessons);
         $hits = $this->appendLearnerSopHits($workspace, $hits, $clean, $allowedSops);
         $extracts = [];
         $sources = [];
@@ -380,7 +450,8 @@ final class LearnerAssistant
         }
 
         $allowedSops = $this->readableSopIds($workspace, $user);
-        $wsRole = $this->memberships->roleOf($workspace, $user);
+        $lockedLessons = $this->lockedLessonIds($workspace, $user, $courses);
+        $wsRole = $this->effectiveRole($workspace, $user);
         /** @var ArrayObject<int, array<string,mixed>> $hitCollector */
         $hitCollector = new ArrayObject();
         /** @var ArrayObject<int, array<string,mixed>> $recordedGaps */
@@ -395,6 +466,7 @@ final class LearnerAssistant
             metadata: [
                 'readable_courses' => $courses,
                 'readable_sops' => $allowedSops,
+                'locked_lessons' => $lockedLessons,
                 'hit_collector' => $hitCollector,
                 'recorded_gaps' => $recordedGaps,
                 'open_course' => $course,
@@ -620,29 +692,43 @@ final class LearnerAssistant
     }
 
     /**
-     * Retrieves the most relevant fragments: when the learner is reading a specific course/lesson,
-     * prioritizes that course and ensures direct lesson/course fragments are available for summary
-     * or "this video / this lesson" prompts.
-     *
      * @param list<string> $courses
      * @param list<float>|false $meaning
+     * @param array<string,true> $lockedLessons
      * @return list<array<string,mixed>>
      */
-    private function findExtracts(string $workspaceId, array $courses, string $search, ?string $course, ?string $lesson, array|false $meaning): array
+    private function findExtracts(string $workspaceId, array $courses, string $search, ?string $course, ?string $lesson, array|false $meaning, array $lockedLessons = []): array
     {
         if ($courses === []) {
             return [];
         }
+        $filterUnlocked = static function (array $items) use ($lockedLessons): array {
+            if ($lockedLessons === []) {
+                return $items;
+            }
+
+            return array_values(array_filter($items, static function (array $item) use ($lockedLessons): bool {
+                $lid = isset($item['lesson']) && is_string($item['lesson']) ? strtolower($item['lesson']) : null;
+
+                return $lid === null || !isset($lockedLessons[$lid]);
+            }));
+        };
+        $fetchLimit = $lockedLessons === [] ? self::EXTRACTS : min(24, self::EXTRACTS + count($lockedLessons));
+
         if ($course === null) {
-            return $this->index->search($workspaceId, $courses, $search, self::EXTRACTS, $meaning);
+            return array_slice($filterUnlocked($this->index->search($workspaceId, $courses, $search, $fetchLimit, $meaning)), 0, self::EXTRACTS);
         }
 
         $merged = [];
         $seen = [];
-        $push = static function (array $items) use (&$merged, &$seen): void {
+        $push = static function (array $items) use (&$merged, &$seen, $lockedLessons): void {
             foreach ($items as $item) {
                 $id = (string) ($item['id'] ?? '');
                 if ($id === '' || isset($seen[$id])) {
+                    continue;
+                }
+                $lid = isset($item['lesson']) && is_string($item['lesson']) ? strtolower($item['lesson']) : null;
+                if ($lid !== null && isset($lockedLessons[$lid])) {
                     continue;
                 }
                 $seen[$id] = true;
@@ -654,19 +740,19 @@ final class LearnerAssistant
         };
 
         $deictic = preg_match('/\b(r[eé]sum[eé]|synth[eè]se|[eé]tapes?\s+cl[eé]s?|points?\s+(cl[eé]s?|essentiels?)|retenir|cette\s+(vid[eé]o|le[çc]on|formation)|ce\s+cours|par\s+quoi\s+commencer|explique)\b/iu', $search) === 1;
-        $courseHits = $this->index->search($workspaceId, [$course], $search, self::EXTRACTS, $meaning);
+        $courseHits = $filterUnlocked($this->index->search($workspaceId, [$course], $search, $fetchLimit, $meaning));
 
         if ($lesson !== null) {
             $lessonHits = array_values(array_filter($courseHits, static fn(array $h): bool => ($h['lesson'] ?? null) === $lesson));
             if ($deictic || count($lessonHits) < 4) {
-                $directLesson = $this->directChunks($workspaceId, $course, $lesson, 6);
+                $directLesson = $this->directChunks($workspaceId, $course, $lesson, 6, $lockedLessons);
                 $push($deictic ? $directLesson : $lessonHits);
                 $push($deictic ? $lessonHits : $directLesson);
             } else {
                 $push($lessonHits);
             }
         } elseif ($deictic || count($courseHits) < 3) {
-            $directCourse = $this->directChunks($workspaceId, $course, null, 6);
+            $directCourse = $this->directChunks($workspaceId, $course, null, 6, $lockedLessons);
             $push($deictic ? $directCourse : $courseHits);
             $push($deictic ? $courseHits : $directCourse);
         }
@@ -676,7 +762,7 @@ final class LearnerAssistant
         if (count($merged) < self::EXTRACTS && count($courses) > 1 && !$deictic) {
             $others = array_values(array_filter($courses, static fn(string $c): bool => $c !== $course));
             if ($others !== []) {
-                $push($this->index->search($workspaceId, $others, $search, self::EXTRACTS - count($merged), $meaning));
+                $push($filterUnlocked($this->index->search($workspaceId, $others, $search, $fetchLimit, $meaning)));
             }
         }
 
@@ -686,10 +772,14 @@ final class LearnerAssistant
     /**
      * Ordered indexed fragments for the currently open lesson or course (used for summary & step recap questions).
      *
+     * @param array<string,true> $lockedLessons
      * @return list<array<string,mixed>>
      */
-    private function directChunks(string $workspaceId, string $courseId, ?string $lessonId, int $limit): array
+    private function directChunks(string $workspaceId, string $courseId, ?string $lessonId, int $limit, array $lockedLessons = []): array
     {
+        if ($lessonId !== null && isset($lockedLessons[strtolower($lessonId)])) {
+            return [];
+        }
         $sql = 'SELECT id, course_id, lesson_id, kind, label, body, start_ms, end_ms FROM knowledge_chunk WHERE workspace_id = ? AND course_id = ?';
         $params = [Uuid::fromString($workspaceId)->getBytes(), Uuid::fromString($courseId)->getBytes()];
         $types = [ParameterType::BINARY, ParameterType::BINARY];
@@ -698,10 +788,11 @@ final class LearnerAssistant
             $params[] = Uuid::fromString($lessonId)->getBytes();
             $types[] = ParameterType::BINARY;
         }
-        $sql .= ' ORDER BY position ASC LIMIT ' . max(1, $limit);
+        $queryLimit = $lockedLessons === [] ? max(1, $limit) : max(1, $limit) + count($lockedLessons) * 4;
+        $sql .= ' ORDER BY position ASC LIMIT ' . min(60, $queryLimit);
         $rows = $this->db->fetchAllAssociative($sql, $params, $types);
 
-        return array_map(static fn(array $row): array => [
+        $mapped = array_map(static fn(array $row): array => [
             'id' => Uuid::fromBytes($row['id'])->toString(),
             'course' => Uuid::fromBytes($row['course_id'])->toString(),
             'lesson' => $row['lesson_id'] === null ? null : Uuid::fromBytes($row['lesson_id'])->toString(),
@@ -712,6 +803,16 @@ final class LearnerAssistant
             'end_ms' => $row['end_ms'] === null ? null : (int) $row['end_ms'],
             'score' => 1.0,
         ], $rows);
+
+        if ($lockedLessons !== []) {
+            $mapped = array_values(array_filter($mapped, static function (array $item) use ($lockedLessons): bool {
+                $lid = is_string($item['lesson']) ? strtolower($item['lesson']) : null;
+
+                return $lid === null || !isset($lockedLessons[$lid]);
+            }));
+        }
+
+        return array_slice($mapped, 0, max(1, $limit));
     }
 
     /** Human-readable course/lesson context sentence for Claude when the learner asks beside a course. */

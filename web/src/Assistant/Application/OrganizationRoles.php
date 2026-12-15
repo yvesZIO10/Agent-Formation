@@ -47,7 +47,7 @@ final class OrganizationRoles
      *
      * @return list<array<string,mixed>>
      */
-    public function listRoles(WorkspaceEntity $workspace): array
+    public function listRoles(WorkspaceEntity $workspace, bool $includeEmails = true): array
     {
         $wsBin = Uuid::fromString((string) $workspace->getId()->getValue())->getBytes();
         $rows = $this->db->fetchAllAssociative(
@@ -78,8 +78,8 @@ final class OrganizationRoles
             $fullName = trim((string) ($m['first_name'] ?? '') . ' ' . (string) ($m['last_name'] ?? ''));
             $membersByRole[$rid][] = [
                 'id' => Uuid::fromBytes($m['user_id'])->toString(),
-                'name' => $fullName !== '' ? $fullName : (string) ($m['email'] ?? ''),
-                'email' => (string) ($m['email'] ?? ''),
+                'name' => $fullName !== '' ? $fullName : ($includeEmails ? (string) ($m['email'] ?? '') : 'Membre'),
+                'email' => $includeEmails ? (string) ($m['email'] ?? '') : null,
             ];
         }
 
@@ -106,7 +106,7 @@ final class OrganizationRoles
      *
      * @return array{roles: list<array<string,mixed>>, teams: list<array<string,mixed>>, members: list<array<string,mixed>>}
      */
-    public function directory(WorkspaceEntity $workspace): array
+    public function directory(WorkspaceEntity $workspace, bool $includeEmails = true): array
     {
         $wsBin = Uuid::fromString((string) $workspace->getId()->getValue())->getBytes();
 
@@ -135,8 +135,8 @@ final class OrganizationRoles
         $ownerName = trim((string) $owner->getFirstName()->value . ' ' . (string) $owner->getLastName()->value);
         $members[] = [
             'id' => $ownerIdStr,
-            'name' => $ownerName !== '' ? $ownerName : (string) $owner->getEmail()->value,
-            'email' => (string) $owner->getEmail()->value,
+            'name' => $ownerName !== '' ? $ownerName : ($includeEmails ? (string) $owner->getEmail()->value : 'Propriétaire'),
+            'email' => $includeEmails ? (string) $owner->getEmail()->value : null,
             'workspace_role' => 'owner',
         ];
         $seenMembers[$ownerIdStr] = true;
@@ -158,14 +158,14 @@ final class OrganizationRoles
             $fullName = trim((string) ($m['first_name'] ?? '') . ' ' . (string) ($m['last_name'] ?? ''));
             $members[] = [
                 'id' => $mid,
-                'name' => $fullName !== '' ? $fullName : (string) ($m['email'] ?? ''),
-                'email' => (string) ($m['email'] ?? ''),
+                'name' => $fullName !== '' ? $fullName : ($includeEmails ? (string) ($m['email'] ?? '') : 'Membre'),
+                'email' => $includeEmails ? (string) ($m['email'] ?? '') : null,
                 'workspace_role' => (string) ($m['workspace_role'] ?? 'learner'),
             ];
         }
 
         return [
-            'roles' => $this->listRoles($workspace),
+            'roles' => $this->listRoles($workspace, $includeEmails),
             'teams' => $teams,
             'members' => $members,
         ];
@@ -287,12 +287,21 @@ final class OrganizationRoles
         $wsBin = Uuid::fromString((string) $workspace->getId()->getValue())->getBytes();
         $roleBin = Uuid::fromString($roleId)->getBytes();
 
-        $this->db->delete('org_role_member', ['role_id' => $roleBin]);
-        $this->db->executeStatement(
-            'DELETE FROM kb_sop_access WHERE workspace_id = ? AND grantee_type = \'role\' AND grantee_id = ?',
-            [$wsBin, $roleBin],
-        );
-        $this->db->delete('org_role', ['id' => $roleBin, 'workspace_id' => $wsBin]);
+        $this->db->transactional(function () use ($wsBin, $roleBin): void {
+            $owned = $this->db->fetchOne(
+                'SELECT 1 FROM org_role WHERE id = ? AND workspace_id = ?',
+                [$roleBin, $wsBin],
+            );
+            if ($owned === false) {
+                return;
+            }
+            $this->db->delete('org_role_member', ['role_id' => $roleBin]);
+            $this->db->executeStatement(
+                'DELETE FROM kb_sop_access WHERE workspace_id = ? AND grantee_type = \'role\' AND grantee_id = ?',
+                [$wsBin, $roleBin],
+            );
+            $this->db->delete('org_role', ['id' => $roleBin, 'workspace_id' => $wsBin]);
+        });
     }
 
     /**
@@ -307,12 +316,13 @@ final class OrganizationRoles
         bool $learnerVisible,
         int $publishedVersion,
     ): string {
+        $isCreator = in_array($workspaceRole, ['owner', 'admin', 'creator'], true);
         if (in_array($workspaceRole, ['owner', 'admin'], true)) {
             return 'manage';
         }
 
         $userBin = Uuid::fromString((string) $user->getId()->getValue())->getBytes();
-        if ($createdByBin !== null && $createdByBin === $userBin) {
+        if ($isCreator && $createdByBin !== null && $createdByBin === $userBin) {
             return 'manage';
         }
 
@@ -363,6 +373,11 @@ final class OrganizationRoles
                     $best = $rank;
                 }
             }
+        }
+
+        // Learners can collaborate (`edit`) when explicitly invited, never manage, publish or delete.
+        if (!$isCreator && $best > 2) {
+            $best = 2;
         }
 
         return match ($best) {

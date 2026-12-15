@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Billing\Application\Services\Credits;
 use Conversation\Application\ConversationEvents;
 use Conversation\Application\ConversationTurns;
 use Conversation\Domain\Entities\ConversationMessageEntity;
@@ -37,6 +38,7 @@ class ConversationMessageRequestHandler extends ConversationApi implements Reque
         private ConversationTurns $turns,
         private ConversationEvents $events,
         private AfterResponse $after,
+        private Credits $credits,
     ) {
     }
 
@@ -51,6 +53,8 @@ class ConversationMessageRequestHandler extends ConversationApi implements Reque
 
         if ($message->getRole() === MessageRole::USER && !$message->isToolResults()) {
             $this->ensureSubscribed($workspace);
+            $user = $this->user($request);
+            $this->credits->assertCanConsume($workspace, null, $user->getId());
             $this->validator->validateRequest($request, ['text' => 'required|string|max:20000']);
             $text = trim((string) $request->getParsedBody()->text);
 
@@ -58,7 +62,6 @@ class ConversationMessageRequestHandler extends ConversationApi implements Reque
             if (!$this->turns->claim($conversation)) {
                 throw $this->busy();
             }
-            $user = $this->user($request);
             try {
                 $this->turns->editAndTruncate($conversation, $message, $text);
             } catch (\Throwable $e) {

@@ -43,12 +43,12 @@ class OrganizationRolesRequestHandler extends ConversationApi implements Request
         $wsId = (string) $request->getAttribute('id');
 
         $permission = match ($method) {
-            RequestMethod::GET->value => Permission::WORKSPACE_READ,
-            RequestMethod::POST->value => Permission::TEAM_READ,
+            RequestMethod::GET->value => Permission::TEAM_READ,
             default => Permission::WORKSPACE_MANAGE,
         };
 
         $workspace = $this->ac->getGrantedWorkspace($permission, $user, $wsId);
+        $canManage = $this->ac->canManageWorkspace($user, $workspace);
         $body = json_decode(json_encode($request->getParsedBody() ?? []), true);
         if (!is_array($body)) {
             $body = [];
@@ -57,7 +57,7 @@ class OrganizationRolesRequestHandler extends ConversationApi implements Request
 
         try {
             if ($method === RequestMethod::GET->value) {
-                return new JsonResponse(['data' => $this->roles->directory($workspace)]);
+                return new JsonResponse(['data' => $this->roles->directory($workspace, $canManage)]);
             }
 
             if ($method === RequestMethod::POST->value) {

@@ -46,7 +46,7 @@ class ReadWorkspaceRequestHandler extends WorkspaceApi implements
             $ws,
             match (true) {
                 $this->ac->canManageWorkspace($user, $ws) => ['private', 'user', 'invitations'],
-                $this->ac->roleOf($user, $ws) === WorkspaceMembershipRole::LEARNER => ['private'],
+                $this->ac->roleOf($user, $ws) === WorkspaceMembershipRole::LEARNER => [],
                 default => ['private', 'user'],
             }
         ));

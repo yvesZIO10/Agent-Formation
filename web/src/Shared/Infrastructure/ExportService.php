@@ -76,14 +76,15 @@ class ExportService
             $headers = array_merge($headers, array_keys($item));
         }
 
+        $uniqueHeaders = array_values(array_unique($headers));
         $f = fopen('php://memory', 'w');
-        fputcsv($f, array_unique($headers));
+        fputcsv($f, array_map(self::sanitizeCsvCell(...), $uniqueHeaders));
 
         foreach ($rows as $row) {
             $data = [];
 
-            foreach (array_unique($headers) as $header) {
-                $data[] = $row[$header] ?? '';
+            foreach ($uniqueHeaders as $header) {
+                $data[] = self::sanitizeCsvCell($row[$header] ?? '');
             }
 
             fputcsv($f, $data);
@@ -91,6 +92,26 @@ class ExportService
 
         fseek($f, 0);
         return stream_get_contents($f);
+    }
+
+    /** Neutralizes spreadsheet formula injection (=, +, -, @, tab, CR) on CSV export cells. */
+    public static function sanitizeCsvCell(mixed $value): string
+    {
+        $str = is_scalar($value) ? (string) $value : '';
+        if ($str === '') {
+            return '';
+        }
+        $trimmedLeft = ltrim($str, " \t\r\n");
+        $first = $str[0];
+        $firstNonWs = $trimmedLeft !== '' ? $trimmedLeft[0] : '';
+        if (
+            in_array($first, ['=', '+', '-', '@', "\t", "\r"], true)
+            || in_array($firstNonWs, ['=', '+', '-', '@'], true)
+        ) {
+            return "'" . $str;
+        }
+
+        return $str;
     }
 
     private function flatten(JsonSerializable $item, $parentKey = ''): string|array

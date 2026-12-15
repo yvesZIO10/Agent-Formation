@@ -142,7 +142,7 @@ export function Tracking() {
     // Who builds the courses follows the company; a member marked lead, their teams (lot 6, palier 7, PR 4).
     const allowed = canFollow(role, leads);
     const base = `/api/workspaces/${workspace.id}`;
-    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/tracking`) : null), workspace.id);
+    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/tracking`) : null), `${workspace.id}:${allowed ? '1' : '0'}`);
 
     if (!allowed) {
         return <><PageHeader title={__('Tracking')} /><Forbidden /></>;

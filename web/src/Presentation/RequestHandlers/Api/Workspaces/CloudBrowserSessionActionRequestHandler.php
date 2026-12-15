@@ -53,6 +53,13 @@ class CloudBrowserSessionActionRequestHandler extends WorkspaceApi implements Re
         if (!$session instanceof CloudBrowserSessionEntity || !$session->getWorkspace()->getId()->equals($workspace->getId())) {
             throw new NotFoundException(param: 'csid');
         }
+        $creator = $session->getCreatedBy();
+        if ($creator === null || !$creator->getId()->equals($user->getId())) {
+            throw new HttpException(
+                message: 'Seul le créateur ayant ouvert cette session de connexion peut interagir avec elle.',
+                statusCode: StatusCode::FORBIDDEN,
+            );
+        }
 
         $this->validator->validateRequest($request, [
             'action' => 'required|string|in:click,type,press_key,scroll,navigate,observe,back',

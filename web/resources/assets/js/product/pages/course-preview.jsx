@@ -459,7 +459,7 @@ export function CoursePreview() {
     const { role, workspace } = useSession();
     const allowed = canSeeTeams(role);
     const base = `/api/workspaces/${workspace.id}`;
-    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/courses/${id}`) : null), `${workspace.id}:${id}`);
+    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/courses/${id}`) : null), `${workspace.id}:${id}:${allowed ? '1' : '0'}`);
 
     if (!allowed) {
         return <Forbidden />;

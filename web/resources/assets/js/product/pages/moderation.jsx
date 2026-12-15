@@ -265,7 +265,7 @@ export function ModerationQueue() {
     const { role, workspace } = useSession();
     const allowed = canSeeTeams(role);
     const path = `/api/workspaces/${workspace.id}/moderation`;
-    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', path) : null), workspace.id);
+    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', path) : null), `${workspace.id}:${allowed ? '1' : '0'}`);
     if (!allowed) {
         return <><PageHeader title={__('To moderate')} /><Forbidden /></>;
     }

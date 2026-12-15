@@ -88,7 +88,7 @@ final class MarketTest extends AgentTestCase
         }
 
         // The PDF opened to all: read in the page, its resource taken away, the PDF itself kept in the page.
-        $this->request('PUT', "$this->base/courses/{$sale['course']}/listing", $this->c->creator, ['preview_lessons' => [$document['id']]]);
+        $this->request('PUT', "$this->base/courses/{$sale['course']}/listing", $this->c->owner, ['preview_lessons' => [$document['id']]]);
         self::assertSame(self::PDF . 'Insérer un tableau', (string) $this->request('GET', "$page/course-files/{$sale['pdf']}/content", null)->getBody());
         self::assertSame(200, $this->request('GET', "$page/course-files/{$sale['zip']}/content", null)->getStatusCode());
         self::assertSame(404, $this->request('GET', "$page/course-files/{$sale['pdf']}/content?download=1", null)->getStatusCode(), 'not let go by its creator');
@@ -139,7 +139,7 @@ final class MarketTest extends AgentTestCase
         $done = $this->request('PATCH', $path, $this->c->creator, ['status' => 'published']);
         self::assertSame(200, $done->getStatusCode(), (string) $done->getBody());
 
-        $this->request('PUT', "$path/listing", $this->c->creator, ['price' => 15000, 'category' => $category, 'preview_lessons' => [$lessons[0]['id']]]);
+        $this->request('PUT', "$path/listing", $this->c->owner, ['price' => 15000, 'category' => $category, 'preview_lessons' => [$lessons[0]['id']]]);
         $sent = $this->json($this->request('POST', "$path/listing/submit", $this->c->owner))['data'];
         if ($approve) {
             self::assertSame(200, $this->request('POST', "/admin/api/market/listings/{$sent['id']}/approve", $this->root, [])->getStatusCode());

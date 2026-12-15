@@ -277,7 +277,6 @@ $statusText = $doc['version_label'] . ($doc['is_published'] ? ' · Publié' : ($
     .sop-section:first-child .sop-rail {
         top: 1pt;
     }
-    .sop-section:has(.pdf-diagram),
     .sop-section:has(.pdf-checklist) {
         break-inside: avoid;
     }

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Building2, CircleCheck, Copy, Database, KeyRound, Mail, RefreshCw, Shield, ShieldCheck, SlidersHorizontal, UserRound } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Building2, CircleCheck, Copy, Database, Gauge, KeyRound, Mail, RefreshCw, Shield, ShieldCheck, SlidersHorizontal, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, ErrorAlert, Field, FormError, PageHeader, SideSubMenuLayout } from '../common';
-import { api, boot, humanError, useSubmit } from '../lib';
+import { api, boot, clearActiveView, humanError, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { CopilotExtensionCard } from './copilot-insights';
+import { UsagePanel } from './usage';
 import { Button } from '../ui/button';
 import { Input, Label } from '../ui/input';
 import { Alert, Badge, Card } from '../ui/misc';
@@ -133,6 +134,7 @@ function InterfacePreferences() {
 
 function MySpaces() {
     const { user, workspace, reload } = useSession();
+    const navigate = useNavigate();
     const [switching, setSwitching] = useState(null);
     const all = [...(user.owned_workspaces || []), ...(user.workspaces || [])];
     const unique = [];
@@ -151,9 +153,11 @@ function MySpaces() {
     const switchTo = async (id) => {
         setSwitching(id);
         try {
-            await api('PUT', '/api/account/workspace', { id });
+            clearActiveView();
+            await api('POST', '/api/account/workspace', { id });
             await reload();
             toast.success(__('Active space switched.'));
+            navigate('/app');
         } catch (err) {
             toast.error(humanError(err));
         } finally {
@@ -641,6 +645,7 @@ const ACCOUNT_SECTIONS = () => [
         label: __('Personal'),
         items: [
             { key: 'profile', icon: UserRound, label: __('Profile') },
+            { key: 'usage', icon: Gauge, label: __('Usage') },
             { key: 'preferences', icon: SlidersHorizontal, label: __('Preferences & Spaces') },
             { key: 'security', icon: Shield, label: __('Security & Access') },
         ],
@@ -656,7 +661,7 @@ const ACCOUNT_SECTIONS = () => [
 export function Account() {
     const [params, setParams] = useSearchParams();
     const rawTab = params.get('tab') || 'profile';
-    const valid = ['profile', 'preferences', 'security', 'data'];
+    const valid = ['profile', 'usage', 'preferences', 'security', 'data'];
     const tab = valid.includes(rawTab) ? rawTab : 'profile';
     const setTab = (next) => {
         const copy = new URLSearchParams(params);
@@ -682,6 +687,7 @@ export function Account() {
                     ariaLabel={__('Account sections')}
                 >
                     {tab === 'profile' && <Profile />}
+                    {tab === 'usage' && <UsagePanel />}
                     {tab === 'preferences' && (
                         <div className="grid min-w-0 gap-4">
                             <InterfacePreferences />

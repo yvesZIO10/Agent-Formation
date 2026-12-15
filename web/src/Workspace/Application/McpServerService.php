@@ -251,6 +251,19 @@ final class McpServerService
         if (!$this->isEntitled($workspace)) {
             return null;
         }
+        // For user-authorized OAuth tokens, verify the authorizing user is still active and still manages the workspace.
+        if ($token->getGrantType() === McpTokenEntity::GRANT_OAUTH) {
+            $creator = $token->getCreatedBy();
+            $creatorRole = $creator !== null ? $workspace->roleOf($creator) : null;
+            if (
+                $creator === null
+                || $creator->getStatus() !== \User\Domain\ValueObjects\Status::ACTIVE
+                || $creatorRole === null
+                || !$creatorRole->canManage()
+            ) {
+                return null;
+            }
+        }
 
         $token->touchLastUsed();
         $this->em->flush();

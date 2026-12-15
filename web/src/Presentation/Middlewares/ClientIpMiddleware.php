@@ -14,15 +14,14 @@ use Psr\Http\Server\RequestHandlerInterface;
 final class ClientIpMiddleware implements MiddlewareInterface
 {
     /**
+     * Only trust X-Forwarded-For (set by nginx) first so external clients cannot spoof
+     * unstripped Forwarded / Forwarded-For / Client-Ip headers ahead of the proxy chain.
+     *
      * @var string[] The trusted proxy headers
      */
     private array $proxyHeaders = [
-        'Forwarded',
-        'Forwarded-For',
-        'X-Forwarded',
         'X-Forwarded-For',
-        'X-Cluster-Client-Ip',
-        'Client-Ip',
+        'Forwarded',
     ];
 
     private TrustedProxies $proxies;

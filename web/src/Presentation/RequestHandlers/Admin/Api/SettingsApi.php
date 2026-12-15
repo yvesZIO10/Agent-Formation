@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Admin\Api;
 
 use Ai\Application\AiModels;
+use Ai\Application\VideoVision\VideoVisionEngine;
 use Billing\Infrastructure\Currency\RateProviderCollectionInterface;
 use Billing\Infrastructure\Tax\TaxEngineInterface;
 use Easy\Container\Attributes\Inject;
@@ -45,6 +46,7 @@ class SettingsApi extends AdminApi implements RequestHandlerInterface
         #[Inject('config.dirs.webroot')]
         private string $webroot,
         private ?AiModels $aiModels = null,
+        private ?VideoVisionEngine $videoVision = null,
     ) {
     }
 
@@ -84,6 +86,7 @@ class SettingsApi extends AdminApi implements RequestHandlerInterface
             'language_source' => LocaleSettings::SOURCE,
             'ai_models' => $this->aiModelsList(),
             'ai_video_readers' => array_map(static fn($m): array => ['value' => $m->getModelKey(), 'label' => $m->getLabel()], $this->aiModels?->videoReaders() ?? []),
+            'video_vision' => $this->videoVision?->config(),
             // The texts provided, shown in the default templates of the companies until the super-admin writes its own.
             'templates' => ['certificate' => Certificates::PROVIDED, 'reminders' => array_intersect_key(Reminders::provided(), Reminders::TEXTS)],
         ]);

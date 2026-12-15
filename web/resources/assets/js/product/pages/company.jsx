@@ -1190,9 +1190,10 @@ export function Company() {
     const tab = validTabs.includes(rawTab) ? rawTab : 'general';
     const setTab = (next) => setSearchParams(next === 'general' ? {} : { tab: next }, { replace: true });
 
+    const manager = canManage(role);
     const { data: company, error, loading, reload } = useResource(
-        () => api('GET', `/api/workspaces/${workspace.id}`),
-        workspace.id,
+        () => (manager ? api('GET', `/api/workspaces/${workspace.id}`) : null),
+        `${workspace.id}:${manager ? '1' : '0'}`,
     );
     const submission = useSubmit(async ({ name }) => {
         await api('PATCH', `/api/workspaces/${workspace.id}`, { name });

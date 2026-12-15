@@ -12,6 +12,7 @@ use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
 use Presentation\Middlewares\SecurityHeadersMiddleware;
 use Presentation\Response\Response;
+use Presentation\Security\CanonicalPublicUrl;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -31,6 +32,7 @@ class McpServerRequestHandler implements RequestHandlerInterface
 {
     public function __construct(
         private McpServerService $mcp,
+        private CanonicalPublicUrl $urls,
     ) {
     }
 
@@ -39,10 +41,7 @@ class McpServerRequestHandler implements RequestHandlerInterface
         $authHeader = $request->getHeaderLine('Authorization');
         $token = $this->mcp->authenticateBearer($authHeader !== '' ? $authHeader : null);
         if ($token === null) {
-            $uri = $request->getUri();
-            $scheme = $uri->getScheme() !== '' ? $uri->getScheme() : 'https';
-            $authority = $uri->getAuthority();
-            $metaUrl = ($authority !== '' ? sprintf('%s://%s', $scheme, $authority) : '') . '/.well-known/oauth-protected-resource';
+            $metaUrl = $this->urls->forPath('/.well-known/oauth-protected-resource');
 
             return $this->jsonRpcError(
                 null,
@@ -141,11 +140,11 @@ class McpServerRequestHandler implements RequestHandlerInterface
                     ProviderNames::hide($e->getMessage()),
                     StatusCode::OK,
                 );
-            } catch (Throwable $e) {
+            } catch (Throwable) {
                 return $this->jsonRpcError(
                     $id,
                     -32603,
-                    ProviderNames::hide($e->getMessage()),
+                    'Erreur interne lors de l’exécution de l’outil MCP.',
                     StatusCode::OK,
                 );
             }

@@ -43,7 +43,7 @@ const today = () => new Date().toISOString().slice(0, 10);
  * The coupons of the course (lot 6, palier 6, PR 6): a code, a reduction from 1 to 90 %, a last day and a number
  * of uses if wanted. The buyer types the code in the basket.
  */
-function Coupons({ path }) {
+function Coupons({ path, canEdit = false }) {
     const { data, reload } = useResource(() => api('GET', `${path}/coupons`), `${path}/coupons`);
     const [form, setForm] = useState({ code: '', percent: '', ends_on: '', max_uses: '' });
     const [busy, setBusy] = useState(false);
@@ -81,27 +81,34 @@ function Coupons({ path }) {
                 <h3 className="flex items-center gap-2 font-sans text-sm font-semibold"><TicketPercent className="size-4 text-label-2" aria-hidden />{__('Coupons')}</h3>
                 <p className="text-xs text-label-3">{__('A code that lowers the price, typed by the buyer in their basket. From 1 to 90 %; a last day and a number of uses if you want.')}</p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="grid min-w-0 content-start gap-2">
-                    <Label htmlFor="coupon-code">{__('Code')}</Label>
-                    <Input id="coupon-code" value={form.code} maxLength={32} placeholder="RENTREE20" onChange={(e) => set({ code: e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '') })} />
-                </div>
-                <div className="grid min-w-0 content-start gap-2">
-                    <Label htmlFor="coupon-percent">{__('Reduction (%)')}</Label>
-                    <NumberInput id="coupon-percent" min={1} max={90} step={1} value={form.percent} onChange={(e) => set({ percent: e.target.value })} placeholder="20" />
-                </div>
-                <div className="grid min-w-0 content-start gap-2">
-                    <Label htmlFor="coupon-end">{__('Last day')}</Label>
-                    <DatePicker id="coupon-end" value={form.ends_on} min={today()} onChange={(v) => set({ ends_on: v })} placeholder={__('No end')} />
-                </div>
-                <div className="grid min-w-0 content-start gap-2">
-                    <Label htmlFor="coupon-uses">{__('Uses')}</Label>
-                    <NumberInput id="coupon-uses" min={1} max={100000} step={1} value={form.max_uses} onChange={(e) => set({ max_uses: e.target.value })} placeholder={__('No limit')} />
-                </div>
-            </div>
-            <div className="flex justify-end">
-                <Button busy={busy} disabled={form.code.length < 3 || form.percent === ''} onClick={add}><Plus />{__('Make the coupon')}</Button>
-            </div>
+            {canEdit && (
+                <>
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <div className="grid min-w-0 content-start gap-2">
+                            <Label htmlFor="coupon-code">{__('Code')}</Label>
+                            <Input id="coupon-code" value={form.code} maxLength={32} placeholder="RENTREE20" onChange={(e) => set({ code: e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '') })} />
+                        </div>
+                        <div className="grid min-w-0 content-start gap-2">
+                            <Label htmlFor="coupon-percent">{__('Reduction (%)')}</Label>
+                            <NumberInput id="coupon-percent" min={1} max={90} step={1} value={form.percent} onChange={(e) => set({ percent: e.target.value })} placeholder="20" />
+                        </div>
+                        <div className="grid min-w-0 content-start gap-2">
+                            <Label htmlFor="coupon-end">{__('Last day')}</Label>
+                            <DatePicker id="coupon-end" value={form.ends_on} min={today()} onChange={(v) => set({ ends_on: v })} placeholder={__('No end')} />
+                        </div>
+                        <div className="grid min-w-0 content-start gap-2">
+                            <Label htmlFor="coupon-uses">{__('Uses')}</Label>
+                            <NumberInput id="coupon-uses" min={1} max={100000} step={1} value={form.max_uses} onChange={(e) => set({ max_uses: e.target.value })} placeholder={__('No limit')} />
+                        </div>
+                    </div>
+                    <div className="flex justify-end">
+                        <Button busy={busy} disabled={form.code.length < 3 || form.percent === ''} onClick={add}><Plus />{__('Make the coupon')}</Button>
+                    </div>
+                </>
+            )}
+            {items.length === 0 && !canEdit && (
+                <p className="text-xs text-label-3">{__('No coupon yet.')}</p>
+            )}
             {items.length > 0 && (
                 <ul className="grid divide-y divide-hairline rounded-lg border border-hairline">
                     {items.map((coupon) => (
@@ -111,15 +118,17 @@ function Coupons({ path }) {
                             <span className="text-xs text-label-2">{coupon.ends_on ? __('Until :date', { date: longDay(coupon.ends_on) }) : __('No end')}</span>
                             <span className="text-xs tabular-nums text-label-2">{coupon.max_uses === null ? __(':n used', { n: coupon.uses }) : __(':n of :max used', { n: coupon.uses, max: coupon.max_uses })}</span>
                             {!coupon.valid && <span className="text-xs font-medium text-destructive">{__('No longer valid')}</span>}
-                            <span className="ml-auto">
-                                <ConfirmDialog
-                                    trigger={<IconButton size="sm" label={__('Delete')}><Trash2 /></IconButton>}
-                                    title={__('Delete the coupon « :code »?', { code: coupon.code })}
-                                    description={__('Buyers can no longer use it. The purchases made with it keep their price.')}
-                                    confirm={__('Delete')}
-                                    onConfirm={() => remove(coupon)}
-                                />
-                            </span>
+                            {canEdit && (
+                                <span className="ml-auto">
+                                    <ConfirmDialog
+                                        trigger={<IconButton size="sm" label={__('Delete')}><Trash2 /></IconButton>}
+                                        title={__('Delete the coupon « :code »?', { code: coupon.code })}
+                                        description={__('Buyers can no longer use it. The purchases made with it keep their price.')}
+                                        confirm={__('Delete')}
+                                        onConfirm={() => remove(coupon)}
+                                    />
+                                </span>
+                            )}
                         </li>
                     ))}
                 </ul>
@@ -157,7 +166,8 @@ export function CourseSale({ coursePath, course }) {
         preview_lessons: listing.preview_lessons,
         community_open: listing.community_open,
     };
-    const set = (patch) => setDraft({ ...form, ...patch });
+    const canEdit = Boolean(listing.may_submit);
+    const set = (patch) => { if (canEdit) setDraft({ ...form, ...patch }); };
     const lessons = course.sections.flatMap((s) => s.lessons);
     const call = async (key, method, url, body) => {
         setBusy(key);
@@ -191,16 +201,22 @@ export function CourseSale({ coursePath, course }) {
             </p>
             <State listing={listing} />
             <Card className="grid gap-5 p-4 sm:p-5">
+                {!canEdit && (
+                    <p className="rounded-lg border border-hairline bg-fill-1/50 px-3 py-2 text-xs text-label-2">
+                        {__('Only the owner or an administrator can edit marketplace pricing, listing details, and coupons.')}
+                    </p>
+                )}
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div className="grid content-start gap-2">
                         <Label htmlFor="sale-price">{__('Price (CFA francs)')}</Label>
-                        <NumberInput id="sale-price" min={500} max={5000000} step={500} value={form.price} onChange={(e) => set({ price: e.target.value })} placeholder="15000" />
+                        <NumberInput id="sale-price" disabled={!canEdit} min={500} max={5000000} step={500} value={form.price} onChange={(e) => set({ price: e.target.value })} placeholder="15000" />
                         {form.price !== '' && <p className="text-xs text-label-3">{__('The buyer pays :price, all included.', { price: francs(Number(form.price)) })}</p>}
                     </div>
                     <div className="grid content-start gap-2">
                         <Label>{__('Category of the market place')}</Label>
                         <Select
                             aria-label={__('Category of the market place')}
+                            disabled={!canEdit}
                             value={form.category}
                             onValueChange={(v) => set({ category: v })}
                             placeholder={listing.categories.length === 0 ? __('No category yet') : __('Choose a category')}
@@ -210,7 +226,7 @@ export function CourseSale({ coursePath, course }) {
                 </div>
                 <div className="grid gap-2">
                     <Label>{__('Text of the shop window')}</Label>
-                    <Editor key={round} content={form.pitch} onChange={(v) => set({ pitch: v })} placeholder={__('What the buyer will learn, for whom, and why this course.')} />
+                    <Editor key={round} content={form.pitch} editable={canEdit} onChange={(v) => set({ pitch: v })} placeholder={__('What the buyer will learn, for whom, and why this course.')} />
                 </div>
                 <div className="grid gap-2">
                     <Label>{__('Lessons open to all')}</Label>
@@ -218,8 +234,8 @@ export function CourseSale({ coursePath, course }) {
                     <ul className="grid gap-1">
                         {lessons.map((lesson) => (
                             <li key={lesson.id}>
-                                <label className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-fill-1">
-                                    <Checkbox checked={form.preview_lessons.includes(lesson.id)} onChange={() => toggle(lesson.id)} />
+                                <label className={cn('flex items-center gap-3 rounded-md px-2 py-1.5 text-sm', canEdit ? 'cursor-pointer hover:bg-fill-1' : 'opacity-80')}>
+                                    <Checkbox disabled={!canEdit} checked={form.preview_lessons.includes(lesson.id)} onChange={() => canEdit && toggle(lesson.id)} />
                                     <span className="min-w-0 flex-1 truncate">{lesson.title}</span>
                                     {form.preview_lessons.includes(lesson.id) && <Eye className="size-3.5 text-primary" aria-label={__('Open to all')} />}
                                 </label>
@@ -232,15 +248,17 @@ export function CourseSale({ coursePath, course }) {
                         <Label>{__('Forum and announcements open to the buyers')}</Label>
                         <p className="text-xs text-label-3">{__('Off, the buyers follow the course without its questions and announcements.')}</p>
                     </div>
-                    <Switch checked={form.community_open} onCheckedChange={(v) => set({ community_open: v })} aria-label={__('Forum and announcements open to the buyers')} />
+                    <Switch disabled={!canEdit} checked={form.community_open} onCheckedChange={(v) => set({ community_open: v })} aria-label={__('Forum and announcements open to the buyers')} />
                 </div>
-                <div className="flex flex-wrap justify-end gap-2">
-                    {changed && <Button variant="ghost" onClick={() => { setDraft(null); setRound((n) => n + 1); }}>{__('Cancel')}</Button>}
-                    <Button variant={changed ? 'default' : 'outline'} busy={busy === 'save'} disabled={!changed} onClick={save}>{__('Save the sheet')}</Button>
-                </div>
+                {canEdit && (
+                    <div className="flex flex-wrap justify-end gap-2">
+                        {changed && <Button variant="ghost" onClick={() => { setDraft(null); setRound((n) => n + 1); }}>{__('Cancel')}</Button>}
+                        <Button variant={changed ? 'default' : 'outline'} busy={busy === 'save'} disabled={!changed} onClick={save}>{__('Save the sheet')}</Button>
+                    </div>
+                )}
             </Card>
             {/* Coupons hang on a saved sheet. */}
-            {listing.id && <Coupons path={path} />}
+            {listing.id && <Coupons path={path} canEdit={canEdit} />}
             <div className="flex flex-wrap items-center justify-end gap-3">
                 {!listing.may_submit && <p className="text-sm text-label-3">{__('The owner or an admin of the company sends the course to be checked.')}</p>}
                 {listing.may_submit && course.status !== 'published' && <p className="text-sm text-label-3">{__('Publish the course first.')}</p>}

@@ -46,7 +46,10 @@ final class CreateTrainingRequestTool extends TrainingTool implements AgentToolI
                 . 'Un fil porte une seule demande en cours. Appelle cet outil quand le créateur a dit ce que le tuto doit montrer et dans quel logiciel.',
             'input_schema' => $this->schema([
                 'prompt' => ['type' => 'string', 'description' => 'La tâche à montrer, en une ou deux phrases, comme le créateur la décrit.'],
-                'software' => ['type' => 'string', 'enum' => array_column(TrainingSoftware::cases(), 'value')],
+                'software' => ['type' => 'string', 'enum' => array_values(array_map(
+                    static fn(TrainingSoftware $s): string => $s->value,
+                    array_filter(TrainingSoftware::cases(), static fn(TrainingSoftware $s): bool => !in_array($s, [TrainingSoftware::ANIMATION_2D, TrainingSoftware::INGESTED_VIDEO], true)),
+                ))],
                 'url' => ['type' => 'string', 'description' => "L'adresse de la page, seulement pour un site web."],
                 'fichier' => ['type' => 'string', 'description' => "Le nom d'un fichier joint à ce fil, si la tâche demande de choisir un fichier "
                     . "(joindre, importer, envoyer une pièce) : l'agent prend celui-là, jamais un fichier du poste. Sans fichier joint, ne le mets pas."],
@@ -86,8 +89,12 @@ final class CreateTrainingRequestTool extends TrainingTool implements AgentToolI
 
         $prompt = trim((string) ($input['prompt'] ?? ''));
         $software = TrainingSoftware::tryFrom((string) ($input['software'] ?? ''));
-        if ($prompt === '' || mb_strlen($prompt) > 4000 || $software === null) {
-            throw new RuntimeException('Il faut la tâche (4 000 caractères au plus) et un logiciel parmi : ' . implode(', ', array_column(TrainingSoftware::cases(), 'value')) . '.');
+        if ($prompt === '' || mb_strlen($prompt) > 4000 || $software === null || in_array($software, [TrainingSoftware::ANIMATION_2D, TrainingSoftware::INGESTED_VIDEO], true)) {
+            $allowed = array_map(
+                static fn(TrainingSoftware $s): string => $s->value,
+                array_filter(TrainingSoftware::cases(), static fn(TrainingSoftware $s): bool => !in_array($s, [TrainingSoftware::ANIMATION_2D, TrainingSoftware::INGESTED_VIDEO], true)),
+            );
+            throw new RuntimeException('Il faut la tâche (4 000 caractères au plus) et un logiciel parmi : ' . implode(', ', $allowed) . '.');
         }
         $url = isset($input['url']) ? trim((string) $input['url']) : null;
         if ($url !== null && $url !== '' && !preg_match('#^https?://#i', $url)) {

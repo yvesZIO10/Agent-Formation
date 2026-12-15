@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Conversation\Application\Tools;
 
 use Agent\Application\MediaPlayback;
+use Agent\Application\Narrations;
 use Agent\Application\TrainingRequests;
 use Agent\Application\VisualEffects;
 use Agent\Domain\Entities\MediaAssetEntity;
@@ -70,7 +71,8 @@ final class MountVideoTool extends TrainingTool
         }
         $fx = VisualEffects::of($asset);
         $hasEffects = $fx['effects'] !== [] || $fx['auto_click_ripples'];
-        if (!$this->voices->current()->isConfigured() && !$hasEffects) {
+        $keepOriginalAudio = Narrations::audioMode($asset) === Narrations::AUDIO_KEEP_ORIGINAL;
+        if (!$this->voices->current()->isConfigured() && !$hasEffects && !$keepOriginalAudio) {
             throw new RuntimeException("Aucune voix off n'est réglée dans l'administration : la vidéo ne peut pas être montée.");
         }
         if ($asset->getMontage() === MediaAssetEntity::MONTAGE_PENDING && $asset->getAttempts() > 0) {

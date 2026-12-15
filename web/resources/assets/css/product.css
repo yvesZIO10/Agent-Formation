@@ -700,23 +700,43 @@ html.theme-switching *::after {
   );
 }
 
-/* A slide of a presentation: the text is sized from the width of its frame, so a thumbnail,
- * the canvas and the full screen show the same slide. */
-.canvas-slide { container-type: inline-size; }
-.canvas-slide .canvas-doc { font-size: 2.6cqw; line-height: 1.45; padding: 5cqw 6cqw !important; min-height: 100%; }
-.canvas-slide .canvas-doc > * + * { margin-top: 0; }
-.canvas-slide .canvas-doc p, .canvas-slide .canvas-doc ul, .canvas-slide .canvas-doc ol, .canvas-slide .canvas-doc blockquote { margin: 0 0 0.6em; }
-.canvas-slide .canvas-doc h1 { font-size: 2.1em; line-height: 1.15; margin: 0 0 0.45em; letter-spacing: -0.01em; }
-.canvas-slide .canvas-doc h2 { font-size: 1.6em; line-height: 1.2; margin: 0 0 0.45em; }
-.canvas-slide .canvas-doc h3 { font-size: 1.25em; line-height: 1.25; margin: 0 0 0.4em; }
-.canvas-slide .canvas-doc li { margin: 0.2em 0; }
-.canvas-slide .canvas-doc code, .canvas-slide .canvas-doc pre code { font-size: 0.85em; line-height: 1.4; }
-.canvas-slide .canvas-doc img { max-height: 30cqw; width: auto; margin: 0.4em 0; }
-.canvas-slide .canvas-doc table { font-size: 0.8em; }
-.canvas-slide .canvas-doc th, .canvas-slide .canvas-doc td { font-size: inherit; line-height: 1.35; padding: 0.45em 0.8em; }
-.canvas-slide .canvas-doc .tableWrapper { margin: 0.4em 0 0.6em; }
-/* In the editor the slide scrolls when it holds more than it shows. */
-.canvas-slide .chat-scroll { height: 100%; }
+/* Claude Slides–style 16:9 canvas text boxes (inline TipTap + read-only + print). */
+.slide-tiptap p { margin: 0 0 0.35em; }
+.slide-tiptap p:last-child { margin-bottom: 0; }
+.slide-tiptap ul { list-style-type: disc; padding-left: 1.25em; margin: 0.15em 0; }
+.slide-tiptap ol { list-style-type: decimal; padding-left: 1.35em; margin: 0.15em 0; }
+.slide-tiptap li { margin: 0.22em 0; }
+.slide-tiptap li > p { margin: 0; }
+.slide-tiptap a { text-decoration: underline; text-underline-offset: 2px; }
+.slide-tiptap code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em; padding: 0.08em 0.28em; border-radius: 4px; background: rgba(127, 127, 127, 0.14); }
+.slide-tiptap .is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  opacity: 0.45;
+}
+
+/* Napkin-like infinite notebook page inside Atelier Visuel (ruled prose + live DesignCanvas frames). */
+.napkin-notebook-prose {
+  font-size: 16px;
+  line-height: 32px;
+  color: var(--label-1);
+}
+.napkin-notebook-prose p { margin: 0 0 8px; }
+.napkin-notebook-prose h1 { font-size: 26px; line-height: 36px; font-weight: 700; margin: 12px 0 8px; letter-spacing: -0.02em; }
+.napkin-notebook-prose h2 { font-size: 21px; line-height: 32px; font-weight: 650; margin: 16px 0 6px; letter-spacing: -0.015em; }
+.napkin-notebook-prose h3 { font-size: 18px; line-height: 32px; font-weight: 600; margin: 12px 0 4px; }
+.napkin-notebook-prose ul, .napkin-notebook-prose ol { margin: 0 0 12px; padding-left: 1.45em; }
+.napkin-notebook-prose li { margin: 2px 0; }
+.napkin-notebook-prose li > p { margin: 0; }
+.napkin-notebook-prose p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--label-3);
+}
 
 /* « Export as PDF »: only the slides, one per landscape page. */
 .slides-print { display: none; }

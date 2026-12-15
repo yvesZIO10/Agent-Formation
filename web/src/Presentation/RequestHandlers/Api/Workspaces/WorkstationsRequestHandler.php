@@ -37,7 +37,7 @@ class WorkstationsRequestHandler extends WorkspaceApi implements
         $user = $request->getAttribute(UserEntity::class);
 
         $workspace = $this->ac->getGrantedWorkspace(Permission::TRAINING_REQUEST, $user, $request->getAttribute('id'));
-        $all = $workspace->roleOf($user)?->canManage() === true;
+        $all = $this->ac->canManageWorkspace($user, $workspace);
 
         $snapshot = $this->supervision->summarizeWorkspace($workspace, $all ? null : $user);
         $data = array_map(

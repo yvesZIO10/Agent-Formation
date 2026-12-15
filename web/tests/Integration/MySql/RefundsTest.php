@@ -157,7 +157,7 @@ final class RefundsTest extends PaystackTestCase
         self::assertSame(200, $this->request('PATCH', $path, $this->c->creator, ['status' => 'published'])->getStatusCode());
         $this->request('POST', '/admin/api/market/categories', $this->root, ['name' => 'Bureautique']);
         $category = array_column($this->json($this->request('GET', '/admin/api/market/categories', $this->root))['data'], 'id', 'name')['Bureautique'];
-        $this->request('PUT', "$path/listing", $this->c->creator, ['price' => $price, 'category' => $category, 'pitch' => 'Apprendre.']);
+        $this->request('PUT', "$path/listing", $this->c->owner, ['price' => $price, 'category' => $category, 'pitch' => 'Apprendre.']);
         $sheet = $this->json($this->request('POST', "$path/listing/submit", $this->c->owner))['data']['id'];
         self::assertSame(200, $this->request('POST', "/admin/api/market/listings/$sheet/approve", $this->root, [])->getStatusCode());
 

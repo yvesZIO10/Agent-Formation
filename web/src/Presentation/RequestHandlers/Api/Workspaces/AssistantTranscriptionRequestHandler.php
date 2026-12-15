@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Billing\Application\Services\Credits;
 use Conversation\Infrastructure\Whisper;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
@@ -17,6 +18,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\UploadedFileInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
+use Shared\Infrastructure\Security\PersistentRateLimiter;
 use User\Domain\Entities\UserEntity;
 
 /**
@@ -28,10 +30,13 @@ class AssistantTranscriptionRequestHandler extends WorkspaceApi implements Reque
 {
     /** About ten minutes of speech in Opus. */
     private const MAX_BYTES = 10 * 1024 * 1024;
+    private const MAX_PER_HOUR_PER_USER = 40;
 
     public function __construct(
         private WorkspaceAccessControl $ac,
         private Whisper $whisper,
+        private Credits $credits,
+        private PersistentRateLimiter $limiter,
     ) {
     }
 
@@ -40,11 +45,20 @@ class AssistantTranscriptionRequestHandler extends WorkspaceApi implements Reque
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
         $workspace = $this->ac->getLearningWorkspace($user, $request->getAttribute('id'));
+        $this->credits->assertCanConsume($workspace, null, $user->getId());
         if ($workspace->getEntitledSubscription() === null) {
             throw new HttpException(
                 message: 'This company has no active subscription.',
                 statusCode: StatusCode::UNPROCESSABLE_ENTITY,
                 errorCode: 'subscription_required',
+            );
+        }
+        $decision = $this->limiter->consume('assistant-transcribe-user', (string) $user->getId(), self::MAX_PER_HOUR_PER_USER, 3600);
+        if (!$decision->allowed) {
+            return new JsonResponse(
+                ['code' => 'too_many_requests', 'message' => 'Too many dictation requests. Try again later.'],
+                StatusCode::TOO_MANY_REQUESTS,
+                ['Retry-After' => (string) max(1, $decision->retryAfter)],
             );
         }
 

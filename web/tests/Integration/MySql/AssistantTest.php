@@ -50,7 +50,7 @@ final class AssistantTest extends AssistantTestCase
         $history = $this->json($this->request('GET', $this->path, $this->c->learner));
         self::assertSame([$question['id']], array_column($history['data'], 'id'));
         self::assertSame('claude-haiku-5-5', $history['data'][0]['model']);
-        self::assertSame(29, $history['left']);
+        self::assertNull($history['left']);
         self::assertSame([], $this->json($this->request('GET', $this->path, $this->c->creator))['data'], 'one\'s own questions only');
     }
 
@@ -120,14 +120,12 @@ final class AssistantTest extends AssistantTestCase
         foreach (['empty' => '  ', 'too long' => str_repeat('a', 1001), 'a list' => ['a']] as $case => $question) {
             self::assertSame(422, $this->request('POST', $this->path, $this->c->learner, ['question' => $question])->getStatusCode(), $case);
         }
-        $this->connection()->insert('`option`', ['id' => Uuid::uuid7()->getBytes(), '`key`' => 'assistant', 'value' => json_encode(['daily_limit' => 2]), 'created_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s')], ['id' => ParameterType::BINARY]);
+        // Unified credits govern learner assistant usage (no hardcoded daily question cap).
         for ($i = 0; $i < 2; $i++) {
             self::assertSame(201, $this->request('POST', $this->path, $this->c->learner, ['question' => "Le gras ? $i"])->getStatusCode());
         }
-        $refused = $this->request('POST', $this->path, $this->c->learner, ['question' => 'Encore le gras ?']);
-        self::assertSame([429, 'too_many_questions'], [$refused->getStatusCode(), $this->json($refused)['code'] ?? null]);
-        self::assertSame(0, $this->json($this->request('GET', $this->path, $this->c->learner))['left']);
-        self::assertSame(201, $this->request('POST', $this->path, $this->c->creator, ['question' => 'Le gras ?'])->getStatusCode(), 'a limit per person');
+        self::assertNull($this->json($this->request('GET', $this->path, $this->c->learner))['left']);
+        self::assertSame(201, $this->request('POST', $this->path, $this->c->creator, ['question' => 'Le gras ?'])->getStatusCode());
 
         $this->relayTo(self::$url, null);
         $off = $this->request('POST', $this->path, $this->c->owner, ['question' => 'Le gras ?']);
@@ -145,7 +143,7 @@ final class AssistantTest extends AssistantTestCase
         $unpaid = $this->request('POST', $this->path, $this->c->owner, ['question' => 'Le gras ?']);
         self::assertSame([422, 'subscription_required'], [$unpaid->getStatusCode(), $this->json($unpaid)['code'] ?? null]);
         $unpaidDictation = $this->request('POST', "/api/workspaces/{$this->c->id()}/assistant/transcriptions", $this->c->learner, []);
-        self::assertSame([422, 'subscription_required'], [$unpaidDictation->getStatusCode(), $this->json($unpaidDictation)['code'] ?? null]);
+        self::assertSame([402, 'credits_exhausted'], [$unpaidDictation->getStatusCode(), $this->json($unpaidDictation)['code'] ?? null]);
     }
 
     public function testAQuestionMixingThreeCoursesTakesTheStrongerModel(): void

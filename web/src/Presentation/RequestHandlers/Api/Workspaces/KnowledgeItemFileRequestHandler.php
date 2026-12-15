@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Assistant\Application\OrganizationRoles;
 use Assistant\Application\WorkspaceKnowledge;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use Laminas\Diactoros\Response;
 use Laminas\Diactoros\StreamFactory;
+use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Exceptions\NotFoundException;
 use Psr\Http\Message\ResponseInterface;
@@ -24,16 +26,27 @@ class KnowledgeItemFileRequestHandler extends ConversationApi implements Request
     public function __construct(
         private WorkspaceAccessControl $ac,
         private WorkspaceKnowledge $knowledge,
+        private OrganizationRoles $orgRoles,
     ) {
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $workspace = $this->workspace($this->ac, $request);
+        $user = $this->user($request);
+        $wsId = (string) $request->getAttribute('id');
+        $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $wsId);
+        $wsRole = $this->ac->roleOf($user, $workspace)?->value ?? 'learner';
+        $isCreator = in_array($wsRole, ['owner', 'admin', 'creator'], true);
         $kid = (string) $request->getAttribute('kid');
 
         try {
-            $asset = $this->knowledge->readAssetBinary($workspace, $kid);
+            $asset = $this->knowledge->readAssetBinary(
+                $workspace,
+                $kid,
+                !$isCreator,
+                $isCreator ? null : $user,
+                $this->orgRoles,
+            );
         } catch (RuntimeException) {
             throw new NotFoundException(param: 'kid');
         }

@@ -8,9 +8,11 @@ use Agent\Application\CloudBrowserSessions;
 use Agent\Domain\Entities\CloudBrowserSessionEntity;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
+use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
+use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
@@ -46,6 +48,13 @@ class CloudBrowserSessionRevokeRequestHandler extends WorkspaceApi implements Re
         $session = $this->em->find(CloudBrowserSessionEntity::class, new Id($request->getAttribute('csid')));
         if (!$session instanceof CloudBrowserSessionEntity || !$session->getWorkspace()->getId()->equals($workspace->getId())) {
             throw new NotFoundException(param: 'csid');
+        }
+        $creator = $session->getCreatedBy();
+        if ($creator !== null && !$creator->getId()->equals($user->getId()) && !$this->ac->canManageWorkspace($user, $workspace)) {
+            throw new HttpException(
+                message: 'Seul son créateur ou un administrateur peut révoquer cette session cloud.',
+                statusCode: StatusCode::FORBIDDEN,
+            );
         }
 
         $revoked = $this->sessions->revoke($session, $user);

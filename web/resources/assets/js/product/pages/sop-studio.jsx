@@ -31,6 +31,7 @@ import {
     Loader2,
     Lock,
     MessageSquare,
+    Minus,
     Monitor,
     MoreHorizontal,
     PanelRight,
@@ -46,14 +47,13 @@ import {
     UserPlus,
     Users,
     UsersRound,
-    Workflow,
     X, Play, Presentation,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { getCsrfToken } from '../../helpers';
 import { Forbidden, LoadError, Loading, PageHeader } from '../common';
-import { api, cn, humanError, upload, useResource } from '../lib';
+import { announceCreditsExhausted, api, canManage, canSeeTeams, cn, humanError, isCreditsExhaustedCode, requestHeaders, upload, useResource } from '../lib';
 import { UnfoldSidebar, useSession } from '../shell';
 import {
     ChatAssistantTurn,
@@ -88,7 +88,7 @@ import { Badge } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Switch } from '../ui/switch';
 import { Tooltip } from '../ui/tooltip';
-import { splitSlides } from '../canvas/slide-split.js';
+import { refreshDeckMarkdown, stripSlideDeckBlock } from '../canvas/slide-deck.js';
 import { RoleMentionPicker, roleColorStyle } from './roles';
 import { VoiceConsole, useVoice } from './VoiceMode.jsx';
 
@@ -108,16 +108,16 @@ const SOURCE_LABELS = {
 const FOLLOW_UPS = [
     'Structurer clairement les étapes numérotées',
     'Ajouter les points de contrôle et cas limites',
-    'Générer le schéma de flux Mermaid',
+    'Générer un schéma visuel',
 ];
 
 const SOP_TOOL_FOCUS = {
     update_sop_meta: 'Mise à jour des métadonnées du SOP…',
     upsert_sop_section: 'Rédaction d’une section en direct…',
     append_sop_step: 'Ajout d’une étape numérotée…',
-    upsert_sop_mermaid: 'Génération du schéma de flux Mermaid…',
     replace_sop_document: 'Refonte complète du document SOP…',
     insert_sop_visual: 'Insertion du visuel dans le document…',
+    insert_visual_diagram: 'Génération du schéma visuel…',
     capture_product_visual: 'Capture en direct de l’écran produit…',
     search_knowledge_base: 'Recherche dans la base de connaissances…',
     search_company_knowledge: 'Recherche dans la base de connaissances…',
@@ -154,47 +154,6 @@ const FALLBACK_TEMPLATES = [
         subtitle: 'Trame d\'exécution client : qualification, étapes clés, objections et SLA.',
     },
 ];
-
-/**
- * Separates any Mermaid flowchart section (`## Schéma du flux` + ```mermaid ... ```)
- * from the SOP's prose Markdown so the document body stays clean editorial text while
- * the flowchart powers the dedicated "Schéma du flux" view mode.
- */
-function splitFlowchart(markdownText) {
-    const raw = String(markdownText || '');
-    const sectionRe = /(?:^|\n)(#{1,3}\s+[^\n]*(?:sch[eé]ma|flux|flowchart|diagramme)[^\n]*\n[\s\S]*?```mermaid[\s\S]*?```(?:\s*\n)?)/i;
-    const sectionMatch = raw.match(sectionRe);
-    if (sectionMatch) {
-        const block = sectionMatch[1].trim();
-        const fenceMatch = block.match(/```mermaid[\s\S]*?```/i);
-        const docMarkdown = raw.replace(sectionMatch[0], '\n').replace(/\n{3,}/g, '\n\n').trim();
-        return {
-            docMarkdown,
-            flowBlock: block,
-            mermaidFence: fenceMatch ? fenceMatch[0] : null,
-        };
-    }
-    const bareRe = /(?:^|\n)(```mermaid[\s\S]*?```(?:\s*\n)?)/i;
-    const bareMatch = raw.match(bareRe);
-    if (bareMatch) {
-        const fence = bareMatch[1].trim();
-        const docMarkdown = raw.replace(bareMatch[0], '\n').replace(/\n{3,}/g, '\n\n').trim();
-        return {
-            docMarkdown,
-            flowBlock: `## Schéma du flux\n\n${fence}`,
-            mermaidFence: fence,
-        };
-    }
-    return { docMarkdown: raw, flowBlock: '', mermaidFence: null };
-}
-
-function joinDocAndFlowchart(docMarkdown, flowBlock) {
-    const cleanDoc = String(docMarkdown || '').trim();
-    const cleanFlow = String(flowBlock || '').trim();
-    if (!cleanFlow) return cleanDoc;
-    if (!cleanDoc) return cleanFlow;
-    return `${cleanDoc}\n\n${cleanFlow}`;
-}
 
 function decodeHtmlEntities(str) {
     return String(str || '')
@@ -402,7 +361,20 @@ function DeleteSopDialog({ open, onOpenChange, title, busy, onConfirm }) {
 }
 
 /** Compact Properties & Learner Sharing Dialog (keeps the main document clean & distraction-free). */
-function PropertiesDialog({ open, onOpenChange, workspaceId, orgRoles, onRoleCreated, meta, tagsInput, learnerVisible, onSave }) {
+function PropertiesDialog({
+    open,
+    onOpenChange,
+    workspaceId,
+    orgRoles,
+    onRoleCreated,
+    meta,
+    tagsInput,
+    learnerVisible,
+    canEdit = true,
+    canManage = true,
+    canCreateRoles = false,
+    onSave,
+}) {
     const [localMeta, setLocalMeta] = useState(meta);
     const [localTags, setLocalTags] = useState(tagsInput);
     const [localLearner, setLocalLearner] = useState(learnerVisible);
@@ -418,13 +390,20 @@ function PropertiesDialog({ open, onOpenChange, workspaceId, orgRoles, onRoleCre
 
     const submit = async (e) => {
         e.preventDefault();
+        if (!canEdit) {
+            onOpenChange(false);
+            return;
+        }
         setSaving(true);
         try {
-            await onSave({
+            const payload = {
                 sop_meta: localMeta,
                 tags: localTags.split(',').map((t) => t.trim()).filter(Boolean),
-                learner_visible: localLearner,
-            });
+            };
+            if (canManage) {
+                payload.learner_visible = localLearner;
+            }
+            await onSave(payload);
             onOpenChange(false);
         } finally {
             setSaving(false);
@@ -438,52 +417,63 @@ function PropertiesDialog({ open, onOpenChange, workspaceId, orgRoles, onRoleCre
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div className="grid gap-1">
                             <Label>{__('Owner')}</Label>
-                            <Input value={localMeta.owner || ''} onChange={(e) => setLocalMeta((m) => ({ ...m, owner: e.target.value }))} placeholder={__('Ex. Marie Dupont')} />
+                            <Input disabled={!canEdit} value={localMeta.owner || ''} onChange={(e) => setLocalMeta((m) => ({ ...m, owner: e.target.value }))} placeholder={__('Ex. Marie Dupont')} />
                         </div>
                         <div className="grid gap-1">
                             <Label>{__('Tools / Software')}</Label>
-                            <Input value={localMeta.tools || ''} onChange={(e) => setLocalMeta((m) => ({ ...m, tools: e.target.value }))} placeholder={__('Ex. Odoo, Slack')} />
+                            <Input disabled={!canEdit} value={localMeta.tools || ''} onChange={(e) => setLocalMeta((m) => ({ ...m, tools: e.target.value }))} placeholder={__('Ex. Odoo, Slack')} />
                         </div>
                         <div className="grid gap-1">
                             <Label>{__('Frequency')}</Label>
-                            <Input value={localMeta.frequency || ''} onChange={(e) => setLocalMeta((m) => ({ ...m, frequency: e.target.value }))} placeholder={__('Ex. On each invoice')} />
+                            <Input disabled={!canEdit} value={localMeta.frequency || ''} onChange={(e) => setLocalMeta((m) => ({ ...m, frequency: e.target.value }))} placeholder={__('Ex. On each invoice')} />
                         </div>
                         <div className="grid gap-1">
                             <Label>{__('Target SLA')}</Label>
-                            <Input value={localMeta.sla || ''} onChange={(e) => setLocalMeta((m) => ({ ...m, sla: e.target.value }))} placeholder={__('Ex. Under 24h')} />
+                            <Input disabled={!canEdit} value={localMeta.sla || ''} onChange={(e) => setLocalMeta((m) => ({ ...m, sla: e.target.value }))} placeholder={__('Ex. Under 24h')} />
                         </div>
                     </div>
 
                     <div className="grid gap-1.5">
                         <Label>{__('Target roles')} (@)</Label>
-                        <RoleMentionPicker
-                            workspaceId={workspaceId}
-                            roles={orgRoles}
-                            value={localMeta.roles || ''}
-                            onChange={(roles) => setLocalMeta((m) => ({ ...m, roles }))}
-                            onRoleCreated={onRoleCreated}
-                        />
+                        {canEdit ? (
+                            <RoleMentionPicker
+                                workspaceId={workspaceId}
+                                roles={orgRoles}
+                                value={localMeta.roles || ''}
+                                onChange={(roles) => setLocalMeta((m) => ({ ...m, roles }))}
+                                onRoleCreated={onRoleCreated}
+                                canCreate={canCreateRoles}
+                            />
+                        ) : (
+                            <Input disabled value={localMeta.roles || ''} placeholder="—" />
+                        )}
                     </div>
 
                     <div className="grid gap-1">
                         <Label>{__('Tags')}</Label>
-                        <Input value={localTags} onChange={(e) => setLocalTags(e.target.value)} placeholder="sop, erp, finance" />
+                        <Input disabled={!canEdit} value={localTags} onChange={(e) => setLocalTags(e.target.value)} placeholder="sop, erp, finance" />
                     </div>
 
-                    <div className="flex items-center justify-between rounded-xl border border-stroke bg-fill-1/50 px-3.5 py-2.5">
-                        <div className="grid gap-0.5">
-                            <span className="text-sm font-medium text-label-1">{__('Share with learners once published')}</span>
-                            <span className="text-xs text-label-3">{__('Allows employees to read this SOP and ask their AI assistant about it.')}</span>
+                    {canManage && (
+                        <div className="flex items-center justify-between rounded-xl border border-stroke bg-fill-1/50 px-3.5 py-2.5">
+                            <div className="grid gap-0.5">
+                                <span className="text-sm font-medium text-label-1">{__('Share with learners once published')}</span>
+                                <span className="text-xs text-label-3">{__('Allows employees to read this SOP and ask their AI assistant about it.')}</span>
+                            </div>
+                            <Switch checked={localLearner} onCheckedChange={setLocalLearner} data-testid="sop-learner-toggle" />
                         </div>
-                        <Switch checked={localLearner} onCheckedChange={setLocalLearner} data-testid="sop-learner-toggle" />
-                    </div>
+                    )}
 
                     <div className="flex justify-end gap-2 pt-1">
-                        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{__('Cancel')}</Button>
-                        <Button type="submit" disabled={saving}>
-                            {saving && <Loader2 className="size-4 animate-spin" />}
-                            {__('Save')}
+                        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                            {canEdit ? __('Cancel') : __('Close')}
                         </Button>
+                        {canEdit && (
+                            <Button type="submit" disabled={saving}>
+                                {saving && <Loader2 className="size-4 animate-spin" />}
+                                {__('Save')}
+                            </Button>
+                        )}
                     </div>
                 </form>
             </DialogContent>
@@ -576,11 +566,25 @@ function ShareAccessDialog({ open, onOpenChange, directory, rules, learnerVisibl
         e.preventDefault();
         setSaving(true);
         try {
-            await onSaveAccess(localRules.map((r) => ({
+            // If the user selected a target (e.g. "Toute l'organisation" or a member/team/role)
+            // and clicked "Enregistrer les accès" directly without clicking "+ Ajouter" first,
+            // include that pending rule automatically instead of silently discarding it.
+            let nextRules = localRules.map((r) => ({
                 grantee_type: r.grantee_type,
                 grantee_id: r.grantee_id,
                 level: r.level,
-            })));
+            }));
+            if (granteeType === 'workspace' || granteeId) {
+                const pendingGid = granteeType === 'workspace' ? null : granteeId;
+                const pendingKey = `${granteeType}:${pendingGid || 'all'}`;
+                const existingIdx = nextRules.findIndex((r) => `${r.grantee_type}:${r.grantee_id || 'all'}` === pendingKey);
+                if (existingIdx >= 0) {
+                    nextRules[existingIdx] = { ...nextRules[existingIdx], level };
+                } else {
+                    nextRules = [...nextRules, { grantee_type: granteeType, grantee_id: pendingGid, level }];
+                }
+            }
+            await onSaveAccess(nextRules);
             onOpenChange(false);
         } finally {
             setSaving(false);
@@ -637,7 +641,7 @@ function ShareAccessDialog({ open, onOpenChange, directory, rules, learnerVisibl
                         <button
                             type="button"
                             onClick={() => {
-                                navigator.clipboard?.writeText(markdown || '');
+                                navigator.clipboard?.writeText(stripSlideDeckBlock(markdown || ''));
                                 toast.success(__('Copied'));
                             }}
                             className="group flex items-center justify-between gap-3 rounded-xl border border-stroke bg-surface p-4 text-left transition-colors hover:border-primary/40 hover:bg-fill-1/50"
@@ -939,10 +943,12 @@ function VersionDiffDialog({ open, onOpenChange, versions, currentDraft, base, s
                                                 <Download className="size-3.5" />PDF
                                             </a>
                                         </Button>
-                                        <Button type="button" size="sm" variant="outline" disabled={restoring} onClick={doRestore}>
-                                            <RotateCcw className="size-3.5" />
-                                            {__('Load into draft')}
-                                        </Button>
+                                        {onRestore && (
+                                            <Button type="button" size="sm" variant="outline" disabled={restoring} onClick={doRestore}>
+                                                <RotateCcw className="size-3.5" />
+                                                {__('Load into draft')}
+                                            </Button>
+                                        )}
                                     </div>
                                 </div>
 
@@ -987,13 +993,14 @@ export function SopStudioPage() {
     const { id: sopId } = useParams();
     const location = useLocation();
     const navigate = useNavigate();
-    const { workspace, user } = useSession();
+    const { workspace, user, role, view } = useSession();
+    const isCreator = canSeeTeams(role);
     const voice = useVoice();
     const base = `/api/workspaces/${workspace.id}/knowledge`;
 
     const { data, error, reload } = useResource(
         () => (sopId ? api('GET', `${base}/sop/${sopId}`).then((r) => r.data) : null),
-        `sop-studio-${workspace.id}-${sopId}`,
+        `sop-studio-${workspace.id}-${sopId}-${view || role}`,
     );
 
     const [sop, setSop] = useState(null);
@@ -1019,8 +1026,10 @@ export function SopStudioPage() {
     // Document-first UX: land directly on the SOP document; open right drawer for AI Interview or Collaborative Comments.
     const [docMode, setDocMode] = useState('read'); // 'read' | 'edit'
     const [presenting, setPresenting] = useState(false);
+    const [presentStart, setPresentStart] = useState(0);
+    const [presentFullscreen, setPresentFullscreen] = useState(true);
     const [shownVersion, setShownVersion] = useState('draft'); // 'draft' | number
-    const [aiOpen, setAiOpen] = useState(() => Boolean(location.state?.openInterview));
+    const [aiOpen, setAiOpen] = useState(() => isCreator && Boolean(location.state?.openInterview));
     const [commentsOpen, setCommentsOpen] = useState(false);
     const [comments, setComments] = useState([]);
     const [commentFilter, setCommentFilter] = useState('open'); // 'open' | 'resolved'
@@ -1033,6 +1042,7 @@ export function SopStudioPage() {
     const [replyingTo, setReplyingTo] = useState(null);
     const [replyBody, setReplyBody] = useState('');
     const [outlineOpen, setOutlineOpen] = useState(false);
+    const [docVisualStudioOpen, setDocVisualStudioOpen] = useState(false);
     const [zoom, setZoom] = useState(100);
     const [creatingNew, setCreatingNew] = useState(false);
     const [drawerWidth, setDrawerWidth] = useState(null);
@@ -1062,9 +1072,7 @@ export function SopStudioPage() {
     const lastLocalEditAtRef = useRef(0);
     const draftRevRef = useRef(1);
     const draftMdRef = useRef('');
-    const draftFlowBlockRef = useRef('');
     draftMdRef.current = draftMd;
-    draftFlowBlockRef.current = splitFlowchart(draftMd).flowBlock;
 
     // Load workspace business roles, teams & members for `@` mentions and collaborative sharing.
     const loadDirectory = useCallback(() => {
@@ -1103,10 +1111,12 @@ export function SopStudioPage() {
     }, [base, sopId]);
 
     useEffect(() => {
-        loadDirectory();
-        loadTemplates();
+        if (isCreator) {
+            loadDirectory();
+            loadTemplates();
+        }
         loadComments();
-    }, [loadDirectory, loadTemplates, loadComments]);
+    }, [isCreator, loadDirectory, loadTemplates, loadComments]);
 
     const sopAssist = useCallback(async (body, onText, signal) => {
         const res = await api('POST', `${base}/sop/${sopId}/assist`, body, { signal });
@@ -1246,10 +1256,10 @@ export function SopStudioPage() {
     }, []);
 
     useEffect(() => {
-        if (data && initializedIdRef.current !== data.id) {
-            initializedIdRef.current = data.id;
+        if (data && initializedIdRef.current !== `${data.id}:${view || role}`) {
+            initializedIdRef.current = `${data.id}:${view || role}`;
             syncSopState(data, { bumpEditor: true });
-            const canEditLoaded = !data.my_access || data.my_access === 'edit' || data.my_access === 'manage';
+            const canEditLoaded = data.my_access === 'edit' || data.my_access === 'manage';
             if (canEditLoaded) {
                 editOpenedAtRef.current = Date.now();
                 setDocMode('edit');
@@ -1257,7 +1267,7 @@ export function SopStudioPage() {
                 setDocMode('read');
             }
         }
-    }, [data, syncSopState]);
+    }, [data, view, role, syncSopState]);
 
     useEffect(() => () => {
         clearTimeout(saveTimerRef.current);
@@ -1349,8 +1359,7 @@ export function SopStudioPage() {
     }, [base, sopId]);
 
     const handleEditorChange = useCallback((nextDocMd) => {
-        // Re-attach the SOP's flowchart block seamlessly when prose edits are made in the clean document editor.
-        const fullMd = joinDocAndFlowchart(nextDocMd, draftFlowBlockRef.current);
+        const fullMd = String(nextDocMd || '');
         // Ignore initial TipTap normalization updates right when switching into Modify mode.
         if (Date.now() - editOpenedAtRef.current < 400 || fullMd === draftMdRef.current) {
             return;
@@ -1513,14 +1522,10 @@ export function SopStudioPage() {
         let updatedDuringStream = false;
 
         try {
-            const headers = {
+            const headers = requestHeaders({
                 Accept: 'text/event-stream',
                 'Content-Type': 'application/json',
-            };
-            const csrf = getCsrfToken();
-            if (csrf) {
-                headers['X-CSRF-Token'] = decodeURIComponent(csrf);
-            }
+            });
 
             const response = await fetch(`${base}/sop/${sopId}/interview/stream`, {
                 method: 'POST',
@@ -1536,6 +1541,9 @@ export function SopStudioPage() {
                     errData = await response.json();
                 } catch {
                     // ignore non-JSON body
+                }
+                if (response.status === 402 && isCreditsExhaustedCode(errData?.code)) {
+                    announceCreditsExhausted(errData.code);
                 }
                 const err = new Error(errData?.message || `HTTP ${response.status}`);
                 err.status = response.status;
@@ -1690,7 +1698,9 @@ export function SopStudioPage() {
         await persistDraft(patch);
         setMeta(patch.sop_meta);
         setTagsInput((patch.tags || []).join(', '));
-        setLearnerVisible(Boolean(patch.learner_visible));
+        if (Object.prototype.hasOwnProperty.call(patch, 'learner_visible')) {
+            setLearnerVisible(Boolean(patch.learner_visible));
+        }
         toast.success(__('Saved'));
     };
 
@@ -1797,16 +1807,56 @@ export function SopStudioPage() {
     };
 
     const slidesLayout = meta?.layout === 'slides';
-    // Shown as a page or as slides: the same text, kept in the settings of the SOP.
+    // Shown as a page or as slides: lossless switch preserving all live visual diagrams in both directions!
     const setLayout = async (layout) => {
         if ((meta?.layout || 'document') === layout) return;
         const nextMeta = { ...meta, layout };
         setMeta(nextMeta);
-        await persistDraft({ sop_meta: nextMeta });
+        editOpenedAtRef.current = Date.now();
+
+        const payload = { sop_meta: nextMeta };
+        if (layout === 'document') {
+            const refreshed = refreshDeckMarkdown(draftMdRef.current);
+            if (refreshed !== draftMdRef.current) {
+                draftMdRef.current = refreshed;
+                setDraftMd(refreshed);
+                payload.draft_markdown = refreshed;
+            }
+        }
+        setEditorRevision((r) => r + 1);
+        await persistDraft(payload);
     };
-    const exportSlidesPdf = async () => {
+    const saveVisualBoards = useCallback((boards) => {
+        setMeta((prev) => {
+            const nextMeta = { ...prev, visual_boards: boards };
+            persistDraft({ sop_meta: nextMeta });
+            return nextMeta;
+        });
+    }, [persistDraft]);
+    const uploadSlideImage = async (file) => {
+        if (!file) return '';
+        setUploadingImage(true);
+        try {
+            const form = new FormData();
+            form.append('files[]', file, file.name);
+            form.append('title', `${title || 'Présentation'} — ${file.name}`);
+            const res = await upload(`${base}/files`, form);
+            const item = res.data?.[0];
+            if (item?.file_url) {
+                return item.file_url;
+            }
+            return '';
+        } catch (err) {
+            toast.error(humanError(err));
+            return '';
+        } finally {
+            setUploadingImage(false);
+        }
+    };
+
+    const exportSlidesPdf = async (deckOverride = null) => {
         const { printSlides } = await import('../canvas/Slides.jsx');
-        printSlides(splitSlides(displayedDocMd));
+        printSlides(deckOverride || displayedDocMd);
     };
 
     const handleInlineRolesChange = async (nextRolesStr) => {
@@ -1878,9 +1928,10 @@ export function SopStudioPage() {
     if (error) return error?.status === 403 ? <Forbidden /> : <LoadError error={error} retry={reload} />;
     if (!data || !sop) return <Loading />;
 
-    const myAccess = sop.my_access || 'manage';
+    const myAccess = sop.my_access || (isCreator ? 'manage' : 'read');
     const canEdit = myAccess === 'edit' || myAccess === 'manage';
-    const canManageSop = myAccess === 'manage';
+    const canManageSop = isCreator && myAccess === 'manage';
+    const canUseDocAi = isCreator && canEdit;
     const otherCollaborators = presence.filter((p) => !p.is_self);
 
     const publishedVersion = sop.published_version || 0;
@@ -1889,10 +1940,11 @@ export function SopStudioPage() {
         ? null
         : versions.find((v) => v.version_number === shownVersion) || null;
     const displayedMarkdown = activePreviewVer ? activePreviewVer.content_markdown : draftMd;
-    const { docMarkdown: draftDocMd } = splitFlowchart(draftMd);
-    const { docMarkdown: displayedDocMd, mermaidFence: displayedMermaid } = splitFlowchart(displayedMarkdown);
+    // Ensure legacy presentations viewed as Document automatically expose live ```visual blocks!
+    const draftDocMd = !slidesLayout ? refreshDeckMarkdown(draftMd) : draftMd;
+    const displayedDocMd = !slidesLayout ? refreshDeckMarkdown(displayedMarkdown) : displayedMarkdown;
     const isReadingHistorical = activePreviewVer !== null;
-    const showAiPanel = canEdit && (aiOpen || isVoiceActiveHere);
+    const showAiPanel = canUseDocAi && (aiOpen || isVoiceActiveHere);
     const showCommentsPanel = !showAiPanel && commentsOpen;
     const hasRightPanel = showAiPanel || showCommentsPanel;
     const openComments = comments.filter((c) => !c.resolved);
@@ -2029,17 +2081,9 @@ export function SopStudioPage() {
                 <header className="flex h-12 shrink-0 flex-nowrap items-center gap-2 border-b border-hairline px-3 sm:px-4">
                         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
                             <UnfoldSidebar />
-                            <Tooltip
-                                label={location.state?.from === '/app/sops' || location.pathname.startsWith('/app/sops/')
-                                    ? __('Internal processes (SOP)')
-                                    : __('Knowledge Base')}
-                                side="bottom"
-                            >
+                            <Tooltip label={__('Knowledge Base')} side="bottom">
                                 <Button asChild variant="ghost" size="icon-sm" className="shrink-0 text-label-2 hover:text-label-1">
-                                    <Link
-                                        to={location.state?.from === '/app/sops' || location.pathname.startsWith('/app/sops/') ? '/app/sops' : '/app/knowledge'}
-                                        aria-label={__('Back')}
-                                    >
+                                    <Link to="/app/knowledge" aria-label={__('Back')}>
                                         <ArrowLeft className="size-4" />
                                     </Link>
                                 </Button>
@@ -2134,28 +2178,30 @@ export function SopStudioPage() {
                                         <SlidersHorizontal /><span>{__('Metadata & @Roles')}</span>
                                     </DropdownMenuItem>
 
-                                    <DropdownMenuSub>
-                                        <DropdownMenuSubTrigger className="whitespace-nowrap" data-testid="sop-produce-menu">
-                                            <Sparkles className="text-primary" />
-                                            <span>{__('Produce from SOP')}</span>
-                                        </DropdownMenuSubTrigger>
-                                        <DropdownMenuSubContent className="w-auto min-w-[240px]">
-                                            <DropdownMenuItem className="whitespace-nowrap" onSelect={() => produceFromSop('tutorial')}>
-                                                <Clapperboard /><span>{__('Filmed tutorial')}</span><ArrowUpRight className="ml-auto size-3.5 shrink-0 text-label-3" />
-                                            </DropdownMenuItem>
-                                            <DropdownMenuItem className="whitespace-nowrap" onSelect={() => produceFromSop('course')}>
-                                                <GraduationCap /><span>{__('Full course + quiz')}</span><ArrowUpRight className="ml-auto size-3.5 shrink-0 text-label-3" />
-                                            </DropdownMenuItem>
-                                            <DropdownMenuItem className="whitespace-nowrap" onSelect={() => produceFromSop('video')}>
-                                                <Film /><span>{__('Direct 2D video')}</span><ArrowUpRight className="ml-auto size-3.5 shrink-0 text-label-3" />
-                                            </DropdownMenuItem>
-                                            <DropdownMenuItem className="whitespace-nowrap" onSelect={() => produceFromSop('webinar')}>
-                                                <Radio /><span>{__('Live 24/7 Demo Agent')}</span><ArrowUpRight className="ml-auto size-3.5 shrink-0 text-label-3" />
-                                            </DropdownMenuItem>
-                                        </DropdownMenuSubContent>
-                                    </DropdownMenuSub>
+                                    {isCreator && (
+                                        <DropdownMenuSub>
+                                            <DropdownMenuSubTrigger className="whitespace-nowrap" data-testid="sop-produce-menu">
+                                                <Sparkles className="text-primary" />
+                                                <span>{__('Produce from SOP')}</span>
+                                            </DropdownMenuSubTrigger>
+                                            <DropdownMenuSubContent className="w-auto min-w-[240px]">
+                                                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => produceFromSop('tutorial')}>
+                                                    <Clapperboard /><span>{__('Filmed tutorial')}</span><ArrowUpRight className="ml-auto size-3.5 shrink-0 text-label-3" />
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => produceFromSop('course')}>
+                                                    <GraduationCap /><span>{__('Full course + quiz')}</span><ArrowUpRight className="ml-auto size-3.5 shrink-0 text-label-3" />
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => produceFromSop('video')}>
+                                                    <Film /><span>{__('Direct 2D video')}</span><ArrowUpRight className="ml-auto size-3.5 shrink-0 text-label-3" />
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => produceFromSop('webinar')}>
+                                                    <Radio /><span>{__('Live 24/7 Demo Agent')}</span><ArrowUpRight className="ml-auto size-3.5 shrink-0 text-label-3" />
+                                                </DropdownMenuItem>
+                                            </DropdownMenuSubContent>
+                                        </DropdownMenuSub>
+                                    )}
 
-                                    {canEdit && (
+                                    {isCreator && canEdit && (
                                         <DropdownMenuItem
                                             className="whitespace-nowrap"
                                             disabled={!draftMd.trim()}
@@ -2204,22 +2250,45 @@ export function SopStudioPage() {
                                 </DropdownMenuContent>
                             </DropdownMenu>
 
-                            {/* Quick "+" button next to title (exact Claude header pattern) */}
-                            <Tooltip label={__('New SOP process')} side="bottom">
-                                <button
-                                    type="button"
-                                    disabled={creatingNew}
-                                    onClick={handleCreateAnotherSop}
-                                    aria-label={__('New SOP process')}
-                                    data-testid="sop-new-btn"
-                                    className="grid size-7 shrink-0 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 disabled:opacity-40"
-                                >
-                                    {creatingNew ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-4" />}
-                                </button>
-                            </Tooltip>
+                            {/* Quick "+" button next to title (creators/admins only) */}
+                            {isCreator && (
+                                <Tooltip label={__('New SOP process')} side="bottom">
+                                    <button
+                                        type="button"
+                                        disabled={creatingNew}
+                                        onClick={handleCreateAnotherSop}
+                                        aria-label={__('New SOP process')}
+                                        data-testid="sop-new-btn"
+                                        className="grid size-7 shrink-0 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 disabled:opacity-40"
+                                    >
+                                        {creatingNew ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-4" />}
+                                    </button>
+                                </Tooltip>
+                            )}
+
+                            {/* Quiet ghost Outline toggle inside single header (Document mode only, hidden while Atelier Visuel is open) */}
+                            {!slidesLayout && !docVisualStudioOpen && (
+                                <Tooltip label={__('Document outline')} side="bottom">
+                                    <button
+                                        type="button"
+                                        aria-label={__('Document outline')}
+                                        aria-expanded={outlineOpen}
+                                        data-testid="sop-outline-btn"
+                                        onClick={() => setOutlineOpen((v) => !v)}
+                                        className={cn(
+                                            'hidden size-7 shrink-0 place-items-center rounded-lg transition-colors sm:grid',
+                                            outlineOpen
+                                                ? 'bg-fill-2 text-label-1'
+                                                : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
+                                        )}
+                                    >
+                                        <AlignLeft className="size-4" />
+                                    </button>
+                                </Tooltip>
+                            )}
                         </div>
 
-                        {/* Right side: ONLY 3 quiet controls — Saved check · Share · Publish · Show chat */}
+                        {/* Right side: Claude-minimal quiet controls — Saved check · Mode/Zoom · Share · Publish · Show chat */}
                         <div className="ml-auto flex shrink-0 items-center justify-end gap-1.5">
                             {liveNote ? (
                                 <span className="hidden items-center gap-1 truncate text-xs font-medium text-primary 2xl:inline-flex" data-testid="sop-live-banner">
@@ -2243,6 +2312,125 @@ export function SopStudioPage() {
                                         )}
                                     </span>
                                 </Tooltip>
+                            )}
+
+                            {/* Unified Claude-style Mode · Format · Zoom menu (zero secondary toolbar row!) */}
+                            {!slidesLayout && !docVisualStudioOpen && (
+                                <DropdownMenu modal={false}>
+                                    <DropdownMenuTrigger
+                                        className="hidden h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-medium text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 data-[state=open]:text-label-1 sm:inline-flex"
+                                        data-testid="sop-mode-dropdown"
+                                    >
+                                        {docMode === 'edit' && canEdit ? (
+                                            <Pencil className="size-3.5 shrink-0" />
+                                        ) : (
+                                            <BookOpen className="size-3.5 shrink-0" />
+                                        )}
+                                        <span className={cn(hasRightPanel ? 'hidden xl:inline' : 'inline')}>
+                                            {docMode === 'edit' && canEdit ? __('Editing') : __('Reading')}
+                                        </span>
+                                        {zoom !== 100 && (
+                                            <span className="text-[11px] tabular-nums text-label-3">{zoom}%</span>
+                                        )}
+                                        <ChevronDown className="size-3 shrink-0 text-label-3" />
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end" className="w-auto min-w-[232px]">
+                                        {canEdit && (
+                                            <DropdownMenuItem
+                                                disabled={isReadingHistorical}
+                                                data-testid="sop-mode-edit"
+                                                onSelect={() => {
+                                                    editOpenedAtRef.current = Date.now();
+                                                    setDocMode('edit');
+                                                }}
+                                                className="whitespace-nowrap"
+                                            >
+                                                <Pencil className="size-4 shrink-0" />
+                                                <span className="whitespace-nowrap">{__('Editing')}</span>
+                                                {docMode === 'edit' && <Check className="ml-auto size-3.5 shrink-0 text-primary" />}
+                                            </DropdownMenuItem>
+                                        )}
+                                        <DropdownMenuItem
+                                            data-testid="sop-mode-read"
+                                            onSelect={() => setDocMode('read')}
+                                            className="whitespace-nowrap"
+                                        >
+                                            <BookOpen className="size-4 shrink-0" />
+                                            <span className="whitespace-nowrap">{__('Reading')}</span>
+                                            {docMode === 'read' && <Check className="ml-auto size-3.5 shrink-0 text-primary" />}
+                                        </DropdownMenuItem>
+                                        {isCreator && canEdit && (
+                                            <>
+                                                <DropdownMenuSeparator />
+                                                {[['document', FileText, __('Document')], ['slides', Presentation, __('Presentation')]].map(([key, Icon, label]) => (
+                                                    <DropdownMenuItem
+                                                        key={key}
+                                                        data-testid={`sop-layout-${key}`}
+                                                        disabled={isReadingHistorical}
+                                                        onSelect={() => setLayout(key)}
+                                                        className="whitespace-nowrap"
+                                                    >
+                                                        <Icon className="size-4 shrink-0" />
+                                                        <span className="whitespace-nowrap">{label}</span>
+                                                        {(meta?.layout || 'document') === key && <Check className="ml-auto size-3.5 shrink-0 text-primary" />}
+                                                    </DropdownMenuItem>
+                                                ))}
+                                            </>
+                                        )}
+                                        <DropdownMenuSeparator />
+                                        <div
+                                            className="flex h-8 items-center justify-between gap-3 whitespace-nowrap px-2"
+                                            data-testid="sop-zoom-dropdown"
+                                        >
+                                            <span className="inline-flex items-center gap-2 text-xs font-medium text-label-2">
+                                                <Search className="size-3.5 shrink-0 text-label-3" />
+                                                <span>{__('Zoom')}</span>
+                                            </span>
+                                            <div className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-hairline bg-fill-1/60 p-0.5">
+                                                <button
+                                                    type="button"
+                                                    disabled={zoom <= 75}
+                                                    aria-label={__('Zoom out')}
+                                                    data-testid="sop-zoom-out"
+                                                    onClick={() => {
+                                                        const steps = [75, 90, 100, 115, 125];
+                                                        const idx = steps.indexOf(zoom);
+                                                        setZoom(idx > 0 ? steps[idx - 1] : Math.max(75, zoom - 15));
+                                                    }}
+                                                    className="grid size-6 place-items-center rounded-md text-label-2 transition-colors hover:bg-surface hover:text-label-1 disabled:opacity-30"
+                                                >
+                                                    <Minus className="size-3" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    aria-label={__('Reset')}
+                                                    data-testid="sop-zoom-reset"
+                                                    onClick={() => setZoom(100)}
+                                                    className={cn(
+                                                        'h-6 min-w-[44px] rounded-md px-1.5 text-center text-[11px] font-semibold tabular-nums transition-colors hover:bg-surface',
+                                                        zoom === 100 ? 'text-label-1' : 'text-primary',
+                                                    )}
+                                                >
+                                                    {zoom}%
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={zoom >= 125}
+                                                    aria-label={__('Zoom in')}
+                                                    data-testid="sop-zoom-in"
+                                                    onClick={() => {
+                                                        const steps = [75, 90, 100, 115, 125];
+                                                        const idx = steps.indexOf(zoom);
+                                                        setZoom(idx >= 0 && idx < steps.length - 1 ? steps[idx + 1] : Math.min(125, zoom + 15));
+                                                    }}
+                                                    className="grid size-6 place-items-center rounded-md text-label-2 transition-colors hover:bg-surface hover:text-label-1 disabled:opacity-30"
+                                                >
+                                                    <Plus className="size-3" />
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
                             )}
 
                             {otherCollaborators.length > 0 && (
@@ -2269,7 +2457,7 @@ export function SopStudioPage() {
                                 </div>
                             )}
 
-                            {canManageSop && (
+                            {canManageSop && !slidesLayout && (
                                 <Tooltip label={__('Share')} side="bottom">
                                     <button
                                         type="button"
@@ -2304,7 +2492,7 @@ export function SopStudioPage() {
                                 </Button>
                             )}
 
-                            {canEdit && (
+                            {canUseDocAi && (
                                 <Tooltip label={showAiPanel ? __('Hide chat') : __('Show chat')} side="bottom">
                                     <button
                                         type="button"
@@ -2373,9 +2561,11 @@ export function SopStudioPage() {
                         <div className="flex w-full flex-wrap items-center gap-3 rounded-xl border border-hairline bg-fill-1/60 px-3.5 py-2.5 text-sm text-label-2">
                             <History className="size-4 shrink-0 text-label-3" />
                             <span className="flex-1">{__('You are reading version :n, an earlier one: it cannot be changed.', { n: activePreviewVer.version_number })}</span>
-                            <Button size="sm" variant="outline" onClick={() => handleRestore(activePreviewVer.version_number, false)}>
-                                {__('Load into draft')}
-                            </Button>
+                            {canManageSop && (
+                                <Button size="sm" variant="outline" onClick={() => handleRestore(activePreviewVer.version_number, false)}>
+                                    {__('Load into draft')}
+                                </Button>
+                            )}
                         </div>
                     </div>
                 )}
@@ -2468,7 +2658,7 @@ export function SopStudioPage() {
                         : FALLBACK_TEMPLATES.filter((t) => t.id !== 'blank');
 
                     const sopSlashItems = [
-                        {
+                        ...(canUseDocAi ? [{
                             key: 'sop-ai',
                             group: __('Quick actions'),
                             icon: Sparkles,
@@ -2482,8 +2672,8 @@ export function SopStudioPage() {
                                 setCommentsOpen(false);
                                 setAiOpen(true);
                             },
-                        },
-                        {
+                        }] : []),
+                        ...(isCreator ? [{
                             key: 'sop-import',
                             group: __('Quick actions'),
                             icon: FileUp,
@@ -2495,8 +2685,8 @@ export function SopStudioPage() {
                                 editor.chain().focus().deleteRange(range).run();
                                 fileImportRef.current?.click();
                             },
-                        },
-                        ...availableTemplates.map((tpl) => ({
+                        }] : []),
+                        ...(isCreator ? availableTemplates.map((tpl) => ({
                             key: `sop-tpl-${tpl.id}`,
                             group: __('Start from a template'),
                             icon: templateIconFor(tpl),
@@ -2521,7 +2711,7 @@ export function SopStudioPage() {
                                     }
                                 }
                             },
-                        })),
+                        })) : []),
                     ];
 
                     const currentUserName = user
@@ -2656,134 +2846,52 @@ export function SopStudioPage() {
                         </form>
                     ) : null;
 
-                    /* Dedicated borderless corner bar above the scroll area: NEVER overlaps scrolled text, drag handles, or BubbleBar */
-                    const cornerControlsNode = (
-                        <div className="hidden h-12 shrink-0 items-center justify-between gap-2 px-4 pt-2 sm:flex">
-                            <div>
-                                {!outlineOpen && docMode !== 'flow' && (
-                                    <Tooltip label={__('Document outline')} side="right">
-                                        <button
-                                            type="button"
-                                            aria-label={__('Document outline')}
-                                            aria-expanded={outlineOpen}
-                                            data-testid="sop-outline-btn"
-                                            onClick={() => setOutlineOpen(true)}
-                                            className="grid size-8 place-items-center rounded-lg border border-stroke/80 bg-surface text-label-2 shadow-2xs transition-colors hover:bg-fill-1 hover:text-label-1"
-                                        >
-                                            <AlignLeft className="size-4" />
-                                        </button>
-                                    </Tooltip>
-                                )}
-                            </div>
-
-                            <div className="flex items-center gap-2">
-                            {slidesLayout && docMode !== 'flow' && (
-                                <Button type="button" size="sm" variant="outline" onClick={() => setPresenting(true)} data-testid="sop-present">
-                                    <Play className="size-3.5" /><span>{__('Present')}</span>
-                                </Button>
+                    /* Mode & Format menu items reused inside Claude Slides' unified "View" dropdown (no separate bar) */
+                    const slidesViewMenuItems = (
+                        <>
+                            {canEdit && (
+                                <DropdownMenuItem
+                                    disabled={isReadingHistorical}
+                                    data-testid="sop-mode-edit"
+                                    onSelect={() => {
+                                        editOpenedAtRef.current = Date.now();
+                                        setDocMode('edit');
+                                    }}
+                                    className="whitespace-nowrap"
+                                >
+                                    <Pencil className="size-4" />
+                                    <span>{__('Editing')}</span>
+                                    {docMode === 'edit' && <Check className="ml-auto size-3.5 text-primary" />}
+                                </DropdownMenuItem>
                             )}
-                            <div className="inline-flex h-8 items-center divide-x divide-hairline rounded-lg border border-stroke/80 bg-surface text-xs font-medium text-label-1 shadow-2xs">
-                                <DropdownMenu modal={false}>
-                                    <DropdownMenuTrigger
-                                        className="inline-flex h-full items-center gap-1.5 whitespace-nowrap rounded-l-lg px-2.5 transition-colors hover:bg-fill-1 data-[state=open]:bg-fill-1"
-                                        data-testid="sop-mode-dropdown"
-                                    >
-                                        {docMode === 'flow' ? (
-                                            <Workflow className="size-3.5 text-primary" />
-                                        ) : docMode === 'edit' && canEdit ? (
-                                            <Pencil className="size-3.5 text-label-2" />
-                                        ) : (
-                                            <BookOpen className="size-3.5 text-label-2" />
-                                        )}
-                                        <span>
-                                            {docMode === 'flow'
-                                                ? __('Flowchart')
-                                                : docMode === 'edit' && canEdit
-                                                    ? __('Editing')
-                                                    : __('Reading')}
-                                        </span>
-                                        <ChevronDown className="size-3 text-label-3" />
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end" className="w-48">
-                                        {canEdit && (
-                                            <DropdownMenuItem
-                                                disabled={isReadingHistorical}
-                                                data-testid="sop-mode-edit"
-                                                onSelect={() => {
-                                                    editOpenedAtRef.current = Date.now();
-                                                    setDocMode('edit');
-                                                }}
-                                                className="whitespace-nowrap"
-                                            >
-                                                <Pencil />
-                                                <span>{__('Editing')}</span>
-                                                {docMode === 'edit' && <Check className="ml-auto text-primary" />}
-                                            </DropdownMenuItem>
-                                        )}
+                            <DropdownMenuItem
+                                data-testid="sop-mode-read"
+                                onSelect={() => setDocMode('read')}
+                                className="whitespace-nowrap"
+                            >
+                                <BookOpen className="size-4" />
+                                <span>{__('Reading')}</span>
+                                {docMode === 'read' && <Check className="ml-auto size-3.5 text-primary" />}
+                            </DropdownMenuItem>
+                            {isCreator && canEdit && (
+                                <>
+                                    <DropdownMenuSeparator />
+                                    {[['document', FileText, __('Document')], ['slides', Presentation, __('Presentation')]].map(([key, Icon, label]) => (
                                         <DropdownMenuItem
-                                            data-testid="sop-mode-read"
-                                            onSelect={() => setDocMode('read')}
+                                            key={key}
+                                            data-testid={`sop-layout-${key}`}
+                                            disabled={isReadingHistorical}
+                                            onSelect={() => setLayout(key)}
                                             className="whitespace-nowrap"
                                         >
-                                            <BookOpen />
-                                            <span>{__('Reading')}</span>
-                                            {docMode === 'read' && <Check className="ml-auto text-primary" />}
+                                            <Icon className="size-4" />
+                                            <span>{label}</span>
+                                            {(meta?.layout || 'document') === key && <Check className="ml-auto size-3.5 text-primary" />}
                                         </DropdownMenuItem>
-                                        <DropdownMenuSeparator />
-                                        <DropdownMenuItem
-                                            data-testid="sop-mode-flow"
-                                            onSelect={() => setDocMode('flow')}
-                                            className="whitespace-nowrap"
-                                        >
-                                            <Workflow className="text-primary" />
-                                            <span>{__('Flowchart')}</span>
-                                            {docMode === 'flow' && <Check className="ml-auto text-primary" />}
-                                        </DropdownMenuItem>
-                                        {canEdit && (
-                                            <>
-                                                <DropdownMenuSeparator />
-                                                {[['document', FileText, __('Document')], ['slides', Presentation, __('Presentation')]].map(([key, Icon, label]) => (
-                                                    <DropdownMenuItem
-                                                        key={key}
-                                                        data-testid={`sop-layout-${key}`}
-                                                        disabled={isReadingHistorical}
-                                                        onSelect={() => setLayout(key)}
-                                                        className="whitespace-nowrap"
-                                                    >
-                                                        <Icon />
-                                                        <span>{label}</span>
-                                                        {(meta?.layout || 'document') === key && <Check className="ml-auto text-primary" />}
-                                                    </DropdownMenuItem>
-                                                ))}
-                                            </>
-                                        )}
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-
-                                <DropdownMenu modal={false}>
-                                    <DropdownMenuTrigger
-                                        className="inline-flex h-full items-center gap-1 whitespace-nowrap rounded-r-lg px-2.5 tabular-nums text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1"
-                                        data-testid="sop-zoom-dropdown"
-                                    >
-                                        <span>{zoom}%</span>
-                                        <ChevronDown className="size-3 text-label-3" />
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end" className="w-28">
-                                        {[75, 90, 100, 115, 125].map((pct) => (
-                                            <DropdownMenuItem
-                                                key={pct}
-                                                onSelect={() => setZoom(pct)}
-                                                className="tabular-nums"
-                                            >
-                                                <span>{pct}%</span>
-                                                {zoom === pct && <Check className="ml-auto text-primary" />}
-                                            </DropdownMenuItem>
-                                        ))}
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                            </div>
-                            </div>
-                        </div>
+                                    ))}
+                                </>
+                            )}
+                        </>
                     );
 
                     const zoomStyle = zoom !== 100 ? { zoom: `${zoom}%` } : undefined;
@@ -2794,16 +2902,20 @@ export function SopStudioPage() {
                             <DropdownMenuItem className="whitespace-nowrap" onSelect={() => setPropsOpen(true)}>
                                 <SlidersHorizontal /><span>{__('Metadata & @Roles')}</span>
                             </DropdownMenuItem>
-                            <DropdownMenuItem
-                                className="whitespace-nowrap"
-                                disabled={!draftMd.trim()}
-                                onSelect={() => setTemplateDialogOpen(true)}
-                            >
-                                <BookmarkPlus /><span>{__('Save as team template')}</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem className="whitespace-nowrap" onSelect={() => setHistoryOpen(true)}>
-                                <GitCompare /><span>{__('SOP Version History')}</span>
-                            </DropdownMenuItem>
+                            {isCreator && (
+                                <>
+                                    <DropdownMenuItem
+                                        className="whitespace-nowrap"
+                                        disabled={!draftMd.trim()}
+                                        onSelect={() => setTemplateDialogOpen(true)}
+                                    >
+                                        <BookmarkPlus /><span>{__('Save as team template')}</span>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem className="whitespace-nowrap" onSelect={() => setHistoryOpen(true)}>
+                                        <GitCompare /><span>{__('SOP Version History')}</span>
+                                    </DropdownMenuItem>
+                                </>
+                            )}
                             {canManageSop && (
                                 <>
                                     <DropdownMenuSeparator />
@@ -2818,137 +2930,58 @@ export function SopStudioPage() {
                         </>
                     );
 
-                    return docMode === 'flow' ? (
-                        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-                            {cornerControlsNode}
-                            <div
-                                className="chat-scroll relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
-                                data-testid="sop-flow-view"
-                            >
-                                <div className="mx-auto w-full max-w-[920px] px-4 pb-24 pt-4 sm:px-10 sm:pt-6" style={zoomStyle}>
-                                    <div className="mb-6 grid gap-1">
-                                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-label-3">
-                                            <Workflow className="size-3.5 text-primary" />
-                                            <span>{__('Operational flowchart')}</span>
-                                        </span>
-                                        <h1
-                                            style={{ fontFamily: 'var(--font-editorial)' }}
-                                            className="text-[32px] font-normal leading-[1.15] tracking-tight text-label-1 sm:text-[38px]"
-                                        >
-                                            {title || __('Untitled')}
-                                        </h1>
-                                    </div>
-
-                                    {displayedMermaid ? (
-                                        <div className="grid gap-4">
-                                            <div className="rounded-2xl border border-stroke bg-surface p-5 shadow-2xs sm:p-6">
-                                                <ChatMarkdown
-                                                    text={displayedMermaid}
-                                                    scope={`sop-flow-${sopId}-${shownVersion}-${editorRevision}`}
-                                                />
-                                            </div>
-                                            {canEdit && !isReadingHistorical && (
-                                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        onClick={() => {
-                                                            editOpenedAtRef.current = Date.now();
-                                                            setDocMode('edit');
-                                                        }}
-                                                        className="rounded-lg text-xs text-label-2 hover:text-label-1"
-                                                    >
-                                                        <ArrowLeft className="size-3.5" />
-                                                        <span>{__('Back to document')}</span>
-                                                    </Button>
-                                                    <Button
-                                                        type="button"
-                                                        variant="outline"
-                                                        size="sm"
-                                                        disabled={sendingChat}
-                                                        onClick={() => {
-                                                            setCommentsOpen(false);
-                                                            setAiOpen(true);
-                                                            sendInterviewMessage('Régénère et mets à jour le schéma de flux Mermaid pour qu’il reflète exactement les étapes actuelles du SOP.');
-                                                        }}
-                                                        data-testid="sop-flow-regenerate"
-                                                        className="rounded-lg text-xs"
-                                                    >
-                                                        {sendingChat ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5 text-primary" />}
-                                                        <span>{__('Regenerate flowchart with AI')}</span>
-                                                    </Button>
-                                                </div>
-                                            )}
-                                        </div>
-                                    ) : (
-                                        <div className="grid place-items-center gap-3 rounded-2xl border border-dashed border-stroke bg-surface px-6 py-14 text-center">
-                                            <span className="grid size-11 place-items-center rounded-xl bg-primary/[0.08] text-primary">
-                                                <Workflow className="size-5" />
-                                            </span>
-                                            <div className="grid gap-1">
-                                                <p className="text-sm font-medium text-label-1">{__('No flowchart yet for this process')}</p>
-                                                <p className="max-w-md text-xs leading-relaxed text-label-3">
-                                                    {__('Generate a clear visual Mermaid diagram automatically from the steps and validation rules of your SOP.')}
-                                                </p>
-                                            </div>
-                                            {canEdit && !isReadingHistorical && (
-                                                <Button
-                                                    type="button"
-                                                    size="sm"
-                                                    disabled={sendingChat}
-                                                    onClick={() => {
-                                                        setCommentsOpen(false);
-                                                        setAiOpen(true);
-                                                        sendInterviewMessage('Génère un schéma de flux Mermaid clair qui représente les étapes et décisions clés de ce process SOP.');
-                                                    }}
-                                                    data-testid="sop-flow-generate"
-                                                    className="mt-1 rounded-lg"
-                                                >
-                                                    {sendingChat ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
-                                                    <span>{__('Generate flowchart with AI')}</span>
-                                                </Button>
-                                            )}
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                    ) : docMode === 'edit' && canEdit && !isReadingHistorical ? (
+                    return docMode === 'edit' && canEdit && !isReadingHistorical ? (
                         <div className="flex min-h-0 flex-1 overflow-hidden">
-                            {outlineRailNode}
+                            {!slidesLayout && !docVisualStudioOpen && outlineRailNode}
                             <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-                                {cornerControlsNode}
                                 {floatingCommentNode}
                                 <Suspense fallback={<Loading />}>
                                     {slidesLayout ? (
-                                        <div className="flex min-h-0 flex-1 flex-col">
-                                            <div className="shrink-0 px-8">{docHeaderNode}</div>
-                                            <SlidesEditor
-                                                key={`${sopId}-${editorRevision}`}
-                                                content={draftDocMd}
-                                                onChange={handleEditorChange}
-                                                renderEditor={({ key, slashItems: slideItems, ...props }) => (
-                                                    <DocumentEditor
-                                                        key={key}
-                                                        {...props}
-                                                        assist={sopAssist}
-                                                        onComment={handleOpenCommentWithQuote}
-                                                        comments={openComments}
-                                                        onOpenComment={openCommentFromPage}
-                                                        hideTopBar
-                                                        autofocus="end"
-                                                        scenario={false}
-                                                        mention={mentionConfig}
-                                                        slashItems={[...slideItems, ...sopSlashItems]}
-                                                        placeholder={__('Write the slide, or type / for a block…')}
-                                                    />
-                                                )}
-                                            />
-                                        </div>
+                                        <SlidesEditor
+                                            key={`${sopId}-${editorRevision}`}
+                                            content={draftDocMd}
+                                            onChange={handleEditorChange}
+                                            workspaceId={isCreator ? workspace.id : null}
+                                            docKey={`sop:${sopId}`}
+                                            visualBoards={meta?.visual_boards || null}
+                                            onSaveVisualBoards={saveVisualBoards}
+                                            assist={canUseDocAi ? sopAssist : null}
+                                            onComment={handleOpenCommentWithQuote}
+                                            comments={openComments}
+                                            onOpenComment={openCommentFromPage}
+                                            onSave={() => {
+                                                clearTimeout(saveTimerRef.current);
+                                                saveTimerRef.current = null;
+                                                persistDraft({
+                                                    title: title.trim() || 'Nouvelle présentation',
+                                                    draft_markdown: draftMdRef.current,
+                                                });
+                                            }}
+                                            onUploadImage={isCreator ? uploadSlideImage : null}
+                                            onToggleAi={canUseDocAi ? toggleAiPane : null}
+                                            aiOpen={showAiPanel}
+                                            onPresent={(fromIdx = 0, opts = {}) => {
+                                                setPresentStart(fromIdx);
+                                                setPresentFullscreen(opts.fullscreen !== false);
+                                                setPresenting(true);
+                                            }}
+                                            onExportPdf={(deck) => exportSlidesPdf(deck)}
+                                            onOpenComments={toggleCommentsPane}
+                                            commentsOpen={showCommentsPanel}
+                                            commentsCount={openCommentsCount}
+                                            onShare={canManageSop ? () => setShareOpen(true) : null}
+                                            shareCount={sop.access_rules?.length || 0}
+                                            viewMenuExtra={slidesViewMenuItems}
+                                        />
                                     ) : (
                                     <DocumentEditor
                                         key={`${sopId}-${editorRevision}`}
+                                        workspaceId={isCreator ? workspace.id : null}
+                                        docKey={`sop:${sopId}`}
+                                        visualBoards={meta?.visual_boards || null}
+                                        onSaveVisualBoards={saveVisualBoards}
+                                        onUploadImage={isCreator ? uploadSlideImage : null}
+                                        onVisualStudioOpenChange={setDocVisualStudioOpen}
                                         content={draftDocMd}
                                         onChange={handleEditorChange}
                                         onSave={() => {
@@ -2959,17 +2992,17 @@ export function SopStudioPage() {
                                                 draft_markdown: draftMdRef.current,
                                             });
                                         }}
-                                        assist={sopAssist}
+                                        assist={canUseDocAi ? sopAssist : null}
                                         onComment={handleOpenCommentWithQuote}
                                         comments={openComments}
                                         onOpenComment={openCommentFromPage}
                                         hideTopBar
                                         dock={{
-                                            onInsertImage: () => imageInputRef.current?.click(),
+                                            onInsertImage: isCreator ? () => imageInputRef.current?.click() : null,
                                             onOpenComments: toggleCommentsPane,
                                             commentsOpen: showCommentsPanel,
                                             commentsCount: openCommentsCount,
-                                            onToggleAi: toggleAiPane,
+                                            onToggleAi: canUseDocAi ? toggleAiPane : null,
                                             aiOpen: showAiPanel,
                                             moreItems: dockExtraItems,
                                         }}
@@ -2978,8 +3011,8 @@ export function SopStudioPage() {
                                         slashItems={sopSlashItems}
                                         pageClassName="mx-auto w-full max-w-[920px]"
                                         pageStyle={zoomStyle}
-                                        pageHeader={<div className="px-8 pt-4 sm:pt-6">{docHeaderNode}</div>}
-                                        placeholder={__('Start typing, or press / for templates, AI or blocks…')}
+                                        pageHeader={<div className="pl-16 pr-5 pt-4 sm:pl-[68px] sm:pr-8 sm:pt-6">{docHeaderNode}</div>}
+                                        placeholder={canUseDocAi ? __('Start typing, or press / for templates, AI or blocks…') : __('Start typing, or press / for blocks…')}
                                     />
                                     )}
                                 </Suspense>
@@ -2987,19 +3020,79 @@ export function SopStudioPage() {
                         </div>
                     ) : (
                         <div className="flex min-h-0 flex-1 overflow-hidden">
-                            {outlineRailNode}
+                            {!slidesLayout && outlineRailNode}
                             <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-                                {cornerControlsNode}
                                 {floatingCommentNode}
+                                {slidesLayout && (
+                                    <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-hairline bg-surface/85 px-3 backdrop-blur-sm">
+                                        <DropdownMenu modal={false}>
+                                            <DropdownMenuTrigger
+                                                data-testid="slides-read-view-menu"
+                                                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 data-[state=open]:text-label-1"
+                                            >
+                                                <span>{__('View')}</span>
+                                                <ChevronDown className="size-3.5 text-label-3" />
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="start" className="w-56">
+                                                {slidesViewMenuItems}
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                        <div className="flex items-center gap-1">
+                                            <button
+                                                type="button"
+                                                onClick={() => { setPresentStart(0); setPresentFullscreen(true); setPresenting(true); }}
+                                                data-testid="sop-present"
+                                                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                            >
+                                                <Play className="size-3.5" />
+                                                <span>{__('Present')}</span>
+                                            </button>
+                                            <span className="mx-1 h-4 w-px bg-hairline" />
+                                            <Tooltip label={__('Comments')} side="bottom">
+                                                <button
+                                                    type="button"
+                                                    aria-label={__('Comments')}
+                                                    onClick={toggleCommentsPane}
+                                                    className={cn(
+                                                        'inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-lg px-2 text-xs font-medium text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1',
+                                                        showCommentsPanel && 'bg-fill-2 text-label-1',
+                                                    )}
+                                                >
+                                                    <MessageSquare className="size-4" />
+                                                    {openCommentsCount > 0 && <span className="text-[11px] font-semibold tabular-nums">{openCommentsCount}</span>}
+                                                </button>
+                                            </Tooltip>
+                                            {canManageSop && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShareOpen(true)}
+                                                    className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                                >
+                                                    <Lock className="size-3.5" />
+                                                    <span>{__('Share')}</span>
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
                                 <div
                                     className="chat-scroll relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
                                     data-testid="sop-tiptap-surface"
                                 >
-                                    <div className="mx-auto w-full max-w-[920px] px-4 pb-24 pt-4 sm:px-8 sm:pt-6" style={zoomStyle}>
-                                        {docHeaderNode}
+                                    <div className={cn('mx-auto w-full pb-24', slidesLayout ? 'max-w-[1040px] px-4 pt-2 sm:px-8' : 'max-w-[920px] pl-16 pr-5 pt-4 sm:pl-[68px] sm:pr-8 sm:pt-6')} style={slidesLayout ? undefined : zoomStyle}>
+                                        {!slidesLayout && docHeaderNode}
                                         {slidesLayout ? (
                                             <Suspense fallback={<Loading />}>
-                                                <div className="-mx-4 sm:-mx-8"><SlidesView content={displayedDocMd} /></div>
+                                                <div className="-mx-4 sm:-mx-8">
+                                                    <SlidesView
+                                                        content={displayedDocMd}
+                                                        onPresentSlide={(idx) => {
+                                                            setPresentStart(idx);
+                                                            setPresentFullscreen(true);
+                                                            setPresenting(true);
+                                                        }}
+                                                    />
+                                                </div>
                                             </Suspense>
                                         ) : (
                                             <div className="prose-thread canvas-doc pt-4">
@@ -3030,7 +3123,7 @@ export function SopStudioPage() {
                                                     {openCommentsCount > 0 && <span className="tabular-nums">{openCommentsCount}</span>}
                                                 </button>
                                             </Tooltip>
-                                            {canEdit && (
+                                            {canUseDocAi && (
                                                 <button
                                                     type="button"
                                                     onClick={toggleAiPane}
@@ -3360,30 +3453,34 @@ export function SopStudioPage() {
                                                     </div>
                                                 </div>
                                                 <div className="flex shrink-0 items-center gap-0.5 opacity-70 transition-opacity group-hover:opacity-100">
-                                                    <Tooltip label={c.resolved ? __('Reopen') : __('Resolve')} side="bottom">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleToggleResolve(c)}
-                                                            data-testid={`sop-comment-resolve-${c.id}`}
-                                                            className={cn(
-                                                                'grid size-6 place-items-center rounded-md transition-colors',
-                                                                c.resolved
-                                                                    ? 'bg-success/15 text-success hover:bg-success/25'
-                                                                    : 'text-label-3 hover:bg-fill-1 hover:text-success',
-                                                            )}
-                                                        >
-                                                            <Check className="size-3.5" />
-                                                        </button>
-                                                    </Tooltip>
-                                                    <Tooltip label={__('Delete')} side="bottom">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleDeleteComment(c.id)}
-                                                            className="grid size-6 place-items-center rounded-md text-label-3 transition-colors hover:bg-fill-1 hover:text-destructive"
-                                                        >
-                                                            <Trash2 className="size-3.5" />
-                                                        </button>
-                                                    </Tooltip>
+                                                    {(c.author_id === user?.id || canEdit || canManageSop) && (
+                                                        <Tooltip label={c.resolved ? __('Reopen') : __('Resolve')} side="bottom">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleToggleResolve(c)}
+                                                                data-testid={`sop-comment-resolve-${c.id}`}
+                                                                className={cn(
+                                                                    'grid size-6 place-items-center rounded-md transition-colors',
+                                                                    c.resolved
+                                                                        ? 'bg-success/15 text-success hover:bg-success/25'
+                                                                        : 'text-label-3 hover:bg-fill-1 hover:text-success',
+                                                                )}
+                                                            >
+                                                                <Check className="size-3.5" />
+                                                            </button>
+                                                        </Tooltip>
+                                                    )}
+                                                    {(c.author_id === user?.id || canManageSop) && (
+                                                        <Tooltip label={__('Delete')} side="bottom">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleDeleteComment(c.id)}
+                                                                className="grid size-6 place-items-center rounded-md text-label-3 transition-colors hover:bg-fill-1 hover:text-destructive"
+                                                            >
+                                                                <Trash2 className="size-3.5" />
+                                                            </button>
+                                                        </Tooltip>
+                                                    )}
                                                 </div>
                                             </div>
 
@@ -3477,31 +3574,38 @@ export function SopStudioPage() {
                 meta={meta}
                 tagsInput={tagsInput}
                 learnerVisible={learnerVisible}
+                canEdit={canEdit}
+                canManage={canManageSop}
+                canCreateRoles={canManage(role)}
                 onSave={handleSaveProperties}
             />
 
-            <ShareAccessDialog
-                open={shareOpen}
-                onOpenChange={setShareOpen}
-                directory={directory}
-                rules={sop.access_rules || []}
-                learnerVisible={learnerVisible}
-                pdfUrl={`${base}/sop/${sopId}/pdf`}
-                markdown={displayedMarkdown}
-                onSaveAccess={handleSaveAccess}
-                onToggleLearner={async (checked) => {
-                    setLearnerVisible(checked);
-                    await persistDraft({ learner_visible: checked });
-                }}
-            />
+            {canManageSop && (
+                <ShareAccessDialog
+                    open={shareOpen}
+                    onOpenChange={setShareOpen}
+                    directory={directory}
+                    rules={sop.access_rules || []}
+                    learnerVisible={learnerVisible}
+                    pdfUrl={`${base}/sop/${sopId}/pdf`}
+                    markdown={displayedMarkdown}
+                    onSaveAccess={handleSaveAccess}
+                    onToggleLearner={async (checked) => {
+                        setLearnerVisible(checked);
+                        await persistDraft({ learner_visible: checked });
+                    }}
+                />
+            )}
 
-            <PublishSopDialog
-                open={publishOpen}
-                onOpenChange={setPublishOpen}
-                nextVersion={publishedVersion + 1}
-                busy={publishing}
-                onPublish={handlePublish}
-            />
+            {canManageSop && (
+                <PublishSopDialog
+                    open={publishOpen}
+                    onOpenChange={setPublishOpen}
+                    nextVersion={publishedVersion + 1}
+                    busy={publishing}
+                    onPublish={handlePublish}
+                />
+            )}
 
             <VersionDiffDialog
                 open={historyOpen}
@@ -3510,12 +3614,12 @@ export function SopStudioPage() {
                 currentDraft={draftMd}
                 base={base}
                 sopId={sopId}
-                onRestore={handleRestore}
+                onRestore={canManageSop ? handleRestore : null}
             />
 
             {presenting && slidesLayout && (
                 <Suspense fallback={null}>
-                    <Presenter slides={splitSlides(displayedDocMd)} onClose={() => setPresenting(false)} />
+                    <Presenter content={displayedDocMd} start={presentStart} fullscreen={presentFullscreen} onClose={() => setPresenting(false)} />
                 </Suspense>
             )}
             <SaveTemplateDialog
@@ -3570,7 +3674,7 @@ function formatShortDate(sqlDate) {
     });
 }
 
-const ARTIFACT_CREATION_TILES = () => [
+export const ARTIFACT_CREATION_TILES = () => [
     {
         id: 'blank',
         label: __('Blank document'),
@@ -3604,6 +3708,9 @@ const ARTIFACT_CREATION_TILES = () => [
 ];
 
 function sopCoverWash(sop) {
+    if (sop.sop_meta?.layout === 'slides') {
+        return 'bg-indigo-100/65 dark:bg-indigo-950/30';
+    }
     if (sop.published_version > 0) {
         return 'bg-sky-100/75 dark:bg-sky-950/35';
     }
@@ -3616,21 +3723,18 @@ function sopCoverWash(sop) {
 }
 
 /**
- * Claude Artifacts–inspired SOP catalog (`/app/sops`):
- * - Calm serif H1 + sticky compact tab/toolbar bar (`Tous` / `Les vôtres` / `Partagés avec vous` + Search, Filter/Sort, Grid/List, `+`).
- * - Pastel creation tile strip ("Créer quelque chose de nouveau") launching blank or templated SOPs in one click.
- * - 3-column artifact cards featuring a two-sheet stacked paper live miniature preview + crisp 2-line footer + hover-only `⋯` actions.
+ * Shared Documents & Presentations library for learners (`/app/sops`):
+ * - Strict read-and-collaborate portal (zero creation UI; all creation lives in Creator Knowledge Base).
+ * - Displays both published/shared SOP Documents AND Presentations (`layout === 'slides'`).
+ * - Highlights documents where the learner was explicitly invited to co-edit (`my_access === 'edit'`).
  */
 export function LearnerSopsPage() {
     const navigate = useNavigate();
-    const { workspace } = useSession();
-    const [creatingId, setCreatingId] = useState(null);
-    const [deleteTarget, setDeleteTarget] = useState(null);
-    const [deleting, setDeleting] = useState(false);
-    const [tab, setTab] = useState('all'); // 'all' | 'mine' | 'shared'
+    const { workspace, view } = useSession();
+    const [tab, setTab] = useState('all'); // 'all' | 'document' | 'slides'
     const [searchOpen, setSearchOpen] = useState(false);
     const [query, setQuery] = useState('');
-    const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'published' | 'draft'
+    const [accessFilter, setAccessFilter] = useState('all'); // 'all' | 'edit' | 'read'
     const [sortBy, setSortBy] = useState('recent'); // 'recent' | 'title'
     const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
     const searchInputRef = useRef(null);
@@ -3638,16 +3742,7 @@ export function LearnerSopsPage() {
 
     const { data: list, error: listErr, reload } = useResource(
         () => api('GET', `/api/workspaces/${workspace.id}/learner/sops`).then((r) => r.data || []),
-        `learner-sops-${workspace.id}`,
-    );
-
-    const { data: templatesData } = useResource(
-        () => api('GET', `${base}/sop/templates`).then((r) => r.data || []).catch(() => []),
-        `sop-templates-${workspace.id}`,
-    );
-    const customTemplates = useMemo(
-        () => (templatesData || []).filter((t) => t.is_custom),
-        [templatesData],
+        `learner-sops-${workspace.id}-${view || 'learner'}`,
     );
 
     useEffect(() => {
@@ -3656,38 +3751,8 @@ export function LearnerSopsPage() {
         }
     }, [searchOpen]);
 
-    const handleCreateProcess = async (templateId = 'blank') => {
-        if (creatingId) return;
-        setCreatingId(templateId);
-        try {
-            const created = await createBlankSop(base, { template: templateId });
-            if (created?.id) {
-                navigate(`/app/knowledge/sop/${created.id}`, { state: { openInterview: templateId === 'blank', from: '/app/sops' } });
-            }
-        } catch (err) {
-            toast.error(humanError(err));
-        } finally {
-            setCreatingId(null);
-        }
-    };
-
-    const handleDeleteSop = async () => {
-        if (!deleteTarget || deleting) return;
-        setDeleting(true);
-        try {
-            await api('DELETE', `${base}/sop/${deleteTarget.id}`);
-            toast.success(__('SOP deleted.'));
-            setDeleteTarget(null);
-            reload();
-        } catch (err) {
-            toast.error(humanError(err));
-        } finally {
-            setDeleting(false);
-        }
-    };
-
     const copyLink = (sopId) => {
-        const url = `${window.location.origin}/app/knowledge/sop/${sopId}`;
+        const url = `${window.location.origin}/app/sops/${sopId}`;
         navigator.clipboard?.writeText(url).then(() => toast.success(__('Link copied.'))).catch(() => {});
     };
 
@@ -3696,10 +3761,12 @@ export function LearnerSopsPage() {
         const q = query.trim().toLowerCase();
         return list
             .filter((s) => {
-                if (tab === 'mine' && !s.is_mine) return false;
-                if (tab === 'shared' && s.is_mine && !s.learner_visible) return false;
-                if (statusFilter === 'published' && !(s.published_version > 0)) return false;
-                if (statusFilter === 'draft' && s.published_version > 0) return false;
+                const isSlides = s.sop_meta?.layout === 'slides';
+                if (tab === 'document' && isSlides) return false;
+                if (tab === 'slides' && !isSlides) return false;
+                const canCollab = s.my_access === 'edit' || s.my_access === 'manage';
+                if (accessFilter === 'edit' && !canCollab) return false;
+                if (accessFilter === 'read' && canCollab) return false;
                 if (q) {
                     const hay = `${s.title || ''} ${s.folder_name || ''} ${(s.preview_lines || []).map((l) => l.text).join(' ')}`.toLowerCase();
                     if (!hay.includes(q)) return false;
@@ -3712,72 +3779,66 @@ export function LearnerSopsPage() {
                 }
                 return String(b.updated_at || '').localeCompare(String(a.updated_at || ''));
             });
-    }, [list, tab, statusFilter, query, sortBy]);
+    }, [list, tab, accessFilter, query, sortBy]);
 
     if (listErr) return <LoadError error={listErr} retry={reload} />;
     if (!list) return <Loading />;
 
-    const tiles = ARTIFACT_CREATION_TILES();
-    const hasActiveFilter = statusFilter !== 'all' || sortBy !== 'recent';
+    const hasActiveFilter = accessFilter !== 'all' || sortBy !== 'recent';
 
-    const renderCardMenu = (s, triggerClassName = '') => (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <IconButton
-                    size="xs"
-                    label={__('Actions')}
-                    data-testid={`sop-card-actions-${s.id}`}
-                    className={triggerClassName}
-                >
-                    <MoreHorizontal />
-                </IconButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-auto min-w-[13.5rem]">
-                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => navigate(`/app/knowledge/sop/${s.id}`, { state: { from: '/app/sops' } })}>
-                    <Pencil /><span>{__('Open')}</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => copyLink(s.id)}>
-                    <Link2 /><span>{__('Copy link')}</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild className="whitespace-nowrap">
-                    <a href={`${base}/sop/${s.id}/pdf`}>
-                        <Download /><span>{__('Export SOP as PDF')}</span>
-                    </a>
-                </DropdownMenuItem>
-                {s.my_access === 'manage' && (
-                    <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                            className="whitespace-nowrap text-destructive focus:text-destructive"
-                            onSelect={() => setDeleteTarget(s)}
-                            data-testid={`sop-card-delete-${s.id}`}
-                        >
-                            <Trash2 /><span>{__('Delete')}</span>
+    const renderCardMenu = (s, triggerClassName = '') => {
+        const isSlides = s.sop_meta?.layout === 'slides';
+        const isCollab = s.my_access === 'edit';
+        return (
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <IconButton
+                        size="xs"
+                        label={__('Actions')}
+                        data-testid={`sop-card-actions-${s.id}`}
+                        className={triggerClassName}
+                    >
+                        <MoreHorizontal />
+                    </IconButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-auto min-w-[13.5rem]">
+                    <DropdownMenuItem className="whitespace-nowrap" onSelect={() => navigate(`/app/sops/${s.id}`, { state: { from: '/app/sops' } })}>
+                        {isCollab ? <Pencil /> : <BookOpen />}
+                        <span>{isCollab ? __('Open to edit') : __('Open')}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem className="whitespace-nowrap" onSelect={() => copyLink(s.id)}>
+                        <Link2 /><span>{__('Copy link')}</span>
+                    </DropdownMenuItem>
+                    {!isSlides && (
+                        <DropdownMenuItem asChild className="whitespace-nowrap">
+                            <a href={`${base}/sop/${s.id}/pdf`}>
+                                <Download /><span>{__('Export SOP as PDF')}</span>
+                            </a>
                         </DropdownMenuItem>
-                    </>
-                )}
-            </DropdownMenuContent>
-        </DropdownMenu>
-    );
+                    )}
+                </DropdownMenuContent>
+            </DropdownMenu>
+        );
+    };
 
     return (
         <div className="mx-auto grid w-full max-w-[1000px] gap-6 pb-10" data-testid="learner-sops-list">
-            {/* Header + Claude Artifacts sticky sub-toolbar */}
+            {/* Header + clean Claude-minimal sticky sub-toolbar (zero creation noise) */}
             <div className="grid gap-3">
                 <h1
                     style={{ fontFamily: 'var(--font-editorial)' }}
                     className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
                 >
-                    {__('Internal processes (SOP)')}
+                    {__('Documents & SOP')}
                 </h1>
 
                 <div className="sticky top-0 z-20 -mx-1 flex flex-wrap items-center justify-between gap-2 bg-surface/95 px-1 py-1.5 backdrop-blur-sm">
-                    {/* Left: compact tab pills (`Tous` · `Les vôtres` · `Partagés avec vous`) */}
-                    <div role="tablist" aria-label={__('Filter SOPs')} className="flex items-center gap-1">
+                    {/* Left: compact tab pills (`Tous` · `Documents` · `Présentations`) */}
+                    <div role="tablist" aria-label={__('Filter documents')} className="flex items-center gap-1">
                         {[
                             { id: 'all', label: __('All') },
-                            { id: 'mine', label: __('Yours') },
-                            { id: 'shared', label: __('Shared with you') },
+                            { id: 'document', label: __('Documents') },
+                            { id: 'slides', label: __('Presentations') },
                         ].map((t) => {
                             const active = tab === t.id;
                             return (
@@ -3789,7 +3850,7 @@ export function LearnerSopsPage() {
                                     data-testid={`sops-tab-${t.id}`}
                                     onClick={() => setTab(t.id)}
                                     className={cn(
-                                        'inline-flex h-7 items-center rounded-md px-2.5 text-[13px] font-medium transition-colors',
+                                        'inline-flex h-7 items-center whitespace-nowrap rounded-md px-2.5 text-[13px] font-medium transition-colors',
                                         active
                                             ? 'bg-fill-2 text-label-1'
                                             : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
@@ -3801,7 +3862,7 @@ export function LearnerSopsPage() {
                         })}
                     </div>
 
-                    {/* Right: Claude Artifacts 4 ghost icon tools (Search, Filter/Sort, View toggle, + Create) */}
+                    {/* Right: Search, Filter/Sort, Grid/List */}
                     <div className="flex items-center gap-1">
                         {searchOpen && (
                             <div className="relative flex items-center">
@@ -3815,8 +3876,8 @@ export function LearnerSopsPage() {
                                             setSearchOpen(false);
                                         }
                                     }}
-                                    placeholder={__('Search processes…')}
-                                    aria-label={__('Search processes…')}
+                                    placeholder={__('Search documents…')}
+                                    aria-label={__('Search documents…')}
                                     data-testid="sops-search-input"
                                     className="h-7 w-48 pr-7 text-xs sm:w-64"
                                 />
@@ -3866,26 +3927,26 @@ export function LearnerSopsPage() {
                                     )}
                                 </IconButton>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-52">
+                            <DropdownMenuContent align="end" className="w-auto min-w-[13rem]">
                                 <DropdownMenuLabel>{__('Sort by')}</DropdownMenuLabel>
-                                <DropdownMenuItem onSelect={() => setSortBy('recent')}>
+                                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => setSortBy('recent')}>
                                     <span>{__('Most recent')}</span>
                                     {sortBy === 'recent' && <Check className="ml-auto text-primary" />}
                                 </DropdownMenuItem>
-                                <DropdownMenuItem onSelect={() => setSortBy('title')}>
+                                <DropdownMenuItem className="whitespace-nowrap" onSelect={() => setSortBy('title')}>
                                     <span>{__('Title (A–Z)')}</span>
                                     {sortBy === 'title' && <Check className="ml-auto text-primary" />}
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
-                                <DropdownMenuLabel>{__('Status')}</DropdownMenuLabel>
+                                <DropdownMenuLabel>{__('Access')}</DropdownMenuLabel>
                                 {[
                                     { id: 'all', label: __('All') },
-                                    { id: 'published', label: __('Published') },
-                                    { id: 'draft', label: __('Drafts') },
+                                    { id: 'read', label: __('Read-only') },
+                                    { id: 'edit', label: __('Can edit') },
                                 ].map((st) => (
-                                    <DropdownMenuItem key={st.id} onSelect={() => setStatusFilter(st.id)}>
+                                    <DropdownMenuItem key={st.id} className="whitespace-nowrap" onSelect={() => setAccessFilter(st.id)}>
                                         <span>{st.label}</span>
-                                        {statusFilter === st.id && <Check className="ml-auto text-primary" />}
+                                        {accessFilter === st.id && <Check className="ml-auto text-primary" />}
                                     </DropdownMenuItem>
                                 ))}
                             </DropdownMenuContent>
@@ -3900,105 +3961,25 @@ export function LearnerSopsPage() {
                         >
                             {viewMode === 'grid' ? <List /> : <LayoutGrid />}
                         </IconButton>
-
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <IconButton
-                                    size="xs"
-                                    label={__('Add a process')}
-                                    tooltip="bottom"
-                                    disabled={Boolean(creatingId)}
-                                    data-testid="sops-create-btn"
-                                >
-                                    {creatingId ? <Loader2 className="animate-spin" /> : <Plus />}
-                                </IconButton>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-56">
-                                {tiles.map((t) => {
-                                    const Icon = t.icon;
-                                    return (
-                                        <DropdownMenuItem key={t.id} onSelect={() => handleCreateProcess(t.id)}>
-                                            <Icon /><span>{t.label}</span>
-                                        </DropdownMenuItem>
-                                    );
-                                })}
-                                {customTemplates.length > 0 && (
-                                    <>
-                                        <DropdownMenuSeparator />
-                                        <DropdownMenuLabel>{__('Team templates')}</DropdownMenuLabel>
-                                        {customTemplates.map((tpl) => (
-                                            <DropdownMenuItem key={tpl.id} onSelect={() => handleCreateProcess(tpl.id)}>
-                                                <LayoutTemplate />
-                                                <span className="truncate">{tpl.name}</span>
-                                            </DropdownMenuItem>
-                                        ))}
-                                    </>
-                                )}
-                            </DropdownMenuContent>
-                        </DropdownMenu>
                     </div>
                 </div>
             </div>
 
-            {/* Claude Artifacts Pastel Creation Strip ("Créer quelque chose de nouveau") */}
-            <section className="grid gap-2.5" aria-label={__('Create something new')}>
-                <p className="text-xs font-medium text-label-3">{__('Create something new')}</p>
-                <div className="no-scrollbar flex items-start gap-2.5 overflow-x-auto pb-1">
-                    {tiles.map((t) => {
-                        const Icon = t.icon;
-                        const busy = creatingId === t.id;
-                        return (
-                            <button
-                                key={t.id}
-                                type="button"
-                                disabled={Boolean(creatingId)}
-                                onClick={() => handleCreateProcess(t.id)}
-                                data-testid={`sops-tile-${t.id}`}
-                                className="group flex w-[158px] shrink-0 flex-col gap-1.5 text-left focus-visible:outline-none disabled:opacity-60"
-                            >
-                                <span
-                                    className={cn(
-                                        'relative grid h-[84px] w-full place-items-center overflow-hidden rounded-xl transition-all duration-150 group-hover:scale-[1.015] group-active:scale-[0.98] group-focus-visible:ring-2 group-focus-visible:ring-primary',
-                                        t.tileBg,
-                                    )}
-                                >
-                                    {/* Subtle diagonal watermark texture echoing Claude Artifacts tiles */}
-                                    <span
-                                        aria-hidden="true"
-                                        className="pointer-events-none absolute inset-0 opacity-[0.09]"
-                                        style={{
-                                            backgroundImage: 'radial-gradient(circle at 22% 28%, currentColor 1px, transparent 1px), radial-gradient(circle at 78% 74%, currentColor 1px, transparent 1px)',
-                                            backgroundSize: '18px 18px',
-                                        }}
-                                    />
-                                    {busy
-                                        ? <Loader2 className="relative size-6 animate-spin" />
-                                        : <Icon className="relative size-6 stroke-[1.75]" aria-hidden />}
-                                </span>
-                                <span className="px-0.5 text-[13px] font-medium leading-snug text-label-1">
-                                    {t.label}
-                                </span>
-                            </button>
-                        );
-                    })}
-                </div>
-            </section>
-
-            {/* Artifacts Grid or Compact List */}
+            {/* Shared Documents & Presentations Grid or Compact List */}
             {filtered.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-stroke bg-surface p-12 text-center">
                     <ClipboardList className="mx-auto mb-3 size-7 text-label-3" />
                     <p className="text-sm font-medium text-label-1">
                         {query || hasActiveFilter || tab !== 'all'
-                            ? __('No process matches your filters')
-                            : __('No shared SOP processes yet')}
+                            ? __('No document matches your filters')
+                            : __('No shared documents yet')}
                     </p>
                     <p className="mt-1 text-xs text-label-3">
                         {query || hasActiveFilter || tab !== 'all'
                             ? __('Try clearing your search or switching tabs.')
-                            : __('Pick a card above to create your first process, or wait for procedures shared with your team.')}
+                            : __('Documents, SOP procedures, and presentations shared with your organization will appear here.')}
                     </p>
-                    {(query || hasActiveFilter || tab !== 'all') ? (
+                    {(query || hasActiveFilter || tab !== 'all') && (
                         <Button
                             type="button"
                             variant="outline"
@@ -4006,77 +3987,88 @@ export function LearnerSopsPage() {
                             className="mt-4"
                             onClick={() => {
                                 setQuery('');
-                                setStatusFilter('all');
+                                setAccessFilter('all');
                                 setSortBy('recent');
                                 setTab('all');
                             }}
                         >
                             {__('Reset filters')}
                         </Button>
-                    ) : (
-                        <Button
-                            type="button"
-                            className="mt-4"
-                            busy={Boolean(creatingId)}
-                            onClick={() => handleCreateProcess('blank')}
-                        >
-                            {!creatingId && <Plus />}
-                            {__('Add a process')}
-                        </Button>
                     )}
                 </div>
             ) : viewMode === 'list' ? (
                 <div className="overflow-hidden rounded-xl border border-stroke bg-surface" data-testid="sops-list-view">
                     <ul className="divide-y divide-hairline">
-                        {filtered.map((s) => (
-                            <li
-                                key={s.id}
-                                data-testid={`sop-card-${s.id}`}
-                                className="group relative flex h-[54px] items-center justify-between gap-3 px-4 transition-colors hover:bg-fill-1/60"
-                            >
-                                <div className="flex min-w-0 flex-1 items-center gap-3">
-                                    <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg', sopCoverWash(s))}>
-                                        <FileText className="size-4 text-label-2" aria-hidden />
-                                    </span>
-                                    <div className="min-w-0 flex-1">
-                                        <Link
-                                            to={`/app/knowledge/sop/${s.id}`}
-                                            state={{ from: '/app/sops' }}
-                                            className="block truncate text-[13.5px] font-medium text-label-1 after:absolute after:inset-0 focus-visible:outline-none"
-                                        >
-                                            {s.title}
-                                        </Link>
-                                        <div className="flex items-center gap-1.5 text-xs text-label-3">
-                                            <span>{s.published_version > 0 ? `SOP v${s.published_version}` : __('Draft')}</span>
-                                            {s.updated_at && (
-                                                <>
-                                                    <span className="size-[3px] rounded-full bg-label-3/60" />
-                                                    <span>{formatRelativeTime(s.updated_at)}</span>
-                                                </>
-                                            )}
+                        {filtered.map((s) => {
+                            const isSlides = s.sop_meta?.layout === 'slides';
+                            const isCollab = s.my_access === 'edit';
+                            return (
+                                <li
+                                    key={s.id}
+                                    data-testid={`sop-card-${s.id}`}
+                                    className="group relative flex h-[54px] items-center justify-between gap-3 px-4 transition-colors hover:bg-fill-1/60"
+                                >
+                                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                                        <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg', sopCoverWash(s))}>
+                                            {isSlides
+                                                ? <Presentation className="size-4 text-indigo-600 dark:text-indigo-400" aria-hidden />
+                                                : <FileText className="size-4 text-label-2" aria-hidden />}
+                                        </span>
+                                        <div className="min-w-0 flex-1">
+                                            <Link
+                                                to={`/app/sops/${s.id}`}
+                                                state={{ from: '/app/sops' }}
+                                                className="block truncate text-[13.5px] font-medium text-label-1 after:absolute after:inset-0 focus-visible:outline-none"
+                                            >
+                                                {s.title}
+                                            </Link>
+                                            <div className="flex items-center gap-1.5 text-xs text-label-3">
+                                                <span>
+                                                    {isSlides
+                                                        ? __('Presentation')
+                                                        : (s.published_version > 0 ? `SOP v${s.published_version}` : __('Document'))}
+                                                </span>
+                                                {s.updated_at && (
+                                                    <>
+                                                        <span className="size-[3px] rounded-full bg-label-3/60" />
+                                                        <span>{formatRelativeTime(s.updated_at)}</span>
+                                                    </>
+                                                )}
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
-                                <div className="relative z-10 flex shrink-0 items-center gap-1.5">
-                                    {s.learner_visible && (
-                                        <Tooltip label={__('Shared with organization')} side="top">
-                                            <Globe className="size-3.5 text-label-3" aria-label={__('Shared with organization')} />
-                                        </Tooltip>
-                                    )}
-                                    {renderCardMenu(s, 'text-label-3 opacity-60 transition-opacity hover:text-label-1 group-hover:opacity-100 data-[state=open]:opacity-100')}
-                                </div>
-                            </li>
-                        ))}
+                                    <div className="relative z-10 flex shrink-0 items-center gap-2">
+                                        {isCollab && (
+                                            <span
+                                                data-testid={`sop-card-collab-${s.id}`}
+                                                className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary"
+                                            >
+                                                <Pencil className="size-3" />
+                                                <span>{__('Editing')}</span>
+                                            </span>
+                                        )}
+                                        {s.learner_visible && (
+                                            <Tooltip label={__('Shared with organization')} side="top">
+                                                <Globe className="size-3.5 text-label-3" aria-label={__('Shared with organization')} />
+                                            </Tooltip>
+                                        )}
+                                        {renderCardMenu(s, 'text-label-3 opacity-60 transition-opacity hover:text-label-1 group-hover:opacity-100 data-[state=open]:opacity-100')}
+                                    </div>
+                                </li>
+                            );
+                        })}
                     </ul>
                 </div>
             ) : (
                 <div
                     role="list"
-                    aria-label={__('Internal processes (SOP)')}
+                    aria-label={__('Documents & SOP')}
                     className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
                     data-testid="sops-grid-view"
                 >
                     {filtered.map((s) => {
+                        const isSlides = s.sop_meta?.layout === 'slides';
+                        const isCollab = s.my_access === 'edit';
                         const previewLines = Array.isArray(s.preview_lines) ? s.preview_lines : [];
                         const displayTitle = s.title && s.title !== 'Nouveau process SOP'
                             ? s.title
@@ -4088,14 +4080,14 @@ export function LearnerSopsPage() {
                                 data-testid={`sop-card-${s.id}`}
                                 className="group relative flex flex-col overflow-hidden rounded-xl border border-stroke/90 bg-surface transition-all duration-150 hover:border-label-1/20 hover:shadow-[0_4px_20px_-8px_rgba(0,0,0,0.12)] active:scale-[0.99] dark:hover:border-white/20"
                             >
-                                {/* Top Preview: Claude Artifacts two-sheet stacked paper miniature */}
+                                {/* Top Preview: Claude Artifacts stacked miniature (16:9 slide card or editorial doc sheet) */}
                                 <div className={cn('relative aspect-[2/1] w-full overflow-hidden', sopCoverWash(s))}>
                                     {/* Rotated back sheet */}
                                     <div
                                         aria-hidden="true"
                                         className="pointer-events-none absolute left-[13.5%] top-[12%] h-[96%] w-[75%] rotate-[2.2deg] rounded-lg border border-black/[0.06] bg-white/75 dark:border-white/[0.06] dark:bg-surface/75"
                                     />
-                                    {/* Front editorial miniature document sheet */}
+                                    {/* Front miniature sheet */}
                                     <div
                                         aria-hidden="true"
                                         className="pointer-events-none absolute left-[11%] top-[19%] h-[92%] w-[78%] overflow-hidden rounded-t-lg border border-black/[0.08] bg-white px-3.5 pt-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-transform duration-200 group-hover:-translate-y-0.5 dark:border-white/[0.09] dark:bg-surface"
@@ -4109,7 +4101,9 @@ export function LearnerSopsPage() {
                                         {previewLines.length > 0 && (
                                             <>
                                                 <p className="mt-1 text-[8px] text-label-3">
-                                                    {s.published_version > 0 ? `v${s.published_version} · ` : ''}{formatShortDate(s.updated_at)}
+                                                    {isSlides ? __('Presentation') : (s.published_version > 0 ? `v${s.published_version}` : '')}
+                                                    {(isSlides || s.published_version > 0) && s.updated_at ? ' · ' : ''}
+                                                    {formatShortDate(s.updated_at)}
                                                 </p>
                                                 <div className="mt-1.5 grid gap-1">
                                                     {previewLines.slice(0, 3).map((line, idx) => (
@@ -4128,7 +4122,7 @@ export function LearnerSopsPage() {
                                         )}
                                     </div>
 
-                                    {/* Floating hover-only `⋯` action button (Claude Artifacts top-right pattern) */}
+                                    {/* Floating hover-only `⋯` action button */}
                                     <div className="absolute right-2.5 top-2.5 z-10">
                                         {renderCardMenu(
                                             s,
@@ -4137,11 +4131,11 @@ export function LearnerSopsPage() {
                                     </div>
                                 </div>
 
-                                {/* Bottom Footer: crisp 2-line Claude Artifact metadata */}
+                                {/* Bottom Footer: crisp 2-line Artifact metadata */}
                                 <div className="flex flex-col gap-0.5 border-t border-hairline bg-surface px-3.5 py-2.5">
                                     <h2 className="truncate text-[13.5px] font-medium leading-5 text-label-1">
                                         <Link
-                                            to={`/app/knowledge/sop/${s.id}`}
+                                            to={`/app/sops/${s.id}`}
                                             state={{ from: '/app/sops' }}
                                             className="after:absolute after:inset-0 focus-visible:outline-none"
                                         >
@@ -4149,8 +4143,11 @@ export function LearnerSopsPage() {
                                         </Link>
                                     </h2>
                                     <div className="flex items-center gap-1.5 text-xs text-label-3">
-                                        <span className="truncate">
-                                            {s.published_version > 0 ? `SOP v${s.published_version}` : __('Draft')}
+                                        <span className="inline-flex items-center gap-1 truncate">
+                                            {isSlides && <Presentation className="size-3 shrink-0 text-indigo-600 dark:text-indigo-400" aria-hidden />}
+                                            {isSlides
+                                                ? __('Presentation')
+                                                : (s.published_version > 0 ? `SOP v${s.published_version}` : __('Document'))}
                                         </span>
                                         {s.updated_at && (
                                             <>
@@ -4158,16 +4155,19 @@ export function LearnerSopsPage() {
                                                 <span className="shrink-0">{formatRelativeTime(s.updated_at)}</span>
                                             </>
                                         )}
-                                        {s.has_flowchart && (
-                                            <Tooltip label={__('Flowchart')} side="top">
-                                                <Workflow className="ml-0.5 size-3 shrink-0 text-label-3" aria-label={__('Flowchart')} />
-                                            </Tooltip>
-                                        )}
-                                        {s.learner_visible && (
+                                        {isCollab ? (
+                                            <span
+                                                data-testid={`sop-card-collab-${s.id}`}
+                                                className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10.5px] font-medium text-primary"
+                                            >
+                                                <Pencil className="size-2.5" />
+                                                <span>{__('Editing')}</span>
+                                            </span>
+                                        ) : s.learner_visible ? (
                                             <Tooltip label={__('Shared with organization')} side="top">
                                                 <Globe className="ml-auto size-3.5 shrink-0 text-label-3" aria-label={__('Shared with organization')} />
                                             </Tooltip>
-                                        )}
+                                        ) : null}
                                     </div>
                                 </div>
                             </article>
@@ -4175,16 +4175,6 @@ export function LearnerSopsPage() {
                     })}
                 </div>
             )}
-
-            <DeleteSopDialog
-                open={Boolean(deleteTarget)}
-                onOpenChange={(v) => {
-                    if (!v) setDeleteTarget(null);
-                }}
-                title={deleteTarget?.title}
-                busy={deleting}
-                onConfirm={handleDeleteSop}
-            />
         </div>
     );
 }

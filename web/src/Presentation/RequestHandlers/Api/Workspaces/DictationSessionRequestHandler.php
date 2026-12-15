@@ -18,6 +18,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
+use Shared\Infrastructure\Security\PersistentRateLimiter;
 use User\Domain\Entities\UserEntity;
 
 /**
@@ -28,12 +29,15 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/[uuid:id]/dictation/session', method: RequestMethod::POST)]
 class DictationSessionRequestHandler extends WorkspaceApi implements RequestHandlerInterface
 {
+    private const MAX_SESSIONS_PER_HOUR = 30;
+
     public function __construct(
         private WorkspaceAccessControl $ac,
         private Validator $validator,
         private LiveSessions $sessions,
         private Credits $credits,
         private LiveVoices $voices,
+        private PersistentRateLimiter $limiter,
     ) {
     }
 
@@ -49,6 +53,14 @@ class DictationSessionRequestHandler extends WorkspaceApi implements RequestHand
                 message: 'This company has no active subscription.',
                 statusCode: StatusCode::UNPROCESSABLE_ENTITY,
                 errorCode: 'subscription_required',
+            );
+        }
+        $decision = $this->limiter->consume('dictation-session-user', (string) $user->getId(), self::MAX_SESSIONS_PER_HOUR, 3600);
+        if (!$decision->allowed) {
+            return new JsonResponse(
+                ['code' => 'too_many_requests', 'message' => 'Too many dictation sessions started. Try again later.'],
+                StatusCode::TOO_MANY_REQUESTS,
+                ['Retry-After' => (string) max(1, $decision->retryAfter)],
             );
         }
 

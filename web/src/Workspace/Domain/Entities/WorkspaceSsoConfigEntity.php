@@ -142,6 +142,12 @@ class WorkspaceSsoConfigEntity implements WorkspaceScoped
             throw new InvalidArgumentException('Identifiant de locataire trop long (128 caractères max).');
         }
 
+        $publicProviders = [
+            'gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'hotmail.fr', 'live.com', 'live.fr',
+            'msn.com', 'yahoo.com', 'yahoo.fr', 'icloud.com', 'me.com', 'mac.com', 'proton.me', 'protonmail.com',
+            'orange.fr', 'wanadoo.fr', 'free.fr', 'sfr.fr', 'laposte.net', 'gmx.com', 'gmx.fr', 'aol.com',
+            'yandex.com', 'zoho.com', 'mail.com',
+        ];
         $cleanDomains = [];
         foreach ($domains as $d) {
             $dom = strtolower(trim($d));
@@ -150,6 +156,9 @@ class WorkspaceSsoConfigEntity implements WorkspaceScoped
             }
             if (preg_match('/\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+\z/', $dom) !== 1) {
                 throw new InvalidArgumentException("Domaine e-mail invalide : {$dom}.");
+            }
+            if (in_array($dom, $publicProviders, true)) {
+                throw new InvalidArgumentException("Les domaines grand public ({$dom}) ne peuvent pas être revendiqués pour le SSO d’entreprise.");
             }
             $cleanDomains[$dom] = $dom;
         }

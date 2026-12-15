@@ -383,13 +383,15 @@ function Plans({ plans, settings }) {
                                 <Badge variant="outline">{cycles[plan.cycle] || plan.cycle}</Badge>
                                 {plan.status === 0 && <Badge>{__('Inactive')}</Badge>}
                             </div>
-                            <div className="grid gap-2 sm:grid-cols-2">
+                            <div className={cn('grid gap-2', plan.cycle !== 'one-time' && plan.learner_credits > 0 && 'sm:grid-cols-2')}>
                                 {plan.cycle === 'one-time'
                                     ? <Seat label={__('Pack')} seatPrice={plan.price} per={per} credits={plan.creator_credits} max={plan.max_credits} defaultMargin={settings.default_margin} />
                                     : (
                                         <>
                                             <Seat label={__('Creator seat')} seatPrice={plan.price} per={per} credits={plan.creator_credits} max={plan.max_credits} defaultMargin={settings.default_margin} />
-                                            <Seat label={__('Learner seat')} seatPrice={plan.learner_price} per={per} credits={plan.learner_credits} max={plan.learner_max_credits} defaultMargin={settings.default_margin} />
+                                            {plan.learner_credits > 0 && (
+                                                <Seat label={__('Learner seat')} seatPrice={plan.learner_price} per={per} credits={plan.learner_credits} max={plan.learner_max_credits} defaultMargin={settings.default_margin} />
+                                            )}
                                         </>
                                     )}
                             </div>

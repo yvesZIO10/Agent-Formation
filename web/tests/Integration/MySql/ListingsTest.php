@@ -37,12 +37,13 @@ final class ListingsTest extends AgentTestCase
         $blank = $this->json($this->request('GET', $sheet, $this->c->creator))['data'];
         self::assertSame(['draft', null, 'Apprendre Word.', false, ['Bureautique']], [$blank['status'], $blank['price'], $blank['pitch'], $blank['may_submit'], array_column($blank['categories'], 'name')]);
 
-        // Prepared by the creator: the price, the category, the lessons open to all.
+        // Only owner/admin edits marketplace pricing and listing details; creator is refused.
+        self::assertSame(403, $this->request('PUT', $sheet, $this->c->creator, ['price' => 15000])->getStatusCode());
         foreach (['a price too low' => ['price' => 100], 'a price as text' => ['price' => '5000'], 'another category' => ['category' => $this->c->id()], 'a foreign lesson' => ['preview_lessons' => [$this->c->id()]], 'every lesson open' => ['preview_lessons' => $lessons]] as $case => $body) {
-            $answer = $this->request('PUT', $sheet, $this->c->creator, $body);
+            $answer = $this->request('PUT', $sheet, $this->c->owner, $body);
             self::assertSame([422, 'invalid_listing'], [$answer->getStatusCode(), $this->json($answer)['code'] ?? null], $case);
         }
-        $saved = $this->json($this->request('PUT', $sheet, $this->c->creator, ['price' => 15000, 'category' => $category, 'preview_lessons' => [$lessons[0]], 'community_open' => true]))['data'];
+        $saved = $this->json($this->request('PUT', $sheet, $this->c->owner, ['price' => 15000, 'category' => $category, 'preview_lessons' => [$lessons[0]], 'community_open' => true]))['data'];
         self::assertSame([15000, 'Bureautique', [$lessons[0]], true, 'draft'], [$saved['price'], $saved['category']['name'], $saved['preview_lessons'], $saved['community_open'], $saved['status']]);
 
         // The creator does not submit; the owner does.
@@ -65,7 +66,7 @@ final class ListingsTest extends AgentTestCase
         // Submitted again, put online; a new price does not send it back to checking.
         $this->request('POST', "$sheet/submit", $this->c->admin);
         $this->request('POST', "/admin/api/market/listings/$id/approve", $this->root, []);
-        $this->request('PUT', $sheet, $this->c->creator, ['price' => 12000]);
+        $this->request('PUT', $sheet, $this->c->owner, ['price' => 12000]);
         $online = $this->json($this->request('GET', $sheet, $this->c->creator))['data'];
         self::assertSame(['live', 12000, null], [$online['status'], $online['price'], $online['reason']]);
         self::assertSame(422, $this->request('POST', "/admin/api/market/listings/$id/approve", $this->root, [])->getStatusCode(), 'online already');

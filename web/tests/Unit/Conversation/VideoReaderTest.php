@@ -31,7 +31,8 @@ final class VideoReaderTest extends TestCase
         self::assertSame('0:04.1', VideoReader::time(4.1));
 
         $prompt = VideoReader::prompt(['duration' => 83.45, 'size' => '1920x1080', 'cuts' => [4.1, 65.3]], 'Bonjour à tous.');
-        self::assertStringContainsString('Durée : 1:23.5. Image : 1920x1080. Coupes entre les plans, aux temps : 0:04.1, 1:05.3.', $prompt);
+        self::assertStringContainsString('Durée : 1:23.5. Résolution : 1920x1080.', $prompt);
+        self::assertStringContainsString('Coupes mesurées : 0:04.1, 1:05.3.', $prompt);
         self::assertStringContainsString('Bonjour à tous.', $prompt);
         self::assertStringContainsString('## Plans', $prompt);
     }

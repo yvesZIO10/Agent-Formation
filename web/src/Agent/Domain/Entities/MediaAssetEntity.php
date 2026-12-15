@@ -209,6 +209,11 @@ class MediaAssetEntity implements WorkspaceScoped
             || $this->trainingRequest->getSoftware() === TrainingSoftware::ANIMATION_2D;
     }
 
+    public function isIngested(): bool
+    {
+        return $this->trainingRequest->getSoftware() === TrainingSoftware::INGESTED_VIDEO;
+    }
+
     /**
      * A film made by the film studio (film-studio/): it waits as `uploading` until the studio sends its MP4,
      * then is prepared like any video. What was asked and what the studio said live in `narration.film`.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Conversation\Application;
 
+use Agent\Infrastructure\MediaStore;
 use Conversation\Domain\Entities\ConversationAttachmentEntity;
 use Conversation\Domain\Entities\ConversationEntity;
 use Conversation\Infrastructure\VideoReader;
@@ -14,22 +15,26 @@ use File\Domain\ValueObjects\ObjectKey;
 use File\Domain\ValueObjects\Size;
 use File\Domain\ValueObjects\Storage;
 use File\Domain\ValueObjects\Url;
+use RuntimeException;
 use Shared\Infrastructure\FileSystem\PrivateStorageInterface;
 use Throwable;
 use ZipArchive;
 
 /**
- * The files of a thread: any format is kept, in private storage, and turned
- * into what Claude can read. Images and PDF go as they are; text, and the
- * text of Office documents, as text; audio as its transcript (Whisper, on our
- * server); video as the reference sheet the video reading model writes of it,
- * image and sound, or its transcript when no such model is set. The rest is named, and Claude says it cannot open it.
+ * The files of a thread: any format is kept, in private storage or S3 MediaStore (for large
+ * multipart videos up to 2 GB), and exposed to the chat agent.
  *
- * A file is never served back as a page: it stays a download.
+ * Videos dropped in a thread are NEVER watched synchronously during the HTTP chat turn:
+ * instead, the agent receives lightweight metadata (`attachment_id`, size, format) and proposes
+ * to the creator what to do with it (`training`, `reference`, `analyze`) via `ask_questions`
+ * before launching asynchronous `watch_video`. Once watched, the stored dossier is injected automatically.
  */
 class ConversationAttachments
 {
     public const MAX_BYTES = 95 * 1024 * 1024;
+    public const MULTIPART_PART_BYTES = 8 * 1024 * 1024;
+    public const MULTIPART_MAX_BYTES = 2 * 1024 * 1024 * 1024;
+    public const MEDIA_S3_STORAGE = 'media_s3';
 
     /** What Claude takes as an image or a document, under the limits of the API. */
     private const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
@@ -51,6 +56,7 @@ class ConversationAttachments
         private PrivateStorageInterface $storage,
         private Whisper $whisper,
         private ?VideoReader $videos = null,
+        private ?MediaStore $mediaStore = null,
     ) {
     }
 
@@ -69,6 +75,24 @@ class ConversationAttachments
         return $attachment;
     }
 
+    /** Registers a large file already assembled in S3/MinIO MediaStore (multipart chat upload up to 2 GB). */
+    public function storeFromMediaStore(
+        ConversationEntity $conversation,
+        string $objectKey,
+        string $name,
+        string $mediaType,
+        int $size,
+    ): ConversationAttachmentEntity {
+        $workspace = $conversation->getWorkspace();
+        $file = new FileEntity($workspace, new Storage(self::MEDIA_S3_STORAGE), new ObjectKey($objectKey), new Url(null), new Size($size));
+        $this->em->persist($file);
+        $attachment = new ConversationAttachmentEntity($conversation, $file, $name, $mediaType, self::kindOf($name, $mediaType), $size);
+        $this->em->persist($attachment);
+        $this->em->flush();
+
+        return $attachment;
+    }
+
     public static function kindOf(string $name, string $mediaType): string
     {
         $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
@@ -78,20 +102,31 @@ class ConversationAttachments
             $mediaType === 'application/pdf' => 'pdf',
             isset(self::OFFICE_PARTS[$extension]) => 'office',
             str_starts_with($mediaType, 'audio/') => 'audio',
-            str_starts_with($mediaType, 'video/') => 'video',
+            str_starts_with($mediaType, 'video/') || in_array($extension, ['mp4', 'mov', 'webm', 'mkv', 'm4v'], true) => 'video',
             str_starts_with($mediaType, 'text/') || in_array($mediaType, ['application/json', 'application/xml'], true) => 'text',
             default => 'other',
         };
     }
 
+    public function isInMediaStore(ConversationAttachmentEntity $attachment): bool
+    {
+        return $attachment->getFile()->getStorage()->value === self::MEDIA_S3_STORAGE;
+    }
+
     /**
-     * The content blocks Claude gets for a file, read once and kept.
+     * The content blocks the chat agent gets for a file.
      *
      * @return list<array<string,mixed>>
      */
     public function blocks(ConversationAttachmentEntity $attachment): array
     {
-        $label = sprintf('Fichier joint par le créateur : « %s » (%s).', $attachment->getName(), $attachment->getMediaType());
+        $label = sprintf(
+            'Fichier joint par le créateur : « %s » (%s, %s, attachment_id=%s).',
+            $attachment->getName(),
+            $attachment->getMediaType(),
+            self::formatBytes($attachment->getSize()),
+            (string) $attachment->getId(),
+        );
         try {
             switch ($attachment->getKind()) {
                 case 'image':
@@ -108,16 +143,25 @@ class ConversationAttachments
                     return [$this->text($label), ['type' => 'document', 'source' => [
                         'type' => 'base64', 'media_type' => 'application/pdf', 'data' => base64_encode($this->read($attachment)),
                     ]]];
+                case 'video':
+                    if ($attachment->getText() !== null && trim($attachment->getText()) !== '') {
+                        return [$this->text($label . "\nDossier de visionnage vidéo (déjà analysé, image et son) :\n" . mb_substr($attachment->getText(), 0, self::TEXT_MAX_CHARS))];
+                    }
+
+                    return [$this->text(
+                        $label . "\n"
+                        . "Cette vidéo n'a PAS encore été visionnée par le moteur vidéo. Ne suppose jamais son contenu.\n"
+                        . "Si l'intention du créateur n'est pas déjà explicitement précisée dans son message, propose-lui clairement via `ask_questions` ce qu'il souhaite en faire :\n"
+                        . "1. Transformer en module de formation (découpage en étapes, gestes fins, sons clés, vigilance, captures annotées, voix off, quiz → `watch_video` avec `mode=\"training\"`)\n"
+                        . "2. Utiliser comme référence de style pour créer un film (`watch_video` avec `mode=\"reference\"` ou `import_media_to_project` avec `as_reference=true`)\n"
+                        . "3. Juste analyser la vidéo (`watch_video` avec `mode=\"analyze\"`).\n"
+                        . "Si le créateur a déjà clairement exprimé son choix, lance directement `watch_video` avec `attachment_id=\"" . $attachment->getId() . "\"` et le `mode` correspondant."
+                    )];
                 case 'text':
                 case 'office':
                 case 'audio':
-                case 'video':
                     $text = $this->textOf($attachment);
-                    $what = match (true) {
-                        $attachment->getKind() === 'video' && $this->videos?->isConfigured() === true => 'Ce que montre la vidéo, image et son',
-                        in_array($attachment->getKind(), ['audio', 'video'], true) => 'Transcription',
-                        default => 'Contenu',
-                    };
+                    $what = $attachment->getKind() === 'audio' ? 'Transcription' : 'Contenu';
                     return [$this->text($label . "\n{$what} :\n" . mb_substr($text, 0, self::TEXT_MAX_CHARS))];
                 default:
                     return [$this->text($label . ' Ce format ne peut pas être lu : dis-le au créateur si tu en as besoin.')];
@@ -137,7 +181,6 @@ class ConversationAttachments
             try {
                 $text = $this->videoSheet($attachment);
             } catch (Throwable $e) {
-                // Not kept: the next turn watches it again.
                 return "(La vidéo n'a pas pu être regardée : {$e->getMessage()} Seule sa transcription suit.)\n" . $this->transcript($attachment);
             }
         } else {
@@ -152,6 +195,65 @@ class ConversationAttachments
         $this->em->flush();
 
         return $text;
+    }
+
+    /** Streams a stored attachment (PrivateStorage or S3 MediaStore) to a local temp file (caller must unlink). */
+    public function localCopy(ConversationAttachmentEntity $attachment): string
+    {
+        $ext = strtolower(pathinfo($attachment->getName(), PATHINFO_EXTENSION));
+        $suffix = preg_match('/^[a-z0-9]{1,8}$/', $ext) === 1 ? '.' . $ext : '';
+        $base = (string) tempnam(sys_get_temp_dir(), 'attachment_');
+        $path = $suffix !== '' ? $base . $suffix : $base;
+        if ($suffix !== '') {
+            @unlink($base);
+        }
+
+        if ($this->isInMediaStore($attachment)) {
+            if ($this->mediaStore === null || !$this->mediaStore->isConfigured()) {
+                throw new RuntimeException('Stockage média indisponible.');
+            }
+            $streamed = $this->mediaStore->stream($attachment->getFile()->getObjectKey()->value);
+            if ($streamed === null) {
+                throw new RuntimeException('Fichier vidéo introuvable dans le stockage.');
+            }
+            $out = fopen($path, 'wb');
+            if ($out === false) {
+                throw new RuntimeException('Impossible de créer le fichier temporaire.');
+            }
+            try {
+                $body = $streamed['body'];
+                while (!$body->eof()) {
+                    $chunk = $body->read(1024 * 1024);
+                    if ($chunk !== '') {
+                        fwrite($out, $chunk);
+                    }
+                }
+            } finally {
+                fclose($out);
+            }
+
+            return $path;
+        }
+
+        file_put_contents($path, $this->read($attachment));
+
+        return $path;
+    }
+
+    /** Streams a media_s3 attachment directly for HTTP responses (supports optional Range header). */
+    public function streamFromMediaStore(ConversationAttachmentEntity $attachment, ?string $range = null): ?array
+    {
+        if (!$this->isInMediaStore($attachment) || $this->mediaStore === null || !$this->mediaStore->isConfigured()) {
+            return null;
+        }
+
+        return $this->mediaStore->stream($attachment->getFile()->getObjectKey()->value, $range);
+    }
+
+    /** Transcribes a local video/audio file with Whisper (used as fallback for drivers without native audio). */
+    public function transcribeLocalFile(string $localPath): string
+    {
+        return $this->whisper->transcribe($localPath);
     }
 
     /** An Office document is a zip of XML: its text is the text of its parts. */
@@ -208,9 +310,18 @@ class ConversationAttachments
         }
     }
 
-    /** The bytes of a file joined to a thread. */
+    /** The bytes of a file joined to a thread (for non-streaming small files). */
     public function contents(ConversationAttachmentEntity $attachment): string
     {
+        if ($this->isInMediaStore($attachment)) {
+            $streamed = $this->streamFromMediaStore($attachment);
+            if ($streamed === null) {
+                throw new RuntimeException('Fichier introuvable dans le stockage.');
+            }
+
+            return (string) $streamed['body']->getContents();
+        }
+
         return $this->read($attachment);
     }
 
@@ -219,12 +330,16 @@ class ConversationAttachments
         return $this->storage->read($attachment->getFile()->getObjectKey()->value);
     }
 
-    private function localCopy(ConversationAttachmentEntity $attachment): string
+    private static function formatBytes(int $bytes): string
     {
-        $path = (string) tempnam(sys_get_temp_dir(), 'attachment');
-        file_put_contents($path, $this->read($attachment));
+        if ($bytes >= 1024 * 1024 * 1024) {
+            return number_format($bytes / (1024 * 1024 * 1024), 2, ',', ' ') . ' Go';
+        }
+        if ($bytes >= 1024 * 1024) {
+            return number_format($bytes / (1024 * 1024), 1, ',', ' ') . ' Mo';
+        }
 
-        return $path;
+        return number_format(max(1, $bytes / 1024), 0, ',', ' ') . ' Ko';
     }
 
     /** @return array{type:string,text:string} */

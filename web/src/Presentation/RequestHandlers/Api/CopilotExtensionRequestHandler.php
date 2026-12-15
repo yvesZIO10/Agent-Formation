@@ -125,6 +125,11 @@ class CopilotExtensionRequestHandler implements RequestHandlerInterface
                 ['message' => ProviderNames::hide($e->getMessage())],
                 StatusCode::UNPROCESSABLE_ENTITY,
             );
+        } catch (\Throwable) {
+            return $this->json(
+                ['message' => 'Une erreur interne est survenue.', 'code' => 'internal_error'],
+                StatusCode::INTERNAL_SERVER_ERROR,
+            );
         }
     }
 

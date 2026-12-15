@@ -56,9 +56,9 @@ class UpdateWorkspaceUserRequestHandler extends WorkspaceApi implements
 
         $memberId = new Id($request->getAttribute('uid'));
         $current = $ws->roleOf($memberId) ?? throw new NotFoundException(param: 'uid');
-        $actorRole = $ws->roleOf($user);
+        $actorRole = $this->ac->roleOf($user, $ws);
 
-        if (!$actorRole->outranks($current) || !$actorRole->outranks($role)) {
+        if ($actorRole === null || !$actorRole->outranks($current) || !$actorRole->outranks($role)) {
             throw new HttpException(statusCode: StatusCode::FORBIDDEN);
         }
 

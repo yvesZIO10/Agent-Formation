@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Billing\Application\Services\Credits;
 use Billing\Domain\Exceptions\FeatureNotIncludedException;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
@@ -54,6 +55,7 @@ class CourseProgrammeRequestHandler extends WorkspaceApi implements
         private Quizzes $quizzes,
         private QuizWriter $writer,
         private QuizAttempts $attempts,
+        private Credits $credits,
     ) {
     }
 
@@ -107,6 +109,14 @@ class CourseProgrammeRequestHandler extends WorkspaceApi implements
         // Questions written by the AI from the lessons before the quiz (`lesson`) or before the end of
         // the section, for its editor: nothing is kept until the creator saves.
         if ($section !== null && str_ends_with($path, '/quiz-draft')) {
+            if ($workspace->getEntitledSubscription() === null) {
+                throw new HttpException(
+                    message: 'This company has no active subscription.',
+                    statusCode: StatusCode::UNPROCESSABLE_ENTITY,
+                    errorCode: 'subscription_required',
+                );
+            }
+            $this->credits->assertCanConsume($workspace, null, $user->getId());
             $before = null;
             if (isset($body['lesson'])) {
                 $before = $this->courses->find(LessonEntity::class, $body['lesson'], $workspace);

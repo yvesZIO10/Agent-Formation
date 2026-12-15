@@ -167,6 +167,10 @@ final class FilmStudioTest extends AgentTestCase
         self::assertSame(402, $refused->getStatusCode(), (string) $refused->getBody());
         self::assertSame('credits_exhausted', $this->json($refused)['code']);
         self::assertSame(0, (int) $em->getConnection()->fetchOne("SELECT COALESCE(JSON_EXTRACT(narration, '$.film.images'), 0) FROM media_asset WHERE attempts = 1"));
+        $em->getConnection()->executeStatement(
+            'UPDATE plan_snapshot SET creator_credits = 1000 WHERE id = ?',
+            [$this->c->subscription->getPlan()->getId()->getValue()->getBytes()],
+        );
 
         // No film without a validated scenario, and no validation of a scenario not written.
         $film = 'un film de test';

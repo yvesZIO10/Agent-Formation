@@ -496,7 +496,7 @@ export function RoleplayPlayer({ lesson, courseId, base, preview = false, onCour
                                 cancelled: false,
                                 notice: {
                                     variant: 'destructive',
-                                    text: __('Your company credit balance is exhausted. The exchange was saved automatically.'),
+                                    text: `${humanError(hbErr)} ${__('The exchange was saved automatically.')}`,
                                 },
                             });
                         }
@@ -508,7 +508,7 @@ export function RoleplayPlayer({ lesson, courseId, base, preview = false, onCour
             if (err?.status === 402) {
                 notice = {
                     variant: 'destructive',
-                    text: err?.message || __('Your company credit balance is exhausted. Contact your administrator to top up.'),
+                    text: humanError(err),
                 };
             } else if (err?.status === 403 || err?.status === 422) {
                 notice = {

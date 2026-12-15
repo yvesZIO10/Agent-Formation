@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Billing\Application\Services\Credits;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
@@ -34,6 +35,7 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]', method: RequestMethod::PATCH)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]', method: RequestMethod::DELETE)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/slides', method: RequestMethod::PUT)]
+#[Route(path: '/[uuid:id]/webinars/[uuid:wid]/access', method: RequestMethod::PUT)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/deck/prepare', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/audio/render', method: RequestMethod::POST)]
 #[Route(path: '/[uuid:id]/webinars/[uuid:wid]/duplicate', method: RequestMethod::POST)]
@@ -48,6 +50,7 @@ class WebinarsRequestHandler extends WorkspaceApi implements RequestHandlerInter
         private Webinars $webinars,
         private WebinarDeckService $deckService,
         private WebinarBroadcastService $broadcast,
+        private Credits $credits,
     ) {
     }
 
@@ -94,6 +97,14 @@ class WebinarsRequestHandler extends WorkspaceApi implements RequestHandlerInter
         }
 
         if ($method === RequestMethod::POST->value && str_ends_with($path, '/audio/render')) {
+            if ($workspace->getEntitledSubscription() === null) {
+                throw new HttpException(
+                    message: 'This company has no active subscription.',
+                    statusCode: StatusCode::UNPROCESSABLE_ENTITY,
+                    errorCode: 'subscription_required',
+                );
+            }
+            $this->credits->assertCanConsume($workspace, null, $user->getId());
             try {
                 $rendered = $this->broadcast->renderSlideAudio($workspace, (string) $wid);
             } catch (InvalidArgumentException | \RuntimeException $e) {
@@ -141,6 +152,19 @@ class WebinarsRequestHandler extends WorkspaceApi implements RequestHandlerInter
                 'Cache-Control' => 'no-store, private',
                 'X-Content-Type-Options' => 'nosniff',
             ]);
+        }
+
+        if ($method === RequestMethod::PUT->value && str_ends_with($path, '/access')) {
+            $body = self::body($request);
+            $rules = is_array($body['rules'] ?? null) ? $body['rules'] : [];
+            $visibility = is_string($body['visibility'] ?? null) ? $body['visibility'] : null;
+            $showInCatalogue = array_key_exists('show_in_catalogue', $body) ? (bool) $body['show_in_catalogue'] : null;
+            $updated = $this->webinars->updateAccess($workspace, $user, (string) $wid, $rules, $visibility, $showInCatalogue);
+            if ($updated === null) {
+                throw new NotFoundException(param: 'wid');
+            }
+
+            return new JsonResponse(['data' => $updated], headers: ['Cache-Control' => 'no-store']);
         }
 
         if ($method === RequestMethod::PUT->value && str_ends_with($path, '/slides')) {

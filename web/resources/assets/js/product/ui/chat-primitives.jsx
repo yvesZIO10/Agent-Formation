@@ -5,12 +5,13 @@ import {
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { loadKatex, markdownToProductHtml } from '../../base/markdown';
-import { cn, api, humanError, meterVoice, upload } from '../lib';
+import { announceCreditsExhausted, cn, api, humanError, isCreditsExhaustedCode, meterVoice, requestHeaders, upload } from '../lib';
 import { Button } from './button';
 import { createRealtimeBuffer, isRealtimeQuotaOrAuthError, joinDictation, localeForSpeechRecognition, shortLanguageCode } from './dictation-helpers';
 import { IconButton } from './icon-button';
 import { computePopdownPlacement } from './popdown';
 import { Tooltip } from './tooltip';
+import { useAppDarkMode } from '../visuals/visual-dark-adapt.js';
 
 /** Shared column width for full-page chat threads and composers (docs/DESIGN.md: 768 px). */
 export const CHAT_COLUMN = 'mx-auto w-full max-w-[768px] px-4';
@@ -150,7 +151,89 @@ export function ChatMarkdown({ text, scope = '', compact = false, citations = nu
         return () => { cancelled = true; };
     }, [html, scope]);
 
+    const appDarkMode = useAppDarkMode();
+
+    // Lazily render any ```visual``` Napkin-style diagram blocks into crisp inline SVG (adapts to Light/Dark mode).
+    useEffect(() => {
+        const root = ref.current;
+        if (!root) return undefined;
+        const blocks = [...root.querySelectorAll('.visual-block[data-visual]')];
+        if (blocks.length === 0) return undefined;
+        let cancelled = false;
+        Promise.all([
+            import('../visuals/visual-spec.js'),
+            import('../visuals/VisualRenderer.jsx'),
+        ]).then(([{ parseVisualJson }, { renderVisualSvgString }]) => {
+            if (cancelled) return;
+            for (const el of blocks) {
+                const raw = decodeURIComponent(el.getAttribute('data-visual') || '');
+                const canvas = el.querySelector('.visual-canvas');
+                if (!raw.trim() || !canvas) continue;
+                try {
+                    const spec = parseVisualJson(raw);
+                    canvas.innerHTML = renderVisualSvgString(spec, { darkUi: appDarkMode, transparentBg: true, fitContent: true });
+                    const svgEl = canvas.querySelector('svg');
+                    if (svgEl) {
+                        const naturalW = Number(svgEl.getAttribute('width')) || 1120;
+                        svgEl.style.width = '100%';
+                        svgEl.style.maxWidth = `${Math.max(240, naturalW)}px`;
+                        svgEl.style.height = 'auto';
+                        svgEl.style.display = 'block';
+                        svgEl.style.margin = '0 auto';
+                    }
+                } catch {
+                    // Partial visual JSON while streaming.
+                }
+            }
+        }).catch(() => {});
+        return () => { cancelled = true; };
+    }, [html, scope, appDarkMode]);
+
     const onClick = useCallback(async (event) => {
+        const visualCopyBtn = event.target?.closest?.('.visual-copy-canvas[data-visual]');
+        if (visualCopyBtn) {
+            event.preventDefault();
+            const raw = decodeURIComponent(visualCopyBtn.getAttribute('data-visual') || '');
+            const [{ parseVisualJson }, { compileVisualToDesignElements, canvasDimensions }, { setCanvasClipboard }] = await Promise.all([
+                import('../visuals/visual-spec.js'),
+                import('../visuals/visual-layouts.js'),
+                import('../canvas/scene-geometry.js'),
+            ]);
+            const spec = parseVisualJson(raw);
+            const dims = canvasDimensions(spec.aspectRatio || '16:9');
+            const els = Array.isArray(spec.elements) && spec.elements.length > 0
+                ? spec.elements
+                : compileVisualToDesignElements(spec, { x: 0, y: 0, w: dims.width, h: dims.height }).elements;
+            setCanvasClipboard(els);
+            const prev = visualCopyBtn.textContent;
+            visualCopyBtn.textContent = __('Copied');
+            setTimeout(() => { visualCopyBtn.textContent = prev; }, 1600);
+            return;
+        }
+        const visualSvgBtn = event.target?.closest?.('.visual-export-svg[data-visual]');
+        if (visualSvgBtn) {
+            event.preventDefault();
+            const raw = decodeURIComponent(visualSvgBtn.getAttribute('data-visual') || '');
+            const [{ parseVisualJson }, { exportVisualAsSvg }] = await Promise.all([
+                import('../visuals/visual-spec.js'),
+                import('../visuals/VisualRenderer.jsx'),
+            ]);
+            const spec = parseVisualJson(raw);
+            exportVisualAsSvg(spec, { filename: spec.title });
+            return;
+        }
+        const visualPngBtn = event.target?.closest?.('.visual-export-png[data-visual]');
+        if (visualPngBtn) {
+            event.preventDefault();
+            const raw = decodeURIComponent(visualPngBtn.getAttribute('data-visual') || '');
+            const [{ parseVisualJson }, { exportVisualAsPng }] = await Promise.all([
+                import('../visuals/visual-spec.js'),
+                import('../visuals/VisualRenderer.jsx'),
+            ]);
+            const spec = parseVisualJson(raw);
+            await exportVisualAsPng(spec, { scale: 2, filename: spec.title });
+            return;
+        }
         const citeBtn = event.target?.closest?.('.chat-cite');
         if (citeBtn && onCitationClick && citations) {
             const idx = Number(citeBtn.getAttribute('data-cite-idx'));
@@ -1025,11 +1108,7 @@ export function ChatDictation({
             form.append('audio', blob, `dictee.${blobExt}`);
             form.append('language', lang);
             // Use fetch directly when aborting intermediate snapshots so stale chunks never overwrite newer ones.
-            const csrf = document.cookie.match(/(?:^|;\s*)csrf=([^;]+)/)?.[1];
-            const headers = { Accept: 'application/json' };
-            if (csrf) {
-                headers['X-CSRF-Token'] = decodeURIComponent(csrf);
-            }
+            const headers = requestHeaders({ Accept: 'application/json' });
             const resp = await fetch(endpoint, {
                 method: 'POST',
                 headers,
@@ -1039,6 +1118,9 @@ export function ChatDictation({
             });
             const data = await resp.json().catch(() => ({}));
             if (!resp.ok) {
+                if (resp.status === 402 && isCreditsExhaustedCode(data.code)) {
+                    announceCreditsExhausted(data.code);
+                }
                 const err = new Error(data.message || `HTTP ${resp.status}`);
                 err.status = resp.status;
                 err.code = data.code;

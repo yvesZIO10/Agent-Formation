@@ -242,7 +242,7 @@ pub fn sonder(source: &Path) -> Result<(u32, u32, u64), String> {
     Ok((largeur, hauteur, (duree * 1000.0).round() as u64))
 }
 
-fn a_du_son(source: &Path) -> bool {
+pub fn a_du_son(source: &Path) -> bool {
     Command::new("ffprobe")
         .args([
             "-v",

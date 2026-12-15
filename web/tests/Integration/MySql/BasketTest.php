@@ -88,7 +88,7 @@ final class BasketTest extends PaystackTestCase
         self::assertSame(200, $this->request('PATCH', $path, $company->creator, ['status' => 'published'])->getStatusCode());
         $this->request('POST', '/admin/api/market/categories', $this->root, ['name' => 'Bureautique']);
         $category = array_column($this->json($this->request('GET', '/admin/api/market/categories', $this->root))['data'], 'id', 'name')['Bureautique'];
-        $this->request('PUT', "$path/listing", $company->creator, ['price' => $price, 'category' => $category, 'pitch' => 'Apprendre.']);
+        $this->request('PUT', "$path/listing", $company->owner, ['price' => $price, 'category' => $category, 'pitch' => 'Apprendre.']);
         $sheet = $this->json($this->request('POST', "$path/listing/submit", $company->owner))['data']['id'];
         self::assertSame(200, $this->request('POST', "/admin/api/market/listings/$sheet/approve", $this->root, [])->getStatusCode());
 

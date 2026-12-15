@@ -64,6 +64,7 @@ class WebinarRehearsalRequestHandler extends WorkspaceApi implements RequestHand
         if ($ctx === null) {
             throw new NotFoundException(param: 'wid');
         }
+        $ctx['viewer_role'] = $this->ac->roleOf($user, $workspace)?->value;
 
         $path = $request->getUri()->getPath();
         $method = $request->getMethod();
@@ -141,6 +142,8 @@ class WebinarRehearsalRequestHandler extends WorkspaceApi implements RequestHand
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/rehearsal/session')) {
+                // Crédit unifié: check balance before opening any upstream voice provider session.
+                $this->voices->assertCanOpen($ctx['workspace'], $user);
                 $rawSdp = is_string($body['sdp'] ?? null) ? $body['sdp'] : '';
                 // Without an offer the browser asks who speaks: Google opens at once, OpenAI waits for its WebRTC offer.
                 if (trim($rawSdp) === '' && !$this->live->usesGoogle()) {

@@ -103,7 +103,8 @@ class RemoveWorkspaceUserRequestHandler extends WorkspaceApi implements
         );
 
         $target = $ws->roleOf(new Id($req->getAttribute("uid")));
-        if ($target !== null && !$ws->roleOf($user)->outranks($target)) {
+        $actorRole = $this->ac->roleOf($user, $ws);
+        if ($target !== null && ($actorRole === null || !$actorRole->outranks($target))) {
             throw new HttpException(statusCode: StatusCode::FORBIDDEN);
         }
     }

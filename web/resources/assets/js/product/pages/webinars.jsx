@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-    AlertCircle, ArrowLeft, BookOpen, Calendar, Check, CheckCircle2, ChevronDown, ChevronRight, Code2, Copy, Download, ExternalLink, FileText, Flame, Globe, GraduationCap, HelpCircle, Layers, LayoutGrid, Link2, List, Lock, MessageCircle, MoreHorizontal, Pause, Play, Plus, Presentation, Radio, RefreshCw, Save, Settings, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, TrendingUp, Users,
+    AlertCircle, ArrowLeft, BookOpen, Calendar, Check, CheckCircle2, ChevronDown, ChevronRight, Code2, Copy, Download, ExternalLink, FileText, Flame, Globe, GraduationCap, HelpCircle, Layers, LayoutGrid, Link2, List, Loader2, Lock, MessageCircle, MoreHorizontal, Pause, Play, Plus, Presentation, Radio, RefreshCw, Save, Settings, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, TrendingUp, Users, UsersRound,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ActionMenuButton, ConfirmDialog, EmptyState, Forbidden, LoadError, Loading, PageHeader, SideSubMenuLayout, useListTools } from '../common';
-import { api, canSeeTeams, cn, dateTimeOf, humanError, useResource } from '../lib';
+import { api, canSeeTeams, cn, dateTimeOf, humanError, requestHeaders, useResource } from '../lib';
 import { useSession } from '../shell';
 import { ArtifactCard, ArtifactSubToolbar } from '../ui/artifact-card';
 import { Button } from '../ui/button';
@@ -17,6 +17,8 @@ import { Input, Label, Textarea } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 import { webinarDurationOptions } from '../ui/schedule-options';
 import { Select } from '../ui/select';
+import { Switch } from '../ui/switch';
+import { roleColorStyle } from './roles';
 import { DemoEmbedCrmPanel } from './demo-embed-crm-panel';
 import { DemoKnowledgePanel } from './demo-knowledge-panel';
 import { LiveDemoConfigCard, LiveInteractionsCard } from './demo-live-config';
@@ -136,6 +138,383 @@ function tierBadge(tier, score, isOnboarding = false) {
         return <Badge variant="warning">{isOnboarding ? __('In progress') : __('Warm lead')} · {score}/100</Badge>;
     }
     return <Badge variant="default">{isOnboarding ? __('Needs follow-up') : __('Cold')} · {score}/100</Badge>;
+}
+
+/** Granular Internal Team & Public Sharing Dialog for any Live Agent (Onboarding / Demo / Webinar). */
+function ShareAgentDialog({ open, onOpenChange, workspaceId, webinar, onSaved, onActivate = null }) {
+    const [tab, setTab] = useState('team'); // 'team' | 'public'
+    const [directory, setDirectory] = useState({ roles: [], teams: [], members: [] });
+    const [rules, setRules] = useState([]);
+    const [showInCatalogue, setShowInCatalogue] = useState(true);
+    const [publicEnabled, setPublicEnabled] = useState(false);
+    const [granteeType, setGranteeType] = useState('workspace');
+    const [granteeId, setGranteeId] = useState('');
+    const [saving, setSaving] = useState(false);
+    const [activating, setActivating] = useState(false);
+    const [localStatus, setLocalStatus] = useState('draft');
+
+    useEffect(() => {
+        if (!open || !webinar) return;
+        setTab('team');
+        setLocalStatus(webinar.status || 'draft');
+        const cfg = webinar.live_demo_config || {};
+        const rawRules = Array.isArray(cfg.share_rules) ? cfg.share_rules : [];
+        const isOnb = (webinar.agent_mode || 'sales') === 'onboarding';
+        const vis = webinar.visibility || (isOnb ? 'workspace' : 'public');
+        const hasInternal = vis === 'workspace' || vis === 'both';
+        const initialRules = rawRules.length > 0
+            ? rawRules.map((r) => ({ grantee_type: r.grantee_type, grantee_id: r.grantee_id || null }))
+            : (isOnb && hasInternal && cfg.show_in_catalogue !== false
+                ? [{ grantee_type: 'workspace', grantee_id: null }]
+                : []);
+        setShowInCatalogue(hasInternal && cfg.show_in_catalogue !== false && (initialRules.length > 0 || isOnb));
+        setPublicEnabled(vis === 'public' || vis === 'both');
+        setRules(initialRules);
+        setGranteeType('role');
+        setGranteeId('');
+        api('GET', `/api/workspaces/${workspaceId}/roles`)
+            .then((res) => {
+                if (res?.data) {
+                    setDirectory({
+                        roles: res.data.roles || [],
+                        teams: res.data.teams || [],
+                        members: res.data.members || [],
+                    });
+                }
+            })
+            .catch(() => {});
+    }, [open, webinar, workspaceId]);
+
+    const typeOptions = [
+        { value: 'workspace', label: __('Entire organization') },
+        { value: 'role', label: __('Business role (@)') },
+        { value: 'team', label: __('Team') },
+        { value: 'user', label: __('Member') },
+    ];
+
+    const targetOptions = useMemo(() => {
+        if (granteeType === 'role') {
+            return (directory.roles || []).map((r) => ({ value: r.id, label: `@${r.name}` }));
+        }
+        if (granteeType === 'team') {
+            return (directory.teams || []).map((t) => ({ value: t.id, label: t.name }));
+        }
+        if (granteeType === 'user') {
+            return (directory.members || []).map((m) => ({ value: m.id, label: `${m.name} (${m.email})` }));
+        }
+        return [];
+    }, [granteeType, directory]);
+
+    const hydrateRule = (r) => {
+        if (r.grantee_type === 'workspace') {
+            return { ...r, label: __('Entire organization'), subtitle: __('All workspace members'), color: null };
+        }
+        if (r.grantee_type === 'role') {
+            const found = (directory.roles || []).find((x) => x.id === r.grantee_id);
+            return { ...r, label: found ? `@${found.name}` : r.grantee_id, subtitle: __('Business role'), color: found?.color || 'orange' };
+        }
+        if (r.grantee_type === 'team') {
+            const found = (directory.teams || []).find((x) => x.id === r.grantee_id);
+            return { ...r, label: found?.name || r.grantee_id, subtitle: __('Team'), color: null };
+        }
+        const found = (directory.members || []).find((x) => x.id === r.grantee_id);
+        return { ...r, label: found?.name || r.grantee_id, subtitle: found?.email || __('Member'), color: null };
+    };
+
+    const addRule = () => {
+        if (granteeType !== 'workspace' && !granteeId) return;
+        const gid = granteeType === 'workspace' ? null : granteeId;
+        const key = `${granteeType}:${gid || 'all'}`;
+        if (!rules.some((r) => `${r.grantee_type}:${r.grantee_id || 'all'}` === key)) {
+            setRules((prev) => [...prev, { grantee_type: granteeType, grantee_id: gid }]);
+        }
+        setShowInCatalogue(true);
+        setGranteeId('');
+    };
+
+    const activateDirectly = async () => {
+        if (!webinar) return false;
+        setActivating(true);
+        try {
+            if (onActivate) {
+                await onActivate();
+            } else {
+                await api('PATCH', `/api/workspaces/${workspaceId}/webinars/${webinar.id}`, {
+                    status: 'live',
+                    ...(webinar.schedule_mode === 'fixed' && !webinar.starts_at ? { schedule_mode: 'evergreen' } : {}),
+                });
+                toast.success(__('Demo agent is now live and ready for visitors.'));
+            }
+            setLocalStatus('live');
+            onSaved?.();
+            return true;
+        } catch (err) {
+            toast.error(humanError(err));
+            return false;
+        } finally {
+            setActivating(false);
+        }
+    };
+
+    const submit = async (e) => {
+        e.preventDefault();
+        if (!webinar) return;
+        setSaving(true);
+        try {
+            let finalRules = [...rules];
+            if (showInCatalogue && (granteeType === 'workspace' || granteeId)) {
+                const pendingGid = granteeType === 'workspace' ? null : granteeId;
+                const pendingKey = `${granteeType}:${pendingGid || 'all'}`;
+                if (!finalRules.some((r) => `${r.grantee_type}:${r.grantee_id || 'all'}` === pendingKey)) {
+                    finalRules.push({ grantee_type: granteeType, grantee_id: pendingGid });
+                }
+            }
+            if (showInCatalogue && finalRules.length === 0) {
+                finalRules = [{ grantee_type: 'workspace', grantee_id: null }];
+            }
+            const internalActive = showInCatalogue && finalRules.length > 0;
+            const nextVisibility = internalActive && publicEnabled
+                ? 'both'
+                : internalActive
+                    ? 'workspace'
+                    : publicEnabled
+                        ? 'public'
+                        : 'workspace';
+            const res = await api('PUT', `/api/workspaces/${workspaceId}/webinars/${webinar.id}/access`, {
+                rules: internalActive ? finalRules : [],
+                visibility: nextVisibility,
+                show_in_catalogue: internalActive,
+            });
+            // If sharing internally while still in draft, also activate immediately so employees see it right away!
+            if (internalActive && localStatus !== 'live' && localStatus !== 'scheduled') {
+                try {
+                    await api('PATCH', `/api/workspaces/${workspaceId}/webinars/${webinar.id}`, {
+                        status: 'live',
+                        ...(webinar.schedule_mode === 'fixed' && !webinar.starts_at ? { schedule_mode: 'evergreen' } : {}),
+                    });
+                    setLocalStatus('live');
+                    toast.success(__('Agent activated and shared with your team.'));
+                } catch (actErr) {
+                    toast.warning(humanError(actErr));
+                }
+            } else {
+                toast.success(__('Sharing settings saved.'));
+            }
+            onSaved?.(res.data);
+            onOpenChange(false);
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    if (!webinar) return null;
+    const isActive = localStatus === 'live' || localStatus === 'scheduled';
+    const internalUrl = `${window.location.origin}/app/live-agents?agent=${webinar.id}`;
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent
+                title={__('Share this live agent')}
+                description={__('Share with your employees (whole organization, @roles, teams or members) or via a public link.')}
+                className="max-w-xl"
+            >
+                <div className="mb-1 inline-flex w-fit items-center rounded-full bg-fill-1 p-0.5 text-xs font-medium" role="tablist">
+                    {[
+                        ['team', Users, __('Team (internal)')],
+                        ['public', Globe, __('Public link')],
+                    ].map(([key, Icon, label]) => (
+                        <button
+                            key={key}
+                            type="button"
+                            role="tab"
+                            aria-selected={tab === key}
+                            data-testid={`agent-share-tab-${key}`}
+                            onClick={() => setTab(key)}
+                            className={cn(
+                                'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 transition-colors [&_svg]:size-3.5',
+                                tab === key ? 'bg-surface text-label-1 shadow-2xs' : 'text-label-2 hover:text-label-1',
+                            )}
+                        >
+                            <Icon /><span>{label}</span>
+                        </button>
+                    ))}
+                </div>
+
+                <form onSubmit={submit} className="grid gap-4 pt-1">
+                    {tab === 'team' ? (
+                        <>
+                            {!isActive && (
+                                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/[0.07] px-3.5 py-2.5 text-xs text-label-1">
+                                    <span className="min-w-0 flex-1">{__('This agent is currently a draft. Activate it so employees can launch it in 1 click.')}</span>
+                                    <Button
+                                        type="button"
+                                        size="xs"
+                                        variant="outline"
+                                        disabled={activating}
+                                        data-testid="agent-share-activate-btn"
+                                        onClick={activateDirectly}
+                                        className="shrink-0 whitespace-nowrap"
+                                    >
+                                        {activating && <Loader2 className="size-3 animate-spin" />}
+                                        {__('Activate now')}
+                                    </Button>
+                                </div>
+                            )}
+
+                            <div className="flex items-center justify-between gap-4 rounded-xl border border-stroke bg-fill-1/50 px-3.5 py-2.5">
+                                <div className="grid gap-0.5">
+                                    <span className="text-sm font-medium text-label-1">{__('Share in employee space')}</span>
+                                    <span className="text-xs text-label-3">{__('Appears in Live agents with 1-click launch (no sign-up form).')}</span>
+                                </div>
+                                <Switch
+                                    checked={showInCatalogue}
+                                    onCheckedChange={(checked) => {
+                                        setShowInCatalogue(checked);
+                                        if (checked && rules.length === 0) {
+                                            setRules([{ grantee_type: 'workspace', grantee_id: null }]);
+                                        }
+                                    }}
+                                    data-testid="agent-share-internal-switch"
+                                />
+                            </div>
+
+                            {showInCatalogue && (
+                                <>
+                                    <div className="grid gap-2">
+                                        <Label>{__('Who can access this agent?')}</Label>
+                                        <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                                            <Select
+                                                className="h-9 w-full sm:w-44"
+                                                value={granteeType}
+                                                onValueChange={(v) => { setGranteeType(v); setGranteeId(''); }}
+                                                options={typeOptions}
+                                                aria-label={__('Audience type')}
+                                            />
+                                            {granteeType !== 'workspace' && (
+                                                <Select
+                                                    className="h-9 min-w-0 flex-1"
+                                                    value={granteeId}
+                                                    onValueChange={setGranteeId}
+                                                    options={targetOptions}
+                                                    placeholder={__('Select…')}
+                                                    aria-label={__('Target')}
+                                                />
+                                            )}
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={addRule}
+                                                disabled={granteeType !== 'workspace' && !granteeId}
+                                                data-testid="agent-share-add-rule"
+                                                className="shrink-0 whitespace-nowrap"
+                                            >
+                                                <Plus className="size-4" />
+                                                <span>{__('Add')}</span>
+                                            </Button>
+                                        </div>
+                                    </div>
+
+                                    {rules.length === 0 ? (
+                                        <p className="rounded-xl border border-dashed border-stroke px-4 py-5 text-center text-xs text-label-3">
+                                            {__('Add the whole organization, a @role, a team, or specific members above.')}
+                                        </p>
+                                    ) : (
+                                        <ul className="divide-y divide-hairline rounded-xl border border-stroke bg-surface" data-testid="agent-share-rules-list">
+                                            {rules.map((raw) => {
+                                                const r = hydrateRule(raw);
+                                                const st = r.grantee_type === 'role' ? roleColorStyle(r.color) : null;
+                                                return (
+                                                    <li key={`${r.grantee_type}:${r.grantee_id || 'all'}`} className="flex items-center gap-2.5 px-3.5 py-2.5">
+                                                        {r.grantee_type === 'workspace' && <Globe className="size-4 shrink-0 text-label-3" />}
+                                                        {r.grantee_type === 'team' && <UsersRound className="size-4 shrink-0 text-label-3" />}
+                                                        {r.grantee_type === 'user' && <Users className="size-4 shrink-0 text-label-3" />}
+                                                        {r.grantee_type === 'role' && <span className={cn('size-2.5 shrink-0 rounded-full', st.dot)} />}
+                                                        <div className="min-w-0 flex-1">
+                                                            <div className="truncate text-sm font-medium text-label-1">{r.label}</div>
+                                                            {r.subtitle && <div className="truncate text-xs text-label-3">{r.subtitle}</div>}
+                                                        </div>
+                                                        <IconButton
+                                                            size="sm"
+                                                            label={__('Remove')}
+                                                            onClick={() => setRules((prev) => prev.filter((it) => it !== raw))}
+                                                        >
+                                                            <Trash2 />
+                                                        </IconButton>
+                                                    </li>
+                                                );
+                                            })}
+                                        </ul>
+                                    )}
+                                </>
+                            )}
+                        </>
+                    ) : (
+                        <div className="grid gap-4">
+                            <div className="flex items-center justify-between gap-4 rounded-xl border border-stroke bg-fill-1/50 px-3.5 py-2.5">
+                                <div className="grid gap-0.5">
+                                    <span className="text-sm font-medium text-label-1">{__('Enable external public link')}</span>
+                                    <span className="text-xs text-label-3">{__('Allows prospects or external visitors to open this agent via its public URL.')}</span>
+                                </div>
+                                <Switch
+                                    checked={publicEnabled}
+                                    onCheckedChange={setPublicEnabled}
+                                    data-testid="agent-share-public-switch"
+                                />
+                            </div>
+                            {publicEnabled && webinar.public_url && (
+                                <div className="flex items-center gap-2">
+                                    <Input readOnly value={webinar.public_url} className="font-mono text-xs" />
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        className="shrink-0 whitespace-nowrap"
+                                        onClick={() => {
+                                            navigator.clipboard?.writeText(webinar.public_url).then(() => toast.success(__('Link copied.'))).catch(() => {});
+                                        }}
+                                    >
+                                        <Copy className="size-3.5" />{__('Copy')}
+                                    </Button>
+                                    {isActive && webinar.public_path && (
+                                        <Button type="button" size="sm" variant="outline" asChild className="shrink-0 whitespace-nowrap">
+                                            <a href={webinar.public_path} target="_blank" rel="noopener noreferrer">
+                                                <ExternalLink className="size-3.5" />{__('Open')}
+                                            </a>
+                                        </Button>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                                navigator.clipboard?.writeText(internalUrl).then(() => toast.success(__('Internal link copied.'))).catch(() => {});
+                            }}
+                            className="gap-1.5 whitespace-nowrap text-xs text-label-2 hover:text-label-1"
+                        >
+                            <Link2 className="size-3.5" />
+                            <span>{__('Copy internal link')}</span>
+                        </Button>
+                        <div className="flex items-center gap-2">
+                            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{__('Cancel')}</Button>
+                            <Button type="submit" disabled={saving} data-testid="agent-share-save-btn">
+                                {saving && <Loader2 className="size-4 animate-spin" />}
+                                {!isActive && showInCatalogue ? __('Activate & share') : __('Save sharing')}
+                            </Button>
+                        </div>
+                    </div>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
 }
 
 /** Create unified Live Agent modal (Sales Demo / Onboarding / Webinar). */
@@ -336,10 +715,12 @@ export function Webinars() {
     const [viewMode, setViewMode] = useState('grid');
     const tools = useListTools({ placeholder: 'Rechercher un agent', testId: 'webinars-tools' });
     const [deleteTarget, setDeleteTarget] = useState(null);
+    const [shareTarget, setShareTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
+    const allowed = canSeeTeams(role);
     const { data, error, loading, reload } = useResource(
-        () => api('GET', `/api/workspaces/${workspace.id}/webinars`),
-        `webinars-${workspace.id}`,
+        () => (allowed ? api('GET', `/api/workspaces/${workspace.id}/webinars`) : null),
+        `webinars-${workspace.id}-${allowed ? '1' : '0'}`,
     );
 
     const handleDeleteWebinar = async () => {
@@ -418,6 +799,9 @@ export function Webinars() {
                         <Link to={`/app/webinars/${w.id}`}>
                             <Settings /><span>{__('Configure')}</span>
                         </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem className="whitespace-nowrap" onSelect={() => setShareTarget(w)} data-testid={`webinar-list-share-${w.id}`}>
+                        <Users /><span>{__('Share with team')}</span>
                     </DropdownMenuItem>
                     <DropdownMenuItem className="whitespace-nowrap" onSelect={() => duplicate(w.id)}>
                         <Copy /><span>{__('Duplicate')}</span>
@@ -530,6 +914,13 @@ export function Webinars() {
                 onOpenChange={setCreateOpen}
                 showTrigger={false}
                 onCreated={(w) => navigate(`/app/webinars/${w.id}`)}
+            />
+            <ShareAgentDialog
+                open={Boolean(shareTarget)}
+                onOpenChange={(v) => { if (!v) setShareTarget(null); }}
+                workspaceId={workspace.id}
+                webinar={shareTarget}
+                onSaved={() => reload()}
             />
 
             {loading && !data && <Loading />}
@@ -1027,6 +1418,7 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
         try {
             const response = await fetch(`/api/workspaces/${workspace.id}/webinars/${webinar.id}/registrants.csv`, {
                 credentials: 'same-origin',
+                headers: requestHeaders({}, false),
             });
             if (!response.ok) {
                 throw new Error(__('CSV export failed.'));
@@ -1518,9 +1910,10 @@ export function WebinarStudio() {
     const navigate = useNavigate();
     const [tab, setTab] = useState('agent');
 
+    const allowed = canSeeTeams(role);
     const { data, error, loading, reload } = useResource(
-        () => api('GET', `/api/workspaces/${workspace.id}/webinars/${id}`),
-        `webinar-${workspace.id}-${id}`,
+        () => (allowed ? api('GET', `/api/workspaces/${workspace.id}/webinars/${id}`) : null),
+        `webinar-${workspace.id}-${id}-${allowed ? '1' : '0'}`,
     );
 
     const webinar = data?.data ?? null;
@@ -1530,6 +1923,7 @@ export function WebinarStudio() {
     const [savedMeta, setSavedMeta] = useState(null);
     const [savingMeta, setSavingMeta] = useState(false);
     const [togglingLive, setTogglingLive] = useState(false);
+    const [shareOpen, setShareOpen] = useState(false);
     const [mcpPolicy, setMcpPolicy] = useState({ funnel_actions: [], live_tools: [] });
     const [savedMcpPolicy, setSavedMcpPolicy] = useState({ funnel_actions: [], live_tools: [] });
 
@@ -1852,6 +2246,22 @@ export function WebinarStudio() {
                                     </Link>
                                 </Button>
                             )}
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setShareOpen(true)}
+                                data-testid="agent-share-btn"
+                                className="whitespace-nowrap"
+                            >
+                                <Users className="size-3.5" />
+                                <span>{__('Share')}</span>
+                                {(webinar.live_demo_config?.share_rules?.length || 0) > 0 && (
+                                    <span className="rounded-full bg-fill-2 px-1.5 text-[10px] font-semibold tabular-nums text-label-1">
+                                        {webinar.live_demo_config.share_rules.length}
+                                    </span>
+                                )}
+                            </Button>
                             {isInternalOnlyStudio ? (
                                 <Badge variant="outline" className="h-8 gap-1.5 px-3 text-xs font-medium">
                                     <Lock className="size-3" />{__('Internal E-learning access')}
@@ -2117,6 +2527,14 @@ export function WebinarStudio() {
                         <DemoInsightsPanel workspace={workspace} webinar={webinar} onUpdated={reload} />
                     )}
                     </SideSubMenuLayout>
+                    <ShareAgentDialog
+                        open={shareOpen}
+                        onOpenChange={setShareOpen}
+                        workspaceId={workspace.id}
+                        webinar={webinar}
+                        onSaved={() => reload()}
+                        onActivate={!isActive ? toggleActivation : null}
+                    />
                 </>
             )}
         </>

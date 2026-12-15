@@ -11,7 +11,7 @@ use RuntimeException;
 
 /**
  * Surface-agnostic `AgentToolInterface` wrapper for native SOP Studio tools
- * (`update_sop_meta`, `upsert_sop_section`, `append_sop_step`, `upsert_sop_mermaid`,
+ * (`update_sop_meta`, `upsert_sop_section`, `append_sop_step`, `insert_visual_diagram`,
  * `replace_sop_document`, `insert_sop_visual`, `search_company_knowledge`).
  *
  * Registered into `CapabilityRegistry` so `AgentRuntime` executes SOP tools with

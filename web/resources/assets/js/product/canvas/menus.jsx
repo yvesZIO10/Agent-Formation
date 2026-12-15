@@ -6,7 +6,7 @@ import { BubbleMenu } from '@tiptap/react/menus';
 import DragHandle from '@tiptap/extension-drag-handle-react';
 import Suggestion from '@tiptap/suggestion';
 import { PluginKey, TextSelection } from '@tiptap/pm/state';
-import { ArrowDown, ArrowUp, ArrowUpRight, AtSign, Bold, Check, ChevronDown, ChevronRight, Code, Copy, CornerDownRight, Feather, GripVertical, Languages, Loader2, MessageSquarePlus, Plus, RotateCcw, Sparkles, TextQuote, Unlink, UsersRound, X, Heading1, Heading2, Heading3, Highlighter, Italic, Link, List, ListChecks, ListOrdered, MousePointerClick, Minus, Quote, Strikethrough, Trash2, Type, Underline, SquareCode, Repeat, Table } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpRight, AtSign, Bold, Check, ChevronDown, ChevronRight, Code, Copy, CornerDownRight, Feather, GripVertical, Languages, Loader2, MessageSquarePlus, Plus, RotateCcw, Sparkles, TextQuote, Unlink, UsersRound, X, Heading1, Heading2, Heading3, Highlighter, Italic, Link, List, ListChecks, ListOrdered, MousePointerClick, Minus, Quote, Strikethrough, Trash2, Type, Underline, SquareCode, Repeat, Table, Zap } from 'lucide-react';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
 import { cn } from '../lib';
@@ -573,7 +573,7 @@ const TURN_MENU_WIDTH = 224;
 const TURN_MENU_MAX_H = 380;
 
 /** On a selection: « Ask the AI », the marks and « Turn into », as Avatawork's bubble toolbar. */
-export function BubbleBar({ editor, assist, onComment = null, scrollTarget = null }) {
+export function BubbleBar({ editor, assist, onComment = null, onGenerateVisual = null, scrollTarget = null, hideTurnInto = false }) {
     const [ai, setAi] = useState(null);
     const [linkDraft, setLinkDraft] = useState(null);
     const [turning, setTurning] = useState(false);
@@ -607,7 +607,7 @@ export function BubbleBar({ editor, assist, onComment = null, scrollTarget = nul
     const bubbleOptions = useMemo(() => ({
         strategy: 'fixed',
         placement: 'top',
-        offset: 8,
+        offset: 10,
         flip: { padding: 12 },
         shift: { padding: 12 },
         ...(scrollTarget ? { scrollTarget } : {}),
@@ -810,19 +810,48 @@ export function BubbleBar({ editor, assist, onComment = null, scrollTarget = nul
                                 <span className="mx-0.5 h-5 w-px bg-hairline" />
                             </>
                         )}
+                        {onGenerateVisual && (
+                            <>
+                                <Tooltip label={__('Generate visual')} side="top">
+                                    <button
+                                        type="button"
+                                        aria-label={__('Generate visual')}
+                                        data-testid="bubble-generate-visual"
+                                        onMouseDown={(e) => e.preventDefault()}
+                                        onClick={() => {
+                                            setTurning(false);
+                                            const { from, to } = editor.state.selection;
+                                            const text = editor.state.doc.textBetween(from, to, '\n').trim();
+                                            if (text) {
+                                                onGenerateVisual({ text, range: { from, to } });
+                                            }
+                                        }}
+                                        className="flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-sm font-medium text-blue-600 hover:bg-blue-500/10 dark:text-blue-400"
+                                    >
+                                        <Zap className="size-3.5 fill-current" />
+                                        <span>{__('Visual')}</span>
+                                    </button>
+                                </Tooltip>
+                                <span className="mx-0.5 h-5 w-px bg-hairline" />
+                            </>
+                        )}
                         {marks.map((m) => <MarkButton key={m.mark} editor={editor} mark={m.mark} icon={m.icon} label={m.label} onClick={m.run} />)}
-                        <span className="mx-0.5 h-5 w-px bg-hairline" />
-                        <button
-                            ref={turnTriggerRef}
-                            type="button"
-                            aria-expanded={turning}
-                            data-testid="bubble-turn-into"
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => setTurning((t) => !t)}
-                            className={cn('flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-sm text-label-2 hover:bg-fill-1 hover:text-label-1', turning && 'bg-fill-1 text-label-1')}
-                        >
-                            {__('Turn into')}<ChevronDown className="size-3.5" />
-                        </button>
+                        {!hideTurnInto && (
+                            <>
+                                <span className="mx-0.5 h-5 w-px bg-hairline" />
+                                <button
+                                    ref={turnTriggerRef}
+                                    type="button"
+                                    aria-expanded={turning}
+                                    data-testid="bubble-turn-into"
+                                    onMouseDown={(e) => e.preventDefault()}
+                                    onClick={() => setTurning((t) => !t)}
+                                    className={cn('flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-sm text-label-2 hover:bg-fill-1 hover:text-label-1', turning && 'bg-fill-1 text-label-1')}
+                                >
+                                    {__('Turn into')}<ChevronDown className="size-3.5" />
+                                </button>
+                            </>
+                        )}
                         {onComment && (
                             <>
                                 <span className="mx-0.5 h-5 w-px bg-hairline" />
@@ -933,8 +962,40 @@ function move(editor, pos, direction) {
     }).run();
 }
 
+/**
+ * Module-level Floating UI config for TipTap's DragHandle (constant reference so the plugin never re-registers).
+ * Compensates CSS `zoom` on zoomed document containers (75%–125%) where Floating UI's virtual reference rect
+ * returns scaled viewport pixels while `element.style.left/top` is scaled a second time by the zoomed ancestor.
+ */
+const DRAG_HANDLE_POSITION_CONFIG = {
+    placement: 'left-start',
+    strategy: 'absolute',
+    middleware: [
+        {
+            name: 'compensateCssZoom',
+            fn({ elements }) {
+                const floating = elements?.floating;
+                const refRect = elements?.reference?.getBoundingClientRect?.();
+                const offsetParent = floating?.offsetParent;
+                if (!floating || !refRect || !offsetParent || !floating.offsetWidth) {
+                    return {};
+                }
+                const z = floating.getBoundingClientRect().width / floating.offsetWidth;
+                if (!Number.isFinite(z) || Math.abs(z - 1) <= 0.01) {
+                    return {};
+                }
+                const parentRect = offsetParent.getBoundingClientRect();
+                return {
+                    x: ((refRect.left - parentRect.left) / z) - floating.offsetWidth,
+                    y: (refRect.top - parentRect.top) / z,
+                };
+            },
+        },
+    ],
+};
+
 /** Left of each block: drag it, or open what can be done with it. */
-export function BlockHandle({ editor }) {
+export function BlockHandle({ editor, onGenerateVisual = null }) {
     const [target, setTarget] = useState(null);
     const openRef = useRef(false);
     const lockedRef = useRef(null);
@@ -947,11 +1008,16 @@ export function BlockHandle({ editor }) {
     };
     const turnInto = (block) => run(({ pos }) => block.apply(editor.chain().focus().setTextSelection(pos + 1)).run());
     const activeTarget = lockedRef.current || target;
-    const isText = Boolean(activeTarget?.node?.isTextblock);
+    const isVisualBlock = activeTarget?.node?.type?.name === 'codeBlock' && activeTarget?.node?.attrs?.language === 'visual';
+    const isText = Boolean(activeTarget?.node?.isTextblock) && !isVisualBlock;
+    const canSpark = Boolean(onGenerateVisual && isText && activeTarget?.node?.textContent?.trim());
+    const headingLevel = activeTarget?.node?.type?.name === 'heading' ? Number(activeTarget.node.attrs?.level || 0) : 0;
+    const topOffsetClass = headingLevel === 1 ? 'mt-[5px]' : headingLevel === 2 ? 'mt-[2px]' : '';
 
     return (
         <DragHandle
             editor={editor}
+            computePositionConfig={DRAG_HANDLE_POSITION_CONFIG}
             onNodeChange={({ node, pos }) => {
                 if (openRef.current) {
                     return;
@@ -959,6 +1025,35 @@ export function BlockHandle({ editor }) {
                 setTarget(node ? { node, pos } : null);
             }}
         >
+            {/* Fixed-width gutter container prevents Floating UI width-jump overlap when ⚡ mounts/unmounts */}
+            <div
+                className={cn(
+                    'flex shrink-0 flex-nowrap items-center justify-end gap-1 select-none',
+                    onGenerateVisual ? 'w-[64px] pr-3.5' : 'w-[34px] pr-3',
+                    topOffsetClass,
+                )}
+            >
+                {canSpark && (
+                    <Tooltip label={__('Generate visual from this block')} side="left">
+                        <button
+                            type="button"
+                            aria-label={__('Generate visual from this block')}
+                            data-testid="block-generate-visual"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => {
+                                const active = lockedRef.current || target;
+                                const text = active?.node?.textContent?.trim();
+                                const insertPos = active ? active.pos + active.node.nodeSize : null;
+                                if (text && insertPos !== null) {
+                                    onGenerateVisual({ text, insertPos });
+                                }
+                            }}
+                            className="grid size-6 shrink-0 place-items-center rounded-full bg-blue-600 text-white shadow-xs transition-transform hover:scale-105 hover:bg-blue-700"
+                        >
+                            <Zap className="size-3 fill-current" />
+                        </button>
+                    </Tooltip>
+                )}
             <DropdownMenu
                 modal={false}
                 onOpenChange={(opened) => {
@@ -972,13 +1067,21 @@ export function BlockHandle({ editor }) {
                 }}
             >
                 <DropdownMenuTrigger
-                    className="mr-1 grid h-7 w-5 cursor-grab place-items-center rounded text-label-3 hover:bg-fill-1 hover:text-label-1"
+                    className="grid h-7 w-[22px] shrink-0 cursor-grab place-items-center rounded text-label-3 hover:bg-fill-1 hover:text-label-1"
                     aria-label={__('Block actions')}
                     data-testid="block-handle"
                 >
                     <GripVertical className="size-4" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" side="bottom" sideOffset={4} onCloseAutoFocus={(e) => e.preventDefault()}>
+                    {canSpark && (
+                        <>
+                            <DropdownMenuItem onSelect={run(({ node, pos }) => onGenerateVisual({ text: node.textContent.trim(), insertPos: pos + node.nodeSize }))}>
+                                <Zap className="text-blue-600" /><span>{__('Generate visual')}</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                        </>
+                    )}
                     {isText && (
                         <DropdownMenuSub>
                             <DropdownMenuSubTrigger><Repeat />{__('Turn into')}</DropdownMenuSubTrigger>
@@ -1000,6 +1103,7 @@ export function BlockHandle({ editor }) {
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
+            </div>
         </DragHandle>
     );
 }

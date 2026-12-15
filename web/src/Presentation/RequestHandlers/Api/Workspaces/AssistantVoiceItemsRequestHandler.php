@@ -62,21 +62,13 @@ class AssistantVoiceItemsRequestHandler extends WorkspaceApi implements RequestH
             return new JsonResponse(['message_id' => 'voice-user-' . Uuid::uuid7()->toString()], StatusCode::CREATED);
         }
 
-        // Enforce the exact same daily quota on voice Q&A turns as on written Q&A turns.
-        if ($this->assistant->askedToday($user) >= $this->assistant->settings()['daily_limit']) {
-            throw new HttpException(
-                message: 'You have asked every question of the day.',
-                statusCode: StatusCode::TOO_MANY_REQUESTS,
-                errorCode: 'too_many_questions',
-            );
-        }
-
         $courses = $this->assistant->readableIn($workspace, $user);
         $allowedSops = array_map('strtolower', $this->assistant->readableSopIds($workspace, $user));
         $course = is_string($body['course'] ?? null) && Uuid::isValid($body['course']) && in_array(strtolower($body['course']), $courses, true)
             ? strtolower($body['course'])
             : null;
         $lesson = $course !== null && is_string($body['lesson'] ?? null) && Uuid::isValid($body['lesson'])
+            && $this->assistant->isLessonAccessible($workspace, $user, $course, strtolower($body['lesson']))
             ? strtolower($body['lesson'])
             : null;
         $question = is_string($body['question'] ?? null) && trim($body['question']) !== ''

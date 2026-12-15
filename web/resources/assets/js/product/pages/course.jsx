@@ -7,7 +7,7 @@ import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading, SideSub
 import { CourseAnnouncementsEditor } from './announcements';
 import { CourseReviewsEditor } from './reviews';
 import { CourseSale } from './sale';
-import { api, canSeeTeams, cn, humanError, upload, useResource, useSubmit } from '../lib';
+import { api, canSeeTeams, cn, humanError, requestHeaders, upload, useResource, useSubmit } from '../lib';
 import { FileSender, fileSize } from '../course-files';
 import { useSession } from '../shell';
 import { Button, buttonVariants } from '../ui/button';
@@ -1076,6 +1076,7 @@ function ScormExportCard({ coursePath, courseTitle }) {
         try {
             const response = await fetch(`${coursePath}/export/scorm?media=${encodeURIComponent(mediaMode)}`, {
                 credentials: 'same-origin',
+                headers: requestHeaders({}, false),
             });
             if (!response.ok) {
                 let msg = __('SCORM export failed.');

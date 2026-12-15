@@ -27,6 +27,7 @@ class WorkspaceScope
     private ?Id $workspace = null;
     private ?Id $user = null;
     private bool $isGlobal = false;
+    private bool $learnerView = false;
 
     public function __construct(private EntityManagerInterface $em)
     {
@@ -62,6 +63,21 @@ class WorkspaceScope
     public function userId(): ?Id
     {
         return $this->user;
+    }
+
+    /**
+     * Whether the current HTTP request explicitly selected the Learner / member space
+     * (`X-DemoBox-View: learner` or `demobox_view=learner` cookie). When true, owners/admins/creators
+     * are evaluated by the server as regular `learner` members of the company.
+     */
+    public function setLearnerView(bool $active): void
+    {
+        $this->learnerView = $active;
+    }
+
+    public function isLearnerView(): bool
+    {
+        return $this->learnerView;
     }
 
     public function isCurrent(WorkspaceEntity $workspace): bool
@@ -123,6 +139,7 @@ class WorkspaceScope
         $this->workspace = null;
         $this->user = null;
         $this->isGlobal = false;
+        $this->learnerView = false;
         $this->apply();
     }
 
