@@ -6,6 +6,8 @@ namespace Conversation\Application;
 
 use Conversation\Domain\Entities\ConversationEntity;
 use Conversation\Domain\Entities\ConversationMessageEntity;
+use Conversation\Domain\ValueObjects\MessageRole;
+use Conversation\Domain\ValueObjects\MessageStatus;
 use Conversation\Infrastructure\VideoUrlImporter;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
@@ -116,7 +118,13 @@ final class ExtensionCaptureIngestor
                     $hostClean !== '' ? $hostClean : 'onglet navigateur',
                 );
 
-            $msg = ConversationMessageEntity::user($conversation, $summaryText);
+            $msg = new ConversationMessageEntity(
+                $conversation,
+                0,
+                MessageRole::USER,
+                [['type' => 'text', 'text' => $summaryText]],
+                MessageStatus::COMPLETE,
+            );
             $this->em->persist($msg);
             $videoAttachment->attachTo($msg);
             if ($stepsAttachment !== null) {
