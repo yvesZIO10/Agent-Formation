@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api;
 
+use Agent\Application\CloudBrowserSessions;
 use Assistant\Application\CopilotResolver;
 use Assistant\Application\CopilotTokenService;
 use Assistant\Domain\Exceptions\VisualCaptureNotEnabledException;
 use Billing\Application\Services\PlanEntitlements;
 use Billing\Domain\Exceptions\FeatureNotIncludedException;
+use Conversation\Application\ExtensionCaptureIngestor;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Middleware;
@@ -18,8 +20,12 @@ use Presentation\Middlewares\SecurityHeadersMiddleware;
 use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\UploadedFileInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use RuntimeException;
 use Shared\Domain\ProviderNames;
+use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
+use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
 
 /**
  * Lot 16, PR 16.2: Dedicated Bearer-authenticated endpoints for the Chrome/Edge Manifest V3
@@ -32,12 +38,17 @@ use Shared\Domain\ProviderNames;
 #[Route(path: '/api/copilot/ext/config', method: RequestMethod::GET)]
 #[Route(path: '/api/copilot/ext/resolve', method: RequestMethod::POST)]
 #[Route(path: '/api/copilot/ext/feedback', method: RequestMethod::POST)]
+#[Route(path: '/api/copilot/ext/cloud-session', method: RequestMethod::POST)]
+#[Route(path: '/api/copilot/ext/captures', method: RequestMethod::POST)]
 class CopilotExtensionRequestHandler implements RequestHandlerInterface
 {
     public function __construct(
         private CopilotTokenService $tokens,
         private CopilotResolver $resolver,
         private PlanEntitlements $entitlements,
+        private ?CloudBrowserSessions $cloudSessions = null,
+        private ?ExtensionCaptureIngestor $captures = null,
+        private ?WorkspaceMembershipRepositoryInterface $memberships = null,
     ) {
     }
 
@@ -60,6 +71,8 @@ class CopilotExtensionRequestHandler implements RequestHandlerInterface
             $desktopEnabled = $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_COPILOT_DESKTOP);
             $autoPiiBlur = $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_PII_AUTO_BLUR)
                 && $workspace->isAutoPiiBlur();
+            $role = $this->memberships?->roleOf($workspace, $user);
+            $canCreate = $role !== null && $role !== WorkspaceMembershipRole::LEARNER;
 
             return $this->json([
                 'data' => [
@@ -71,8 +84,41 @@ class CopilotExtensionRequestHandler implements RequestHandlerInterface
                     'auto_pii_blur' => $autoPiiBlur,
                     'allowed_domains' => $workspace->getCopilotAllowedDomains(),
                     'token_label' => $token->getLabel(),
+                    'can_capture' => $canCreate,
+                    'cloud_capture_enabled' => $canCreate && $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_CLOUD_CAPTURE),
                 ],
             ]);
+        }
+
+        if (str_ends_with($path, '/ext/captures')) {
+            if ($this->captures === null) {
+                return $this->json(['message' => 'Service de capture indisponible.'], StatusCode::SERVICE_UNAVAILABLE);
+            }
+            $video = $request->getUploadedFiles()['video'] ?? null;
+            if (!$video instanceof UploadedFileInterface) {
+                return $this->json(['message' => 'Fichier vidéo requis (champ multipart « video »).'], StatusCode::UNPROCESSABLE_ENTITY);
+            }
+            $parsed = (array) ($request->getParsedBody() ?? []);
+            $targetUrl = is_string($parsed['target_url'] ?? null) ? $parsed['target_url'] : '';
+            $title = is_string($parsed['title'] ?? null) ? $parsed['title'] : '';
+            $stepsRaw = [];
+            if (is_string($parsed['steps'] ?? null) && trim($parsed['steps']) !== '') {
+                $decodedSteps = json_decode($parsed['steps'], true);
+                if (is_array($decodedSteps)) {
+                    $stepsRaw = array_values($decodedSteps);
+                }
+            }
+            try {
+                $ingested = $this->captures->ingest($workspace, $user, $video, $targetUrl, $title, $stepsRaw);
+
+                return $this->json(['data' => $ingested], StatusCode::CREATED);
+            } catch (InvalidArgumentException $e) {
+                return $this->json(['message' => ProviderNames::hide($e->getMessage())], StatusCode::UNPROCESSABLE_ENTITY);
+            } catch (RuntimeException $e) {
+                return $this->json(['message' => ProviderNames::hide($e->getMessage())], StatusCode::FORBIDDEN);
+            } catch (\Throwable) {
+                return $this->json(['message' => 'Impossible d’enregistrer cette capture.', 'code' => 'internal_error'], StatusCode::INTERNAL_SERVER_ERROR);
+            }
         }
 
         $rawBody = (string) $request->getBody();
@@ -83,6 +129,29 @@ class CopilotExtensionRequestHandler implements RequestHandlerInterface
         $payload = is_array($decoded) ? $decoded : [];
 
         try {
+            if (str_ends_with($path, '/ext/cloud-session')) {
+                if ($this->cloudSessions === null) {
+                    return $this->json(['message' => 'Service de sessions web cloud indisponible.'], StatusCode::SERVICE_UNAVAILABLE);
+                }
+                $role = $this->memberships?->roleOf($workspace, $user);
+                if ($role === null || $role === WorkspaceMembershipRole::LEARNER) {
+                    return $this->json(
+                        ['message' => 'Seul un créateur ou administrateur peut synchroniser une session web cloud.'],
+                        StatusCode::FORBIDDEN,
+                    );
+                }
+                $targetUrl = is_string($payload['target_url'] ?? null) ? trim($payload['target_url']) : '';
+                $label = is_string($payload['label'] ?? null) && trim($payload['label']) !== ''
+                    ? mb_substr(trim($payload['label']), 0, 120)
+                    : null;
+                $storageState = is_array($payload['storage_state'] ?? null) ? $payload['storage_state'] : [];
+                $session = $this->cloudSessions->importStorageState($workspace, $user, $targetUrl, $storageState, $label);
+
+                return $this->json([
+                    'data' => CloudBrowserSessions::view($session),
+                    'message' => sprintf('Session synchronisée et chiffrée pour %s (30 jours).', $session->getDomain()),
+                ], StatusCode::CREATED);
+            }
             if (str_ends_with($path, '/ext/feedback')) {
                 $signatureId = is_string($payload['signature_id'] ?? null) ? trim($payload['signature_id']) : '';
                 if ($signatureId === '') {

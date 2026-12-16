@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { Cloud, CornerDownLeft, Delete, Eye, EyeOff, Globe, Loader2, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Cloud, CornerDownLeft, Delete, Eye, EyeOff, Globe, Loader2, Monitor, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, LoadError, Loading } from '../common';
-import { api, dateOf, dateTimeOf, humanError, useResource } from '../lib';
+import { api, dateOf, dateTimeOf, humanError, upload, useResource } from '../lib';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Input, Label } from '../ui/input';
 import { Alert, Badge, Card } from '../ui/misc';
 import { Tooltip } from '../ui/tooltip';
+import { ChromeTabCaptureDialog } from './ChromeTabCaptureDialog';
 
 const statusMeta = (status) => ({
     active: { label: __('Active'), variant: 'success' },
@@ -31,7 +33,7 @@ const formatSafeDate = (value, withTime = false) => {
     }
 };
 
-function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, initialLabel, initialSession, onSaved }) {
+function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, initialLabel, initialSession, onSaved, onSwitchToChromeCapture = null }) {
     const [url, setUrl] = useState(initialUrl || '');
     const [label, setLabel] = useState(initialLabel || '');
     const [session, setSession] = useState(initialSession || null);
@@ -42,6 +44,9 @@ function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, initialLab
     const [busy, setBusy] = useState(null);
     const [error, setError] = useState(null);
     const imgRef = useRef(null);
+    const viewportRef = useRef(null);
+    const keyBufferRef = useRef('');
+    const keyTimerRef = useRef(null);
 
     useEffect(() => {
         if (open) {
@@ -53,13 +58,20 @@ function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, initialLab
             setClickMarker(null);
             setError(null);
         }
+        return () => {
+            if (keyTimerRef.current) {
+                clearTimeout(keyTimerRef.current);
+                keyTimerRef.current = null;
+            }
+            keyBufferRef.current = '';
+        };
     }, [open, initialUrl, initialLabel, initialSession]);
 
     useEffect(() => {
         if (!open || !session?.id || !session?.is_live) {
             return undefined;
         }
-        const timer = setInterval(() => setFrameTick((t) => t + 1), 1500);
+        const timer = setInterval(() => setFrameTick((t) => t + 1), 500);
         return () => clearInterval(timer);
     }, [open, session]);
 
@@ -102,15 +114,55 @@ function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, initialLab
         try {
             await api('POST', `/api/workspaces/${workspace.id}/cloud-sessions/${session.id}/action`, { ...payload, human: true });
             setFrameTick((t) => t + 1);
-            setTimeout(() => setFrameTick((t) => t + 1), 700);
+            setTimeout(() => setFrameTick((t) => t + 1), 250);
         } catch (err) {
             setError(humanError(err));
         }
     };
 
+    const flushKeyBuffer = () => {
+        if (keyTimerRef.current) {
+            clearTimeout(keyTimerRef.current);
+            keyTimerRef.current = null;
+        }
+        const pending = keyBufferRef.current;
+        if (!pending) return;
+        keyBufferRef.current = '';
+        sendAction({ action: 'type', text: pending });
+    };
+
+    const handleViewportKeyDown = (event) => {
+        if (!session?.id || busy !== null) return;
+        const specialKeys = ['Enter', 'Backspace', 'Delete', 'Tab', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+        if (specialKeys.includes(event.key)) {
+            event.preventDefault();
+            flushKeyBuffer();
+            sendAction({ action: 'press_key', key: event.key });
+            return;
+        }
+        if (event.ctrlKey || event.metaKey || event.altKey) {
+            return;
+        }
+        if (event.key.length === 1) {
+            event.preventDefault();
+            keyBufferRef.current += event.key;
+            if (keyTimerRef.current) clearTimeout(keyTimerRef.current);
+            keyTimerRef.current = setTimeout(flushKeyBuffer, 90);
+        }
+    };
+
+    const handleViewportPaste = (event) => {
+        const pasted = event.clipboardData?.getData('text');
+        if (!pasted || !session?.id || busy !== null) return;
+        event.preventDefault();
+        flushKeyBuffer();
+        sendAction({ action: 'type', text: pasted });
+    };
+
     const handleViewportClick = (event) => {
         const el = imgRef.current;
         if (!el || busy !== null) return;
+        viewportRef.current?.focus();
         const rect = el.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return;
         const xPct = ((event.clientX - rect.left) / rect.width) * 100;
@@ -195,7 +247,14 @@ function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, initialLab
                     </form>
                 ) : (
                     <div className="grid min-w-0 gap-3">
-                        <div className="relative overflow-hidden rounded-lg border border-stroke bg-fill-1">
+                        <div
+                            ref={viewportRef}
+                            tabIndex={0}
+                            onKeyDown={handleViewportKeyDown}
+                            onPaste={handleViewportPaste}
+                            aria-label={__('Interactive cloud browser preview')}
+                            className="relative overflow-hidden rounded-lg border border-stroke bg-fill-1 outline-none focus:ring-2 focus:ring-primary/40"
+                        >
                             <img
                                 ref={imgRef}
                                 src={frameUrl}
@@ -289,8 +348,25 @@ function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, initialLab
                             </Tooltip>
                         </form>
                         {error && <p className="text-xs text-destructive">{error}</p>}
+                        {onSwitchToChromeCapture && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-fill-1/50 px-3 py-2 text-xs text-label-2">
+                                <span>{__('Blocked by Cloudflare or SSO? Record your already-signed-in Chrome tab directly instead.')}</span>
+                                <Button
+                                    type="button"
+                                    size="xs"
+                                    variant="outline"
+                                    onClick={() => {
+                                        handleOpenChange(false);
+                                        onSwitchToChromeCapture();
+                                    }}
+                                >
+                                    <Monitor className="size-3.5" aria-hidden />
+                                    {__('Record a Chrome tab')}
+                                </Button>
+                            </div>
+                        )}
                         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                            <span className="min-w-0 flex-1 text-xs text-label-3">{__('Click inside the preview to focus fields, then save once signed in.')}</span>
+                            <span className="min-w-0 flex-1 text-xs text-label-3">{__('Click inside the preview and type directly on your keyboard, then save once signed in.')}</span>
                             <div className="ml-auto flex flex-wrap gap-2">
                                 <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>{__('Close')}</Button>
                                 <Button type="button" busy={busy === 'capture'} disabled={busy !== null} onClick={capture}>
@@ -315,12 +391,37 @@ export function CloudBrowserSessionsSection({
     onConnectOpenChange,
     hideConnectButton = false,
 }) {
+    const navigate = useNavigate();
     const path = `/api/workspaces/${workspace.id}/cloud-sessions`;
     const { data, error, loading, reload } = useResource(() => api('GET', path), `cloud-sessions-${workspace.id}`);
     const [dialogOpen, setDialogOpen] = useState(false);
+    const [chromeCaptureOpen, setChromeCaptureOpen] = useState(false);
     const [prefillUrl, setPrefillUrl] = useState('');
     const [prefillLabel, setPrefillLabel] = useState('');
     const [resumeSession, setResumeSession] = useState(null);
+
+    const handleChromeRecorded = async (file, autoPrompt) => {
+        try {
+            const created = await api('POST', `/api/workspaces/${workspace.id}/conversations`, {
+                title: file.name.replace(/\.[^.]+$/, ''),
+                creation_mode: 'tutorial',
+            });
+            const cid = created?.data?.id || created?.id;
+            if (!cid) throw new Error('Conversation introuvable.');
+            const fd = new FormData();
+            fd.append('file', file);
+            const uploaded = await upload(`/api/workspaces/${workspace.id}/conversations/${cid}/files`, fd);
+            toast.success(__('Chrome capture uploaded — ready in Creator Chat.'));
+            navigate(`/app/chat/${cid}`, {
+                state: {
+                    ...(autoPrompt ? { draft: autoPrompt } : {}),
+                    ...(uploaded?.id ? { initialFiles: [uploaded] } : {}),
+                },
+            });
+        } catch (err) {
+            toast.error(humanError(err));
+        }
+    };
 
     const sessions = data?.data || [];
 
@@ -375,10 +476,16 @@ export function CloudBrowserSessionsSection({
                     </p>
                 </div>
                 {!hideConnectButton && (
-                    <Button type="button" onClick={() => openNew('', '')} data-testid="connect-cloud-site">
-                        <Globe className="size-4" aria-hidden />
-                        {__('Connect a website')}
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button type="button" variant="outline" onClick={() => setChromeCaptureOpen(true)} data-testid="cloud-section-chrome-capture">
+                            <Monitor className="size-4" aria-hidden />
+                            {__('Record a Chrome tab')}
+                        </Button>
+                        <Button type="button" onClick={() => openNew('', '')} data-testid="connect-cloud-site">
+                            <Globe className="size-4" aria-hidden />
+                            {__('Connect a website')}
+                        </Button>
+                    </div>
                 )}
             </div>
 
@@ -464,6 +571,12 @@ export function CloudBrowserSessionsSection({
                 initialLabel={prefillLabel}
                 initialSession={resumeSession}
                 onSaved={reload}
+                onSwitchToChromeCapture={() => setChromeCaptureOpen(true)}
+            />
+            <ChromeTabCaptureDialog
+                open={chromeCaptureOpen}
+                onOpenChange={setChromeCaptureOpen}
+                onRecorded={handleChromeRecorded}
             />
         </section>
     );

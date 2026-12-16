@@ -6,6 +6,7 @@ import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
 import { ActivityProgress, CitationsBar, CompactionDivider, GeneratedMediaGallery, GeneratedSandboxFiles } from './ChatActivity';
 import { AddToCourseDialog } from './AddToCourseDialog';
+import { ChromeTabCaptureDialog } from './ChromeTabCaptureDialog';
 import { VideoUrlImportDialog } from './VideoUrlImportDialog';
 import { QuestionCard } from './QuestionCard';
 import { EmptyState, Forbidden, LoadError, Loading } from '../common';
@@ -2341,6 +2342,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
     const [plus, setPlus] = useState(false);
     const [kbOpen, setKbOpen] = useState(false);
     const [videoUrlOpen, setVideoUrlOpen] = useState(false);
+    const [chromeCaptureOpen, setChromeCaptureOpen] = useState(false);
     const [active, setActive] = useState(-1);
     const [localTemplate, setLocalTemplate] = useState(null);
     const [cloudInfo, setCloudInfo] = useState(null);
@@ -2397,6 +2399,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
         : plus
             ? [
                 { key: 'files', label: __('Add files and images'), hint: __('PDF, Office, images, audio, video…'), icon: Paperclip, action: 'files' },
+                { key: 'chrome-capture', label: __('Record a Chrome tab'), hint: __('Native 60 fps · zero Cloudflare · AI montage'), icon: Monitor, action: 'chrome-capture' },
                 ...(workspace?.id && conversationId ? [{ key: 'video-url', label: __('Import a video from a link'), hint: __('YouTube, Loom, Vimeo, Drive, SharePoint, MP4…'), icon: Link2, action: 'video-url' }] : []),
                 ...(workspace?.id ? [{ key: 'knowledge', label: __('Add from Knowledge Base'), hint: __('SOPs, internal documents, files…'), icon: BookOpen, action: 'knowledge' }] : []),
                 ...(workspace?.id ? [{ key: 'brand-kit', label: 'Brand Kit', hint: 'Charte graphique, couleurs, polices, voix', icon: Palette, action: 'brand-kit' }] : []),
@@ -2415,6 +2418,8 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
         setPlus(false);
         if (item.action === 'files') {
             picker.current?.click();
+        } else if (item.action === 'chrome-capture') {
+            setChromeCaptureOpen(true);
         } else if (item.action === 'video-url') {
             setVideoUrlOpen(true);
         } else if (item.action === 'knowledge') {
@@ -2652,6 +2657,16 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                 onImported={(data) => onVideoUrlImported?.(data)}
             />
         )}
+        <ChromeTabCaptureDialog
+            open={chromeCaptureOpen}
+            onOpenChange={setChromeCaptureOpen}
+            onRecorded={(file, autoPrompt) => {
+                onFiles?.([file]);
+                if (autoPrompt && !text.trim()) {
+                    setText(autoPrompt);
+                }
+            }}
+        />
         </>
     );
 }
@@ -2775,7 +2790,11 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     const [selectedTemplate, setSelectedTemplate] = useState(() => location.state?.template || null);
     const [targetLesson, setTargetLesson] = useState(() => location.state?.targetLesson || readTargetLesson(id));
     const [placingTarget, setPlacingTarget] = useState(false);
-    const [files, setFiles] = useState([]);
+    const [files, setFiles] = useState(() => (Array.isArray(location.state?.initialFiles)
+        ? location.state.initialFiles
+            .filter((f) => f && f.id)
+            .map((f, idx) => ({ ...f, key: `init-${f.id}-${idx}`, uploading: false }))
+        : []));
     const [videoJobs, setVideoJobs] = useState([]);
     // What the creator writes while Claude answers: sent one after the other.
     const [queued, setQueued] = useState([]);

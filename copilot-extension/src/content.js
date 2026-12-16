@@ -204,6 +204,94 @@
     return { found: true };
   }
 
+  let captureActive = false;
+  let captureStartedAt = 0;
+  let capturedSteps = [];
+  let captureCleanup = null;
+
+  function cleanLabelOf(el) {
+    if (!el || isSensitiveTarget(el)) return '';
+    const interactive = el.closest?.('button, a, [role="button"], [role="menuitem"], [role="tab"], input, select, textarea, label') || el;
+    if (isSensitiveTarget(interactive)) return '';
+    const aria = interactive.getAttribute?.('aria-label') || interactive.getAttribute?.('title') || '';
+    if (aria.trim()) return aria.trim().replace(/\s+/g, ' ').slice(0, 100);
+    const placeholder = interactive.getAttribute?.('placeholder') || '';
+    if (placeholder.trim()) return placeholder.trim().replace(/\s+/g, ' ').slice(0, 100);
+    // Never read `.value` of inputs — only static text of buttons/links/labels.
+    if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(interactive.tagName)) {
+      const txt = (interactive.innerText || interactive.textContent || '').trim().replace(/\s+/g, ' ');
+      if (txt) return txt.slice(0, 100);
+    }
+    return interactive.tagName ? interactive.tagName.toLowerCase() : '';
+  }
+
+  function currentCleanUrl() {
+    try {
+      const u = new URL(window.location.href);
+      return `${u.origin}${u.pathname}`;
+    } catch {
+      return '';
+    }
+  }
+
+  function recordStep(action, x, y, label) {
+    if (!captureActive || capturedSteps.length >= 150) return;
+    capturedSteps.push({
+      t_ms: Math.max(0, Date.now() - captureStartedAt),
+      x: typeof x === 'number' ? Number(Math.max(0, Math.min(1, x)).toFixed(4)) : null,
+      y: typeof y === 'number' ? Number(Math.max(0, Math.min(1, y)).toFixed(4)) : null,
+      action,
+      label: String(label || '').slice(0, 100),
+      url: currentCleanUrl(),
+    });
+    try {
+      chrome.runtime.sendMessage({ type: 'CAPTURE_STEP_COUNT', count: capturedSteps.length }, () => {});
+    } catch { /* noop */ }
+  }
+
+  function startCaptureTracking(startedAt) {
+    stopCaptureTracking();
+    captureActive = true;
+    captureStartedAt = Number(startedAt) || Date.now();
+    capturedSteps = [];
+
+    const onClick = (ev) => {
+      if (!captureActive || !ev.isTrusted) return;
+      const w = window.innerWidth || 1;
+      const h = window.innerHeight || 1;
+      recordStep('click', ev.clientX / w, ev.clientY / h, cleanLabelOf(ev.target));
+    };
+    const onSubmit = (ev) => {
+      if (!captureActive) return;
+      recordStep('submit', null, null, cleanLabelOf(ev.target));
+    };
+    const onNav = () => {
+      if (!captureActive) return;
+      recordStep('navigate', null, null, document.title || '');
+    };
+
+    window.addEventListener('click', onClick, true);
+    window.addEventListener('submit', onSubmit, true);
+    window.addEventListener('popstate', onNav);
+    window.addEventListener('hashchange', onNav);
+
+    captureCleanup = () => {
+      window.removeEventListener('click', onClick, true);
+      window.removeEventListener('submit', onSubmit, true);
+      window.removeEventListener('popstate', onNav);
+      window.removeEventListener('hashchange', onNav);
+    };
+  }
+
+  function stopCaptureTracking() {
+    captureActive = false;
+    if (typeof captureCleanup === 'function') {
+      captureCleanup();
+      captureCleanup = null;
+    }
+    return capturedSteps.slice();
+  }
+
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg?.type === 'COPILOT_HIGHLIGHT_STEP') {
       sendResponse(highlightStep(msg));
@@ -212,6 +300,16 @@
     if (msg?.type === 'COPILOT_CLEAR_HIGHLIGHT') {
       clearHighlight();
       sendResponse({ cleared: true });
+      return true;
+    }
+    if (msg?.type === 'DEMOBOX_CAPTURE_START') {
+      startCaptureTracking(msg.startedAt);
+      sendResponse({ ok: true });
+      return true;
+    }
+    if (msg?.type === 'DEMOBOX_CAPTURE_STOP') {
+      const steps = stopCaptureTracking();
+      sendResponse({ ok: true, steps });
       return true;
     }
     return false;

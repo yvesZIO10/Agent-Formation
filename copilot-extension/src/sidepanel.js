@@ -59,6 +59,8 @@ async function refreshState(autoResolve = false) {
   $('settings-label').textContent = state.config.tokenLabel || '—';
   $('settings-server').textContent = state.config.serverUrl || '—';
   showEl($('view-settings'), state.showSettings);
+  showEl($('view-creator-capture'), Boolean(state.config.canCapture));
+  showEl($('btn-sync-cloud-session'), Boolean(state.config.cloudCaptureEnabled));
 
   const host = state.tab?.host || 'Page locale ou onglet navigateur';
   $('domain-host').textContent = host;
@@ -307,5 +309,176 @@ if (chrome?.tabs?.onUpdated) {
     }
   });
 }
+
+// --- Creator Mode: Chrome tab capture (+ click telemetry) & 1-click Cloud Session Sync ---
+let extRecorder = null;
+let extStreams = [];
+let extChunks = [];
+let extCaptureTabId = null;
+let extCaptureUrl = '';
+let extCaptureTitle = '';
+let extStepCount = 0;
+
+function resetExtCaptureUi() {
+  extStreams.forEach((s) => s.getTracks().forEach((t) => t.stop()));
+  extStreams = [];
+  extRecorder = null;
+  extChunks = [];
+  showEl($('btn-chrome-capture-start'), true);
+  showEl($('btn-chrome-capture-stop'), false);
+  showEl($('capture-live-badge'), false);
+}
+
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg?.type === 'CAPTURE_STEP_COUNT') {
+    extStepCount = Number(msg.count) || 0;
+    $('capture-live-badge').textContent = `Enregistrement · ${extStepCount} clic${extStepCount > 1 ? 's' : ''}`;
+  }
+});
+
+$('btn-chrome-capture-start')?.addEventListener('click', async () => {
+  showEl($('creator-error'), false);
+  showEl($('creator-info'), false);
+  showEl($('creator-open-chat'), false);
+
+  try {
+    const auth = await sendBg({ type: 'GET_UPLOAD_AUTH' });
+    if (!auth.ok) throw new Error(auth.error || 'Non connecté.');
+
+    const displayStream = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: { ideal: 30, max: 60 }, displaySurface: 'browser' },
+      audio: true,
+    });
+    extStreams = [displayStream];
+    extChunks = [];
+    extStepCount = 0;
+    extCaptureTabId = state.tab?.id ?? null;
+    extCaptureUrl = state.tab?.rawUrl || state.tab?.sanitizedUrl || '';
+    extCaptureTitle = state.tab?.title || state.tab?.host || '';
+
+    const startedAt = Date.now();
+    if (extCaptureTabId) {
+      chrome.tabs.sendMessage(extCaptureTabId, { type: 'DEMOBOX_CAPTURE_START', startedAt }, () => {});
+    }
+
+    const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+      .find((m) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)) || '';
+    const rec = mime
+      ? new MediaRecorder(displayStream, { mimeType: mime, videoBitsPerSecond: 4_000_000 })
+      : new MediaRecorder(displayStream);
+    extRecorder = rec;
+
+    rec.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) extChunks.push(ev.data);
+    };
+
+    rec.onstop = async () => {
+      let steps = [];
+      if (extCaptureTabId) {
+        steps = await new Promise((resolve) => {
+          chrome.tabs.sendMessage(extCaptureTabId, { type: 'DEMOBOX_CAPTURE_STOP' }, (resp) => {
+            if (chrome.runtime.lastError || !Array.isArray(resp?.steps)) {
+              resolve([]);
+            } else {
+              resolve(resp.steps);
+            }
+          });
+        });
+      }
+
+      const blob = new Blob(extChunks, { type: mime || 'video/webm' });
+      resetExtCaptureUi();
+
+      if (blob.size === 0) return;
+      $('creator-info').textContent = `Envoi de la capture (${(blob.size / (1024 * 1024)).toFixed(1)} Mo, ${steps.length} repères)…`;
+      showEl($('creator-info'), true);
+
+      try {
+        const fd = new FormData();
+        fd.append('video', blob, 'capture-chrome.webm');
+        fd.append('target_url', extCaptureUrl);
+        fd.append('title', extCaptureTitle);
+        fd.append('steps', JSON.stringify(steps));
+
+        const resp = await fetch(`${auth.serverUrl}/api/copilot/ext/captures`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${auth.token}`,
+            Accept: 'application/json',
+          },
+          body: fd,
+        });
+        const body = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          throw new Error(body?.message || 'Impossible d’envoyer la capture.');
+        }
+        const chatUrl = `${auth.serverUrl}${body.data.chat_url}`;
+        $('creator-info').textContent = `Capture prête dans DemoBox (${body.data.steps_count} repères de clics enregistrés).`;
+        const link = $('creator-open-chat');
+        link.href = chatUrl;
+        showEl(link, true);
+      } catch (uploadErr) {
+        showEl($('creator-info'), false);
+        $('creator-error').textContent = uploadErr?.message || 'Échec de l’envoi de la capture.';
+        showEl($('creator-error'), true);
+      }
+    };
+
+    displayStream.getVideoTracks()[0]?.addEventListener('ended', () => {
+      if (extRecorder && extRecorder.state !== 'inactive') extRecorder.stop();
+    });
+
+    rec.start(500);
+    $('capture-live-badge').textContent = 'Enregistrement · 0 clic';
+    showEl($('capture-live-badge'), true);
+    showEl($('btn-chrome-capture-start'), false);
+    showEl($('btn-chrome-capture-stop'), true);
+  } catch (err) {
+    resetExtCaptureUi();
+    if (err?.name !== 'NotAllowedError') {
+      $('creator-error').textContent = err?.message || 'Impossible de démarrer la capture.';
+      showEl($('creator-error'), true);
+    }
+  }
+});
+
+$('btn-chrome-capture-stop')?.addEventListener('click', () => {
+  if (extRecorder && extRecorder.state !== 'inactive') {
+    extRecorder.stop();
+  }
+});
+
+$('btn-sync-cloud-session')?.addEventListener('click', async () => {
+  const btn = $('btn-sync-cloud-session');
+  btn.disabled = true;
+  btn.textContent = 'Synchronisation…';
+  showEl($('creator-error'), false);
+  showEl($('creator-info'), false);
+  showEl($('creator-open-chat'), false);
+
+  if (chrome?.permissions?.request) {
+    const granted = await chrome.permissions.request({ permissions: ['cookies', 'scripting'] }).catch(() => false);
+    if (!granted) {
+      btn.disabled = false;
+      btn.textContent = 'Sync session Cloud';
+      $('creator-error').textContent = 'Autorisation refusée : l’extension a besoin de votre accord pour lire la session de cet onglet.';
+      showEl($('creator-error'), true);
+      return;
+    }
+  }
+
+  const res = await sendBg({ type: 'SYNC_CLOUD_SESSION' });
+  btn.disabled = false;
+  btn.textContent = 'Sync session Cloud';
+
+  if (!res.ok) {
+    $('creator-error').textContent = res.error || 'Synchronisation impossible.';
+    showEl($('creator-error'), true);
+    return;
+  }
+
+  $('creator-info').textContent = res.message || `Session synchronisée pour ${state.tab?.host || 'ce site'} (30 jours).`;
+  showEl($('creator-info'), true);
+});
 
 refreshState(true);

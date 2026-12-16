@@ -50828,3 +50828,57 @@ msgstr "Lier la vidéo chapitrée"
 
 msgid "Import video"
 msgstr "Importer la vidéo"
+
+msgid "Record a Chrome tab"
+msgstr "Filmer un onglet Chrome"
+
+msgid "Native 60 fps · zero Cloudflare · AI montage"
+msgstr "Capture directe 60 fps · zéro Cloudflare · montage IA"
+
+msgid "Your browser does not support screen/tab capture. Use Chrome or Edge on desktop."
+msgstr "Votre navigateur ne prend pas en charge la capture d’onglet. Utilisez Chrome ou Edge sur ordinateur."
+
+msgid "Unable to start browser capture."
+msgstr "Impossible de démarrer la capture du navigateur."
+
+msgid "Capture any tab where you are already signed in — native 60 fps, zero Cloudflare blocks, ready for AI watching and studio editing."
+msgstr "Filmez directement l’onglet où vous êtes déjà connecté — fluidité 60 fps native, zéro blocage Cloudflare, prêt pour le visionnage IA et le montage studio."
+
+msgid "Record my microphone"
+msgstr "Enregistrer mon micro"
+
+msgid "Comment your actions live so the AI captures your explanations."
+msgstr "Commentez vos gestes en direct pour que l’IA capte vos explications."
+
+msgid "Include tab audio"
+msgstr "Inclure le son de l’onglet"
+
+msgid "Useful for product sounds, notifications, or voice demos."
+msgstr "Utile pour les sons produit, notifications ou démos vocales."
+
+msgid "Prepare training prompt automatically"
+msgstr "Pré-remplir le prompt formation"
+
+msgid "Pre-fills the chat to launch AI video watching, chapters, and quiz right away."
+msgstr "Prépare le message pour lancer immédiatement le visionnage IA, les chapitres et le quiz."
+
+msgid "Pick a tab and record"
+msgstr "Choisir un onglet et filmer"
+
+msgid "Record again"
+msgstr "Recommencer"
+
+msgid "Use in chat"
+msgstr "Envoyer dans le chat"
+
+msgid "Interactive cloud browser preview"
+msgstr "Aperçu interactif du navigateur cloud"
+
+msgid "Blocked by Cloudflare or SSO? Record your already-signed-in Chrome tab directly instead."
+msgstr "Bloqué par Cloudflare ou le SSO ? Filmez directement votre onglet Chrome déjà connecté."
+
+msgid "Click inside the preview and type directly on your keyboard, then save once signed in."
+msgstr "Cliquez dans l’aperçu puis tapez directement au clavier, et enregistrez une fois connecté."
+
+msgid "Chrome capture uploaded — ready in Creator Chat."
+msgstr "Capture Chrome importée — prête dans le chat créateur."
