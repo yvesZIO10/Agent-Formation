@@ -927,10 +927,11 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                             <DropdownMenuTrigger className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
                                 <Plus />{__('Add a lesson')}
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="start" side="bottom" className="grid w-[min(26rem,calc(100vw-2rem))] grid-cols-1 gap-0.5 p-1.5 sm:grid-cols-2">
+                            <DropdownMenuContent align="start" side="bottom" className="grid w-[min(32rem,calc(100vw-2rem))] grid-cols-1 gap-0.5 p-1.5 sm:grid-cols-2">
                                 {Object.entries(types).map(([type, { label, icon: Icon }]) => (
-                                    <DropdownMenuItem key={type} onSelect={() => setEditing({ lesson: { type }, section: section.id })}>
-                                        <Icon className="size-4 shrink-0" />{label}
+                                    <DropdownMenuItem key={type} className="whitespace-nowrap" onSelect={() => setEditing({ lesson: { type }, section: section.id })}>
+                                        <Icon className="size-4 shrink-0" />
+                                        <span className="truncate">{label}</span>
                                     </DropdownMenuItem>
                                 ))}
                             </DropdownMenuContent>

@@ -48,10 +48,10 @@ const KIND_META = {
 };
 
 const STATUS_BADGE = {
-    indexed: { label: 'Indexé RAG', variant: 'success' },
-    ready: { label: 'Prêt', variant: 'default' },
-    pending: { label: 'En attente', variant: 'warning' },
-    failed: { label: 'Erreur', variant: 'destructive' },
+    indexed: { label: 'Indexé RAG', variant: 'success', dot: 'bg-emerald-500' },
+    ready: { label: 'Prêt', variant: 'default', dot: 'bg-label-3' },
+    pending: { label: 'En attente', variant: 'warning', dot: 'bg-amber-500' },
+    failed: { label: 'Erreur', variant: 'destructive', dot: 'bg-destructive' },
 };
 
 const ACCEPT_FILES = '.pdf,.docx,.txt,.md,.markdown,.csv,.json,.html,.xml,.png,.jpg,.jpeg,.webp,.gif,.svg,.mp3,.wav,.m4a,.ogg,.mp4,.webm,.mov';
@@ -775,6 +775,9 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat,
 
     const kind = item ? (KIND_META[kindKey(item)] || KIND_META.document) : null;
     const statusInfo = item ? (STATUS_BADGE[item.rag_status] || STATUS_BADGE.ready) : null;
+    const sourceHost = item?.source_url ? (() => {
+        try { return new URL(item.source_url).hostname.replace(/^www\./, ''); } catch { return item.source_url; }
+    })() : null;
 
     return (
         <Dialog open={Boolean(itemId)} onOpenChange={(next) => !next && onClose()}>
@@ -783,59 +786,77 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat,
                 title={item?.title || __('Details')}
                 className="w-full max-w-xl overflow-hidden border-l border-stroke bg-surface"
             >
-                <div className="min-w-0 border-b border-hairline px-6 py-4 pr-14">
-                    <h2 className="truncate text-base font-semibold text-label-1">
-                        {item?.title || __('Details')}
-                    </h2>
-                    {item && (
-                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                            {`${kind.label} · ${formatBytes(item.size_bytes)}${item.width && item.height ? ` · ${item.width}×${item.height}` : ''}`}
-                        </p>
-                    )}
-                </div>
-                <div className="min-w-0 flex-1 overflow-y-auto px-6 py-5">
-                {loading && !item && <Loading rows={4} />}
-                {error && <LoadError error={error} retry={reload} />}
-                {item && (
-                    <div className="grid min-w-0 gap-5 pb-4">
-                        {/* Top status & quick actions */}
-                        <div className="flex min-w-0 flex-wrap items-center gap-2">
-                            {!readOnly && (
-                                <>
-                                    <Badge variant={statusInfo.variant} className="shrink-0 whitespace-nowrap">{statusInfo.label}</Badge>
-                                    <Badge variant="outline" className="shrink-0 whitespace-nowrap">{item.chunk_count} fragment{item.chunk_count > 1 ? 's' : ''} RAG</Badge>
-                                </>
-                            )}
-                            {item.source_url && (
-                                <a
-                                    href={item.source_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex max-w-[14rem] items-center gap-1 truncate text-xs font-medium text-primary hover:underline"
-                                >
-                                    <ExternalLink className="size-3 shrink-0" />
-                                    <span className="truncate">{(() => { try { return new URL(item.source_url).hostname; } catch { return item.source_url; } })()}</span>
-                                </a>
-                            )}
-                            <div className="ml-auto flex items-center gap-1.5">
-                                {!readOnly && (
-                                    <Button type="button" size="sm" onClick={() => onUseInChat(item)}>
-                                        <Sparkles />{__('Use in a creation')}
-                                    </Button>
+                <div className="min-w-0 shrink-0 border-b border-hairline bg-surface">
+                    <div className="min-w-0 px-6 pt-5 pb-3 pr-14">
+                        <h2 className="truncate text-[16px] font-semibold tracking-tight text-label-1">
+                            {item?.title || __('Details')}
+                        </h2>
+                        {item && (
+                            <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-label-3">
+                                {!readOnly && statusInfo && (
+                                    <>
+                                        <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-label-2">
+                                            <span className={cn('size-1.5 rounded-full', statusInfo.dot)} aria-hidden />
+                                            {statusInfo.label}
+                                        </span>
+                                        <span aria-hidden>·</span>
+                                    </>
                                 )}
-                                {!readOnly && item.kind === 'url' && (
-                                    <Tooltip label={__('Sync now')} side="bottom">
-                                        <Button type="button" size="sm" variant="outline" busy={syncing} onClick={syncOne}>
-                                            <RefreshCw className="size-3.5" />
-                                        </Button>
-                                    </Tooltip>
-                                )}
-                                {readOnly && item.source_url && (
-                                    <Button asChild size="sm" variant="outline">
-                                        <a href={item.source_url} target="_blank" rel="noopener noreferrer">
-                                            <ExternalLink className="size-3.5" />{__('Open link')}
+                                <span className="shrink-0">
+                                    {`${kind.label} · ${formatBytes(item.size_bytes)}${item.width && item.height ? ` · ${item.width}×${item.height}` : ''}`}
+                                </span>
+                                {item.source_url && sourceHost && (
+                                    <>
+                                        <span aria-hidden>·</span>
+                                        <a
+                                            href={item.source_url}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex min-w-0 items-center gap-1 text-label-2 transition-colors hover:text-primary"
+                                        >
+                                            <span className="truncate">{sourceHost}</span>
+                                            <ExternalLink className="size-3 shrink-0" aria-hidden />
                                         </a>
-                                    </Button>
+                                    </>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                    {item && (
+                        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-6 pb-2.5">
+                            {!readOnly ? (
+                                <div className="-mb-2.5 flex min-w-0 items-center gap-1">
+                                    {[
+                                        ['details', __('Settings & content')],
+                                        ['chunks', `${__('RAG chunks')} (${item.chunks?.length || 0})`],
+                                    ].map(([key, label]) => (
+                                        <button
+                                            key={key}
+                                            type="button"
+                                            onClick={() => setTab(key)}
+                                            className={cn(
+                                                'relative whitespace-nowrap px-2 py-2 text-xs font-medium transition-colors',
+                                                tab === key
+                                                    ? 'text-label-1 after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-primary'
+                                                    : 'text-label-3 hover:text-label-1',
+                                            )}
+                                        >
+                                            {label}
+                                        </button>
+                                    ))}
+                                </div>
+                            ) : <div />}
+                            <div className="flex shrink-0 items-center gap-1.5">
+                                {!readOnly && item.kind === 'url' && (
+                                    <IconButton
+                                        size="sm"
+                                        label={__('Sync now')}
+                                        tooltip="bottom"
+                                        disabled={syncing}
+                                        onClick={syncOne}
+                                    >
+                                        <RefreshCw className={cn(syncing && 'animate-spin')} />
+                                    </IconButton>
                                 )}
                                 {item.has_file && item.file_url && (
                                     readOnly ? (
@@ -846,17 +867,35 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat,
                                         </Button>
                                     ) : (
                                         <Tooltip label={__('Download')} side="bottom">
-                                            <Button asChild size="sm" variant="outline">
-                                                <a href={`${item.file_url}?download=1`} download={item.original_name || true}>
-                                                    <Download className="size-3.5" />
+                                            <Button asChild size="icon-sm" variant="ghost" className="text-label-2 hover:text-label-1">
+                                                <a href={`${item.file_url}?download=1`} download={item.original_name || true} aria-label={__('Download')}>
+                                                    <Download className="size-4" />
                                                 </a>
                                             </Button>
                                         </Tooltip>
                                     )
                                 )}
+                                {readOnly && item.source_url && (
+                                    <Button asChild size="sm" variant="outline">
+                                        <a href={item.source_url} target="_blank" rel="noopener noreferrer">
+                                            <ExternalLink className="size-3.5" />{__('Open link')}
+                                        </a>
+                                    </Button>
+                                )}
+                                {!readOnly && (
+                                    <Button type="button" size="sm" onClick={() => onUseInChat(item)} className="whitespace-nowrap">
+                                        <Sparkles />{__('Use in a creation')}
+                                    </Button>
+                                )}
                             </div>
                         </div>
-
+                    )}
+                </div>
+                <div className="min-w-0 flex-1 overflow-y-auto px-6 py-5">
+                {loading && !item && <Loading rows={4} />}
+                {error && <LoadError error={error} retry={reload} />}
+                {item && (
+                    <div className="grid min-w-0 gap-5 pb-4">
                         {!readOnly && item.rag_error && (
                             <p className="rounded-xl border border-destructive/25 bg-destructive/5 px-3 py-2 text-xs text-destructive">
                                 {item.rag_error}
@@ -922,27 +961,6 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat,
                             </div>
                         ) : (
                             <>
-                                {/* Sub-tabs: Details & Settings vs RAG Chunks */}
-                                <div className="flex gap-1 border-b border-hairline">
-                                    {[
-                                        ['details', __('Settings & content')],
-                                        ['chunks', `${__('RAG chunks')} (${item.chunks?.length || 0})`],
-                                    ].map(([key, label]) => (
-                                        <button
-                                            key={key}
-                                            type="button"
-                                            onClick={() => setTab(key)}
-                                            className={cn(
-                                                'relative px-3 py-2 text-xs font-medium transition-colors',
-                                                tab === key
-                                                    ? 'text-label-1 after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-primary'
-                                                    : 'text-label-3 hover:text-label-1',
-                                            )}
-                                        >
-                                            {label}
-                                        </button>
-                                    ))}
-                                </div>
 
                                 {tab === 'details' ? (
                                     <form className="grid gap-4" onSubmit={save}>
