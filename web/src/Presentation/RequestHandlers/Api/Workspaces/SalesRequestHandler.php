@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Billing\Application\Services\PlanEntitlements;
 use Billing\Infrastructure\Payments\Exceptions\PaymentException;
 use Billing\Infrastructure\Payments\Paystack\Paystack;
 use Easy\Http\Message\RequestMethod;
@@ -35,6 +36,7 @@ class SalesRequestHandler extends WorkspaceApi implements RequestHandlerInterfac
         private WorkspaceAccessControl $ac,
         private Payouts $payouts,
         private Paystack $paystack,
+        private ?PlanEntitlements $entitlements = null,
     ) {
     }
 
@@ -45,6 +47,7 @@ class SalesRequestHandler extends WorkspaceApi implements RequestHandlerInterfac
         $path = $request->getUri()->getPath();
         if (str_ends_with($path, '/sales')) {
             $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_MANAGE, $user, $request->getAttribute('id'));
+            $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_MARKETPLACE_SALES);
 
             return new JsonResponse(['data' => $this->payouts->of($workspace) + [
                 'account' => $this->payouts->account($workspace),
@@ -53,6 +56,7 @@ class SalesRequestHandler extends WorkspaceApi implements RequestHandlerInterfac
         }
 
         $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_OWNER, $user, $request->getAttribute('id'));
+        $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_MARKETPLACE_SALES);
         try {
             if (str_ends_with($path, '/banks')) {
                 return new JsonResponse(['object' => 'list', 'data' => $this->paystack->banks()], headers: ['Cache-Control' => 'no-store']);

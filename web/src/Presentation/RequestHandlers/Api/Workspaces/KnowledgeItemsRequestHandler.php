@@ -6,6 +6,7 @@ namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Assistant\Application\OrganizationRoles;
 use Assistant\Application\WorkspaceKnowledge;
+use Billing\Application\Services\PlanEntitlements;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
@@ -39,6 +40,7 @@ class KnowledgeItemsRequestHandler extends ConversationApi implements RequestHan
         private WorkspaceAccessControl $ac,
         private WorkspaceKnowledge $knowledge,
         private OrganizationRoles $orgRoles,
+        private ?PlanEntitlements $entitlements = null,
     ) {
     }
 
@@ -52,6 +54,7 @@ class KnowledgeItemsRequestHandler extends ConversationApi implements RequestHan
         if ($method === RequestMethod::GET->value) {
             $wsId = (string) $request->getAttribute('id');
             $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $wsId);
+            $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_KNOWLEDGE_BASE);
             $wsRole = $this->ac->roleOf($user, $workspace)?->value ?? 'learner';
             $isCreator = in_array($wsRole, ['owner', 'admin', 'creator'], true);
             try {
@@ -64,6 +67,15 @@ class KnowledgeItemsRequestHandler extends ConversationApi implements RequestHan
         }
 
         $workspace = $this->workspace($this->ac, $request);
+        $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_KNOWLEDGE_BASE);
+        if ($method === RequestMethod::POST->value) {
+            $this->entitlements?->assertWithinQuota(
+                $workspace,
+                PlanEntitlements::QUOTA_KNOWLEDGE_DOCS_CAP,
+                $this->knowledge->countItems($workspace),
+                'documents dans la Base de connaissances',
+            );
+        }
 
         try {
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/knowledge/text')) {

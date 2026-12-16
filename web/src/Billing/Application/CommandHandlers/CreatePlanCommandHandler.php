@@ -88,6 +88,10 @@ class CreatePlanCommandHandler
             $plan->setFeatureFlags($cmd->featureFlags);
         }
 
+        if ($cmd->hasConfig) {
+            $plan->setConfig($cmd->config);
+        }
+
         // Add the plan to the repository
         $this->repo->add($plan);
 

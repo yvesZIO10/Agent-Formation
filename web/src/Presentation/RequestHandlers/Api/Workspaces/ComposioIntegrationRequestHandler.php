@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Billing\Application\Services\PlanEntitlements;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
@@ -35,6 +36,7 @@ class ComposioIntegrationRequestHandler extends WorkspaceApi implements RequestH
     public function __construct(
         private WorkspaceAccessControl $ac,
         private ComposioConnector $composio,
+        private ?PlanEntitlements $entitlements = null,
     ) {
     }
 
@@ -46,6 +48,7 @@ class ComposioIntegrationRequestHandler extends WorkspaceApi implements RequestH
         $path = $request->getUri()->getPath();
 
         $workspace = $this->ac->getGrantedWorkspace(Permission::TRAINING_REQUEST, $user, $request->getAttribute('id'));
+        $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_COMPOSIO_INTEGRATIONS);
 
         try {
             if ($method === RequestMethod::GET->value && str_ends_with($path, '/catalog')) {

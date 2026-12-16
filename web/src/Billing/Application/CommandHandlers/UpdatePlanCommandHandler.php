@@ -91,6 +91,10 @@ class UpdatePlanCommandHandler
             $plan->setFeatureFlags($cmd->featureFlags);
         }
 
+        if ($cmd->hasConfig) {
+            $plan->setConfig($cmd->config);
+        }
+
         if ($cmd->updateSnapshots) {
             $plan->resyncSnapshots();
         }

@@ -106,6 +106,16 @@ class CreatePlanRequestHandler extends PlanApi implements
                 : (is_object($payload->feature_flags) ? (array) $payload->feature_flags : null);
         }
 
+        if (property_exists($payload, 'config')) {
+            $cmd->hasConfig = true;
+            if ($payload->config === null) {
+                $cmd->config = null;
+            } else {
+                $decoded = json_decode((string) json_encode($payload->config), true);
+                $cmd->config = is_array($decoded) ? $decoded : null;
+            }
+        }
+
         /** @var PlanEntity $plan */
         $plan = $this->dispatcher->dispatch($cmd);
 
@@ -139,8 +149,8 @@ class CreatePlanRequestHandler extends PlanApi implements
             'icon' => 'string',
             'features' => 'string',
             'tier' => 'string|in:standard,pro,enterprise',
-            'feature_flags' => 'array',
-            'config' => 'array',
+            'feature_flags' => 'array|nullable',
+            'config' => 'array|nullable',
         ]);
     }
 }

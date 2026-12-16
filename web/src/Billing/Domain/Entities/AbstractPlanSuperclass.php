@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Billing\Domain\Entities;
 
+use Billing\Application\Services\PlanEntitlements;
 use Billing\Domain\ValueObjects\BillingCycle;
 use Billing\Domain\ValueObjects\Description;
 use Billing\Domain\ValueObjects\FeatureList;
 use Billing\Domain\ValueObjects\Icon;
 use Billing\Domain\ValueObjects\MemberCap;
+use Billing\Domain\ValueObjects\PlanConfig;
 use Billing\Domain\ValueObjects\Price;
 use Billing\Domain\ValueObjects\Title;
 use DateTime;
@@ -84,6 +86,18 @@ abstract class AbstractPlanSuperclass
      */
     #[ORM\Column(name: 'feature_flags', type: Types::JSON, nullable: true)]
     protected ?array $featureFlags = null;
+
+    /**
+     * Structured per-plan configuration (`modules`, `capabilities`, `quotas`, `models`).
+     * Null inherits tier defaults + optional legacy `$featureFlags`.
+     *
+     * @var array<string,mixed>|null
+     */
+    #[ORM\Column(name: 'config', type: Types::JSON, nullable: true)]
+    protected ?array $config = null;
+
+    /** Non-mapped cache so reading resolved config never marks the entity dirty in Doctrine. */
+    protected ?PlanConfig $resolvedConfigCache = null;
 
     /** Creation date and time of the entity */
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, name: 'created_at')]
@@ -168,6 +182,21 @@ abstract class AbstractPlanSuperclass
     public function getFeatureFlags(): ?array
     {
         return $this->featureFlags;
+    }
+
+    /** @return array<string,mixed>|null */
+    public function getRawConfig(): ?array
+    {
+        return $this->config;
+    }
+
+    public function getResolvedConfig(): PlanConfig
+    {
+        return $this->resolvedConfigCache ??= PlanEntitlements::resolveConfig(
+            $this->tier,
+            $this->featureFlags,
+            $this->config,
+        );
     }
 
     public function getCreatedAt(): DateTimeInterface

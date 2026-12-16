@@ -6,9 +6,11 @@ namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Agent\Infrastructure\MediaStore;
 use Assistant\Application\SopStudio;
+use Assistant\Application\WorkspaceKnowledge;
 use Assistant\Infrastructure\DocumentRefused;
-use Conversation\Infrastructure\LiveSessions;
 use Billing\Application\Services\LiveVoices;
+use Billing\Application\Services\PlanEntitlements;
+use Conversation\Infrastructure\LiveSessions;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
@@ -85,6 +87,8 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
         private LiveSessions $live,
         private MediaStore $store,
         private LiveVoices $voices,
+        private ?PlanEntitlements $entitlements = null,
+        private ?WorkspaceKnowledge $knowledge = null,
     ) {
     }
 
@@ -93,6 +97,15 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
         $user = $this->user($request);
         $wsId = (string) $request->getAttribute('id');
         $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $wsId);
+        $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_KNOWLEDGE_BASE);
+        if ($request->getMethod() === RequestMethod::POST->value && str_ends_with($request->getUri()->getPath(), '/knowledge/sop')) {
+            $this->entitlements?->assertWithinQuota(
+                $workspace,
+                PlanEntitlements::QUOTA_KNOWLEDGE_DOCS_CAP,
+                $this->knowledge?->countItems($workspace) ?? 0,
+                'documents dans la Base de connaissances',
+            );
+        }
         $wsRole = $this->ac->roleOf($user, $workspace)?->value ?? 'learner';
         $isCreator = in_array($wsRole, ['owner', 'admin', 'creator'], true);
         $requireCreator = static function () use ($isCreator): void {

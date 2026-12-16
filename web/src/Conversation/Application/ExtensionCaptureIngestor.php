@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Conversation\Application;
 
+use Billing\Application\Services\PlanEntitlements;
 use Conversation\Domain\Entities\ConversationEntity;
 use Conversation\Domain\Entities\ConversationMessageEntity;
 use Conversation\Domain\ValueObjects\MessageRole;
@@ -32,6 +33,7 @@ final class ExtensionCaptureIngestor
         private EntityManagerInterface $em,
         private ConversationAttachments $attachments,
         private WorkspaceMembershipRepositoryInterface $memberships,
+        private ?PlanEntitlements $entitlements = null,
     ) {
     }
 
@@ -47,6 +49,7 @@ final class ExtensionCaptureIngestor
         string $title = '',
         array $rawSteps = [],
     ): array {
+        $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_CHROME_CAPTURE);
         $role = $this->memberships->roleOf($workspace, $user);
         if ($role === null || $role === WorkspaceMembershipRole::LEARNER) {
             throw new RuntimeException('Seul un créateur ou administrateur de cet espace peut importer une capture Chrome.');

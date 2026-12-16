@@ -34,10 +34,8 @@ class PlanSnapshotResource implements JsonSerializable
             'member_cap' => $plan->getMemberCap(),
             'storage_cap_bytes' => $plan->getStorageCapBytes(),
             'tier' => $plan->getTier(),
-            'feature_flags' => \Billing\Application\Services\PlanEntitlements::resolve(
-                $plan->getTier(),
-                $plan->getFeatureFlags(),
-            ),
+            'feature_flags' => $plan->getResolvedConfig()->allFeatures(),
+            'config' => $plan->getResolvedConfig()->toArray(),
             'created_at' => new DateTimeResource($plan->getCreatedAt()),
             'updated_at' => new DateTimeResource($plan->getUpdatedAt()),
         ];

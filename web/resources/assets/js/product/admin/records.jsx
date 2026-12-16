@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, Copy, Eye, Pencil, RefreshCw, ScrollText, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, Copy, Eye, Pencil, RefreshCw, ScrollText, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, DateField, EmptyState, Field, FormError, LoadError, Loading, PageHeader } from '../common';
 import { cn, dateOf, humanError, useResource, useSubmit } from '../lib';
+import { ArtifactSubToolbar } from '../ui/artifact-card';
 import { Button } from '../ui/button';
 import { Dialog, DialogClose, DialogContent } from '../ui/dialog';
 import { Label, Textarea } from '../ui/input';
@@ -12,7 +13,7 @@ import { Alert, Badge, Card, Skeleton, badgeLink } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Checkbox, Switch } from '../ui/switch';
 import {
-    PLAN_TIER_DEFAULTS, adminApi, billingCycleLabels, currencyCode, decimals, orderStatusLabels, planFeatureList, planStatusLabels, planTierLabels, planTierVariant, price, statusVariant, subscriptionStatusLabels,
+    PLAN_CONFIG_DEFAULTS, PLAN_TIER_DEFAULTS, adminApi, billingCycleLabels, currencyCode, decimals, orderStatusLabels, planCapabilityGroups, planFeatureList, planModuleGroups, planQuotaList, planStatusLabels, planTierLabels, planTierVariant, price, statusVariant, subscriptionStatusLabels,
 } from './lib';
 import { SeatGauge, seatMax } from './credits';
 import { usePlans } from './lists';
@@ -523,6 +524,58 @@ export function WorkspaceScreen() {
 const toMajor = (amount, code) => ((amount || 0) / 10 ** decimals(code)).toFixed(decimals(code));
 const toMinor = (text, code) => Math.round(Number(String(text).replace(/[\s,]/g, (c) => (c === ',' ? '.' : ''))) * 10 ** decimals(code));
 
+function cloneConfigDefaults(tier) {
+    const base = PLAN_CONFIG_DEFAULTS[tier] || PLAN_CONFIG_DEFAULTS.standard;
+    return {
+        modules: { ...base.modules },
+        capabilities: { ...base.capabilities },
+        quotas: { ...base.quotas },
+        models: null,
+    };
+}
+
+function hydratePlanConfig(plan) {
+    const tier = plan?.tier || 'standard';
+    const base = cloneConfigDefaults(tier);
+    const incoming = plan?.config && typeof plan.config === 'object' ? plan.config : null;
+    if (incoming) {
+        if (incoming.modules && typeof incoming.modules === 'object') {
+            for (const k of Object.keys(base.modules)) {
+                if (Object.prototype.hasOwnProperty.call(incoming.modules, k)) {
+                    base.modules[k] = Boolean(incoming.modules[k]);
+                }
+            }
+        }
+        if (incoming.capabilities && typeof incoming.capabilities === 'object') {
+            for (const k of Object.keys(base.capabilities)) {
+                if (Object.prototype.hasOwnProperty.call(incoming.capabilities, k)) {
+                    base.capabilities[k] = Boolean(incoming.capabilities[k]);
+                }
+            }
+        }
+        if (incoming.quotas && typeof incoming.quotas === 'object') {
+            for (const k of Object.keys(base.quotas)) {
+                if (Object.prototype.hasOwnProperty.call(incoming.quotas, k)) {
+                    const v = incoming.quotas[k];
+                    base.quotas[k] = v === null || v === undefined || v === '' ? null : Number(v);
+                }
+            }
+        }
+        if (Object.prototype.hasOwnProperty.call(incoming, 'models')) {
+            base.models = incoming.models && typeof incoming.models === 'object' ? { ...incoming.models } : null;
+        }
+        return base;
+    }
+    const legacy = plan?.feature_flags && typeof plan.feature_flags === 'object' ? plan.feature_flags : null;
+    if (legacy) {
+        for (const [k, v] of Object.entries(legacy)) {
+            if (Object.prototype.hasOwnProperty.call(base.modules, k)) base.modules[k] = Boolean(v);
+            else if (Object.prototype.hasOwnProperty.call(base.capabilities, k)) base.capabilities[k] = Boolean(v);
+        }
+    }
+    return base;
+}
+
 function planModel(plan, duplicate) {
     const cycle = plan?.billing_cycle || 'monthly';
     return {
@@ -533,7 +586,7 @@ function planModel(plan, duplicate) {
         // A copy flips the cycle and starts hidden: the usual monthly plan becomes its yearly twin.
         billing_cycle: duplicate ? (cycle === 'monthly' ? 'yearly' : 'monthly') : cycle,
         tier: plan?.tier || 'standard',
-        feature_flags: plan?.feature_flags && typeof plan.feature_flags === 'object' ? { ...plan.feature_flags } : {},
+        config: hydratePlanConfig(plan),
         price: plan ? toMajor(plan.price, currencyCode()) : '',
         learner_seat_price: plan ? toMajor(plan.learner_seat_price, currencyCode()) : '0',
         member_cap: shown(plan?.member_cap),
@@ -546,20 +599,81 @@ function planModel(plan, duplicate) {
     };
 }
 
+const modelTypeLabels = () => ({
+    llm: __('Text & Agent'),
+    image: __('Image'),
+    speech: __('Voice'),
+    transcription: __('Transcription'),
+    video: __('Video'),
+    embedding: 'Embedding',
+    rerank: 'Rerank',
+});
+
 function PlanForm({ plan, duplicate }) {
     const navigate = useNavigate();
     const editing = plan && !duplicate;
+    const [tab, setTab] = useState('overview');
     const [model, setModel] = useState(() => planModel(plan, duplicate));
     const set = (name) => (event) => setModel({ ...model, [name]: event.target.value });
     const code = currencyCode();
     // A pack of credits (décision du 06/12): a plan paid once, whose credits are added to the company's.
     const pack = model.billing_cycle === 'one-time';
+    const activeTab = pack ? 'overview' : tab;
     // The rates of « Costs and credits »: each seat shows, as it is typed, what it gives against what its price buys.
     const { data: rates } = useResource(() => adminApi('GET', '/credit-rates'), 'credit-rates');
+    const { data: aiModelsData, loading: aiModelsLoading } = useResource(
+        () => (!pack && activeTab === 'models' ? adminApi('GET', '/ai-models') : Promise.resolve(null)),
+        !pack && activeTab === 'models' ? 'plan-ai-models' : 'plan-ai-models-skip',
+    );
     const gauge = (seatPrice, credits) => <SeatGauge credits={Math.max(0, Math.round(Number(credits) || 0))} max={seatMax(toMinor(seatPrice, code) || 0, model.billing_cycle, rates?.settings)} defaultMargin={rates?.settings.default_margin} />;
+
+    const allFeaturesMap = { ...model.config.modules, ...model.config.capabilities };
+    const enabledCount = Object.values(allFeaturesMap).filter(Boolean).length;
+    const totalCount = Object.keys(allFeaturesMap).length;
+    const activeQuotaCount = Object.values(model.config.quotas || {}).filter((v) => v !== null && v !== undefined && v !== '').length;
+
+    const setConfigSection = (section, key, value) => {
+        setModel((now) => ({
+            ...now,
+            config: {
+                ...now.config,
+                [section]: {
+                    ...now.config[section],
+                    [key]: value,
+                },
+            },
+        }));
+    };
+
+    const applyTierPreset = (tier) => {
+        const preset = cloneConfigDefaults(tier);
+        setModel((now) => ({
+            ...now,
+            tier,
+            config: {
+                ...preset,
+                models: now.config.models,
+            },
+        }));
+        toast.success(__('Tier preset applied to modules, capabilities and quotas.'));
+    };
+
+    const enableAllFeatures = () => {
+        setModel((now) => ({
+            ...now,
+            config: {
+                ...now.config,
+                modules: Object.fromEntries(Object.keys(now.config.modules).map((k) => [k, true])),
+                capabilities: Object.fromEntries(Object.keys(now.config.capabilities).map((k) => [k, true])),
+            },
+        }));
+    };
 
     const submission = useSubmit(async () => {
         const storage = cap(model.storage_cap_gb);
+        const sanitizedQuotas = Object.fromEntries(
+            Object.entries(model.config.quotas || {}).map(([k, v]) => [k, v === '' || v === null || v === undefined ? null : Math.max(0, Math.round(Number(v)))]),
+        );
         const data = {
             title: model.title,
             description: model.description,
@@ -567,7 +681,13 @@ function PlanForm({ plan, duplicate }) {
             features: model.features,
             billing_cycle: model.billing_cycle,
             tier: pack ? 'standard' : model.tier,
-            feature_flags: pack || Object.keys(model.feature_flags || {}).length === 0 ? null : model.feature_flags,
+            feature_flags: null,
+            config: pack ? null : {
+                modules: model.config.modules,
+                capabilities: model.config.capabilities,
+                quotas: sanitizedQuotas,
+                models: model.config.models,
+            },
             price: toMinor(model.price, code),
             // A pack sells credits only: no seat, no storage.
             learner_seat_price: pack ? 0 : toMinor(model.learner_seat_price || 0, code),
@@ -580,7 +700,7 @@ function PlanForm({ plan, duplicate }) {
         };
         if (editing) {
             await adminApi('PATCH', `/plans/${plan.id}`, { ...data, update_snapshots: model.update_snapshots });
-            setModel({ ...model, update_snapshots: false });
+            setModel((now) => ({ ...now, update_snapshots: false }));
             toast.success(__('Plan has been updated successfully!'));
         } else {
             const created = await adminApi('POST', '/plans', data);
@@ -595,150 +715,304 @@ function PlanForm({ plan, duplicate }) {
         2: __('Left off the page of plans; only the administration can give it.'),
     };
 
+    const tierDefaults = PLAN_CONFIG_DEFAULTS[model.tier] || PLAN_CONFIG_DEFAULTS.standard;
+    const featureLabelByKey = Object.fromEntries(planFeatureList().map((f) => [f.key, f.label]));
+
+    const tabs = pack
+        ? [{ key: 'overview', label: __('Overview'), testId: 'plan-tab-overview' }]
+        : [
+            { key: 'overview', label: __('Overview'), testId: 'plan-tab-overview' },
+            { key: 'modules', label: __('Modules & capabilities'), count: `${enabledCount}/${totalCount}`, testId: 'plan-tab-modules' },
+            { key: 'quotas', label: __('Quotas'), count: activeQuotaCount > 0 ? String(activeQuotaCount) : undefined, testId: 'plan-tab-quotas' },
+            { key: 'models', label: __('AI Models'), count: model.config.models === null ? __('All') : String(Object.values(model.config.models).filter(Boolean).length), testId: 'plan-tab-models' },
+        ];
+
+    const groupedAiModels = (() => {
+        const items = aiModelsData?.data || [];
+        const groups = new Map();
+        for (const m of items) {
+            const t = m.type || 'llm';
+            if (!groups.has(t)) groups.set(t, []);
+            groups.get(t).push(m);
+        }
+        return Array.from(groups.entries());
+    })();
+
+    const renderToggleGroup = (sectionKey, group) => {
+        const defaultsMap = tierDefaults[sectionKey] || {};
+        return (
+            <Section key={group.id} title={group.title}>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                    {group.items.map((item) => {
+                        const checked = Boolean(model.config[sectionKey]?.[item.key]);
+                        const differsFromTier = checked !== Boolean(defaultsMap[item.key]);
+                        const missingDep = checked && item.requires && !allFeaturesMap[item.requires];
+                        return (
+                            <label
+                                key={item.key}
+                                data-testid={`plan-toggle-${item.key}`}
+                                className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-separator bg-surface px-3.5 py-2.5 text-sm transition-colors hover:bg-fill-1/40"
+                            >
+                                <span className="min-w-0">
+                                    <span className="flex flex-wrap items-center gap-1.5 font-medium">
+                                        <span className="truncate">{item.label}</span>
+                                        {differsFromTier && <Badge variant="outline">{__('Custom')}</Badge>}
+                                        {missingDep && (
+                                            <Badge variant="warning" className="gap-1">
+                                                <AlertTriangle className="size-3" aria-hidden />
+                                                {__('Requires :dep', { dep: featureLabelByKey[item.requires] || item.requires })}
+                                            </Badge>
+                                        )}
+                                    </span>
+                                    <span className="mt-0.5 block text-xs text-muted-foreground">{item.hint}</span>
+                                </span>
+                                <Switch
+                                    checked={checked}
+                                    onCheckedChange={(next) => setConfigSection(sectionKey, item.key, next)}
+                                    aria-label={item.label}
+                                />
+                            </label>
+                        );
+                    })}
+                </div>
+            </Section>
+        );
+    };
+
     return (
         <form className="grid gap-4" onSubmit={submission.submit}>
-            <Section title={__('Details')}>
-                {/* Status, put forward, title and icon on one line on a wide screen. */}
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <Choice
-                        id="status"
-                        label={__('Status')}
-                        value={String(model.status)}
-                        onValueChange={(value) => setModel({ ...model, status: Number(value) })}
-                        options={Object.entries(planStatusLabels()).map(([value, label]) => ({ value, label }))}
-                        hint={statusHints[model.status]}
-                    />
-                    <div className="grid min-w-0 content-start gap-1.5">
-                        <Label htmlFor="is_featured">{__('Featured')}</Label>
-                        <label className="flex h-9 min-w-0 items-center justify-between gap-2 rounded-md border border-separator bg-surface px-3 text-sm">
-                            <span className="min-w-0 truncate text-label-2">{__('On the page of plans')}</span>
-                            <Switch id="is_featured" className="shrink-0" checked={model.is_featured} onCheckedChange={(is_featured) => setModel({ ...model, is_featured })} />
-                        </label>
-                    </div>
-                    <Field label={__('Title')} name="title" value={model.title} onChange={set('title')} error={submission.error} required maxLength={255} />
-                    <Field label={__('Icon')} name="icon" value={model.icon} onChange={set('icon')} error={submission.error} hint={__('The name of a Tabler icon, or SVG code.')} />
-                    <div className="grid gap-1.5 sm:col-span-2 lg:col-span-4">
-                        <Label htmlFor="description">{__('Description')}</Label>
-                        <Textarea id="description" rows={2} value={model.description} onChange={set('description')} />
-                    </div>
-                    <div className="grid gap-1.5 sm:col-span-2 lg:col-span-4">
-                        <Label htmlFor="features">{__('What the plan includes')}</Label>
-                        <Textarea id="features" rows={3} value={model.features} onChange={set('features')} placeholder={__('Support by e-mail, -Dedicated account manager')} />
-                        <p className="text-xs text-muted-foreground">{__('Separated by commas. A dash before a line shows it as not included.')}</p>
-                    </div>
-                </div>
-            </Section>
-            <Section title={__('Price and limits')}>
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <Choice
-                        id="billing_cycle"
-                        label={__('Billing cycle')}
-                        value={model.billing_cycle}
-                        onValueChange={(billing_cycle) => setModel({ ...model, billing_cycle })}
-                        options={['monthly', 'yearly', 'one-time'].map((value) => ({ value, label: billingCycleLabels()[value] }))}
-                        hint={{ monthly: __('Renews every 30 days.'), yearly: __('Renews every 365 days.'), 'one-time': __('Paid once: its credits are added to the company’s, and do not expire.') }[model.billing_cycle]}
-                    />
-                    {!pack && (
-                        <Choice
-                            id="tier"
-                            label={__('Plan tier')}
-                            value={model.tier}
-                            onValueChange={(tier) => {
-                                const defaults = PLAN_TIER_DEFAULTS[tier] || PLAN_TIER_DEFAULTS.standard;
-                                const cleaned = Object.fromEntries(
-                                    Object.entries(model.feature_flags || {}).filter(([k, v]) => Boolean(v) !== Boolean(defaults[k])),
-                                );
-                                setModel({ ...model, tier, feature_flags: cleaned });
-                            }}
-                            options={[
-                                { value: 'standard', label: __('Standard') },
-                                { value: 'pro', label: __('Pro') },
-                                { value: 'enterprise', label: __('Enterprise') },
-                            ]}
-                            hint={{
-                                standard: __('Cloud capture, Mirror N1, editing and essential courses.'),
-                                pro: __('Includes Mirror N2, delta recertification, SSO, MCP server, web copilot and AI roleplay.'),
-                                enterprise: __('Includes SCIM provisioning, automatic PII blur and desktop copilot.'),
-                            }[model.tier]}
-                        />
-                    )}
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="price">{pack ? __('Price of the pack') : __('Price per Creator seat')} ({code})</Label>
-                        <input
-                            id="price"
-                            inputMode="decimal"
-                            required
-                            value={model.price}
-                            onChange={set('price')}
-                            className="h-9 w-full rounded-md border border-separator bg-surface px-3 text-sm tabular-nums focus:outline-none focus-visible:border-label-3"
-                        />
-                        <p className="text-xs text-muted-foreground">{model.price !== '' && price(toMinor(model.price, code), code)} {pack ? __('Paid once by the owner.') : __('The owner, the admins and the creators.')}</p>
-                    </div>
-                    {!pack && <div className="grid gap-1.5">
-                        <Label htmlFor="learner_seat_price">{__('Price per Learner seat')} ({code})</Label>
-                        <input
-                            id="learner_seat_price"
-                            inputMode="decimal"
-                            required
-                            value={model.learner_seat_price}
-                            onChange={set('learner_seat_price')}
-                            className="h-9 w-full rounded-md border border-separator bg-surface px-3 text-sm tabular-nums focus:outline-none focus-visible:border-label-3"
-                        />
-                        <p className="text-xs text-muted-foreground">{model.learner_seat_price !== '' && price(toMinor(model.learner_seat_price, code), code)} {__('The employees who follow the tutorials.')}</p>
-                    </div>}
-                    {!pack && <Field label={__('Member limit')} name="member_cap" type="number" min={0} step={1} value={model.member_cap} onChange={set('member_cap')} error={submission.error} placeholder={__('Unlimited')} hint={__('The seats one can buy, the owner aside: 149 for 150 seats. Empty for unlimited.')} />}
-                    {!pack && <Field label={__('Storage per Creator seat (GB)')} name="storage_cap_gb" type="number" min={0} step="any" value={model.storage_cap_gb} onChange={set('storage_cap_gb')} error={submission.error} placeholder={__('Unlimited')} hint={__('Pooled for the company. Empty for unlimited.')} />}
-                    <Field label={pack ? __('Credits of the pack') : __('Credits per Creator seat, per 30 days')} name="creator_credits" type="number" min={0} step={1} value={model.creator_credits} onChange={set('creator_credits')} error={submission.error} hint={pack ? __('Added once to the company’s credit.') : __('Pooled for the whole company every 30 days (including learners). What is left is not carried over.')}>{gauge(model.price, model.creator_credits)}</Field>
-                </div>
-            </Section>
             {!pack && (
-                <Section title={__('Included capabilities')}>
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs text-muted-foreground">
-                            {__('Defaults follow the selected plan tier. Toggle any capability to override it for this plan.')}
-                        </p>
-                        {Object.keys(model.feature_flags || {}).length > 0 && (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setModel({ ...model, feature_flags: {} })}
-                            >
-                                {__('Reset to tier defaults')}
-                            </Button>
-                        )}
-                    </div>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                        {planFeatureList().map((feat) => {
-                            const tierDefaults = PLAN_TIER_DEFAULTS[model.tier] || PLAN_TIER_DEFAULTS.standard;
-                            const defaultVal = Boolean(tierDefaults[feat.key]);
-                            const hasOverride = Object.prototype.hasOwnProperty.call(model.feature_flags || {}, feat.key);
-                            const checked = hasOverride ? Boolean(model.feature_flags[feat.key]) : defaultVal;
-                            const toggle = (next) => {
-                                const updated = { ...(model.feature_flags || {}) };
-                                if (next === defaultVal) {
-                                    delete updated[feat.key];
-                                } else {
-                                    updated[feat.key] = next;
-                                }
-                                setModel({ ...model, feature_flags: updated });
-                            };
-                            return (
-                                <label key={feat.key} className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-separator bg-surface px-3 py-2 text-sm">
-                                    <span className="min-w-0">
-                                        <span className="flex items-center gap-1.5 font-medium">
-                                            <span className="truncate">{feat.label}</span>
-                                            {hasOverride && <Badge variant="outline">{__('Override')}</Badge>}
-                                        </span>
-                                        <span className="block text-xs text-muted-foreground">{feat.hint}</span>
-                                    </span>
-                                    <Switch checked={checked} onCheckedChange={toggle} />
+                <ArtifactSubToolbar
+                    tabs={tabs}
+                    value={activeTab}
+                    onChange={setTab}
+                    ariaLabel={__('Plan sections')}
+                />
+            )}
+
+            {activeTab === 'overview' && (
+                <>
+                    <Section title={__('Details')}>
+                        {/* Status, put forward, title and icon on one line on a wide screen. */}
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                            <Choice
+                                id="status"
+                                label={__('Status')}
+                                value={String(model.status)}
+                                onValueChange={(value) => setModel({ ...model, status: Number(value) })}
+                                options={Object.entries(planStatusLabels()).map(([value, label]) => ({ value, label }))}
+                                hint={statusHints[model.status]}
+                            />
+                            <div className="grid min-w-0 content-start gap-1.5">
+                                <Label htmlFor="is_featured">{__('Featured')}</Label>
+                                <label className="flex h-9 min-w-0 items-center justify-between gap-2 rounded-md border border-separator bg-surface px-3 text-sm">
+                                    <span className="min-w-0 truncate text-label-2">{__('On the page of plans')}</span>
+                                    <Switch id="is_featured" className="shrink-0" checked={model.is_featured} onCheckedChange={(is_featured) => setModel({ ...model, is_featured })} />
                                 </label>
-                            );
-                        })}
+                            </div>
+                            <Field label={__('Title')} name="title" value={model.title} onChange={set('title')} error={submission.error} required maxLength={255} />
+                            <Field label={__('Icon')} name="icon" value={model.icon} onChange={set('icon')} error={submission.error} hint={__('The name of a Tabler icon, or SVG code.')} />
+                            <div className="grid gap-1.5 sm:col-span-2 lg:col-span-4">
+                                <Label htmlFor="description">{__('Description')}</Label>
+                                <Textarea id="description" rows={2} value={model.description} onChange={set('description')} />
+                            </div>
+                            <div className="grid gap-1.5 sm:col-span-2 lg:col-span-4">
+                                <Label htmlFor="features">{__('What the plan includes')}</Label>
+                                <Textarea id="features" rows={3} value={model.features} onChange={set('features')} placeholder={__('Support by e-mail, -Dedicated account manager')} />
+                                <p className="text-xs text-muted-foreground">{__('Separated by commas. A dash before a line shows it as not included.')}</p>
+                            </div>
+                        </div>
+                    </Section>
+                    <Section title={__('Price and limits')}>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <Choice
+                                id="billing_cycle"
+                                label={__('Billing cycle')}
+                                value={model.billing_cycle}
+                                onValueChange={(billing_cycle) => setModel({ ...model, billing_cycle })}
+                                options={['monthly', 'yearly', 'one-time'].map((value) => ({ value, label: billingCycleLabels()[value] }))}
+                                hint={{ monthly: __('Renews every 30 days.'), yearly: __('Renews every 365 days.'), 'one-time': __('Paid once: its credits are added to the company’s, and do not expire.') }[model.billing_cycle]}
+                            />
+                            {!pack && (
+                                <div className="grid content-start gap-1.5">
+                                    <Choice
+                                        id="tier"
+                                        label={__('Plan tier')}
+                                        value={model.tier}
+                                        onValueChange={(tier) => setModel((now) => ({ ...now, tier }))}
+                                        options={[
+                                            { value: 'standard', label: __('Standard') },
+                                            { value: 'pro', label: __('Pro') },
+                                            { value: 'enterprise', label: __('Enterprise') },
+                                        ]}
+                                        hint={__('Used as a visual tier label and starting preset. Fine-tune every module in the next tabs.')}
+                                    />
+                                    <div>
+                                        <Button type="button" variant="outline" size="sm" onClick={() => applyTierPreset(model.tier)}>
+                                            {__('Apply tier preset to modules & quotas')}
+                                        </Button>
+                                    </div>
+                                </div>
+                            )}
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="price">{pack ? __('Price of the pack') : __('Price per Creator seat')} ({code})</Label>
+                                <input
+                                    id="price"
+                                    inputMode="decimal"
+                                    required
+                                    value={model.price}
+                                    onChange={set('price')}
+                                    className="h-9 w-full rounded-md border border-separator bg-surface px-3 text-sm tabular-nums focus:outline-none focus-visible:border-label-3"
+                                />
+                                <p className="text-xs text-muted-foreground">{model.price !== '' && price(toMinor(model.price, code), code)} {pack ? __('Paid once by the owner.') : __('The owner, the admins and the creators.')}</p>
+                            </div>
+                            {!pack && <div className="grid gap-1.5">
+                                <Label htmlFor="learner_seat_price">{__('Price per Learner seat')} ({code})</Label>
+                                <input
+                                    id="learner_seat_price"
+                                    inputMode="decimal"
+                                    required
+                                    value={model.learner_seat_price}
+                                    onChange={set('learner_seat_price')}
+                                    className="h-9 w-full rounded-md border border-separator bg-surface px-3 text-sm tabular-nums focus:outline-none focus-visible:border-label-3"
+                                />
+                                <p className="text-xs text-muted-foreground">{model.learner_seat_price !== '' && price(toMinor(model.learner_seat_price, code), code)} {__('The employees who follow the tutorials.')}</p>
+                            </div>}
+                            {!pack && <Field label={__('Member limit')} name="member_cap" type="number" min={0} step={1} value={model.member_cap} onChange={set('member_cap')} error={submission.error} placeholder={__('Unlimited')} hint={__('The seats one can buy, the owner aside: 149 for 150 seats. Empty for unlimited.')} />}
+                            {!pack && <Field label={__('Storage per Creator seat (GB)')} name="storage_cap_gb" type="number" min={0} step="any" value={model.storage_cap_gb} onChange={set('storage_cap_gb')} error={submission.error} placeholder={__('Unlimited')} hint={__('Pooled for the company. Empty for unlimited.')} />}
+                            <Field label={pack ? __('Credits of the pack') : __('Credits per Creator seat, per 30 days')} name="creator_credits" type="number" min={0} step={1} value={model.creator_credits} onChange={set('creator_credits')} error={submission.error} hint={pack ? __('Added once to the company’s credit.') : __('Pooled for the whole company every 30 days (including learners). What is left is not carried over.')}>{gauge(model.price, model.creator_credits)}</Field>
+                        </div>
+                    </Section>
+                </>
+            )}
+
+            {!pack && activeTab === 'modules' && (
+                <div className="grid gap-4">
+                    <Section
+                        title={__('Included modules & capabilities')}
+                        description={__('Choose exactly which product modules and AI capabilities belong to this plan. Locked modules appear with a padlock and an upgrade screen.')}
+                        action={(
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Button type="button" variant="outline" size="sm" onClick={enableAllFeatures}>
+                                    {__('Enable all')}
+                                </Button>
+                                <Button type="button" variant="outline" size="sm" onClick={() => applyTierPreset(model.tier)}>
+                                    {__('Reset to tier defaults')}
+                                </Button>
+                            </div>
+                        )}
+                    >
+                        <p className="text-xs text-muted-foreground">
+                            {__(':enabled of :total modules and capabilities active on this plan.', { enabled: enabledCount, total: totalCount })}
+                        </p>
+                    </Section>
+                    {planModuleGroups().map((group) => renderToggleGroup('modules', group))}
+                    {planCapabilityGroups().map((group) => renderToggleGroup('capabilities', group))}
+                </div>
+            )}
+
+            {!pack && activeTab === 'quotas' && (
+                <Section
+                    title={__('Module quotas')}
+                    description={__('Leave a quota empty for unlimited usage (within workspace credits). Set to 0 to block creation.')}
+                >
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        {planQuotaList().map((q) => (
+                            <Field
+                                key={q.key}
+                                label={q.label}
+                                name={`quota_${q.key}`}
+                                type="number"
+                                min={0}
+                                step={1}
+                                value={shown(model.config.quotas?.[q.key])}
+                                onChange={(e) => {
+                                    const raw = e.target.value;
+                                    setConfigSection('quotas', q.key, raw === '' ? null : Math.max(0, Number(raw)));
+                                }}
+                                placeholder={__('Unlimited')}
+                                hint={q.hint}
+                            />
+                        ))}
                     </div>
                 </Section>
             )}
+
+            {!pack && activeTab === 'models' && (
+                <Section
+                    title={__('Allowed AI models')}
+                    description={__('Grant every active platform model automatically, or cherry-pick specific models for this plan.')}
+                >
+                    <div className="grid gap-4">
+                        <Toggle
+                            label={__('All active platform models')}
+                            hint={__('When enabled, every new model added in Administration › Models becomes available on this plan automatically.')}
+                            checked={model.config.models === null}
+                            onChange={(all) => {
+                                const initialMap = {};
+                                for (const m of (aiModelsData?.data || [])) {
+                                    if (m.enabled) initialMap[m.key] = true;
+                                }
+                                setModel((now) => ({
+                                    ...now,
+                                    config: {
+                                        ...now.config,
+                                        models: all ? null : initialMap,
+                                    },
+                                }));
+                            }}
+                        />
+                        {model.config.models !== null && (
+                            aiModelsLoading && !aiModelsData ? (
+                                <Loading />
+                            ) : groupedAiModels.length === 0 ? (
+                                <p className="text-sm text-muted-foreground">{__('No AI model configured yet.')}</p>
+                            ) : (
+                                <div className="grid gap-5">
+                                    {groupedAiModels.map(([type, items]) => (
+                                        <div key={type} className="grid gap-2">
+                                            <h3 className="text-xs font-semibold uppercase tracking-wide text-label-3">
+                                                {modelTypeLabels()[type] || type}
+                                            </h3>
+                                            <div className="grid gap-2 sm:grid-cols-2">
+                                                {items.map((m) => {
+                                                    const checked = Boolean(model.config.models?.[m.key]);
+                                                    return (
+                                                        <label
+                                                            key={m.id || m.key}
+                                                            className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-separator bg-surface px-3 py-2 text-sm"
+                                                        >
+                                                            <span className="min-w-0">
+                                                                <span className="flex flex-wrap items-center gap-1.5 font-medium">
+                                                                    <span className="truncate">{m.label || m.name}</span>
+                                                                    {!m.enabled && <Badge variant="warning">{__('Disabled globally')}</Badge>}
+                                                                </span>
+                                                                <span className="block truncate font-mono text-xs text-muted-foreground">{m.key}</span>
+                                                            </span>
+                                                            <Switch
+                                                                checked={checked}
+                                                                onCheckedChange={(next) => setModel((now) => ({
+                                                                    ...now,
+                                                                    config: {
+                                                                        ...now.config,
+                                                                        models: { ...(now.config.models || {}), [m.key]: next },
+                                                                    },
+                                                                }))}
+                                                                aria-label={m.label || m.name}
+                                                            />
+                                                        </label>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )
+                        )}
+                    </div>
+                </Section>
+            )}
+
             {editing && !pack && (
                 <Section>
                     <label className="flex cursor-pointer items-start gap-3">
@@ -830,6 +1104,36 @@ export function SnapshotScreen() {
                                     </ul>
                                 )}
                             </Section>
+                            {snapshot.billing_cycle !== 'one-time' && snapshot.config && (
+                                <Section title={__('Included modules & capabilities')}>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {planFeatureList().map((feat) => {
+                                            const active = Boolean(snapshot.resolved_features?.[feat.key]);
+                                            return (
+                                                <Badge key={feat.key} variant={active ? 'success' : 'outline'} className={active ? '' : 'opacity-50 line-through'}>
+                                                    {feat.label}
+                                                </Badge>
+                                            );
+                                        })}
+                                    </div>
+                                    <dl className="mt-4 grid gap-3 border-t border-hairline pt-4 sm:grid-cols-2">
+                                        {planQuotaList().map((q) => (
+                                            <div key={q.key} className="min-w-0">
+                                                <dt className="text-xs text-muted-foreground">{q.label}</dt>
+                                                <dd className="text-sm font-medium">{unlimited(snapshot.config?.quotas?.[q.key])}</dd>
+                                            </div>
+                                        ))}
+                                        <div className="min-w-0">
+                                            <dt className="text-xs text-muted-foreground">{__('AI Models')}</dt>
+                                            <dd className="text-sm font-medium">
+                                                {snapshot.config?.models === null
+                                                    ? __('All active platform models')
+                                                    : __(':count selected models', { count: Object.values(snapshot.config.models || {}).filter(Boolean).length })}
+                                            </dd>
+                                        </div>
+                                    </dl>
+                                </Section>
+                            )}
                             <LatestOrders query={`plan_snapshot=${snapshot.id}`} />
                         </div>
                     </>

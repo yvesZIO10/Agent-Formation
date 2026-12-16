@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Agent\Infrastructure\MediaStore;
+use Billing\Application\Services\PlanEntitlements;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
@@ -54,6 +55,7 @@ class BrandKitRequestHandler extends ConversationApi implements RequestHandlerIn
         private EntityManagerInterface $em,
         private BrandKitExtractor $extractor,
         private MediaStore $store,
+        private ?PlanEntitlements $entitlements = null,
     ) {
     }
 
@@ -74,12 +76,14 @@ class BrandKitRequestHandler extends ConversationApi implements RequestHandlerIn
         if ($method === RequestMethod::GET->value) {
             // Creators read Brand Kit to apply it to Slides & Visuals; Admin/Owner manage it.
             $workspace = $this->ac->getGrantedWorkspace(Permission::TEAM_READ, $user, $wsId);
+            $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_BRAND_KIT);
 
             return new JsonResponse(['data' => BrandKitExtractor::normalize($workspace->getBrandKit(), $workspace)]);
         }
 
         // Modifying company-wide Brand Kit, extracting guidelines, or uploading brand assets is strictly Admin/Owner.
         $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_MANAGE, $user, $wsId);
+        $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_BRAND_KIT);
 
         if ($method === RequestMethod::PATCH->value) {
             $body = json_decode(json_encode($request->getParsedBody() ?? [], JSON_THROW_ON_ERROR), true);

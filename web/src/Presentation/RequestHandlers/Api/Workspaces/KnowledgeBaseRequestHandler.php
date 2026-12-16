@@ -6,6 +6,7 @@ namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Assistant\Application\OrganizationRoles;
 use Assistant\Application\WorkspaceKnowledge;
+use Billing\Application\Services\PlanEntitlements;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
@@ -23,6 +24,7 @@ class KnowledgeBaseRequestHandler extends ConversationApi implements RequestHand
         private WorkspaceAccessControl $ac,
         private WorkspaceKnowledge $knowledge,
         private OrganizationRoles $orgRoles,
+        private ?PlanEntitlements $entitlements = null,
     ) {
     }
 
@@ -31,6 +33,7 @@ class KnowledgeBaseRequestHandler extends ConversationApi implements RequestHand
         $user = $this->user($request);
         $wsId = (string) $request->getAttribute('id');
         $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $wsId);
+        $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_KNOWLEDGE_BASE);
         $wsRole = $this->ac->roleOf($user, $workspace)?->value ?? 'learner';
         $isCreator = in_array($wsRole, ['owner', 'admin', 'creator'], true);
         $query = $request->getQueryParams();
