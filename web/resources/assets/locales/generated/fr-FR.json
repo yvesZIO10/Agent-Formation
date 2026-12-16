@@ -9912,5 +9912,6 @@
   "Interactive cloud browser preview": "Aperçu interactif du navigateur cloud",
   "Blocked by Cloudflare or SSO? Record your already-signed-in Chrome tab directly instead.": "Bloqué par Cloudflare ou le SSO ? Filmez directement votre onglet Chrome déjà connecté.",
   "Click inside the preview and type directly on your keyboard, then save once signed in.": "Cliquez dans l’aperçu puis tapez directement au clavier, et enregistrez une fois connecté.",
-  "Chrome capture uploaded — ready in Creator Chat.": "Capture Chrome importée — prête dans le chat créateur."
+  "Chrome capture uploaded — ready in Creator Chat.": "Capture Chrome importée — prête dans le chat créateur.",
+  "Instant local capture, zero Cloudflare": "Capture locale instantanée, sans Cloudflare"
 }

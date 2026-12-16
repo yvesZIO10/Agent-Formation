@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Cpu, Download, Globe, HardDrive, MonitorSmartphone, PauseCircle, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Cpu, Download, Globe, HardDrive, Monitor, MonitorSmartphone, PauseCircle, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ActionMenuButton, ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader, useListTools } from '../common';
@@ -241,6 +241,7 @@ export function Workstations() {
     const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', path) : null), `${workspace.id}:${allowed ? '1' : '0'}`);
     const [pairOpen, setPairOpen] = useState(false);
     const [cloudConnectOpen, setCloudConnectOpen] = useState(false);
+    const [chromeCaptureOpen, setChromeCaptureOpen] = useState(false);
     const { store: agentStore, installer: agentInstaller } = boot.agent ?? {};
 
     // Live refresh every 15 seconds while viewing the supervision page.
@@ -263,6 +264,14 @@ export function Workstations() {
             description: __('Link a Windows PC with the agent installed'),
             testId: 'workstations-pair-pc',
             onSelect: () => setPairOpen(true),
+        },
+        {
+            key: 'chrome-tab-capture',
+            icon: Monitor,
+            label: __('Record a Chrome tab'),
+            description: __('Instant local capture, zero Cloudflare'),
+            testId: 'workstations-chrome-capture',
+            onSelect: () => setChromeCaptureOpen(true),
         },
         {
             key: 'cloud-site',
@@ -313,6 +322,8 @@ export function Workstations() {
                 workspace={workspace}
                 connectOpen={cloudConnectOpen}
                 onConnectOpenChange={setCloudConnectOpen}
+                chromeCaptureOpen={chromeCaptureOpen}
+                onChromeCaptureOpenChange={setChromeCaptureOpen}
                 hideConnectButton
             />
             <SupervisionStrip summary={data?.summary} />

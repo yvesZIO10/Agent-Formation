@@ -50882,3 +50882,6 @@ msgstr "Cliquez dans l’aperçu puis tapez directement au clavier, et enregistr
 
 msgid "Chrome capture uploaded — ready in Creator Chat."
 msgstr "Capture Chrome importée — prête dans le chat créateur."
+
+msgid "Instant local capture, zero Cloudflare"
+msgstr "Capture locale instantanée, sans Cloudflare"
