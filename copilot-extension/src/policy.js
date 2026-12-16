@@ -156,3 +156,61 @@ export function isSensitiveElement(el) {
 
   return false;
 }
+
+/**
+ * Converts Chrome `chrome.cookies.getAll()` records + active origin `localStorage` entries
+ * into Playwright-compatible `storageState` scoped strictly to `originUrl`'s host.
+ *
+ * @param {Array<Record<string, any>>} chromeCookies
+ * @param {string} originUrl
+ * @param {Array<{ name: string, value: string }>} [localStorageEntries]
+ * @returns {{ cookies: Array<Record<string, any>>, origins: Array<{ origin: string, localStorage: Array<{ name: string, value: string }> }> }}
+ */
+export function chromeCookiesToPlaywrightStorageState(chromeCookies, originUrl, localStorageEntries = []) {
+  let parsed;
+  try {
+    parsed = new URL(originUrl);
+  } catch {
+    return { cookies: [], origins: [] };
+  }
+  const targetHost = parsed.hostname.toLowerCase();
+  const cookies = [];
+
+  for (const c of Array.isArray(chromeCookies) ? chromeCookies : []) {
+    if (!c || typeof c.name !== 'string' || !c.name.trim() || typeof c.domain !== 'string') continue;
+    const rawDomain = c.domain.trim().toLowerCase();
+    const cleanDomain = rawDomain.replace(/^\.+/, '');
+    if (!cleanDomain.includes('.')) continue;
+    if (cleanDomain !== targetHost && !targetHost.endsWith(`.${cleanDomain}`)) continue;
+
+    const sameSite = (() => {
+      const ss = String(c.sameSite || '').toLowerCase();
+      if (ss === 'strict') return 'Strict';
+      if (ss === 'no_restriction' || ss === 'none') return 'None';
+      return 'Lax';
+    })();
+
+    cookies.push({
+      name: c.name,
+      value: String(c.value ?? ''),
+      domain: rawDomain,
+      path: typeof c.path === 'string' && c.path ? c.path : '/',
+      expires: typeof c.expirationDate === 'number' && Number.isFinite(c.expirationDate) ? c.expirationDate : -1,
+      httpOnly: Boolean(c.httpOnly),
+      secure: Boolean(c.secure),
+      sameSite,
+    });
+  }
+
+  const origins = [];
+  const cleanLs = (Array.isArray(localStorageEntries) ? localStorageEntries : [])
+    .filter((kv) => kv && typeof kv.name === 'string' && kv.name.length > 0 && typeof kv.value === 'string')
+    .slice(0, 120)
+    .map((kv) => ({ name: kv.name, value: kv.value }));
+
+  if (cleanLs.length > 0) {
+    origins.push({ origin: parsed.origin, localStorage: cleanLs });
+  }
+
+  return { cookies: cookies.slice(0, 200), origins };
+}

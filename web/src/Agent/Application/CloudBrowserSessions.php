@@ -203,6 +203,157 @@ final class CloudBrowserSessions
     }
 
     /**
+     * Imports an authenticated browser `storageState` directly from the user's real Chrome
+     * (via DemoBox Chrome Extension 1-click sync or workspace API), bypassing slow remote login.
+     * Cookies & localStorage entries are strictly filtered to `$targetUrl`'s domain, encrypted
+     * with WrappedDek + workspace AAD (30-day TTL), and never expose passwords.
+     *
+     * @param array<string,mixed> $rawState
+     */
+    public function importStorageState(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        string $targetUrl,
+        array $rawState,
+        ?string $label = null,
+    ): CloudBrowserSessionEntity {
+        $this->entitlements->assertEnabled($workspace, PlanEntitlements::FEATURE_CLOUD_CAPTURE);
+
+        $domain = self::extractDomain($targetUrl);
+        $sanitized = self::sanitizeImportedStorageState($rawState, $domain);
+        $cookieCount = count($sanitized['cookies']);
+        $originEntries = 0;
+        foreach ($sanitized['origins'] as $origin) {
+            $originEntries += count($origin['localStorage']);
+        }
+        if ($cookieCount === 0 && $originEntries === 0) {
+            throw new InvalidArgumentException(
+                "Aucun cookie ou état de session valide n’a été trouvé pour {$domain}. Vérifiez que vous êtes connecté dans cet onglet.",
+            );
+        }
+
+        $entity = new CloudBrowserSessionEntity($workspace, $user, $domain, trim($targetUrl), $label);
+        $this->encryptAndStore($entity, $sanitized, $cookieCount);
+        $this->em->persist($entity);
+        $this->em->flush();
+
+        $this->audit->recordBestEffort(
+            'cloud_browser_session.imported_from_chrome',
+            'success',
+            'user',
+            (string) $user->getId(),
+            'cloud_browser_session',
+            (string) $entity->getId(),
+            (string) $workspace->getId(),
+            ['domain' => $domain, 'cookie_count' => $cookieCount, 'storage_keys' => $originEntries],
+        );
+
+        return $entity;
+    }
+
+    /**
+     * Sanitizes a Playwright-format `storageState` array (`cookies` + `origins`) so ONLY state
+     * scoped to `$targetDomain` is retained and total payload stays bounded.
+     *
+     * @param array<string,mixed> $rawState
+     * @return array{cookies:list<array<string,mixed>>,origins:list<array{origin:string,localStorage:list<array{name:string,value:string}>}>}
+     */
+    public static function sanitizeImportedStorageState(array $rawState, string $targetDomain): array
+    {
+        $cleanDomain = strtolower(trim($targetDomain));
+        $cookies = [];
+        $rawCookies = is_array($rawState['cookies'] ?? null) ? $rawState['cookies'] : [];
+
+        foreach ($rawCookies as $item) {
+            if (!is_array($item) || count($cookies) >= 200) {
+                continue;
+            }
+            $name = trim((string) ($item['name'] ?? ''));
+            $value = is_string($item['value'] ?? null) ? $item['value'] : '';
+            $cookieDomain = strtolower(trim((string) ($item['domain'] ?? '')));
+            if ($name === '' || mb_strlen($name) > 256 || strlen($value) > 16384 || $cookieDomain === '') {
+                continue;
+            }
+            if (!self::cookieDomainMatchesTarget($cookieDomain, $cleanDomain)) {
+                continue;
+            }
+            $path = is_string($item['path'] ?? null) && $item['path'] !== '' ? $item['path'] : '/';
+            $sameSiteRaw = ucfirst(strtolower(trim((string) ($item['sameSite'] ?? 'Lax'))));
+            $sameSite = match ($sameSiteRaw) {
+                'Strict' => 'Strict',
+                'None', 'No_restriction', 'No-restriction' => 'None',
+                default => 'Lax',
+            };
+            $expires = isset($item['expires']) && is_numeric($item['expires']) ? (float) $item['expires'] : -1;
+
+            $cookies[] = [
+                'name' => $name,
+                'value' => $value,
+                'domain' => $cookieDomain,
+                'path' => mb_substr($path, 0, 512),
+                'expires' => $expires,
+                'httpOnly' => (bool) ($item['httpOnly'] ?? false),
+                'secure' => (bool) ($item['secure'] ?? true),
+                'sameSite' => $sameSite,
+            ];
+        }
+
+        $origins = [];
+        $rawOrigins = is_array($rawState['origins'] ?? null) ? $rawState['origins'] : [];
+        foreach ($rawOrigins as $originItem) {
+            if (!is_array($originItem) || count($origins) >= 5) {
+                continue;
+            }
+            $originUrl = trim((string) ($originItem['origin'] ?? ''));
+            $originHost = strtolower((string) (parse_url($originUrl, PHP_URL_HOST) ?? ''));
+            if ($originHost === '' || !self::cookieDomainMatchesTarget($originHost, $cleanDomain)) {
+                continue;
+            }
+            $entries = [];
+            $rawLs = is_array($originItem['localStorage'] ?? null) ? $originItem['localStorage'] : [];
+            foreach ($rawLs as $kv) {
+                if (!is_array($kv) || count($entries) >= 120) {
+                    continue;
+                }
+                $k = is_string($kv['name'] ?? null) ? $kv['name'] : '';
+                $v = is_string($kv['value'] ?? null) ? $kv['value'] : '';
+                if ($k === '' || mb_strlen($k) > 256 || strlen($v) > 32768) {
+                    continue;
+                }
+                $entries[] = ['name' => $k, 'value' => $v];
+            }
+            if ($entries !== []) {
+                $origins[] = ['origin' => $originUrl, 'localStorage' => $entries];
+            }
+        }
+
+        $encoded = json_encode(['cookies' => $cookies, 'origins' => $origins]);
+        if (!is_string($encoded) || strlen($encoded) > 512 * 1024) {
+            throw new InvalidArgumentException('L’état de session importé est trop volumineux (512 Ko max).');
+        }
+
+        return ['cookies' => $cookies, 'origins' => $origins];
+    }
+
+    /**
+     * Verifies a cookie domain belongs to `$targetDomain` (exact match or valid registrable parent,
+     * rejecting unrelated domains and bare TLDs like `.com`).
+     */
+    public static function cookieDomainMatchesTarget(string $cookieDomain, string $targetDomain): bool
+    {
+        $c = ltrim(strtolower(trim($cookieDomain)), '.');
+        $t = ltrim(strtolower(trim($targetDomain)), '.');
+        if ($c === '' || $t === '' || !str_contains($c, '.')) {
+            return false;
+        }
+        if ($c === $t) {
+            return true;
+        }
+
+        return str_ends_with($t, '.' . $c);
+    }
+
+    /**
      * Encrypts a Playwright `storageState` array at rest using a fresh 32-byte DEK
      * wrapped by `KeyEncryptionKeyProviderInterface` with workspace-bound AAD.
      *

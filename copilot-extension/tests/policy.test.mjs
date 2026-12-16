@@ -8,6 +8,7 @@ import {
   isHostAllowed,
   sanitizeUrlForCopilot,
   isSensitiveElement,
+  chromeCookiesToPlaywrightStorageState,
 } from '../src/policy.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -83,4 +84,26 @@ test('content.js enforces full sensitive-element protection (cc-number, iban, da
 
   const sidepanelHtml = fs.readFileSync(path.resolve(__dirname, '../src/sidepanel.html'), 'utf8');
   assert.ok(sidepanelHtml.includes('Mon compte'), 'sidepanel.html must direct all roles to Mon compte > Sécurité & accès');
+});
+
+test('chromeCookiesToPlaywrightStorageState scopes cookies strictly to target domain and normalizes sameSite', () => {
+  const state = chromeCookiesToPlaywrightStorageState(
+    [
+      { name: 'sid', value: 'abc', domain: '.app.acme.com', path: '/', httpOnly: true, secure: true, sameSite: 'no_restriction', expirationDate: 1900000000 },
+      { name: 'root', value: 'xyz', domain: 'acme.com', path: '/', httpOnly: false, secure: true, sameSite: 'strict' },
+      { name: 'other', value: 'steal', domain: 'demobox.yves-sieni.com', path: '/' },
+      { name: 'tld', value: 'bad', domain: '.com', path: '/' },
+    ],
+    'https://app.acme.com/dashboard?secret=1',
+    [{ name: 'theme', value: 'dark' }],
+  );
+
+  assert.equal(state.cookies.length, 2);
+  assert.equal(state.cookies[0].name, 'sid');
+  assert.equal(state.cookies[0].sameSite, 'None');
+  assert.equal(state.cookies[1].name, 'root');
+  assert.equal(state.cookies[1].sameSite, 'Strict');
+  assert.equal(state.origins.length, 1);
+  assert.equal(state.origins[0].origin, 'https://app.acme.com');
+  assert.equal(state.origins[0].localStorage[0].name, 'theme');
 });

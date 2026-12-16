@@ -55,6 +55,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         // Lot 12, PR 12.1 & 12.2: Cloud Capture Web encrypted browser sessions & capture engine.
         'GET /api/workspaces/[uuid:id]/cloud-sessions',
         'POST /api/workspaces/[uuid:id]/cloud-sessions',
+        'POST /api/workspaces/[uuid:id]/cloud-sessions/import',
         'POST /api/workspaces/[uuid:id]/cloud-sessions/[uuid:csid]/action',
         'POST /api/workspaces/[uuid:id]/cloud-sessions/[uuid:csid]/capture',
         'POST /api/workspaces/[uuid:id]/cloud-sessions/[uuid:csid]/run',
@@ -524,6 +525,8 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/copilot/ext/config',
         'POST /api/copilot/ext/resolve',
         'POST /api/copilot/ext/feedback',
+        'POST /api/copilot/ext/cloud-session',
+        'POST /api/copilot/ext/captures',
         // Lot 15, PR 15.2: Public OAuth 2.1 + PKCE discovery, RFC 7591 client registration & token exchange (verified in McpOAuth21Test).
         'GET /.well-known/oauth-protected-resource',
         'GET /.well-known/oauth-authorization-server',
