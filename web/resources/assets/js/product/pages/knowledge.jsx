@@ -823,12 +823,12 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat,
                         )}
                     </div>
                     {item && (
-                        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-6 pb-2.5">
+                        <div className="flex min-w-0 flex-nowrap items-center justify-between gap-2 px-6 pb-2.5">
                             {!readOnly ? (
-                                <div className="-mb-2.5 flex min-w-0 items-center gap-1">
+                                <div className="-mb-2.5 flex min-w-0 shrink-0 items-center gap-1">
                                     {[
-                                        ['details', __('Settings & content')],
-                                        ['chunks', `${__('RAG chunks')} (${item.chunks?.length || 0})`],
+                                        ['details', __('Settings')],
+                                        ['chunks', `RAG (${item.chunks?.length || 0})`],
                                     ].map(([key, label]) => (
                                         <button
                                             key={key}

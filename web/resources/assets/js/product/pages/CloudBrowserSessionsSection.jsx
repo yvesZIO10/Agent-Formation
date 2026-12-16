@@ -389,6 +389,8 @@ export function CloudBrowserSessionsSection({
     workspace,
     connectOpen = false,
     onConnectOpenChange,
+    chromeCaptureOpen: externalChromeCaptureOpen = false,
+    onChromeCaptureOpenChange,
     hideConnectButton = false,
 }) {
     const navigate = useNavigate();
@@ -399,6 +401,19 @@ export function CloudBrowserSessionsSection({
     const [prefillUrl, setPrefillUrl] = useState('');
     const [prefillLabel, setPrefillLabel] = useState('');
     const [resumeSession, setResumeSession] = useState(null);
+
+    useEffect(() => {
+        if (externalChromeCaptureOpen) {
+            setChromeCaptureOpen(true);
+        }
+    }, [externalChromeCaptureOpen]);
+
+    const handleChromeCaptureOpenChange = (next) => {
+        setChromeCaptureOpen(next);
+        if (!next) {
+            onChromeCaptureOpenChange?.(false);
+        }
+    };
 
     const handleChromeRecorded = async (file, autoPrompt) => {
         try {
@@ -475,18 +490,18 @@ export function CloudBrowserSessionsSection({
                         {__('No password stored · Session encrypted for 30 days · 1-click revocation.')}
                     </p>
                 </div>
-                {!hideConnectButton && (
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Button type="button" variant="outline" onClick={() => setChromeCaptureOpen(true)} data-testid="cloud-section-chrome-capture">
-                            <Monitor className="size-4" aria-hidden />
-                            {__('Record a Chrome tab')}
-                        </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                    <Button type="button" variant="outline" onClick={() => setChromeCaptureOpen(true)} data-testid="cloud-section-chrome-capture">
+                        <Monitor className="size-4" aria-hidden />
+                        {__('Record a Chrome tab')}
+                    </Button>
+                    {!hideConnectButton && (
                         <Button type="button" onClick={() => openNew('', '')} data-testid="connect-cloud-site">
                             <Globe className="size-4" aria-hidden />
                             {__('Connect a website')}
                         </Button>
-                    </div>
-                )}
+                    )}
+                </div>
             </div>
 
             {loading && !data && <Loading />}
@@ -575,7 +590,7 @@ export function CloudBrowserSessionsSection({
             />
             <ChromeTabCaptureDialog
                 open={chromeCaptureOpen}
-                onOpenChange={setChromeCaptureOpen}
+                onOpenChange={handleChromeCaptureOpenChange}
                 onRecorded={handleChromeRecorded}
             />
         </section>
