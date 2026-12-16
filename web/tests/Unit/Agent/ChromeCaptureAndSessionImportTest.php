@@ -93,7 +93,7 @@ final class ChromeCaptureAndSessionImportTest extends TestCase
         self::assertSame('erp.acme.com/invoices/42', $steps[1]['url']);
 
         $md = ExtensionCaptureIngestor::formatStepsMarkdown('Démo ERP', 'erp.acme.com', $steps);
-        self::assertStringContainsString('[00:05] **click** « Valider la facture » · point `[0.426, 1.000]`', $md);
+        self::assertStringContainsString('`[00:05]` **click** « Valider la facture » · point `[0.426, 1.000]`', $md);
         self::assertStringNotContainsString('secret123', $md);
     }
 }
