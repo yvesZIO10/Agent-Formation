@@ -6,6 +6,7 @@ namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Assistant\Application\LearnerAssistant;
 use Billing\Application\Services\Credits;
+use Billing\Application\Services\PlanEntitlements;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Easy\Http\Message\RequestMethod;
@@ -44,6 +45,7 @@ class AssistantRequestHandler extends WorkspaceApi implements RequestHandlerInte
         private Connection $db,
         private Credits $credits,
         private PersistentRateLimiter $limiter,
+        private ?PlanEntitlements $entitlements = null,
     ) {
     }
 
@@ -53,6 +55,7 @@ class AssistantRequestHandler extends WorkspaceApi implements RequestHandlerInte
         $user = $request->getAttribute(UserEntity::class);
         // A member of the company, or a buyer of one of its courses on the market place (lot 7, PR 5).
         $workspace = $this->ac->getLearningWorkspace($user, $request->getAttribute('id'));
+        $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_LEARNER_ASSISTANT);
 
         if ($request->getMethod() === RequestMethod::GET->value) {
             return new JsonResponse([

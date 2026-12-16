@@ -70,7 +70,9 @@ class RoleplayAttempts
             ];
         }
 
-        $maxAttempts = min($scenario->getMaxAttempts(), RoleplayScenarioEntity::MAX_ATTEMPTS_CAP);
+        $planQuota = $this->entitlements->quota($workspace, PlanEntitlements::QUOTA_ROLEPLAY_ATTEMPTS_PER_LEARNER);
+        $hardCap = $planQuota !== null ? min($planQuota, RoleplayScenarioEntity::MAX_ATTEMPTS_CAP) : RoleplayScenarioEntity::MAX_ATTEMPTS_CAP;
+        $maxAttempts = min($scenario->getMaxAttempts(), $hardCap);
         $maxMinutes = min($scenario->getMaxMinutes(), RoleplayScenarioEntity::MAX_MINUTES_CAP);
         $attempts = $this->attemptsFor($scenario, $user);
         $used = count($attempts);
@@ -127,7 +129,16 @@ class RoleplayAttempts
             throw new InvalidArgumentException('Aucun scénario n’est configuré pour cette mise en situation orale.');
         }
 
-        $maxAttempts = min($scenario->getMaxAttempts(), RoleplayScenarioEntity::MAX_ATTEMPTS_CAP);
+        $planQuota = $this->entitlements->quota($workspace, PlanEntitlements::QUOTA_ROLEPLAY_ATTEMPTS_PER_LEARNER);
+        if ($planQuota === 0) {
+            throw new \Billing\Domain\Exceptions\FeatureNotIncludedException(
+                PlanEntitlements::QUOTA_ROLEPLAY_ATTEMPTS_PER_LEARNER,
+                PlanEntitlements::TIER_PRO,
+                'Votre forfait actuel autorise 0 essai de mise en situation orale.',
+            );
+        }
+        $hardCap = $planQuota !== null ? min($planQuota, RoleplayScenarioEntity::MAX_ATTEMPTS_CAP) : RoleplayScenarioEntity::MAX_ATTEMPTS_CAP;
+        $maxAttempts = min($scenario->getMaxAttempts(), $hardCap);
         $maxMinutes = min($scenario->getMaxMinutes(), RoleplayScenarioEntity::MAX_MINUTES_CAP);
 
         $existing = $this->attemptsFor($scenario, $user);

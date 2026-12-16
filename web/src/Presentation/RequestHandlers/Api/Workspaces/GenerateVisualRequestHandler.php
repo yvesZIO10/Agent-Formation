@@ -6,6 +6,7 @@ namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Ai\Application\VisualGeneratorService;
 use Billing\Application\Services\Credits;
+use Billing\Application\Services\PlanEntitlements;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
@@ -32,6 +33,7 @@ class GenerateVisualRequestHandler extends ConversationApi implements RequestHan
         private WorkspaceAccessControl $ac,
         private VisualGeneratorService $generator,
         private Credits $credits,
+        private ?PlanEntitlements $entitlements = null,
     ) {
     }
 
@@ -40,6 +42,7 @@ class GenerateVisualRequestHandler extends ConversationApi implements RequestHan
         $user = $this->user($request);
         $workspace = $this->workspace($this->ac, $request);
         $this->ensureSubscribed($workspace);
+        $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_MEDIA_GENERATION);
         $this->credits->assertCanConsume($workspace, null, $user->getId());
 
         $body = json_decode((string) json_encode($request->getParsedBody() ?? []), true);

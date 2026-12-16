@@ -84,7 +84,7 @@ class CopilotExtensionRequestHandler implements RequestHandlerInterface
                     'auto_pii_blur' => $autoPiiBlur,
                     'allowed_domains' => $workspace->getCopilotAllowedDomains(),
                     'token_label' => $token->getLabel(),
-                    'can_capture' => $canCreate,
+                    'can_capture' => $canCreate && $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_CHROME_CAPTURE),
                     'cloud_capture_enabled' => $canCreate && $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_CLOUD_CAPTURE),
                 ],
             ]);
@@ -112,6 +112,8 @@ class CopilotExtensionRequestHandler implements RequestHandlerInterface
                 $ingested = $this->captures->ingest($workspace, $user, $video, $targetUrl, $title, $stepsRaw);
 
                 return $this->json(['data' => $ingested], StatusCode::CREATED);
+            } catch (FeatureNotIncludedException $e) {
+                return $this->json(['message' => ProviderNames::hide($e->getMessage()), 'code' => 'feature_not_included'], StatusCode::FORBIDDEN);
             } catch (InvalidArgumentException $e) {
                 return $this->json(['message' => ProviderNames::hide($e->getMessage())], StatusCode::UNPROCESSABLE_ENTITY);
             } catch (RuntimeException $e) {

@@ -2414,15 +2414,30 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
         setActive(open ? choosable[0] ?? -1 : -1);
     }, [open, slash, plus]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    const { hasFeature: sessionHasFeature } = useSession() || {};
+    const canUse = (key) => (typeof sessionHasFeature === 'function' ? sessionHasFeature(key) : true);
+
     const choose = (item) => {
         setPlus(false);
         if (item.action === 'files') {
             picker.current?.click();
         } else if (item.action === 'chrome-capture') {
+            if (!canUse('chrome_capture')) {
+                toast.error(__('Direct Chrome capture is not included in your current plan.'));
+                return;
+            }
             setChromeCaptureOpen(true);
         } else if (item.action === 'video-url') {
+            if (!canUse('chrome_capture')) {
+                toast.error(__('Video URL import is not included in your current plan.'));
+                return;
+            }
             setVideoUrlOpen(true);
         } else if (item.action === 'knowledge') {
+            if (!canUse('knowledge_base')) {
+                toast.error(__('Knowledge Base is not included in your current plan.'));
+                return;
+            }
             setKbOpen(true);
         } else if (item.action === 'brand-kit') {
             navigate('/app/brand-kit');

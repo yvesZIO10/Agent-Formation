@@ -112,6 +112,16 @@ class WorkspaceKnowledge
     ) {
     }
 
+    /** Counts all Knowledge Base items (documents, SOPs, presentations, URLs, assets) in this workspace. */
+    public function countItems(WorkspaceEntity $workspace): int
+    {
+        return (int) $this->db->fetchOne(
+            'SELECT COUNT(*) FROM kb_item WHERE workspace_id = ?',
+            [$workspace->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY],
+        );
+    }
+
     /**
      * Full dashboard overview for the Knowledge Base UI: stats, folders, filtered items, creators, and tags.
      *

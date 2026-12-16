@@ -55,12 +55,16 @@ class AiModels
      */
     public function offeredTo(WorkspaceEntity $workspace, ?string $type = null): array
     {
-        $plan = $workspace->getEntitledSubscription()?->getPlan()->getPlan();
+        $snapshot = $workspace->getEntitledSubscription()?->getPlan();
+        $plan = $snapshot?->getPlan();
         $planId = $plan === null ? null : (string) $plan->getId();
+        $planConfig = $snapshot?->getResolvedConfig();
 
         return array_values(array_filter(
             $this->all(),
-            static fn(AiModelEntity $m): bool => $m->isOfferedTo($planId) && ($type === null || $m->getType() === $type),
+            static fn(AiModelEntity $m): bool => $m->isOfferedTo($planId)
+                && ($planConfig === null || $planConfig->allowsModel($m->getModelKey()))
+                && ($type === null || $m->getType() === $type),
         ));
     }
 

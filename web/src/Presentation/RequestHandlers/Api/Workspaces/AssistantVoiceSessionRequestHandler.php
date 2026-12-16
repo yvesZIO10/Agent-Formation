@@ -6,6 +6,7 @@ namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Billing\Application\Services\Credits;
 use Billing\Application\Services\LiveVoices;
+use Billing\Application\Services\PlanEntitlements;
 use Assistant\Application\LearnerAssistant;
 use Conversation\Infrastructure\LiveSessions;
 use Doctrine\DBAL\Connection;
@@ -41,6 +42,7 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
         private Connection $db,
         private Credits $credits,
         private LiveVoices $voices,
+        private ?PlanEntitlements $entitlements = null,
     ) {
     }
 
@@ -49,6 +51,8 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
         $workspace = $this->ac->getLearningWorkspace($user, $request->getAttribute('id'));
+        $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_LEARNER_ASSISTANT);
+        $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_VOICE_MODE);
         // Crédit unifié: no voice opens for a company with no credit left (402, credits_exhausted).
         $this->credits->assertCanConsume($workspace, null, $user->getId());
         if ($workspace->getEntitledSubscription() === null) {

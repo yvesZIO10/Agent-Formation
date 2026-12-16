@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Agent\Domain\Entities\PairingCodeEntity;
+use Agent\Domain\Entities\WorkstationEntity;
+use Agent\Domain\ValueObjects\WorkstationStatus;
+use Billing\Application\Services\PlanEntitlements;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
@@ -34,6 +37,7 @@ class PairingCodesRequestHandler extends WorkspaceApi implements
         private Validator $validator,
         private EntityManagerInterface $em,
         private SecurityAuditTrail $audit,
+        private ?PlanEntitlements $entitlements = null,
     ) {
     }
 
@@ -46,6 +50,17 @@ class PairingCodesRequestHandler extends WorkspaceApi implements
             Permission::TRAINING_REQUEST,
             $user,
             $request->getAttribute('id')
+        );
+        $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_WORKSTATIONS);
+        $activeCount = (int) $this->em->getRepository(WorkstationEntity::class)->count([
+            'workspace' => $workspace,
+            'status' => WorkstationStatus::ACTIVE,
+        ]);
+        $this->entitlements?->assertWithinQuota(
+            $workspace,
+            PlanEntitlements::QUOTA_WORKSTATIONS_CAP,
+            $activeCount,
+            'postes Windows actifs',
         );
 
         $this->validator->validateRequest($request, [

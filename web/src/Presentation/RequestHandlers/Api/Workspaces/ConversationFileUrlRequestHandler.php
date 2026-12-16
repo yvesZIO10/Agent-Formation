@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Billing\Application\Services\PlanEntitlements;
 use Conversation\Application\ConversationTurns;
 use Conversation\Infrastructure\VideoUrlImporter;
 use Doctrine\ORM\EntityManagerInterface;
@@ -32,6 +33,7 @@ class ConversationFileUrlRequestHandler extends ConversationApi implements Reque
         private WorkspaceAccessControl $ac,
         private EntityManagerInterface $em,
         private VideoUrlImporter $importer,
+        private ?PlanEntitlements $entitlements = null,
     ) {
     }
 
@@ -40,6 +42,7 @@ class ConversationFileUrlRequestHandler extends ConversationApi implements Reque
         $workspace = $this->workspace($this->ac, $request);
         $conversation = $this->conversation($this->em, $request, $workspace);
         $this->ensureSubscribed($workspace);
+        $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_CHROME_CAPTURE);
 
         $body = json_decode((string) json_encode($request->getParsedBody()), true);
         $payload = is_array($body) ? $body : [];

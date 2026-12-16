@@ -6,6 +6,7 @@ namespace Conversation\Application\Tools;
 
 use Ai\Application\Agent\AgentContext;
 use Ai\Application\Agent\AgentToolInterface;
+use Billing\Application\Services\PlanEntitlements;
 use Conversation\Application\ConversationTool;
 use Conversation\Application\ToolRefusal;
 use Conversation\Application\VideoVisionJobs;
@@ -35,6 +36,7 @@ final class WatchVideoTool implements ConversationTool, AgentToolInterface
         private VideoVisionJobs $jobs,
         private EntityManagerInterface $em,
         private WorkspaceMembershipRepositoryInterface $memberships,
+        private ?PlanEntitlements $entitlements = null,
     ) {
     }
 
@@ -102,7 +104,14 @@ final class WatchVideoTool implements ConversationTool, AgentToolInterface
      */
     private function run(ConversationEntity $conversation, UserEntity $user, array $input): array
     {
-        $role = $this->memberships->roleOf($conversation->getWorkspace(), $user);
+        $workspace = $conversation->getWorkspace();
+        if ($this->entitlements !== null && !$this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_VIDEO_VISION)) {
+            throw new ToolRefusal(
+                'Le moteur de visionnage vidéo IA n’est pas inclus dans le forfait actuel.',
+                'Informe le créateur que le propriétaire de l’entreprise peut activer cette capacité dans Configuration › Abonnement.',
+            );
+        }
+        $role = $this->memberships->roleOf($workspace, $user);
         if ($role === null || $role === WorkspaceMembershipRole::LEARNER) {
             throw new RuntimeException('Seul un créateur de cet espace peut lancer le visionnage d’une vidéo.');
         }

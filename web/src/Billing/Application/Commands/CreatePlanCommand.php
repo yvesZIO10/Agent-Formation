@@ -41,6 +41,10 @@ class CreatePlanCommand
     public ?array $featureFlags = null;
     public bool $hasFeatureFlags = false;
 
+    /** @var array<string,mixed>|null */
+    public ?array $config = null;
+    public bool $hasConfig = false;
+
     /**
      * @param string $title
      * @param int $price

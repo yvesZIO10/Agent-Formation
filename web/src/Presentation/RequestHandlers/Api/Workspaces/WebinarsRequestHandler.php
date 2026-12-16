@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Billing\Application\Services\Credits;
+use Billing\Application\Services\PlanEntitlements;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
@@ -51,6 +52,7 @@ class WebinarsRequestHandler extends WorkspaceApi implements RequestHandlerInter
         private WebinarDeckService $deckService,
         private WebinarBroadcastService $broadcast,
         private Credits $credits,
+        private ?PlanEntitlements $entitlements = null,
     ) {
     }
 
@@ -59,6 +61,7 @@ class WebinarsRequestHandler extends WorkspaceApi implements RequestHandlerInter
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
         $workspace = $this->ac->getGrantedWorkspace(Permission::TRAINING_REQUEST, $user, $request->getAttribute('id'));
+        $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_LIVE_AGENTS);
 
         $method = $request->getMethod();
         $wid = $request->getAttribute('wid');
@@ -66,6 +69,12 @@ class WebinarsRequestHandler extends WorkspaceApi implements RequestHandlerInter
 
         if ($wid === null) {
             if ($method === RequestMethod::POST->value) {
+                $this->entitlements?->assertWithinQuota(
+                    $workspace,
+                    PlanEntitlements::QUOTA_LIVE_AGENTS_CAP,
+                    count($this->webinars->list($workspace)),
+                    'agents live / webinaires',
+                );
                 $body = self::body($request);
                 try {
                     $created = $this->webinars->create($workspace, $user, $body);

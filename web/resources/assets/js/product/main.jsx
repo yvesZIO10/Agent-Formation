@@ -124,6 +124,7 @@ function LocaleScopeGate({ children }) {
 const page = (load, name) => lazy(() => importWithRetry(load).then((m) => ({ default: m[name] })));
 const Welcome = page(() => import('./pages/welcome'), 'Welcome');
 const AppShell = page(() => import('./shell'), 'AppShell');
+const PlanFeatureGate = page(() => import('./ui/plan-gate'), 'PlanFeatureGate');
 const Invitation = page(() => import('./pages/auth'), 'Invitation');
 const Login = page(() => import('./pages/auth'), 'Login');
 const Recovery = page(() => import('./pages/auth'), 'Recovery');
@@ -272,29 +273,29 @@ function App() {
                 <Route path="/app" element={<AppShell />}>
                     <Route index element={<Home />} />
                     <Route path="training" element={<Navigate to="/app/chat" replace />} />
-                    <Route path="knowledge" element={<KnowledgeBase />} />
-                    <Route path="brand-kit" element={<BrandKitPage />} />
-                    <Route path="knowledge/sop/:id" element={<SopStudioPage />} />
+                    <Route path="knowledge" element={<PlanFeatureGate feature="knowledge_base" title={__('Knowledge Base & SOPs')} description={__('Organize documents, SOP processes, presentations and RAG context for your teams.')}><KnowledgeBase /></PlanFeatureGate>} />
+                    <Route path="brand-kit" element={<PlanFeatureGate feature="brand_kit" title={__('Brand Kit')} description={__('Apply your company colors, typography and logo automatically to slides and visuals.')}><BrandKitPage /></PlanFeatureGate>} />
+                    <Route path="knowledge/sop/:id" element={<PlanFeatureGate feature="knowledge_base" title={__('Knowledge Base & SOPs')}><SopStudioPage /></PlanFeatureGate>} />
                     <Route path="sops" element={<Navigate to="/app/knowledge" replace />} />
-                    <Route path="sops/:id" element={<SopStudioPage />} />
-                    <Route path="live-agents" element={<LearnerLiveAgentsPage />} />
+                    <Route path="sops/:id" element={<PlanFeatureGate feature="knowledge_base" title={__('Knowledge Base & SOPs')}><SopStudioPage /></PlanFeatureGate>} />
+                    <Route path="live-agents" element={<PlanFeatureGate feature="live_agents" title={__('Live agents & webinars')} description={__('Launch real-time AI demo agents and interactive webinars for your teams.')}><LearnerLiveAgentsPage /></PlanFeatureGate>} />
                     <Route path="library" element={<Library />} />
-                    <Route path="courses" element={<Courses />} />
-                    <Route path="courses/:id" element={<Course />} />
-                    <Route path="courses/:id/preview" element={<CoursePreview />} />
-                    <Route path="webinars" element={<Webinars />} />
-                    <Route path="webinars/:id" element={<WebinarStudio />} />
-                    <Route path="webinars/:id/rehearsal" element={<WebinarLiveRoom dryRun />} />
-                    <Route path="demos" element={<Webinars />} />
-                    <Route path="demos/:id" element={<WebinarStudio />} />
-                    <Route path="demos/:id/rehearsal" element={<WebinarLiveRoom dryRun />} />
-                    <Route path="paths" element={<Paths />} />
-                    <Route path="paths/:id" element={<PathBuilder />} />
+                    <Route path="courses" element={<PlanFeatureGate feature="courses" title={__('Courses & quizzes')} description={__('Build structured courses, quizzes, certificates and learner tracking.')}><Courses /></PlanFeatureGate>} />
+                    <Route path="courses/:id" element={<PlanFeatureGate feature="courses" title={__('Courses & quizzes')}><Course /></PlanFeatureGate>} />
+                    <Route path="courses/:id/preview" element={<PlanFeatureGate feature="courses" title={__('Courses & quizzes')}><CoursePreview /></PlanFeatureGate>} />
+                    <Route path="webinars" element={<PlanFeatureGate feature="live_agents" title={__('Live agents & webinars')} description={__('Create interactive AI live agents, automated demos and public webinars.')}><Webinars /></PlanFeatureGate>} />
+                    <Route path="webinars/:id" element={<PlanFeatureGate feature="live_agents" title={__('Live agents & webinars')}><WebinarStudio /></PlanFeatureGate>} />
+                    <Route path="webinars/:id/rehearsal" element={<PlanFeatureGate feature="live_agents" title={__('Live agents & webinars')}><WebinarLiveRoom dryRun /></PlanFeatureGate>} />
+                    <Route path="demos" element={<PlanFeatureGate feature="live_agents" title={__('Live agents & webinars')}><Webinars /></PlanFeatureGate>} />
+                    <Route path="demos/:id" element={<PlanFeatureGate feature="live_agents" title={__('Live agents & webinars')}><WebinarStudio /></PlanFeatureGate>} />
+                    <Route path="demos/:id/rehearsal" element={<PlanFeatureGate feature="live_agents" title={__('Live agents & webinars')}><WebinarLiveRoom dryRun /></PlanFeatureGate>} />
+                    <Route path="paths" element={<PlanFeatureGate feature="paths" title={__('Learning paths')} description={__('Assemble courses into guided onboarding and certification paths.')}><Paths /></PlanFeatureGate>} />
+                    <Route path="paths/:id" element={<PlanFeatureGate feature="paths" title={__('Learning paths')}><PathBuilder /></PlanFeatureGate>} />
                     <Route path="catalogue" element={<Catalogue />} />
-                    <Route path="learn/paths/:id" element={<LearnPath />} />
+                    <Route path="learn/paths/:id" element={<PlanFeatureGate feature="paths" title={__('Learning paths')}><LearnPath /></PlanFeatureGate>} />
                     <Route path="learn/:id" element={<LearnCourse />} />
                     <Route path="my-courses" element={<MyCourses />} />
-                    <Route path="assistant" element={<Assistant />} />
+                    <Route path="assistant" element={<PlanFeatureGate feature="learner_assistant" title={__('Learner AI assistant')} description={__('Let employees ask instant questions grounded in your courses and procedures.')}><Assistant /></PlanFeatureGate>} />
                     <Route path="certificates" element={<MyCertificates />} />
                     <Route path="inspiration" element={<Inspiration />} />
                     <Route path="chat" element={<Chat />} />
@@ -307,7 +308,7 @@ function App() {
                         <Route path="invitations" element={<PeopleHub activeTab="invitations" />} />
                         <Route path="teams" element={<PeopleHub activeTab="teams" />} />
                         <Route path="roles" element={<PeopleHub activeTab="roles" />} />
-                        <Route path="workstations" element={<Workstations />} />
+                        <Route path="workstations" element={<PlanFeatureGate anyOf={['workstations', 'cloud_capture']} title={__('Workstations & Cloud capture')} description={__('Pair Windows workstations or connect isolated cloud browser sessions to record tutorials.')}><Workstations /></PlanFeatureGate>} />
                         <Route path="assignments" element={<FollowHub activeTab="assignments" />} />
                         <Route path="tracking" element={<FollowHub activeTab="tracking" />} />
                         <Route path="questions" element={<FollowHub activeTab="questions" />} />
@@ -316,9 +317,9 @@ function App() {
                         <Route path="value" element={<FollowHub activeTab="value" />} />
                         <Route path="copilot" element={<FollowHub activeTab="copilot" />} />
                         <Route path="roleplay-reviews" element={<FollowHub activeTab="roleplays" />} />
-                        <Route path="sales" element={<Sales />} />
+                        <Route path="sales" element={<PlanFeatureGate feature="marketplace_sales" title={__('Marketplace sales')} description={__('Publish paid courses to the marketplace and track payouts.')}><Sales /></PlanFeatureGate>} />
                         <Route path="company" element={<Company />} />
-                        <Route path="integrations" element={<Integrations />} />
+                        <Route path="integrations" element={<PlanFeatureGate feature="composio_integrations" title={__('External integrations')} description={__('Connect your CRM, calendar, Slack or Notion tools directly to DemoBox.')}><Integrations /></PlanFeatureGate>} />
                         <Route path="billing" element={<Billing />} />
                         <Route path="billing/plans" element={<Plans />} />
                         <Route path="billing/orders/:id/receipt" element={<Receipt />} />

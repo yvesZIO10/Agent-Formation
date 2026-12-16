@@ -2,7 +2,7 @@ import { createContext, Suspense, useCallback, useContext, useEffect, useRef, us
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-    Award, Banknote, Bell, BookMarked, BookOpen, BookOpenText, Building2, ChartNoAxesColumn, Check, ChevronRight, ChevronsUpDown, ClipboardList, CreditCard, Equal, Folder, FolderPlus, Gauge, GraduationCap, House, LibraryBig, Lightbulb, LogOut, Mail, MonitorSmartphone, MoreHorizontal, Palette, PanelLeft, Pencil, Pin, PinOff, Plus, Radio, Route as RouteIcon, Search, Settings, ShieldCheck, ShoppingBag, Sparkles, Trash2, UserRound, Users, UsersRound, X,
+    Award, Banknote, Bell, BookMarked, BookOpen, BookOpenText, Building2, ChartNoAxesColumn, Check, ChevronRight, ChevronsUpDown, ClipboardList, CreditCard, Equal, Folder, FolderPlus, Gauge, GraduationCap, House, LibraryBig, Lightbulb, Lock, LogOut, Mail, MonitorSmartphone, MoreHorizontal, Palette, PanelLeft, Pencil, Pin, PinOff, Plus, Radio, Route as RouteIcon, Search, Settings, ShieldCheck, ShoppingBag, Sparkles, Trash2, UserRound, Users, UsersRound, X,
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
@@ -116,13 +116,13 @@ function navigation(role, leads, view, isPersonal = false) {
         { entries: [
             ...home.entries,
             // The assistant of the learners, for every member (lot 7, PR 2).
-            { to: '/app/assistant', label: __('Assistant'), icon: Sparkles },
+            { to: '/app/assistant', label: __('Assistant'), icon: Sparkles, feature: 'learner_assistant' },
         ] },
         { entries: [
             { to: '/app/catalogue', label: __('Catalogue'), icon: BookOpen },
             { to: '/app/my-courses', label: __('My courses'), icon: BookMarked },
-            { to: '/app/live-agents', label: __('Live agents'), icon: Radio },
-            { to: '/app/knowledge', label: __('Knowledge Base'), icon: BookOpenText, match: ['/app/knowledge', '/app/sops'] },
+            { to: '/app/live-agents', label: __('Live agents'), icon: Radio, feature: 'live_agents' },
+            { to: '/app/knowledge', label: __('Knowledge Base'), icon: BookOpenText, match: ['/app/knowledge', '/app/sops'], feature: 'knowledge_base' },
             { to: '/app/certificates', label: __('My certificates'), icon: Award, end: true },
             // What one bought on the market place, outside the company (lot 6, palier 6, PR 3).
             { to: '/formations/mes-achats', label: __('My purchases'), icon: ShoppingBag },
@@ -136,11 +136,11 @@ function navigation(role, leads, view, isPersonal = false) {
         ] },
     ] : [
         { title: __('Create'), entries: [
-            canSeeTeams(role) && { to: '/app/courses', label: __('Courses'), icon: GraduationCap },
-            canSeeTeams(role) && { to: '/app/webinars', label: __('Live agents'), icon: Radio, match: ['/app/webinars', '/app/demos'] },
-            canSeeTeams(role) && { to: '/app/paths', label: __('Paths'), icon: RouteIcon },
-            canSeeTeams(role) && { to: '/app/knowledge', label: __('Knowledge Base'), icon: BookOpenText },
-            canSeeTeams(role) && { to: '/app/brand-kit', label: __('Brand Kit'), icon: Palette },
+            canSeeTeams(role) && { to: '/app/courses', label: __('Courses'), icon: GraduationCap, feature: 'courses' },
+            canSeeTeams(role) && { to: '/app/webinars', label: __('Live agents'), icon: Radio, match: ['/app/webinars', '/app/demos'], feature: 'live_agents' },
+            canSeeTeams(role) && { to: '/app/paths', label: __('Paths'), icon: RouteIcon, feature: 'paths' },
+            canSeeTeams(role) && { to: '/app/knowledge', label: __('Knowledge Base'), icon: BookOpenText, feature: 'knowledge_base' },
+            canSeeTeams(role) && { to: '/app/brand-kit', label: __('Brand Kit'), icon: Palette, feature: 'brand_kit' },
             canSeeTeams(role) && { to: '/app/library', label: __('Library'), icon: LibraryBig },
             canSeeTeams(role) && { to: '/app/inspiration', label: __('Inspiration'), icon: Lightbulb },
         ] },
@@ -271,7 +271,7 @@ export const entry = (active) => cn(
     active ? 'bg-fill-2 font-medium [&_svg]:text-label-1' : 'hover:bg-fill-1',
 );
 
-function Navigation({ role, leads, view, isPersonal, onNavigate }) {
+function Navigation({ role, leads, view, isPersonal, hasFeature, onNavigate }) {
     const { pathname } = useLocation();
     return (
         <nav className="grid grid-cols-1 gap-3" aria-label={__('Main menu')}>
@@ -281,18 +281,26 @@ function Navigation({ role, leads, view, isPersonal, onNavigate }) {
                 return (
                     <div key={group.title ?? index} className="grid grid-cols-1 gap-0.5" role={titled ? 'group' : undefined} aria-label={titled ? group.title : undefined}>
                         {titled && <p className="px-2.5 pb-1 text-[11.5px] font-medium text-label-3" aria-hidden>{group.title}</p>}
-                        {group.entries.map(({ to, label, icon: Icon, end, match }) => (
-                            <NavLink
-                                key={to}
-                                to={to}
-                                end={end}
-                                onClick={onNavigate}
-                                className={({ isActive }) => entry(isActive || Boolean(match?.some((m) => pathname === m || pathname.startsWith(`${m}/`))))}
-                            >
-                                <Icon aria-hidden />
-                                <span className="truncate">{label}</span>
-                            </NavLink>
-                        ))}
+                        {group.entries.map(({ to, label, icon: Icon, end, match, feature }) => {
+                            const locked = Boolean(!isPersonal && feature && hasFeature && !hasFeature(feature));
+                            return (
+                                <NavLink
+                                    key={to}
+                                    to={to}
+                                    end={end}
+                                    onClick={onNavigate}
+                                    data-locked={locked ? 'true' : undefined}
+                                    className={({ isActive }) => cn(
+                                        entry(isActive || Boolean(match?.some((m) => pathname === m || pathname.startsWith(`${m}/`)))),
+                                        locked && 'text-label-3',
+                                    )}
+                                >
+                                    <Icon aria-hidden />
+                                    <span className="truncate">{label}</span>
+                                    {locked && <Lock className="ml-auto !size-3.5 shrink-0 text-label-3" aria-label={__('Included in a higher plan')} />}
+                                </NavLink>
+                            );
+                        })}
                     </div>
                 );
             })}
@@ -948,7 +956,7 @@ function SidebarContent({ session, onNavigate, onCollapse }) {
             <ViewSwitcher user={user} role={realRole ?? role} leads={leads} view={view} choose={choose} onNavigate={onNavigate} />
             {company && canSeeTeams(role) && <NewConversation onNavigate={onNavigate} />}
             <div className="chat-scroll -mx-2 grid min-h-0 flex-1 grid-cols-1 content-start gap-4 overflow-x-hidden overflow-y-auto px-2">
-                <Navigation role={role} leads={leads} view={view} isPersonal={Boolean(session.workspace?.is_personal)} onNavigate={onNavigate} />
+                <Navigation role={role} leads={leads} view={view} isPersonal={Boolean(session.workspace?.is_personal)} hasFeature={session.hasFeature} onNavigate={onNavigate} />
                 {/* The conversations and their folders, for whoever may hold one: not a learner. */}
                 {company && canSeeTeams(role) && <Threads onNavigate={onNavigate} />}
             </div>
@@ -1415,9 +1423,17 @@ export function AppShell() {
     // When in Espace apprenant (or on a personal workspace), treat the user as a real `learner`
     // member of the company across the whole UI (matching the server-side `X-DemoBox-View: learner` rule).
     const effectiveRole = (view === 'learner' || user?.workspace?.is_personal) ? 'learner' : user?.workspace_role;
+    const planSnapshot = user?.workspace?.subscription?.is_entitled ? user.workspace.subscription.plan : null;
+    const planFeatures = planSnapshot?.feature_flags && typeof planSnapshot.feature_flags === 'object' ? planSnapshot.feature_flags : null;
+    const planQuotas = planSnapshot?.config?.quotas && typeof planSnapshot.config.quotas === 'object' ? planSnapshot.config.quotas : null;
+    const hasFeature = (key) => {
+        if (!key || !planFeatures) return true;
+        return Object.prototype.hasOwnProperty.call(planFeatures, key) ? Boolean(planFeatures[key]) : true;
+    };
+    const planQuota = (key) => (planQuotas && Object.prototype.hasOwnProperty.call(planQuotas, key) ? planQuotas[key] : null);
     // The teams this person leads: their tracking and their assignments (lot 6, palier 7, PR 4).
     const session = user
-        ? { user, role: effectiveRole, realRole: user.workspace_role, leads: user.team_leads ?? [], workspace: user.workspace, view, reload }
+        ? { user, role: effectiveRole, realRole: user.workspace_role, leads: user.team_leads ?? [], workspace: user.workspace, view, reload, planFeatures, planQuotas, hasFeature, planQuota }
         : null;
     const conversations = useThreads(session);
     const courseSplit = /^\/app\/learn\/(?!paths(?:\/|$))[^/]+$/.test(pathname)

@@ -114,6 +114,16 @@ class UpdatePlanRequestHandler extends PlanApi implements
                     : (is_object($payload->feature_flags) ? (array) $payload->feature_flags : null);
             }
 
+            if (property_exists($payload, 'config')) {
+                $cmd->hasConfig = true;
+                if ($payload->config === null) {
+                    $cmd->config = null;
+                } else {
+                    $decoded = json_decode((string) json_encode($payload->config), true);
+                    $cmd->config = is_array($decoded) ? $decoded : null;
+                }
+            }
+
             if (property_exists($payload, 'update_snapshots')) {
                 $cmd->updateSnapshots = (bool) $payload->update_snapshots;
             }
@@ -157,8 +167,8 @@ class UpdatePlanRequestHandler extends PlanApi implements
             'icon' => 'string',
             'features' => 'string',
             'tier' => 'string|in:standard,pro,enterprise',
-            'feature_flags' => 'array',
-            'config' => 'array',
+            'feature_flags' => 'array|nullable',
+            'config' => 'array|nullable',
             'update_snapshots' => 'boolean',
         ]);
     }
