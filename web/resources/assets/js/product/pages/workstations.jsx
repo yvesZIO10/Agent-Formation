@@ -1,17 +1,44 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Cpu, Download, Globe, HardDrive, Monitor, MonitorSmartphone, PauseCircle, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+    AlertTriangle,
+    ArrowUpRight,
+    CheckCircle2,
+    ChevronDown,
+    ChevronRight,
+    Cloud,
+    Cpu,
+    Download,
+    ExternalLink,
+    Globe,
+    HardDrive,
+    KeyRound,
+    Layers,
+    Lock,
+    Monitor,
+    MonitorSmartphone,
+    PauseCircle,
+    RefreshCw,
+    Shield,
+    Sparkles,
+    Trash2,
+    Wifi,
+    WifiOff,
+    X,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ActionMenuButton, ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader, useListTools } from '../common';
-import { api, boot, canManage, canSeeTeams, cn, dateTimeOf, useResource, useSubmit } from '../lib';
+import { ActionMenuButton, ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
+import { api, boot, canManage, canSeeTeams, cn, dateTimeOf, humanError, upload, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Input, Label, Textarea } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 import { PausedRequestCard } from '../ui/paused-request-card';
-import { ChromeAgentSection } from './ChromeAgentSection';
-import { CloudBrowserSessionsSection } from './CloudBrowserSessionsSection';
+import { ChromeAgentSetupDialog } from './ChromeAgentSetupDialog';
+import { ChromeTabCaptureDialog } from './ChromeTabCaptureDialog';
+import { formatSafeDate, LiveLoginDialog, statusMeta } from './CloudBrowserSessionsSection';
 
 const liveMeta = (liveStatus) => {
     switch (liveStatus) {
@@ -51,9 +78,7 @@ function PairWorkstation({ workspace, reload, open, onOpenChange }) {
     });
 
     useEffect(() => {
-        if (!pairing) {
-            return undefined;
-        }
+        if (!pairing) return undefined;
         const timer = setInterval(async () => {
             const { data } = await api('GET', path).catch(() => ({ data: [] }));
             if (data.some((item) => !pairing.known.includes(item.id))) {
@@ -101,23 +126,24 @@ const softwareLabels = () => ({ word: 'Word', excel: 'Excel', powerpoint: 'Power
 function ForbiddenList({ path, item, reload }) {
     const submission = useSubmit(async ({ actions }) => {
         await api('PUT', `${path}/${item.software}`, { actions: actions.split('\n') });
+        toast.success(__('Guardrails saved.'));
         await reload();
     });
 
     return (
-        <form className="grid gap-2 p-4" onSubmit={submission.submit}>
+        <form className="grid gap-2 py-3 first:pt-0 last:pb-0" onSubmit={submission.submit}>
             <div className="flex items-center gap-2">
                 <p className="text-sm font-medium">{softwareLabels()[item.software]}</p>
                 {!item.customized && <Badge variant="outline">{__('Default list')}</Badge>}
             </div>
             <FormError submission={submission} fields={['actions']} />
-            <Textarea name="actions" aria-label={softwareLabels()[item.software]} rows={4} required defaultValue={item.actions.join('\n')} />
+            <Textarea name="actions" aria-label={softwareLabels()[item.software]} rows={3} required defaultValue={item.actions.join('\n')} />
             <Button type="submit" size="sm" variant="outline" busy={submission.busy} className="justify-self-end">{__('Save')}</Button>
         </form>
     );
 }
 
-function SiteCredentials() {
+function SiteCredentialsDialog({ open, onOpenChange }) {
     const [error, setError] = useState(null);
     const store = (event) => {
         event.preventDefault();
@@ -135,47 +161,47 @@ function SiteCredentials() {
     };
 
     return (
-        <section className="mt-8 grid gap-3">
-            <div>
-                <h2 className="text-lg font-semibold">{__('Sign-in to your sites')}</h2>
-                <p className="text-sm text-muted-foreground">
-                    {__('When a site asks the agent to sign in, it uses the sign-in stored on the workstation. You type it in a Windows window on this computer: the platform never sees it.')}
-                </p>
-            </div>
-            <Card className="p-4">
-                <form className="flex flex-wrap items-end gap-3" onSubmit={store}>
-                    <div className="grid min-w-0 flex-1 gap-2">
-                        <Label htmlFor="site">{__('Address of the site')}</Label>
-                        <Input id="site" name="site" required placeholder="erp.example.com" />
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent
+                title={__('Sign-in to your sites')}
+                description={__('When a site asks the agent to sign in, it uses the sign-in stored on the workstation. You type it in a Windows window on this computer: the platform never sees it.')}
+            >
+                <form className="grid gap-4" onSubmit={store}>
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="site-cred-input">{__('Address of the site')}</Label>
+                        <Input id="site-cred-input" name="site" required placeholder="erp.example.com" autoFocus />
                     </div>
-                    <Button type="submit" variant="outline">{__('Store the sign-in on this computer')}</Button>
+                    {error && <p className="text-xs text-destructive">{error}</p>}
+                    <div className="flex justify-end gap-2">
+                        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{__('Close')}</Button>
+                        <Button type="submit">{__('Store the sign-in on this computer')}</Button>
+                    </div>
                 </form>
-                {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
-            </Card>
-        </section>
+            </DialogContent>
+        </Dialog>
     );
 }
 
-function ForbiddenActions({ workspace }) {
+function ForbiddenActionsDialog({ workspace, open, onOpenChange }) {
     const path = `/api/workspaces/${workspace.id}/forbidden-actions`;
-    const { data, error, loading, reload } = useResource(() => api('GET', path), workspace.id);
+    const { data, error, loading, reload } = useResource(() => (open ? api('GET', path) : null), `${workspace.id}:${open ? 'open' : 'closed'}`);
 
     return (
-        <section className="mt-8 grid gap-3">
-            <div>
-                <h2 className="text-lg font-semibold">{__('Forbidden actions')}</h2>
-                <p className="text-sm text-muted-foreground">
-                    {__('The agent never does them: each gesture is checked before it is made. One action per line.')}
-                </p>
-            </div>
-            {loading && !data && <Loading />}
-            {error && <LoadError error={error} retry={reload} />}
-            {data && (
-                <Card className="divide-y divide-border" data-testid="forbidden-actions">
-                    {data.data.map((item) => <ForbiddenList key={item.software} path={path} item={item} reload={reload} />)}
-                </Card>
-            )}
-        </section>
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent
+                className="max-w-2xl"
+                title={__('Forbidden actions')}
+                description={__('The agent never does them: each gesture is checked before it is made. One action per line.')}
+            >
+                {loading && !data && <Loading />}
+                {error && <LoadError error={error} retry={reload} />}
+                {data && (
+                    <div className="divide-y divide-border" data-testid="forbidden-actions">
+                        {data.data.map((item) => <ForbiddenList key={item.software} path={path} item={item} reload={reload} />)}
+                    </div>
+                )}
+            </DialogContent>
+        </Dialog>
     );
 }
 
@@ -189,9 +215,7 @@ function PausedRequests({ workspace }) {
     }, [reload]);
 
     const paused = (data?.data || []).filter((r) => r.status === 'needs_code' || r.status === 'needs_decision');
-    if (paused.length === 0) {
-        return null;
-    }
+    if (paused.length === 0) return null;
 
     return (
         <section className="mb-6 grid min-w-0 gap-3" data-testid="paused-requests">
@@ -235,52 +259,169 @@ function SupervisionStrip({ summary }) {
 }
 
 export function Workstations() {
+    const navigate = useNavigate();
     const { role, workspace } = useSession();
     const allowed = canSeeTeams(role);
     const manager = canManage(role);
-    const path = `/api/workspaces/${workspace.id}/workstations`;
-    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', path) : null), `${workspace.id}:${allowed ? '1' : '0'}`);
+
+    const wsPath = `/api/workspaces/${workspace.id}/workstations`;
+    const cloudPath = `/api/workspaces/${workspace.id}/cloud-sessions`;
+    const chromePath = `/api/workspaces/${workspace.id}/chrome-agent`;
+
+    const wsRes = useResource(() => (allowed ? api('GET', wsPath) : null), `${workspace.id}:ws:${allowed ? '1' : '0'}`);
+    const cloudRes = useResource(() => (allowed ? api('GET', cloudPath) : null), `${workspace.id}:cloud:${allowed ? '1' : '0'}`);
+    const chromeRes = useResource(() => (allowed ? api('GET', chromePath) : null), `${workspace.id}:chrome:${allowed ? '1' : '0'}`);
+
     const [pairOpen, setPairOpen] = useState(false);
-    const [cloudConnectOpen, setCloudConnectOpen] = useState(false);
+    const [chromeSetupOpen, setChromeSetupOpen] = useState(false);
     const [chromeCaptureOpen, setChromeCaptureOpen] = useState(false);
+    const [cloudDialogOpen, setCloudDialogOpen] = useState(false);
+    const [cloudPrefillUrl, setCloudPrefillUrl] = useState('');
+    const [cloudPrefillLabel, setCloudPrefillLabel] = useState('');
+    const [cloudResumeSession, setCloudResumeSession] = useState(null);
+    const [showRevokedHistory, setShowRevokedHistory] = useState(false);
+    const [credsOpen, setCredsOpen] = useState(false);
+    const [forbiddenOpen, setForbiddenOpen] = useState(false);
+    const [busyChromeCmd, setBusyChromeCmd] = useState(null);
+    const [startingChat, setStartingChat] = useState(false);
+
     const { store: agentStore, installer: agentInstaller } = boot.agent ?? {};
 
-    // Live refresh every 15 seconds while viewing the supervision page.
-    const list = useListTools({ text: (w) => `${w.name} ${w.user?.name ?? ''} ${w.owner?.name ?? ''}`, placeholder: 'Rechercher un poste', testId: 'workstations-tools' });
+    const reloadAll = () => {
+        wsRes.reload();
+        cloudRes.reload();
+        chromeRes.reload();
+    };
+
     useEffect(() => {
         if (!allowed) return undefined;
-        const timer = setInterval(() => reload(), 15000);
-        return () => clearInterval(timer);
-    }, [allowed, reload]);
+        const wsTimer = setInterval(() => wsRes.reload(), 15000);
+        const chromeTimer = setInterval(() => chromeRes.reload(), 6000);
+        return () => {
+            clearInterval(wsTimer);
+            clearInterval(chromeTimer);
+        };
+    }, [allowed, wsRes.reload, chromeRes.reload]);
 
     if (!allowed) {
         return <><PageHeader title={__('Workstations')} /><Forbidden /></>;
     }
 
+    const workstations = wsRes.data?.data || [];
+    const cloudSessions = cloudRes.data?.data || [];
+    const cloudQuota = cloudRes.data?.quota || null;
+    const chromeStatus = chromeRes.data?.data || null;
+
+    const chromeConnected = Boolean(chromeStatus?.connected);
+    const chromeTabs = Array.isArray(chromeStatus?.tabs) ? chromeStatus.tabs : [];
+    const activeCloudSessions = cloudSessions.filter((s) => s.status !== 'revoked');
+    const revokedCloudSessions = cloudSessions.filter((s) => s.status === 'revoked');
+    const hasAnyConnection = chromeConnected || activeCloudSessions.length > 0 || workstations.length > 0;
+
+    const openCloudNew = (url = '', lbl = '') => {
+        setCloudResumeSession(null);
+        setCloudPrefillUrl(url);
+        setCloudPrefillLabel(lbl);
+        setCloudDialogOpen(true);
+    };
+
+    const openCloudLive = (session) => {
+        setCloudPrefillUrl(session.target_url);
+        setCloudPrefillLabel(session.label || '');
+        setCloudResumeSession(session);
+        setCloudDialogOpen(true);
+    };
+
+    const startChatWithPrompt = async (promptText) => {
+        if (startingChat) return;
+        setStartingChat(true);
+        try {
+            const created = await api('POST', `/api/workspaces/${workspace.id}/conversations`, {
+                title: promptText.slice(0, 60),
+                creation_mode: 'tutorial',
+            });
+            const cid = created?.data?.id || created?.id;
+            if (!cid) throw new Error('Conversation introuvable.');
+            navigate(`/app/chat/${cid}`, { state: { draft: promptText } });
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setStartingChat(false);
+        }
+    };
+
+    const handleChromeRecorded = async (file, autoPrompt) => {
+        try {
+            const created = await api('POST', `/api/workspaces/${workspace.id}/conversations`, {
+                title: file.name.replace(/\.[^.]+$/, ''),
+                creation_mode: 'tutorial',
+            });
+            const cid = created?.data?.id || created?.id;
+            if (!cid) throw new Error('Conversation introuvable.');
+            const fd = new FormData();
+            fd.append('file', file);
+            const uploaded = await upload(`/api/workspaces/${workspace.id}/conversations/${cid}/files`, fd);
+            toast.success(__('Chrome capture uploaded — ready in Creator Chat.'));
+            navigate(`/app/chat/${cid}`, {
+                state: {
+                    ...(autoPrompt ? { draft: autoPrompt } : {}),
+                    ...(uploaded?.id ? { initialFiles: [uploaded] } : {}),
+                },
+            });
+        } catch (err) {
+            toast.error(humanError(err));
+        }
+    };
+
+    const sendChromeQuickCmd = async (action, payload = {}, key = action) => {
+        setBusyChromeCmd(key);
+        try {
+            const res = await api('POST', `${chromePath}/commands`, { action, payload, wait: true });
+            if (res?.data && res.data.ok === false) {
+                toast.error(res.data.error || __('Unable to run Chrome command.'));
+            } else if (action === 'close_group') {
+                toast.success(__('DemoBox tab group closed.'));
+            }
+            await chromeRes.reload();
+        } catch (err) {
+            toast.error(humanError(err));
+        } finally {
+            setBusyChromeCmd(null);
+        }
+    };
+
     const addMenuItems = [
-        {
-            key: 'pair-pc',
-            icon: MonitorSmartphone,
-            label: __('Pair my PC'),
-            description: __('Link a Windows PC with the agent installed'),
-            testId: 'workstations-pair-pc',
-            onSelect: () => setPairOpen(true),
-        },
         {
             key: 'chrome-tab-capture',
             icon: Monitor,
             label: __('Record a Chrome tab'),
-            description: __('Instant local capture, zero Cloudflare'),
+            description: __('Instant local capture, no setup required'),
             testId: 'workstations-chrome-capture',
             onSelect: () => setChromeCaptureOpen(true),
+        },
+        {
+            key: 'chrome-agent',
+            icon: Layers,
+            label: __('Connect Chrome Agent'),
+            description: __('Let DemoBox pilot grouped tabs in your Chrome'),
+            testId: 'workstations-chrome-agent',
+            onSelect: () => setChromeSetupOpen(true),
         },
         {
             key: 'cloud-site',
             icon: Globe,
             label: __('Connect a website'),
             description: __('Isolated cloud session, no install required'),
-            testId: 'connect-cloud-site',
-            onSelect: () => setCloudConnectOpen(true),
+            testId: 'menu-connect-cloud-site',
+            onSelect: () => openCloudNew('', ''),
+        },
+        {
+            key: 'pair-pc',
+            icon: MonitorSmartphone,
+            label: __('Pair my PC'),
+            description: __('Link a Windows PC with the desktop agent'),
+            testId: 'workstations-pair-pc',
+            onSelect: () => setPairOpen(true),
         },
         (agentStore || agentInstaller) && { type: 'separator' },
         (agentStore || agentInstaller) && { type: 'label', label: __('Windows agent') },
@@ -302,11 +443,19 @@ export function Workstations() {
         },
     ];
 
+    const starterPrompts = [
+        __('Record a guided tutorial from my web app'),
+        __('Open my CRM in Chrome and prepare a step-by-step training'),
+    ];
+
     return (
         <>
-            <PageHeader title={__('Workstations')}>
+            <PageHeader
+                title={__('Workstations')}
+                description={__('Choose how DemoBox accesses your tools to record, navigate, and create trainings.')}
+            >
                 <div className="flex flex-wrap items-center gap-1.5">
-                    <Button variant="ghost" size="icon" onClick={reload} aria-label={__('Refresh')}>
+                    <Button variant="ghost" size="icon" onClick={reloadAll} aria-label={__('Refresh')}>
                         <RefreshCw aria-hidden />
                     </Button>
                     <ActionMenuButton
@@ -317,121 +466,497 @@ export function Workstations() {
                     />
                 </div>
             </PageHeader>
-            <PairWorkstation workspace={workspace} reload={reload} open={pairOpen} onOpenChange={setPairOpen} />
+
             <PausedRequests workspace={workspace} />
-            <ChromeAgentSection
-                workspace={workspace}
-                onOpenChromeCapture={() => setChromeCaptureOpen(true)}
-            />
-            <CloudBrowserSessionsSection
-                workspace={workspace}
-                connectOpen={cloudConnectOpen}
-                onConnectOpenChange={setCloudConnectOpen}
-                chromeCaptureOpen={chromeCaptureOpen}
-                onChromeCaptureOpenChange={setChromeCaptureOpen}
-            />
-            <SupervisionStrip summary={data?.summary} />
-            {loading && !data && <Loading />}
-            {error && <LoadError error={error} retry={reload} />}
-            {data && data.data.length === 0 && (
-                <EmptyState icon={MonitorSmartphone} title={__('No workstation yet')}>
-                    {boot.agent?.store || boot.agent?.installer ? __('Once the agent is installed, pair your PC.') : __('Install the app on your PC, then pair it.')}
-                </EmptyState>
-            )}
-            <div className="pb-3 empty:hidden">{list.tools(data?.data.length ?? 0)}</div>
-            {data && data.data.length > 0 && list.apply(data.data).length === 0 && <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">Aucun résultat pour cette recherche.</div>}
-            {data && list.apply(data.data).length > 0 && (
-                <Card>
-                    <ul className="divide-y divide-border" data-testid="workstations">
-                        {list.apply(data.data).map((item) => {
+
+            {/* 1. Status-first active connections (Claude `/plugins` "Vos plug-ins" pattern — hidden when empty) */}
+            {hasAnyConnection && (
+                <section className="mb-8 grid min-w-0 gap-3" data-testid="active-connections">
+                    <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-sm font-semibold text-label-1">{__('Your active connections')}</h2>
+                        <span className="text-xs text-label-3">
+                            {(chromeConnected ? 1 : 0) + activeCloudSessions.length + workstations.length}
+                        </span>
+                    </div>
+
+                    {workstations.length > 0 && <SupervisionStrip summary={wsRes.data?.summary} />}
+
+                    <Card className="min-w-0 divide-y divide-border" data-testid="workstations">
+                        {/* Active Chrome Agent row */}
+                        {chromeConnected && (
+                            <div className="grid gap-3 p-4" data-testid="chrome-agent-status-online">
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                    <div className="flex min-w-0 items-center gap-3">
+                                        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                                            <Layers className="size-4" aria-hidden />
+                                        </div>
+                                        <div className="min-w-0">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <p className="text-sm font-medium text-label-1">{__('Your Chrome browser')}</p>
+                                                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                                                    <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden />
+                                                    {chromeTabs.length > 0
+                                                        ? __('Connected · :count tab(s)', { count: chromeTabs.length })
+                                                        : __('Connected')}
+                                                </span>
+                                            </div>
+                                            <p className="mt-0.5 text-xs text-label-2">
+                                                {__('Orange "DemoBox" tab group · Ready in Creator Chat')}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        {chromeTabs.length > 0 && (
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="ghost"
+                                                busy={busyChromeCmd === 'close_group'}
+                                                onClick={() => sendChromeQuickCmd('close_group', {}, 'close_group')}
+                                            >
+                                                <X className="size-3.5" aria-hidden />
+                                                {__('Close group')}
+                                            </Button>
+                                        )}
+                                        <Button type="button" size="sm" variant="outline" onClick={() => setChromeSetupOpen(true)}>
+                                            {__('Manage')}
+                                        </Button>
+                                    </div>
+                                </div>
+                                {chromeTabs.length > 0 && (
+                                    <div className="flex flex-wrap gap-1.5 pl-12" data-testid="chrome-agent-tabs">
+                                        {chromeTabs.map((tab) => (
+                                            <button
+                                                key={tab.tab_id}
+                                                type="button"
+                                                disabled={busyChromeCmd !== null}
+                                                onClick={() => sendChromeQuickCmd('switch_tab', { tab_id: tab.tab_id }, `tab-${tab.tab_id}`)}
+                                                className={cn(
+                                                    'inline-flex max-w-full items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors',
+                                                    tab.active
+                                                        ? 'border-primary/40 bg-primary/8 text-label-1'
+                                                        : 'border-hairline bg-fill-1/50 text-label-2 hover:bg-fill-1 hover:text-label-1',
+                                                )}
+                                            >
+                                                <span className="max-w-[14rem] truncate">{tab.title || tab.host}</span>
+                                                <ExternalLink className="size-3 shrink-0 text-label-3" aria-hidden />
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {/* Active Cloud Web Sessions */}
+                        {activeCloudSessions.map((item) => {
+                            const meta = statusMeta(item.status);
+                            return (
+                                <div key={item.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 p-4" data-testid="cloud-sessions-list">
+                                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                                        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-fill-1 text-label-2">
+                                            <Globe className="size-4" aria-hidden />
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                                <p className="min-w-0 truncate text-sm font-medium text-label-1">
+                                                    {item.label ? `${item.label} · ${item.domain}` : item.domain}
+                                                </p>
+                                                <Badge variant={meta.variant}>{meta.label}</Badge>
+                                            </div>
+                                            <p className="mt-0.5 text-xs text-label-3">
+                                                {__('Cloud browser')} ·{' '}
+                                                {item.expires_at && item.status === 'active'
+                                                    ? __('Expires on :date', { date: formatSafeDate(item.expires_at, false) })
+                                                    : __('Created on :date', { date: formatSafeDate(item.created_at, true) })}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        {item.status === 'connecting' && item.is_live && (
+                                            <Button type="button" size="sm" variant="outline" onClick={() => openCloudLive(item)}>
+                                                {__('Resume login')}
+                                            </Button>
+                                        )}
+                                        {(item.status === 'needs_reauth' || item.status === 'expired') && (
+                                            <Button type="button" size="sm" variant="outline" onClick={() => openCloudNew(item.target_url, item.label || '')}>
+                                                {__('Reconnect')}
+                                            </Button>
+                                        )}
+                                        <ConfirmDialog
+                                            trigger={(
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    className="text-destructive hover:text-destructive"
+                                                    data-testid={`revoke-cloud-session-${item.id}`}
+                                                >
+                                                    <Trash2 className="size-3.5" aria-hidden />
+                                                    {__('Revoke')}
+                                                </Button>
+                                            )}
+                                            title={__('Revoke cloud session for :domain?', { domain: item.domain })}
+                                            description={__('All encrypted session cookies are immediately wiped and any active cloud browser tab is closed.')}
+                                            confirm={__('Revoke')}
+                                            onConfirm={async () => {
+                                                await api('DELETE', `${cloudPath}/${item.id}`);
+                                                toast.success(__('Cloud web session revoked.'));
+                                                await cloudRes.reload();
+                                            }}
+                                        />
+                                    </div>
+                                </div>
+                            );
+                        })}
+
+                        {/* Paired Windows Workstations */}
+                        {workstations.map((item) => {
                             const meta = liveMeta(item.live_status ?? (item.status === 'active' ? 'offline' : 'revoked'));
                             const Icon = meta.icon;
                             const disk = fmtDisk(item.disk_free_mb);
                             return (
-                                <li key={item.id} className="grid gap-2 p-4">
-                                    <div className="flex flex-wrap items-center gap-3">
+                                <div key={item.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 p-4">
+                                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                                        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-fill-1 text-label-2">
+                                            <MonitorSmartphone className="size-4" aria-hidden />
+                                        </div>
                                         <div className="min-w-0 flex-1">
                                             <div className="flex flex-wrap items-center gap-2">
-                                                <p className="truncate text-sm font-medium">{item.name}</p>
+                                                <p className="truncate text-sm font-medium text-label-1">{item.name}</p>
                                                 <span className={cn('inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium', meta.className)}>
-                                                    <Icon className="size-3" aria-hidden />{meta.label}
+                                                    <Icon className="size-3" aria-hidden />
+                                                    {meta.label}
                                                 </span>
-                                                {item.agent_version && (
-                                                    <Badge variant="outline">v{item.agent_version}</Badge>
-                                                )}
+                                                {item.agent_version && <Badge variant="outline">v{item.agent_version}</Badge>}
                                                 {item.outdated && (
                                                     <Badge variant="outline" className="border-amber-500/40 text-amber-700 dark:text-amber-300">
                                                         {__('Update agent')}
                                                     </Badge>
                                                 )}
                                             </div>
-                                            <p className="mt-1 text-xs text-muted-foreground">
+                                            <p className="mt-0.5 text-xs text-label-3">
                                                 {manager && item.owner && <>{__('Belongs to :name', { name: item.owner.name })} · </>}
                                                 {item.os_version && <>{item.os_version} · </>}
                                                 {disk && <><HardDrive className="mr-0.5 inline size-3" aria-hidden />{disk} · </>}
                                                 {__('Last activity: :date', { date: dateTimeOf(item.last_seen_at) })}
                                             </p>
-                                            {item.status === 'active' && !item.owner && (
-                                                <p className="mt-1 text-xs text-destructive">{__('Pair this PC again: it belongs to nobody, so it takes no request.')}</p>
-                                            )}
                                             {item.last_error && (
                                                 <p className="mt-1 text-xs text-destructive">{__('Last error: :msg', { msg: item.last_error })}</p>
                                             )}
                                         </div>
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            {item.queued_requests > 0 && (
-                                                <Badge variant="outline">{__(':n queued', { n: item.queued_requests })}</Badge>
-                                            )}
-                                            {item.runs_7d > 0 && (
-                                                <Badge variant="outline" className="gap-1">
-                                                    <CheckCircle2 className="size-3 text-emerald-600" aria-hidden />
-                                                    {item.success_rate_7d}% ({item.runs_7d})
-                                                </Badge>
-                                            )}
-                                            {item.status === 'active'
-                                                ? (
-                                                    <>
-                                                        <Badge variant="success">{__('Active')}</Badge>
-                                                        {manager && <ConfirmDialog
-                                                            trigger={<Button variant="outline" size="sm" className="text-destructive">{__('Revoke')}</Button>}
-                                                            title={__('Revoke :name?', { name: item.name })}
-                                                            description={__('The agent on this machine stops at once. Pairing it again takes a new code.')}
-                                                            confirm={__('Revoke')}
-                                                            onConfirm={async () => {
-                                                                await api('DELETE', `${path}/${item.id}`);
-                                                                await reload();
-                                                            }}
-                                                        />}
-                                                    </>
-                                                )
-                                                : (
-                                                    <>
-                                                        <Badge variant="outline">{__('Revoked')}</Badge>
-                                                        {manager && (
-                                                            <ConfirmDialog
-                                                                trigger={<Button variant="outline" size="sm" className="text-destructive" data-testid={`workstation-delete-${item.id}`}>{__('Delete')}</Button>}
-                                                                title={__('Delete :name?', { name: item.name })}
-                                                                description={__('This revoked workstation and its execution log will be permanently removed from the list.')}
-                                                                confirm={__('Delete')}
-                                                                onConfirm={async () => {
-                                                                    await api('DELETE', `${path}/${item.id}`);
-                                                                    toast.success(__('Workstation deleted.'));
-                                                                    await reload();
-                                                                }}
-                                                            />
-                                                        )}
-                                                    </>
-                                                )}
-                                        </div>
                                     </div>
-                                </li>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        {item.runs_7d > 0 && (
+                                            <Badge variant="outline" className="gap-1">
+                                                <CheckCircle2 className="size-3 text-emerald-600" aria-hidden />
+                                                {item.success_rate_7d}% ({item.runs_7d})
+                                            </Badge>
+                                        )}
+                                        {item.status === 'active'
+                                            ? manager && (
+                                                <ConfirmDialog
+                                                    trigger={<Button variant="ghost" size="sm" className="text-destructive">{__('Revoke')}</Button>}
+                                                    title={__('Revoke :name?', { name: item.name })}
+                                                    description={__('The agent on this machine stops at once. Pairing it again takes a new code.')}
+                                                    confirm={__('Revoke')}
+                                                    onConfirm={async () => {
+                                                        await api('DELETE', `${wsPath}/${item.id}`);
+                                                        await wsRes.reload();
+                                                    }}
+                                                />
+                                            )
+                                            : manager && (
+                                                <ConfirmDialog
+                                                    trigger={<Button variant="ghost" size="sm" className="text-destructive" data-testid={`workstation-delete-${item.id}`}>{__('Delete')}</Button>}
+                                                    title={__('Delete :name?', { name: item.name })}
+                                                    description={__('This revoked workstation and its execution log will be permanently removed from the list.')}
+                                                    confirm={__('Delete')}
+                                                    onConfirm={async () => {
+                                                        await api('DELETE', `${wsPath}/${item.id}`);
+                                                        toast.success(__('Workstation deleted.'));
+                                                        await wsRes.reload();
+                                                    }}
+                                                />
+                                            )}
+                                    </div>
+                                </div>
                             );
                         })}
-                    </ul>
-                </Card>
+                    </Card>
+                </section>
             )}
-            <SiteCredentials />
-            {manager && <ForbiddenActions workspace={workspace} />}
+
+            {(wsRes.loading && !wsRes.data) && <Loading />}
+            {wsRes.error && <LoadError error={wsRes.error} retry={wsRes.reload} />}
+
+            {/* 2. Clear 3-option discovery layout (Claude `/downloads` hero + 2-column cards pattern) */}
+            <section className="mb-8 grid min-w-0 gap-4" data-testid="connection-modes">
+                <h2 className="text-sm font-semibold text-label-1">
+                    {hasAnyConnection ? __('Add another connection') : __('Choose how to connect your tools')}
+                </h2>
+
+                {/* Primary Hero Card — Chrome Browser */}
+                <Card className="min-w-0 p-5 sm:p-6" data-testid="chrome-agent-section">
+                    <div className="flex min-w-0 flex-col gap-5">
+                        <div className="flex min-w-0 flex-wrap items-start justify-between gap-4">
+                            <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                                <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                                    <Monitor className="size-5" aria-hidden />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <h3 className="text-base font-semibold text-label-1">{__('Chrome browser')}</h3>
+                                        <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                                            {__('Recommended')}
+                                        </span>
+                                        <span className="text-xs text-label-3">{__('Web apps, CRM & SSO')}</span>
+                                    </div>
+                                    <p className="mt-1 max-w-2xl text-sm leading-relaxed text-label-2">
+                                        {__('DemoBox records and navigates directly inside your already-signed-in Chrome browser — zero login friction and zero blocks on protected sites.')}
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Button
+                                    type="button"
+                                    onClick={() => setChromeCaptureOpen(true)}
+                                    data-testid="chrome-agent-record-tab"
+                                >
+                                    <Monitor className="size-4" aria-hidden />
+                                    {__('Record a tab now')}
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => setChromeSetupOpen(true)}
+                                    data-testid="chrome-agent-setup-btn"
+                                >
+                                    <Layers className="size-4" aria-hidden />
+                                    {chromeConnected ? __('Manage Chrome tabs') : __('Connect Chrome Agent')}
+                                </Button>
+                            </div>
+                        </div>
+
+                        {/* Claude-style clickable starter prompt chips ("Essayez dans le chat") */}
+                        <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-4">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-label-3">
+                                <Sparkles className="size-3.5" aria-hidden />
+                                {__('Try in chat')}
+                            </span>
+                            {starterPrompts.map((prompt) => (
+                                <button
+                                    key={prompt}
+                                    type="button"
+                                    disabled={startingChat}
+                                    onClick={() => startChatWithPrompt(prompt)}
+                                    className="inline-flex items-center gap-1 rounded-full border border-hairline bg-fill-1/60 px-3 py-1 text-xs text-label-2 transition-colors hover:border-stroke hover:bg-fill-1 hover:text-label-1 disabled:opacity-50"
+                                >
+                                    <span>« {prompt} »</span>
+                                    <ArrowUpRight className="size-3 shrink-0 text-label-3" aria-hidden />
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </Card>
+
+                {/* Two balanced secondary cards: Cloud Browser + Windows Desktop */}
+                <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
+                    {/* Cloud Browser Card */}
+                    <Card className="flex min-w-0 flex-col justify-between gap-4 p-5" data-testid="cloud-browser-sessions">
+                        <div className="grid gap-2">
+                            <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-center gap-3">
+                                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-fill-1 text-label-1">
+                                        <Cloud className="size-5" aria-hidden />
+                                    </div>
+                                    <div>
+                                        <h3 className="text-sm font-semibold text-label-1">{__('Cloud browser')}</h3>
+                                        <p className="text-xs text-label-3">{__('No installation required')}</p>
+                                    </div>
+                                </div>
+                                {cloudQuota?.discovery_mode && (
+                                    <Badge
+                                        variant={(cloudQuota.remaining ?? 0) === 0 ? 'warning' : 'outline'}
+                                        data-testid="cloud-sessions-trial-badge"
+                                    >
+                                        {__('Free trial: :remaining/:limit captures left', {
+                                            remaining: cloudQuota.remaining ?? 0,
+                                            limit: cloudQuota.monthly_limit ?? 5,
+                                        })}
+                                    </Badge>
+                                )}
+                            </div>
+                            <p className="text-sm leading-relaxed text-label-2">
+                                {__('Sign in inside a secure full-screen browser hosted by DemoBox. No password is ever stored and sessions stay encrypted for 30 days.')}
+                            </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => openCloudNew('', '')}
+                                data-testid="connect-cloud-site"
+                            >
+                                <Globe className="size-4" aria-hidden />
+                                {__('Connect a website')}
+                            </Button>
+                            {revokedCloudSessions.length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowRevokedHistory((v) => !v)}
+                                    className="inline-flex items-center gap-1 text-xs text-label-3 transition-colors hover:text-label-1"
+                                >
+                                    {showRevokedHistory ? <ChevronDown className="size-3.5" aria-hidden /> : <ChevronRight className="size-3.5" aria-hidden />}
+                                    {__('History (:count)', { count: revokedCloudSessions.length })}
+                                </button>
+                            )}
+                        </div>
+
+                        {showRevokedHistory && revokedCloudSessions.length > 0 && (
+                            <ul className="divide-y divide-border rounded-lg border border-hairline bg-fill-1/35">
+                                {revokedCloudSessions.slice(0, 5).map((item) => (
+                                    <li key={item.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                                        <span className="truncate text-label-2">
+                                            {item.label ? `${item.label} · ${item.domain}` : item.domain}
+                                        </span>
+                                        <span className="shrink-0 text-label-3">{__('Revoked')}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </Card>
+
+                    {/* Windows Desktop Agent Card */}
+                    <Card className="flex min-w-0 flex-col justify-between gap-4 p-5">
+                        <div className="grid gap-2">
+                            <div className="flex items-center gap-3">
+                                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-fill-1 text-label-1">
+                                    <MonitorSmartphone className="size-5" aria-hidden />
+                                </div>
+                                <div>
+                                    <h3 className="text-sm font-semibold text-label-1">{__('Windows PC')}</h3>
+                                    <p className="text-xs text-label-3">{__('Word, Excel, ERP & desktop apps')}</p>
+                                </div>
+                            </div>
+                            <p className="text-sm leading-relaxed text-label-2">
+                                {__('Install the lightweight DemoBox agent on your Windows computer to automate and record locally installed desktop software.')}
+                            </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setPairOpen(true)}
+                                data-testid="workstations-pair-card"
+                            >
+                                <MonitorSmartphone className="size-4" aria-hidden />
+                                {__('Pair my PC')}
+                            </Button>
+                            {(agentStore || agentInstaller) && (
+                                <Button type="button" variant="ghost" size="sm" asChild>
+                                    <a href={agentStore || agentInstaller} target="_blank" rel="noopener noreferrer">
+                                        <Download className="size-4" aria-hidden />
+                                        {__('Download agent')}
+                                    </a>
+                                </Button>
+                            )}
+                        </div>
+                    </Card>
+                </div>
+            </section>
+
+            {/* 3. Progressive Disclosure — Security & Guardrails (Claude `Paramètres → Capacités` `Gérer` rows) */}
+            <section className="grid min-w-0 gap-3" data-testid="workstations-security">
+                <h2 className="text-sm font-semibold text-label-1">{__('Security & guardrails')}</h2>
+                <Card className="min-w-0 divide-y divide-border">
+                    <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+                        <div className="flex min-w-0 flex-1 items-start gap-3">
+                            <Lock className="mt-0.5 size-4 shrink-0 text-label-3" aria-hidden />
+                            <div className="min-w-0">
+                                <p className="text-sm font-medium text-label-1">{__('Sign-in to your sites')}</p>
+                                <p className="mt-0.5 text-xs text-label-2">
+                                    {__('Passwords for desktop apps stay stored locally on Windows — DemoBox never sees them.')}
+                                </p>
+                            </div>
+                        </div>
+                        <Button type="button" variant="outline" size="sm" onClick={() => setCredsOpen(true)}>
+                            {__('Configure')}
+                        </Button>
+                    </div>
+
+                    {manager && (
+                        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+                            <div className="flex min-w-0 flex-1 items-start gap-3">
+                                <Shield className="mt-0.5 size-4 shrink-0 text-label-3" aria-hidden />
+                                <div className="min-w-0">
+                                    <p className="text-sm font-medium text-label-1">{__('Forbidden actions')}</p>
+                                    <p className="mt-0.5 text-xs text-label-2">
+                                        {__('Choose the gestures the agent must never perform (delete, confirm payment, publish…).')}
+                                    </p>
+                                </div>
+                            </div>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setForbiddenOpen(true)}
+                                data-testid="manage-forbidden-actions"
+                            >
+                                {__('Manage')}
+                            </Button>
+                        </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+                        <div className="flex min-w-0 flex-1 items-start gap-3">
+                            <KeyRound className="mt-0.5 size-4 shrink-0 text-label-3" aria-hidden />
+                            <div className="min-w-0">
+                                <p className="text-sm font-medium text-label-1">{__('Personal extension keys')}</p>
+                                <p className="mt-0.5 text-xs text-label-2">
+                                    {__('Review or revoke your Chrome extension keys anytime from your account settings.')}
+                                </p>
+                            </div>
+                        </div>
+                        <Button type="button" variant="outline" size="sm" asChild>
+                            <Link to="/app/account?tab=security">{__('Manage')}</Link>
+                        </Button>
+                    </div>
+                </Card>
+            </section>
+
+            {/* Modals */}
+            <PairWorkstation workspace={workspace} reload={wsRes.reload} open={pairOpen} onOpenChange={setPairOpen} />
+            <ChromeAgentSetupDialog
+                open={chromeSetupOpen}
+                onOpenChange={setChromeSetupOpen}
+                workspace={workspace}
+                status={chromeStatus}
+                onRefresh={chromeRes.reload}
+                onSwitchToRecordTab={() => setChromeCaptureOpen(true)}
+                onTryInChat={startChatWithPrompt}
+            />
+            <ChromeTabCaptureDialog
+                open={chromeCaptureOpen}
+                onOpenChange={setChromeCaptureOpen}
+                onRecorded={handleChromeRecorded}
+            />
+            <LiveLoginDialog
+                open={cloudDialogOpen}
+                onOpenChange={setCloudDialogOpen}
+                workspace={workspace}
+                initialUrl={cloudPrefillUrl}
+                initialLabel={cloudPrefillLabel}
+                initialSession={cloudResumeSession}
+                onSaved={cloudRes.reload}
+                onSwitchToChromeCapture={() => setChromeCaptureOpen(true)}
+            />
+            <SiteCredentialsDialog open={credsOpen} onOpenChange={setCredsOpen} />
+            {manager && <ForbiddenActionsDialog workspace={workspace} open={forbiddenOpen} onOpenChange={setForbiddenOpen} />}
         </>
     );
 }

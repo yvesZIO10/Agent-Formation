@@ -29,7 +29,7 @@ import { Alert, Badge, Card } from '../ui/misc';
 import { Tooltip } from '../ui/tooltip';
 import { ChromeTabCaptureDialog } from './ChromeTabCaptureDialog';
 
-const statusMeta = (status) => ({
+export const statusMeta = (status) => ({
     active: { label: __('Active'), variant: 'success' },
     connecting: { label: __('Connecting'), variant: 'warning' },
     needs_reauth: { label: __('Reconnect required'), variant: 'warning' },
@@ -37,7 +37,7 @@ const statusMeta = (status) => ({
     revoked: { label: __('Revoked'), variant: 'outline' },
 }[status] || { label: status, variant: 'default' });
 
-const formatSafeDate = (value, withTime = false) => {
+export const formatSafeDate = (value, withTime = false) => {
     if (value === null || value === undefined || value === '') return '—';
     const ts = typeof value === 'number'
         ? value
@@ -50,7 +50,7 @@ const formatSafeDate = (value, withTime = false) => {
     }
 };
 
-function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, initialLabel, initialSession, onSaved, onSwitchToChromeCapture = null }) {
+export function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, initialLabel, initialSession, onSaved, onSwitchToChromeCapture = null }) {
     const [url, setUrl] = useState(initialUrl || '');
     const [label, setLabel] = useState(initialLabel || '');
     const [session, setSession] = useState(initialSession || null);

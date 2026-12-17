@@ -51270,3 +51270,157 @@ msgstr "Cliquez, tapez et faites défiler directement · Aucun mot de passe stoc
 
 msgid "Blocked by Cloudflare or SSO?"
 msgstr "Bloqué par Cloudflare ou SSO ?"
+
+msgid "Unable to generate an extension key."
+msgstr "Impossible de générer une clé d’extension."
+
+msgid "Connection key ready."
+msgstr "Clé de connexion prête."
+
+msgid "Connect your Chrome browser"
+msgstr "Connecter votre navigateur Chrome"
+
+msgid "DemoBox opens and pilots its own orange tab group in your Chrome — without ever touching your other tabs."
+msgstr "DemoBox ouvre et pilote son propre groupe d’onglets orange dans votre Chrome — sans jamais toucher vos autres onglets."
+
+msgid "Your Chrome is connected · :count tab(s) in DemoBox group"
+msgstr "Votre Chrome est connecté · :count onglet(s) dans le groupe DemoBox"
+
+msgid "Your Chrome is connected and ready"
+msgstr "Votre Chrome est connecté et prêt"
+
+msgid "Open my web tool in Chrome and prepare a step-by-step tutorial"
+msgstr "Ouvre mon outil web dans Chrome et prépare un tutoriel pas à pas"
+
+msgid "Try in chat"
+msgstr "Essayer dans le chat"
+
+msgid "Chrome live piloting requires the Pro or Enterprise plan"
+msgstr "Le pilotage direct de Chrome nécessite le forfait Pro ou Entreprise"
+
+msgid "You can still record any already-signed-in Chrome tab right now with zero extension, or upgrade to let the agent pilot grouped tabs for you."
+msgstr "Vous pouvez déjà filmer n’importe quel onglet Chrome connecté sans extension, ou passer au forfait supérieur pour laisser l’agent piloter des onglets groupés."
+
+msgid "Record a Chrome tab now"
+msgstr "Filmer un onglet Chrome maintenant"
+
+msgid "View plans"
+msgstr "Voir les forfaits"
+
+msgid "Open the DemoBox extension in Chrome"
+msgstr "Ouvrez l’extension DemoBox dans Chrome"
+
+msgid "Click the DemoBox Copilote icon in your Chrome toolbar to open its side panel."
+msgstr "Cliquez sur l’icône DemoBox Copilote dans la barre d’outils Chrome pour ouvrir son panneau latéral."
+
+msgid "Link your workspace in 1 click"
+msgstr "Reliez votre espace en 1 clic"
+
+msgid "Generate connection key"
+msgstr "Générer un code de connexion"
+
+msgid "Paste these two values into the extension, then click \"Enable Chrome Agent\". This key is shown only once."
+msgstr "Collez ces deux informations dans l’extension, puis cliquez sur « Activer l’agent Chrome ». Cette clé n’est affichée qu’une seule fois."
+
+msgid "DemoBox address"
+msgstr "Adresse DemoBox"
+
+msgid "Personal key"
+msgstr "Clé personnelle"
+
+msgid "Waiting for your Chrome extension to connect…"
+msgstr "En attente de connexion de votre extension Chrome…"
+
+msgid "Generate a personal key right here — no need to leave this page. You can revoke it anytime from My account."
+msgstr "Générez une clé personnelle directement ici, sans quitter cette page. Vous pourrez la révoquer à tout moment depuis Mon compte."
+
+msgid "No extension? Record a tab directly"
+msgstr "Pas d’extension ? Filmer un onglet directement"
+
+msgid "Guardrails saved."
+msgstr "Garde-fous enregistrés."
+
+msgid "Instant local capture, no setup required"
+msgstr "Capture locale instantanée, sans rien installer"
+
+msgid "Connect Chrome Agent"
+msgstr "Connecter l’agent Chrome"
+
+msgid "Let DemoBox pilot grouped tabs in your Chrome"
+msgstr "Laisser DemoBox piloter des onglets groupés dans Chrome"
+
+msgid "Link a Windows PC with the desktop agent"
+msgstr "Relier un PC Windows équipé de l’agent bureau"
+
+msgid "Record a guided tutorial from my web app"
+msgstr "Filme un tutoriel guidé depuis mon outil web"
+
+msgid "Open my CRM in Chrome and prepare a step-by-step training"
+msgstr "Ouvre mon CRM dans Chrome et prépare une formation pas à pas"
+
+msgid "Choose how DemoBox accesses your tools to record, navigate, and create trainings."
+msgstr "Choisissez comment DemoBox accède à vos logiciels pour filmer, naviguer et créer vos formations."
+
+msgid "Your active connections"
+msgstr "Vos connexions actives"
+
+msgid "Your Chrome browser"
+msgstr "Votre navigateur Chrome"
+
+msgid "Orange \"DemoBox\" tab group · Ready in Creator Chat"
+msgstr "Groupe d’onglets orange « DemoBox » · Prêt dans le Chat créateur"
+
+msgid "Add another connection"
+msgstr "Ajouter une autre connexion"
+
+msgid "Choose how to connect your tools"
+msgstr "Choisir comment connecter vos outils"
+
+msgid "Chrome browser"
+msgstr "Navigateur Chrome"
+
+msgid "Web apps, CRM & SSO"
+msgstr "Apps web, CRM & SSO"
+
+msgid "DemoBox records and navigates directly inside your already-signed-in Chrome browser — zero login friction and zero blocks on protected sites."
+msgstr "DemoBox filme et navigue directement dans votre Chrome déjà connecté — aucune reconnexion et aucun blocage sur vos outils protégés."
+
+msgid "Record a tab now"
+msgstr "Filmer un onglet maintenant"
+
+msgid "Manage Chrome tabs"
+msgstr "Gérer les onglets Chrome"
+
+msgid "No installation required"
+msgstr "Sans installation"
+
+msgid "Sign in inside a secure full-screen browser hosted by DemoBox. No password is ever stored and sessions stay encrypted for 30 days."
+msgstr "Connectez-vous dans un navigateur plein écran sécurisé hébergé par DemoBox. Aucun mot de passe n’est stocké et la session reste chiffrée 30 jours."
+
+msgid "History (:count)"
+msgstr "Historique (:count)"
+
+msgid "Word, Excel, ERP & desktop apps"
+msgstr "Word, Excel, ERP & logiciels bureau"
+
+msgid "Install the lightweight DemoBox agent on your Windows computer to automate and record locally installed desktop software."
+msgstr "Installez l’agent léger DemoBox sur votre ordinateur Windows pour automatiser et filmer vos logiciels installés localement."
+
+msgid "Download agent"
+msgstr "Télécharger l’agent"
+
+msgid "Security & guardrails"
+msgstr "Sécurité et garde-fous"
+
+msgid "Passwords for desktop apps stay stored locally on Windows — DemoBox never sees them."
+msgstr "Les mots de passe de vos logiciels bureau restent stockés localement sur Windows — DemoBox ne les voit jamais."
+
+msgid "Choose the gestures the agent must never perform (delete, confirm payment, publish…)."
+msgstr "Définissez les gestes que l’agent ne doit jamais exécuter (supprimer, valider un virement, publier…)."
+
+msgid "Personal extension keys"
+msgstr "Clés d’extension personnelles"
+
+msgid "Review or revoke your Chrome extension keys anytime from your account settings."
+msgstr "Consultez ou révoquez vos clés d’extension Chrome à tout moment depuis les paramètres de votre compte."
+
