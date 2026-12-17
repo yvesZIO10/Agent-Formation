@@ -4,6 +4,7 @@ import {
     CheckCircle2,
     Compass,
     Copy,
+    Download,
     FilePlus2,
     Globe,
     HelpCircle,
@@ -19,7 +20,7 @@ import {
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';
-import { api, dateTimeOf, humanError, useResource } from '../lib';
+import { api, boot, dateTimeOf, humanError, useResource } from '../lib';
 import { Button } from '../ui/button';
 import { Input, Label } from '../ui/input';
 import { Alert, Badge, Card } from '../ui/misc';
@@ -150,8 +151,19 @@ export function CopilotExtensionCard({ scope = 'personal', base = '', entitledWe
                 <div className="flex min-w-0 items-center gap-2">
                     <KeyRound className="size-4 shrink-0 text-primary" aria-hidden />
                     <h2 className="text-base font-semibold text-label-1">{__('Chrome & Edge extension')}</h2>
+                    <Badge variant="outline">{__('No screenshot')}</Badge>
                 </div>
-                <Badge variant="outline">{__('No screenshot')}</Badge>
+                <Button type="button" size="xs" variant="outline" asChild>
+                    <a
+                        href={boot.agent?.chrome_extension || '/downloads/demobox-chrome-extension.zip'}
+                        {...(/^https?:\/\//i.test(boot.agent?.chrome_extension || '')
+                            ? { target: '_blank', rel: 'noopener noreferrer' }
+                            : { download: 'demobox-chrome-extension.zip' })}
+                    >
+                        <Download className="size-3.5" aria-hidden />
+                        {__('Download extension (.zip)')}
+                    </a>
+                </Button>
             </div>
 
             {isInitialLoading ? (
@@ -168,7 +180,7 @@ export function CopilotExtensionCard({ scope = 'personal', base = '', entitledWe
                     )}
 
                     <ol className="grid min-w-0 list-decimal gap-1.5 pl-5 text-sm text-label-2 break-words">
-                        <li>{__('Open chrome://extensions (or edge://extensions), enable Developer mode, and load the copilot-extension folder.')}</li>
+                        <li>{__('Download and unzip the extension above, open chrome://extensions (or edge://extensions), enable Developer mode, and load the unzipped folder.')}</li>
                         <li>{__('Generate a personal Copilot key below and copy it (it is shown only once).')}</li>
                         <li>
                             {__('Paste your DemoBox address and personal key in the extension side panel.')}

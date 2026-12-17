@@ -5,18 +5,22 @@ declare(strict_types=1);
 namespace Conversation\Application\Tools;
 
 use Agent\Application\CloudBrowserSessions;
+use Agent\Application\CloudCaptureRunner;
 use Agent\Application\TrainingRequests;
 use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Domain\ValueObjects\TrainingRequestStatus;
 use Agent\Domain\ValueObjects\TrainingSoftware;
 use Ai\Application\Agent\AgentContext;
 use Ai\Application\Agent\AgentToolInterface;
+use Billing\Domain\Exceptions\FeatureNotIncludedException;
+use Billing\Domain\Exceptions\InsufficientCreditsException;
 use Conversation\Application\ToolRefusal;
 use Conversation\Domain\Entities\ConversationAttachmentEntity;
 use Conversation\Domain\Entities\ConversationEntity;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 use RuntimeException;
+use Shared\Domain\ProviderNames;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
@@ -29,6 +33,7 @@ final class CreateTrainingRequestTool extends TrainingTool implements AgentToolI
         WorkspaceMembershipRepositoryInterface $memberships,
         private EntityManagerInterface $em,
         private ?CloudBrowserSessions $cloudSessions = null,
+        private ?CloudCaptureRunner $cloudRunner = null,
     ) {
         parent::__construct($requests, $memberships);
     }
@@ -114,12 +119,20 @@ final class CreateTrainingRequestTool extends TrainingTool implements AgentToolI
             : TrainingRequestEntity::EXECUTION_TARGET_WORKSTATION;
 
         $cloudSession = null;
-        if ($executionTarget === TrainingRequestEntity::EXECUTION_TARGET_CLOUD && $this->cloudSessions !== null && $url !== null && $url !== '') {
-            try {
-                $domain = CloudBrowserSessions::extractDomain($url);
-                $cloudSession = $this->cloudSessions->findActiveForDomain($workspace, $domain);
-            } catch (InvalidArgumentException) {
-                $cloudSession = null;
+        if ($executionTarget === TrainingRequestEntity::EXECUTION_TARGET_CLOUD && $this->cloudSessions !== null) {
+            if ($url !== null && $url !== '') {
+                try {
+                    $domain = CloudBrowserSessions::extractDomain($url);
+                    $cloudSession = $this->cloudSessions->findActiveForDomain($workspace, $domain);
+                } catch (InvalidArgumentException) {
+                    $cloudSession = null;
+                }
+            }
+            if ($cloudSession === null) {
+                throw new ToolRefusal(
+                    'Aucune session web cloud active n’est connectée pour ce site.',
+                    'Explique simplement au créateur qu’il peut soit connecter ce site dans Postes › Navigateur cloud, soit utiliser « Filmer un onglet maintenant » ou son navigateur Chrome déjà connecté.',
+                );
             }
         }
 
@@ -144,10 +157,87 @@ final class CreateTrainingRequestTool extends TrainingTool implements AgentToolI
         }
         $conversation?->attach($request);
 
+        // Cloud Capture Web: execute live exploration immediately instead of waiting forever for a Windows PC.
+        if ($executionTarget === TrainingRequestEntity::EXECUTION_TARGET_CLOUD && $cloudSession !== null && $this->cloudRunner !== null) {
+            try {
+                $explored = $this->cloudRunner->run(
+                    $workspace,
+                    $cloudSession,
+                    CloudCaptureRunner::MODE_EXPLORE,
+                    ['url' => $url ?: $cloudSession->getTargetUrl()],
+                    $request,
+                    $user,
+                );
+            } catch (FeatureNotIncludedException | InsufficientCreditsException $e) {
+                throw new ToolRefusal(
+                    $e->getMessage(),
+                    'Explique calmement cette limite au créateur et propose-lui de recharger ou d’ajuster son forfait.',
+                );
+            } catch (RuntimeException $e) {
+                throw new RuntimeException(ProviderNames::hide($e->getMessage()), 0, $e);
+            }
+
+            if (($explored['auth_required'] ?? false) === true) {
+                $reason = (string) ($explored['reason'] ?? 'La session web cloud a expiré ou demande une vérification.');
+
+                return [
+                    'created' => true,
+                    'execution_target' => $executionTarget,
+                    'cloud_session_ready' => false,
+                    'auth_required' => true,
+                    'reason' => $reason,
+                    'next' => "Le navigateur cloud a rencontré un mur d’authentification ou une vérification anti-bot ({$reason}). "
+                        . 'Explique-le franchement au créateur et propose-lui soit de reconnecter le site dans Postes › Navigateur cloud, soit d’utiliser son propre Chrome (Filmer un onglet maintenant ou Agent dans Chrome).',
+                ] + $this->requests->progress($request);
+            }
+
+            if (($explored['ok'] ?? false) === false) {
+                $reason = (string) ($explored['reason'] ?? 'Impossible d’explorer la page dans le navigateur cloud.');
+
+                return [
+                    'created' => true,
+                    'execution_target' => $executionTarget,
+                    'cloud_session_ready' => true,
+                    'explored' => false,
+                    'reason' => $reason,
+                    'next' => "L’exploration dans le navigateur cloud a échoué ({$reason}). Explique-le clairement au créateur et propose-lui de vérifier l’adresse ou de filmer son onglet Chrome.",
+                ] + $this->requests->progress($request);
+            }
+
+            // Transition immediately to PROPOSED so Claude can refine & rehearse the real steps via update_scenario.
+            $guide = is_array($explored['guide'] ?? null) ? $explored['guide'] : [];
+            $finalUrl = is_string($explored['url'] ?? null) ? $explored['url'] : ($url ?: $cloudSession->getTargetUrl());
+            $request->proposeFromCloud([
+                'introduction' => $prompt,
+                'etapes' => [
+                    [
+                        'action' => 'click',
+                        'cible' => (string) ($guide['title'] ?? $cloudSession->getDomain()),
+                        'valeur' => '',
+                        'avant' => "Page ouverte : {$finalUrl}",
+                        'attendu' => 'Écran principal prêt pour la démonstration.',
+                        'facultative' => false,
+                        'irreversible' => false,
+                        'commentaire' => 'Ouverture de l’application.',
+                    ],
+                ],
+                'conclusion' => '',
+            ], false);
+            $this->em->flush();
+
+            return [
+                'created' => true,
+                'execution_target' => $executionTarget,
+                'cloud_session_ready' => true,
+                'explored' => true,
+                'final_url' => $finalUrl,
+                'guide' => $guide,
+                'next' => 'Le navigateur cloud a exploré la page avec succès. Rédige maintenant le scénario concret étape par étape avec `update_scenario` (qui le répétera automatiquement dans le navigateur cloud) puis propose sa validation au créateur.',
+            ] + $this->requests->progress($request);
+        }
+
         $next = $executionTarget === TrainingRequestEntity::EXECUTION_TARGET_CLOUD
-            ? ($cloudSession !== null
-                ? 'La session web cloud chiffrée est prête : le navigateur cloud va explorer la tâche et proposer un scénario.'
-                : 'Aucune session web cloud active n’est connectée pour ce domaine : invite le créateur à connecter le site depuis Postes › Sessions web cloud.')
+            ? 'Le moteur de capture web cloud est indisponible sur cette instance.'
             : "Le PC du créateur va explorer la tâche et proposer un scénario. Si `workstation.state` n'est pas `online`, dis-le au créateur avec `workstation.hint`.";
 
         return ['created' => true, 'execution_target' => $executionTarget, 'cloud_session_ready' => $cloudSession !== null, 'next' => $next]

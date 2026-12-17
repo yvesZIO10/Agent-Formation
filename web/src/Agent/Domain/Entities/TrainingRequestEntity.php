@@ -432,6 +432,36 @@ class TrainingRequestEntity implements WorkspaceScoped
     }
 
     /**
+     * Proposes an initial scenario directly from a Cloud Capture Web exploration run
+     * without waiting for a Windows workstation.
+     *
+     * @param array<mixed> $scenario
+     */
+    public function proposeFromCloud(array $scenario, bool $rehearsed = false): void
+    {
+        $this->version(
+            $scenario,
+            TrainingScenarioEntity::SOURCE_AGENT,
+            null,
+            $rehearsed ? ScenarioRehearsal::SUCCEEDED : ScenarioRehearsal::PENDING,
+        );
+        $this->status = TrainingRequestStatus::PROPOSED;
+        $this->failureReason = null;
+    }
+
+    /**
+     * Records the outcome of a Cloud Capture Web rehearsal directly in-process.
+     */
+    public function completeCloudRehearsal(bool $succeeded, ?string $failureReason = null): void
+    {
+        $this->currentScenario?->rehearsed($succeeded);
+        $this->status = TrainingRequestStatus::PROPOSED;
+        $this->failureReason = $succeeded
+            ? null
+            : ($failureReason !== null && trim($failureReason) !== '' ? mb_substr(trim($failureReason), 0, 500) : null);
+    }
+
+    /**
      * A correction from the conversation: a new version, never filmed before
      * it is rehearsed. It undoes a validation.
      *

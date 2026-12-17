@@ -66,8 +66,10 @@ const openAgent = (action, values) => {
     window.location.href = `agent-formation://${action}?${new URLSearchParams(values)}`;
 };
 
-function PairWorkstation({ workspace, reload, open, onOpenChange }) {
+function PairWorkstation({ workspace, reload, open, onOpenChange, isSuperAdmin = false }) {
     const [pairing, setPairing] = useState(null);
+    const { store: agentStore, installer: agentInstaller } = boot.agent ?? {};
+    const downloadUrl = agentStore || agentInstaller || null;
     const path = `/api/workspaces/${workspace.id}/workstations`;
     const link = (code) => openAgent('appairer', { adresse: window.location.origin, code });
     const submission = useSubmit(async ({ name }) => {
@@ -110,11 +112,49 @@ function PairWorkstation({ workspace, reload, open, onOpenChange }) {
                         </div>
                     )
                     : (
-                        <form className="grid gap-4" onSubmit={submission.submit}>
-                            <FormError submission={submission} fields={['name']} />
-                            <Field label={__('Workstation name')} name="name" required maxLength={50} autoFocus error={submission.error} />
-                            <Button type="submit" busy={submission.busy} className="justify-self-end">{__('Get a code')}</Button>
-                        </form>
+                        <div className="grid gap-4">
+                            <div className="grid gap-2 rounded-xl border border-hairline bg-fill-1/35 p-3.5">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2">
+                                        <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface text-[11px] font-semibold text-label-1 ring-1 ring-stroke">
+                                            1
+                                        </span>
+                                        <p className="text-sm font-medium text-label-1">{__('Install the DemoBox Windows app')}</p>
+                                    </div>
+                                    {downloadUrl ? (
+                                        <Button type="button" size="sm" variant="outline" asChild>
+                                            <a href={downloadUrl} target="_blank" rel="noopener noreferrer">
+                                                <Download className="size-3.5" aria-hidden />
+                                                {agentStore ? __('Download from Microsoft Store') : __('Download for Windows')}
+                                            </a>
+                                        </Button>
+                                    ) : isSuperAdmin ? (
+                                        <Button type="button" size="sm" variant="outline" asChild>
+                                            <Link to="/admin/settings">{__('Configure download link')}</Link>
+                                        </Button>
+                                    ) : null}
+                                </div>
+                                <p className="pl-7 text-xs text-label-2">
+                                    {downloadUrl
+                                        ? __('Install and open the lightweight Windows agent on this PC before pairing it below.')
+                                        : __('The Windows installer link has not been published on this instance yet. An administrator can set it in Administration > Settings.')}
+                                </p>
+                            </div>
+
+                            <form className="grid gap-3 rounded-xl border border-hairline bg-fill-1/35 p-3.5" onSubmit={submission.submit}>
+                                <div className="flex items-center gap-2">
+                                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface text-[11px] font-semibold text-label-1 ring-1 ring-stroke">
+                                        2
+                                    </span>
+                                    <p className="text-sm font-medium text-label-1">{__('Pair this PC with your workspace')}</p>
+                                </div>
+                                <div className="grid gap-3 pl-7">
+                                    <FormError submission={submission} fields={['name']} />
+                                    <Field label={__('Workstation name')} name="name" required maxLength={50} autoFocus error={submission.error} />
+                                    <Button type="submit" busy={submission.busy} className="justify-self-end">{__('Get a code')}</Button>
+                                </div>
+                            </form>
+                        </div>
                     )}
             </DialogContent>
         </Dialog>
@@ -260,9 +300,10 @@ function SupervisionStrip({ summary }) {
 
 export function Workstations() {
     const navigate = useNavigate();
-    const { role, workspace } = useSession();
+    const { user, role, workspace } = useSession();
     const allowed = canSeeTeams(role);
     const manager = canManage(role);
+    const isSuperAdmin = user?.role === 'admin';
 
     const wsPath = `/api/workspaces/${workspace.id}/workstations`;
     const cloudPath = `/api/workspaces/${workspace.id}/cloud-sessions`;
@@ -847,6 +888,14 @@ export function Workstations() {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 pt-1">
+                            {(agentStore || agentInstaller) && (
+                                <Button type="button" variant="outline" size="sm" asChild>
+                                    <a href={agentStore || agentInstaller} target="_blank" rel="noopener noreferrer">
+                                        <Download className="size-4" aria-hidden />
+                                        {__('Download for Windows')}
+                                    </a>
+                                </Button>
+                            )}
                             <Button
                                 type="button"
                                 variant="outline"
@@ -857,12 +906,9 @@ export function Workstations() {
                                 <MonitorSmartphone className="size-4" aria-hidden />
                                 {__('Pair my PC')}
                             </Button>
-                            {(agentStore || agentInstaller) && (
+                            {!agentStore && !agentInstaller && isSuperAdmin && (
                                 <Button type="button" variant="ghost" size="sm" asChild>
-                                    <a href={agentStore || agentInstaller} target="_blank" rel="noopener noreferrer">
-                                        <Download className="size-4" aria-hidden />
-                                        {__('Download agent')}
-                                    </a>
+                                    <Link to="/admin/settings">{__('Configure download link')}</Link>
                                 </Button>
                             )}
                         </div>
@@ -930,7 +976,7 @@ export function Workstations() {
             </section>
 
             {/* Modals */}
-            <PairWorkstation workspace={workspace} reload={wsRes.reload} open={pairOpen} onOpenChange={setPairOpen} />
+            <PairWorkstation workspace={workspace} reload={wsRes.reload} open={pairOpen} onOpenChange={setPairOpen} isSuperAdmin={isSuperAdmin} />
             <ChromeAgentSetupDialog
                 open={chromeSetupOpen}
                 onOpenChange={setChromeSetupOpen}

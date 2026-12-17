@@ -1461,16 +1461,23 @@ function requestLine(request) {
     const run = request.run && request.run.status === 'running' ? request.run : null;
     const step = run?.step && run.total ? __(': step :step of :total', { step: run.step, total: run.total }) : '';
     const n = request.version ?? 1;
+    const isCloud = request.execution_target === 'cloud';
     return {
-        submitted: __('Waiting for a workstation: the agent will explore the task.'),
+        submitted: isCloud
+            ? __('Cloud browser: exploring the task…')
+            : __('Waiting for a workstation: the agent will explore the task.'),
         exploring: __('The agent explores the task') + (run?.step ? __(', step :step', { step: run.step }) : '') + '.',
         proposed: request.rehearsed
             ? __('Version :n of the scenario is ready to validate.', { n })
             : __('Version :n of the scenario is to correct.', { n }),
-        rehearsal_queued: __('Waiting for a workstation to rehearse version :n.', { n }),
+        rehearsal_queued: isCloud
+            ? __('Cloud browser: rehearsing version :n…', { n })
+            : __('Waiting for a workstation to rehearse version :n.', { n }),
         rehearsing: __('Rehearsal of version :n', { n }) + step + '.',
         validated: __('Version :n is validated. The recording starts on your click.', { n }),
-        recording_queued: __('Waiting for a workstation to record.'),
+        recording_queued: isCloud
+            ? __('Cloud browser: preparing recording…')
+            : __('Waiting for a workstation to record.'),
         retouch_queued: __('Waiting for the workstation that filmed it to retouch it.'),
         retouching: __('The workstation is retouching the video in OpenScreen.'),
         recording: __('Recording') + step + '.',

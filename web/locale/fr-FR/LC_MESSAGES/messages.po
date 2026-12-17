@@ -51424,3 +51424,58 @@ msgstr "Clés d’extension personnelles"
 msgid "Review or revoke your Chrome extension keys anytime from your account settings."
 msgstr "Consultez ou révoquez vos clés d’extension Chrome à tout moment depuis les paramètres de votre compte."
 
+msgid "Cloud browser: exploring the task…"
+msgstr "Navigateur cloud : exploration de la tâche en cours…"
+
+msgid "Cloud browser: rehearsing version :n…"
+msgstr "Navigateur cloud : répétition de la version :n en cours…"
+
+msgid "Cloud browser: preparing recording…"
+msgstr "Navigateur cloud : préparation de l’enregistrement…"
+
+msgid "Install the DemoBox Chrome extension"
+msgstr "Installer l’extension Chrome DemoBox"
+
+msgid "Install from Chrome Web Store"
+msgstr "Installer depuis le Chrome Web Store"
+
+msgid "Download extension (.zip)"
+msgstr "Télécharger l’extension (.zip)"
+
+msgid "Unzip the downloaded folder on your computer."
+msgstr "Décompressez le dossier téléchargé sur votre ordinateur."
+
+msgid "Open chrome://extensions and turn on Developer mode (top right)."
+msgstr "Ouvrez chrome://extensions et activez le Mode développeur (en haut à droite)."
+
+msgid "Click \"Load unpacked\", select the unzipped folder, then open the DemoBox side panel."
+msgstr "Cliquez sur « Charger l’extension non empaquetée », sélectionnez le dossier décompressé, puis ouvrez le panneau latéral DemoBox."
+
+msgid "Install DemoBox Copilote from the Chrome Web Store, then click its icon in your toolbar."
+msgstr "Installez DemoBox Copilote depuis le Chrome Web Store, puis cliquez sur son icône dans la barre d’outils."
+
+msgid "Download and unzip the extension above, open chrome://extensions (or edge://extensions), enable Developer mode, and load the unzipped folder."
+msgstr "Téléchargez puis décompressez l’extension ci-dessus, ouvrez chrome://extensions (ou edge://extensions), activez le mode développeur et chargez le dossier décompressé."
+
+msgid "Install the DemoBox Windows app"
+msgstr "Installer l’application DemoBox sur Windows"
+
+msgid "Download from Microsoft Store"
+msgstr "Télécharger sur le Microsoft Store"
+
+msgid "Download for Windows"
+msgstr "Télécharger pour Windows"
+
+msgid "Configure download link"
+msgstr "Configurer le lien de téléchargement"
+
+msgid "Install and open the lightweight Windows agent on this PC before pairing it below."
+msgstr "Installez et lancez l’agent Windows léger sur ce PC avant de l’appairer ci-dessous."
+
+msgid "The Windows installer link has not been published on this instance yet. An administrator can set it in Administration > Settings."
+msgstr "Le lien de téléchargement Windows n’est pas encore renseigné sur cette instance. Un administrateur peut le définir dans Administration › Paramètres."
+
+msgid "Pair this PC with your workspace"
+msgstr "Appairer ce PC avec votre espace"
+
+
