@@ -421,8 +421,17 @@ html.theme-switching *::after {
   .box-loader > svg { animation: none; }
 }
 
+/* Lock root document scroll while the h-dvh app shell is mounted (public pages scroll normally) */
+html.app-shell-locked,
+html.app-shell-locked body {
+  overflow: hidden;
+  height: 100%;
+}
+
 /* Clean print / Save as PDF of a conversation */
 @media print {
+  html.app-shell-locked,
+  html.app-shell-locked body { overflow: visible !important; height: auto !important; }
   aside, header, form, [data-testid="scroll-to-bottom"], [data-testid="suggestions"] { display: none !important; }
   main#content { overflow: visible !important; height: auto !important; border: 0 !important; }
 }

@@ -1122,6 +1122,16 @@ export function Frame({ sidebar, home, other, bare, wide, autoCollapse = false, 
         document.getElementById('content')?.scrollTo(0, 0);
     }, [pathname]);
 
+    // Lock document root scroll while the fixed h-dvh app shell is mounted so only
+    // `main#content` scrolls internally and the outer window never exposes blank ground below.
+    useEffect(() => {
+        document.documentElement.classList.add('app-shell-locked');
+        window.scrollTo(0, 0);
+        return () => {
+            document.documentElement.classList.remove('app-shell-locked');
+        };
+    }, []);
+
     // Auto-collapse sidebar when opening a document/presentation for maximum workspace,
     // and restore the user's preferred sidebar state upon leaving.
     useEffect(() => {
@@ -1251,7 +1261,7 @@ export function Frame({ sidebar, home, other, bare, wide, autoCollapse = false, 
 
     return (
         <Sidebar.Provider value={{ collapsed, toggle }}>
-            <div className="flex h-dvh overflow-hidden bg-ground">
+            <div className="relative flex h-dvh overflow-hidden bg-ground">
                 <aside
                     style={{ width: collapsed ? '0px' : `${sidebarWidth}px` }}
                     className={cn(
@@ -1302,7 +1312,7 @@ export function Frame({ sidebar, home, other, bare, wide, autoCollapse = false, 
                         id="content"
                         className={cn(
                             'flex min-h-0 flex-1 flex-col bg-surface lg:scroll-rounded lg:rounded-lg lg:ring-1 lg:ring-hairline lg:[--scroll-corner:0.5rem]',
-                            bare ? 'overflow-hidden' : 'overflow-y-auto',
+                            bare ? 'overflow-hidden' : 'overflow-y-auto overscroll-contain',
                         )}
                     >
                         {bare ? children : (
