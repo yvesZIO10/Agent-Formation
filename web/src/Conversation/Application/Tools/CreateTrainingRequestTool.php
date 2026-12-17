@@ -169,10 +169,11 @@ final class CreateTrainingRequestTool extends TrainingTool implements AgentToolI
                     $user,
                 );
             } catch (FeatureNotIncludedException | InsufficientCreditsException $e) {
-                $request->failCloudRun($e->getMessage());
+                $msg = self::cloudLimitMessage($e);
+                $request->failCloudRun($msg);
                 $this->em->flush();
                 throw new ToolRefusal(
-                    $e->getMessage(),
+                    $msg,
                     'Explique calmement cette limite au créateur et propose-lui de recharger ou d’ajuster son forfait.',
                 );
             } catch (RuntimeException $e) {
@@ -260,7 +261,7 @@ final class CreateTrainingRequestTool extends TrainingTool implements AgentToolI
                 'discovered_elements' => $compactElements,
                 'guide' => $guide,
                 'next' => 'Le navigateur cloud a exploré la page avec succès et listé les éléments interactifs dans `discovered_elements`. '
-                    . 'Rédige maintenant le scénario concret étape par étape avec `update_scenario` (utilise de préférence les sélecteurs exacts de `discovered_elements` dans `cible`, et `action="key"` avec `valeur="Enter"` pour valider). `update_scenario` répétera aussitôt le scénario dans le navigateur cloud.',
+                    . 'Rédige maintenant le scénario concret étape par étape avec `update_scenario` : mets un libellé français clair et lisible dans `cible` (ex. « Zone de saisie », « Bouton Envoyer »), et place le sélecteur CSS exact issu de `discovered_elements` dans `selecteur` (et `action="key"` avec `valeur="Enter"` si tu valides au clavier). `update_scenario` répétera aussitôt le scénario dans le navigateur cloud.',
             ] + $this->requests->progress($request);
         }
 

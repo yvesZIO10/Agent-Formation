@@ -50,7 +50,8 @@ final class UpdateScenarioTool extends TrainingTool
                         'type' => 'object',
                         'properties' => [
                             'action' => ['type' => 'string', 'enum' => TrainingRequests::ACTIONS],
-                            'cible' => ['type' => 'string', 'description' => "Ce que le geste vise, tel qu'on le voit à l'écran ; pour left_click_drag, le point de départ du glissé."],
+                            'cible' => ['type' => 'string', 'description' => "Libellé lisible par l'apprenant (ex. « Zone de saisie », « Bouton Envoyer »), tel qu'on le voit à l'écran ; pour left_click_drag, le point de départ. Ne mets jamais de sélecteur CSS brut ici."],
+                            'selecteur' => ['type' => 'string', 'description' => "Optionnel (navigateur cloud) : sélecteur CSS exact issu de discovered_elements (ex. [data-testid=\"chat-input\"]) pour cibler l'élément de façon fiable sans le montrer dans les titres de chapitres."],
                             'valeur' => ['type' => 'string', 'description' => "Le texte tapé ou la touche ; pour left_click_drag, le point d'arrivée du glissé, tel qu'on le voit à l'écran ; sinon vide."],
                             'avant' => ['type' => 'string', 'description' => "Ce qu'on voit avant le geste."],
                             'attendu' => ['type' => 'string', 'description' => "Ce qu'on doit voir après."],
@@ -117,12 +118,18 @@ final class UpdateScenarioTool extends TrainingTool
                     $user,
                 );
             } catch (FeatureNotIncludedException | InsufficientCreditsException $e) {
+                $msg = self::cloudLimitMessage($e);
+                $request->completeCloudRehearsal(false, $msg);
+                $this->em?->flush();
                 throw new ToolRefusal(
-                    $e->getMessage(),
+                    $msg,
                     'Explique calmement cette limite au créateur et propose-lui de recharger ou d’ajuster son forfait.',
                 );
             } catch (RuntimeException $e) {
-                throw new RuntimeException(ProviderNames::hide($e->getMessage()), 0, $e);
+                $safeMsg = ProviderNames::hide($e->getMessage());
+                $request->completeCloudRehearsal(false, $safeMsg);
+                $this->em?->flush();
+                throw new RuntimeException($safeMsg, 0, $e);
             }
 
             if (($rehearsed['auth_required'] ?? false) === true) {

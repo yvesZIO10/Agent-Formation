@@ -29,7 +29,7 @@ test('normalizeCaptureSteps bounds actions and flags password/secret fields', ()
 
 test('normalizeCaptureSteps translates French TrainingRequest scenario steps cleanly', () => {
     const steps = normalizeCaptureSteps([
-        { action: 'left_click', cible: '[data-testid="chat-input"]', valeur: '' },
+        { action: 'left_click', cible: 'Zone de saisie du message', selecteur: '[data-testid="chat-input"]', valeur: '' },
         { action: 'type', cible: 'Zone de saisie du message', valeur: 'Bonjour Claude !' },
         { action: 'key', cible: 'Clavier', valeur: 'Return' },
         { action: 'double_click', cible: '#item-1' },
@@ -38,6 +38,7 @@ test('normalizeCaptureSteps translates French TrainingRequest scenario steps cle
     assert.equal(steps.length, 4);
     assert.equal(steps[0].action, 'click');
     assert.equal(steps[0].selector, '[data-testid="chat-input"]');
+    assert.equal(steps[0].label, 'Zone de saisie du message');
     assert.equal(steps[1].action, 'type');
     assert.equal(steps[1].text, 'Zone de saisie du message');
     assert.equal(steps[1].value, 'Bonjour Claude !');

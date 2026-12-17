@@ -118,7 +118,7 @@ final class StartRecordingTool extends TrainingTool
             );
         } catch (FeatureNotIncludedException | InsufficientCreditsException $e) {
             throw new ToolRefusal(
-                $e->getMessage(),
+                self::cloudLimitMessage($e),
                 'Explique calmement cette limite au créateur et propose-lui de recharger ou d’ajuster son forfait.',
             );
         } catch (RuntimeException $e) {
