@@ -147,12 +147,27 @@ final class UpdateScenarioTool extends TrainingTool
             $request->completeCloudRehearsal($ok, $reason);
             $this->em?->flush();
 
+            $rehearsalSteps = is_array($rehearsed['guide']['steps'] ?? null)
+                ? array_values(array_filter(array_map(
+                    static fn(mixed $s): ?array => is_array($s) ? [
+                        'step_index' => (int) ($s['step_index'] ?? 0),
+                        'action' => (string) ($s['action'] ?? ''),
+                        'label' => (string) ($s['label'] ?? ''),
+                    ] : null,
+                    $rehearsed['guide']['steps'],
+                )))
+                : [];
+
             return [
                 'version' => $version->getNumber(),
                 'execution_target' => TrainingRequestEntity::EXECUTION_TARGET_CLOUD,
                 'rehearsed' => $ok,
                 ...($reason !== null ? ['reason' => $reason] : []),
-                'guide' => $rehearsed['guide'] ?? null,
+                'rehearsal_summary' => [
+                    'final_url' => is_string($rehearsed['final_url'] ?? null) ? $rehearsed['final_url'] : '',
+                    'steps_played' => count($rehearsalSteps),
+                    'steps' => $rehearsalSteps,
+                ],
                 'next' => $ok
                     ? "La version {$version->getNumber()} a été répétée avec succès dans le navigateur cloud. Propose maintenant sa validation au créateur avec `validate_scenario`."
                     : "Une étape a échoué pendant la répétition cloud ({$reason}). Corrige le scénario avec `update_scenario` ou propose au créateur de filmer son onglet Chrome.",

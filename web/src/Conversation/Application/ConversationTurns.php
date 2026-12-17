@@ -753,7 +753,6 @@ class ConversationTurns
      */
     private function history(ConversationEntity $conversation, bool $openRouter = false): array
     {
-        $history = [];
         $model = $this->model($conversation)->getModelKey();
         $files = [];
         foreach ($this->filesOf($conversation) as $file) {
@@ -761,6 +760,7 @@ class ConversationTurns
                 $files[(string) $file->getMessage()->getId()][] = $file;
             }
         }
+        $entries = [];
         foreach ($this->messages($conversation) as $message) {
             if ($message->getRole() === MessageRole::ASSISTANT && !in_array($message->getStatus(), [MessageStatus::COMPLETE, MessageStatus::WAITING], true)) {
                 continue;
@@ -811,13 +811,13 @@ class ConversationTurns
             if ($content === []) {
                 continue;
             }
-            $last = array_key_last($history);
-            if ($last !== null && $history[$last]['role'] === $role) {
-                $history[$last]['content'] = [...$history[$last]['content'], ...$content];
-                continue;
-            }
-            $history[] = ['role' => $role, 'content' => $content];
+            $entries[] = [
+                'role' => $role,
+                'content' => $content,
+                'system_note' => $role === 'assistant' && $message->getModel() === null,
+            ];
         }
+        $history = self::mergeRoleEntries($entries);
         $history = self::answeredRightAfter($history);
         $history = $this->hydratePreviewVision($history);
         // A thread opened at the voice can start with GPT, if the words of the creator were not heard: Claude wants a user first.
@@ -1037,6 +1037,115 @@ class ConversationTurns
         $jpeg = (string) ob_get_clean();
 
         return $jpeg !== '' ? [$jpeg, 'image/jpeg'] : [null, 'image/jpeg'];
+    }
+
+    /**
+     * Merges consecutive same-role DB rows into alternating API turns without ever mutating
+     * an assistant turn that holds signed `thinking`/`redacted_thinking` or active `tool_use`
+     * blocks when a background platform `note()` (e.g. "La vidéo est prête") arrives mid-turn.
+     *
+     * @param list<array{role:string,content:list<array<string,mixed>>,system_note?:bool}> $entries
+     * @return list<array{role:string,content:list<array<string,mixed>>}>
+     */
+    public static function mergeRoleEntries(array $entries): array
+    {
+        $history = [];
+        $deferredNotes = [];
+
+        foreach ($entries as $entry) {
+            $role = $entry['role'];
+            $content = $entry['content'];
+            $isSystemNote = ($entry['system_note'] ?? false) === true;
+
+            if ($content === []) {
+                continue;
+            }
+
+            $last = array_key_last($history);
+            if ($role === 'assistant' && $last !== null && $history[$last]['role'] === 'assistant') {
+                $prevBlocks = $history[$last]['content'];
+                $prevProtected = self::hasBlockType($prevBlocks, 'thinking', 'redacted_thinking', 'tool_use');
+                if ($isSystemNote && $prevProtected) {
+                    // Never append a background status note onto a signed thinking / active tool_use message:
+                    // attach it cleanly to the next user message (after tool_result) so Anthropic accepts the turn.
+                    $deferredNotes = [...$deferredNotes, ...self::extractNoteBlocks($content)];
+                    continue;
+                }
+                if ($prevProtected) {
+                    if (self::hasBlockType($prevBlocks, 'tool_use') && !self::hasBlockType($content, 'tool_use')) {
+                        $deferredNotes = [...$deferredNotes, ...self::extractNoteBlocks($content)];
+                        continue;
+                    }
+                    $history[$last]['content'] = [...self::stripThinkingBlocks($prevBlocks), ...self::stripThinkingBlocks($content)];
+                    continue;
+                }
+                $history[$last]['content'] = [...$prevBlocks, ...$content];
+                continue;
+            }
+
+            if ($role === 'user' && $deferredNotes !== []) {
+                $content = [...$content, ...$deferredNotes];
+                $deferredNotes = [];
+            }
+
+            if ($last !== null && $history[$last]['role'] === $role) {
+                $history[$last]['content'] = [...$history[$last]['content'], ...$content];
+                continue;
+            }
+
+            $history[] = ['role' => $role, 'content' => $content];
+        }
+
+        if ($deferredNotes !== []) {
+            $last = array_key_last($history);
+            if ($last !== null && $history[$last]['role'] === 'user') {
+                $history[$last]['content'] = [...$history[$last]['content'], ...$deferredNotes];
+            } else {
+                $history[] = ['role' => 'user', 'content' => $deferredNotes];
+            }
+        }
+
+        return $history;
+    }
+
+    /** @param list<array<string,mixed>> $blocks */
+    private static function hasBlockType(array $blocks, string ...$types): bool
+    {
+        foreach ($blocks as $block) {
+            if (in_array((string) ($block['type'] ?? ''), $types, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param list<array<string,mixed>> $blocks
+     * @return list<array<string,mixed>>
+     */
+    private static function stripThinkingBlocks(array $blocks): array
+    {
+        return array_values(array_filter(
+            $blocks,
+            static fn(array $block): bool => !in_array((string) ($block['type'] ?? ''), ['thinking', 'redacted_thinking'], true),
+        ));
+    }
+
+    /**
+     * @param list<array<string,mixed>> $blocks
+     * @return list<array{type:string,text:string}>
+     */
+    private static function extractNoteBlocks(array $blocks): array
+    {
+        $out = [];
+        foreach ($blocks as $block) {
+            if (($block['type'] ?? '') === 'text' && is_string($block['text'] ?? null) && trim($block['text']) !== '') {
+                $out[] = ['type' => 'text', 'text' => '[Notification DemoBox] ' . trim($block['text'])];
+            }
+        }
+
+        return $out;
     }
 
     /**

@@ -62,4 +62,36 @@ final class HistoryOrderTest extends TestCase
 
         self::assertSame($history, ConversationTurns::answeredRightAfter($history));
     }
+
+    public function testBackgroundNoteDuringActiveSignedThinkingToolTurnDoesNotMutateAssistantMessage(): void
+    {
+        $thinking = ['type' => 'thinking', 'thinking' => 'Inspecting recorded video...', 'signature' => 'sig_abc123'];
+        $call = ['type' => 'tool_use', 'id' => 'toolu_mem', 'name' => 'memory', 'input' => ['command' => 'insert']];
+        $note = ['type' => 'text', 'text' => 'La vidéo est prête : vous pouvez la regarder ici.'];
+        $result = ['type' => 'tool_result', 'tool_use_id' => 'toolu_mem', 'content' => 'ok'];
+
+        $merged = ConversationTurns::mergeRoleEntries([
+            ['role' => 'user', 'content' => [['type' => 'text', 'text' => 'Lance le tuto']]],
+            ['role' => 'assistant', 'content' => [$thinking, $call], 'system_note' => false],
+            // Background media-worker note arrives mid-turn right between tool_use and tool_result
+            ['role' => 'assistant', 'content' => [$note], 'system_note' => true],
+            ['role' => 'user', 'content' => [$result]],
+        ]);
+        $final = ConversationTurns::answeredRightAfter($merged);
+
+        self::assertSame(
+            [
+                ['role' => 'user', 'content' => [['type' => 'text', 'text' => 'Lance le tuto']]],
+                ['role' => 'assistant', 'content' => [$thinking, $call]],
+                [
+                    'role' => 'user',
+                    'content' => [
+                        $result,
+                        ['type' => 'text', 'text' => '[Notification DemoBox] La vidéo est prête : vous pouvez la regarder ici.'],
+                    ],
+                ],
+            ],
+            $final,
+        );
+    }
 }

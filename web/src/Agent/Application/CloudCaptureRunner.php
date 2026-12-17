@@ -142,7 +142,7 @@ final class CloudCaptureRunner
             'height' => isset($options['height']) ? (int) $options['height'] : 720,
             'fps' => isset($options['fps']) ? (int) $options['fps'] : 25,
             'max_duration_ms' => isset($options['max_duration_ms']) ? (int) $options['max_duration_ms'] : 90_000,
-            'capture_before_screenshots' => $options['capture_before_screenshots'] ?? true,
+            'capture_before_screenshots' => $options['capture_before_screenshots'] ?? ($normalizedMode === self::MODE_RECORD),
             'expect_authenticated' => true,
             'auto_pii_blur' => $autoPiiBlur,
         ];
@@ -171,6 +171,14 @@ final class CloudCaptureRunner
         $elapsedMs = (int) round((microtime(true) - $startedAt) * 1000);
 
         $guide = self::sanitizeGuide(is_array($raw['guide'] ?? null) ? $raw['guide'] : []);
+        if ($normalizedMode !== self::MODE_RECORD && is_array($guide['steps'] ?? null)) {
+            // Never leak raw base64 screenshots into explore/rehearse responses (can blow past 200k tokens in chat).
+            foreach ($guide['steps'] as $idx => $gStep) {
+                if (is_array($gStep)) {
+                    unset($guide['steps'][$idx]['before_screenshot_base64']);
+                }
+            }
+        }
         if ($autoPiiBlur) {
             $guide = PiiRedactor::redactGuide($guide);
         }
