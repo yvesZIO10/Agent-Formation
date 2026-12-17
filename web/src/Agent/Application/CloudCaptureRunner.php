@@ -307,6 +307,7 @@ final class CloudCaptureRunner
 
         $simulationManifest = null;
         $assetId = null;
+        $assetProcessing = false;
         if ($normalizedMode === self::MODE_RECORD && $this->simulationBuilder !== null) {
             $simulationManifest = $this->simulationBuilder->buildFromCloudGuide(
                 $workspace,
@@ -336,7 +337,10 @@ final class CloudCaptureRunner
                 }
             }
 
-            // Persist the Mirror N1 simulation manifest in DB via MediaAssetEntity::forCloud() when linked to a request.
+            // Persist the Cloud Capture MediaAsset + Mirror N1 simulation manifest when linked to a request.
+            // Copy the uploaded MP4 to `$cloudAsset->sourceKey()` with its real SHA-256 and leave status=PROCESSING
+            // so `media-worker` transcodes encrypted HLS, poster, thumbnails, MP4 download, and voice-over cleanly
+            // (eliminating 404 / sha256 mismatch errors during montage, preview, and playback).
             if ($request !== null) {
                 $durationMs = isset($raw['duration_ms']) && is_numeric($raw['duration_ms'])
                     ? max(1, (int) $raw['duration_ms'])
@@ -344,30 +348,87 @@ final class CloudCaptureRunner
                 $sizeBytes = isset($raw['size_bytes']) && is_numeric($raw['size_bytes'])
                     ? max(0, (int) $raw['size_bytes'])
                     : 0;
-                $chapters = [];
-                $mSteps = is_array($simulationManifest['steps'] ?? null) ? $simulationManifest['steps'] : [];
+                $sha256 = is_string($raw['sha256'] ?? null) && preg_match('/^[0-9a-f]{64}$/i', $raw['sha256']) === 1
+                    ? strtolower($raw['sha256'])
+                    : null;
+                $viewportW = isset($raw['width']) && is_numeric($raw['width']) ? max(1, (int) $raw['width']) : 1280;
+                $viewportH = isset($raw['height']) && is_numeric($raw['height']) ? max(1, (int) $raw['height']) : 720;
+
+                $guideStepsList = is_array($guide['steps'] ?? null) ? array_values($guide['steps']) : [];
+                $mSteps = is_array($simulationManifest['steps'] ?? null) ? array_values($simulationManifest['steps']) : [];
                 $stepCountForCh = max(1, count($mSteps));
                 $sliceMs = max(100, (int) floor($durationMs / $stepCountForCh));
-                foreach ($mSteps as $idx => $mStep) {
-                    $startMs = $idx * $sliceMs;
-                    $endMs = ($idx === $stepCountForCh - 1) ? $durationMs : min($durationMs, ($idx + 1) * $sliceMs);
-                    $chapters[] = [
-                        'step' => $idx + 1,
-                        'start_ms' => $startMs,
-                        'end_ms' => max($startMs + 1, $endMs),
-                    ];
+                $starts = [];
+                for ($idx = 0; $idx < count($mSteps); $idx++) {
+                    $gStep = $guideStepsList[$idx] ?? null;
+                    $gTs = is_array($gStep) && isset($gStep['timestamp_ms']) && is_numeric($gStep['timestamp_ms'])
+                        ? (int) $gStep['timestamp_ms']
+                        : ($idx * $sliceMs);
+                    $prevStart = $idx > 0 ? $starts[$idx - 1] + 1 : 0;
+                    $starts[$idx] = $idx === 0 ? 0 : max($prevStart, min($durationMs - 1, $gTs));
                 }
+
+                $chapters = [];
+                $capturedSteps = [];
+                foreach ($mSteps as $idx => $mStep) {
+                    if (!is_array($mStep)) {
+                        continue;
+                    }
+                    $stepNo = $idx + 1;
+                    $startMs = $starts[$idx] ?? ($idx * $sliceMs);
+                    $endMs = ($idx === count($mSteps) - 1)
+                        ? $durationMs
+                        : max($startMs + 1, $starts[$idx + 1] ?? min($durationMs, ($idx + 1) * $sliceMs));
+                    $clickMs = min($endMs, $startMs + min(400, max(1, (int) floor(($endMs - $startMs) / 2))));
+                    $chapters[] = [
+                        'step' => $stepNo,
+                        'start_ms' => $startMs,
+                        'end_ms' => $endMs,
+                        'click_ms' => $clickMs,
+                    ];
+
+                    $normRect = is_array($mStep['norm_rect'] ?? null) ? $mStep['norm_rect'] : null;
+                    $capturedSteps[(string) $stepNo] = array_filter([
+                        'point' => $normRect !== null && isset($normRect['cx'], $normRect['cy'])
+                            ? [round((float) $normRect['cx'], 4), round((float) $normRect['cy'], 4)]
+                            : null,
+                        'viewport' => [$viewportW, $viewportH],
+                        'action' => is_string($mStep['action'] ?? null) ? $mStep['action'] : null,
+                    ], static fn(mixed $v): bool => $v !== null);
+                }
+
+                $cloudOutput = array_filter([
+                    'source' => 'cloud_capture',
+                    'video_key' => $uploaded ? $videoKey : null,
+                    'poster_key' => $uploaded ? $posterKey : null,
+                ], static fn(mixed $v): bool => $v !== null);
+
                 $cloudAsset = MediaAssetEntity::forCloud(
                     $request,
                     $sizeBytes,
                     $durationMs,
                     $chapters,
-                    array_filter([
-                        'source' => 'cloud_capture',
-                        'video_key' => $uploaded ? $videoKey : null,
-                        'poster_key' => $uploaded ? $posterKey : null,
-                    ], static fn(mixed $v): bool => $v !== null),
+                    $cloudOutput,
+                    $sha256,
+                    needsProcessing: true,
                 );
+                if ($capturedSteps !== []) {
+                    $cloudAsset->captured($capturedSteps);
+                }
+
+                $copiedToSource = $uploaded
+                    && $videoKey !== null
+                    && $sha256 !== null
+                    && $sizeBytes > 0
+                    && $this->mediaStore->copy($videoKey, $cloudAsset->sourceKey());
+
+                if (!$copiedToSource) {
+                    // Offline/unit-test fallback where no live S3 object exists to copy for media-worker.
+                    $cloudAsset->ready($cloudOutput, '', $durationMs);
+                } else {
+                    $assetProcessing = true;
+                }
+
                 $simulationManifest['asset_id'] = (string) $cloudAsset->getId();
                 $cloudAsset->storeSimulationManifest($simulationManifest);
                 $this->em->persist($cloudAsset);
@@ -390,6 +451,7 @@ final class CloudCaptureRunner
             'video_key' => $uploaded ? $videoKey : null,
             'poster_key' => $uploaded ? $posterKey : null,
             'asset_id' => $assetId,
+            'processing' => $assetProcessing,
             'credits_charged' => $creditsCharged,
             'quota' => $this->sessions->quotaForWorkspace($workspace),
             'guide' => $guide,
