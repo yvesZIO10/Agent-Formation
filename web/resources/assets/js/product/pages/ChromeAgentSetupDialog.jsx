@@ -300,16 +300,18 @@ export function ChromeAgentSetupDialog({
                                     {!isExternalStore ? (
                                         <ol className="grid list-decimal gap-1 pl-11 text-xs text-label-2">
                                             <li>{__('Unzip the downloaded folder on your computer.')}</li>
-                                            <li className="flex flex-wrap items-center gap-1.5">
-                                                <span>{__('Open chrome://extensions and turn on Developer mode (top right).')}</span>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => copyText('ext-url', 'chrome://extensions')}
-                                                    className="inline-flex items-center gap-1 rounded border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[11px] text-label-1 hover:bg-fill-1"
-                                                >
-                                                    {copiedField === 'ext-url' ? <Check className="size-3 text-emerald-600" aria-hidden /> : <Copy className="size-3" aria-hidden />}
-                                                    chrome://extensions
-                                                </button>
+                                            <li>
+                                                <span className="inline-flex flex-wrap items-center gap-1.5">
+                                                    <span>{__('Open chrome://extensions and turn on Developer mode (top right).')}</span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => copyText('ext-url', 'chrome://extensions')}
+                                                        className="inline-flex items-center gap-1 rounded border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[11px] text-label-1 hover:bg-fill-1"
+                                                    >
+                                                        {copiedField === 'ext-url' ? <Check className="size-3 text-emerald-600" aria-hidden /> : <Copy className="size-3" aria-hidden />}
+                                                        chrome://extensions
+                                                    </button>
+                                                </span>
                                             </li>
                                             <li>{__('Click "Load unpacked", select the unzipped folder, then open the DemoBox side panel.')}</li>
                                         </ol>

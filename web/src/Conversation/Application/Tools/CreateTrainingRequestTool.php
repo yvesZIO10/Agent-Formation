@@ -169,12 +169,17 @@ final class CreateTrainingRequestTool extends TrainingTool implements AgentToolI
                     $user,
                 );
             } catch (FeatureNotIncludedException | InsufficientCreditsException $e) {
+                $request->failCloudRun($e->getMessage());
+                $this->em->flush();
                 throw new ToolRefusal(
                     $e->getMessage(),
                     'Explique calmement cette limite au créateur et propose-lui de recharger ou d’ajuster son forfait.',
                 );
             } catch (RuntimeException $e) {
-                throw new RuntimeException(ProviderNames::hide($e->getMessage()), 0, $e);
+                $safeMsg = ProviderNames::hide($e->getMessage());
+                $request->failCloudRun($safeMsg);
+                $this->em->flush();
+                throw new RuntimeException($safeMsg, 0, $e);
             }
 
             if (($explored['auth_required'] ?? false) === true) {
@@ -193,6 +198,8 @@ final class CreateTrainingRequestTool extends TrainingTool implements AgentToolI
 
             if (($explored['ok'] ?? false) === false) {
                 $reason = (string) ($explored['reason'] ?? 'Impossible d’explorer la page dans le navigateur cloud.');
+                $request->failCloudRun($reason);
+                $this->em->flush();
 
                 return [
                     'created' => true,
@@ -206,13 +213,31 @@ final class CreateTrainingRequestTool extends TrainingTool implements AgentToolI
 
             // Transition immediately to PROPOSED so Claude can refine & rehearse the real steps via update_scenario.
             $guide = is_array($explored['guide'] ?? null) ? $explored['guide'] : [];
-            $finalUrl = is_string($explored['url'] ?? null) ? $explored['url'] : ($url ?: $cloudSession->getTargetUrl());
+            $finalUrl = is_string($explored['final_url'] ?? null) && $explored['final_url'] !== ''
+                ? $explored['final_url']
+                : (is_string($explored['url'] ?? null) && $explored['url'] !== '' ? $explored['url'] : ($url ?: $cloudSession->getTargetUrl()));
+            $title = is_string($explored['title'] ?? null) && $explored['title'] !== ''
+                ? $explored['title']
+                : (string) ($guide['title'] ?? $cloudSession->getDomain());
+            $elements = is_array($explored['discovered_elements'] ?? null)
+                ? array_slice($explored['discovered_elements'], 0, 40)
+                : [];
+            $compactElements = array_values(array_filter(array_map(
+                static fn(mixed $el): ?array => is_array($el) ? [
+                    'tag' => (string) ($el['tag'] ?? ''),
+                    'type' => (string) ($el['type'] ?? ''),
+                    'selector' => (string) ($el['selector'] ?? ''),
+                    'label' => (string) ($el['label'] ?? ''),
+                ] : null,
+                $elements,
+            )));
+
             $request->proposeFromCloud([
                 'introduction' => $prompt,
                 'etapes' => [
                     [
-                        'action' => 'click',
-                        'cible' => (string) ($guide['title'] ?? $cloudSession->getDomain()),
+                        'action' => 'left_click',
+                        'cible' => $title,
                         'valeur' => '',
                         'avant' => "Page ouverte : {$finalUrl}",
                         'attendu' => 'Écran principal prêt pour la démonstration.',
@@ -231,8 +256,11 @@ final class CreateTrainingRequestTool extends TrainingTool implements AgentToolI
                 'cloud_session_ready' => true,
                 'explored' => true,
                 'final_url' => $finalUrl,
+                'title' => $title,
+                'discovered_elements' => $compactElements,
                 'guide' => $guide,
-                'next' => 'Le navigateur cloud a exploré la page avec succès. Rédige maintenant le scénario concret étape par étape avec `update_scenario` (qui le répétera automatiquement dans le navigateur cloud) puis propose sa validation au créateur.',
+                'next' => 'Le navigateur cloud a exploré la page avec succès et listé les éléments interactifs dans `discovered_elements`. '
+                    . 'Rédige maintenant le scénario concret étape par étape avec `update_scenario` (utilise de préférence les sélecteurs exacts de `discovered_elements` dans `cible`, et `action="key"` avec `valeur="Enter"` pour valider). `update_scenario` répétera aussitôt le scénario dans le navigateur cloud.',
             ] + $this->requests->progress($request);
         }
 

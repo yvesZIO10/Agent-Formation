@@ -4,11 +4,21 @@ declare(strict_types=1);
 
 namespace Conversation\Application\Tools;
 
+use Agent\Application\CloudBrowserSessions;
+use Agent\Application\CloudCaptureRunner;
 use Agent\Application\MediaPlayback;
 use Agent\Application\Narrations;
 use Agent\Application\TrainingRequests;
 use Agent\Domain\Entities\MediaAssetEntity;
+use Agent\Domain\Entities\TrainingRequestEntity;
+use Agent\Domain\ValueObjects\TrainingRequestStatus;
+use Billing\Domain\Exceptions\FeatureNotIncludedException;
+use Billing\Domain\Exceptions\InsufficientCreditsException;
 use Conversation\Domain\Entities\ConversationEntity;
+use Doctrine\ORM\EntityManagerInterface;
+use InvalidArgumentException;
+use RuntimeException;
+use Shared\Domain\ProviderNames;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 
@@ -23,6 +33,9 @@ final class GetJobStatusTool extends TrainingTool
         WorkspaceMembershipRepositoryInterface $memberships,
         private MediaPlayback $playback,
         private Narrations $narrations,
+        private ?CloudCaptureRunner $cloudRunner = null,
+        private ?CloudBrowserSessions $cloudSessions = null,
+        private ?EntityManagerInterface $em = null,
     ) {
         parent::__construct($requests, $memberships);
     }
@@ -50,6 +63,20 @@ final class GetJobStatusTool extends TrainingTool
         }
 
         $request = $this->request($conversation);
+
+        // Auto-recover any cloud request still sitting in SUBMITTED (e.g. created before the synchronous cloud pipeline).
+        if (
+            $request->getExecutionTarget() === TrainingRequestEntity::EXECUTION_TARGET_CLOUD
+            && $request->getStatus() === TrainingRequestStatus::SUBMITTED
+            && $this->cloudRunner !== null
+            && $this->cloudSessions !== null
+        ) {
+            $recovered = $this->exploreSubmittedCloudRequest($conversation, $request, $user);
+            if ($recovered !== null) {
+                return $recovered;
+            }
+        }
+
         $asset = $this->playback->ofRequest($request);
         $extra = $asset?->getStatus() === MediaAssetEntity::READY ? ['voice_over' => $this->narrations->summary($asset)] : [];
         if ($asset?->is2d()) {
@@ -63,5 +90,132 @@ final class GetJobStatusTool extends TrainingTool
         }
 
         return $this->requests->progress($request) + $extra;
+    }
+
+    /**
+     * Runs immediate Cloud Capture exploration for a stuck `submitted` cloud request so the thread never stalls.
+     *
+     * @return ?array<string,mixed>
+     */
+    private function exploreSubmittedCloudRequest(
+        ConversationEntity $conversation,
+        TrainingRequestEntity $request,
+        UserEntity $user,
+    ): ?array {
+        $workspace = $conversation->getWorkspace();
+        $session = $request->getCloudSession();
+        if ($session === null || !$session->isUsable()) {
+            $domain = null;
+            if ($request->getUrl() !== null && $request->getUrl() !== '') {
+                try {
+                    $domain = CloudBrowserSessions::extractDomain($request->getUrl());
+                } catch (InvalidArgumentException) {
+                    $domain = null;
+                }
+            }
+            $session = $this->cloudSessions?->findActiveForDomain($workspace, $domain);
+        }
+        if ($session === null || $this->cloudRunner === null) {
+            $request->failCloudRun('Aucune session web cloud active n’est connectée pour ce site.');
+            $this->em?->flush();
+
+            return [
+                'explored' => false,
+                'reason' => 'Aucune session web cloud active n’est connectée pour ce site.',
+                'next' => 'Invite le créateur à reconnecter le site dans Postes › Navigateur cloud ou à filmer son onglet Chrome.',
+            ] + $this->requests->progress($request);
+        }
+
+        try {
+            $explored = $this->cloudRunner->run(
+                $workspace,
+                $session,
+                CloudCaptureRunner::MODE_EXPLORE,
+                ['url' => $request->getUrl() ?: $session->getTargetUrl()],
+                $request,
+                $user,
+            );
+        } catch (FeatureNotIncludedException | InsufficientCreditsException | RuntimeException $e) {
+            $reason = ProviderNames::hide($e->getMessage());
+            $request->failCloudRun($reason);
+            $this->em?->flush();
+
+            return [
+                'explored' => false,
+                'reason' => $reason,
+                'next' => "L’exploration dans le navigateur cloud n’a pas pu aboutir ({$reason}). Explique-le clairement au créateur.",
+            ] + $this->requests->progress($request);
+        }
+
+        if (($explored['auth_required'] ?? false) === true) {
+            $reason = (string) ($explored['reason'] ?? 'La session web cloud demande une reconnexion.');
+
+            return [
+                'explored' => false,
+                'auth_required' => true,
+                'reason' => $reason,
+                'next' => "Le navigateur cloud a rencontré une page de connexion ou une vérification anti-bot ({$reason}). Propose au créateur de reconnecter le site dans Postes › Navigateur cloud ou d’utiliser son Chrome.",
+            ] + $this->requests->progress($request);
+        }
+
+        if (($explored['ok'] ?? false) === false) {
+            $reason = (string) ($explored['reason'] ?? 'Impossible d’explorer la page dans le navigateur cloud.');
+            $request->failCloudRun($reason);
+            $this->em?->flush();
+
+            return [
+                'explored' => false,
+                'reason' => $reason,
+                'next' => "L’exploration dans le navigateur cloud a échoué ({$reason}). Explique-le clairement au créateur.",
+            ] + $this->requests->progress($request);
+        }
+
+        $guide = is_array($explored['guide'] ?? null) ? $explored['guide'] : [];
+        $finalUrl = is_string($explored['final_url'] ?? null) && $explored['final_url'] !== ''
+            ? $explored['final_url']
+            : ($request->getUrl() ?: $session->getTargetUrl());
+        $title = is_string($explored['title'] ?? null) && $explored['title'] !== ''
+            ? $explored['title']
+            : (string) ($guide['title'] ?? $session->getDomain());
+        $elements = is_array($explored['discovered_elements'] ?? null)
+            ? array_slice($explored['discovered_elements'], 0, 40)
+            : [];
+        $compactElements = array_values(array_filter(array_map(
+            static fn(mixed $el): ?array => is_array($el) ? [
+                'tag' => (string) ($el['tag'] ?? ''),
+                'type' => (string) ($el['type'] ?? ''),
+                'selector' => (string) ($el['selector'] ?? ''),
+                'label' => (string) ($el['label'] ?? ''),
+            ] : null,
+            $elements,
+        )));
+
+        $request->proposeFromCloud([
+            'introduction' => $request->getPrompt(),
+            'etapes' => [
+                [
+                    'action' => 'left_click',
+                    'cible' => $title,
+                    'valeur' => '',
+                    'avant' => "Page ouverte : {$finalUrl}",
+                    'attendu' => 'Écran principal prêt pour la démonstration.',
+                    'facultative' => false,
+                    'irreversible' => false,
+                    'commentaire' => 'Ouverture de l’application.',
+                ],
+            ],
+            'conclusion' => '',
+        ], false);
+        $this->em?->flush();
+
+        return [
+            'explored' => true,
+            'final_url' => $finalUrl,
+            'title' => $title,
+            'discovered_elements' => $compactElements,
+            'guide' => $guide,
+            'next' => 'Le navigateur cloud a exploré la page avec succès et listé les éléments interactifs dans `discovered_elements`. '
+                . 'Rédige maintenant le scénario concret étape par étape avec `update_scenario` (utilise de préférence les sélecteurs exacts de `discovered_elements` dans `cible`, et `action="key"` avec `valeur="Enter"` pour valider). `update_scenario` répétera aussitôt le scénario dans le navigateur cloud.',
+        ] + $this->requests->progress($request);
     }
 }

@@ -400,7 +400,9 @@ final class CloudCaptureRunner
     }
 
     /**
-     * Extracts runnable steps from a `TrainingRequestEntity` scenario when present.
+     * Extracts runnable steps from a `TrainingRequestEntity` scenario when present,
+     * translating French scenario steps (`left_click`/`key`, `cible`, `valeur`) into
+     * canonical cloud capture steps expected by `demo-browser`.
      *
      * @return list<array<string,mixed>>
      */
@@ -420,12 +422,72 @@ final class CloudCaptureRunner
 
         $out = [];
         foreach ($raw as $item) {
-            if (is_array($item)) {
-                $out[] = $item;
+            if (!is_array($item)) {
+                continue;
             }
+            $out[] = self::normalizeStepForCloud($item);
         }
 
         return $out;
+    }
+
+    /**
+     * Normalizes a single scenario step so both canonical English steps and French
+     * `TrainingRequests` steps (`left_click`, `double_click`, `key`, `cible`, `valeur`) execute cleanly.
+     *
+     * @param array<string,mixed> $step
+     * @return array<string,mixed>
+     */
+    private static function normalizeStepForCloud(array $step): array
+    {
+        $action = strtolower(trim((string) ($step['action'] ?? $step['type'] ?? '')));
+        $cible = trim((string) ($step['cible'] ?? ''));
+        $valeur = trim((string) ($step['valeur'] ?? ''));
+
+        $mappedAction = match ($action) {
+            'left_click', 'double_click', 'triple_click', 'right_click' => $action,
+            'key' => 'press_key',
+            default => $action,
+        };
+
+        $normalized = $step;
+        if ($mappedAction !== '') {
+            $normalized['action'] = $mappedAction;
+        }
+        if ($cible !== '') {
+            if (!isset($normalized['label']) || trim((string) $normalized['label']) === '') {
+                $normalized['label'] = $cible;
+            }
+            $hasSelector = isset($normalized['selector']) && trim((string) $normalized['selector']) !== '';
+            $hasText = isset($normalized['text']) && trim((string) $normalized['text']) !== '';
+            if (!$hasSelector && !$hasText) {
+                $isCss = preg_match('/^[#.\[]/', $cible) === 1
+                    || preg_match('/^[a-z][a-z0-9-]*(\[[^\]]+\]|#[A-Za-z0-9_-]+|\.[A-Za-z0-9_-]+)+$/i', $cible) === 1;
+                if ($isCss) {
+                    $normalized['selector'] = $cible;
+                } else {
+                    $normalized['text'] = $cible;
+                }
+            }
+        }
+        if ($valeur !== '') {
+            if ($mappedAction === 'press_key') {
+                if (!isset($normalized['key']) || trim((string) $normalized['key']) === '') {
+                    $normalized['key'] = match (strtolower($valeur)) {
+                        'return', 'enter', 'entrée', 'entree' => 'Enter',
+                        'backspace' => 'Backspace',
+                        'esc', 'escape', 'echap', 'échap' => 'Escape',
+                        'tab' => 'Tab',
+                        'space', 'espace' => 'Space',
+                        default => $valeur,
+                    };
+                }
+            } elseif (!isset($normalized['value']) || (string) $normalized['value'] === '') {
+                $normalized['value'] = $valeur;
+            }
+        }
+
+        return $normalized;
     }
 
     /**

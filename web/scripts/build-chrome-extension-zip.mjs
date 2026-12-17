@@ -52,13 +52,46 @@ function collectFiles(dir, prefix = '') {
             out.push(...collectFiles(full, rel));
         } else if (entry.isFile()) {
             if (entry.name.endsWith('.test.mjs') || entry.name.endsWith('.md')) continue;
-            out.push({ full, name: `demobox-chrome-extension/${rel}` });
+            // Place manifest.json & assets directly at ZIP root so Windows "Extraire tout..."
+            // and macOS Archive Utility both extract directly to demobox-chrome-extension/manifest.json
+            // without creating a confusing nested folder.
+            out.push({ full, name: rel });
         }
     }
     return out;
 }
 
+function validateManifestAssets(extRoot, collected) {
+    const manifest = JSON.parse(fs.readFileSync(path.join(extRoot, 'manifest.json'), 'utf8'));
+    const packaged = new Set(collected.map((f) => f.name));
+    const referenced = [];
+
+    if (manifest.background?.service_worker) referenced.push(manifest.background.service_worker);
+    if (manifest.side_panel?.default_path) referenced.push(manifest.side_panel.default_path);
+    if (manifest.icons && typeof manifest.icons === 'object') {
+        referenced.push(...Object.values(manifest.icons));
+    }
+    if (manifest.action?.default_icon) {
+        if (typeof manifest.action.default_icon === 'string') {
+            referenced.push(manifest.action.default_icon);
+        } else if (typeof manifest.action.default_icon === 'object') {
+            referenced.push(...Object.values(manifest.action.default_icon));
+        }
+    }
+    for (const cs of manifest.content_scripts || []) {
+        for (const f of cs.js || []) referenced.push(f);
+        for (const f of cs.css || []) referenced.push(f);
+    }
+
+    const missing = referenced.filter((relPath) => !packaged.has(relPath) || !fs.existsSync(path.join(extRoot, relPath)));
+    if (missing.length > 0) {
+        console.error(`build-chrome-extension-zip: manifest.json references missing file(s): ${missing.join(', ')}`);
+        process.exit(1);
+    }
+}
+
 const files = collectFiles(extDir);
+validateManifestAssets(extDir, files);
 const localParts = [];
 const centralParts = [];
 let offset = 0;

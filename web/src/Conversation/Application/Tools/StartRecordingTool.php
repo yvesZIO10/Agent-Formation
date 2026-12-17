@@ -13,6 +13,7 @@ use Billing\Domain\Exceptions\FeatureNotIncludedException;
 use Billing\Domain\Exceptions\InsufficientCreditsException;
 use Conversation\Application\ToolRefusal;
 use Conversation\Domain\Entities\ConversationEntity;
+use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 use RuntimeException;
 use Shared\Domain\ProviderNames;
@@ -27,6 +28,7 @@ final class StartRecordingTool extends TrainingTool
         WorkspaceMembershipRepositoryInterface $memberships,
         private ?CloudCaptureRunner $cloudRunner = null,
         private ?CloudBrowserSessions $cloudSessions = null,
+        private ?EntityManagerInterface $em = null,
     ) {
         parent::__construct($requests, $memberships);
     }
@@ -145,6 +147,7 @@ final class StartRecordingTool extends TrainingTool
         }
 
         $request->markServerRendered();
+        $this->em?->flush();
 
         return [
             'recording' => 'completed',

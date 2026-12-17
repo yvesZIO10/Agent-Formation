@@ -27,6 +27,26 @@ test('normalizeCaptureSteps bounds actions and flags password/secret fields', ()
     assert.equal(steps[2].value, 'Acme Corp');
 });
 
+test('normalizeCaptureSteps translates French TrainingRequest scenario steps cleanly', () => {
+    const steps = normalizeCaptureSteps([
+        { action: 'left_click', cible: '[data-testid="chat-input"]', valeur: '' },
+        { action: 'type', cible: 'Zone de saisie du message', valeur: 'Bonjour Claude !' },
+        { action: 'key', cible: 'Clavier', valeur: 'Return' },
+        { action: 'double_click', cible: '#item-1' },
+    ]);
+
+    assert.equal(steps.length, 4);
+    assert.equal(steps[0].action, 'click');
+    assert.equal(steps[0].selector, '[data-testid="chat-input"]');
+    assert.equal(steps[1].action, 'type');
+    assert.equal(steps[1].text, 'Zone de saisie du message');
+    assert.equal(steps[1].value, 'Bonjour Claude !');
+    assert.equal(steps[2].action, 'press_key');
+    assert.equal(steps[2].key, 'Enter');
+    assert.equal(steps[3].action, 'click');
+    assert.equal(steps[3].clickCount, 2);
+});
+
 test('buildGuideStep emits canonical hotspot_rect and redacts secret expected_input', () => {
     const publicStep = buildGuideStep({
         stepIndex: 0,

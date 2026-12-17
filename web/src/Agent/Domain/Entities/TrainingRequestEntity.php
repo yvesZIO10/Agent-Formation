@@ -455,10 +455,24 @@ class TrainingRequestEntity implements WorkspaceScoped
     public function completeCloudRehearsal(bool $succeeded, ?string $failureReason = null): void
     {
         $this->currentScenario?->rehearsed($succeeded);
+        if ($succeeded && $this->scenario !== null) {
+            $this->scenario['rejouable'] = true;
+        }
         $this->status = TrainingRequestStatus::PROPOSED;
         $this->failureReason = $succeeded
             ? null
             : ($failureReason !== null && trim($failureReason) !== '' ? mb_substr(trim($failureReason), 0, 500) : null);
+    }
+
+    /**
+     * Marks a Cloud Capture Web exploration or run as failed so the chat never stays stuck spinning.
+     */
+    public function failCloudRun(string $reason): void
+    {
+        $this->status = TrainingRequestStatus::FAILED;
+        $trimmed = trim($reason);
+        $this->failureReason = $trimmed !== '' ? mb_substr($trimmed, 0, 500) : null;
+        $this->clearPauseState();
     }
 
     /**

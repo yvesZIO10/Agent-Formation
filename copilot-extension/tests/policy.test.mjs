@@ -172,6 +172,28 @@ test('chrome-agent sanitizes sensitive query params and isolates tabs to DemoBox
   assert.equal(tabs[1].host, 'recette.avatawork.com');
 });
 
+test('manifest.json references only existing files on disk (scripts, styles, side panel, icons)', () => {
+  const extRoot = path.resolve(__dirname, '..');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const refs = [];
+  if (manifest.background?.service_worker) refs.push(manifest.background.service_worker);
+  if (manifest.side_panel?.default_path) refs.push(manifest.side_panel.default_path);
+  if (manifest.icons) refs.push(...Object.values(manifest.icons));
+  if (manifest.action?.default_icon) {
+    refs.push(...(typeof manifest.action.default_icon === 'string'
+      ? [manifest.action.default_icon]
+      : Object.values(manifest.action.default_icon)));
+  }
+  for (const cs of manifest.content_scripts || []) {
+    for (const f of cs.js || []) refs.push(f);
+    for (const f of cs.css || []) refs.push(f);
+  }
+  assert.ok(refs.length >= 4, 'manifest must declare extension entry files');
+  for (const rel of refs) {
+    assert.equal(fs.existsSync(path.join(extRoot, rel)), true, `Manifest references missing file: ${rel}`);
+  }
+});
+
 test('chrome-agent masks sensitive/PII/payment input descriptors', () => {
   assert.equal(isSensitiveElementDescriptor({ type: 'password' }), true);
   assert.equal(isSensitiveElementDescriptor({ type: 'text', autocomplete: 'cc-number' }), true);

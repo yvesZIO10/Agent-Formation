@@ -60,8 +60,49 @@ export function isSensitiveDomInput({
     return SENSITIVE_FIELD_RE.test(hay);
 }
 
+const ACTION_ALIASES = {
+    left_click: 'click',
+    double_click: 'click',
+    triple_click: 'click',
+    right_click: 'click',
+    key: 'press_key',
+};
+
+const KEY_ALIASES = {
+    return: 'Enter',
+    enter: 'Enter',
+    'entrée': 'Enter',
+    entree: 'Enter',
+    backspace: 'Backspace',
+    esc: 'Escape',
+    escape: 'Escape',
+    echap: 'Escape',
+    'échap': 'Escape',
+    tab: 'Tab',
+    space: 'Space',
+    espace: 'Space',
+    delete: 'Delete',
+    suppr: 'Delete',
+};
+
+function looksLikeCssSelector(raw) {
+    const s = String(raw || '').trim();
+    if (!s || s.length > 300) return false;
+    if (/^[#.\[]/.test(s)) return true;
+    if (/^[a-z][a-z0-9-]*(\[[^\]]+\]|#[A-Za-z0-9_-]+|\.[A-Za-z0-9_-]+)+$/i.test(s)) return true;
+    return false;
+}
+
+function normalizeKeyName(raw) {
+    const trimmed = String(raw || '').trim().slice(0, 32);
+    if (!trimmed) return '';
+    return KEY_ALIASES[trimmed.toLowerCase()] || trimmed;
+}
+
 /**
  * Normalizes and bounds a list of capture steps. Never keeps raw passwords in `expected_input`.
+ * Accepts both canonical cloud capture steps (`selector`/`text`/`value`/`key`) and
+ * French TrainingRequest scenario steps (`left_click`/`key`, `cible`, `valeur`).
  *
  * @param {unknown} rawSteps
  * @returns {Array<Record<string, any>>}
@@ -75,21 +116,37 @@ export function normalizeCaptureSteps(rawSteps) {
         if (!raw || typeof raw !== 'object') {
             continue;
         }
-        const action = String(raw.action || raw.type || '').toLowerCase().trim();
+        const rawAction = String(raw.action || raw.type || '').toLowerCase().trim();
+        const action = ACTION_ALIASES[rawAction] || rawAction;
         if (!ALLOWED_STEP_ACTIONS.has(action)) {
             continue;
         }
-        const selector = typeof raw.selector === 'string' ? raw.selector.trim().slice(0, 400) : '';
-        const text = typeof raw.text === 'string' ? raw.text.trim().slice(0, 160) : '';
+        const cible = typeof raw.cible === 'string' ? raw.cible.trim().slice(0, 400) : '';
+        let selector = typeof raw.selector === 'string' ? raw.selector.trim().slice(0, 400) : '';
+        let text = typeof raw.text === 'string' ? raw.text.trim().slice(0, 160) : '';
+        if (!selector && !text && cible) {
+            if (looksLikeCssSelector(cible)) {
+                selector = cible;
+            } else {
+                text = cible.slice(0, 160);
+            }
+        }
         const label = typeof raw.label === 'string' && raw.label.trim()
             ? raw.label.trim().slice(0, 180)
-            : (text || selector || action);
+            : (cible ? cible.slice(0, 180) : (text || selector || action));
         const isSecret = raw.secret === true
             || SENSITIVE_FIELD_RE.test(selector)
             || SENSITIVE_FIELD_RE.test(label);
-        const value = raw.value !== undefined && raw.value !== null
-            ? String(raw.value).slice(0, 500)
-            : '';
+        const rawVal = raw.value !== undefined && raw.value !== null
+            ? raw.value
+            : (raw.valeur !== undefined && raw.valeur !== null ? raw.valeur : '');
+        const value = rawVal !== '' ? String(rawVal).slice(0, 500) : '';
+        const rawKey = typeof raw.key === 'string' && raw.key.trim()
+            ? raw.key
+            : (action === 'press_key' ? value : '');
+        const key = normalizeKeyName(rawKey);
+        const clickCount = rawAction === 'double_click' ? 2 : (rawAction === 'triple_click' ? 3 : 1);
+        const button = rawAction === 'right_click' ? 'right' : 'left';
 
         out.push({
             action,
@@ -98,7 +155,9 @@ export function normalizeCaptureSteps(rawSteps) {
             label,
             value,
             secret: isSecret,
-            key: typeof raw.key === 'string' ? raw.key.trim().slice(0, 32) : '',
+            key,
+            clickCount,
+            button,
             url: typeof raw.url === 'string' ? raw.url.trim().slice(0, 2048) : '',
             x: typeof raw.x === 'number' && Number.isFinite(raw.x) ? Math.round(raw.x) : null,
             y: typeof raw.y === 'number' && Number.isFinite(raw.y) ? Math.round(raw.y) : null,
@@ -188,8 +247,17 @@ export function isSsoAuthRedirect({ targetUrl = '', allowedDomains = [], isRedir
 export function validateResolvedStepTarget(step, target) {
     const action = String(step?.action || '');
     const label = String(step?.label || step?.selector || action);
-    if (action === 'fill' || action === 'type' || action === 'select') {
+    if (action === 'fill' || action === 'select') {
         if (!target?.locator) {
+            return {
+                ok: false,
+                reason: `Élément de saisie introuvable pour l’étape « ${label} ».`,
+            };
+        }
+    } else if (action === 'type') {
+        // Allow `type` without a target only when neither selector nor text was provided (types into focused field).
+        const wantsTarget = Boolean(step?.selector || step?.text);
+        if (wantsTarget && !target?.locator && !target?.hotspotRect) {
             return {
                 ok: false,
                 reason: `Élément de saisie introuvable pour l’étape « ${label} ».`,
@@ -378,8 +446,10 @@ async function inspectPageAuthWall(page, initialUrl) {
 
 /**
  * Extracts visible interactive elements with robust selectors and `hotspot_rect` for `explore` mode.
+ * Prioritizes primary workspace inputs/composers (`[contenteditable="true"]`, `[role="textbox"]`,
+ * `textarea`, `input`) and controls outside navigation sidebars so the main task area is always discovered.
  */
-async function discoverInteractiveElements(page, limit = 30) {
+async function discoverInteractiveElements(page, limit = 60) {
     return page.evaluate((maxItems) => {
         const cssEscape = (s) => (window.CSS && typeof window.CSS.escape === 'function'
             ? window.CSS.escape(s)
@@ -397,17 +467,23 @@ async function discoverInteractiveElements(page, limit = 30) {
             if (name && name.trim()) {
                 return `${el.tagName.toLowerCase()}[name="${cssEscape(name.trim())}"]`;
             }
+            if (el.getAttribute('contenteditable') === 'true') {
+                return `${el.tagName.toLowerCase()}[contenteditable="true"]`;
+            }
             const role = el.getAttribute('role');
             if (role) return `${el.tagName.toLowerCase()}[role="${cssEscape(role)}"]`;
             return el.tagName.toLowerCase();
         };
 
         const candidates = Array.from(document.querySelectorAll(
-            'a[href], button, input:not([type="hidden"]), select, textarea, [role="button"], [role="tab"], [role="menuitem"], [data-testid]',
+            'input:not([type="hidden"]), textarea, [contenteditable="true"], [role="textbox"], select, button, [role="button"], [role="tab"], [role="menuitem"], a[href], [data-testid]',
         ));
-        const items = [];
+
+        const seen = new Set();
+        const scored = [];
         for (const el of candidates) {
-            if (items.length >= maxItems) break;
+            if (seen.has(el)) continue;
+            seen.add(el);
             const style = window.getComputedStyle(el);
             if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) continue;
             const r = el.getBoundingClientRect();
@@ -415,32 +491,50 @@ async function discoverInteractiveElements(page, limit = 30) {
                 continue;
             }
             const tag = el.tagName.toLowerCase();
-            const type = (el.getAttribute('type') || '').toLowerCase();
+            // Skip huge container divs with data-testid (like the entire sidebar wrapper) unless editable/button.
+            const isEditable = tag === 'input' || tag === 'textarea' || tag === 'select'
+                || el.getAttribute('contenteditable') === 'true'
+                || el.getAttribute('role') === 'textbox';
+            if (tag === 'div' && !isEditable && el.getAttribute('role') !== 'button' && (r.width > 600 || r.height > 260)) {
+                continue;
+            }
+            const inNav = Boolean(el.closest('nav, aside, [data-testid="sidebar"], [role="navigation"]'));
+            const inMain = Boolean(el.closest('main, [role="main"], form'));
+            const priority = (isEditable ? 0 : 10) + (inMain ? 0 : 20) + (inNav ? 40 : 0);
+
+            const type = (el.getAttribute('type') || (isEditable ? 'textbox' : '')).toLowerCase();
             const label = (
                 el.getAttribute('aria-label')
                 || el.getAttribute('placeholder')
+                || el.getAttribute('data-placeholder')
+                || el.getAttribute('aria-placeholder')
                 || (el.innerText || '').trim().replace(/\s+/g, ' ')
                 || el.getAttribute('title')
                 || el.getAttribute('name')
                 || tag
             ).slice(0, 120);
 
-            items.push({
-                tag,
-                type,
-                selector: buildSelector(el),
-                label,
-                hotspot_rect: {
-                    x: Math.round(r.left),
-                    y: Math.round(r.top),
-                    w: Math.round(r.width),
-                    h: Math.round(r.height),
-                    cx: Math.round(r.left + r.width / 2),
-                    cy: Math.round(r.top + r.height / 2),
+            scored.push({
+                priority,
+                item: {
+                    tag,
+                    type,
+                    selector: buildSelector(el),
+                    label,
+                    hotspot_rect: {
+                        x: Math.round(r.left),
+                        y: Math.round(r.top),
+                        w: Math.round(r.width),
+                        h: Math.round(r.height),
+                        cx: Math.round(r.left + r.width / 2),
+                        cy: Math.round(r.top + r.height / 2),
+                    },
                 },
             });
         }
-        return items;
+
+        scored.sort((a, b) => a.priority - b.priority);
+        return scored.slice(0, maxItems).map((s) => s.item);
     }, limit).catch(() => []);
 }
 
@@ -448,22 +542,36 @@ async function discoverInteractiveElements(page, limit = 30) {
  * Resolves a step target locator and returns `{ locator, selector, hotspotRect, label }`.
  */
 async function resolveStepTarget(page, step) {
-    let locator = null;
+    const candidates = [];
     if (step.selector) {
-        locator = page.locator(step.selector).first();
-    } else if (step.text) {
-        locator = page.getByText(step.text, { exact: false }).first();
+        candidates.push(page.locator(step.selector).first());
+    }
+    if (step.text) {
+        if (step.action === 'fill' || step.action === 'type') {
+            candidates.push(page.getByRole('textbox', { name: step.text }).first());
+            candidates.push(page.getByPlaceholder(step.text, { exact: false }).first());
+            candidates.push(page.getByLabel(step.text, { exact: false }).first());
+            candidates.push(page.locator('[contenteditable="true"], [role="textbox"], textarea, input[type="text"], input:not([type])').first());
+        } else {
+            candidates.push(page.getByRole('button', { name: step.text }).first());
+            candidates.push(page.getByLabel(step.text, { exact: false }).first());
+            candidates.push(page.getByRole('link', { name: step.text }).first());
+            candidates.push(page.getByPlaceholder(step.text, { exact: false }).first());
+        }
+        candidates.push(page.getByText(step.text, { exact: false }).first());
     }
 
-    if (locator) {
-        await locator.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
-        const box = await locator.boundingBox({ timeout: 4500 }).catch(() => null);
+    for (const locator of candidates) {
+        const timeout = candidates.length > 1 ? 1500 : 4500;
+        await locator.scrollIntoViewIfNeeded({ timeout: Math.min(timeout, 2500) }).catch(() => {});
+        const box = await locator.boundingBox({ timeout }).catch(() => null);
         if (box) {
             const resolvedSelector = step.selector || await locator.evaluate((el) => {
                 const esc = (s) => (window.CSS && CSS.escape ? CSS.escape(s) : String(s).replace(/([^\w-])/g, '\\$1'));
                 if (el.getAttribute('data-testid')) return `[data-testid="${esc(el.getAttribute('data-testid'))}"]`;
                 if (el.id) return `#${esc(el.id)}`;
                 if (el.getAttribute('aria-label')) return `${el.tagName.toLowerCase()}[aria-label="${esc(el.getAttribute('aria-label'))}"]`;
+                if (el.getAttribute('contenteditable') === 'true') return `${el.tagName.toLowerCase()}[contenteditable="true"]`;
                 return el.tagName.toLowerCase();
             }).catch(() => step.selector || '');
 
@@ -857,10 +965,18 @@ export async function runCloudCapture({
                     await page.evaluate((dy) => window.scrollBy({ top: dy, behavior: 'smooth' }), step.dy).catch(() => {});
                     await page.waitForTimeout(450);
                 } else if (step.action === 'click') {
+                    const clickOpts = {
+                        timeout: 5000,
+                        clickCount: step.clickCount || 1,
+                        button: step.button || 'left',
+                    };
                     if (target.locator) {
-                        await target.locator.click({ timeout: 5000 });
+                        await target.locator.click(clickOpts);
                     } else if (target.hotspotRect) {
-                        await page.mouse.click(target.hotspotRect.cx, target.hotspotRect.cy);
+                        await page.mouse.click(target.hotspotRect.cx, target.hotspotRect.cy, {
+                            clickCount: clickOpts.clickCount,
+                            button: clickOpts.button,
+                        });
                     }
                     await page.waitForTimeout(400);
                 } else if (step.action === 'hover') {
@@ -870,8 +986,17 @@ export async function runCloudCapture({
                         await page.mouse.move(target.hotspotRect.cx, target.hotspotRect.cy, { steps: 10 });
                     }
                     await page.waitForTimeout(250);
-                } else if ((step.action === 'fill' || step.action === 'type') && target.locator) {
-                    await target.locator.fill(step.value, { timeout: 5000 });
+                } else if (step.action === 'fill' || step.action === 'type') {
+                    if (target.locator) {
+                        try {
+                            await target.locator.fill(step.value, { timeout: 5000 });
+                        } catch {
+                            await target.locator.click({ timeout: 4000 });
+                            await page.keyboard.type(step.value, { delay: 18 });
+                        }
+                    } else if (step.action === 'type' && step.value) {
+                        await page.keyboard.type(step.value, { delay: 18 });
+                    }
                     await page.waitForTimeout(300);
                 } else if (step.action === 'select' && target.locator) {
                     await target.locator.selectOption(step.value, { timeout: 5000 });
