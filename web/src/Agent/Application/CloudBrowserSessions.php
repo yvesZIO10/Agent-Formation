@@ -439,22 +439,39 @@ final class CloudBrowserSessions
         return $session;
     }
 
-    /** @return array<string,mixed> Safe public view — NEVER exposes cookies, tokens or ciphertexts. */
-    public static function view(CloudBrowserSessionEntity $session): array
+    /**
+     * Safe public view — NEVER exposes cookies or ciphertexts.
+     * Direct real-time MJPEG/SSE URLs are ONLY included when `$includeLiveUrls` is true
+     * (exclusively for the creator who opened the active live login session).
+     *
+     * @return array<string,mixed>
+     */
+    public static function view(CloudBrowserSessionEntity $session, bool $includeLiveUrls = false): array
     {
-        return [
+        $liveId = $session->getLiveBrowserSessionId();
+        $liveToken = $session->getLiveStreamToken();
+        $view = [
             'id' => (string) $session->getId(),
             'domain' => $session->getDomain(),
             'target_url' => $session->getTargetUrl(),
             'label' => $session->getLabel(),
             'status' => $session->getStatus(),
-            'is_live' => $session->getLiveBrowserSessionId() !== null,
+            'is_live' => $liveId !== null,
             'cookie_count' => $session->getCookieCount(),
             'expires_at' => $session->getExpiresAt()?->getTimestamp(),
             'last_used_at' => $session->getLastUsedAt()?->getTimestamp(),
             'revoked_at' => $session->getRevokedAt()?->getTimestamp(),
             'created_at' => $session->getCreatedAt()->getTimestamp(),
         ];
+
+        if ($includeLiveUrls && $liveId !== null && $liveId !== '' && $liveToken !== null && $liveToken !== '') {
+            $q = '?t=' . rawurlencode($liveToken);
+            $view['stream_url'] = '/live-browser/stream/' . rawurlencode($liveId) . $q;
+            $view['events_url'] = '/live-browser/events/' . rawurlencode($liveId) . $q;
+            $view['frame_url'] = '/live-browser/frame/' . rawurlencode($liveId) . $q;
+        }
+
+        return $view;
     }
 
     public static function extractDomain(string $url): string

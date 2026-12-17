@@ -62,13 +62,15 @@ class CloudBrowserSessionActionRequestHandler extends WorkspaceApi implements Re
         }
 
         $this->validator->validateRequest($request, [
-            'action' => 'required|string|in:click,type,press_key,scroll,navigate,observe,back',
+            'action' => 'required|string|in:click,dblclick,type,press_key,scroll,navigate,observe,back,forward,reload',
             'x' => 'nullable|numeric',
             'y' => 'nullable|numeric',
             'text' => 'nullable|string|max:500',
             'key' => 'nullable|string|max:40',
             'url' => 'nullable|string|max:2048',
+            'delta_x' => 'nullable|numeric',
             'delta_y' => 'nullable|numeric',
+            'human' => 'nullable|boolean',
         ]);
 
         $body = json_decode(json_encode($request->getParsedBody(), JSON_THROW_ON_ERROR), true);

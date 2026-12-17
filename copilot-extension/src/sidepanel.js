@@ -4,8 +4,54 @@ const state = {
   connected: false,
   config: null,
   tab: null,
+  chromeAgent: null,
   showSettings: false,
 };
+
+function renderChromeAgent(agent) {
+  const wrap = $('view-chrome-agent');
+  if (!wrap) return;
+  const canAgent = Boolean(state.config?.chromeAgentEnabled ?? state.config?.canCapture);
+  showEl(wrap, Boolean(state.connected && canAgent));
+  if (!state.connected || !canAgent) return;
+
+  const active = Boolean(agent?.enabled);
+  const tabs = Array.isArray(agent?.tabs) ? agent.tabs : [];
+  const badge = $('agent-status-badge');
+  if (active) {
+    badge.textContent = tabs.length > 0
+      ? `Actif · ${tabs.length} onglet${tabs.length > 1 ? 's' : ''}`
+      : 'Actif · Prêt';
+    badge.className = 'badge badge-ok';
+  } else {
+    badge.textContent = 'En veille';
+    badge.className = 'badge badge-neutral';
+  }
+
+  showEl($('btn-agent-start'), !active);
+  showEl($('btn-agent-stop'), active);
+  showEl($('btn-agent-adopt'), active);
+
+  const tabsWrap = $('agent-tabs-wrap');
+  const tabsList = $('agent-tabs-list');
+  showEl(tabsWrap, tabs.length > 0);
+  if (tabsList) {
+    tabsList.textContent = '';
+    for (const t of tabs) {
+      const chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.textContent = t.host || t.title || `Onglet #${t.tab_id}`;
+      tabsList.appendChild(chip);
+    }
+  }
+
+  if (agent?.lastError) {
+    $('agent-error').textContent = agent.lastError;
+    showEl($('agent-error'), true);
+  } else {
+    showEl($('agent-error'), false);
+  }
+}
 
 function sendBg(msg) {
   return new Promise((resolve) => {
@@ -32,6 +78,7 @@ async function refreshState(autoResolve = false) {
   state.connected = res.connected;
   state.config = res.config;
   state.tab = res.tab;
+  state.chromeAgent = res.chromeAgent || null;
 
   // Clear stale results & highlight whenever the active tab changes domain or leaves the allowlist
   if (prevHost !== state.tab?.host || prevUrl !== state.tab?.sanitizedUrl || !state.tab?.allowed) {
@@ -61,6 +108,7 @@ async function refreshState(autoResolve = false) {
   showEl($('view-settings'), state.showSettings);
   showEl($('view-creator-capture'), Boolean(state.config.canCapture));
   showEl($('btn-sync-cloud-session'), Boolean(state.config.cloudCaptureEnabled));
+  renderChromeAgent(state.chromeAgent);
 
   const host = state.tab?.host || 'Page locale ou onglet navigateur';
   $('domain-host').textContent = host;
@@ -334,6 +382,71 @@ chrome.runtime.onMessage.addListener((msg) => {
     extStepCount = Number(msg.count) || 0;
     $('capture-live-badge').textContent = `Enregistrement · ${extStepCount} clic${extStepCount > 1 ? 's' : ''}`;
   }
+  if (msg?.type === 'CHROME_AGENT_UPDATE') {
+    sendBg({ type: 'CHROME_AGENT_STATUS' }).then((res) => {
+      if (res?.ok && res.chromeAgent) {
+        state.chromeAgent = res.chromeAgent;
+        renderChromeAgent(res.chromeAgent);
+      }
+    });
+  }
+});
+
+$('btn-agent-start')?.addEventListener('click', async () => {
+  showEl($('agent-error'), false);
+  showEl($('agent-info'), false);
+  const btn = $('btn-agent-start');
+  btn.disabled = true;
+
+  if (chrome?.permissions?.request) {
+    const granted = await chrome.permissions.request({
+      permissions: ['tabs', 'tabGroups', 'scripting', 'debugger'],
+      origins: ['https://*/*', 'http://*/*'],
+    }).catch(() => false);
+    if (!granted) {
+      btn.disabled = false;
+      $('agent-error').textContent = 'Autorisation refusée : l’agent a besoin de votre accord pour créer et piloter le groupe d’onglets orange « DemoBox ».';
+      showEl($('agent-error'), true);
+      return;
+    }
+  }
+
+  const res = await sendBg({ type: 'CHROME_AGENT_START' });
+  btn.disabled = false;
+  if (!res.ok) {
+    $('agent-error').textContent = res.error || 'Impossible de démarrer l’agent Chrome.';
+    showEl($('agent-error'), true);
+    return;
+  }
+  state.chromeAgent = res.chromeAgent;
+  renderChromeAgent(res.chromeAgent);
+  $('agent-info').textContent = 'Connecté à DemoBox. Vous pouvez maintenant demander à l’agent d’ouvrir des onglets dans votre Chrome depuis le chat créateur.';
+  showEl($('agent-info'), true);
+});
+
+$('btn-agent-stop')?.addEventListener('click', async () => {
+  showEl($('agent-error'), false);
+  showEl($('agent-info'), false);
+  const res = await sendBg({ type: 'CHROME_AGENT_STOP' });
+  if (res.ok) {
+    state.chromeAgent = res.chromeAgent;
+    renderChromeAgent(res.chromeAgent);
+  }
+});
+
+$('btn-agent-adopt')?.addEventListener('click', async () => {
+  showEl($('agent-error'), false);
+  showEl($('agent-info'), false);
+  const res = await sendBg({ type: 'CHROME_AGENT_ADOPT_TAB' });
+  if (!res.ok) {
+    $('agent-error').textContent = res.error || 'Impossible d’ajouter cet onglet au groupe DemoBox.';
+    showEl($('agent-error'), true);
+    return;
+  }
+  state.chromeAgent = res.chromeAgent;
+  renderChromeAgent(res.chromeAgent);
+  $('agent-info').textContent = 'Onglet ajouté au groupe orange « DemoBox ». L’agent peut maintenant le consulter ou le piloter.';
+  showEl($('agent-info'), true);
 });
 
 $('btn-chrome-capture-start')?.addEventListener('click', async () => {

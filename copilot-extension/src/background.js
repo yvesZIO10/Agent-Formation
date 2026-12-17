@@ -1,3 +1,4 @@
+import { createChromeAgentController } from './chrome-agent.js';
 import { chromeCookiesToPlaywrightStorageState, isHostAllowed, sanitizeUrlForCopilot } from './policy.js';
 
 const STORAGE_KEY = 'demobox_copilot_config_v1';
@@ -19,6 +20,13 @@ async function saveConfig(cfg) {
 async function clearConfig() {
   await chrome.storage.local.remove(STORAGE_KEY);
 }
+
+const chromeAgent = createChromeAgentController({
+  loadConfig,
+  notifyUi: (msg) => {
+    chrome.runtime.sendMessage(msg).catch?.(() => {});
+  },
+});
 
 function normalizeServerUrl(raw) {
   const trimmed = String(raw || '').trim().replace(/\/+$/, '');
@@ -61,6 +69,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           const tab = await getActiveTab();
           const sanitized = sanitizeUrlForCopilot(tab?.url || '');
           const allowed = cfg ? isHostAllowed(sanitized?.host, cfg.allowedDomains || []) : false;
+          const agentState = await chromeAgent.getState();
           sendResponse({
             ok: true,
             connected: Boolean(cfg?.token),
@@ -70,9 +79,11 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
               tokenLabel: cfg.tokenLabel,
               allowedDomains: cfg.allowedDomains || [],
               canCapture: Boolean(cfg.canCapture),
+              chromeAgentEnabled: Boolean(cfg.chromeAgentEnabled ?? cfg.canCapture),
               cloudCaptureEnabled: Boolean(cfg.cloudCaptureEnabled),
               syncedAt: cfg.syncedAt || null,
             } : null,
+            chromeAgent: agentState,
             tab: {
               id: tab?.id ?? null,
               host: sanitized?.host ?? null,
@@ -101,6 +112,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
             tokenLabel: remote.token_label || 'Extension navigateur',
             allowedDomains: Array.isArray(remote.allowed_domains) ? remote.allowed_domains : [],
             canCapture: Boolean(remote.can_capture),
+            chromeAgentEnabled: Boolean(remote.chrome_agent_enabled ?? remote.can_capture),
             cloudCaptureEnabled: Boolean(remote.cloud_capture_enabled),
             syncedAt: Date.now(),
           };
@@ -121,6 +133,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
             workspaceName: remote.workspace_name || cfg.workspaceName,
             allowedDomains: Array.isArray(remote.allowed_domains) ? remote.allowed_domains : [],
             canCapture: Boolean(remote.can_capture),
+            chromeAgentEnabled: Boolean(remote.chrome_agent_enabled ?? remote.can_capture),
             cloudCaptureEnabled: Boolean(remote.cloud_capture_enabled),
             syncedAt: Date.now(),
           };
@@ -130,8 +143,34 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         }
 
         case 'DISCONNECT': {
+          await chromeAgent.stop();
           await clearConfig();
           sendResponse({ ok: true });
+          return;
+        }
+
+        case 'CHROME_AGENT_START': {
+          const agent = await chromeAgent.start();
+          sendResponse({ ok: true, chromeAgent: agent });
+          return;
+        }
+
+        case 'CHROME_AGENT_STOP': {
+          const agent = await chromeAgent.stop();
+          sendResponse({ ok: true, chromeAgent: agent });
+          return;
+        }
+
+        case 'CHROME_AGENT_ADOPT_TAB': {
+          const adopted = await chromeAgent.adoptActiveTab();
+          const agent = await chromeAgent.getState();
+          sendResponse({ ok: true, ...adopted, chromeAgent: agent });
+          return;
+        }
+
+        case 'CHROME_AGENT_STATUS': {
+          const agent = await chromeAgent.getState();
+          sendResponse({ ok: true, chromeAgent: agent });
           return;
         }
 

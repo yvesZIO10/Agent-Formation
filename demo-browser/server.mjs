@@ -21,7 +21,24 @@ const MAX_SESSIONS = Math.max(1, Number(process.env.DEMO_BROWSER_MAX_SESSIONS ||
 const MAX_HEAVY_CONCURRENCY = Math.max(1, Number(process.env.DEMO_BROWSER_MAX_HEAVY || 4));
 const MAX_HEAVY_QUEUE = Math.max(4, Number(process.env.DEMO_BROWSER_MAX_HEAVY_QUEUE || 24));
 const SESSION_TTL_MS = Math.max(60_000, Number(process.env.DEMO_BROWSER_SESSION_TTL_MS || 15 * 60 * 1000));
+const PROXY_URL = (process.env.DEMO_BROWSER_PROXY_URL || '').trim();
 const VIEWPORT = { width: 1280, height: 720 };
+
+function parseProxyConfig(rawUrl) {
+    if (!rawUrl) return undefined;
+    try {
+        const parsed = new URL(rawUrl);
+        if (!['http:', 'https:', 'socks5:', 'socks4:'].includes(parsed.protocol)) {
+            return undefined;
+        }
+        const cfg = { server: `${parsed.protocol}//${parsed.host}` };
+        if (parsed.username) cfg.username = decodeURIComponent(parsed.username);
+        if (parsed.password) cfg.password = decodeURIComponent(parsed.password);
+        return cfg;
+    } catch {
+        return undefined;
+    }
+}
 
 let heavyActive = 0;
 const heavyQueue = [];
@@ -189,20 +206,24 @@ async function getBrowser({ headless = true } = {}) {
         return browsers[key];
     }
     if (!launching[key]) {
+        const proxy = parseProxyConfig(PROXY_URL);
+        const launchArgs = [
+            '--no-sandbox',
+            '--disable-dev-shm-usage',
+            '--disable-gpu',
+            '--disable-extensions',
+            '--disable-background-timer-throttling',
+            '--disable-backgrounding-occluded-windows',
+            '--disable-renderer-backgrounding',
+            '--hide-scrollbars',
+            '--window-size=1280,720',
+            ...(!headless ? ['--disable-blink-features=AutomationControlled'] : []),
+        ];
         launching[key] = chromium.launch({
             executablePath: CHROMIUM_PATH,
             headless,
-            args: [
-                '--no-sandbox',
-                '--disable-dev-shm-usage',
-                '--disable-gpu',
-                '--disable-extensions',
-                '--disable-background-timer-throttling',
-                '--disable-backgrounding-occluded-windows',
-                '--disable-renderer-backgrounding',
-                '--hide-scrollbars',
-                '--window-size=1280,720',
-            ],
+            ...(proxy && !headless ? { proxy } : {}),
+            args: launchArgs,
         }).then((b) => {
             browsers[key] = b;
             b.on('disconnected', () => {
@@ -507,7 +528,7 @@ async function createSession(body) {
         locale,
         acceptDownloads: false,
         ignoreHTTPSErrors: false,
-        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 AgentFormationDemo/1.0',
+        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36',
     };
     if (body.storage_state && typeof body.storage_state === 'object') {
         contextOptions.storageState = body.storage_state;
@@ -584,6 +605,36 @@ async function createSession(body) {
 
     sessions.set(sessionId, session);
 
+    const syncPageMeta = async (alsoCapture = false) => {
+        if (session.closed) return;
+        try {
+            const nextUrl = page.url();
+            if (nextUrl && nextUrl !== 'about:blank') {
+                session.url = nextUrl;
+            }
+            session.title = String(await page.title().catch(() => session.title || '')).slice(0, 140);
+            broadcastEvent(session, 'state', {
+                url: session.url,
+                title: session.title,
+                status: session.status,
+            });
+            if (alsoCapture) {
+                await captureFallbackFrame(session);
+            }
+        } catch {
+            // Ignore transient navigation races.
+        }
+    };
+
+    page.on('framenavigated', (frame) => {
+        if (frame === page.mainFrame()) {
+            syncPageMeta(false).catch(() => {});
+        }
+    });
+    page.on('load', () => {
+        syncPageMeta(true).catch(() => {});
+    });
+
     cdp.on('Page.screencastFrame', async (evt) => {
         if (session.closed) return;
         try {
@@ -631,6 +682,8 @@ async function createSession(body) {
     return {
         session_id: sessionId,
         stream_token: streamToken,
+        url: session.url,
+        title: session.title,
         viewport: VIEWPORT,
         allowed_domains: allowedDomains,
         max_duration_seconds: maxDurationSec,
@@ -659,26 +712,68 @@ async function executeAction(session, body) {
         const action = String(body.action || '').trim();
         const page = session.page;
 
-        // A person signing in through the cloud session window: act at once, no animated cursor,
-        // no page scan. The screencast refreshes `lastFrame` on its own.
-        if (body.human === true && ['click', 'type', 'press_key', 'scroll'].includes(action)) {
+        // A person signing in through the full-screen cloud browser: act at once, no animated
+        // cursor, no full DOM scan. The CDP screencast refreshes `lastFrame` continuously.
+        if (body.human === true && ['click', 'dblclick', 'type', 'press_key', 'scroll', 'back', 'forward', 'reload', 'navigate'].includes(action)) {
             try {
-                if (action === 'click') {
+                let needsFrame = false;
+                if (action === 'click' || action === 'dblclick') {
                     const x = Math.max(0, Math.min(VIEWPORT.width - 1, Number(body.x) || 0));
                     const y = Math.max(0, Math.min(VIEWPORT.height - 1, Number(body.y) || 0));
-                    await page.mouse.click(x, y);
+                    if (action === 'dblclick') {
+                        await page.mouse.dblclick(x, y);
+                    } else {
+                        await page.mouse.click(x, y);
+                    }
                 } else if (action === 'type') {
-                    await page.keyboard.type(String(body.text ?? '').slice(0, 400));
+                    await page.keyboard.type(String(body.text ?? '').slice(0, 500));
                 } else if (action === 'press_key') {
                     const key = String(body.key || 'Enter');
                     if (!SAFE_KEYS.has(key)) {
                         throw Object.assign(new Error(`Touche non autorisée : ${key}`), { status: 422 });
                     }
                     await page.keyboard.press(key);
-                } else {
-                    await page.mouse.wheel(0, Math.max(-1800, Math.min(1800, Number(body.delta_y) || 460)));
+                } else if (action === 'scroll') {
+                    if (Number.isFinite(Number(body.x)) && Number.isFinite(Number(body.y))) {
+                        const x = Math.max(0, Math.min(VIEWPORT.width - 1, Number(body.x)));
+                        const y = Math.max(0, Math.min(VIEWPORT.height - 1, Number(body.y)));
+                        await page.mouse.move(x, y);
+                    }
+                    const dx = Math.max(-1800, Math.min(1800, Number(body.delta_x) || 0));
+                    const dy = Math.max(-1800, Math.min(1800, Number(body.delta_y) || 0));
+                    await page.mouse.wheel(dx, dy === 0 && dx === 0 ? 460 : dy);
+                } else if (action === 'back') {
+                    await page.goBack({ waitUntil: 'domcontentloaded', timeout: 10000 }).catch(() => {});
+                    needsFrame = true;
+                } else if (action === 'forward') {
+                    await page.goForward({ waitUntil: 'domcontentloaded', timeout: 10000 }).catch(() => {});
+                    needsFrame = true;
+                } else if (action === 'reload') {
+                    await page.reload({ waitUntil: 'domcontentloaded', timeout: 14000 }).catch(() => {});
+                    needsFrame = true;
+                } else if (action === 'navigate') {
+                    const rawTarget = String(body.url || '').trim();
+                    const withScheme = /^https?:\/\//i.test(rawTarget) ? rawTarget : `https://${rawTarget}`;
+                    const safeUrl = await validateNavigationUrl(withScheme, session.allowedDomains);
+                    await page.goto(safeUrl, { waitUntil: 'domcontentloaded', timeout: 16000 });
+                    needsFrame = true;
                 }
-                return { ok: true, action };
+
+                const currentUrl = page.url();
+                if (currentUrl && currentUrl !== 'about:blank') {
+                    session.url = currentUrl;
+                }
+                session.title = String(await page.title().catch(() => session.title || '')).slice(0, 140);
+                broadcastEvent(session, 'state', {
+                    url: session.url,
+                    title: session.title,
+                    status: 'ready',
+                });
+                if (needsFrame) {
+                    await page.waitForTimeout(250);
+                    await captureFallbackFrame(session);
+                }
+                return { ok: true, action, url: session.url, title: session.title };
             } finally {
                 session.status = 'ready';
             }

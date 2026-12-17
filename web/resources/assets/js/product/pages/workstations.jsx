@@ -10,6 +10,7 @@ import { Dialog, DialogContent } from '../ui/dialog';
 import { Input, Label, Textarea } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 import { PausedRequestCard } from '../ui/paused-request-card';
+import { ChromeAgentSection } from './ChromeAgentSection';
 import { CloudBrowserSessionsSection } from './CloudBrowserSessionsSection';
 
 const liveMeta = (liveStatus) => {
@@ -318,13 +319,16 @@ export function Workstations() {
             </PageHeader>
             <PairWorkstation workspace={workspace} reload={reload} open={pairOpen} onOpenChange={setPairOpen} />
             <PausedRequests workspace={workspace} />
+            <ChromeAgentSection
+                workspace={workspace}
+                onOpenChromeCapture={() => setChromeCaptureOpen(true)}
+            />
             <CloudBrowserSessionsSection
                 workspace={workspace}
                 connectOpen={cloudConnectOpen}
                 onConnectOpenChange={setCloudConnectOpen}
                 chromeCaptureOpen={chromeCaptureOpen}
                 onChromeCaptureOpenChange={setChromeCaptureOpen}
-                hideConnectButton
             />
             <SupervisionStrip summary={data?.summary} />
             {loading && !data && <Loading />}
