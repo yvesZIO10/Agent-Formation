@@ -85,6 +85,7 @@
     agent: {
       store: option.agent.store_url|default(null) ?: null,
       installer: option.agent.installer_url|default(null) ?: null,
+      chrome_extension: option.agent.chrome_extension_url|default(null) ?: '/downloads/demobox-chrome-extension.zip',
     },
     policies: {
       tos: option.policies.tos|default(false) ? true : false,

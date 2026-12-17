@@ -4,6 +4,7 @@ import {
     Check,
     CheckCircle2,
     Copy,
+    Download,
     ExternalLink,
     Globe,
     KeyRound,
@@ -16,7 +17,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { api, cn, humanError } from '../lib';
+import { api, boot, cn, humanError } from '../lib';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Input } from '../ui/input';
@@ -45,6 +46,8 @@ export function ChromeAgentSetupDialog({
     const connected = Boolean(status?.connected);
     const tabs = Array.isArray(status?.tabs) ? status.tabs : [];
     const serverOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+    const extDownloadUrl = boot.agent?.chrome_extension || '/downloads/demobox-chrome-extension.zip';
+    const isExternalStore = /^https?:\/\//i.test(extDownloadUrl);
 
     useEffect(() => {
         if (!open) {
@@ -265,19 +268,56 @@ export function ChromeAgentSetupDialog({
                             </div>
                         ) : (
                             <>
-                                {/* Step 1 */}
-                                <div className="grid gap-2 rounded-xl border border-hairline bg-fill-1/35 p-3.5">
-                                    <div className="flex items-center gap-2">
-                                        <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface text-[11px] font-semibold text-label-1 ring-1 ring-stroke">
-                                            1
-                                        </span>
-                                        <p className="text-sm font-medium text-label-1">
-                                            {__('Open the DemoBox extension in Chrome')}
-                                        </p>
+                                {/* Step 1: Step-0 download & install the Chrome extension */}
+                                <div className="grid gap-2.5 rounded-xl border border-hairline bg-fill-1/35 p-3.5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div className="flex items-center gap-2">
+                                            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface text-[11px] font-semibold text-label-1 ring-1 ring-stroke">
+                                                1
+                                            </span>
+                                            <p className="text-sm font-medium text-label-1">
+                                                {__('Install the DemoBox Chrome extension')}
+                                            </p>
+                                        </div>
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            asChild
+                                            data-testid="chrome-setup-download-ext"
+                                        >
+                                            <a
+                                                href={extDownloadUrl}
+                                                {...(isExternalStore
+                                                    ? { target: '_blank', rel: 'noopener noreferrer' }
+                                                    : { download: 'demobox-chrome-extension.zip' })}
+                                            >
+                                                <Download className="size-3.5" aria-hidden />
+                                                {isExternalStore ? __('Install from Chrome Web Store') : __('Download extension (.zip)')}
+                                            </a>
+                                        </Button>
                                     </div>
-                                    <p className="pl-7 text-xs text-label-2">
-                                        {__('Click the DemoBox Copilote icon in your Chrome toolbar to open its side panel.')}
-                                    </p>
+                                    {!isExternalStore ? (
+                                        <ol className="grid list-decimal gap-1 pl-11 text-xs text-label-2">
+                                            <li>{__('Unzip the downloaded folder on your computer.')}</li>
+                                            <li className="flex flex-wrap items-center gap-1.5">
+                                                <span>{__('Open chrome://extensions and turn on Developer mode (top right).')}</span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => copyText('ext-url', 'chrome://extensions')}
+                                                    className="inline-flex items-center gap-1 rounded border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[11px] text-label-1 hover:bg-fill-1"
+                                                >
+                                                    {copiedField === 'ext-url' ? <Check className="size-3 text-emerald-600" aria-hidden /> : <Copy className="size-3" aria-hidden />}
+                                                    chrome://extensions
+                                                </button>
+                                            </li>
+                                            <li>{__('Click "Load unpacked", select the unzipped folder, then open the DemoBox side panel.')}</li>
+                                        </ol>
+                                    ) : (
+                                        <p className="pl-7 text-xs text-label-2">
+                                            {__('Install DemoBox Copilote from the Chrome Web Store, then click its icon in your toolbar.')}
+                                        </p>
+                                    )}
                                 </div>
 
                                 {/* Step 2: 1-click key generation right inside the modal */}
