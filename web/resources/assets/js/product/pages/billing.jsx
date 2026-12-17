@@ -9,6 +9,7 @@ import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Label, NumberInput } from '../ui/input';
 import { Alert, Badge, Card, Progress } from '../ui/misc';
+import { PlanIcon } from '../ui/tabler-icon-picker';
 
 const cycleLabel = (cycle) => ({
     monthly: __('per month'),
@@ -847,7 +848,10 @@ function Plan({ plan, current, seatUpgrade, ready, reloading, taken }) {
 
     return (
         <Card className={cn('flex flex-col p-5', current && 'border-primary')}>
-            <h2 className="text-lg font-semibold">{plan.title.replace(/^PROVISOIRE - /, '')}</h2>
+            <div className="flex items-center gap-2.5">
+                <PlanIcon icon={plan.icon} boxed />
+                <h2 className="text-lg font-semibold">{plan.title.replace(/^PROVISOIRE - /, '')}</h2>
+            </div>
             <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5">
                 <span className="font-serif text-2xl font-semibold tabular-nums whitespace-nowrap">{money(price)}</span>
                 <span className="text-sm text-muted-foreground whitespace-nowrap">/ créateur {shortCycle}</span>

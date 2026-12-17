@@ -51144,3 +51144,51 @@ msgstr "Gérer l’abonnement"
 
 msgid "Ask your company owner to enable this module by upgrading the subscription."
 msgstr "Demandez au propriétaire de votre entreprise d’activer ce module en passant au forfait supérieur."
+
+msgid "Custom SVG"
+msgstr "SVG personnalisé"
+
+msgid "Choose a Tabler icon…"
+msgstr "Choisir une icône Tabler…"
+
+msgid "Remove icon"
+msgstr "Retirer l’icône"
+
+msgid "Browse all 5,000+ Tabler icons and choose a color."
+msgstr "Parcourez les 5 000+ icônes Tabler et choisissez une couleur."
+
+msgid "Choose a Tabler icon"
+msgstr "Choisir une icône Tabler"
+
+msgid "Select an icon and its color for this plan."
+msgstr "Sélectionnez une icône et sa couleur pour ce forfait."
+
+msgid "No icon selected"
+msgstr "Aucune icône sélectionnée"
+
+msgid "Icon color"
+msgstr "Couleur de l’icône"
+
+msgid "Custom color"
+msgstr "Couleur personnalisée"
+
+msgid "Search among 5,000+ icons (rocket, crown, shield, users…)"
+msgstr "Rechercher parmi 5 000+ icônes (rocket, crown, shield, users…)"
+
+msgid "Search icons"
+msgstr "Rechercher une icône"
+
+msgid "Loading Tabler icons…"
+msgstr "Chargement des icônes Tabler…"
+
+msgid "No icon matches your search."
+msgstr "Aucune icône ne correspond à votre recherche."
+
+msgid "Show more (:remaining left)"
+msgstr "Afficher plus (:remaining restantes)"
+
+msgid "Hide custom SVG code"
+msgstr "Masquer le code SVG personnalisé"
+
+msgid "Paste custom SVG code"
+msgstr "Coller un code SVG personnalisé"

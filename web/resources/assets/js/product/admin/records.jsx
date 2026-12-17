@@ -12,6 +12,7 @@ import { Label, Textarea } from '../ui/input';
 import { Alert, Badge, Card, Skeleton, badgeLink } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Checkbox, Switch } from '../ui/switch';
+import { TablerIconPicker } from '../ui/tabler-icon-picker';
 import {
     PLAN_CONFIG_DEFAULTS, PLAN_TIER_DEFAULTS, adminApi, billingCycleLabels, currencyCode, decimals, orderStatusLabels, planCapabilityGroups, planFeatureList, planModuleGroups, planQuotaList, planStatusLabels, planTierLabels, planTierVariant, price, statusVariant, subscriptionStatusLabels,
 } from './lib';
@@ -810,7 +811,12 @@ function PlanForm({ plan, duplicate }) {
                                 </label>
                             </div>
                             <Field label={__('Title')} name="title" value={model.title} onChange={set('title')} error={submission.error} required maxLength={255} />
-                            <Field label={__('Icon')} name="icon" value={model.icon} onChange={set('icon')} error={submission.error} hint={__('The name of a Tabler icon, or SVG code.')} />
+                            <TablerIconPicker
+                                label={__('Icon')}
+                                value={model.icon}
+                                onChange={(icon) => setModel((now) => ({ ...now, icon }))}
+                                error={submission.error?.param === 'icon' ? submission.error.message : null}
+                            />
                             <div className="grid gap-1.5 sm:col-span-2">
                                 <Label htmlFor="description">{__('Description')}</Label>
                                 <Textarea id="description" rows={2} value={model.description} onChange={set('description')} />

@@ -10003,5 +10003,21 @@
   "This module is not enabled on your company’s current subscription plan.": "Ce module n’est pas activé sur le forfait actuel de votre entreprise.",
   "Upgrade plan": "Changer de forfait",
   "Manage subscription": "Gérer l’abonnement",
-  "Ask your company owner to enable this module by upgrading the subscription.": "Demandez au propriétaire de votre entreprise d’activer ce module en passant au forfait supérieur."
+  "Ask your company owner to enable this module by upgrading the subscription.": "Demandez au propriétaire de votre entreprise d’activer ce module en passant au forfait supérieur.",
+  "Custom SVG": "SVG personnalisé",
+  "Choose a Tabler icon…": "Choisir une icône Tabler…",
+  "Remove icon": "Retirer l’icône",
+  "Browse all 5,000+ Tabler icons and choose a color.": "Parcourez les 5 000+ icônes Tabler et choisissez une couleur.",
+  "Choose a Tabler icon": "Choisir une icône Tabler",
+  "Select an icon and its color for this plan.": "Sélectionnez une icône et sa couleur pour ce forfait.",
+  "No icon selected": "Aucune icône sélectionnée",
+  "Icon color": "Couleur de l’icône",
+  "Custom color": "Couleur personnalisée",
+  "Search among 5,000+ icons (rocket, crown, shield, users…)": "Rechercher parmi 5 000+ icônes (rocket, crown, shield, users…)",
+  "Search icons": "Rechercher une icône",
+  "Loading Tabler icons…": "Chargement des icônes Tabler…",
+  "No icon matches your search.": "Aucune icône ne correspond à votre recherche.",
+  "Show more (:remaining left)": "Afficher plus (:remaining restantes)",
+  "Hide custom SVG code": "Masquer le code SVG personnalisé",
+  "Paste custom SVG code": "Coller un code SVG personnalisé"
 }
