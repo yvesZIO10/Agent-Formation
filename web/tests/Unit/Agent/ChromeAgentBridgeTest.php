@@ -10,7 +10,6 @@ use Agent\Domain\Entities\CloudBrowserSessionEntity;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use Workspace\Domain\Entities\WorkspaceEntity;
-use Workspace\Domain\ValueObjects\Name;
 
 final class ChromeAgentBridgeTest extends TestCase
 {
@@ -133,7 +132,7 @@ final class ChromeAgentBridgeTest extends TestCase
 
     public function testCloudBrowserSessionViewOnlyExposesLiveStreamUrlsWhenExplicitlyRequested(): void
     {
-        $ws = new WorkspaceEntity(new Name('Demo Corp'));
+        $ws = $this->createStub(WorkspaceEntity::class);
         $session = new CloudBrowserSessionEntity($ws, null, 'example.com', 'https://example.com', 'Test');
         $session->attachLiveSession('11111111-2222-3333-4444-555555555555', 'secret_stream_tok_abc');
 

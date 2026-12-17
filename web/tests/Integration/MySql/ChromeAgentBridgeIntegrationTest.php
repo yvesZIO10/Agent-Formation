@@ -83,8 +83,10 @@ final class ChromeAgentBridgeIntegrationTest extends HttpTestCase
         );
         self::assertSame(201, $resp->getStatusCode(), (string) $resp->getBody());
         $body = json_decode((string) $resp->getBody(), true);
+        $secret = (string) ($body['data']['secret'] ?? '');
+        self::assertStringStartsWith('dbx_cop_', $secret);
 
-        return (string) ($body['data']['token'] ?? '');
+        return $secret;
     }
 
     public function testGroupedTabsLifecycleAtomicClaimAndStrictIsolation(): void

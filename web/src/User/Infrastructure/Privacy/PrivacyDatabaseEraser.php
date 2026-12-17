@@ -49,6 +49,8 @@ final class PrivacyDatabaseEraser
         'workstation',
         'workstation_pairing_code',
         'cloud_browser_session',
+        'chrome_agent_command',
+        'chrome_agent_session',
         'training_request',
         'training_request_scenario',
         'scenario_preview',
