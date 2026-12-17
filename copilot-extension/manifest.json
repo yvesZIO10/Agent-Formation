@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "DemoBox Copilote",
-  "version": "1.1.0",
-  "description": "Aide pas à pas sur vos outils autorisés, capture Chrome directe avec repères de clics et sync de session Cloud 1-clic.",
+  "version": "1.2.0",
+  "description": "Aide contextuelle pas à pas sur les outils autorisés par votre entreprise, capture d'onglet créateur et pilotage d'onglets groupés DemoBox.",
   "permissions": [
     "storage",
     "activeTab",
@@ -10,33 +10,30 @@
   ],
   "optional_permissions": [
     "cookies",
-    "scripting"
+    "scripting",
+    "tabs",
+    "tabGroups",
+    "debugger"
   ],
-  "host_permissions": [
+  "optional_host_permissions": [
     "https://*/*",
-    "http://127.0.0.1/*",
-    "http://localhost/*"
+    "http://*/*"
   ],
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
   "action": {
     "default_title": "Ouvrir DemoBox Copilote"
   },
   "side_panel": {
     "default_path": "src/sidepanel.html"
   },
-  "background": {
-    "service_worker": "src/background.js",
-    "type": "module"
-  },
   "content_scripts": [
     {
-      "matches": [
-        "https://*/*",
-        "http://127.0.0.1/*",
-        "http://localhost/*"
-      ],
-      "js": [
-        "src/content.js"
-      ],
+      "matches": ["https://*/*", "http://*/*"],
+      "js": ["src/content.js"],
+      "css": ["src/content.css"],
       "run_at": "document_idle"
     }
   ]

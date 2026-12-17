@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api;
 
+use Agent\Application\ChromeAgentBridge;
 use Agent\Application\CloudBrowserSessions;
 use Assistant\Application\CopilotResolver;
 use Assistant\Application\CopilotTokenService;
@@ -40,6 +41,8 @@ use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
 #[Route(path: '/api/copilot/ext/feedback', method: RequestMethod::POST)]
 #[Route(path: '/api/copilot/ext/cloud-session', method: RequestMethod::POST)]
 #[Route(path: '/api/copilot/ext/captures', method: RequestMethod::POST)]
+#[Route(path: '/api/copilot/ext/agent/heartbeat', method: RequestMethod::POST)]
+#[Route(path: '/api/copilot/ext/agent/commands/[uuid:cid]/result', method: RequestMethod::POST)]
 class CopilotExtensionRequestHandler implements RequestHandlerInterface
 {
     public function __construct(
@@ -49,6 +52,7 @@ class CopilotExtensionRequestHandler implements RequestHandlerInterface
         private ?CloudBrowserSessions $cloudSessions = null,
         private ?ExtensionCaptureIngestor $captures = null,
         private ?WorkspaceMembershipRepositoryInterface $memberships = null,
+        private ?ChromeAgentBridge $chromeAgent = null,
     ) {
     }
 
@@ -85,6 +89,7 @@ class CopilotExtensionRequestHandler implements RequestHandlerInterface
                     'allowed_domains' => $workspace->getCopilotAllowedDomains(),
                     'token_label' => $token->getLabel(),
                     'can_capture' => $canCreate && $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_CHROME_CAPTURE),
+                    'chrome_agent_enabled' => $canCreate && $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_CHROME_CAPTURE),
                     'cloud_capture_enabled' => $canCreate && $this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_CLOUD_CAPTURE),
                 ],
             ]);
@@ -131,6 +136,44 @@ class CopilotExtensionRequestHandler implements RequestHandlerInterface
         $payload = is_array($decoded) ? $decoded : [];
 
         try {
+            if (str_ends_with($path, '/ext/agent/heartbeat')) {
+                if ($this->chromeAgent === null) {
+                    return $this->json(['message' => 'Pont Chrome Agent indisponible.'], StatusCode::SERVICE_UNAVAILABLE);
+                }
+                $tabs = is_array($payload['tabs'] ?? null) ? $payload['tabs'] : [];
+                $status = is_string($payload['status'] ?? null) ? strtolower(trim($payload['status'])) : 'online';
+                $label = is_string($payload['label'] ?? null) ? $payload['label'] : null;
+                $groupTitle = is_string($payload['tab_group_title'] ?? null) ? $payload['tab_group_title'] : null;
+                $extVersion = is_string($payload['extension_version'] ?? null) ? $payload['extension_version'] : null;
+                try {
+                    $hb = $this->chromeAgent->heartbeat($workspace, $user, $tabs, $status, $label, $groupTitle, $extVersion);
+
+                    return $this->json(['data' => $hb]);
+                } catch (RuntimeException $e) {
+                    return $this->json(['message' => ProviderNames::hide($e->getMessage())], StatusCode::FORBIDDEN);
+                }
+            }
+
+            if (str_ends_with($path, '/result') && str_contains($path, '/ext/agent/commands/')) {
+                if ($this->chromeAgent === null) {
+                    return $this->json(['message' => 'Pont Chrome Agent indisponible.'], StatusCode::SERVICE_UNAVAILABLE);
+                }
+                $cid = (string) $request->getAttribute('cid', '');
+                if ($cid === '') {
+                    return $this->json(['message' => 'Identifiant de commande manquant.'], StatusCode::UNPROCESSABLE_ENTITY);
+                }
+                $ok = !array_key_exists('ok', $payload) || (bool) $payload['ok'];
+                $result = is_array($payload['result'] ?? null) ? $payload['result'] : [];
+                $errorMsg = is_string($payload['error'] ?? null) ? $payload['error'] : null;
+                try {
+                    $updated = $this->chromeAgent->completeCommand($workspace, $user, $cid, $ok, $result, $errorMsg);
+
+                    return $this->json(['data' => $updated]);
+                } catch (RuntimeException $e) {
+                    return $this->json(['message' => ProviderNames::hide($e->getMessage())], StatusCode::FORBIDDEN);
+                }
+            }
+
             if (str_ends_with($path, '/ext/cloud-session')) {
                 if ($this->cloudSessions === null) {
                     return $this->json(['message' => 'Service de sessions web cloud indisponible.'], StatusCode::SERVICE_UNAVAILABLE);

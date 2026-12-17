@@ -10,6 +10,14 @@ import {
   isSensitiveElement,
   chromeCookiesToPlaywrightStorageState,
 } from '../src/policy.js';
+import {
+  AGENT_GROUP_COLOR,
+  AGENT_GROUP_TITLE,
+  isSensitiveElementDescriptor,
+  normalizeGroupedTabs,
+  sanitizeAgentTabUrl,
+  validateAgentUrl,
+} from '../src/chrome-agent.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const manifestPath = path.resolve(__dirname, '../manifest.json');
@@ -106,4 +114,68 @@ test('chromeCookiesToPlaywrightStorageState scopes cookies strictly to target do
   assert.equal(state.origins.length, 1);
   assert.equal(state.origins[0].origin, 'https://app.acme.com');
   assert.equal(state.origins[0].localStorage[0].name, 'theme');
+});
+
+test('manifest.json places Chrome Agent permissions strictly inside optional_permissions', () => {
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  assert.deepEqual(manifest.permissions, ['storage', 'activeTab', 'sidePanel']);
+  assert.ok(Array.isArray(manifest.optional_permissions));
+  for (const perm of ['cookies', 'scripting', 'tabs', 'tabGroups', 'debugger']) {
+    assert.ok(manifest.optional_permissions.includes(perm), `optional_permissions must include ${perm}`);
+    assert.equal(manifest.permissions.includes(perm), false, `${perm} must NEVER be mandatory`);
+  }
+});
+
+test('chrome-agent validates target URLs and strictly blocks dangerous browser schemes', () => {
+  assert.equal(AGENT_GROUP_TITLE, 'DemoBox');
+  assert.equal(AGENT_GROUP_COLOR, 'orange');
+
+  assert.equal(validateAgentUrl('https://claude.ai/new'), 'https://claude.ai/new');
+  assert.equal(validateAgentUrl('http://localhost:3000/app'), 'http://localhost:3000/app');
+
+  for (const bad of [
+    '',
+    'chrome://settings',
+    'edge://extensions',
+    'file:///etc/passwd',
+    'javascript:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+    'about:blank',
+    'chrome-extension://abcdef/popup.html',
+  ]) {
+    assert.throws(() => validateAgentUrl(bad), `Expected rejection for ${bad}`);
+  }
+});
+
+test('chrome-agent sanitizes sensitive query params and isolates tabs to DemoBox group only', () => {
+  assert.equal(
+    sanitizeAgentTabUrl('https://recette.avatawork.com/app/chat/123?tab=work&access_token=SECRET&code=999'),
+    'https://recette.avatawork.com/app/chat/123?tab=work',
+  );
+  assert.equal(sanitizeAgentTabUrl('chrome://settings'), '');
+
+  const tabs = normalizeGroupedTabs(
+    [
+      { id: 10, groupId: 77, title: 'Claude', url: 'https://claude.ai/chat?token=abc', active: false },
+      { id: 11, groupId: 77, title: 'Portia', url: 'https://recette.avatawork.com/app/chat/1', active: true },
+      { id: 12, groupId: 77, title: 'DemoBox', url: 'https://demobox.yves-sieni.com/app', active: false },
+      { id: 99, groupId: -1, title: 'Banque personnelle', url: 'https://bank.example.fr', active: false },
+      { id: 100, groupId: 55, title: 'Autre groupe', url: 'https://mail.google.com', active: false },
+    ],
+    77,
+  );
+
+  assert.equal(tabs.length, 3);
+  assert.deepEqual(tabs.map((t) => t.tab_id), [10, 11, 12]);
+  assert.equal(tabs[0].url, 'https://claude.ai/chat');
+  assert.equal(tabs[1].active, true);
+  assert.equal(tabs[1].host, 'recette.avatawork.com');
+});
+
+test('chrome-agent masks sensitive/PII/payment input descriptors', () => {
+  assert.equal(isSensitiveElementDescriptor({ type: 'password' }), true);
+  assert.equal(isSensitiveElementDescriptor({ type: 'text', autocomplete: 'cc-number' }), true);
+  assert.equal(isSensitiveElementDescriptor({ type: 'text', name: 'iban_client' }), true);
+  assert.equal(isSensitiveElementDescriptor({ type: 'text', isPii: true }), true);
+  assert.equal(isSensitiveElementDescriptor({ type: 'text', name: 'search_query', placeholder: 'Rechercher' }), false);
 });

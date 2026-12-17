@@ -51192,3 +51192,81 @@ msgstr "Masquer le code SVG personnalisé"
 
 msgid "Paste custom SVG code"
 msgstr "Coller un code SVG personnalisé"
+
+msgid "Unable to run Chrome command."
+msgstr "Impossible d’exécuter la commande dans Chrome."
+
+msgid "Tab opened in your DemoBox Chrome group."
+msgstr "Onglet ouvert dans votre groupe Chrome DemoBox."
+
+msgid "DemoBox tab group closed."
+msgstr "Groupe d’onglets DemoBox fermé."
+
+msgid "Agent in your Chrome"
+msgstr "Agent dans votre Chrome"
+
+msgid "Connected · :count tab(s)"
+msgstr "Connecté · :count onglet(s)"
+
+msgid "Standby"
+msgstr "En veille"
+
+msgid "Zero Cloudflare or SSO blocks: the agent opens and pilots grouped orange tabs directly in your Chrome, without touching your other tabs."
+msgstr "Zéro blocage Cloudflare ou SSO : l’agent ouvre et pilote des onglets groupés orange directement dans votre Chrome, sans jamais toucher vos autres onglets."
+
+msgid "Extension key"
+msgstr "Clé d’extension"
+
+msgid "Open a URL in the orange DemoBox group (e.g. https://claude.ai)…"
+msgstr "Ouvrir une adresse dans le groupe orange DemoBox (ex. https://claude.ai)…"
+
+msgid "Open in Chrome"
+msgstr "Ouvrir dans Chrome"
+
+msgid "Close group"
+msgstr "Fermer le groupe"
+
+msgid "Grouped tabs in your Chrome"
+msgstr "Onglets groupés dans votre Chrome"
+
+msgid "Ready — ask the assistant in Creator Chat to open your tools in Chrome, or test an address above."
+msgstr "Prêt — demandez à l’assistant dans le Chat créateur d’ouvrir vos outils dans Chrome, ou testez une adresse ci-dessus."
+
+msgid "Open the DemoBox extension"
+msgstr "Ouvrez l’extension DemoBox"
+
+msgid "Pin DemoBox Copilote in Chrome and sign in with your personal extension key."
+msgstr "Épinglez DemoBox Copilote dans Chrome et connectez-vous avec votre clé d’extension personnelle."
+
+msgid "Enable Agent in Chrome"
+msgstr "Activez l’agent dans Chrome"
+
+msgid "Click \"Enable Chrome Agent\" in the side panel so the agent can create its orange DemoBox tab group."
+msgstr "Cliquez sur « Activer l’agent Chrome » dans le panneau latéral pour créer le groupe d’onglets orange DemoBox."
+
+msgid "Pilot from Creator Chat"
+msgstr "Pilotez depuis le Chat créateur"
+
+msgid "Ask the assistant to open 1, 2 or 4 grouped tabs directly in your signed-in Chrome."
+msgstr "Demandez à l’assistant d’ouvrir 1, 2 ou 4 onglets groupés directement dans votre Chrome déjà connecté."
+
+msgid "Forward"
+msgstr "Avancer"
+
+msgid "Reload page"
+msgstr "Recharger la page"
+
+msgid "Navigate to URL"
+msgstr "Aller à cette adresse"
+
+msgid "Password & keyboard tools"
+msgstr "Mot de passe et raccourcis clavier"
+
+msgid "Connecting to cloud browser…"
+msgstr "Connexion au navigateur cloud…"
+
+msgid "Click, type and scroll directly · No password stored."
+msgstr "Cliquez, tapez et faites défiler directement · Aucun mot de passe stocké."
+
+msgid "Blocked by Cloudflare or SSO?"
+msgstr "Bloqué par Cloudflare ou SSO ?"

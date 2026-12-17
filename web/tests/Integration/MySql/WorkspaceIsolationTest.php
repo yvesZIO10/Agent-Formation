@@ -61,6 +61,9 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/workspaces/[uuid:id]/cloud-sessions/[uuid:csid]/run',
         'GET /api/workspaces/[uuid:id]/cloud-sessions/[uuid:csid]/frame',
         'DELETE /api/workspaces/[uuid:id]/cloud-sessions/[uuid:csid]',
+        // Local Chrome Agent bridge (grouped orange "DemoBox" tabs).
+        'GET /api/workspaces/[uuid:id]/chrome-agent',
+        'POST /api/workspaces/[uuid:id]/chrome-agent/commands',
         'GET /api/workspaces/[uuid:id]/training-requests',
         'POST /api/workspaces/[uuid:id]/training-requests',
         'PATCH /api/workspaces/[uuid:id]/training-requests/[uuid:rid]',
@@ -527,6 +530,8 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/copilot/ext/feedback',
         'POST /api/copilot/ext/cloud-session',
         'POST /api/copilot/ext/captures',
+        'POST /api/copilot/ext/agent/heartbeat',
+        'POST /api/copilot/ext/agent/commands/[uuid:cid]/result',
         // Lot 15, PR 15.2: Public OAuth 2.1 + PKCE discovery, RFC 7591 client registration & token exchange (verified in McpOAuth21Test).
         'GET /.well-known/oauth-protected-resource',
         'GET /.well-known/oauth-authorization-server',

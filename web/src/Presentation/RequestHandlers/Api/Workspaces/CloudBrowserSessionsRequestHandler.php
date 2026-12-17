@@ -50,7 +50,13 @@ class CloudBrowserSessionsRequestHandler extends WorkspaceApi implements Request
             $list = $this->sessions->listForWorkspace($workspace);
 
             return new JsonResponse([
-                'data' => array_map([CloudBrowserSessions::class, 'view'], $list),
+                'data' => array_map(
+                    static fn($item): array => CloudBrowserSessions::view(
+                        $item,
+                        $item->getCreatedBy()?->getId()->equals($user->getId()) ?? false,
+                    ),
+                    $list,
+                ),
                 'quota' => $this->sessions->quotaForWorkspace($workspace),
             ]);
         }
@@ -93,11 +99,13 @@ class CloudBrowserSessionsRequestHandler extends WorkspaceApi implements Request
             );
         }
 
+        $obs = is_array($started['live']['observation'] ?? null) ? $started['live']['observation'] : [];
+
         return new JsonResponse([
-            'data' => CloudBrowserSessions::view($started['session']),
+            'data' => CloudBrowserSessions::view($started['session'], true),
             'live' => [
-                'url' => $started['live']['url'] ?? $started['session']->getTargetUrl(),
-                'title' => $started['live']['title'] ?? '',
+                'url' => $started['live']['url'] ?? $obs['url'] ?? $started['session']->getTargetUrl(),
+                'title' => $started['live']['title'] ?? $obs['title'] ?? '',
                 'viewport' => $started['live']['viewport'] ?? ['width' => 1280, 'height' => 720],
             ],
         ], StatusCode::CREATED);

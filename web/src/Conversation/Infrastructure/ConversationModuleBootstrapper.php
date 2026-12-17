@@ -23,6 +23,7 @@ use Conversation\Application\Tools\BuildPathTool;
 use Conversation\Application\Tools\CallAppApiTool;
 use Conversation\Application\Tools\CaptureProductVisualTool;
 use Conversation\Application\Tools\CheckSoftwareUpdatesTool;
+use Conversation\Application\Tools\ChromeBrowserTool;
 use Conversation\Application\Tools\CreateTrainingRequestTool;
 use Conversation\Application\Tools\FindTutorialsTool;
 use Conversation\Application\Tools\GetReplayDiffTool;
@@ -150,6 +151,8 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         WatchVideoTool::class,
         // Video-by-URL importer (Direct/Cloud links, best-effort YouTube/Vimeo download, or chaptered embed).
         ImportVideoUrlTool::class,
+        // Local Chrome Agent (grouped orange "DemoBox" tabs — zero Cloudflare/SSO friction).
+        ChromeBrowserTool::class,
     ];
 
     public function __construct(
