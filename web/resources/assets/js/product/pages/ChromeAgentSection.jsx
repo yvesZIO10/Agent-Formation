@@ -202,7 +202,7 @@ export function ChromeAgentSection({ workspace, onOpenChromeCapture }) {
                             </div>
                         ) : (
                             <p className="text-xs text-label-3">
-                                {__('Ready — ask the assistant in Creator Chat to open your tools in Chrome, or test an address above.')}
+                                {__('Ready. Ask the assistant in Creator Chat to open your tools in Chrome, or test an address above.')}
                             </p>
                         )}
                     </div>

@@ -129,7 +129,7 @@ export function ChromeAgentSetupDialog({
             <DialogContent
                 className="max-w-xl"
                 title={__('Connect your Chrome browser')}
-                description={__('DemoBox opens and pilots its own orange tab group in your Chrome — without ever touching your other tabs.')}
+                description={__('DemoBox opens and pilots its own orange tab group in your Chrome, without ever touching your other tabs.')}
             >
                 {connected ? (
                     <div className="grid gap-4" data-testid="chrome-setup-connected">
@@ -348,7 +348,7 @@ export function ChromeAgentSetupDialog({
                                         </div>
                                     ) : (
                                         <p className="pl-7 text-xs text-label-2">
-                                            {__('Generate a personal key right here — no need to leave this page. You can revoke it anytime from My account.')}
+                                            {__('Generate a personal key right here without leaving this page. You can revoke it anytime from My account.')}
                                         </p>
                                     )}
                                 </div>
