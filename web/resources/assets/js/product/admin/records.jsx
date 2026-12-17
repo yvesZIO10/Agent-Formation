@@ -793,8 +793,7 @@ function PlanForm({ plan, duplicate }) {
             {activeTab === 'overview' && (
                 <>
                     <Section title={__('Details')}>
-                        {/* Status, put forward, title and icon on one line on a wide screen. */}
-                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <div className="grid gap-4 sm:grid-cols-2">
                             <Choice
                                 id="status"
                                 label={__('Status')}
@@ -805,18 +804,18 @@ function PlanForm({ plan, duplicate }) {
                             />
                             <div className="grid min-w-0 content-start gap-1.5">
                                 <Label htmlFor="is_featured">{__('Featured')}</Label>
-                                <label className="flex h-9 min-w-0 items-center justify-between gap-2 rounded-md border border-separator bg-surface px-3 text-sm">
-                                    <span className="min-w-0 truncate text-label-2">{__('On the page of plans')}</span>
+                                <label className="flex min-h-9 min-w-0 cursor-pointer items-center justify-between gap-3 rounded-md border border-separator bg-surface px-3 py-1.5 text-sm">
+                                    <span className="text-label-2">{__('On the page of plans')}</span>
                                     <Switch id="is_featured" className="shrink-0" checked={model.is_featured} onCheckedChange={(is_featured) => setModel({ ...model, is_featured })} />
                                 </label>
                             </div>
                             <Field label={__('Title')} name="title" value={model.title} onChange={set('title')} error={submission.error} required maxLength={255} />
                             <Field label={__('Icon')} name="icon" value={model.icon} onChange={set('icon')} error={submission.error} hint={__('The name of a Tabler icon, or SVG code.')} />
-                            <div className="grid gap-1.5 sm:col-span-2 lg:col-span-4">
+                            <div className="grid gap-1.5 sm:col-span-2">
                                 <Label htmlFor="description">{__('Description')}</Label>
                                 <Textarea id="description" rows={2} value={model.description} onChange={set('description')} />
                             </div>
-                            <div className="grid gap-1.5 sm:col-span-2 lg:col-span-4">
+                            <div className="grid gap-1.5 sm:col-span-2">
                                 <Label htmlFor="features">{__('What the plan includes')}</Label>
                                 <Textarea id="features" rows={3} value={model.features} onChange={set('features')} placeholder={__('Support by e-mail, -Dedicated account manager')} />
                                 <p className="text-xs text-muted-foreground">{__('Separated by commas. A dash before a line shows it as not included.')}</p>
