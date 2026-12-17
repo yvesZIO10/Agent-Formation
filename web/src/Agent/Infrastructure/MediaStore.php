@@ -211,6 +211,32 @@ class MediaStore
     }
 
     /**
+     * Server-side S3 copy between two keys in the same bucket (e.g. cloud capture MP4 -> asset `sourceKey()`).
+     * Returns false cleanly when storage is unreachable (e.g. offline unit tests).
+     */
+    public function copy(string $sourceKey, string $destinationKey): bool
+    {
+        if (!$this->isConfigured() || $sourceKey === '' || $destinationKey === '') {
+            return false;
+        }
+
+        $encodedSource = rawurlencode((string) $this->bucket) . '/' . implode('/', array_map('rawurlencode', explode('/', ltrim($sourceKey, '/'))));
+        try {
+            $this->client()->copyObject([
+                'Bucket' => $this->bucket,
+                'CopySource' => $encodedSource,
+                'Key' => $destinationKey,
+                '@retries' => 0,
+                '@http' => ['timeout' => 15, 'connect_timeout' => 3],
+            ]);
+
+            return true;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /**
      * Streams a local file of any size (up to multi-GB) into the bucket without loading it into RAM.
      * Uses direct streaming `putObject` for files <= 16 MB and S3 multipart upload in 8 MB chunks above that.
      */

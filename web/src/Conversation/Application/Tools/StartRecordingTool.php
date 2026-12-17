@@ -149,14 +149,19 @@ final class StartRecordingTool extends TrainingTool
         $request->markServerRendered();
         $this->em?->flush();
 
+        $processing = ($result['processing'] ?? false) === true;
+
         return [
             'recording' => 'completed',
             'execution_target' => TrainingRequestEntity::EXECUTION_TARGET_CLOUD,
             'asset_id' => $result['asset_id'] ?? null,
             'video_key' => $result['video_key'] ?? null,
             'poster_key' => $result['poster_key'] ?? null,
+            'processing' => $processing,
             'credits_charged' => $result['credits_charged'] ?? 0.0,
-            'next' => 'L’enregistrement dans le navigateur cloud est terminé et prêt.',
+            'next' => $processing
+                ? 'L’enregistrement dans le navigateur cloud est terminé. Le lecteur vidéo (HLS, vignette, voix off initiale) se prépare en quelques secondes en arrière-plan : un message « La vidéo est prête » arrivera automatiquement dans ce fil. Tu peux déjà inspecter les captures des étapes avec `inspect_recorded_video`, mais attends que la vidéo soit prête avant d’appeler `edit_video` ou `mount_video`.'
+                : 'L’enregistrement dans le navigateur cloud est terminé et prêt.',
         ] + $this->requests->progress($request);
     }
 }

@@ -13,6 +13,7 @@
  */
 
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -900,6 +901,11 @@ export async function runCloudCapture({
             }
         };
 
+        if (mode === 'record') {
+            // Brief intro hold so the viewer sees the initial screen cleanly before step 1.
+            await page.waitForTimeout(600);
+        }
+
         const guideSteps = [];
         for (let i = 0; i < steps.length; i += 1) {
             if (Date.now() - startedAt >= maxDurationMs) {
@@ -978,7 +984,7 @@ export async function runCloudCapture({
                             button: clickOpts.button,
                         });
                     }
-                    await page.waitForTimeout(400);
+                    await page.waitForTimeout(mode === 'record' ? 650 : 400);
                 } else if (step.action === 'hover') {
                     if (target.locator) {
                         await target.locator.hover({ timeout: 4000 });
@@ -997,7 +1003,7 @@ export async function runCloudCapture({
                     } else if (step.action === 'type' && step.value) {
                         await page.keyboard.type(step.value, { delay: 18 });
                     }
-                    await page.waitForTimeout(300);
+                    await page.waitForTimeout(mode === 'record' ? 500 : 300);
                 } else if (step.action === 'select' && target.locator) {
                     await target.locator.selectOption(step.value, { timeout: 5000 });
                     await page.waitForTimeout(300);
@@ -1127,7 +1133,7 @@ export async function runCloudCapture({
             }
         }
 
-        const discoveredElements = mode === 'explore' ? await discoverInteractiveElements(page, 30) : [];
+        const discoveredElements = mode === 'explore' ? await discoverInteractiveElements(page, 60) : [];
         const finalUrl = page.url();
         const title = await page.title().catch(() => '');
         const guide = {
@@ -1154,6 +1160,14 @@ export async function runCloudCapture({
             };
         }
 
+        // Hold briefly after the last step so live app reactions (e.g. sent message, response, toast)
+        // appear on screen before FFmpeg closes, while keeping total duration within `maxDurationMs`.
+        const remainingBudgetMs = Math.max(0, maxDurationMs - (Date.now() - startedAt));
+        const outroHoldMs = Math.min(2800, remainingBudgetMs);
+        if (outroHoldMs >= 400) {
+            await page.waitForTimeout(outroHoldMs);
+        }
+
         // Ensure at least 1.2s of video for short step sequences
         const minFrames = Math.round(1.2 * fps);
         if (Date.now() - startedAt < 1200) {
@@ -1176,6 +1190,7 @@ export async function runCloudCapture({
         await ffDone;
 
         const mp4Buf = await fs.readFile(outMp4);
+        const sha256 = crypto.createHash('sha256').update(mp4Buf).digest('hex');
         const durationMs = Math.max(1000, Math.round((framesWritten / fps) * 1000));
         let uploaded = false;
 
@@ -1195,6 +1210,7 @@ export async function runCloudCapture({
             height,
             duration_ms: durationMs,
             size_bytes: mp4Buf.length,
+            sha256,
             uploaded,
             final_url: finalUrl,
             title,

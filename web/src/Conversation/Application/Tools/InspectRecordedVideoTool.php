@@ -114,13 +114,18 @@ final class InspectRecordedVideoTool implements ConversationTool, AgentToolInter
         }
 
         $asset = $this->resolveAsset($workspace, $conversation, $input);
-        $allowedProcessing = $asset->isIngested() && $asset->getStatus() === MediaAssetEntity::PROCESSING;
+        $allowedProcessing = ($asset->isIngested() || $asset->getSimulationManifest() !== null)
+            && $asset->getStatus() === MediaAssetEntity::PROCESSING;
         if ($asset->getStatus() !== MediaAssetEntity::READY && !$allowedProcessing) {
             throw new RuntimeException("La vidéo n'est pas encore prête (statut : {$asset->getStatus()}).");
         }
 
         $chapters = $asset->getNarration()['filmed'] ?? $asset->getChapters();
         $stepsMeta = is_array($asset->getSteps()) ? $asset->getSteps() : [];
+        $simManifest = $asset->getSimulationManifest();
+        $simSteps = is_array($simManifest) && is_array($simManifest['steps'] ?? null)
+            ? array_values($simManifest['steps'])
+            : [];
         $scenarioSteps = is_array($asset->getScenario()?->getScenario()['etapes'] ?? null)
             ? $asset->getScenario()->getScenario()['etapes']
             : [];
@@ -133,6 +138,15 @@ final class InspectRecordedVideoTool implements ConversationTool, AgentToolInter
             }
             $meta = is_array($stepsMeta[(string) $stepNo] ?? null) ? $stepsMeta[(string) $stepNo] : [];
             $sc = is_array($scenarioSteps[$stepNo - 1] ?? null) ? $scenarioSteps[$stepNo - 1] : [];
+            $simStep = is_array($simSteps[$stepNo - 1] ?? null) ? $simSteps[$stepNo - 1] : [];
+            $point = is_array($meta['point'] ?? null) ? $meta['point'] : null;
+            if (
+                $point === null
+                && is_array($simStep['norm_rect'] ?? null)
+                && isset($simStep['norm_rect']['cx'], $simStep['norm_rect']['cy'])
+            ) {
+                $point = [round((float) $simStep['norm_rect']['cx'], 4), round((float) $simStep['norm_rect']['cy'], 4)];
+            }
             $entry = [
                 'step' => $stepNo,
                 'start_ms' => (int) ($ch['start_ms'] ?? 0),
@@ -145,7 +159,7 @@ final class InspectRecordedVideoTool implements ConversationTool, AgentToolInter
                 'gesture' => is_string($sc['geste'] ?? null) && $sc['geste'] !== '' ? $sc['geste'] : null,
                 'warnings' => is_array($sc['vigilance'] ?? null) && $sc['vigilance'] !== [] ? $sc['vigilance'] : null,
                 'audio_cues' => is_array($sc['reperes_sonores'] ?? null) && $sc['reperes_sonores'] !== [] ? $sc['reperes_sonores'] : null,
-                'point' => is_array($meta['point'] ?? null) ? $meta['point'] : null,
+                'point' => $point,
                 'screen_change' => isset($meta['change']) && is_numeric($meta['change']) ? round((float) $meta['change'], 3) : null,
             ];
             $stepDetails[] = array_filter($entry, static fn(mixed $v): bool => $v !== null);
@@ -315,9 +329,27 @@ final class InspectRecordedVideoTool implements ConversationTool, AgentToolInter
             }
         }
 
-        // 3. Fallback to poster if no per-step capture exists.
+        // 3. Cloud Capture before-action step screenshots (full S3 keys stored in simulation_manifest).
+        $simManifest = $asset->getSimulationManifest();
+        $simSteps = is_array($simManifest) && is_array($simManifest['steps'] ?? null)
+            ? array_values($simManifest['steps'])
+            : [];
+        if ($keys === [] && $simSteps !== []) {
+            foreach ($simSteps as $idx => $sStep) {
+                $fullKey = is_array($sStep) && is_string($sStep['before_image_key'] ?? null) ? trim($sStep['before_image_key']) : '';
+                if ($fullKey === '' || isset($seen[$fullKey]) || count($keys) >= 12) {
+                    continue;
+                }
+                $seen[$fullKey] = true;
+                $keys[] = ['scene' => $idx + 1, 'key' => $fullKey];
+            }
+        }
+
+        // 4. Fallback to poster if no per-step capture exists.
         if ($keys === [] && is_string($output['poster'] ?? null) && $output['poster'] !== '') {
             $add(1, $output['poster']);
+        } elseif ($keys === [] && is_string($output['poster_key'] ?? null) && $output['poster_key'] !== '') {
+            $keys[] = ['scene' => 1, 'key' => $output['poster_key']];
         }
 
         return $keys;

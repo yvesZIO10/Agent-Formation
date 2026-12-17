@@ -892,7 +892,10 @@ class MediaJobs
             return;
         }
         $asset->ready($output, $encrypted, $duration);
-        $this->simulationBuilder?->buildForAsset($asset);
+        $existingSim = $asset->getSimulationManifest();
+        if (!is_array($existingSim) || ($existingSim['source'] ?? null) !== 'cloud') {
+            $this->simulationBuilder?->buildForAsset($asset);
+        }
         $this->entitle($asset);
         // The voice-over comes next, when one is set: what nobody wrote, the fast model writes (essai du 11/11).
         $audioMode = Narrations::audioMode($asset);

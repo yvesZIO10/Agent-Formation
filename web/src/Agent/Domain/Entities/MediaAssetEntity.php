@@ -195,10 +195,17 @@ class MediaAssetEntity implements WorkspaceScoped
         int $durationMs,
         array $chapters,
         array $output,
+        ?string $sha256 = null,
+        bool $needsProcessing = false,
     ): self {
-        $asset = new self(null, max(0, $size), str_repeat('0', 64), max(1, $durationMs), $chapters, $request);
+        $validSha = is_string($sha256) && preg_match('/^[0-9a-f]{64}$/i', $sha256) === 1
+            ? strtolower($sha256)
+            : str_repeat('0', 64);
+        $asset = new self(null, max(0, $size), $validSha, max(1, $durationMs), $chapters, $request);
         $asset->uploaded();
-        $asset->ready($output, '', max(1, $durationMs));
+        if (!$needsProcessing) {
+            $asset->ready($output, '', max(1, $durationMs));
+        }
 
         return $asset;
     }
