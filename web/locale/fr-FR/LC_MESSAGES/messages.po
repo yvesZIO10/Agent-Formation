@@ -51229,8 +51229,8 @@ msgstr "Fermer le groupe"
 msgid "Grouped tabs in your Chrome"
 msgstr "Onglets groupés dans votre Chrome"
 
-msgid "Ready — ask the assistant in Creator Chat to open your tools in Chrome, or test an address above."
-msgstr "Prêt — demandez à l’assistant dans le Chat créateur d’ouvrir vos outils dans Chrome, ou testez une adresse ci-dessus."
+msgid "Ready. Ask the assistant in Creator Chat to open your tools in Chrome, or test an address above."
+msgstr "Prêt. Demandez à l’assistant dans le Chat créateur d’ouvrir vos outils dans Chrome, ou testez une adresse ci-dessus."
 
 msgid "Open the DemoBox extension"
 msgstr "Ouvrez l’extension DemoBox"
@@ -51280,8 +51280,8 @@ msgstr "Clé de connexion prête."
 msgid "Connect your Chrome browser"
 msgstr "Connecter votre navigateur Chrome"
 
-msgid "DemoBox opens and pilots its own orange tab group in your Chrome — without ever touching your other tabs."
-msgstr "DemoBox ouvre et pilote son propre groupe d’onglets orange dans votre Chrome — sans jamais toucher vos autres onglets."
+msgid "DemoBox opens and pilots its own orange tab group in your Chrome, without ever touching your other tabs."
+msgstr "DemoBox ouvre et pilote son propre groupe d’onglets orange dans votre Chrome, sans jamais toucher vos autres onglets."
 
 msgid "Your Chrome is connected · :count tab(s) in DemoBox group"
 msgstr "Votre Chrome est connecté · :count onglet(s) dans le groupe DemoBox"
@@ -51331,7 +51331,7 @@ msgstr "Clé personnelle"
 msgid "Waiting for your Chrome extension to connect…"
 msgstr "En attente de connexion de votre extension Chrome…"
 
-msgid "Generate a personal key right here — no need to leave this page. You can revoke it anytime from My account."
+msgid "Generate a personal key right here without leaving this page. You can revoke it anytime from My account."
 msgstr "Générez une clé personnelle directement ici, sans quitter cette page. Vous pourrez la révoquer à tout moment depuis Mon compte."
 
 msgid "No extension? Record a tab directly"
@@ -51382,8 +51382,8 @@ msgstr "Navigateur Chrome"
 msgid "Web apps, CRM & SSO"
 msgstr "Apps web, CRM & SSO"
 
-msgid "DemoBox records and navigates directly inside your already-signed-in Chrome browser — zero login friction and zero blocks on protected sites."
-msgstr "DemoBox filme et navigue directement dans votre Chrome déjà connecté — aucune reconnexion et aucun blocage sur vos outils protégés."
+msgid "DemoBox records and navigates directly inside your already-signed-in Chrome browser, with no sign-in needed and no blocks on protected sites."
+msgstr "DemoBox filme et navigue directement dans votre Chrome déjà connecté, sans reconnexion ni blocage sur vos outils protégés."
 
 msgid "Record a tab now"
 msgstr "Filmer un onglet maintenant"
@@ -51412,8 +51412,8 @@ msgstr "Télécharger l’agent"
 msgid "Security & guardrails"
 msgstr "Sécurité et garde-fous"
 
-msgid "Passwords for desktop apps stay stored locally on Windows — DemoBox never sees them."
-msgstr "Les mots de passe de vos logiciels bureau restent stockés localement sur Windows — DemoBox ne les voit jamais."
+msgid "Passwords for desktop apps stay stored locally on Windows. DemoBox never sees them."
+msgstr "Les mots de passe de vos logiciels bureau restent stockés localement sur Windows. DemoBox ne les voit jamais."
 
 msgid "Choose the gestures the agent must never perform (delete, confirm payment, publish…)."
 msgstr "Définissez les gestes que l’agent ne doit jamais exécuter (supprimer, valider un virement, publier…)."

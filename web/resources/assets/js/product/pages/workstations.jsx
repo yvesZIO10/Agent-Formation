@@ -712,7 +712,7 @@ export function Workstations() {
                                         <span className="text-xs text-label-3">{__('Web apps, CRM & SSO')}</span>
                                     </div>
                                     <p className="mt-1 max-w-2xl text-sm leading-relaxed text-label-2">
-                                        {__('DemoBox records and navigates directly inside your already-signed-in Chrome browser — zero login friction and zero blocks on protected sites.')}
+                                        {__('DemoBox records and navigates directly inside your already-signed-in Chrome browser, with no sign-in needed and no blocks on protected sites.')}
                                     </p>
                                 </div>
                             </div>
@@ -880,7 +880,7 @@ export function Workstations() {
                             <div className="min-w-0">
                                 <p className="text-sm font-medium text-label-1">{__('Sign-in to your sites')}</p>
                                 <p className="mt-0.5 text-xs text-label-2">
-                                    {__('Passwords for desktop apps stay stored locally on Windows — DemoBox never sees them.')}
+                                    {__('Passwords for desktop apps stay stored locally on Windows. DemoBox never sees them.')}
                                 </p>
                             </div>
                         </div>
