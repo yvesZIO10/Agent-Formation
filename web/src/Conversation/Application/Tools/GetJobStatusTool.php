@@ -71,10 +71,7 @@ final class GetJobStatusTool extends TrainingTool
             && $this->cloudRunner !== null
             && $this->cloudSessions !== null
         ) {
-            $recovered = $this->exploreSubmittedCloudRequest($conversation, $request, $user);
-            if ($recovered !== null) {
-                return $recovered;
-            }
+            return $this->exploreSubmittedCloudRequest($conversation, $request, $user);
         }
 
         $asset = $this->playback->ofRequest($request);
@@ -95,13 +92,13 @@ final class GetJobStatusTool extends TrainingTool
     /**
      * Runs immediate Cloud Capture exploration for a stuck `submitted` cloud request so the thread never stalls.
      *
-     * @return ?array<string,mixed>
+     * @return array<string,mixed>
      */
     private function exploreSubmittedCloudRequest(
         ConversationEntity $conversation,
         TrainingRequestEntity $request,
         UserEntity $user,
-    ): ?array {
+    ): array {
         $workspace = $conversation->getWorkspace();
         $session = $request->getCloudSession();
         if ($session === null || !$session->isUsable()) {
