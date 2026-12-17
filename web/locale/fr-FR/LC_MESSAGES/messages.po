@@ -51472,8 +51472,14 @@ msgstr "Configurer le lien de téléchargement"
 msgid "Install and open the lightweight Windows agent on this PC before pairing it below."
 msgstr "Installez et lancez l’agent Windows léger sur ce PC avant de l’appairer ci-dessous."
 
-msgid "The Windows installer link has not been published on this instance yet. An administrator can set it in Administration > Settings."
-msgstr "Le lien de téléchargement Windows n’est pas encore renseigné sur cette instance. Un administrateur peut le définir dans Administration › Paramètres."
+msgid "Only you see this button: the Windows installer link is not set yet. Set it once in Administration > Settings and it appears for every customer."
+msgstr "Vous seul voyez ce bouton : le lien de l’application Windows n’est pas encore renseigné. Renseignez-le une fois dans Administration › Paramètres et il apparaîtra chez tous les clients."
+
+msgid "The Windows app will be available soon. Contact support to get it now."
+msgstr "L’application Windows sera bientôt disponible. Contactez le support pour l’obtenir dès maintenant."
+
+msgid "Contact support"
+msgstr "Contacter le support"
 
 msgid "Pair this PC with your workspace"
 msgstr "Appairer ce PC avec votre espace"

@@ -132,12 +132,18 @@ function PairWorkstation({ workspace, reload, open, onOpenChange, isSuperAdmin =
                                         <Button type="button" size="sm" variant="outline" asChild>
                                             <Link to="/admin/settings">{__('Configure download link')}</Link>
                                         </Button>
+                                    ) : boot.contact?.email ? (
+                                        <Button type="button" size="sm" variant="outline" asChild>
+                                            <a href={`mailto:${boot.contact.email}`}>{__('Contact support')}</a>
+                                        </Button>
                                     ) : null}
                                 </div>
                                 <p className="pl-7 text-xs text-label-2">
                                     {downloadUrl
                                         ? __('Install and open the lightweight Windows agent on this PC before pairing it below.')
-                                        : __('The Windows installer link has not been published on this instance yet. An administrator can set it in Administration > Settings.')}
+                                        : isSuperAdmin
+                                            ? __('Only you see this button: the Windows installer link is not set yet. Set it once in Administration > Settings and it appears for every customer.')
+                                            : __('The Windows app will be available soon. Contact support to get it now.')}
                                 </p>
                             </div>
 
@@ -909,6 +915,11 @@ export function Workstations() {
                             {!agentStore && !agentInstaller && isSuperAdmin && (
                                 <Button type="button" variant="ghost" size="sm" asChild>
                                     <Link to="/admin/settings">{__('Configure download link')}</Link>
+                                </Button>
+                            )}
+                            {!agentStore && !agentInstaller && !isSuperAdmin && boot.contact?.email && (
+                                <Button type="button" variant="ghost" size="sm" asChild>
+                                    <a href={`mailto:${boot.contact.email}`}>{__('Contact support')}</a>
                                 </Button>
                             )}
                         </div>
