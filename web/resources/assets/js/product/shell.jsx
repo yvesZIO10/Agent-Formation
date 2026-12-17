@@ -1251,7 +1251,7 @@ export function Frame({ sidebar, home, other, bare, wide, autoCollapse = false, 
 
     return (
         <Sidebar.Provider value={{ collapsed, toggle }}>
-            <div className="flex h-dvh overflow-x-clip bg-ground">
+            <div className="flex h-dvh overflow-hidden bg-ground">
                 <aside
                     style={{ width: collapsed ? '0px' : `${sidebarWidth}px` }}
                     className={cn(
@@ -1287,7 +1287,7 @@ export function Frame({ sidebar, home, other, bare, wide, autoCollapse = false, 
                         />
                     </div>
                 )}
-                <div className={cn('flex min-w-0 flex-1 flex-col lg:py-1.5 lg:pr-1.5', collapsed && 'lg:pl-1.5')}>
+                <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:py-1.5 lg:pr-1.5', collapsed && 'lg:pl-1.5')}>
                     <div className="flex h-14 shrink-0 items-center gap-2 border-b border-hairline bg-ground/95 px-2 backdrop-blur-sm lg:hidden">
                         <Dialog open={menu} onOpenChange={setMenu}>
                             <IconButton label={__('Open the menu')} onClick={() => setMenu(true)}><Equal /></IconButton>
