@@ -86,12 +86,18 @@ final class StartRehearsalTool extends TrainingTool
                     $user,
                 );
             } catch (FeatureNotIncludedException | InsufficientCreditsException $e) {
+                $msg = self::cloudLimitMessage($e);
+                $request->completeCloudRehearsal(false, $msg);
+                $this->em?->flush();
                 throw new ToolRefusal(
-                    $e->getMessage(),
+                    $msg,
                     'Explique calmement cette limite au créateur et propose-lui de recharger ou d’ajuster son forfait.',
                 );
             } catch (RuntimeException $e) {
-                throw new RuntimeException(ProviderNames::hide($e->getMessage()), 0, $e);
+                $safeMsg = ProviderNames::hide($e->getMessage());
+                $request->completeCloudRehearsal(false, $safeMsg);
+                $this->em?->flush();
+                throw new RuntimeException($safeMsg, 0, $e);
             }
 
             if (($rehearsed['auth_required'] ?? false) === true) {

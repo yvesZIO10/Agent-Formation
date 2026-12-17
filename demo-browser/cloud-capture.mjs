@@ -123,7 +123,10 @@ export function normalizeCaptureSteps(rawSteps) {
             continue;
         }
         const cible = typeof raw.cible === 'string' ? raw.cible.trim().slice(0, 400) : '';
-        let selector = typeof raw.selector === 'string' ? raw.selector.trim().slice(0, 400) : '';
+        const rawSelecteur = typeof raw.selecteur === 'string' ? raw.selecteur.trim().slice(0, 400) : '';
+        let selector = typeof raw.selector === 'string' && raw.selector.trim()
+            ? raw.selector.trim().slice(0, 400)
+            : rawSelecteur;
         let text = typeof raw.text === 'string' ? raw.text.trim().slice(0, 160) : '';
         if (!selector && !text && cible) {
             if (looksLikeCssSelector(cible)) {

@@ -30,11 +30,12 @@ final class TrainingRequests
     public const ACTIONS = ['left_click', 'double_click', 'triple_click', 'right_click', 'type', 'key', 'left_click_drag'];
     public const MAX_STEPS = 100;
     private const TEXT = ['cible' => 500, 'valeur' => 2000, 'avant' => 500, 'attendu' => 500];
+    private const SELECTOR_MAX = 400;
     /** The words of the tutorial around the gestures (Markdown): the agent never reads them. */
     private const COMMENT_MAX = 4000;
     private const DOCUMENT_TEXT = ['introduction' => 8000, 'conclusion' => 8000];
     /** What the agent plays: two versions with the same are the same film. */
-    private const GESTURE = ['action', 'cible', 'valeur', 'avant', 'attendu', 'facultative', 'irreversible'];
+    private const GESTURE = ['action', 'cible', 'selecteur', 'valeur', 'avant', 'attendu', 'facultative', 'irreversible'];
 
     public function __construct(
         private EntityManagerInterface $em,
@@ -296,6 +297,13 @@ final class TrainingRequests
             }
             if ($line['action'] === 'left_click_drag' && trim($line['valeur']) === '') {
                 throw new InvalidArgumentException("Step {$n}: say where the drag ends (valeur).");
+            }
+            $selector = $step['selecteur'] ?? '';
+            if (!is_string($selector) || mb_strlen($selector) > self::SELECTOR_MAX) {
+                throw new InvalidArgumentException("Step {$n}: selecteur is a text of " . self::SELECTOR_MAX . ' characters at most.');
+            }
+            if (trim($selector) !== '') {
+                $line['selecteur'] = trim($selector);
             }
             $comment = $step['commentaire'] ?? '';
             if (!is_string($comment) || mb_strlen($comment) > self::COMMENT_MAX) {

@@ -7,6 +7,8 @@ namespace Conversation\Application\Tools;
 use Agent\Application\TrainingRequestConflict;
 use Agent\Application\TrainingRequests;
 use Agent\Domain\Entities\TrainingRequestEntity;
+use Billing\Domain\Exceptions\FeatureNotIncludedException;
+use Billing\Domain\Exceptions\InsufficientCreditsException;
 use Conversation\Application\ConversationTool;
 use Conversation\Application\ToolRefusal;
 use Conversation\Domain\Entities\ConversationEntity;
@@ -78,5 +80,17 @@ abstract class TrainingTool implements ConversationTool
     protected function schema(array $properties = [], array $required = []): array
     {
         return ['type' => 'object', 'properties' => (object) $properties, 'required' => $required];
+    }
+
+    /** Returns a clear French limit/credit message for creator-facing tool refusals. */
+    protected static function cloudLimitMessage(FeatureNotIncludedException|InsufficientCreditsException $e): string
+    {
+        if ($e instanceof InsufficientCreditsException) {
+            return $e->member
+                ? 'Votre plafond de crédits sur 30 jours est atteint.'
+                : 'Le crédit de l’entreprise est épuisé.';
+        }
+
+        return $e->getMessage();
     }
 }

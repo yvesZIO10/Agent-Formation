@@ -504,6 +504,7 @@ final class CloudCaptureRunner
     {
         $action = strtolower(trim((string) ($step['action'] ?? $step['type'] ?? '')));
         $cible = trim((string) ($step['cible'] ?? ''));
+        $selecteur = trim((string) ($step['selecteur'] ?? ''));
         $valeur = trim((string) ($step['valeur'] ?? ''));
 
         $mappedAction = match ($action) {
@@ -515,6 +516,9 @@ final class CloudCaptureRunner
         $normalized = $step;
         if ($mappedAction !== '') {
             $normalized['action'] = $mappedAction;
+        }
+        if ($selecteur !== '' && (!isset($normalized['selector']) || trim((string) $normalized['selector']) === '')) {
+            $normalized['selector'] = $selecteur;
         }
         if ($cible !== '') {
             if (!isset($normalized['label']) || trim((string) $normalized['label']) === '') {
