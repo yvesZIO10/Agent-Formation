@@ -196,6 +196,9 @@ class MediaJobs
             'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
             'brand' => self::brand($asset),
             'visual_effects' => $visualEffects,
+            'openscreen_framed' => $this->store->size($asset->cursorKey()) !== null
+                || !empty($asset->getNarration()['video_vision']['openscreen_cursor'])
+                || !empty($asset->getNarration()['openscreen']),
             'audio_mix' => $audioMix,
             'music_track' => $this->musicTrack($asset),
             'telemetry_url' => $this->telemetryUrl($asset),
@@ -775,6 +778,9 @@ class MediaJobs
             'duration_ms' => $asset->getDurationMs(),
             'chapters' => $kept,
             'visual_effects' => VisualEffects::forWorker($asset, $kept),
+            'openscreen_framed' => $this->store->size($asset->cursorKey()) !== null
+                || !empty($asset->getNarration()['video_vision']['openscreen_cursor'])
+                || !empty($asset->getNarration()['openscreen']),
             'frame_ms' => $chapter === null ? 0 : ($chapter['click_ms'] ?? $chapter['start_ms']),
             'sample' => $sentence,
             'captions' => Captions::forWorker(Captions::of($asset)),

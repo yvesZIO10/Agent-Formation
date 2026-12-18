@@ -8,19 +8,19 @@ use Agent\Domain\Entities\MediaAssetEntity;
 use InvalidArgumentException;
 
 /**
- * Declarative server-side kinetic visual effects applied over filmed tutorials
- * by `media-worker` (`render-overlay.mjs` + FFmpeg) — 100% independent of OpenScreen
- * and of whether the original Windows workstation is online.
+ * Declarative server-side visual effects applied over filmed tutorials natively by
+ * `media-worker` via OpenScreen (`openscreen-render` annotations, WGSL shaders, and zooms),
+ * strictly bounded inside filmed chapters so annotations never bleed onto intro/outro cartons.
  *
  * Supported kinds:
- *  - `arrow`: straight or curved spring-animated SVG arrow from `[x1,y1]` to `[x2,y2]`
- *  - `callout`: frosted editorial callout card / numbered step badge anchored at `[x,y]`
- *  - `spotlight`: soft dimmed backdrop with luminous rounded cutout around `[x,y,w,h]`
- *  - `ripple`: expanding concentric click ring at `[x,y]`
- *  - `zoom`: smooth interpolated camera zoom (`1.1x..2.4x`) focused on `[x,y]`
- *  - `blur`: localized privacy blur/mosaic over `[x,y,w,h]`
- *  - `keystroke`: sleek animated keyboard shortcut pill (e.g. `["Ctrl", "S"]`)
- *  - `motion_insert`: concise animated conceptual card overlay (badge + headline + subtitle)
+ *  - `arrow`: crisp OpenScreen vector arrow (`figure`) from `[x1,y1]` to `[x2,y2]` (+ optional badge)
+ *  - `callout`: animated OpenScreen text badge (`pop`) anchored at `[x,y]`
+ *  - `spotlight`: WGSL dimmed backdrop with luminous rounded cutout around `[x,y,w,h]`
+ *  - `ripple`: WGSL expanding concentric click ring at `[x,y]`
+ *  - `zoom`: smooth OpenScreen spring camera zoom (`1.1x..2.4x`) focused on `[x,y]`
+ *  - `blur`: localized OpenScreen Kawase blur/mosaic over `[x,y,w,h]`
+ *  - `keystroke`: animated IBM Plex Mono shortcut pill (e.g. `["Ctrl", "S"]`)
+ *  - `motion_insert`: animated top banner card (`rise`) for vigilance / key takeaways
  */
 final class VisualEffects
 {

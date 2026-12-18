@@ -219,6 +219,58 @@ fn arguments_rendu(
     args
 }
 
+fn dossier_polices(assets: &str) -> Option<PathBuf> {
+    if let Ok(env_dir) = std::env::var("OPENSCREEN_FONTS_DIR") {
+        let trimmed = env_dir.trim();
+        if !trimmed.is_empty() && Path::new(trimmed).is_dir() {
+            return Some(PathBuf::from(trimmed));
+        }
+    }
+    let bundled = Path::new(assets).join("fonts");
+    bundled.is_dir().then_some(bundled)
+}
+
+fn arguments_effets(
+    entree: &Path,
+    effets: &Path,
+    sortie: &Path,
+    assets: &str,
+    w: u32,
+    h: u32,
+    cadence: u32,
+    a_audio: bool,
+) -> Vec<String> {
+    let mut args = vec![
+        "--input".into(),
+        entree.to_string_lossy().into_owned(),
+        "--output".into(),
+        sortie.to_string_lossy().into_owned(),
+        "--effects".into(),
+        effets.to_string_lossy().into_owned(),
+        "--assets-dir".into(),
+        assets.to_string(),
+        "--width".into(),
+        w.to_string(),
+        "--height".into(),
+        h.to_string(),
+        "--fps".into(),
+        cadence.to_string(),
+        "--padding".into(),
+        "0".into(),
+        "--roundness".into(),
+        "0".into(),
+        "--shadow".into(),
+        "0".into(),
+        "--no-auto-zoom".into(),
+        "--no-cursor".into(),
+        "--json".into(),
+    ];
+    if a_audio {
+        args.push("--has-audio".into());
+    }
+    args
+}
+
 fn extraire_json_sortie(stdout: &str) -> Result<Value, String> {
     for ligne in stdout.lines().rev() {
         let propre = ligne.trim();
@@ -294,8 +346,12 @@ pub fn rendre(
         sonde.a_audio,
     );
 
-    let out = Command::new(&bin)
-        .args(&args)
+    let mut cmd = Command::new(&bin);
+    cmd.args(&args);
+    if let Some(fonts) = dossier_polices(&assets) {
+        cmd.env("OPENSCREEN_FONTS_DIR", fonts);
+    }
+    let out = cmd
         .output()
         .map_err(|e| format!("impossible de lancer {bin} : {e}"));
 
@@ -341,6 +397,201 @@ pub fn rendre(
     );
 
     Ok(RenduOpenScreen { taille, sha256, resume })
+}
+
+/// Applique les effets visuels déclaratifs DemoBox (`callout`, `arrow`, `blur`, `spotlight`,
+/// `ripple`, `keystroke`, `motion_insert`, `zoom`) nativement via `openscreen-render` sur la
+/// vidéo montée `video` (en remplaçant le fichier en place).
+/// Les effets sont bornés hors cartons d'intro et de fin.
+pub fn appliquer_effets(dossier: &Path, video: &Path, spec: &Value) -> Result<Value, String> {
+    let spec_path = dossier.join("openscreen_effects.json");
+    fs::write(&spec_path, spec.to_string()).map_err(|e| e.to_string())?;
+
+    let sonde = sonder_entree(video);
+    let (w, h) = dimensions_sortie(sonde.largeur, sonde.hauteur);
+    let bin = binaire();
+    let assets = dossier_assets();
+    let sortie = dossier.join("montage_openscreen_fx.mp4");
+    let args = arguments_effets(&video, &spec_path, &sortie, &assets, w, h, 30, sonde.a_audio);
+
+    let mut cmd = Command::new(&bin);
+    cmd.args(&args);
+    if let Some(fonts) = dossier_polices(&assets) {
+        cmd.env("OPENSCREEN_FONTS_DIR", fonts);
+    }
+    let out = cmd
+        .output()
+        .map_err(|e| format!("impossible de lancer {bin} (effets) : {e}"))?;
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    if !out.status.success() {
+        let extrait: String = stderr
+            .lines()
+            .rev()
+            .take(6)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect::<Vec<_>>()
+            .join(" | ");
+        return Err(format!(
+            "openscreen-render (effets) a échoué (code {:?}) : {}",
+            out.status.code(),
+            if extrait.is_empty() { stdout.trim() } else { extrait.as_str() }
+        ));
+    }
+
+    let meta = fs::metadata(&sortie)
+        .map_err(|e| format!("sortie OpenScreen (effets) absente : {e}"))?;
+    if meta.len() < 1000 {
+        return Err("sortie OpenScreen (effets) vide".into());
+    }
+    let resume = extraire_json_sortie(&stdout)?;
+    println!(
+        "openscreen-render (effets) : {} frames, {} annotations, {} shaders, {} zooms, {:.1} fps ({:.2}s, backend={})",
+        resume["frames"].as_u64().unwrap_or(0),
+        resume["annotations"].as_u64().unwrap_or(0),
+        resume["shader_effects"].as_u64().unwrap_or(0),
+        resume["auto_zooms"].as_u64().unwrap_or(0),
+        resume["render_fps"].as_f64().unwrap_or(0.0),
+        resume["wall_s"].as_f64().unwrap_or(0.0),
+        resume["backend"].as_str().unwrap_or("?"),
+    );
+
+    fs::rename(&sortie, video).map_err(|e| e.to_string())?;
+    Ok(resume)
+}
+
+/// Rend une image PNG d'aperçu annotée à l'instant `at_ms` directement via `openscreen-render`
+/// (parité exacte avec la vidéo finale, sans Chromium externe).
+pub fn rendre_apercu_effet(
+    dossier: &Path,
+    source: &Path,
+    spec: &Value,
+    at_ms: u64,
+    out_png: &Path,
+) -> Result<(), String> {
+    let sonde = sonder_entree(source);
+    let (w, h) = dimensions_sortie(sonde.largeur, sonde.hauteur);
+    let bin = binaire();
+    let assets = dossier_assets();
+
+    // Extrait un mini-clip de 0,6 s autour de `at_ms`, décale les effets sur cette fenêtre et rend via OpenScreen.
+    let clip_start_ms = at_ms.saturating_sub(250);
+    let probe_offset_ms = at_ms.saturating_sub(clip_start_ms);
+    let clip_path = dossier.join(format!("os_prev_clip_{at_ms}.mp4"));
+    let clip_fx_path = dossier.join(format!("os_prev_fx_{at_ms}.mp4"));
+    let spec_path = dossier.join(format!("os_prev_spec_{at_ms}.json"));
+
+    let t_s = (clip_start_ms as f64) / 1000.0;
+    crate::hls::ffmpeg(&[
+        "-hide_banner".into(),
+        "-loglevel".into(),
+        "error".into(),
+        "-y".into(),
+        "-ss".into(),
+        format!("{t_s:.3}"),
+        "-i".into(),
+        source.display().to_string(),
+        "-t".into(),
+        "0.600".into(),
+        "-an".into(),
+        "-c:v".into(),
+        "libx264".into(),
+        "-preset".into(),
+        "ultrafast".into(),
+        "-pix_fmt".into(),
+        "yuv420p".into(),
+        clip_path.display().to_string(),
+    ])?;
+
+    // Décale toutes les bornes temporelles par -clip_start_ms pour évaluer l'instant `at_ms` dans le mini-clip.
+    let mut shifted = spec.clone();
+    if let Some(obj) = shifted.as_object_mut() {
+        let shift = |v: u64| v.saturating_sub(clip_start_ms);
+        obj.insert("duration_ms".into(), serde_json::json!(600));
+        obj.insert("intro_end_ms".into(), serde_json::json!(0));
+        obj.insert("outro_start_ms".into(), serde_json::json!(600));
+        let chapters_orig = obj
+            .get("chapters")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        if let Some(fxs) = obj.get_mut("effects").and_then(Value::as_array_mut) {
+            for fx in fxs {
+                let ch = fx["step"].as_u64().and_then(|s| {
+                    chapters_orig
+                        .iter()
+                        .find(|c| c["step"].as_u64() == Some(s))
+                });
+                let ch_start = ch
+                    .and_then(|c| c["body_start_ms"].as_u64().or_else(|| c["start_ms"].as_u64()))
+                    .unwrap_or(0);
+                let ch_end = ch
+                    .and_then(|c| c["body_end_ms"].as_u64().or_else(|| c["end_ms"].as_u64()))
+                    .unwrap_or(at_ms.saturating_add(3000));
+                let orig_start = fx["start_ms"]
+                    .as_u64()
+                    .or_else(|| fx["at_ms"].as_u64())
+                    .unwrap_or_else(|| ch_start.saturating_add(fx["offset_ms"].as_u64().unwrap_or(150)));
+                let orig_end = fx["end_ms"]
+                    .as_u64()
+                    .or_else(|| fx["duration_ms"].as_u64().map(|d| orig_start.saturating_add(d)))
+                    .unwrap_or(ch_end);
+                if let Some(fx_obj) = fx.as_object_mut() {
+                    if orig_end > clip_start_ms && orig_start < clip_start_ms.saturating_add(600) {
+                        fx_obj.insert("start_ms".into(), serde_json::json!(shift(orig_start)));
+                        fx_obj.insert("end_ms".into(), serde_json::json!(shift(orig_end).min(600)));
+                        fx_obj.remove("step");
+                        fx_obj.remove("offset_ms");
+                        fx_obj.remove("at_ms");
+                    } else {
+                        fx_obj.insert("start_ms".into(), serde_json::json!(0));
+                        fx_obj.insert("end_ms".into(), serde_json::json!(0));
+                        fx_obj.remove("step");
+                    }
+                }
+            }
+        }
+        obj.insert("chapters".into(), serde_json::json!([]));
+    }
+    fs::write(&spec_path, shifted.to_string()).map_err(|e| e.to_string())?;
+
+    let args = arguments_effets(&clip_path, &spec_path, &clip_fx_path, &assets, w, h, 30, false);
+    let mut cmd = Command::new(&bin);
+    cmd.args(&args);
+    if let Some(fonts) = dossier_polices(&assets) {
+        cmd.env("OPENSCREEN_FONTS_DIR", fonts);
+    }
+    let out = cmd
+        .output()
+        .map_err(|e| format!("openscreen-render preview impossible : {e}"))?;
+    let _ = fs::remove_file(&clip_path);
+    let _ = fs::remove_file(&spec_path);
+    if !out.status.success() {
+        let _ = fs::remove_file(&clip_fx_path);
+        return Err(format!(
+            "openscreen-render preview a échoué : {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
+    }
+
+    let extract_s = (probe_offset_ms as f64) / 1000.0;
+    let extract = crate::hls::ffmpeg(&[
+        "-hide_banner".into(),
+        "-loglevel".into(),
+        "error".into(),
+        "-y".into(),
+        "-ss".into(),
+        format!("{extract_s:.3}"),
+        "-i".into(),
+        clip_fx_path.display().to_string(),
+        "-frames:v".into(),
+        "1".into(),
+        out_png.display().to_string(),
+    ]);
+    let _ = fs::remove_file(&clip_fx_path);
+    extract
 }
 
 #[cfg(test)]
@@ -423,5 +674,24 @@ mod tests {
             true,
         );
         assert!(avec.iter().any(|a| a == "--has-audio"));
+    }
+
+    #[test]
+    fn arguments_effets_desactive_padding_et_curseur_mais_passe_effects() {
+        let args = arguments_effets(
+            Path::new("/tmp/montage.mp4"),
+            Path::new("/tmp/fx.json"),
+            Path::new("/tmp/out.mp4"),
+            "/opt/openscreen/assets",
+            1280,
+            720,
+            30,
+            true,
+        );
+        assert!(args.windows(2).any(|w| w == ["--effects", "/tmp/fx.json"]));
+        assert!(args.windows(2).any(|w| w == ["--padding", "0"]));
+        assert!(args.iter().any(|a| a == "--no-auto-zoom"));
+        assert!(args.iter().any(|a| a == "--no-cursor"));
+        assert!(args.iter().any(|a| a == "--has-audio"));
     }
 }
