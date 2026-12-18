@@ -1,0 +1,15 @@
+[package]
+name = "openscreen-render"
+version.workspace = true
+edition.workspace = true
+description = "Headless CLI renderer for openscreen-compositor: turns a raw screen recording + .cursor.json into an OpenScreen-styled MP4 (auto-zooms, spring cursor, rounded corners, drop shadow, studio wallpaper)."
+
+[[bin]]
+name = "openscreen-render"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+openscreen-compositor = { path = "../compositor", default-features = false }
+serde.workspace = true
+serde_json.workspace = true

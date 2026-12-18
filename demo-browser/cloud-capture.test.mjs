@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
     buildGuideStep,
+    buildOpenScreenCursorTrack,
     buildSyntheticCursorScript,
     detectAuthWall,
     isSensitiveDomInput,
@@ -207,4 +208,26 @@ test('isSensitiveDomInput detects password and OTP inputs regardless of selector
     assert.equal(isSensitiveDomInput({ type: 'text', autocomplete: 'current-password' }), true);
     assert.equal(isSensitiveDomInput({ type: 'text', placeholder: 'Votre jeton personnel' }), true);
     assert.equal(isSensitiveDomInput({ type: 'text', name: 'customer_name', placeholder: 'Nom client' }), false);
+});
+
+test('buildOpenScreenCursorTrack emits OpenScreen v2 eased glide + click + mouseup sidecar', () => {
+    const track = buildOpenScreenCursorTrack([
+        { atMs: 1500, x: 0.4, y: 0.6, click: true, cursorType: 'pointer' },
+        { atMs: 3200, x: 0.75, y: 0.3, click: true, cursorType: 'text' },
+    ], 6000);
+
+    assert.equal(track.version, 2);
+    assert.equal(track.provider, 'native');
+    assert.ok(track.samples.length > 50);
+    const clicks = track.samples.filter((s) => s.interactionType === 'click');
+    const ups = track.samples.filter((s) => s.interactionType === 'mouseup');
+    assert.equal(clicks.length, 2);
+    assert.equal(ups.length, 2);
+    assert.equal(clicks[0].timeMs, 1500);
+    assert.equal(clicks[0].cursorType, 'pointer');
+    assert.equal(clicks[1].timeMs, 3200);
+    assert.equal(clicks[1].cursorType, 'text');
+    assert.equal(ups[0].timeMs, 1580);
+    assert.ok(track.samples[track.samples.length - 1].timeMs <= 6000);
+    assert.ok(track.samples[track.samples.length - 1].timeMs >= 5950);
 });

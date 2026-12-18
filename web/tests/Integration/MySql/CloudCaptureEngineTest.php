@@ -185,7 +185,9 @@ final class CloudCaptureEngineTest extends PaystackTestCase
         $sentRecordPayload = $capturedRequests[1]['body'];
         self::assertSame('record', $sentRecordPayload['mode']);
         self::assertFalse($sentRecordPayload['include_inline_media']);
+        self::assertTrue($sentRecordPayload['openscreen_cursor']);
         self::assertStringContainsString("media/{$wsId}/cloud-captures/", (string) $sentRecordPayload['upload_url']);
+        self::assertStringContainsString('/video.mp4.cursor.json', (string) $sentRecordPayload['cursor_upload_url']);
         self::assertSame('sid', $sentRecordPayload['storage_state']['cookies'][0]['name']);
         // Raw base64 screenshot is stripped from returned `$guide` once uploaded to S3/R2!
         self::assertArrayNotHasKey('before_screenshot_base64', $record['guide']['steps'][0]);

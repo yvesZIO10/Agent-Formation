@@ -580,6 +580,24 @@ class MediaAssetEntity implements WorkspaceScoped
         return $this->prefix() . 'source.mp4';
     }
 
+    /** Optional OpenScreen v2 cursor telemetry sidecar (`source.mp4.cursor.json`) for server-side OpenScreen rendering. */
+    public function cursorKey(): string
+    {
+        return $this->prefix() . 'source.mp4.cursor.json';
+    }
+
+    /** Updates the source master's size and SHA-256 after server-side OpenScreen compositing replaces `source.mp4`. */
+    public function replaceSource(int $size, string $sha256): void
+    {
+        if ($size > 0) {
+            $this->size = (string) $size;
+        }
+        if (preg_match('/\A[0-9a-f]{64}\z/i', $sha256) === 1) {
+            $this->sha256 = strtolower($sha256);
+        }
+        $this->touch();
+    }
+
     public function startUpload(string $uploadId): void
     {
         $this->uploadId = $uploadId;
