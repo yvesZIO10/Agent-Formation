@@ -15,7 +15,6 @@ use Billing\Application\Services\QuotaService;
 use Billing\Domain\ValueObjects\Quota;
 use Conversation\Domain\Entities\VideoVisionJobEntity;
 use Doctrine\ORM\EntityManagerInterface;
-use InvalidArgumentException;
 use Shared\Domain\ValueObjects\Id;
 use Throwable;
 
@@ -34,8 +33,6 @@ use Throwable;
 final class VideoVisionAssetBridge
 {
     private const MAX_STEPS = 40;
-    private const MAX_EFFECTS = 12;
-    private const MAX_EFFECTS_PER_STEP = 2;
 
     public function __construct(
         private EntityManagerInterface $em,
@@ -171,7 +168,6 @@ final class VideoVisionAssetBridge
             // Extract Full-HD keyframes at each key_moment_ms (`avant_K.jpg`) + end frame (`apres_K.jpg`).
             $captured = [];
             $keyframesCount = 0;
-            $rawEffects = [];
             $texts = [];
             if ($introScript !== '') {
                 $texts['introduction'] = $introScript;
@@ -186,7 +182,6 @@ final class VideoVisionAssetBridge
                 $meta = $stepMetaByNo[$stepNo];
                 $keyMs = (int) ($ch['click_ms'] ?? $ch['start_ms']);
                 $endMs = (int) $ch['end_ms'];
-                $startMs = (int) $ch['start_ms'];
 
                 $stepCapture = [
                     'viewport' => $viewport,
@@ -228,58 +223,11 @@ final class VideoVisionAssetBridge
                 if ($meta['keep_original_audio']) {
                     $keepOriginalAudioSteps[] = $stepNo;
                 }
-
-                // Convert step annotation_targets into declarative kinetic VisualEffects (capped & deconflicted for readability).
-                $stepEffects = [];
-                foreach ($targets as $target) {
-                    if ($hasOpenScreenCursor && $target['type'] === 'zoom') {
-                        // OpenScreen already renders smooth spring camera auto-zooms from real click telemetry.
-                        continue;
-                    }
-                    if (count($rawEffects) + count($stepEffects) >= self::MAX_EFFECTS || count($stepEffects) >= self::MAX_EFFECTS_PER_STEP) {
-                        break;
-                    }
-                    $fx = self::targetToVisualEffect($target, $stepNo, $startMs, $endMs);
-                    if ($fx !== null) {
-                        $stepEffects[] = $fx;
-                    }
-                }
-                foreach (self::deconflictStepEffects($stepEffects, max(1000, $endMs - $startMs)) as $fx) {
-                    $rawEffects[] = $fx;
-                }
             }
 
-            // Add critical vigilance callouts (without overcrowding the timeline).
             $errorsAndPitfalls = is_array($structured['errors_and_pitfalls'] ?? null)
                 ? array_values(array_filter($structured['errors_and_pitfalls'], 'is_array'))
                 : [];
-            foreach ($errorsAndPitfalls as $pitfall) {
-                if (count($rawEffects) >= self::MAX_EFFECTS) {
-                    break;
-                }
-                if (($pitfall['severity'] ?? '') !== 'critical') {
-                    continue;
-                }
-                $atMs = max(0, min($durationMs - 500, (int) ($pitfall['at_ms'] ?? 0)));
-                $stepNo = self::findStepForTime($chapters, $atMs);
-                $desc = trim((string) ($pitfall['description'] ?? ''));
-                $corr = trim((string) ($pitfall['correction'] ?? ''));
-                if ($stepNo !== null && $desc !== '') {
-                    $ch = $chapters[$stepNo - 1];
-                    $rawEffects[] = [
-                        'kind' => 'motion_insert',
-                        'step' => $stepNo,
-                        'offset_ms' => max(0, $atMs - (int) $ch['start_ms']),
-                        'duration_ms' => 3200,
-                        'badge' => 'Vigilance',
-                        'headline' => mb_substr($desc, 0, 90),
-                        'subtitle' => $corr !== '' ? mb_substr($corr, 0, 160) : null,
-                    ];
-                }
-            }
-
-            $validStepNumbers = array_column($chapters, 'step');
-            $validatedEffects = self::validateEffectsSafely($rawEffects, $validStepNumbers);
 
             if ($captured !== []) {
                 $asset->captured($captured);
@@ -304,14 +252,11 @@ final class VideoVisionAssetBridge
             if ($texts !== []) {
                 $edits['texts'] = $texts;
             }
-            if ($validatedEffects !== []) {
-                $edits['visual_effects'] = $validatedEffects;
-            }
 
             $narration = [
                 'filmed' => $chapters,
-                // Preserve Astra's machine/gesture-aware overlays without letting desktop-UI PostProductionDirector overwrite them.
-                'postprod_director_ran' => $validatedEffects !== [],
+                // Keep pure OpenScreen rendering (zoom + cursor + frame): no automatic visual overlays injected.
+                'postprod_director_ran' => true,
                 'video_vision' => [
                     'job_id' => (string) $job->getId(),
                     'attachment_id' => (string) $job->getAttachment()->getId(),
@@ -351,7 +296,7 @@ final class VideoVisionAssetBridge
                 'asset' => $asset,
                 'request' => $request,
                 'keyframes' => $keyframesCount,
-                'effects' => count($validatedEffects),
+                'effects' => 0,
             ];
         } catch (Throwable $e) {
             if ($uploadedPrefix) {
@@ -477,88 +422,6 @@ final class VideoVisionAssetBridge
     }
 
     /**
-     * Converts a single Astra `annotation_target` into a valid `VisualEffects` candidate.
-     *
-     * @param array{type:string,at_ms:int,x:float,y:float,label:string} $target
-     * @return array<string,mixed>|null
-     */
-    private static function targetToVisualEffect(array $target, int $stepNo, int $startMs, int $endMs): ?array
-    {
-        $stepDur = max(600, $endMs - $startMs);
-        $offsetMs = max(0, min(max(0, $stepDur - 600), $target['at_ms'] - $startMs));
-        $durMs = min(3200, max(1200, $stepDur - $offsetMs));
-        $x = $target['x'];
-        $y = $target['y'];
-        $label = trim($target['label']);
-
-        return match ($target['type']) {
-            'arrow' => [
-                'kind' => 'arrow',
-                'step' => $stepNo,
-                'offset_ms' => $offsetMs,
-                'duration_ms' => $durMs,
-                // Place tail toward frame center so the arrow never clips outside the viewport.
-                'from' => [
-                    round(max(0.05, min(0.95, $x + ($x > 0.5 ? -0.14 : 0.14))), 4),
-                    round(max(0.05, min(0.95, $y + ($y > 0.5 ? -0.14 : 0.14))), 4),
-                ],
-                'to' => [$x, $y],
-                'curved' => true,
-                'label' => $label !== '' ? mb_substr($label, 0, 80) : null,
-            ],
-            'callout' => [
-                'kind' => 'callout',
-                'step' => $stepNo,
-                'offset_ms' => $offsetMs,
-                'duration_ms' => $durMs,
-                'x' => $x,
-                'y' => $y,
-                'title' => $label !== '' ? mb_substr($label, 0, 90) : "Étape {$stepNo}",
-                'badge' => "Étape {$stepNo}",
-                'anchor' => $y < 0.28 ? 'bottom' : 'top',
-            ],
-            'spotlight' => [
-                'kind' => 'spotlight',
-                'step' => $stepNo,
-                'offset_ms' => $offsetMs,
-                'duration_ms' => $durMs,
-                'box' => [
-                    round(max(0.01, min(0.76, $x - 0.11)), 4),
-                    round(max(0.01, min(0.76, $y - 0.11)), 4),
-                    0.22,
-                    0.22,
-                ],
-                'dim' => 0.46,
-                'radius' => 14,
-                'label' => $label !== '' ? mb_substr($label, 0, 80) : null,
-            ],
-            'zoom' => [
-                'kind' => 'zoom',
-                'step' => $stepNo,
-                'offset_ms' => $offsetMs,
-                'duration_ms' => $durMs,
-                'x' => $x,
-                'y' => $y,
-                'scale' => 1.55,
-            ],
-            'blur' => [
-                'kind' => 'blur',
-                'step' => $stepNo,
-                'offset_ms' => $offsetMs,
-                'duration_ms' => $durMs,
-                'box' => [
-                    round(max(0.01, min(0.78, $x - 0.10)), 4),
-                    round(max(0.01, min(0.86, $y - 0.06)), 4),
-                    0.20,
-                    0.12,
-                ],
-                'style' => 'blur',
-            ],
-            default => null,
-        };
-    }
-
-    /**
      * Prevents simultaneous visual annotations (`spotlight`, `arrow`, `callout`, `blur`) inside the
      * same step from overlapping on the same screen area: staggers them sequentially when the step
      * has enough room, or drops redundant colliding secondary annotations on very short clips.
@@ -660,43 +523,6 @@ final class VideoVisionAssetBridge
         }
 
         return [(float) ($fx['x'] ?? 0.5), (float) ($fx['y'] ?? 0.5)];
-    }
-
-    /**
-     * Validates visual effect candidates one by one so a single bad coordinate never discards the rest.
-     *
-     * @param list<array<string,mixed>> $candidates
-     * @param list<int> $validSteps
-     * @return list<array<string,mixed>>
-     */
-    private static function validateEffectsSafely(array $candidates, array $validSteps): array
-    {
-        $valid = [];
-        foreach ($candidates as $item) {
-            $cleaned = array_filter($item, static fn(mixed $v): bool => $v !== null);
-            try {
-                $parsed = VisualEffects::read([$cleaned], $validSteps);
-                if ($parsed !== []) {
-                    $valid[] = $parsed[0];
-                }
-            } catch (InvalidArgumentException) {
-                // Skip invalid single item cleanly.
-            }
-        }
-
-        return $valid;
-    }
-
-    /** @param list<array{step:int,start_ms:int,end_ms:int,click_ms?:int}> $chapters */
-    private static function findStepForTime(array $chapters, int $atMs): ?int
-    {
-        foreach ($chapters as $ch) {
-            if ($atMs >= $ch['start_ms'] && $atMs <= $ch['end_ms']) {
-                return $ch['step'];
-            }
-        }
-
-        return $chapters[0]['step'] ?? null;
     }
 
     /** @return array{0:int,1:int} */

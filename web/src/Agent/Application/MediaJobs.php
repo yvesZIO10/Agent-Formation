@@ -10,7 +10,6 @@ use Agent\Infrastructure\MediaStore;
 use Ai\Application\Voice\Voices;
 use Ai\Application\Voice\VoiceUnavailable;
 use Conversation\Application\ConversationNotes;
-use Conversation\Application\PostProductionDirector;
 use Conversation\Application\ShortTitles;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
@@ -50,7 +49,6 @@ class MediaJobs
         private GuidePages $pages,
         private VoiceOverTexts $texts,
         private WorkspaceScope $scope,
-        private ?PostProductionDirector $postProd = null,
         private ?SimulationBuilder $simulationBuilder = null,
     ) {
     }
@@ -944,9 +942,6 @@ class MediaJobs
         $this->em->flush();
         $voiceComing = $asset->getMontage() === MediaAssetEntity::MONTAGE_PENDING;
         $this->notes->videoReady($asset->getTrainingRequest(), $voiceComing);
-        if (!$voiceComing) {
-            $this->postProd?->proposeIfUseful($asset);
-        }
     }
 
     /**
@@ -1030,9 +1025,6 @@ class MediaJobs
         $asset->queueRender();
         $this->em->flush();
         $this->notes->montageReady($asset->getTrainingRequest());
-        if ($number === 1 && !$asset->is2d()) {
-            $this->postProd?->proposeIfUseful($asset);
-        }
     }
 
     /**
