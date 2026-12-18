@@ -56,8 +56,18 @@ async function fetchRemoteConfig(serverUrl, token) {
 }
 
 async function getActiveTab() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  return tab || null;
+  const isWeb = (t) => Boolean(t && typeof t.url === 'string' && /^https?:\/\//i.test(t.url));
+  const [current] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (isWeb(current)) {
+    return current;
+  }
+  const [focused] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (isWeb(focused)) {
+    return focused;
+  }
+  const all = await chrome.tabs.query({ currentWindow: true });
+  const fallbackWeb = all.slice().reverse().find(isWeb);
+  return fallbackWeb || current || focused || null;
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {

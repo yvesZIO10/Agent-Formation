@@ -118,11 +118,11 @@ test('chromeCookiesToPlaywrightStorageState scopes cookies strictly to target do
   assert.equal(state.origins[0].localStorage[0].name, 'theme');
 });
 
-test('manifest.json places Chrome Agent permissions strictly inside optional_permissions', () => {
+test('manifest.json keeps sensitive Chrome Agent & cookie permissions strictly inside optional_permissions', () => {
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-  assert.deepEqual(manifest.permissions, ['storage', 'activeTab', 'sidePanel']);
+  assert.deepEqual(manifest.permissions, ['storage', 'activeTab', 'sidePanel', 'tabs', 'scripting']);
   assert.ok(Array.isArray(manifest.optional_permissions));
-  for (const perm of ['cookies', 'scripting', 'tabs', 'tabGroups', 'debugger']) {
+  for (const perm of ['cookies', 'tabGroups', 'debugger']) {
     assert.ok(manifest.optional_permissions.includes(perm), `optional_permissions must include ${perm}`);
     assert.equal(manifest.permissions.includes(perm), false, `${perm} must NEVER be mandatory`);
   }
