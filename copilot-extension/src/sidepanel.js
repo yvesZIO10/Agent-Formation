@@ -1,3 +1,5 @@
+import { buildOpenScreenCursorTrack, MAX_OPENSCREEN_CURSOR_SAMPLES } from './policy.js';
+
 const $ = (id) => document.getElementById(id);
 
 const state = {
@@ -351,20 +353,37 @@ if (chrome?.tabs?.onActivated) {
 }
 
 if (chrome?.tabs?.onUpdated) {
-  chrome.tabs.onUpdated.addListener((_tabId, changeInfo, tab) => {
+  chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     if (tab?.active && (changeInfo.url || changeInfo.status === 'complete')) {
       refreshState(false);
+    }
+    // Re-attach cursor & click tracking seamlessly if the recorded tab navigates to a new page.
+    if (
+      extRecorder
+      && extRecorder.state === 'recording'
+      && extCaptureTabId !== null
+      && tabId === extCaptureTabId
+      && changeInfo.status === 'complete'
+    ) {
+      chrome.tabs.sendMessage(
+        extCaptureTabId,
+        { type: 'DEMOBOX_CAPTURE_START', startedAt: extCaptureStartedAt },
+        () => { void chrome.runtime.lastError; },
+      );
     }
   });
 }
 
-// --- Creator Mode: Chrome tab capture (+ click telemetry) & 1-click Cloud Session Sync ---
+// --- Creator Mode: Chrome tab capture (+ OpenScreen cursor & click telemetry) & 1-click Cloud Session Sync ---
 let extRecorder = null;
 let extStreams = [];
 let extChunks = [];
 let extCaptureTabId = null;
 let extCaptureUrl = '';
 let extCaptureTitle = '';
+let extCaptureStartedAt = 0;
+let extCapturedSteps = [];
+let extCursorSamples = [];
 let extStepCount = 0;
 
 function resetExtCaptureUi() {
@@ -372,15 +391,44 @@ function resetExtCaptureUi() {
   extStreams = [];
   extRecorder = null;
   extChunks = [];
+  extCaptureTabId = null;
+  extCaptureStartedAt = 0;
+  extCapturedSteps = [];
+  extCursorSamples = [];
   showEl($('btn-chrome-capture-start'), true);
   showEl($('btn-chrome-capture-stop'), false);
   showEl($('capture-live-badge'), false);
 }
 
-chrome.runtime.onMessage.addListener((msg) => {
-  if (msg?.type === 'CAPTURE_STEP_COUNT') {
-    extStepCount = Number(msg.count) || 0;
+function appendCapturedStep(step) {
+  if (!step || typeof step !== 'object' || extCapturedSteps.length >= 150) return;
+  const key = `${step.t_ms}|${step.action}|${step.x}|${step.y}|${step.label}`;
+  const duplicate = extCapturedSteps.some(
+    (s) => `${s.t_ms}|${s.action}|${s.x}|${s.y}|${s.label}` === key,
+  );
+  if (!duplicate) {
+    extCapturedSteps.push(step);
+  }
+}
+
+chrome.runtime.onMessage.addListener((msg, sender) => {
+  const fromTrackedTab = extCaptureTabId === null || !sender?.tab?.id || sender.tab.id === extCaptureTabId;
+
+  if (msg?.type === 'CAPTURE_STEP_EVENT' && fromTrackedTab && extRecorder) {
+    appendCapturedStep(msg.step);
+    extStepCount = extCapturedSteps.length;
     $('capture-live-badge').textContent = `Enregistrement · ${extStepCount} clic${extStepCount > 1 ? 's' : ''}`;
+  }
+  if (msg?.type === 'CAPTURE_STEP_COUNT' && fromTrackedTab && extRecorder) {
+    extStepCount = Math.max(extCapturedSteps.length, Number(msg.count) || 0);
+    $('capture-live-badge').textContent = `Enregistrement · ${extStepCount} clic${extStepCount > 1 ? 's' : ''}`;
+  }
+  if (msg?.type === 'CAPTURE_CURSOR_BATCH' && fromTrackedTab && extRecorder && Array.isArray(msg.samples)) {
+    const cap = MAX_OPENSCREEN_CURSOR_SAMPLES * 2;
+    for (const s of msg.samples) {
+      if (extCursorSamples.length >= cap) break;
+      extCursorSamples.push(s);
+    }
   }
   if (msg?.type === 'CHROME_AGENT_UPDATE') {
     sendBg({ type: 'CHROME_AGENT_STATUS' }).then((res) => {
@@ -459,19 +507,24 @@ $('btn-chrome-capture-start')?.addEventListener('click', async () => {
     if (!auth.ok) throw new Error(auth.error || 'Non connecté.');
 
     const displayStream = await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: { ideal: 30, max: 60 }, displaySurface: 'browser' },
+      video: { cursor: 'never', frameRate: { ideal: 30, max: 60 }, displaySurface: 'browser' },
       audio: true,
     });
     extStreams = [displayStream];
     extChunks = [];
+    extCapturedSteps = [];
+    extCursorSamples = [];
     extStepCount = 0;
     extCaptureTabId = state.tab?.id ?? null;
     extCaptureUrl = state.tab?.rawUrl || state.tab?.sanitizedUrl || '';
     extCaptureTitle = state.tab?.title || state.tab?.host || '';
 
     const startedAt = Date.now();
+    extCaptureStartedAt = startedAt;
     if (extCaptureTabId) {
-      chrome.tabs.sendMessage(extCaptureTabId, { type: 'DEMOBOX_CAPTURE_START', startedAt }, () => {});
+      chrome.tabs.sendMessage(extCaptureTabId, { type: 'DEMOBOX_CAPTURE_START', startedAt }, () => {
+        void chrome.runtime.lastError;
+      });
     }
 
     const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
@@ -486,32 +539,54 @@ $('btn-chrome-capture-start')?.addEventListener('click', async () => {
     };
 
     rec.onstop = async () => {
-      let steps = [];
+      const captureUrl = extCaptureUrl;
+      const captureTitle = extCaptureTitle;
+      const durationMs = Math.max(1000, Date.now() - extCaptureStartedAt);
+
       if (extCaptureTabId) {
-        steps = await new Promise((resolve) => {
+        const finalPayload = await new Promise((resolve) => {
           chrome.tabs.sendMessage(extCaptureTabId, { type: 'DEMOBOX_CAPTURE_STOP' }, (resp) => {
-            if (chrome.runtime.lastError || !Array.isArray(resp?.steps)) {
-              resolve([]);
+            if (chrome.runtime.lastError || !resp) {
+              resolve({ steps: [], cursorSamples: [] });
             } else {
-              resolve(resp.steps);
+              resolve({
+                steps: Array.isArray(resp.steps) ? resp.steps : [],
+                cursorSamples: Array.isArray(resp.cursorSamples) ? resp.cursorSamples : [],
+              });
             }
           });
         });
+        for (const s of finalPayload.steps) {
+          appendCapturedStep(s);
+        }
+        for (const c of finalPayload.cursorSamples) {
+          extCursorSamples.push(c);
+        }
       }
 
+      const steps = extCapturedSteps.slice();
+      const cursorTrack = buildOpenScreenCursorTrack(extCursorSamples, durationMs);
       const blob = new Blob(extChunks, { type: mime || 'video/webm' });
       resetExtCaptureUi();
 
       if (blob.size === 0) return;
-      $('creator-info').textContent = `Envoi de la capture (${(blob.size / (1024 * 1024)).toFixed(1)} Mo, ${steps.length} repères)…`;
+      const cursorNote = cursorTrack.samples.length > 0 ? ', suivi souris inclus' : '';
+      $('creator-info').textContent = `Envoi de la capture (${(blob.size / (1024 * 1024)).toFixed(1)} Mo, ${steps.length} repères${cursorNote})…`;
       showEl($('creator-info'), true);
 
       try {
         const fd = new FormData();
         fd.append('video', blob, 'capture-chrome.webm');
-        fd.append('target_url', extCaptureUrl);
-        fd.append('title', extCaptureTitle);
+        fd.append('target_url', captureUrl);
+        fd.append('title', captureTitle);
         fd.append('steps', JSON.stringify(steps));
+        if (cursorTrack.samples.length > 0) {
+          fd.append(
+            'cursor_track',
+            new Blob([JSON.stringify(cursorTrack)], { type: 'application/json' }),
+            'capture-chrome.cursor.json',
+          );
+        }
 
         const resp = await fetch(`${auth.serverUrl}/api/copilot/ext/captures`, {
           method: 'POST',
@@ -526,7 +601,10 @@ $('btn-chrome-capture-start')?.addEventListener('click', async () => {
           throw new Error(body?.message || 'Impossible d’envoyer la capture.');
         }
         const chatUrl = `${auth.serverUrl}${body.data.chat_url}`;
-        $('creator-info').textContent = `Capture prête dans DemoBox (${body.data.steps_count} repères de clics enregistrés).`;
+        const hasCursor = Number(body.data.cursor_samples || 0) > 0;
+        $('creator-info').textContent = hasCursor
+          ? `Capture prête dans DemoBox (${body.data.steps_count} repères de clics et suivi souris enregistrés).`
+          : `Capture prête dans DemoBox (${body.data.steps_count} repères de clics enregistrés).`;
         const link = $('creator-open-chat');
         link.href = chatUrl;
         showEl(link, true);

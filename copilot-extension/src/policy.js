@@ -214,3 +214,146 @@ export function chromeCookiesToPlaywrightStorageState(chromeCookies, originUrl, 
 
   return { cookies: cookies.slice(0, 200), origins };
 }
+
+export const MAX_OPENSCREEN_CURSOR_SAMPLES = 20_000;
+
+const ALLOWED_CURSOR_TYPES = new Set([
+  'arrow',
+  'pointer',
+  'text',
+  'crosshair',
+  'grab',
+  'grabbing',
+  'move',
+  'not-allowed',
+  'help',
+  'wait',
+  'progress',
+  'ew-resize',
+  'ns-resize',
+  'nesw-resize',
+  'nwse-resize',
+]);
+
+const ALLOWED_INTERACTION_TYPES = new Set([
+  'move',
+  'click',
+  'double-click',
+  'right-click',
+  'middle-click',
+  'mouseup',
+]);
+
+const CLICK_INTERACTION_TYPES = new Set([
+  'click',
+  'double-click',
+  'right-click',
+  'middle-click',
+]);
+
+/**
+ * Builds a sanitized OpenScreen v2 `.cursor.json` sidecar from raw normalized
+ * browser cursor samples (`{ timeMs, cx, cy, visible, cursorType, interactionType }`).
+ *
+ * Security & size invariants:
+ * - Zero PII, zero DOM labels, zero URLs: strictly normalized coordinates + cursor state.
+ * - Coordinates are clamped to `[0, 1]`; timestamps are monotonic and bounded to `[0, durationMs]`.
+ * - If a long capture exceeds `MAX_OPENSCREEN_CURSOR_SAMPLES`, all click/mouseup/visibility
+ *   transitions are preserved and dense `move` samples are uniformly downsampled.
+ *
+ * @param {Array<Record<string, any>>} rawSamples
+ * @param {number} [durationMs]
+ * @returns {{ version: 2, provider: 'native', samples: Array<Record<string, any>>, assets: [] }}
+ */
+export function buildOpenScreenCursorTrack(rawSamples, durationMs = 0) {
+  const maxDuration = Number.isFinite(durationMs) && durationMs > 0
+    ? Math.min(7_200_000, Math.round(durationMs))
+    : 7_200_000;
+
+  const cleaned = [];
+  for (const item of Array.isArray(rawSamples) ? rawSamples : []) {
+    if (!item || typeof item !== 'object') continue;
+    const rawTime = Number(item.timeMs ?? item.t_ms);
+    const rawX = Number(item.cx ?? item.x);
+    const rawY = Number(item.cy ?? item.y);
+    if (!Number.isFinite(rawTime) || !Number.isFinite(rawX) || !Number.isFinite(rawY)) continue;
+
+    const timeMs = Math.max(0, Math.min(maxDuration, Math.round(rawTime)));
+    const cx = Number(Math.max(0, Math.min(1, rawX)).toFixed(5));
+    const cy = Number(Math.max(0, Math.min(1, rawY)).toFixed(5));
+    const visible = item.visible === false ? false : true;
+
+    const rawCursor = String(item.cursorType || 'arrow').trim().toLowerCase();
+    const cursorType = ALLOWED_CURSOR_TYPES.has(rawCursor) ? rawCursor : 'arrow';
+
+    const rawInteraction = String(item.interactionType || 'move').trim().toLowerCase();
+    const interactionType = ALLOWED_INTERACTION_TYPES.has(rawInteraction) ? rawInteraction : 'move';
+
+    cleaned.push({
+      timeMs,
+      cx,
+      cy,
+      visible,
+      assetId: null,
+      cursorType,
+      interactionType,
+    });
+  }
+
+  cleaned.sort((a, b) => a.timeMs - b.timeMs);
+
+  // Deduplicate identical consecutive move samples at the same millisecond
+  const deduped = [];
+  for (const s of cleaned) {
+    const prev = deduped[deduped.length - 1];
+    if (
+      prev
+      && prev.timeMs === s.timeMs
+      && prev.interactionType === 'move'
+      && s.interactionType === 'move'
+      && prev.visible === s.visible
+    ) {
+      deduped[deduped.length - 1] = s;
+      continue;
+    }
+    deduped.push(s);
+  }
+
+  let samples = deduped;
+  if (samples.length > MAX_OPENSCREEN_CURSOR_SAMPLES) {
+    const important = [];
+    const moves = [];
+    let prevVisible = true;
+    for (let i = 0; i < samples.length; i += 1) {
+      const s = samples[i];
+      const isEdge = i === 0 || i === samples.length - 1;
+      const isInteractive = CLICK_INTERACTION_TYPES.has(s.interactionType) || s.interactionType === 'mouseup';
+      const visibilityChanged = s.visible !== prevVisible;
+      prevVisible = s.visible;
+      if (isEdge || isInteractive || visibilityChanged) {
+        important.push(s);
+      } else {
+        moves.push(s);
+      }
+    }
+
+    const importantCapped = important.slice(0, MAX_OPENSCREEN_CURSOR_SAMPLES);
+    const budgetForMoves = Math.max(0, MAX_OPENSCREEN_CURSOR_SAMPLES - importantCapped.length);
+    const keptMoves = [];
+    if (budgetForMoves > 0 && moves.length > 0) {
+      const stride = moves.length / budgetForMoves;
+      for (let i = 0; i < budgetForMoves; i += 1) {
+        const idx = Math.min(moves.length - 1, Math.floor(i * stride));
+        keptMoves.push(moves[idx]);
+      }
+    }
+    samples = [...importantCapped, ...keptMoves].sort((a, b) => a.timeMs - b.timeMs);
+  }
+
+  return {
+    version: 2,
+    provider: 'native',
+    samples,
+    assets: [],
+  };
+}
