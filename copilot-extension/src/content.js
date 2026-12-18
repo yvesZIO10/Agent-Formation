@@ -7,6 +7,10 @@
  * - Renders inside an isolated Shadow DOM container so host page styles remain untouched.
  */
 (() => {
+  if (globalThis.__demoboxCopilotContentLoaded) {
+    return;
+  }
+  globalThis.__demoboxCopilotContentLoaded = true;
   const HOST_ID = 'demobox-copilot-highlight-root';
   let activeCleanup = null;
 

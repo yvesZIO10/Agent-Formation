@@ -90,7 +90,9 @@ async function refreshState(autoResolve = false) {
     showEl($('main-error'), false);
     showEl($('btn-clear-highlight'), false);
     if (state.tab?.id && !state.tab?.allowed) {
-      chrome.tabs.sendMessage(state.tab.id, { type: 'COPILOT_CLEAR_HIGHLIGHT' }, () => {});
+      chrome.tabs.sendMessage(state.tab.id, { type: 'COPILOT_CLEAR_HIGHLIGHT' }, () => {
+        void chrome.runtime.lastError;
+      });
     }
   }
 
@@ -324,7 +326,9 @@ $('btn-refresh-tab').addEventListener('click', () => refreshState(true));
 
 $('btn-clear-highlight').addEventListener('click', () => {
   if (state.tab?.id) {
-    chrome.tabs.sendMessage(state.tab.id, { type: 'COPILOT_CLEAR_HIGHLIGHT' }, () => {});
+    chrome.tabs.sendMessage(state.tab.id, { type: 'COPILOT_CLEAR_HIGHLIGHT' }, () => {
+      void chrome.runtime.lastError;
+    });
   }
   showEl($('btn-clear-highlight'), false);
 });
@@ -448,8 +452,7 @@ $('btn-agent-start')?.addEventListener('click', async () => {
 
   if (chrome?.permissions?.request) {
     const granted = await chrome.permissions.request({
-      permissions: ['tabs', 'tabGroups', 'scripting', 'debugger'],
-      origins: ['https://*/*', 'http://*/*'],
+      permissions: ['tabGroups', 'debugger'],
     }).catch(() => false);
     if (!granted) {
       btn.disabled = false;
@@ -506,6 +509,9 @@ $('btn-chrome-capture-start')?.addEventListener('click', async () => {
     const auth = await sendBg({ type: 'GET_UPLOAD_AUTH' });
     if (!auth.ok) throw new Error(auth.error || 'Non connecté.');
 
+    // Refresh active web tab immediately before recording so tabId/URL/title are never stale.
+    await refreshState(false);
+
     const displayStream = await navigator.mediaDevices.getDisplayMedia({
       video: { cursor: 'never', frameRate: { ideal: 30, max: 60 }, displaySurface: 'browser' },
       audio: true,
@@ -522,9 +528,20 @@ $('btn-chrome-capture-start')?.addEventListener('click', async () => {
     const startedAt = Date.now();
     extCaptureStartedAt = startedAt;
     if (extCaptureTabId) {
-      chrome.tabs.sendMessage(extCaptureTabId, { type: 'DEMOBOX_CAPTURE_START', startedAt }, () => {
-        void chrome.runtime.lastError;
+      const startTracking = () => new Promise((resolve) => {
+        chrome.tabs.sendMessage(extCaptureTabId, { type: 'DEMOBOX_CAPTURE_START', startedAt }, (resp) => {
+          resolve(!chrome.runtime.lastError && Boolean(resp?.ok));
+        });
       });
+      const ok = await startTracking();
+      // If the tab was already open before installing/reloading the extension, inject content.js on demand.
+      if (!ok && chrome?.scripting?.executeScript && /^https?:\/\//i.test(extCaptureUrl)) {
+        await chrome.scripting.executeScript({
+          target: { tabId: extCaptureTabId },
+          files: ['src/content.js'],
+        }).catch(() => {});
+        await startTracking();
+      }
     }
 
     const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
@@ -648,7 +665,7 @@ $('btn-sync-cloud-session')?.addEventListener('click', async () => {
   showEl($('creator-open-chat'), false);
 
   if (chrome?.permissions?.request) {
-    const granted = await chrome.permissions.request({ permissions: ['cookies', 'scripting'] }).catch(() => false);
+    const granted = await chrome.permissions.request({ permissions: ['cookies'] }).catch(() => false);
     if (!granted) {
       btn.disabled = false;
       btn.textContent = 'Sync session Cloud';

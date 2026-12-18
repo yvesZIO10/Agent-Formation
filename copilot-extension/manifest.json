@@ -6,12 +6,12 @@
   "permissions": [
     "storage",
     "activeTab",
-    "sidePanel"
+    "sidePanel",
+    "tabs",
+    "scripting"
   ],
   "optional_permissions": [
     "cookies",
-    "scripting",
-    "tabs",
     "tabGroups",
     "debugger"
   ],
