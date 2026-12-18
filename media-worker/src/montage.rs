@@ -317,11 +317,11 @@ pub fn monter(
             // L'écran d'intro animé HyperFrames, mis à la taille et à la cadence (30 ips) de la sortie.
             filtres.push(format!("{morceau},split[f0][ref_in]"));
             filtres.push(format!(
-                "[{idx_intro}:v][ref_in]scale2ref=w=iw:h=ih[in_s][ref_in_d];[ref_in_d]nullsink;[in_s]trim=duration={a},tpad=stop_mode=clone:stop_duration={a},trim=duration={a},setpts=PTS-STARTPTS,fps=30,setsar=1[t0]",
+                "[{idx_intro}:v][ref_in]scale2ref=w=iw:h=ih[in_s][ref_in_d];[ref_in_d]nullsink;[in_s]fps=30,trim=duration={a},tpad=stop_mode=clone:stop_duration={a},trim=duration={a},setpts=PTS-STARTPTS,setsar=1[t0]",
                 a = s(m.avant)
             ));
             filtres.push(format!(
-                "[f0]tpad=stop_mode=clone:stop_duration={},fps=30,setsar=1[m0]",
+                "[f0]fps=30,tpad=stop_mode=clone:stop_duration={},setpts=PTS-STARTPTS,setsar=1[m0]",
                 s(apres_film)
             ));
             segments.push("[t0]");
@@ -330,7 +330,7 @@ pub fn monter(
             // L'écran de titre statique (repli si HyperFrames est absent) : fond clair, titre et logo.
             filtres.push(format!("{morceau},split[f0][g0]"));
             let ecran = format!(
-                "[g0]trim=end_frame=1,{},tpad=stop_mode=clone:stop_duration={a},trim=duration={a},setpts=PTS-STARTPTS,fps=30,setsar=1",
+                "[g0]trim=end_frame=1,{},fps=30,tpad=stop_mode=clone:stop_duration={a},trim=duration={a},setpts=PTS-STARTPTS,setsar=1",
                 ecran_titre(c),
                 a = s(m.avant)
             );
@@ -342,14 +342,14 @@ pub fn monter(
                 None => filtres.push(format!("{ecran}[t0]")),
             }
             filtres.push(format!(
-                "[f0]tpad=stop_mode=clone:stop_duration={},fps=30,setsar=1[m0]",
+                "[f0]fps=30,tpad=stop_mode=clone:stop_duration={},setpts=PTS-STARTPTS,setsar=1[m0]",
                 s(apres_film)
             ));
             segments.push("[t0]");
             segments.push("[m0]");
         } else {
             filtres.push(format!(
-                "{morceau},tpad=start_mode=clone:start_duration={}:stop_mode=clone:stop_duration={},fps=30,setsar=1[m{k}]",
+                "{morceau},fps=30,tpad=start_mode=clone:start_duration={}:stop_mode=clone:stop_duration={},setpts=PTS-STARTPTS,setsar=1[m{k}]",
                 s(m.avant),
                 s(apres_film)
             ));
@@ -358,7 +358,7 @@ pub fn monter(
 
         if let Some(d_outro) = avec_outro {
             filtres.push(format!(
-                "[{idx_outro}:v][0:v]scale2ref=w=iw:h=ih[out_s][ref_out_d];[ref_out_d]nullsink;[out_s]trim=duration={d},tpad=stop_mode=clone:stop_duration={d},trim=duration={d},setpts=PTS-STARTPTS,fps=30,setsar=1[o{k}]",
+                "[{idx_outro}:v][0:v]scale2ref=w=iw:h=ih[out_s][ref_out_d];[ref_out_d]nullsink;[out_s]fps=30,trim=duration={d},tpad=stop_mode=clone:stop_duration={d},trim=duration={d},setpts=PTS-STARTPTS,setsar=1[o{k}]",
                 d = s(d_outro)
             ));
             let liste = if segments.len() == 2 {
@@ -1032,23 +1032,29 @@ mod tests {
             "-c:v", "libx264", "-pix_fmt", "yuv420p", &chemin(&outro_30),
         ]);
         let voix_in = dossier.join("v_in.wav");
+        let voix_s1 = dossier.join("v_s1.wav");
         let voix_out = dossier.join("v_out.wav");
         ff(&["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=1.3", &chemin(&voix_in)]);
+        ff(&["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=520:duration=3.5", &chemin(&voix_s1)]);
         ff(&["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=1.3", &chemin(&voix_out)]);
         let plan_mix = planifier(
             &chapitres,
-            &[(Partie::Introduction, 1300), (Partie::Conclusion, 1300)],
+            &[(Partie::Introduction, 1300), (Partie::Etape(1), 3500), (Partie::Conclusion, 1300)],
         );
         let mix_30 = MixAudio {
             mode: ModeAudio::DuckOriginalUnderVoiceover,
             highlights: vec![(1000, 1600)],
-            voice_windows: vec![(plan_mix.voix[0], plan_mix.voix[0] + 1300), (plan_mix.voix[1], plan_mix.voix[1] + 1300)],
+            voice_windows: vec![
+                (plan_mix.voix[0], plan_mix.voix[0] + 1300),
+                (plan_mix.voix[1], plan_mix.voix[1] + 3500),
+                (plan_mix.voix[2], plan_mix.voix[2] + 1300),
+            ],
             ..MixAudio::default()
         };
         let sortie_mix = dossier.join("montage_mix_fps.mp4");
         monter(
             &source,
-            &[voix_in, voix_out],
+            &[voix_in, voix_s1, voix_out],
             None,
             &plan_mix,
             &sortie_mix,
@@ -1061,6 +1067,13 @@ mod tests {
         )
         .unwrap();
         assert!(crate::hls::a_du_son(&sortie_mix), "montage 25/30 ips doit aboutir avec audio");
+        let (_, _, duree_mix_ms) = crate::hls::sonder(&sortie_mix).unwrap();
+        assert!(
+            duree_mix_ms.abs_diff(plan_mix.duree) <= 350,
+            "tpad doit préserver les maintiens d'image sur FFmpeg 7 (attendu ~{} ms, obtenu {} ms)",
+            plan_mix.duree,
+            duree_mix_ms
+        );
         let _ = std::fs::remove_dir_all(&dossier);
     }
 }

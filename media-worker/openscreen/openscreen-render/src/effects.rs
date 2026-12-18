@@ -219,9 +219,9 @@ fn estimate_box_for_text(text: &str, font_size_rel: f32) -> (f32, f32) {
     let lines: Vec<&str> = text.lines().collect();
     let max_chars = lines.iter().map(|l| l.chars().count()).max().unwrap_or(8);
     let line_count = lines.len().max(1);
-    let char_w = font_size_rel * 0.36;
-    let w = (max_chars as f32 * char_w + 0.055).clamp(0.14, 0.56);
-    let h = (line_count as f32 * (font_size_rel * 1.48) + 0.028).clamp(0.058, 0.18);
+    let char_w = font_size_rel * 0.42;
+    let w = (max_chars as f32 * char_w + 0.08).clamp(0.16, 0.64);
+    let h = (line_count as f32 * (font_size_rel * 1.55) + 0.036).clamp(0.068, 0.21);
     (w, h)
 }
 
@@ -370,7 +370,7 @@ pub fn build_native_effects(spec: &Value, video_duration_sec: f64) -> BuiltEffec
                 z_cursor += 1;
 
                 if let Some(lbl) = fx["label"].as_str().map(str::trim).filter(|s| !s.is_empty()) {
-                    let font_rel = 0.023;
+                    let font_rel = 0.027;
                     let (tw, th) = estimate_box_for_text(lbl, font_rel);
                     let lx = x1 - tw * 0.5;
                     let ly = if y1 > 0.14 { y1 - th - 0.015 } else { y1 + 0.025 };
@@ -414,7 +414,7 @@ pub fn build_native_effects(spec: &Value, video_duration_sec: f64) -> BuiltEffec
                     fx["x"].as_f64().unwrap_or(0.5) as f32,
                     fx["y"].as_f64().unwrap_or(0.4) as f32,
                 );
-                let font_rel = 0.024;
+                let font_rel = 0.028;
                 let (tw, th) = estimate_box_for_text(&content, font_rel);
                 let anchor = fx["anchor"].as_str().unwrap_or("top");
                 let (tx, ty) = match anchor {
@@ -609,7 +609,7 @@ pub fn build_native_effects(spec: &Value, video_duration_sec: f64) -> BuiltEffec
                 }));
 
                 if let Some(lbl) = fx["label"].as_str().map(str::trim).filter(|s| !s.is_empty()) {
-                    let font_rel = 0.023;
+                    let font_rel = 0.027;
                     let (tw, th) = estimate_box_for_text(lbl, font_rel);
                     let lx = bx + bw * 0.5 - tw * 0.5;
                     let ly = if by > 0.14 { by - th - 0.018 } else { by + bh + 0.018 };
