@@ -374,7 +374,7 @@ export function ChatNoteCard({ tone = 'info', icon: CustomIcon = null, className
     return (
         <div className={cn('flex items-start gap-3 rounded-xl border px-3.5 py-3 text-sm leading-6', styles.box, className)} data-testid={testId}>
             <Icon className={cn('mt-0.5 size-[18px] shrink-0', styles.iconClass)} aria-hidden />
-            <div className="min-w-0 flex-1 text-label-1">{children}</div>
+            <div className="min-w-0 flex-1 whitespace-pre-line text-label-1">{children}</div>
         </div>
     );
 }

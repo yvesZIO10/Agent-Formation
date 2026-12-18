@@ -1170,7 +1170,7 @@ function noteTone(text) {
     if (/échou|n'a pas pu|arrêté|refus/i.test(text)) {
         return 'error';
     }
-    if (/^(La vidéo est prête|Répétition réussie|Enregistrement terminé|Le scénario est prêt)/.test(text)) {
+    if (/^(La vidéo est prête|Répétition réussie|Enregistrement terminé|Le scénario est prêt|Contrôle qualité terminé|Visionnage terminé)/.test(text)) {
         return 'success';
     }
     return 'info';
@@ -3370,13 +3370,13 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                             : 'Analyse vidéo';
                 return (
                     <div key={job.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-fill-1/70 px-3 py-2 text-xs">
-                        <div className="flex min-w-0 items-center gap-2">
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
                             <BoxLoader />
-                            <span className="truncate font-medium text-label-1">{job.attachment_name}</span>
                             <Badge variant="outline" className="shrink-0 whitespace-nowrap text-[10px]">{modeLabel}</Badge>
                             {job.persistent && (
                                 <Badge variant="outline" className="shrink-0 whitespace-nowrap text-[10px]">Mode persistant</Badge>
                             )}
+                            <span className="min-w-0 truncate font-medium text-label-1">{job.attachment_name}</span>
                         </div>
                         <span className="truncate text-label-3">{job.progress_label || 'Visionnage en cours…'}</span>
                     </div>
