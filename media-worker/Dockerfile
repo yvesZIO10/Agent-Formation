@@ -95,6 +95,7 @@ ENV HYPERFRAMES_BROWSER_PATH=/usr/local/bin/chromium-offline \
     HYPERFRAMES_ASSETS=/opt/hyperframes/vendor \
     OPENSCREEN_RENDER_BIN=/usr/local/bin/openscreen-render \
     OPENSCREEN_ASSETS_DIR=/opt/openscreen/assets \
+    OPENSCREEN_FONTS_DIR=/opt/openscreen/assets/fonts \
     XDG_RUNTIME_DIR=/tmp
 USER media
 WORKDIR /work

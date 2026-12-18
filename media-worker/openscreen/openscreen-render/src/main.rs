@@ -6,6 +6,7 @@
 //! drop shadow, and wallpaper background).
 
 mod auto_zoom;
+mod effects;
 mod scene_builder;
 
 use std::env;
@@ -22,12 +23,14 @@ use openscreen_compositor::scene::Scene;
 use serde_json::json;
 
 use crate::auto_zoom::{plan_auto_zooms, CursorSidecar};
+use crate::effects::build_native_effects;
 use crate::scene_builder::{build_default_scene_json, SceneOptions};
 
 struct CliArgs {
     input: PathBuf,
     output: PathBuf,
     cursor: Option<PathBuf>,
+    effects: Option<PathBuf>,
     scene: Option<PathBuf>,
     assets_dir: Option<PathBuf>,
     wallpaper: Option<String>,
@@ -51,6 +54,7 @@ fn usage() -> &'static str {
     "Usage: openscreen-render --input <raw.mp4> --output <out.mp4> [options]\n\
      Options:\n\
        --cursor <path.cursor.json>   Cursor telemetry sidecar (default: <input>.cursor.json)\n\
+       --effects <effects.json>      DemoBox visual effects JSON rendered natively in OpenScreen\n\
        --scene <scene.json>          Use a prebuilt OpenScreen Scene JSON directly\n\
        --assets-dir <dir>            Directory containing wallpaper11.jpg and cursors/default/*.png\n\
        --wallpaper <path|#hex>       Override background image path or hex color\n\
@@ -73,6 +77,7 @@ fn parse_args() -> Result<CliArgs> {
     let mut input: Option<PathBuf> = None;
     let mut output: Option<PathBuf> = None;
     let mut cursor: Option<PathBuf> = None;
+    let mut effects: Option<PathBuf> = None;
     let mut scene: Option<PathBuf> = None;
     let mut assets_dir: Option<PathBuf> = None;
     let mut wallpaper: Option<String> = None;
@@ -104,6 +109,7 @@ fn parse_args() -> Result<CliArgs> {
             "--input" | "-i" => input = Some(PathBuf::from(next_val(&arg, &mut args)?)),
             "--output" | "-o" => output = Some(PathBuf::from(next_val(&arg, &mut args)?)),
             "--cursor" => cursor = Some(PathBuf::from(next_val(&arg, &mut args)?)),
+            "--effects" => effects = Some(PathBuf::from(next_val(&arg, &mut args)?)),
             "--scene" => scene = Some(PathBuf::from(next_val(&arg, &mut args)?)),
             "--assets-dir" => assets_dir = Some(PathBuf::from(next_val(&arg, &mut args)?)),
             "--wallpaper" => wallpaper = Some(next_val(&arg, &mut args)?),
@@ -142,6 +148,7 @@ fn parse_args() -> Result<CliArgs> {
         input,
         output,
         cursor,
+        effects,
         scene,
         assets_dir,
         wallpaper,
@@ -230,14 +237,16 @@ fn run_inner(cli: &CliArgs, cursor_path: Option<&Path>) -> Result<()> {
         .context("could not determine input video duration")?;
     drop(probe_dec);
 
-    let (scene_json, auto_zooms_count) = if let Some(scene_path) = &cli.scene {
+    let (scene_json, auto_zooms_count, annotations_count, shader_effects_count) = if let Some(scene_path) = &cli.scene {
         let raw = fs::read_to_string(scene_path)
             .with_context(|| format!("reading scene JSON {}", scene_path.display()))?;
         let parsed = Scene::from_json(&raw).context("invalid --scene JSON")?;
         let n = parsed.zoom_regions.len();
-        (raw, n)
+        let a = parsed.annotations.len();
+        let s = parsed.shader_effects.len();
+        (raw, n, a, s)
     } else {
-        let zooms = if cli.no_auto_zoom {
+        let mut zooms = if cli.no_auto_zoom {
             Vec::new()
         } else if let Some(cpath) = cursor_path {
             let txt = fs::read_to_string(cpath)
@@ -248,6 +257,26 @@ fn run_inner(cli: &CliArgs, cursor_path: Option<&Path>) -> Result<()> {
         } else {
             Vec::new()
         };
+
+        let built_fx = if let Some(fx_path) = &cli.effects {
+            let txt = fs::read_to_string(fx_path)
+                .with_context(|| format!("reading effects JSON {}", fx_path.display()))?;
+            let val: serde_json::Value = serde_json::from_str(&txt)
+                .with_context(|| format!("parsing effects JSON {}", fx_path.display()))?;
+            build_native_effects(&val, duration_sec)
+        } else {
+            effects::BuiltEffects::default()
+        };
+
+        for z in built_fx.zooms {
+            let overlaps = zooms
+                .iter()
+                .any(|existing| z.start_sec < existing.end_sec && z.end_sec > existing.start_sec);
+            if !overlaps {
+                zooms.push(z);
+            }
+        }
+        zooms.sort_by(|a, b| a.start_sec.total_cmp(&b.start_sec));
 
         let is_cpu = gpu.backend == Backend::Cpu;
         let json_str = build_default_scene_json(&SceneOptions {
@@ -269,8 +298,10 @@ fn run_inner(cli: &CliArgs, cursor_path: Option<&Path>) -> Result<()> {
             motion_blur: if is_cpu { 0.0 } else { 0.2 },
             cursor_motion_blur: if is_cpu { 0.0 } else { 0.35 },
             zooms: &zooms,
+            annotations: &built_fx.annotations,
+            shader_effects: &built_fx.shader_effects,
         });
-        (json_str, zooms.len())
+        (json_str, zooms.len(), built_fx.annotations.len(), built_fx.shader_effects.len())
     };
 
     let scene = Scene::from_json(&scene_json).context("Scene::from_json failed")?;
@@ -329,6 +360,8 @@ fn run_inner(cli: &CliArgs, cursor_path: Option<&Path>) -> Result<()> {
                 "render_fps": (stats.fps * 100.0).round() / 100.0,
                 "video_duration_s": (stats.video_duration_s * 1000.0).round() / 1000.0,
                 "auto_zooms": auto_zooms_count,
+                "annotations": annotations_count,
+                "shader_effects": shader_effects_count,
                 "output": output_str,
             })
         );

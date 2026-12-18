@@ -50,6 +50,8 @@ pub struct SceneOptions<'a> {
     pub motion_blur: f32,
     pub cursor_motion_blur: f32,
     pub zooms: &'a [PlannedZoom],
+    pub annotations: &'a [Value],
+    pub shader_effects: &'a [Value],
 }
 
 fn resolve_background(assets_dir: Option<&Path>, wallpaper_override: Option<&str>) -> Value {
@@ -118,6 +120,11 @@ pub fn build_default_scene_json(opts: &SceneOptions<'_>) -> String {
         .zooms
         .iter()
         .map(|z| {
+            let focus_mode = if z.id.starts_with("os-fx-zoom-") {
+                "manual"
+            } else {
+                "auto"
+            };
             json!({
                 "id": z.id,
                 "clipIndex": 0,
@@ -126,7 +133,7 @@ pub fn build_default_scene_json(opts: &SceneOptions<'_>) -> String {
                 "scale": z.scale,
                 "focusX": z.focus_x,
                 "focusY": z.focus_y,
-                "focusMode": "auto",
+                "focusMode": focus_mode,
                 "rotation": null,
             })
         })
@@ -160,7 +167,8 @@ pub fn build_default_scene_json(opts: &SceneOptions<'_>) -> String {
         "background": background,
         "zoomRegions": zoom_regions,
         "speedRegions": [],
-        "annotations": [],
+        "annotations": opts.annotations,
+        "shaderEffects": opts.shader_effects,
         "cursor": {
             "show": opts.cursor_show,
             "autoHide": false,
@@ -219,6 +227,8 @@ mod tests {
             motion_blur: 0.0,
             cursor_motion_blur: 0.0,
             zooms: &zooms,
+            annotations: &[],
+            shader_effects: &[],
         });
         let parsed = Scene::from_json(&json).expect("Scene::from_json must accept default scene");
         assert_eq!(parsed.clips.len(), 1);
