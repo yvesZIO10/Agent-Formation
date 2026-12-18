@@ -1176,6 +1176,201 @@ function noteTone(text) {
     return 'info';
 }
 
+/** Parses a structured Video Vision QA completion note into a rich card model, or returns null. */
+function parseQaNote(text) {
+    if (typeof text !== 'string' || !text.startsWith('Contrôle qualité terminé pour ')) {
+        return null;
+    }
+    const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    if (lines.length === 0) {
+        return null;
+    }
+    const headerMatch = lines[0].match(/^Contrôle qualité terminé pour « (.+?) »(?:\s*\(([^)]+)\))?\s*:\s*(\d+)\/100\s*\(([^)]+)\)\.?$/);
+    if (!headerMatch) {
+        return null;
+    }
+
+    const title = headerMatch[1].trim();
+    const duration = headerMatch[2] ? headerMatch[2].trim() : null;
+    const score = Math.max(0, Math.min(100, Number.parseInt(headerMatch[3], 10) || 0));
+    const verdict = headerMatch[4].trim();
+
+    const summaryParts = [];
+    const issues = [];
+    let issuesCountLabel = null;
+    let cleanNote = null;
+    let extraLine = null;
+    let footerLine = null;
+
+    for (let i = 1; i < lines.length; i += 1) {
+        const line = lines[i];
+        if (line.startsWith('•')) {
+            const m = line.match(/^•\s*([^\[]+?)\s*\[([^·\]]+?)\s*·\s*([^\]]+?)\]\s*:\s*(.+)$/);
+            if (m) {
+                const rawBody = m[4].trim();
+                const splitIdx = rawBody.search(/\s+Correction\s*:\s*/);
+                const description = splitIdx >= 0 ? rawBody.slice(0, splitIdx).trim() : rawBody;
+                const fix = splitIdx >= 0 ? rawBody.slice(splitIdx).replace(/^\s*Correction\s*:\s*/, '').trim() : '';
+                issues.push({
+                    time: m[1].trim(),
+                    severity: m[2].trim(),
+                    category: m[3].trim(),
+                    description,
+                    fix,
+                });
+            } else {
+                issues.push({
+                    time: '',
+                    severity: 'Mineur',
+                    category: 'Qualité',
+                    description: line.replace(/^•\s*/, '').trim(),
+                    fix: '',
+                });
+            }
+            continue;
+        }
+        if (/^\d+\s+points?\s+relevés?\s*:$/i.test(line)) {
+            issuesCountLabel = line.replace(/:$/, '').trim();
+            continue;
+        }
+        if (/^Aucun défaut détecté/i.test(line)) {
+            cleanNote = line;
+            continue;
+        }
+        if (/^Et \d+ autre/i.test(line)) {
+            extraLine = line;
+            continue;
+        }
+        if (/^Dis-moi si tu veux/i.test(line)) {
+            footerLine = line;
+            continue;
+        }
+        if (issues.length === 0 && issuesCountLabel === null) {
+            summaryParts.push(line);
+        }
+    }
+
+    return {
+        title,
+        duration,
+        score,
+        verdict,
+        summary: summaryParts.join(' '),
+        issuesCountLabel,
+        cleanNote,
+        issues,
+        extraLine,
+        footerLine,
+    };
+}
+
+function VideoQaNoteCard({ note }) {
+    const [expanded, setExpanded] = useState(false);
+    const scoreVariant = note.score >= 85 ? 'success' : note.score >= 60 ? 'warning' : 'destructive';
+    const scoreChipClass = note.score >= 85
+        ? 'bg-success/15 text-success'
+        : note.score >= 60
+            ? 'bg-warning/15 text-warning'
+            : 'bg-destructive/15 text-destructive';
+    const visibleIssues = expanded ? note.issues : note.issues.slice(0, 4);
+    const hiddenCount = Math.max(0, note.issues.length - visibleIssues.length);
+
+    return (
+        <section
+            className="overflow-hidden rounded-2xl border border-hairline bg-surface text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+            data-testid="video-qa-report-card"
+        >
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline bg-fill-1/50 px-4 py-3.5">
+                <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-label-3">
+                        <CircleCheck className={cn('size-3.5 shrink-0', scoreVariant === 'success' ? 'text-success' : scoreVariant === 'warning' ? 'text-warning' : 'text-destructive')} aria-hidden />
+                        <span>Contrôle qualité vidéo</span>
+                        {note.duration && <span>· {note.duration}</span>}
+                    </div>
+                    <h4 className="mt-1 text-sm font-semibold leading-snug text-label-1">{note.title}</h4>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                    <Badge variant={scoreVariant}>{note.verdict}</Badge>
+                    <span className={cn('inline-flex items-baseline gap-0.5 rounded-md px-2 py-0.5 text-sm font-semibold tabular-nums', scoreChipClass)}>
+                        {note.score}
+                        <span className="text-[11px] font-normal opacity-75">/100</span>
+                    </span>
+                </div>
+            </div>
+
+            <div className="space-y-3.5 px-4 py-3.5">
+                {note.summary && (
+                    <p className="text-sm leading-relaxed text-label-2">{note.summary}</p>
+                )}
+
+                {note.issues.length === 0 ? (
+                    <div className="flex items-center gap-2 rounded-xl bg-success/10 px-3 py-2.5 text-xs font-medium text-success">
+                        <CircleCheck className="size-4 shrink-0" aria-hidden />
+                        <span>{note.cleanNote || 'Aucun défaut détecté sur l’image, la synchronisation voix off ou l’audio.'}</span>
+                    </div>
+                ) : (
+                    <div className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-2 pt-0.5">
+                            <span className="text-xs font-semibold uppercase tracking-wide text-label-3">
+                                {note.issuesCountLabel || `${note.issues.length} point${note.issues.length > 1 ? 's' : ''} relevé${note.issues.length > 1 ? 's' : ''}`}
+                            </span>
+                        </div>
+                        <div className="space-y-2">
+                            {visibleIssues.map((issue, idx) => {
+                                const sevVariant = /^critique$/i.test(issue.severity)
+                                    ? 'destructive'
+                                    : /^majeur$/i.test(issue.severity)
+                                        ? 'warning'
+                                        : 'default';
+                                return (
+                                    <div key={`${issue.time}-${idx}`} className="rounded-xl border border-hairline bg-fill-1/35 px-3.5 py-2.5">
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            {issue.time && (
+                                                <span className="inline-flex items-center gap-1 rounded bg-fill-2 px-1.5 py-0.5 font-mono text-[11px] font-medium text-label-1">
+                                                    <Clock className="size-3 text-label-3" aria-hidden />
+                                                    {issue.time}
+                                                </span>
+                                            )}
+                                            <Badge variant={sevVariant}>{issue.severity}</Badge>
+                                            <Badge variant="outline">{issue.category}</Badge>
+                                        </div>
+                                        <p className="mt-1.5 text-sm leading-relaxed text-label-1">{issue.description}</p>
+                                        {issue.fix && (
+                                            <div className="mt-2 flex items-start gap-2 rounded-lg border border-hairline/70 bg-surface px-2.5 py-2 text-xs leading-relaxed text-label-2">
+                                                <Lightbulb className="mt-0.5 size-3.5 shrink-0 text-label-3" aria-hidden />
+                                                <span>
+                                                    <span className="font-semibold text-label-1">Correction : </span>
+                                                    {issue.fix}
+                                                </span>
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                        {(hiddenCount > 0 || (expanded && note.issues.length > 4)) && (
+                            <div className="pt-0.5">
+                                <Button type="button" variant="ghost" size="sm" onClick={() => setExpanded((v) => !v)}>
+                                    {expanded
+                                        ? 'Réduire la liste'
+                                        : `Afficher ${hiddenCount} autre${hiddenCount > 1 ? 's' : ''} point${hiddenCount > 1 ? 's' : ''}`}
+                                </Button>
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {(note.extraLine || note.footerLine) && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2.5 text-xs text-label-3">
+                        {note.footerLine && <span>{note.footerLine}</span>}
+                        {note.extraLine && <span className="font-medium text-label-2">{note.extraLine}</span>}
+                    </div>
+                )}
+            </div>
+        </section>
+    );
+}
+
 function hasMessageContent(message) {
     if (message.role === 'user' || message.note) {
         return true;
@@ -1262,9 +1457,12 @@ function Message({ message, className, onDecide, last, running, models, hasPendi
 
     // What the platform writes when the agent works: a card of its own, not a voice of Claude.
     if (message.note) {
+        const qaNote = parseQaNote(message.text);
         return (
             <div className={cn('motion-message', className)} data-testid="assistant-message">
-                <ChatNoteCard tone={noteTone(message.text)}>{message.text}</ChatNoteCard>
+                {qaNote
+                    ? <VideoQaNoteCard note={qaNote} />
+                    : <ChatNoteCard tone={noteTone(message.text)}>{message.text}</ChatNoteCard>}
                 {message.text.startsWith(VIDEO_READY) && video?.id && (
                     <VideoCard
                         video={video}
