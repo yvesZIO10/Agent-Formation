@@ -139,8 +139,7 @@ fn preparer(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<()
         )?;
         let cursor_path = dossier.join("raw.mp4.cursor.json");
         telecharger_libre(&plateforme.http, c_url, &cursor_path)?;
-        let (w, h, _) = hls::sonder(&raw).unwrap_or((1280, 720, 0));
-        let fait_os = openscreen::rendre(&raw, &cursor_path, &source, w, h, 30)?;
+        let fait_os = openscreen::rendre(&raw, &cursor_path, &source, 0, 0, 30)?;
         envoyer(&plateforme.http, up_url, &source)?;
         rendu_openscreen = Some(fait_os);
     } else {

@@ -9,6 +9,8 @@ import {
   sanitizeUrlForCopilot,
   isSensitiveElement,
   chromeCookiesToPlaywrightStorageState,
+  buildOpenScreenCursorTrack,
+  MAX_OPENSCREEN_CURSOR_SAMPLES,
 } from '../src/policy.js';
 import {
   AGENT_GROUP_COLOR,
@@ -200,4 +202,74 @@ test('chrome-agent masks sensitive/PII/payment input descriptors', () => {
   assert.equal(isSensitiveElementDescriptor({ type: 'text', name: 'iban_client' }), true);
   assert.equal(isSensitiveElementDescriptor({ type: 'text', isPii: true }), true);
   assert.equal(isSensitiveElementDescriptor({ type: 'text', name: 'search_query', placeholder: 'Rechercher' }), false);
+});
+
+test('buildOpenScreenCursorTrack emits canonical OpenScreen v2 schema, clamps coords, and strips unknown/PII fields', () => {
+  const track = buildOpenScreenCursorTrack([
+    { timeMs: 1200, cx: 0.425678, cy: 1.4, visible: true, cursorType: 'pointer', interactionType: 'click', label: 'SECRET_PII' },
+    { timeMs: 250, cx: -0.5, cy: 0.25, visible: true, cursorType: 'evil-type', interactionType: 'weird' },
+    { timeMs: 1290, cx: 0.425678, cy: 0.99, visible: true, cursorType: 'pointer', interactionType: 'mouseup' },
+    { timeMs: 1800, cx: 0.5, cy: 0.5, visible: false, cursorType: 'arrow', interactionType: 'move' },
+  ], 2000);
+
+  assert.equal(track.version, 2);
+  assert.equal(track.provider, 'native');
+  assert.deepEqual(track.assets, []);
+  assert.equal(track.samples.length, 4);
+
+  // Sorted chronologically with clamped coordinates & allowlisted enums
+  assert.deepEqual(track.samples[0], {
+    timeMs: 250,
+    cx: 0,
+    cy: 0.25,
+    visible: true,
+    assetId: null,
+    cursorType: 'arrow',
+    interactionType: 'move',
+  });
+  assert.deepEqual(track.samples[1], {
+    timeMs: 1200,
+    cx: 0.42568,
+    cy: 1,
+    visible: true,
+    assetId: null,
+    cursorType: 'pointer',
+    interactionType: 'click',
+  });
+  assert.equal('label' in track.samples[1], false);
+  assert.equal(track.samples[2].interactionType, 'mouseup');
+  assert.equal(track.samples[3].visible, false);
+});
+
+test('buildOpenScreenCursorTrack downsamples dense moves while preserving all clicks', () => {
+  const raw = [];
+  for (let i = 0; i < MAX_OPENSCREEN_CURSOR_SAMPLES + 500; i += 1) {
+    raw.push({
+      timeMs: i * 10,
+      cx: (i % 100) / 100,
+      cy: 0.5,
+      visible: true,
+      cursorType: 'arrow',
+      interactionType: 'move',
+    });
+  }
+  raw.push({ timeMs: 5000, cx: 0.33, cy: 0.44, visible: true, cursorType: 'pointer', interactionType: 'click' });
+  raw.push({ timeMs: 5080, cx: 0.33, cy: 0.44, visible: true, cursorType: 'pointer', interactionType: 'mouseup' });
+
+  const track = buildOpenScreenCursorTrack(raw, 500_000);
+  assert.ok(track.samples.length <= MAX_OPENSCREEN_CURSOR_SAMPLES);
+  assert.ok(track.samples.some((s) => s.timeMs === 5000 && s.interactionType === 'click'));
+  assert.ok(track.samples.some((s) => s.timeMs === 5080 && s.interactionType === 'mouseup'));
+});
+
+test('content.js and sidepanel.js wire OpenScreen cursor capture without double OS cursor', () => {
+  const contentJs = fs.readFileSync(path.resolve(__dirname, '../src/content.js'), 'utf8');
+  assert.ok(contentJs.includes('CAPTURE_CURSOR_BATCH'), 'content.js must batch cursor samples');
+  assert.ok(contentJs.includes('mousemove'), 'content.js must track mousemove');
+  assert.ok(contentJs.includes('mousedown'), 'content.js must track mousedown');
+  assert.ok(contentJs.includes('mouseup'), 'content.js must track mouseup');
+
+  const sidepanelJs = fs.readFileSync(path.resolve(__dirname, '../src/sidepanel.js'), 'utf8');
+  assert.ok(sidepanelJs.includes("cursor: 'never'"), 'sidepanel.js must hide OS cursor to avoid double cursor');
+  assert.ok(sidepanelJs.includes("fd.append(\n            'cursor_track'") || sidepanelJs.includes("'cursor_track'"), 'sidepanel.js must upload cursor_track');
 });

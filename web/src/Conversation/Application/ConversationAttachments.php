@@ -190,6 +190,70 @@ class ConversationAttachments
         return $attachment->getFile()->getStorage()->value === self::MEDIA_S3_STORAGE;
     }
 
+    public function cursorSidecarKey(ConversationAttachmentEntity $attachment): string
+    {
+        return $attachment->getFile()->getObjectKey()->value . '.cursor.json';
+    }
+
+    /**
+     * Stores an OpenScreen v2 `.cursor.json` sidecar right next to a video attachment without
+     * attaching it as a chat text block (zero LLM prompt bloat).
+     */
+    public function storeCursorSidecar(ConversationAttachmentEntity $attachment, string $cursorJson): bool
+    {
+        if (trim($cursorJson) === '') {
+            return false;
+        }
+        $key = $this->cursorSidecarKey($attachment);
+        if ($this->isInMediaStore($attachment)) {
+            if ($this->mediaStore === null || !$this->mediaStore->isConfigured()) {
+                return false;
+            }
+            $this->mediaStore->put($key, $cursorJson, 'application/json');
+
+            return true;
+        }
+
+        $this->storage->write($key, $cursorJson);
+
+        return true;
+    }
+
+    /**
+     * Reads the optional OpenScreen v2 `.cursor.json` sidecar stored beside a video attachment.
+     */
+    public function readCursorSidecar(ConversationAttachmentEntity $attachment): ?string
+    {
+        $key = $this->cursorSidecarKey($attachment);
+        try {
+            if ($this->isInMediaStore($attachment)) {
+                if ($this->mediaStore === null || !$this->mediaStore->isConfigured()) {
+                    return null;
+                }
+                $size = $this->mediaStore->size($key);
+                if ($size === null || $size <= 0 || $size > 4 * 1024 * 1024) {
+                    return null;
+                }
+                $streamed = $this->mediaStore->stream($key);
+                if ($streamed === null) {
+                    return null;
+                }
+                $raw = (string) $streamed['body']->getContents();
+
+                return $raw !== '' ? $raw : null;
+            }
+
+            if (!$this->storage->fileExists($key)) {
+                return null;
+            }
+            $raw = $this->storage->read($key);
+
+            return $raw !== '' ? $raw : null;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
     /**
      * The content blocks the chat agent gets for a file.
      *

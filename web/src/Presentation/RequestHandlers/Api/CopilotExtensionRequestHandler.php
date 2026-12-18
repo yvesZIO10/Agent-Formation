@@ -113,8 +113,23 @@ class CopilotExtensionRequestHandler implements RequestHandlerInterface
                     $stepsRaw = array_values($decodedSteps);
                 }
             }
+            $cursorTrackRaw = null;
+            $cursorFile = $request->getUploadedFiles()['cursor_track'] ?? null;
+            if (
+                $cursorFile instanceof UploadedFileInterface
+                && $cursorFile->getError() === UPLOAD_ERR_OK
+                && ($cursorFile->getSize() ?? 0) > 0
+                && ($cursorFile->getSize() ?? 0) <= ExtensionCaptureIngestor::MAX_CURSOR_BYTES
+            ) {
+                $cursorTrackRaw = (string) $cursorFile->getStream();
+            } elseif (
+                is_string($parsed['cursor_track'] ?? null)
+                && strlen($parsed['cursor_track']) <= ExtensionCaptureIngestor::MAX_CURSOR_BYTES
+            ) {
+                $cursorTrackRaw = $parsed['cursor_track'];
+            }
             try {
-                $ingested = $this->captures->ingest($workspace, $user, $video, $targetUrl, $title, $stepsRaw);
+                $ingested = $this->captures->ingest($workspace, $user, $video, $targetUrl, $title, $stepsRaw, $cursorTrackRaw);
 
                 return $this->json(['data' => $ingested], StatusCode::CREATED);
             } catch (FeatureNotIncludedException $e) {

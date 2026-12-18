@@ -42,6 +42,7 @@ final class VideoVisionAssetBridge
         private MediaStore $store,
         private FfmpegVideoInspector $inspector,
         private QuotaService $quotas,
+        private ?ConversationAttachments $attachments = null,
     ) {
     }
 
@@ -158,6 +159,15 @@ final class VideoVisionAssetBridge
             $this->store->putFile($asset->sourceKey(), $localPath, 'video/mp4');
             $uploadedPrefix = true;
 
+            // Relay optional OpenScreen v2 cursor sidecar (e.g. from Chrome extension capture) so
+            // `media-worker` renders native OpenScreen auto-zooms, spring cursor, frame & wallpaper.
+            $hasOpenScreenCursor = false;
+            $cursorJson = $this->attachments?->readCursorSidecar($job->getAttachment());
+            if ($cursorJson !== null && $cursorJson !== '') {
+                $this->store->put($asset->cursorKey(), $cursorJson, 'application/json');
+                $hasOpenScreenCursor = true;
+            }
+
             // Extract Full-HD keyframes at each key_moment_ms (`avant_K.jpg`) + end frame (`apres_K.jpg`).
             $captured = [];
             $keyframesCount = 0;
@@ -222,6 +232,10 @@ final class VideoVisionAssetBridge
                 // Convert step annotation_targets into declarative kinetic VisualEffects (capped & deconflicted for readability).
                 $stepEffects = [];
                 foreach ($targets as $target) {
+                    if ($hasOpenScreenCursor && $target['type'] === 'zoom') {
+                        // OpenScreen already renders smooth spring camera auto-zooms from real click telemetry.
+                        continue;
+                    }
                     if (count($rawEffects) + count($stepEffects) >= self::MAX_EFFECTS || count($stepEffects) >= self::MAX_EFFECTS_PER_STEP) {
                         break;
                     }
@@ -318,6 +332,7 @@ final class VideoVisionAssetBridge
                         : null,
                     'vigilance_sheet_markdown' => $vigilanceMarkdown !== '' ? $vigilanceMarkdown : null,
                     'keyframes_count' => $keyframesCount,
+                    'openscreen_cursor' => $hasOpenScreenCursor,
                 ],
             ];
             if ($edits !== []) {

@@ -27,7 +27,38 @@ use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
 final class ExtensionCaptureIngestor
 {
     public const MAX_CAPTURE_BYTES = 250 * 1024 * 1024;
+    public const MAX_CURSOR_BYTES = 4 * 1024 * 1024;
     private const MAX_STEPS = 150;
+    public const MAX_CURSOR_SAMPLES = 20_000;
+
+    /** @var list<string> */
+    private const ALLOWED_CURSOR_TYPES = [
+        'arrow',
+        'pointer',
+        'text',
+        'crosshair',
+        'grab',
+        'grabbing',
+        'move',
+        'not-allowed',
+        'help',
+        'wait',
+        'progress',
+        'ew-resize',
+        'ns-resize',
+        'nesw-resize',
+        'nwse-resize',
+    ];
+
+    /** @var list<string> */
+    private const ALLOWED_INTERACTION_TYPES = [
+        'move',
+        'click',
+        'double-click',
+        'right-click',
+        'middle-click',
+        'mouseup',
+    ];
 
     public function __construct(
         private EntityManagerInterface $em,
@@ -39,7 +70,7 @@ final class ExtensionCaptureIngestor
 
     /**
      * @param list<array<string,mixed>> $rawSteps
-     * @return array{conversation_id:string,chat_url:string,attachment_id:string,steps_count:int,size_bytes:int,title:string}
+     * @return array{conversation_id:string,chat_url:string,attachment_id:string,steps_count:int,cursor_samples:int,size_bytes:int,title:string}
      */
     public function ingest(
         WorkspaceEntity $workspace,
@@ -48,6 +79,7 @@ final class ExtensionCaptureIngestor
         string $targetUrl = '',
         string $title = '',
         array $rawSteps = [],
+        mixed $rawCursorTrack = null,
     ): array {
         $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_CHROME_CAPTURE);
         $role = $this->memberships->roleOf($workspace, $user);
@@ -79,9 +111,10 @@ final class ExtensionCaptureIngestor
         $hostClean = preg_replace('/^www\./', '', $host) ?: '';
         $cleanTitle = trim($title) !== ''
             ? mb_substr(trim($title), 0, 140)
-            : ($hostClean !== '' ? "Capture Chrome — {$hostClean}" : 'Capture Chrome');
+            : ($hostClean !== '' ? "Capture Chrome : {$hostClean}" : 'Capture Chrome');
 
         $steps = self::sanitizeSteps($rawSteps);
+        $cursorTrack = self::sanitizeCursorTrack($rawCursorTrack);
 
         $tmpBase = (string) tempnam(sys_get_temp_dir(), 'demobox_extcap_');
         $tmpPath = $tmpBase . '.' . $ext;
@@ -102,6 +135,10 @@ final class ExtensionCaptureIngestor
             $safeFileName = preg_replace('/[^\p{L}\p{N}\s._-]+/u', '-', $cleanTitle) ?: 'capture-chrome';
             $safeFileName = trim(preg_replace('/\s+/u', '-', $safeFileName) ?: 'capture-chrome', '-') . '.' . $ext;
             $videoAttachment = $this->attachments->storeFromLocalFile($conversation, $tmpPath, $safeFileName, $mime);
+            $cursorSamplesCount = 0;
+            if ($cursorTrack !== null && $this->attachments->storeCursorSidecar($videoAttachment, $cursorTrack['json'])) {
+                $cursorSamplesCount = $cursorTrack['samples_count'];
+            }
 
             $stepsAttachment = null;
             if ($steps !== []) {
@@ -142,6 +179,7 @@ final class ExtensionCaptureIngestor
                 'chat_url' => "/app/chat/{$cid}",
                 'attachment_id' => (string) $videoAttachment->getId(),
                 'steps_count' => count($steps),
+                'cursor_samples' => $cursorSamplesCount,
                 'size_bytes' => $realSize,
                 'title' => $cleanTitle,
             ];
@@ -228,5 +266,136 @@ final class ExtensionCaptureIngestor
         }
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * Validates and sanitizes an OpenScreen v2 `.cursor.json` sidecar uploaded by the Chrome
+     * extension (strictly normalized coordinates + cursor/click state, zero PII or arbitrary keys).
+     *
+     * @return array{json:string,samples_count:int,clicks_count:int}|null
+     */
+    public static function sanitizeCursorTrack(mixed $raw): ?array
+    {
+        if (is_string($raw)) {
+            $trimmed = trim($raw);
+            if ($trimmed === '' || strlen($trimmed) > self::MAX_CURSOR_BYTES) {
+                return null;
+            }
+            $decoded = json_decode($trimmed, true);
+        } elseif (is_array($raw)) {
+            $decoded = $raw;
+        } else {
+            return null;
+        }
+
+        if (!is_array($decoded)) {
+            return null;
+        }
+        $rawSamples = $decoded['samples'] ?? null;
+        if (!is_array($rawSamples) || $rawSamples === []) {
+            return null;
+        }
+
+        $cleaned = [];
+        foreach ($rawSamples as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $rawTime = $item['timeMs'] ?? $item['t_ms'] ?? null;
+            $rawX = $item['cx'] ?? $item['x'] ?? null;
+            $rawY = $item['cy'] ?? $item['y'] ?? null;
+            if (!is_numeric($rawTime) || !is_numeric($rawX) || !is_numeric($rawY)) {
+                continue;
+            }
+
+            $timeMs = max(0, min(7_200_000, (int) round((float) $rawTime)));
+            $cx = round(max(0.0, min(1.0, (float) $rawX)), 5);
+            $cy = round(max(0.0, min(1.0, (float) $rawY)), 5);
+            $visible = ($item['visible'] ?? true) !== false;
+
+            $cursorType = strtolower(trim((string) ($item['cursorType'] ?? 'arrow')));
+            if (!in_array($cursorType, self::ALLOWED_CURSOR_TYPES, true)) {
+                $cursorType = 'arrow';
+            }
+
+            $interactionType = strtolower(trim((string) ($item['interactionType'] ?? 'move')));
+            if (!in_array($interactionType, self::ALLOWED_INTERACTION_TYPES, true)) {
+                $interactionType = 'move';
+            }
+
+            $cleaned[] = [
+                'timeMs' => $timeMs,
+                'cx' => $cx,
+                'cy' => $cy,
+                'visible' => $visible,
+                'assetId' => null,
+                'cursorType' => $cursorType,
+                'interactionType' => $interactionType,
+            ];
+        }
+
+        if ($cleaned === []) {
+            return null;
+        }
+
+        usort($cleaned, static fn(array $a, array $b): int => $a['timeMs'] <=> $b['timeMs']);
+
+        if (count($cleaned) > self::MAX_CURSOR_SAMPLES) {
+            $important = [];
+            $moves = [];
+            $prevVisible = true;
+            $lastIndex = count($cleaned) - 1;
+
+            foreach ($cleaned as $idx => $s) {
+                $isEdge = $idx === 0 || $idx === $lastIndex;
+                $isInteractive = $s['interactionType'] !== 'move';
+                $visChanged = $s['visible'] !== $prevVisible;
+                $prevVisible = $s['visible'];
+
+                if ($isEdge || $isInteractive || $visChanged) {
+                    $important[] = $s;
+                } else {
+                    $moves[] = $s;
+                }
+            }
+
+            $important = array_slice($important, 0, self::MAX_CURSOR_SAMPLES);
+            $budget = max(0, self::MAX_CURSOR_SAMPLES - count($important));
+            $keptMoves = [];
+            if ($budget > 0 && $moves !== []) {
+                $stride = count($moves) / $budget;
+                for ($i = 0; $i < $budget; $i++) {
+                    $pick = min(count($moves) - 1, (int) floor($i * $stride));
+                    $keptMoves[] = $moves[$pick];
+                }
+            }
+
+            $cleaned = array_merge($important, $keptMoves);
+            usort($cleaned, static fn(array $a, array $b): int => $a['timeMs'] <=> $b['timeMs']);
+        }
+
+        $clicksCount = 0;
+        foreach ($cleaned as $s) {
+            if (in_array($s['interactionType'], ['click', 'double-click', 'right-click', 'middle-click'], true)) {
+                $clicksCount++;
+            }
+        }
+
+        $json = json_encode([
+            'version' => 2,
+            'provider' => 'native',
+            'samples' => $cleaned,
+            'assets' => [],
+        ], JSON_UNESCAPED_SLASHES);
+
+        if (!is_string($json) || strlen($json) > self::MAX_CURSOR_BYTES) {
+            return null;
+        }
+
+        return [
+            'json' => $json,
+            'samples_count' => count($cleaned),
+            'clicks_count' => $clicksCount,
+        ];
     }
 }
