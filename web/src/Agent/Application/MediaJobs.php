@@ -117,7 +117,7 @@ class MediaJobs
                 return $splice;
             }
 
-            return [
+            $job = [
                 'id' => (string) $asset->getId(),
                 'attempt' => $asset->getAttempts(),
                 'source_url' => $this->store->getUrl($asset->sourceKey(), self::LINK_SECONDS, inside: true),
@@ -126,6 +126,12 @@ class MediaJobs
                 'duration_ms' => $asset->getDurationMs(),
                 'chapters' => $asset->getChapters(),
             ];
+            if ($this->store->size($asset->cursorKey()) !== null) {
+                $job['openscreen_cursor_url'] = $this->store->getUrl($asset->cursorKey(), self::LINK_SECONDS, inside: true);
+                $job['openscreen_source_upload_url'] = $this->store->putUrl($asset->sourceKey(), self::LINK_SECONDS);
+            }
+
+            return $job;
         }
 
         return null;
@@ -891,6 +897,23 @@ class MediaJobs
 
             return;
         }
+        if (
+            is_int($made['rendered_size'] ?? null)
+            && $made['rendered_size'] > 0
+            && is_string($made['rendered_sha256'] ?? null)
+            && preg_match('/\A[0-9a-f]{64}\z/i', $made['rendered_sha256']) === 1
+        ) {
+            $asset->replaceSource($made['rendered_size'], $made['rendered_sha256']);
+        }
+        if (is_array($made['openscreen'] ?? null)) {
+            $os = $made['openscreen'];
+            $output['openscreen'] = array_filter([
+                'backend' => is_string($os['backend'] ?? null) ? $os['backend'] : null,
+                'auto_zooms' => is_int($os['auto_zooms'] ?? null) ? $os['auto_zooms'] : null,
+                'render_fps' => is_numeric($os['render_fps'] ?? null) ? round((float) $os['render_fps'], 2) : null,
+                'wall_s' => is_numeric($os['wall_s'] ?? null) ? round((float) $os['wall_s'], 2) : null,
+            ], static fn(mixed $v): bool => $v !== null);
+        }
         $asset->ready($output, $encrypted, $duration);
         $existingSim = $asset->getSimulationManifest();
         if (!is_array($existingSim) || ($existingSim['source'] ?? null) !== 'cloud') {
@@ -995,8 +1018,9 @@ class MediaJobs
         $narration = $asset->getNarration() ?? [];
         $asset->narrate(['filmed' => $this->filmed($asset), 'placements' => $placements] + $narration);
         $number = (int) ($asset->getOutput()['montage'] ?? 0) + 1;
+        $openscreenMeta = is_array($asset->getOutput()['openscreen'] ?? null) ? ['openscreen' => $asset->getOutput()['openscreen']] : [];
         // Subtitles burned into this montage: the player draws none of its own.
-        $asset->remount(['montage' => $number, 'burned' => Captions::of($asset)['burned']] + $output, $encrypted, $duration, $chapters);
+        $asset->remount(['montage' => $number, 'burned' => Captions::of($asset)['burned']] + $openscreenMeta + $output, $encrypted, $duration, $chapters);
         $asset->queueRender();
         $this->em->flush();
         $this->notes->montageReady($asset->getTrainingRequest());

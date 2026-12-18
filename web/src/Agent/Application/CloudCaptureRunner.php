@@ -140,7 +140,7 @@ final class CloudCaptureRunner
             'steps' => $steps,
             'width' => isset($options['width']) ? (int) $options['width'] : 1280,
             'height' => isset($options['height']) ? (int) $options['height'] : 720,
-            'fps' => isset($options['fps']) ? (int) $options['fps'] : 25,
+            'fps' => isset($options['fps']) ? (int) $options['fps'] : 30,
             'max_duration_ms' => isset($options['max_duration_ms']) ? (int) $options['max_duration_ms'] : 90_000,
             'capture_before_screenshots' => $options['capture_before_screenshots'] ?? ($normalizedMode === self::MODE_RECORD),
             'expect_authenticated' => true,
@@ -152,13 +152,17 @@ final class CloudCaptureRunner
         $runPrefix = "media/{$wsId}/cloud-captures/{$runId}";
         $videoKey = null;
         $posterKey = null;
+        $cursorKey = null;
         if ($normalizedMode === self::MODE_RECORD && $this->mediaStore->isConfigured()) {
             // Stored under `media/{workspaceId}/...` so PurgeWorkspaceStorage & MediaPrivacyEraser clean it up automatically.
             $videoKey = "{$runPrefix}/video.mp4";
             $posterKey = "{$runPrefix}/poster.png";
+            $cursorKey = "{$runPrefix}/video.mp4.cursor.json";
             $usePublic = (bool) ($options['public_upload'] ?? false);
             $payload['upload_url'] = $this->mediaStore->putUrl($videoKey, 900, $usePublic);
             $payload['poster_upload_url'] = $this->mediaStore->putUrl($posterKey, 900, $usePublic);
+            $payload['cursor_upload_url'] = $this->mediaStore->putUrl($cursorKey, 900, $usePublic);
+            $payload['openscreen_cursor'] = true;
             $payload['include_inline_media'] = false;
         }
 
@@ -429,6 +433,10 @@ final class CloudCaptureRunner
                     && $sha256 !== null
                     && $sizeBytes > 0
                     && $this->mediaStore->copy($videoKey, $cloudAsset->sourceKey());
+
+                if ($copiedToSource && $cursorKey !== null && ($raw['cursor_uploaded'] ?? false) === true) {
+                    $this->mediaStore->copy($cursorKey, $cloudAsset->cursorKey());
+                }
 
                 if (!$copiedToSource) {
                     // Offline/unit-test fallback where no live S3 object exists to copy for media-worker.

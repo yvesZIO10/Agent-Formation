@@ -639,6 +639,85 @@ async function uploadBufferToPresignedUrl(uploadUrl, buffer, contentType) {
     }
 }
 
+const POINTER_STEP_MS = 33;
+const POINTER_TRAVEL_MS = 600;
+const CLICK_HOLD_MS = 80;
+
+/**
+ * Builds an OpenScreen v2 `.cursor.json` sidecar from normalized pointer events
+ * (`{ atMs, x, y, click, cursorType }`), mirroring OpenScreen's `pointerSamples()`
+ * (`electron/mcp/media-tools.ts`) so `openscreen-compositor` renders the exact
+ * spring-smoothed cursor, click bounce, and click-driven auto-zooms.
+ *
+ * @param {Array<{ atMs: number, x: number, y: number, click?: boolean, cursorType?: string | null }>} events
+ * @param {number} durationMs
+ */
+export function buildOpenScreenCursorTrack(events, durationMs) {
+    const totalMs = Math.max(0, Math.round(Number(durationMs) || 0));
+    const sorted = (Array.isArray(events) ? events : [])
+        .filter((e) => e && Number.isFinite(e.atMs) && Number.isFinite(e.x) && Number.isFinite(e.y))
+        .map((e) => ({
+            atMs: Math.max(0, Math.min(totalMs || e.atMs, e.atMs)),
+            x: Math.max(0, Math.min(1, e.x)),
+            y: Math.max(0, Math.min(1, e.y)),
+            click: Boolean(e.click),
+            cursorType: typeof e.cursorType === 'string' && e.cursorType ? e.cursorType : 'arrow',
+        }))
+        .sort((a, b) => a.atMs - b.atMs);
+
+    if (sorted.length === 0 || totalMs <= 0) {
+        return { version: 2, provider: 'native', samples: [], assets: [] };
+    }
+
+    const sample = (timeMs, cx, cy, interactionType = 'move', cursorType = 'arrow') => ({
+        timeMs: Math.round(timeMs),
+        cx: Number(cx.toFixed(5)),
+        cy: Number(cy.toFixed(5)),
+        visible: true,
+        assetId: null,
+        cursorType,
+        interactionType,
+    });
+
+    const samples = [];
+    // Start resting gently near center-top or first target so the cursor glides naturally into view.
+    let from = { t: 0, x: sorted[0].x, y: sorted[0].y, cursorType: 'arrow' };
+    for (const ev of sorted) {
+        const t = Math.min(Math.max(ev.atMs, from.t), totalMs);
+        const glideStart = Math.max(from.t, t - POINTER_TRAVEL_MS);
+        for (let s = from.t; s < glideStart; s += POINTER_STEP_MS) {
+            samples.push(sample(s, from.x, from.y, 'move', from.cursorType));
+        }
+        const travel = Math.max(1, t - glideStart);
+        for (let s = glideStart; s < t; s += POINTER_STEP_MS) {
+            const k = (s - glideStart) / travel;
+            const eased = k < 0.5 ? 2 * k * k : 1 - ((-2 * k + 2) ** 2) / 2;
+            const x = from.x + (ev.x - from.x) * eased;
+            const y = from.y + (ev.y - from.y) * eased;
+            const ct = k > 0.75 ? ev.cursorType : 'arrow';
+            samples.push(sample(s, x, y, 'move', ct));
+        }
+        samples.push(sample(t, ev.x, ev.y, ev.click ? 'click' : 'move', ev.cursorType));
+        if (ev.click) {
+            const upAt = Math.min(totalMs, t + CLICK_HOLD_MS);
+            samples.push(sample(upAt, ev.x, ev.y, 'mouseup', ev.cursorType));
+            from = { t: upAt, x: ev.x, y: ev.y, cursorType: ev.cursorType };
+        } else {
+            from = { t, x: ev.x, y: ev.y, cursorType: ev.cursorType };
+        }
+    }
+    for (let s = from.t + POINTER_STEP_MS; s <= totalMs; s += POINTER_STEP_MS) {
+        samples.push(sample(s, from.x, from.y, 'move', 'arrow'));
+    }
+
+    return {
+        version: 2,
+        provider: 'native',
+        samples,
+        assets: [],
+    };
+}
+
 /**
  * Runs a Cloud Capture Web workflow in `explore`, `rehearse`, or `record` mode.
  */
@@ -674,7 +753,9 @@ export async function runCloudCapture({
     const safeUrl = await validateNavigationUrl(rawUrl, allowedDomains);
     const width = Math.max(480, Math.min(1920, Number(body.width || 1280))) & ~1;
     const height = Math.max(360, Math.min(1920, Number(body.height || 720))) & ~1;
-    const fps = Math.max(15, Math.min(30, Number(body.fps || 25)));
+    const cursorUploadUrl = validatePresignedUploadUrl(body.cursor_upload_url);
+    const useOpenScreenCursor = cursorUploadUrl !== '' || body.openscreen_cursor === true;
+    const fps = Math.max(15, Math.min(30, Number(body.fps || (useOpenScreenCursor ? 30 : 25))));
     const maxDurationMs = Math.max(2000, Math.min(180_000, Number(body.max_duration_ms || 90_000)));
     const steps = normalizeCaptureSteps(body.steps);
     const expectAuthenticated = body.expect_authenticated !== undefined
@@ -714,7 +795,7 @@ export async function runCloudCapture({
         if (autoPiiBlur) {
             await context.addInitScript(buildContinuousPiiBlurScript());
         }
-        if (mode === 'record') {
+        if (mode === 'record' && !useOpenScreenCursor) {
             await context.addInitScript(buildSyntheticCursorScript());
         }
 
@@ -838,13 +919,19 @@ export async function runCloudCapture({
         let latestJpeg = null;
         let framesWritten = 0;
         const startedAt = Date.now();
+        const pointerEvents = [];
+        const videoTimeMs = () => (mode === 'record'
+            ? Math.round((framesWritten / fps) * 1000)
+            : Math.max(0, Date.now() - startedAt));
 
         if (autoPiiBlur) {
             await applyLocalPiiBlur(page);
         }
 
         if (mode === 'record') {
-            await page.evaluate(buildSyntheticCursorScript()).catch(() => {});
+            if (!useOpenScreenCursor) {
+                await page.evaluate(buildSyntheticCursorScript()).catch(() => {});
+            }
             posterBuf = await page.screenshot({ type: 'png' });
             latestJpeg = await page.screenshot({ type: 'jpeg', quality: 88 });
 
@@ -905,8 +992,8 @@ export async function runCloudCapture({
         };
 
         if (mode === 'record') {
-            // Brief intro hold so the viewer sees the initial screen cleanly before step 1.
-            await page.waitForTimeout(600);
+            // Opening wide shot so the viewer (and OpenScreen auto-zoom) sees the full page cleanly before step 1.
+            await page.waitForTimeout(useOpenScreenCursor ? 1200 : 600);
         }
 
         const guideSteps = [];
@@ -915,7 +1002,7 @@ export async function runCloudCapture({
                 break;
             }
             const step = steps[i];
-            const timestampMs = Date.now() - startedAt;
+            const timestampMs = videoTimeMs();
             const target = await resolveStepTarget(page, step);
             const targetCheck = validateResolvedStepTarget(step, target);
             if (!targetCheck.ok) {
@@ -952,19 +1039,32 @@ export async function runCloudCapture({
             }
 
             if (mode === 'record' && target.hotspotRect) {
-                await page.evaluate(({ cx, cy, isClick }) => {
-                    if (!window.__demoboxCursor) return;
-                    if (isClick) {
-                        window.__demoboxCursor.click(cx, cy);
-                    } else {
-                        window.__demoboxCursor.move(cx, cy);
-                    }
-                }, {
-                    cx: target.hotspotRect.cx,
-                    cy: target.hotspotRect.cy,
-                    isClick: step.action === 'click',
-                }).catch(() => {});
-                await page.waitForTimeout(280);
+                const isClickAction = step.action === 'click' || step.action === 'fill' || step.action === 'type' || step.action === 'select';
+                if (useOpenScreenCursor) {
+                    // Let the cursor glide into view before clicking so OpenScreen zoom-in & bounce land cleanly.
+                    await page.waitForTimeout(450);
+                    pointerEvents.push({
+                        atMs: videoTimeMs(),
+                        x: target.hotspotRect.cx / width,
+                        y: target.hotspotRect.cy / height,
+                        click: isClickAction,
+                        cursorType: (step.action === 'fill' || step.action === 'type') ? 'text' : 'pointer',
+                    });
+                } else {
+                    await page.evaluate(({ cx, cy, isClick }) => {
+                        if (!window.__demoboxCursor) return;
+                        if (isClick) {
+                            window.__demoboxCursor.click(cx, cy);
+                        } else {
+                            window.__demoboxCursor.move(cx, cy);
+                        }
+                    }, {
+                        cx: target.hotspotRect.cx,
+                        cy: target.hotspotRect.cy,
+                        isClick: step.action === 'click',
+                    }).catch(() => {});
+                    await page.waitForTimeout(280);
+                }
             }
 
             try {
@@ -987,7 +1087,7 @@ export async function runCloudCapture({
                             button: clickOpts.button,
                         });
                     }
-                    await page.waitForTimeout(mode === 'record' ? 650 : 400);
+                    await page.waitForTimeout(mode === 'record' ? (useOpenScreenCursor ? 950 : 650) : 400);
                 } else if (step.action === 'hover') {
                     if (target.locator) {
                         await target.locator.hover({ timeout: 4000 });
@@ -1006,7 +1106,7 @@ export async function runCloudCapture({
                     } else if (step.action === 'type' && step.value) {
                         await page.keyboard.type(step.value, { delay: 18 });
                     }
-                    await page.waitForTimeout(mode === 'record' ? 500 : 300);
+                    await page.waitForTimeout(mode === 'record' ? (useOpenScreenCursor ? 750 : 500) : 300);
                 } else if (step.action === 'select' && target.locator) {
                     await target.locator.selectOption(step.value, { timeout: 5000 });
                     await page.waitForTimeout(300);
@@ -1020,7 +1120,7 @@ export async function runCloudCapture({
                     if (autoPiiBlur) {
                         await applyLocalPiiBlur(page);
                     }
-                    if (mode === 'record') {
+                    if (mode === 'record' && !useOpenScreenCursor) {
                         await page.evaluate(buildSyntheticCursorScript()).catch(() => {});
                     }
                 }
@@ -1195,13 +1295,22 @@ export async function runCloudCapture({
         const mp4Buf = await fs.readFile(outMp4);
         const sha256 = crypto.createHash('sha256').update(mp4Buf).digest('hex');
         const durationMs = Math.max(1000, Math.round((framesWritten / fps) * 1000));
+        const cursorSidecar = useOpenScreenCursor
+            ? buildOpenScreenCursorTrack(pointerEvents, durationMs)
+            : null;
         let uploaded = false;
+        let cursorUploaded = false;
 
         if (uploadUrl) {
             await uploadBufferToPresignedUrl(uploadUrl, mp4Buf, 'video/mp4');
             uploaded = true;
             if (posterUploadUrl && posterBuf) {
                 await uploadBufferToPresignedUrl(posterUploadUrl, posterBuf, 'image/png');
+            }
+            if (cursorUploadUrl && cursorSidecar) {
+                const cursorBuf = Buffer.from(JSON.stringify(cursorSidecar), 'utf8');
+                await uploadBufferToPresignedUrl(cursorUploadUrl, cursorBuf, 'application/json');
+                cursorUploaded = true;
             }
         }
 
@@ -1215,6 +1324,8 @@ export async function runCloudCapture({
             size_bytes: mp4Buf.length,
             sha256,
             uploaded,
+            cursor_uploaded: cursorUploaded,
+            cursor_samples: cursorSidecar ? cursorSidecar.samples.length : 0,
             final_url: finalUrl,
             title,
             guide,

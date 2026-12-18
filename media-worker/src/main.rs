@@ -6,6 +6,7 @@ mod epissure;
 mod hls;
 mod hyperframes;
 mod montage;
+mod openscreen;
 mod rendu;
 mod sous_titres;
 
@@ -115,12 +116,41 @@ fn preparer(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<()
     let id = tache["id"].as_str().unwrap_or_default();
     fs::create_dir_all(dossier.join("hls")).map_err(|e| e.to_string())?;
     let source = dossier.join("source.mp4");
-    telecharger(
-        &plateforme.http,
-        tache["source_url"].as_str().unwrap_or_default(),
-        &source,
-        tache,
-    )?;
+    let mut rendu_openscreen: Option<openscreen::RenduOpenScreen> = None;
+
+    let cursor_url = tache["openscreen_cursor_url"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let upload_source_url = tache["openscreen_source_upload_url"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+
+    if tache["kind"] != "montage"
+        && let (Some(c_url), Some(up_url)) = (cursor_url, upload_source_url)
+    {
+        let raw = dossier.join("raw.mp4");
+        telecharger(
+            &plateforme.http,
+            tache["source_url"].as_str().unwrap_or_default(),
+            &raw,
+            tache,
+        )?;
+        let cursor_path = dossier.join("raw.mp4.cursor.json");
+        telecharger_libre(&plateforme.http, c_url, &cursor_path)?;
+        let (w, h, _) = hls::sonder(&raw).unwrap_or((1280, 720, 0));
+        let fait_os = openscreen::rendre(&raw, &cursor_path, &source, w, h, 30)?;
+        envoyer(&plateforme.http, up_url, &source)?;
+        rendu_openscreen = Some(fait_os);
+    } else {
+        telecharger(
+            &plateforme.http,
+            tache["source_url"].as_str().unwrap_or_default(),
+            &source,
+            tache,
+        )?;
+    }
 
     let filmes: Vec<montage::Chapitre> = tache["chapters"]
         .as_array()
@@ -189,6 +219,11 @@ fn preparer(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<()
         "guide": fait.guide.iter().map(|(etape, nom)| (etape.to_string(), json!(nom))).collect::<serde_json::Map<_, _>>(),
         "key": base64::engine::general_purpose::STANDARD.encode(fait.cle),
     });
+    if let Some(os) = rendu_openscreen {
+        corps["rendered_size"] = json!(os.taille);
+        corps["rendered_sha256"] = json!(os.sha256);
+        corps["openscreen"] = os.resume;
+    }
     if let Some((plan, placements)) = montage {
         corps["chapters"] = json!(plan
             .chapitres
@@ -1402,6 +1437,21 @@ fn episser(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<(),
 /// La source, par un lien signé, vérifiée : la taille et l'empreinte que le poste a annoncées.
 fn telecharger(http: &Agent, url: &str, fichier: &Path, tache: &Value) -> Result<(), String> {
     telecharger_verifie(http, url, fichier, tache["size"].as_u64(), tache["sha256"].as_str())
+}
+
+/// Télécharge un fichier annexe signé (ex. piste curseur `.cursor.json`) sans empreinte attendue.
+fn telecharger_libre(http: &Agent, url: &str, fichier: &Path) -> Result<(), String> {
+    let mut reponse = http
+        .get(url)
+        .call()
+        .map_err(|e| format!("fichier annexe injoignable : {e}"))?;
+    if !reponse.status().is_success() {
+        return Err(format!("fichier annexe refusé : {}", reponse.status()));
+    }
+    let mut lecteur = reponse.body_mut().with_config().limit(16 * 1024 * 1024).reader();
+    let mut sortie = File::create(fichier).map_err(|e| e.to_string())?;
+    io::copy(&mut lecteur, &mut sortie).map_err(|e| format!("téléchargement interrompu : {e}"))?;
+    Ok(())
 }
 
 fn telecharger_verifie(
