@@ -51,6 +51,20 @@ class VideoVisionJobs
     }
 
     /**
+     * Finds an active (queued/uploading/running) job for a specific rendered MediaAssetEntity & mode.
+     */
+    public function findActiveForAsset(ConversationEntity $conversation, Id $assetId, string $mode): ?VideoVisionJobEntity
+    {
+        $existing = $this->em->getRepository(VideoVisionJobEntity::class)->findBy(
+            ['conversation' => $conversation, 'assetId' => $assetId->getValue(), 'mode' => $mode],
+            ['createdAt' => 'DESC'],
+            1,
+        );
+
+        return ($existing !== [] && $existing[0]->isActive()) ? $existing[0] : null;
+    }
+
+    /**
      * Enqueues (or returns existing active) video vision job for an attachment and schedules background execution.
      */
     public function enqueue(
@@ -60,6 +74,7 @@ class VideoVisionJobs
         string $mode = VideoVisionJobEntity::MODE_TRAINING,
         ?string $instructions = null,
         ?bool $persistentOverride = null,
+        ?Id $assetId = null,
     ): VideoVisionJobEntity {
         if ($attachment->getKind() !== 'video') {
             throw new RuntimeException('Cette pièce jointe n’est pas une vidéo.');
@@ -74,7 +89,13 @@ class VideoVisionJobs
             throw new RuntimeException('Aucun moteur de visionnage vidéo n’est configuré dans l’administration.');
         }
 
-        // Reuse any active job already running for the same attachment & mode (idempotent).
+        // Reuse any active job already running for the same asset or attachment & mode (idempotent).
+        if ($assetId !== null) {
+            $activeAssetJob = $this->findActiveForAsset($conversation, $assetId, $mode);
+            if ($activeAssetJob !== null) {
+                return $activeAssetJob;
+            }
+        }
         $existing = $this->em->getRepository(VideoVisionJobEntity::class)->findBy(
             ['conversation' => $conversation, 'attachment' => $attachment, 'mode' => $mode],
             ['createdAt' => 'DESC'],
@@ -98,6 +119,9 @@ class VideoVisionJobs
             persistent: $initialPersistent,
             instructions: $instructions,
         );
+        if ($assetId !== null) {
+            $job->linkAsset($assetId);
+        }
         $this->em->persist($job);
         $this->em->flush();
 
@@ -251,7 +275,14 @@ class VideoVisionJobs
             $job->markCompleted($result->structured, $result->markdown, $charged);
 
             // Cache dossier on attachment so all subsequent turns in this thread read it immediately.
-            $attachment->keepText(mb_convert_encoding($result->markdown, 'UTF-8', 'UTF-8'));
+            // In QA mode, preserve any existing training dossier on a creator's source video attachment.
+            if (
+                $job->getMode() !== VideoVisionJobEntity::MODE_QA
+                || $attachment->getText() === null
+                || trim($attachment->getText()) === ''
+            ) {
+                $attachment->keepText(mb_convert_encoding($result->markdown, 'UTF-8', 'UTF-8'));
+            }
             $this->em->flush();
 
             // Step 2 bridge: materialize completed `training` dossier into a real MediaAssetEntity
@@ -371,10 +402,74 @@ class VideoVisionJobs
             return "Visionnage terminé pour « {$title} »{$duration} : " . implode(', ', $parts) . '.' . $tail;
         }
 
+        if ($job->getMode() === VideoVisionJobEntity::MODE_QA && is_array($structured)) {
+            return self::formatQaCompletionNote($structured, $name, $job->getDurationMs());
+        }
+
         if ($job->getMode() === VideoVisionJobEntity::MODE_REFERENCE) {
             return "Fiche de référence terminée pour « {$name} » (plans, paroles, son, style visuel et rythme). Tu peux maintenant demander la création d’un film dans ce style.";
         }
 
         return "Analyse vidéo terminée pour « {$name} ». Demande-moi le compte rendu détaillé ou une suite précise.";
+    }
+
+    /**
+     * Renders a crisp, human-readable French QA summary posted directly in the chat thread
+     * so both the creator and the assistant immediately see score, verdict, and timestamped issues.
+     *
+     * @param array<string,mixed> $structured
+     */
+    public static function formatQaCompletionNote(array $structured, string $fallbackName, ?int $durationMs = null): string
+    {
+        $title = trim((string) ($structured['title'] ?? ''));
+        if ($title === '') {
+            $title = $fallbackName;
+        }
+        $score = max(0, min(100, (int) ($structured['overall_score'] ?? 0)));
+        $verdict = VideoVisionPrompts::qaVerdictLabel((string) ($structured['verdict'] ?? 'minor_fixes'));
+        $duration = $durationMs !== null ? ' (' . VideoVisionPrompts::msToClock($durationMs) . ')' : '';
+
+        $lines = [
+            "Contrôle qualité terminé pour « {$title} »{$duration} : {$score}/100 ({$verdict}).",
+        ];
+
+        $summary = trim((string) ($structured['summary'] ?? ''));
+        if ($summary !== '') {
+            $lines[] = $summary;
+        }
+
+        $issues = is_array($structured['issues'] ?? null)
+            ? array_values(array_filter($structured['issues'], 'is_array'))
+            : [];
+
+        if ($issues === []) {
+            $lines[] = 'Aucun défaut détecté sur l’image, la synchronisation voix off ou l’audio.';
+        } else {
+            $total = count($issues);
+            $lines[] = $total === 1 ? '1 point relevé :' : "{$total} points relevés :";
+            foreach (array_slice($issues, 0, 8) as $issue) {
+                $startMs = (int) ($issue['at_ms'] ?? 0);
+                $endMs = (int) ($issue['end_ms'] ?? 0);
+                $span = $endMs > $startMs
+                    ? VideoVisionPrompts::msToClock($startMs) . ' → ' . VideoVisionPrompts::msToClock($endMs)
+                    : VideoVisionPrompts::msToClock($startMs);
+                $sev = VideoVisionPrompts::qaSeverityLabel((string) ($issue['severity'] ?? 'minor'));
+                $cat = VideoVisionPrompts::qaCategoryLabel((string) ($issue['category'] ?? 'visual'));
+                $desc = trim((string) ($issue['description'] ?? ''));
+                $fix = trim((string) ($issue['fix_suggestion'] ?? ''));
+                $entry = "• {$span} [{$sev} · {$cat}] : {$desc}";
+                if ($fix !== '') {
+                    $entry .= " Correction : {$fix}";
+                }
+                $lines[] = $entry;
+            }
+            if ($total > 8) {
+                $more = $total - 8;
+                $lines[] = "Et {$more} autre" . ($more > 1 ? 's' : '') . ' point' . ($more > 1 ? 's' : '') . ' mineur' . ($more > 1 ? 's' : '') . '.';
+            }
+            $lines[] = 'Dis-moi si tu veux que je corrige ces points et relance le montage.';
+        }
+
+        return implode("\n", $lines);
     }
 }

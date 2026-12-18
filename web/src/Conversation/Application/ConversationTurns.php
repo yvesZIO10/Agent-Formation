@@ -1315,7 +1315,9 @@ class ConversationTurns
             },
             'import_media_to_project' => 'Importation de médias réels dans le projet vidéo…',
             'inspect_recorded_video' => 'Inspection visuelle de la vidéo enregistrée…',
-            'watch_video' => 'Lancement du moteur de visionnage vidéo…',
+            'watch_video' => ($input['mode'] ?? '') === 'qa'
+                ? 'Contrôle qualité vidéo et audio en cours…'
+                : 'Lancement du moteur de visionnage vidéo…',
             'import_video_url' => 'Importation de la vidéo depuis le lien…',
             'chrome_browser' => 'Pilotage de votre Chrome (groupe DemoBox)…',
             'edit_video' => 'Retouche de la vidéo et des effets visuels…',

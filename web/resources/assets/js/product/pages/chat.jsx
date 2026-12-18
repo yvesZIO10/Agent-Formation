@@ -3361,7 +3361,13 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     const videoJobBanner = activeVideoJobs.length > 0 ? (
         <div className="mb-2 grid gap-1.5" data-testid="chat-video-vision-banner">
             {activeVideoJobs.map((job) => {
-                const modeLabel = job.mode === 'training' ? 'Module de formation' : job.mode === 'reference' ? 'Référence de style' : 'Analyse vidéo';
+                const modeLabel = job.mode === 'training'
+                    ? 'Module de formation'
+                    : job.mode === 'reference'
+                        ? 'Référence de style'
+                        : job.mode === 'qa'
+                            ? 'Contrôle qualité'
+                            : 'Analyse vidéo';
                 return (
                     <div key={job.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-fill-1/70 px-3 py-2 text-xs">
                         <div className="flex min-w-0 items-center gap-2">

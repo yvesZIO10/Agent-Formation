@@ -54,16 +54,64 @@ final class VideoVisionPrompts
             return self::analyzePrompt($measures, $request->transcript, $extra, $nativeAudio);
         }
 
+        if ($request->mode === VideoVisionJobEntity::MODE_QA) {
+            return self::qaPrompt($measures, $request->transcript, $extra, $nativeAudio);
+        }
+
         return self::trainingPrompt($measures, $request->transcript, $extra, $nativeAudio);
     }
 
     /**
-     * Strict JSON Schema for `training` and `analyze` modes (compatible with OpenAI Responses `strict: true`).
+     * Strict JSON Schema for `training`, `analyze`, and `qa` modes (compatible with OpenAI Responses `strict: true`).
      *
      * @return array<string,mixed>
      */
     public static function jsonSchema(string $mode): array
     {
+        if ($mode === VideoVisionJobEntity::MODE_QA) {
+            return [
+                'type' => 'object',
+                'additionalProperties' => false,
+                'required' => [
+                    'title',
+                    'overall_score',
+                    'verdict',
+                    'summary',
+                    'sync_check',
+                    'visual_check',
+                    'audio_check',
+                    'issues',
+                    'strengths',
+                ],
+                'properties' => [
+                    'title' => ['type' => 'string'],
+                    'overall_score' => ['type' => 'integer'],
+                    'verdict' => ['type' => 'string', 'enum' => ['ready', 'minor_fixes', 'needs_rework']],
+                    'summary' => ['type' => 'string'],
+                    'sync_check' => ['type' => 'string'],
+                    'visual_check' => ['type' => 'string'],
+                    'audio_check' => ['type' => 'string'],
+                    'issues' => [
+                        'type' => 'array',
+                        'items' => [
+                            'type' => 'object',
+                            'additionalProperties' => false,
+                            'required' => ['at_ms', 'end_ms', 'severity', 'category', 'description', 'fix_suggestion'],
+                            'properties' => [
+                                'at_ms' => ['type' => 'integer'],
+                                'end_ms' => ['type' => 'integer'],
+                                'severity' => ['type' => 'string', 'enum' => ['critical', 'major', 'minor']],
+                                'category' => ['type' => 'string', 'enum' => ['sync', 'timing', 'visual', 'audio', 'subtitles', 'overlay', 'framing']],
+                                'description' => ['type' => 'string'],
+                                'fix_suggestion' => ['type' => 'string'],
+                            ],
+                        ],
+                    ],
+                    'strengths' => ['type' => 'array', 'items' => ['type' => 'string']],
+                ],
+            ];
+        }
+
         if ($mode === VideoVisionJobEntity::MODE_ANALYZE) {
             return [
                 'type' => 'object',
@@ -285,6 +333,10 @@ final class VideoVisionPrompts
      */
     public static function renderMarkdown(array $dossier, string $mode): string
     {
+        if ($mode === VideoVisionJobEntity::MODE_QA) {
+            return self::renderQaMarkdown($dossier);
+        }
+
         if ($mode === VideoVisionJobEntity::MODE_ANALYZE) {
             return self::renderAnalyzeMarkdown($dossier);
         }
@@ -517,6 +569,145 @@ final class VideoVisionPrompts
         }
 
         return implode("\n", $lines);
+    }
+
+    /** @param array<string,mixed> $dossier */
+    private static function renderQaMarkdown(array $dossier): string
+    {
+        $title = trim((string) ($dossier['title'] ?? 'Contrôle qualité vidéo'));
+        $score = max(0, min(100, (int) ($dossier['overall_score'] ?? 0)));
+        $verdict = self::qaVerdictLabel((string) ($dossier['verdict'] ?? 'minor_fixes'));
+
+        $lines = [
+            "# Contrôle qualité : {$title}",
+            '',
+            "**Note globale** : {$score}/100 ({$verdict})",
+        ];
+
+        $summary = trim((string) ($dossier['summary'] ?? ''));
+        if ($summary !== '') {
+            $lines[] = '';
+            $lines[] = $summary;
+        }
+
+        $checks = [
+            'Synchronisation image et voix' => trim((string) ($dossier['sync_check'] ?? '')),
+            'Qualité visuelle et cadrage' => trim((string) ($dossier['visual_check'] ?? '')),
+            'Qualité audio' => trim((string) ($dossier['audio_check'] ?? '')),
+        ];
+        $lines[] = '';
+        $lines[] = '## Bilan par axe';
+        foreach ($checks as $label => $text) {
+            if ($text !== '') {
+                $lines[] = "- **{$label}** : {$text}";
+            }
+        }
+
+        $issues = is_array($dossier['issues'] ?? null) ? array_values(array_filter($dossier['issues'], 'is_array')) : [];
+        $lines[] = '';
+        if ($issues === []) {
+            $lines[] = '## Défauts détectés';
+            $lines[] = 'Aucun défaut bloquant ou visuel détecté sur la durée de la vidéo.';
+        } else {
+            $lines[] = '## Défauts détectés (' . count($issues) . ')';
+            foreach ($issues as $issue) {
+                $start = self::msToClock((int) ($issue['at_ms'] ?? 0));
+                $endMs = (int) ($issue['end_ms'] ?? 0);
+                $span = $endMs > (int) ($issue['at_ms'] ?? 0)
+                    ? "{$start} → " . self::msToClock($endMs)
+                    : $start;
+                $sev = self::qaSeverityLabel((string) ($issue['severity'] ?? 'minor'));
+                $cat = self::qaCategoryLabel((string) ($issue['category'] ?? 'visual'));
+                $desc = trim((string) ($issue['description'] ?? ''));
+                $fix = trim((string) ($issue['fix_suggestion'] ?? ''));
+                $line = "- **{$span}** [{$sev} · {$cat}] : {$desc}";
+                if ($fix !== '') {
+                    $line .= " Correction : {$fix}";
+                }
+                $lines[] = $line;
+            }
+        }
+
+        $strengths = is_array($dossier['strengths'] ?? null)
+            ? array_values(array_filter(
+                array_map(static fn(mixed $s): string => is_string($s) ? trim($s) : '', $dossier['strengths']),
+                static fn(string $s): bool => $s !== '',
+            ))
+            : [];
+        if ($strengths !== []) {
+            $lines[] = '';
+            $lines[] = '## Points forts';
+            foreach ($strengths as $st) {
+                $lines[] = '- ' . trim($st);
+            }
+        }
+
+        return implode("\n", $lines);
+    }
+
+    public static function qaVerdictLabel(string $verdict): string
+    {
+        return match ($verdict) {
+            'ready' => 'Prête à diffuser',
+            'needs_rework' => 'À retravailler',
+            default => 'Corrections mineures conseillées',
+        };
+    }
+
+    public static function qaSeverityLabel(string $severity): string
+    {
+        return match ($severity) {
+            'critical' => 'Critique',
+            'major' => 'Majeur',
+            default => 'Mineur',
+        };
+    }
+
+    public static function qaCategoryLabel(string $category): string
+    {
+        return match ($category) {
+            'sync' => 'Synchro',
+            'timing' => 'Rythme / transitions',
+            'visual' => 'Visuel',
+            'audio' => 'Audio',
+            'subtitles' => 'Sous-titres',
+            'overlay' => 'Habillage / repères',
+            'framing' => 'Cadrage / zoom',
+            default => $category,
+        };
+    }
+
+    private static function qaPrompt(string $measures, string $transcript, string $extra, bool $nativeAudio): string
+    {
+        $audioNote = $nativeAudio
+            ? "Tu écoutes directement la piste audio native de la vidéo : vérifie la clarté de la voix off, les coupures, les silences anormaux, le volume relatif entre voix et musique ou son terrain, et la synchronisation exacte entre ce qui est dit et ce qui est affiché à l'écran."
+            : 'Transcription automatique : ' . (trim($transcript) === '' ? '(aucune)' : mb_substr(trim($transcript), 0, 50_000));
+
+        return <<<TXT
+            Tu es un directeur qualité vidéo exigeant et pragmatique. Ta mission : visionner et écouter l'intégralité de cette vidéo montée (tutoriel logiciel, vidéo 2D ou film) comme un vrai spectateur, puis rendre un rapport d'audit précis, factuel et directement actionnable.
+
+            Utilise le zoom temporel sur chaque transition, carton d'intro ou d'outro, apparition de texte, zoom caméra, sous-titre ou moment où l'image semble figée.
+            Ne devine rien et n'invente aucun défaut : si la vidéo est propre, dis-le clairement avec une note élevée et une liste `issues` vide ou courte.
+
+            Mesures exactes ffmpeg : {$measures}
+            {$audioNote}{$extra}
+
+            Vérifie systématiquement ces quatre axes :
+            1. Synchronisation image / voix (`sync`, `timing`) : ce que dit la voix correspond-il bien à l'action affichée au même instant ? Les cartons d'intro et de fin arrivent-ils au bon moment (jamais trop tôt sur une étape encore commentée) ? Y a-t-il des gels d'image trop longs, des coupes brutales ou des images noires ?
+            2. Lisibilité visuelle et cadrage (`visual`, `framing`) : les textes, menus, boutons et chiffres sont-ils nets et lisibles ? Y a-t-il un texte tronqué, qui déborde, ou qui se chevauche ? Les zooms cadrent-ils bien la zone utile ?
+            3. Sous-titres et habillage (`subtitles`, `overlay`) : les sous-titres suivent-ils la voix sans décalage ni coupure ? Y a-t-il un cadre, un badge ou une flèche mal placé ou parasite qui masque l'interface ?
+            4. Qualité audio (`audio`) : voix fluide et intelligible, pas de phrase coupée, pas de souffle ou saturation, bon équilibre si musique ou son ambiant.
+
+            Barème pour `overall_score` (0 à 100) et `verdict` :
+            - 85 à 100 (`ready`) : prête à être publiée aux apprenants, aucun défaut gênant.
+            - 60 à 84 (`minor_fixes`) : globalement bonne mais quelques retouches ciblées l'amélioreraient nettement.
+            - 0 à 59 (`needs_rework`) : défaut majeur de synchro, d'audio, de cadrage ou de texte qui nuit à la compréhension.
+
+            Règles de rédaction :
+            - Réponds en français clair, direct et naturel, au format JSON strict conforme au schéma.
+            - Donne pour chaque défaut dans `issues` les millisecondes exactes (`at_ms`, `end_ms`), la gravité (`critical`, `major`, `minor`), la catégorie, un constat précis et une `fix_suggestion` concrète.
+            - N'utilise pas de tiret cadratin dans tes textes et ne nomme aucun outil technique ni fournisseur d'IA.
+            TXT;
     }
 
     private static function trainingPrompt(string $measures, string $transcript, string $extra, bool $nativeAudio): string
