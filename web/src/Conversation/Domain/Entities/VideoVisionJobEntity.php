@@ -26,7 +26,8 @@ class VideoVisionJobEntity implements WorkspaceScoped
     public const MODE_TRAINING = 'training';
     public const MODE_REFERENCE = 'reference';
     public const MODE_ANALYZE = 'analyze';
-    public const MODES = [self::MODE_TRAINING, self::MODE_REFERENCE, self::MODE_ANALYZE];
+    public const MODE_QA = 'qa';
+    public const MODES = [self::MODE_TRAINING, self::MODE_REFERENCE, self::MODE_ANALYZE, self::MODE_QA];
 
     public const STATUS_QUEUED = 'queued';
     public const STATUS_UPLOADING = 'uploading';
@@ -389,9 +390,13 @@ class VideoVisionJobEntity implements WorkspaceScoped
                 : (is_array($structured['timeline'] ?? null) ? count($structured['timeline']) : null),
             'warnings_count' => is_array($structured['errors_and_pitfalls'] ?? null)
                 ? count($structured['errors_and_pitfalls'])
-                : (is_array($structured['findings'] ?? null) ? count($structured['findings']) : null),
+                : (is_array($structured['findings'] ?? null)
+                    ? count($structured['findings'])
+                    : (is_array($structured['issues'] ?? null) ? count($structured['issues']) : null)),
             'audio_cues_count' => is_array($structured['audio_highlights'] ?? null) ? count($structured['audio_highlights']) : null,
             'quiz_count' => is_array($structured['quiz'] ?? null) ? count($structured['quiz']) : null,
+            'qa_score' => is_numeric($structured['overall_score'] ?? null) ? (int) $structured['overall_score'] : null,
+            'qa_verdict' => is_string($structured['verdict'] ?? null) ? $structured['verdict'] : null,
             'asset_id' => $this->getAssetId(),
             'error' => $this->error,
             'created_at' => $this->createdAt->format(DateTimeInterface::ATOM),
