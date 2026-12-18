@@ -388,7 +388,7 @@ final class ExtensionCaptureIngestor
             'assets' => [],
         ], JSON_UNESCAPED_SLASHES);
 
-        if (!is_string($json) || $json === '' || strlen($json) > self::MAX_CURSOR_BYTES) {
+        if (!is_string($json) || strlen($json) > self::MAX_CURSOR_BYTES) {
             return null;
         }
 
