@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Lock, Sparkles } from 'lucide-react';
+import { IconLock as Lock, IconSparkles as Sparkles } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { useSession } from '../shell';
 import { Button } from './button';

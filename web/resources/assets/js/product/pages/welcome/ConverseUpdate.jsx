@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check } from 'lucide-react';
+import { IconCheck as Check } from '@tabler/icons-react';
 import { __ } from '../../../base/translate';
 import { cn } from '../../lib';
 import { BracketBadge, CornerBrackets } from './ConversePrimitives';
@@ -24,7 +24,7 @@ export function ConverseUpdate() {
 
     const tick = (text) => (
         <li className="grid grid-cols-[18px_minmax(0,1fr)] gap-3 text-sm leading-6 text-label-2 dark:text-label-2">
-            <Check className="mt-1 size-4 text-[#FA5D19]" aria-hidden />
+            <Check className="mt-1 size-4 text-[var(--ds-brand)]" aria-hidden />
             <span>{text}</span>
         </li>
     );
@@ -36,7 +36,7 @@ export function ConverseUpdate() {
                     <BracketBadge>{__('Always up to date')}</BracketBadge>
                     <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
                         {__('Your software changes?')}{' '}
-                        <span className="text-[#FA5D19]">{__('Your tutorials follow, on their own.')}</span>
+                        <span className="text-[var(--ds-brand)]">{__('Your tutorials follow, on their own.')}</span>
                     </h2>
                     <p className="max-w-xl text-sm leading-7 text-label-2 sm:text-base dark:text-label-2">
                         {__('At each new version, the agent replays your scenarios, finds the chapters whose screen changed and films only those again. Your teams keep the previous video until you validate.')}
@@ -53,26 +53,26 @@ export function ConverseUpdate() {
                         <CornerBrackets />
                         <div className="mb-4 flex items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.1em] text-label-2 dark:text-label-2">
                             <Bar w="38%" />
-                            <span>v12.1 <span className="text-[#FA5D19]">→ v12.2</span></span>
+                            <span>v12.1 <span className="text-[var(--ds-brand)]">→ v12.2</span></span>
                         </div>
                         <div className="relative grid gap-2">
                             {chapters.map(([time, w, changed], i) => (
                                 <div key={time} className={cn('relative flex h-10 items-center gap-3 overflow-hidden rounded-md border px-3', paper)}>
-                                    {changed && <span className="mini-late absolute inset-0 border-l-2 border-[#FA5D19] bg-[#FA5D19]/10" style={{ animationDelay: `${0.5 + i * 0.75}s` }} />}
+                                    {changed && <span className="mini-late absolute inset-0 border-l-2 border-[var(--ds-brand)] bg-[var(--ds-brand)]/10" style={{ animationDelay: `${0.5 + i * 0.75}s` }} />}
                                     <span className="relative w-8 font-mono text-[10px] text-label-2 dark:text-label-2">{time}</span>
                                     <span className="relative flex-1"><Bar w={w} /></span>
                                     <span
-                                        className={cn('mini-late relative font-mono text-[10px] uppercase tracking-[0.06em]', changed ? 'font-medium text-[#FA5D19]' : 'text-label-2 dark:text-label-2')}
+                                        className={cn('mini-late relative font-mono text-[10px] uppercase tracking-[0.06em]', changed ? 'font-medium text-[var(--ds-brand)]' : 'text-label-2 dark:text-label-2')}
                                         style={{ animationDelay: `${0.5 + i * 0.75}s` }}
                                     >
                                         {changed ? __('Filmed again') : __('Identical')}
                                     </span>
                                 </div>
                             ))}
-                            <span className="mini-scan pointer-events-none absolute inset-x-0 h-px bg-[#FA5D19] shadow-[0_0_12px_2px_rgba(250,93,25,0.55)]" />
+                            <span className="mini-scan pointer-events-none absolute inset-x-0 h-px bg-[var(--ds-brand)] shadow-[0_0_12px_2px_rgba(250,93,25,0.55)]" />
                         </div>
                         <div className="mini-late mt-4 border-t border-hairline pt-3 font-mono text-[10px] uppercase tracking-[0.08em] text-label-1 dark:border-white/[0.1] dark:text-white/90" style={{ animationDelay: '4.4s' }}>
-                            <span className="mr-2 inline-block size-1.5 bg-[#FA5D19]" />{__('2 chapters out of 5 filmed again')}
+                            <span className="mr-2 inline-block size-1.5 bg-[var(--ds-brand)]" />{__('2 chapters out of 5 filmed again')}
                         </div>
                     </div>
                 </div>

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Award, Copy, ExternalLink, FileDown, GraduationCap, Hash, MoreHorizontal, RotateCcw, Route, Search, ShieldCheck, ShieldX, User } from 'lucide-react';
+import { IconAward as Award, IconCopy as Copy, IconExternalLink as ExternalLink, IconFileDownload as FileDown, IconSchool as GraduationCap, IconHash as Hash, IconDots as MoreHorizontal, IconRotate as RotateCcw, IconRoute as Route, IconSearch as Search, IconShieldCheck as ShieldCheck, IconShieldX as ShieldX, IconUser as User } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, Forbidden, LoadError, Loading, PageHeader } from '../common';
@@ -260,7 +260,7 @@ export function MyCertificates() {
     const filtered = useMemo(() => rows.filter((c) => matchesCertificate(c, query)), [rows, query]);
 
     return (
-        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 gap-6 pb-10">
+        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 grid-cols-1 gap-6 pb-10">
             <div className="grid gap-1">
                 <h1
                     style={{ fontFamily: 'var(--font-editorial)' }}
@@ -310,7 +310,7 @@ export function MyCertificates() {
                                 const pdfReady = !c.revoked && c.pdf !== 'pending' && c.pdf !== 'failed';
                                 const pdfHref = `${base}/certificates/${c.id}/pdf`;
                                 return (
-                                    <li key={c.id}>
+                                    <li key={c.id} className="min-w-0">
                                         <ArtifactCard
                                             variant="certificate"
                                             href={pdfReady ? pdfHref : null}
@@ -326,9 +326,12 @@ export function MyCertificates() {
                                             bottomRightPill={!c.revoked && pdfReady ? 'PDF' : null}
                                             titleClamp={2}
                                             artwork={(
-                                                <div className="relative flex size-full items-center justify-center overflow-hidden bg-amber-100/60 p-4 dark:bg-amber-950/30">
-                                                    <div className="relative flex size-full flex-col items-center justify-between rounded-xl border border-amber-900/15 bg-surface px-4 py-3 text-center shadow-[0_6px_18px_-10px_rgba(120,53,15,0.28)] transition-transform duration-200 group-hover:-translate-y-0.5 dark:border-amber-200/15">
-                                                        <span className="inline-flex items-center gap-1 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-amber-700 dark:text-amber-300">
+                                                <div className="relative flex size-full items-center justify-center overflow-hidden bg-[var(--ds-tint-yellow-tile)] p-4">
+                                                    <div
+                                                        className="relative flex size-full flex-col items-center justify-between rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-2)] px-4 py-3 text-center"
+                                                        style={{ boxShadow: 'var(--ds-shadow-card-flat)' }}
+                                                    >
+                                                        <span className="inline-flex items-center gap-1 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ds-tint-yellow-fg)]">
                                                             <Award className="size-3" aria-hidden />
                                                             {`${c.kind === 'path' ? __('Path') : __('Course')}${c.kind === 'course' && c.version_number ? ` · v${c.version_number}` : ''}`}
                                                         </span>
@@ -347,7 +350,7 @@ export function MyCertificates() {
                                             actions={!c.revoked ? (
                                                 <DropdownMenu>
                                                     <DropdownMenuTrigger asChild>
-                                                        <IconButton size="xs" label={__('Actions')} className="bg-surface/90 shadow-xs backdrop-blur-sm hover:bg-surface">
+                                                        <IconButton size="xs" label={__('Actions')} className="bg-[var(--ds-surface-2)] hover:bg-[var(--ds-fill-ghost-hover)]">
                                                             <MoreHorizontal />
                                                         </IconButton>
                                                     </DropdownMenuTrigger>
@@ -393,7 +396,12 @@ function Preview({ src }) {
         return () => observer.disconnect();
     }, []);
     return (
-        <div ref={box} className="relative aspect-[297/210] w-full overflow-hidden rounded-lg border border-stroke bg-white shadow-[0_1px_2px_rgba(0,0,0,0.06)]" data-testid="certificate-preview">
+        <div
+            ref={box}
+            className="relative aspect-[297/210] w-full overflow-hidden rounded-lg bg-[var(--ds-surface-2)]"
+            style={{ boxShadow: 'var(--ds-shadow-card-flat)' }}
+            data-testid="certificate-preview"
+        >
             <iframe
                 title={__('Preview of the certificate')}
                 src={src}
@@ -435,7 +443,7 @@ function Template({ base, saved, defaults, onSaved }) {
         <Card className="p-5 sm:p-6" data-testid="certificate-template">
             <h2 className="text-lg font-semibold">{__('The template')}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{__('The logo and the colours come from the style of the company. A certificate keeps the template of the day it is delivered.')}</p>
-            <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            <div className="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
                 <div className="grid content-start gap-4">
                     <div className="grid gap-2">
                         <Label htmlFor="cert-title">{__('Title')}</Label>
@@ -457,18 +465,22 @@ function Template({ base, saved, defaults, onSaved }) {
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                         <Button busy={busy} onClick={save}>{__('Save the template')}</Button>
-                        <Button variant="ghost" onClick={() => setForm(defaults)}>{__('Provided text')}</Button>
+                        <Button variant="ghost" onClick={() => setForm(defaults)}>
+                            {document.documentElement.lang?.startsWith('en') ? 'Default text' : 'Texte par défaut'}
+                        </Button>
                     </div>
                 </div>
-                <div className="grid content-start gap-3">
-                    <div className="inline-flex h-9 items-center justify-self-start rounded-full bg-fill-1 p-0.5 text-sm" role="group" aria-label={__('Preview')}>
+                <div className="grid w-full max-w-[440px] content-start gap-2.5 lg:justify-self-end">
+                    <div className="inline-flex h-9 items-center justify-self-start rounded-[var(--ds-radius-base)] bg-[var(--ds-fill-secondary)] p-0.5 text-sm" role="group" aria-label={__('Preview')}>
                         {[['course', __('For a course')], ['path', __('For a path')]].map(([key, text]) => (
                             <button
                                 key={key}
                                 type="button"
                                 aria-pressed={kind === key}
                                 onClick={() => setKind(key)}
-                                className={kind === key ? 'h-8 rounded-full bg-surface px-3.5 font-medium text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'h-8 rounded-full px-3.5 text-label-2 hover:text-label-1'}
+                                className={kind === key
+                                    ? 'h-8 rounded-[var(--ds-radius-xs)] bg-[var(--ds-surface-2)] px-3.5 font-medium text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)]'
+                                    : 'h-8 rounded-[var(--ds-radius-xs)] px-3.5 text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]'}
                             >
                                 {text}
                             </button>

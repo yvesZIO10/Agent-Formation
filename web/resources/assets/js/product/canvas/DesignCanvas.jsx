@@ -3,7 +3,7 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Highlight from '@tiptap/extension-highlight';
 import { Placeholder } from '@tiptap/extensions';
-import { ImagePlus, Loader2 } from 'lucide-react';
+import { IconPhotoPlus as ImagePlus, IconLoader2 as Loader2 } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
 import { CommentMarks, commentMarksKey } from './comment-marks.js';

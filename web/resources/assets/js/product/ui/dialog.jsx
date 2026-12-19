@@ -1,24 +1,31 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { X } from 'lucide-react';
+import { IconX } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
+
+export { ModalShell } from '../components/ui/Overlays';
 
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
-const Overlay = () => <DialogPrimitive.Overlay className="motion-fade fixed inset-0 z-40 bg-black/40" />;
+const Overlay = () => (
+    <DialogPrimitive.Overlay
+        className="motion-fade fixed inset-0 z-40"
+        style={{ backgroundColor: 'var(--ds-scrim)' }}
+    />
+);
 
 function Close({ flush = false, className }) {
     return (
         <DialogPrimitive.Close
             className={cn(
-                'absolute rounded-md p-1 opacity-70 transition-colors hover:bg-fill-1 hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                flush ? 'right-4 top-5' : 'right-3 top-0',
+                'absolute inline-flex size-7 items-center justify-center rounded-[var(--ds-radius-base)] text-[var(--ds-text-secondary)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-border-strong)]',
+                flush ? 'right-4 top-4' : 'right-3 top-0',
                 className,
             )}
         >
-            <X className="size-4" />
+            <IconX size={16} stroke={1.5} aria-hidden="true" />
             <span className="sr-only">{__('Close')}</span>
         </DialogPrimitive.Close>
     );
@@ -30,24 +37,26 @@ export function DialogContent({ className, headerClassName, closeClassName, flus
             <Overlay />
             <DialogPrimitive.Content
                 onPointerDownOutside={(event) => {
-                    if (event.target?.closest?.('[data-testid="slash-menu"]')) {
+                    if (event.target?.closest?.('[data-testid="slash-menu"]') || event.target?.closest?.('[data-context-menu-tree="true"]')) {
                         event.preventDefault();
                     }
                 }}
                 onInteractOutside={(event) => {
-                    if (event.target?.closest?.('[data-testid="slash-menu"]')) {
+                    if (event.target?.closest?.('[data-testid="slash-menu"]') || event.target?.closest?.('[data-context-menu-tree="true"]')) {
                         event.preventDefault();
                     }
                 }}
                 className={cn(
-                    'fixed left-1/2 top-1/2 z-50 grid max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overscroll-contain motion-menu subtle-scroll rounded-xl bg-surface text-label-1 shadow-float ring-1 ring-stroke',
+                    'motion-menu subtle-scroll fixed left-1/2 top-1/2 z-50 grid max-h-[86dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overscroll-contain rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-popover)]',
                     flush ? 'gap-0 overflow-hidden p-0' : 'gap-4 overflow-y-auto scroll-rounded px-6 py-3',
                     className,
                 )}
             >
-                <div className={cn('grid gap-1', flush ? 'pl-5 pr-12 pt-5 pb-1' : 'pr-6', headerClassName)}>
-                    <DialogPrimitive.Title className="font-serif text-xl font-semibold">{title}</DialogPrimitive.Title>
-                    <DialogPrimitive.Description className={cn('text-sm text-muted-foreground', !description && 'sr-only')}>
+                <div className={cn('grid gap-1', flush ? 'pb-1 pl-5 pr-12 pt-5' : 'pr-8', headerClassName)}>
+                    <DialogPrimitive.Title className="font-sans text-[20px] font-semibold leading-[26px] tracking-[-0.01em] text-[var(--ds-text-primary)]">
+                        {title}
+                    </DialogPrimitive.Title>
+                    <DialogPrimitive.Description className={cn('text-[13.5px] leading-5 text-[var(--ds-text-secondary)]', !description && 'sr-only')}>
                         {description || title}
                     </DialogPrimitive.Description>
                 </div>
@@ -58,7 +67,6 @@ export function DialogContent({ className, headerClassName, closeClassName, flus
     );
 }
 
-/** The side panel of shadcn, on the same primitive. */
 export function SheetContent({ side = 'left', className, title, children }) {
     return (
         <DialogPrimitive.Portal>
@@ -66,8 +74,10 @@ export function SheetContent({ side = 'left', className, title, children }) {
             <DialogPrimitive.Content
                 aria-describedby={undefined}
                 className={cn(
-                    'fixed inset-y-0 z-50 flex w-full flex-col overflow-y-auto overscroll-contain subtle-scroll bg-popover text-popover-foreground shadow-lg',
-                    side === 'left' ? 'left-0 max-w-72 border-r border-border' : 'right-0 max-w-md border-l border-border',
+                    'subtle-scroll fixed inset-y-0 z-50 flex w-full flex-col overflow-y-auto overscroll-contain bg-[var(--ds-surface-popover)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-popover)]',
+                    side === 'left'
+                        ? 'left-0 max-w-72 border-r border-[var(--ds-border)]'
+                        : 'right-0 max-w-md border-l border-[var(--ds-border)]',
                     className,
                 )}
             >

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { Check, ChevronDown, ChevronUp, CreditCard, Mail, UsersRound } from 'lucide-react';
+import { IconCheck as Check, IconChevronDown as ChevronDown, IconChevronUp as ChevronUp, IconCreditCard as CreditCard, IconMail as Mail, IconUsersGroup as UsersRound } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { Field, FormError, LoadError, Loading, PageHeader } from '../common';
 import { api, canManage, clearActiveView, cn, dateOf, roleLabels, useResource, useSubmit } from '../lib';
@@ -146,12 +146,24 @@ export function Home() {
 
     return (
         <>
-            <PageHeader
-                title={__('Hello :name', { name: user.first_name })}
-                description={workspace.is_personal ? null : workspace.name}
-            >
-                {role && !workspace.is_personal && <Badge variant="outline">{roleLabels()[role]}</Badge>}
-            </PageHeader>
+            <header className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                <div className="min-w-[min(100%,14rem)] flex-1">
+                    <h1
+                        style={{ fontFamily: 'var(--font-editorial)' }}
+                        className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-[var(--ds-text-primary)]"
+                    >
+                        {__('Hello :name', { name: user.first_name })}
+                    </h1>
+                    {!workspace.is_personal && workspace.name && (
+                        <p className="mt-1 max-w-2xl text-[13.5px] leading-5 text-[var(--ds-text-secondary)]">{workspace.name}</p>
+                    )}
+                </div>
+                {role && !workspace.is_personal && (
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="outline">{roleLabels()[role]}</Badge>
+                    </div>
+                )}
+            </header>
             {/* The word of the company to its members, on their home (lot 6, palier 7, PR 5). */}
             {!workspace.is_personal && workspace.appearance?.welcome && (
                 <Card className="mb-6 whitespace-pre-line break-words border-l-4 border-l-primary px-4 py-3 text-sm" data-testid="company-welcome">

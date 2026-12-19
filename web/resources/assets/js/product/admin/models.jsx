@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Plus, RefreshCw, Search } from 'lucide-react';
+import { IconPlus as Plus, IconRefresh as RefreshCw, IconSearch as Search, IconSparkles as Sparkles } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, LoadError, Loading, PageHeader } from '../common';
@@ -177,8 +177,24 @@ function ModelDialog({ model, plans, onClose, reload }) {
     );
 }
 
-function Added({ models, plans, reload }) {
+function Added({ models, plans, reload, onOpenCatalog }) {
     const [editing, setEditing] = useState(null);
+
+    if (models.length === 0) {
+        return (
+            <EmptyState
+                icon={Sparkles}
+                title="Aucun modèle IA ajouté"
+                action={onOpenCatalog && (
+                    <Button variant="outline" onClick={onOpenCatalog}>
+                        {__('Catalog of OpenRouter')}
+                    </Button>
+                )}
+            >
+                Parcourez le catalogue OpenRouter pour ajouter des modèles disponibles dans vos plans.
+            </EmptyState>
+        );
+    }
 
     const planNames = (model) => {
         if (model.plans === null) {
@@ -353,7 +369,7 @@ export function Models() {
     return (
         <>
             <PageHeader title={__('AI models')} description={__('Claude, reached directly, and the models of OpenRouter you add. The plans then say which ones their companies see.')} />
-            <div className="no-scrollbar mb-4 flex max-w-full gap-1 overflow-x-auto rounded-lg bg-fill-1 p-1 sm:w-fit" role="tablist">
+            <div className="no-scrollbar mb-4 flex max-w-full gap-1 overflow-x-auto rounded-[var(--ds-radius-base)] bg-[var(--ds-fill-secondary)] p-0.5 sm:w-fit" role="tablist">
                 {[
                     ['added', `${__('Added models')} (${models.length})`],
                     ['catalog', __('Catalog of OpenRouter')],
@@ -366,7 +382,12 @@ export function Models() {
                         role="tab"
                         aria-selected={tab === key}
                         onClick={() => setTab(key)}
-                        className={cn('h-8 flex-1 shrink-0 whitespace-nowrap rounded-md px-3 text-sm transition-colors duration-150', tab === key ? 'bg-surface font-medium shadow-sm' : 'text-label-2 hover:text-label-1')}
+                        className={cn(
+                            'h-8 flex-1 shrink-0 whitespace-nowrap rounded-[var(--ds-radius-xs)] px-3 text-sm transition-colors duration-150',
+                            tab === key
+                                ? 'bg-[var(--ds-surface-2)] font-medium text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)]'
+                                : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
+                        )}
                     >
                         {label}
                     </button>
@@ -376,7 +397,7 @@ export function Models() {
                 <>
                     {loading && !data && <Loading />}
                     {error && <LoadError error={error} retry={reload} />}
-                    {data && <Added models={models} plans={plans} reload={reload} />}
+                    {data && <Added models={models} plans={plans} reload={reload} onOpenCatalog={() => setTab('catalog')} />}
                 </>
             )}
             {tab === 'catalog' && <Catalog reload={reload} />}

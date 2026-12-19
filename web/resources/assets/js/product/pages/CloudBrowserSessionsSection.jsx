@@ -1,23 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-    ArrowLeft,
-    ArrowRight,
-    Cloud,
-    CornerDownLeft,
-    Delete,
-    Eye,
-    EyeOff,
-    Globe,
-    KeyRound,
-    Loader2,
-    Lock,
-    Monitor,
-    RefreshCw,
-    ShieldCheck,
-    Trash2,
-    X,
-} from 'lucide-react';
+import { IconArrowLeft as ArrowLeft, IconArrowRight as ArrowRight, IconCloud as Cloud, IconCornerDownLeft as CornerDownLeft, IconBackspace as Delete, IconEye as Eye, IconEyeOff as EyeOff, IconWorld as Globe, IconKey as KeyRound, IconLoader2 as Loader2, IconLock as Lock, IconDeviceDesktop as Monitor, IconRefresh as RefreshCw, IconShieldCheck as ShieldCheck, IconTrash as Trash2, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, LoadError, Loading } from '../common';
@@ -31,6 +14,7 @@ import { ChromeTabCaptureDialog } from './ChromeTabCaptureDialog';
 
 export const statusMeta = (status) => ({
     active: { label: __('Active'), variant: 'success' },
+    ready: { label: __('Ready'), variant: 'success' },
     connecting: { label: __('Connecting'), variant: 'warning' },
     needs_reauth: { label: __('Reconnect required'), variant: 'warning' },
     expired: { label: __('Expired'), variant: 'default' },
@@ -496,7 +480,7 @@ export function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, ini
                                 <span
                                     className={cn(
                                         'size-2 shrink-0 rounded-full',
-                                        streamLoaded ? 'bg-emerald-500' : 'animate-pulse bg-amber-500',
+                                        streamLoaded ? 'bg-[var(--ds-green)]' : 'animate-pulse bg-[var(--ds-yellow)]',
                                     )}
                                     aria-hidden
                                 />
@@ -511,7 +495,7 @@ export function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, ini
                                     data-testid="cloud-browser-url"
                                     className="min-w-0 flex-1 bg-transparent text-xs text-label-1 outline-none placeholder:text-label-3"
                                 />
-                                <span className="hidden shrink-0 rounded bg-surface px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 ring-1 ring-emerald-500/20 dark:text-emerald-300 sm:inline-flex">
+                                <span className="hidden shrink-0 rounded bg-[var(--ds-green-bg)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--ds-green)] sm:inline-flex">
                                     {__('Live')}
                                 </span>
                             </form>
@@ -620,11 +604,14 @@ export function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, ini
                             onPaste={handleViewportPaste}
                             aria-label={__('Interactive cloud browser preview')}
                             data-testid="cloud-browser-viewport"
-                            className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-fill-1/60 p-2 outline-none dark:bg-black/40 sm:p-3"
+                            className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[var(--ds-surface-0)] p-2 outline-none sm:p-3"
                         >
                             {!streamLoaded && (
                                 <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 text-center">
-                                    <div className="flex size-11 items-center justify-center rounded-xl border border-hairline bg-surface shadow-sm">
+                                    <div
+                                        className="flex size-11 items-center justify-center rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-0)]"
+                                        style={{ boxShadow: 'var(--ds-shadow-card-flat)' }}
+                                    >
                                         <Loader2 className="size-5 animate-spin text-primary" aria-hidden />
                                     </div>
                                     <div className="grid gap-0.5">
@@ -634,7 +621,10 @@ export function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, ini
                                 </div>
                             )}
 
-                            <div className="relative inline-flex max-h-full max-w-full items-center justify-center overflow-hidden rounded-lg border border-hairline bg-surface shadow-sm">
+                            <div
+                                className="relative inline-flex max-h-full max-w-full items-center justify-center overflow-hidden rounded-lg bg-[var(--ds-surface-2)]"
+                                style={{ boxShadow: 'var(--ds-shadow-card-flat)' }}
+                            >
                                 {activeImageSrc && (
                                     <img
                                         ref={imgRef}
@@ -665,7 +655,10 @@ export function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, ini
                             </div>
 
                             {busy === 'capture' && (
-                                <div className="pointer-events-none absolute right-4 top-4 z-20 inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface/95 px-3 py-1.5 text-xs font-medium text-label-1 shadow-sm">
+                                <div
+                                    className="pointer-events-none absolute right-4 top-4 z-20 inline-flex items-center gap-1.5 rounded-full bg-[var(--ds-surface-popover)] px-3 py-1.5 text-xs font-medium text-[var(--ds-text-primary)]"
+                                    style={{ boxShadow: 'var(--ds-shadow-panel-sm)' }}
+                                >
                                     <Loader2 className="size-3.5 animate-spin text-primary" aria-hidden />
                                     {__('Encrypting session…')}
                                 </div>

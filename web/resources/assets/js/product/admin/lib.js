@@ -10,10 +10,14 @@ export const currencyCode = () => boot.currency || 'XOF';
 export const decimals = (code) => new Intl.NumberFormat('en', { style: 'currency', currency: code }).resolvedOptions().maximumFractionDigits;
 
 /** A price stored in minor units (cents, or francs for XOF). */
-export const price = (amount, code = currencyCode()) => new Intl.NumberFormat(document.documentElement.lang, {
-    style: 'currency',
-    currency: code,
-}).format((amount || 0) / 10 ** decimals(code));
+export const price = (amount, code = currencyCode()) => {
+    const safeCode = code || currencyCode();
+    const formatted = new Intl.NumberFormat(document.documentElement.lang || 'fr-FR', {
+        style: 'currency',
+        currency: safeCode,
+    }).format((amount || 0) / 10 ** decimals(safeCode));
+    return safeCode === 'XOF' ? formatted.replace(/\bF\s*CFA\b|FCFA/g, 'F CFA') : formatted;
+};
 
 export const billingCycleLabels = () => ({
     monthly: __('Monthly'),

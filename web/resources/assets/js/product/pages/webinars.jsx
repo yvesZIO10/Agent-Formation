@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import {
-    AlertCircle, ArrowLeft, BookOpen, Calendar, Check, CheckCircle2, ChevronDown, ChevronRight, Code2, Copy, Download, ExternalLink, FileText, Flame, Globe, GraduationCap, HelpCircle, Layers, LayoutGrid, Link2, List, Loader2, Lock, MessageCircle, MoreHorizontal, Pause, Play, Plus, Presentation, Radio, RefreshCw, Save, Settings, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, TrendingUp, Users, UsersRound,
-} from 'lucide-react';
+import { IconAlertCircle as AlertCircle, IconArrowLeft as ArrowLeft, IconBook as BookOpen, IconCalendar as Calendar, IconCheck as Check, IconCircleCheck as CheckCircle2, IconChevronDown as ChevronDown, IconChevronRight as ChevronRight, IconCode as Code2, IconCopy as Copy, IconDownload as Download, IconExternalLink as ExternalLink, IconFileText as FileText, IconFlame as Flame, IconWorld as Globe, IconSchool as GraduationCap, IconHelpCircle as HelpCircle, IconStack2 as Layers, IconLayoutGrid as LayoutGrid, IconLink as Link2, IconList as List, IconLoader2 as Loader2, IconLock as Lock, IconMessageCircle as MessageCircle, IconDots as MoreHorizontal, IconPlayerPause as Pause, IconPlayerPlay as Play, IconPlus as Plus, IconPresentation as Presentation, IconRadio as Radio, IconRefresh as RefreshCw, IconDeviceFloppy as Save, IconSettings as Settings, IconShieldCheck as ShieldCheck, IconAdjustmentsHorizontal as SlidersHorizontal, IconSparkles as Sparkles, IconTrash as Trash2, IconTrendingUp as TrendingUp, IconUsers as Users, IconUsersGroup as UsersRound } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ActionMenuButton, ConfirmDialog, EmptyState, Forbidden, LoadError, Loading, PageHeader, SideSubMenuLayout, useListTools } from '../common';
@@ -11,7 +9,18 @@ import { useSession } from '../shell';
 import { ArtifactCard, ArtifactSubToolbar } from '../ui/artifact-card';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogTrigger } from '../ui/dialog';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import {
+    AdaptiveContextMenu,
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+    MenuDivider,
+    MenuPanel,
+    MenuRowItem,
+    createContextAnchor,
+} from '../ui/dropdown-menu';
 import { IconButton } from '../ui/icon-button';
 import { Input, Label, Textarea } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
@@ -27,11 +36,14 @@ import { WebinarDeckConfigPanel } from './webinar-deck-config';
 
 const STATUS_META = () => ({
     draft: { label: __('Draft'), variant: 'default' },
+    published: { label: __('Active'), variant: 'success' },
     scheduled: { label: __('Active'), variant: 'success' },
     live: { label: __('Active'), variant: 'success' },
     ended: { label: __('Ended'), variant: 'outline' },
     archived: { label: __('Archived webinar'), variant: 'default' },
 });
+
+const isActiveAgentStatus = (status) => status === 'live' || status === 'scheduled' || status === 'published';
 
 const AGENT_MODE_META = () => ({
     sales: {
@@ -108,6 +120,17 @@ const LANGUAGE_LABELS = {
     it: 'Italiano',
     pt: 'Português',
     nl: 'Nederlands',
+};
+
+const normalizeLanguage = (raw) => {
+    const clean = String(raw || '').trim().toLowerCase().split(/[-_]/)[0];
+    return Object.prototype.hasOwnProperty.call(LANGUAGE_LABELS, clean) ? clean : 'fr';
+};
+
+const normalizeVoice = (raw) => {
+    const clean = String(raw || '').trim().toLowerCase();
+    const valid = VOICE_OPTIONS().map((o) => o.value);
+    return valid.includes(clean) ? clean : 'brise';
 };
 
 const DEFAULT_DEMO_PLAN = () => [
@@ -346,7 +369,7 @@ function ShareAgentDialog({ open, onOpenChange, workspaceId, webinar, onSaved, o
                     {tab === 'team' ? (
                         <>
                             {!isActive && (
-                                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/[0.07] px-3.5 py-2.5 text-xs text-label-1">
+                                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[color-mix(in_srgb,var(--ds-yellow)_28%,transparent)] bg-[var(--ds-yellow-bg)] px-3.5 py-2.5 text-xs text-label-1">
                                     <span className="min-w-0 flex-1">{__('This agent is currently a draft. Activate it so employees can launch it in 1 click.')}</span>
                                     <Button
                                         type="button"
@@ -717,6 +740,7 @@ export function Webinars() {
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [shareTarget, setShareTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
+    const [ctxMenu, setCtxMenu] = useState(null);
     const allowed = canSeeTeams(role);
     const { data, error, loading, reload } = useResource(
         () => (allowed ? api('GET', `/api/workspaces/${workspace.id}/webinars`) : null),
@@ -749,7 +773,7 @@ export function Webinars() {
         ? list
         : list.filter((w) => (w.agent_mode || 'sales') === modeFilter));
 
-    const activeCount = list.filter((w) => w.status === 'live' || w.status === 'scheduled').length;
+    const activeCount = list.filter((w) => isActiveAgentStatus(w.status)).length;
     const totalDemos = list.reduce((s, w) => s + (Number(w.attendees_count) || 0), 0);
     const totalHot = list.reduce((s, w) => s + (Number(w.hot_leads_count) || 0), 0);
     const scoredAgents = list.filter((w) => w.avg_score !== null && w.avg_score !== undefined);
@@ -848,65 +872,151 @@ export function Webinars() {
         );
     };
 
-    return (
-        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 gap-6 pb-10">
-            <div className="grid gap-3">
-                <h1
-                    style={{ fontFamily: 'var(--font-editorial)' }}
-                    className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
-                >
-                    {__('Live agents')}
-                </h1>
-
-                <ArtifactSubToolbar
-                    tabs={modeTabs}
-                    value={modeFilter}
-                    onChange={setModeFilter}
-                    ariaLabel={__('Filter by mode')}
-                    right={(
-                        <div className="flex items-center gap-1" data-testid="webinars-header-actions">
-                            <IconButton
-                                size="xs"
-                                label={viewMode === 'grid' ? __('List view') : __('Grid view')}
-                                tooltip="bottom"
-                                onClick={() => setViewMode((v) => (v === 'grid' ? 'list' : 'grid'))}
-                                data-testid="webinars-view-toggle"
-                            >
-                                {viewMode === 'grid' ? <List /> : <LayoutGrid />}
-                            </IconButton>
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <IconButton
-                                        size="xs"
-                                        label={__('New live agent')}
-                                        tooltip="bottom"
-                                        data-testid="webinars-new-menu"
-                                        className="ml-0.5 bg-label-1 text-surface hover:bg-label-1/90 hover:text-surface"
-                                    >
-                                        <Plus />
-                                    </IconButton>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="w-auto min-w-[13.5rem]">
-                                    <DropdownMenuItem
-                                        className="whitespace-nowrap"
-                                        data-testid="draft-webinar-agent-btn"
-                                        onSelect={() => navigate('/app/chat', { state: { creationMode: 'webinar', draft: __('Prepare a live AI agent for: ') } })}
-                                    >
-                                        <MessageCircle /><span>{__('Create with AI')}</span>
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem
-                                        className="whitespace-nowrap"
-                                        data-testid="new-webinar-btn"
-                                        onSelect={() => setCreateOpen(true)}
-                                    >
-                                        <Settings /><span>{__('Set up manually')}</span>
-                                    </DropdownMenuItem>
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        </div>
-                    )}
+    const renderAgentMenuPanel = (w, close) => {
+        if (!w) return null;
+        const isOnboarding = (w.agent_mode || 'sales') === 'onboarding';
+        const isWebinarMode = (w.agent_mode || 'sales') === 'webinar';
+        const isInternalOnly = w.visibility === 'workspace';
+        const isLive = w.status === 'live' || w.status === 'scheduled';
+        return (
+            <MenuPanel minWidth={216}>
+                <MenuRowItem
+                    icon={Play}
+                    label={__('Test live')}
+                    onClick={() => {
+                        close();
+                        navigate(`/app/webinars/${w.id}/rehearsal`);
+                    }}
                 />
-            </div>
+                <MenuRowItem
+                    icon={Settings}
+                    label={__('Configure')}
+                    onClick={() => {
+                        close();
+                        navigate(`/app/webinars/${w.id}`);
+                    }}
+                />
+                <MenuRowItem
+                    icon={Users}
+                    label={__('Share with team')}
+                    data-testid={`webinar-list-share-${w.id}`}
+                    onClick={() => {
+                        close();
+                        setShareTarget(w);
+                    }}
+                />
+                <MenuRowItem
+                    icon={Copy}
+                    label={__('Duplicate')}
+                    onClick={() => {
+                        close();
+                        duplicate(w.id);
+                    }}
+                />
+                {!isInternalOnly && w.public_url && (
+                    <MenuRowItem
+                        icon={Link2}
+                        label={__('Copy public link')}
+                        onClick={() => {
+                            close();
+                            if (!isLive) {
+                                toast.warning(__('Link copied — activate this agent before sharing it.'));
+                            } else {
+                                toast.success(__('Link copied.'));
+                            }
+                            navigator.clipboard?.writeText(w.public_url).catch(() => {});
+                        }}
+                    />
+                )}
+                {!isInternalOnly && isLive && w.public_path && (
+                    <MenuRowItem
+                        icon={ExternalLink}
+                        label={
+                            isOnboarding
+                                ? __('Open onboarding page')
+                                : isWebinarMode
+                                    ? __('Open webinar page')
+                                    : __('Open demo page')
+                        }
+                        onClick={() => {
+                            close();
+                            window.open(w.public_path, '_blank', 'noopener,noreferrer');
+                        }}
+                    />
+                )}
+                <MenuDivider />
+                <MenuRowItem
+                    icon={Trash2}
+                    danger
+                    label={__('Delete')}
+                    data-testid={`webinar-list-delete-${w.id}`}
+                    onClick={() => {
+                        close();
+                        setDeleteTarget(w);
+                    }}
+                />
+            </MenuPanel>
+        );
+    };
+
+    return (
+        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 grid-cols-1 gap-6 pb-10">
+            <h1
+                style={{ fontFamily: 'var(--font-editorial)' }}
+                className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
+            >
+                {__('Live agents')}
+            </h1>
+
+            <ArtifactSubToolbar
+                className="-mt-3"
+                tabs={modeTabs}
+                value={modeFilter}
+                onChange={setModeFilter}
+                ariaLabel={__('Filter by mode')}
+                right={(
+                    <div className="flex items-center gap-1" data-testid="webinars-header-actions">
+                        <IconButton
+                            size="xs"
+                            label={viewMode === 'grid' ? __('List view') : __('Grid view')}
+                            tooltip="bottom"
+                            onClick={() => setViewMode((v) => (v === 'grid' ? 'list' : 'grid'))}
+                            data-testid="webinars-view-toggle"
+                        >
+                            {viewMode === 'grid' ? <List /> : <LayoutGrid />}
+                        </IconButton>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <IconButton
+                                    size="xs"
+                                    label={__('New live agent')}
+                                    tooltip="bottom"
+                                    data-testid="webinars-new-menu"
+                                    className="ml-0.5 bg-label-1 text-surface hover:bg-label-1/90 hover:text-surface"
+                                >
+                                    <Plus />
+                                </IconButton>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-auto min-w-[13.5rem]">
+                                <DropdownMenuItem
+                                    className="whitespace-nowrap"
+                                    data-testid="draft-webinar-agent-btn"
+                                    onSelect={() => navigate('/app/chat', { state: { creationMode: 'webinar', draft: __('Prepare a live AI agent for: ') } })}
+                                >
+                                    <MessageCircle /><span>{__('Create with AI')}</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    className="whitespace-nowrap"
+                                    data-testid="new-webinar-btn"
+                                    onSelect={() => setCreateOpen(true)}
+                                >
+                                    <Settings /><span>{__('Set up manually')}</span>
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
+                )}
+            />
 
             <CreateDemoAgentDialog
                 workspace={workspace}
@@ -976,12 +1086,12 @@ export function Webinars() {
                                 const ModeIcon = mMeta.icon;
                                 const isOnboarding = (w.agent_mode || 'sales') === 'onboarding';
                                 const isWebinarMode = (w.agent_mode || 'sales') === 'webinar';
-                                const isLive = w.status === 'live' || w.status === 'scheduled';
+                                const isLive = isActiveAgentStatus(w.status);
                                 const wash = isOnboarding
-                                    ? 'bg-emerald-100/65 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200'
+                                    ? 'bg-[var(--ds-tint-aqua-tile)] text-[var(--ds-tint-aqua-fg)]'
                                     : isWebinarMode
-                                        ? 'bg-violet-100/65 text-violet-800 dark:bg-violet-950/30 dark:text-violet-200'
-                                        : 'bg-orange-100/65 text-orange-800 dark:bg-orange-950/30 dark:text-orange-200';
+                                        ? 'bg-[var(--ds-tint-violet-tile)] text-[var(--ds-tint-violet-fg)]'
+                                        : 'bg-[var(--ds-tint-orange-tile)] text-[var(--ds-tint-orange-fg)]';
                                 const countPill = isOnboarding
                                     ? __(':n learner(s)', { n: w.registrations_count })
                                     : isWebinarMode
@@ -989,7 +1099,7 @@ export function Webinars() {
                                         : __(':n lead(s)', { n: w.registrations_count });
 
                                 return (
-                                    <li key={w.id}>
+                                    <li key={w.id} className="min-w-0">
                                         <ArtifactCard
                                             variant="live"
                                             to={`/app/webinars/${w.id}`}
@@ -1003,7 +1113,7 @@ export function Webinars() {
                                                 w.agent_name || mMeta.defaultAgent,
                                                 __(':min min', { min: w.duration_min }),
                                             ]}
-                                            titleClamp={2}
+                                            titleClamp={1}
                                             artwork={(
                                                 <div className={cn('relative flex size-full flex-col items-center justify-center gap-2.5 overflow-hidden p-5 text-center', wash)}>
                                                     <span
@@ -1015,7 +1125,7 @@ export function Webinars() {
                                                         }}
                                                     />
                                                     {/* Minimalist voice waveform / slide miniature */}
-                                                    <div className="relative flex items-center gap-2 rounded-xl border border-black/[0.06] bg-surface/90 px-3.5 py-2 shadow-2xs backdrop-blur-sm dark:border-white/[0.08]">
+                                                    <div className="relative flex items-center gap-2 rounded-xl border border-[var(--ds-border-tile)] bg-[var(--ds-surface-2)] px-3.5 py-2 shadow-[var(--ds-shadow-tile)]">
                                                         <ModeIcon className="size-4 shrink-0" aria-hidden />
                                                         <span className="text-xs font-medium text-label-1">{w.agent_name || mMeta.defaultAgent}</span>
                                                         <span className="flex items-end gap-[2px] pl-1" aria-hidden>
@@ -1035,7 +1145,7 @@ export function Webinars() {
                                                     )}
                                                 </div>
                                             )}
-                                            actions={renderAgentMenu(w, 'bg-surface/90 shadow-xs backdrop-blur-sm hover:bg-surface')}
+                                            menuContent={(close) => renderAgentMenuPanel(w, close)}
                                         />
                                     </li>
                                 );
@@ -1052,10 +1162,11 @@ export function Webinars() {
                                     const ModeIcon = mMeta.icon;
                                     const isOnboarding = (w.agent_mode || 'sales') === 'onboarding';
                                     const isWebinarMode = (w.agent_mode || 'sales') === 'webinar';
-                                    const isLive = w.status === 'live' || w.status === 'scheduled';
+                                    const isLive = isActiveAgentStatus(w.status);
                                     return (
                                         <li
                                             key={w.id}
+                                            onContextMenu={(e) => setCtxMenu({ agent: w, anchor: createContextAnchor(e) })}
                                             className="group flex min-h-[54px] min-w-0 items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-fill-1/60"
                                         >
                                             <Link to={`/app/webinars/${w.id}`} className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden">
@@ -1100,6 +1211,9 @@ export function Webinars() {
                     )}
                 </div>
             )}
+            <AdaptiveContextMenu anchor={ctxMenu?.anchor || null} onClose={() => setCtxMenu(null)}>
+                {renderAgentMenuPanel(ctxMenu?.agent || null, () => setCtxMenu(null))}
+            </AdaptiveContextMenu>
             <Dialog open={Boolean(deleteTarget)} onOpenChange={(v) => !v && setDeleteTarget(null)}>
                 <DialogContent
                     title={__('Delete this live agent?')}
@@ -1331,23 +1445,24 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
 
     const isOnboarding = (webinar?.agent_mode || 'sales') === 'onboarding';
     const isWebinar = (webinar?.agent_mode || 'sales') === 'webinar';
-    const report = data?.data ?? null;
-    const topObjections = report?.top_objections ?? [];
-    const topQuestions = report?.top_questions ?? [];
-    const stepDropoff = report?.step_dropoff ?? [];
-    const slideRetention = report?.slide_retention ?? [];
-    const webinarQuestions = report?.webinar_questions ?? [];
-    const metrics = report?.metrics ?? {
-        registrations: webinar.registrations_count ?? 0,
-        attendees: webinar.attendees_count ?? 0,
+    const report = data?.data && typeof data.data === 'object' ? data.data : null;
+    const topObjections = Array.isArray(report?.top_objections) ? report.top_objections : [];
+    const topQuestions = Array.isArray(report?.top_questions) ? report.top_questions : [];
+    const stepDropoff = Array.isArray(report?.step_dropoff) ? report.step_dropoff : [];
+    const slideRetention = Array.isArray(report?.slide_retention) ? report.slide_retention : [];
+    const webinarQuestions = Array.isArray(report?.webinar_questions) ? report.webinar_questions : [];
+    const metrics = {
+        registrations: webinar?.registrations_count ?? 0,
+        attendees: webinar?.attendees_count ?? 0,
         visit_to_demo_rate: 0,
         hot_leads: 0,
         engaged_demos: 0,
         links_opened: 0,
         avg_duration_min: 0,
         avg_score: null,
+        ...(report?.metrics && typeof report.metrics === 'object' ? report.metrics : {}),
     };
-    const funnel = report?.funnel ?? {
+    const funnel = {
         page_visits: 0,
         form_started: 0,
         leads_captured: 0,
@@ -1355,18 +1470,20 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
         engaged_demos: 0,
         links_shared: 0,
         links_opened: 0,
+        ...(report?.funnel && typeof report.funnel === 'object' ? report.funnel : {}),
     };
-    const scoreMix = report?.score_mix ?? {
+    const scoreMix = {
         hot: 0,
         warm: 0,
         cold: 0,
         unscored: 0,
         scored: 0,
         avg_score: null,
-        hot_threshold: webinar.hot_score_threshold ?? 70,
+        hot_threshold: webinar?.hot_score_threshold ?? 70,
+        ...(report?.score_mix && typeof report.score_mix === 'object' ? report.score_mix : {}),
     };
 
-    const funnelSteps = isOnboarding
+    const funnelSteps = (isOnboarding
         ? [
             { key: 'leads_captured', label: __('Learners enrolled'), hint: __('Launched from Catalogue, course or link'), count: funnel.leads_captured },
             { key: 'demos', label: __('Sessions started'), hint: __('Joined the live onboarding instructor'), count: funnel.demos },
@@ -1390,10 +1507,10 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                 { key: 'engaged_demos', label: __('Engaged demos'), hint: __('2+ minutes or active Q&A'), count: funnel.engaged_demos },
                 { key: 'links_shared', label: __('Smart links shared'), hint: __('Sent by the agent during the call'), count: funnel.links_shared },
                 { key: 'links_opened', label: __('Smart links opened'), hint: __('Clicked by the prospect'), count: funnel.links_opened },
-            ];
+            ]).map((s) => ({ ...s, count: Number(s.count) || 0 }));
     const maxFunnel = Math.max(1, ...funnelSteps.map((s) => s.count));
 
-    const registrants = report?.registrants ?? [];
+    const registrants = Array.isArray(report?.registrants) ? report.registrants : [];
     const filteredLeads = registrants.filter((r) => {
         if (tierFilter === 'all') return true;
         return r.qualification_tier === tierFilter;
@@ -1591,7 +1708,7 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                             <ul className="grid gap-1.5">
                                 {topQuestions.slice(0, 6).map((q, idx) => (
                                     <li key={idx} className="rounded-lg border border-hairline bg-fill-1/40 px-3 py-2 text-xs text-label-2">
-                                        {q}
+                                        {typeof q === 'string' ? q : (q?.question || q?.label || '')}
                                     </li>
                                 ))}
                             </ul>
@@ -1954,9 +2071,9 @@ export function WebinarStudio() {
             duration_min: String(webinar.duration_min || 15),
             timezone: webinar.timezone || 'Europe/Paris',
             max_seats: webinar.max_seats ? String(webinar.max_seats) : '',
-            voice: webinar.voice || 'brise',
+            voice: normalizeVoice(webinar.voice),
             agent_name: webinar.agent_name || (webinar.agent_mode === 'onboarding' ? 'Alex' : webinar.agent_mode === 'webinar' ? 'Clara' : 'Aria'),
-            language: webinar.language || 'fr',
+            language: normalizeLanguage(webinar.language),
             product_url: webinar.product_url || '',
             live_demo_config: {
                 target_url: webinar.live_demo_config?.target_url || webinar.product_url || '',
@@ -2129,7 +2246,7 @@ export function WebinarStudio() {
         || JSON.stringify(meta.live_polls) !== JSON.stringify(savedMeta.live_polls)
         || JSON.stringify(meta.smart_links) !== JSON.stringify(savedMeta.smart_links)
     ));
-    const isActive = webinar && (webinar.status === 'live' || webinar.status === 'scheduled');
+    const isActive = Boolean(webinar && isActiveAgentStatus(webinar.status));
     const studioMode = meta?.agent_mode || webinar?.agent_mode || 'sales';
     const studioModeMeta = modeMetaOf(studioMode);
     const StudioModeIcon = studioModeMeta.icon;
@@ -2346,11 +2463,11 @@ export function WebinarStudio() {
                                     </div>
                                     <div className="grid gap-2">
                                         <Label>{__('Primary language')}</Label>
-                                        <Select value={meta.language} onValueChange={(language) => setMeta((m) => ({ ...m, language }))} options={LANGUAGE_OPTIONS()} />
+                                        <Select value={normalizeLanguage(meta.language)} onValueChange={(language) => setMeta((m) => ({ ...m, language }))} options={LANGUAGE_OPTIONS()} />
                                     </div>
                                     <div className="grid gap-2">
                                         <Label>{__('Voice')}</Label>
-                                        <Select value={meta.voice} onValueChange={(voice) => setMeta((m) => ({ ...m, voice }))} options={VOICE_OPTIONS()} />
+                                        <Select value={normalizeVoice(meta.voice)} onValueChange={(voice) => setMeta((m) => ({ ...m, voice }))} options={VOICE_OPTIONS()} />
                                     </div>
                                     <div className="grid gap-2">
                                         <Label>{__('Target duration (min)')}</Label>
@@ -2434,10 +2551,10 @@ export function WebinarStudio() {
                             {/* Single unified save bar: rests quietly at bottom when clean, floats sticky only when dirty */}
                             <div
                                 className={cn(
-                                    'flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 transition-shadow',
+                                    'flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-shadow',
                                     agentFieldsDirty
-                                        ? 'sticky bottom-3 z-20 border-stroke bg-surface/95 shadow-float backdrop-blur-sm'
-                                        : 'border-hairline bg-fill-1/40',
+                                        ? 'sticky bottom-3 z-20 rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] shadow-[var(--ds-shadow-composer)]'
+                                        : 'rounded-lg border border-hairline bg-fill-1/40',
                                 )}
                                 data-testid="demo-agent-savebar"
                             >

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { EyeOff, Flag, ShieldCheck, Star } from 'lucide-react';
+import { IconEyeOff as EyeOff, IconFlag as Flag, IconShieldCheck as ShieldCheck, IconStar as Star } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -218,7 +218,7 @@ export function ModerationPanel({ data, error, loading, reload, path, onQueueCha
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {queue && (
-                <div className="grid max-w-3xl gap-4">
+                <div className="grid min-w-0 grid-cols-1 gap-4">
                     <div role="tablist" aria-label={__('To moderate')} className="flex gap-1 border-b border-hairline">
                         {tabs.map(([key, label, n]) => (
                             <button

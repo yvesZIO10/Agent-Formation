@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowRight, Database, FileText, FileVideo, Globe, Lightbulb, MessageCircleQuestion, Presentation, Sheet, Sparkles } from 'lucide-react';
+import { IconArrowRight as ArrowRight, IconDatabase as Database, IconFileText as FileText, IconVideo as FileVideo, IconWorld as Globe, IconBulb as Lightbulb, IconMessageQuestion as MessageCircleQuestion, IconPresentation as Presentation, IconTable as Sheet, IconSparkles as Sparkles } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, Forbidden, LoadError, Loading, PageHeader } from '../common';
@@ -14,39 +14,42 @@ import { FilmStyleGallery } from './StyleGallery';
 const icons = { FileText, Sheet, Presentation, Database, Globe };
 
 const SOFTWARE_WASH = {
-    Word: 'bg-sky-100/75 text-sky-700 dark:bg-sky-950/35 dark:text-sky-300',
-    Excel: 'bg-emerald-100/70 text-emerald-700 dark:bg-emerald-950/35 dark:text-emerald-300',
-    PowerPoint: 'bg-orange-100/70 text-orange-700 dark:bg-orange-950/35 dark:text-orange-300',
-    Access: 'bg-rose-100/70 text-rose-700 dark:bg-rose-950/35 dark:text-rose-300',
+    Word: 'bg-[var(--ds-tint-blue-tile)] text-[var(--ds-tint-blue-fg)]',
+    Excel: 'bg-[var(--ds-tint-aqua-tile)] text-[var(--ds-tint-aqua-fg)]',
+    PowerPoint: 'bg-[var(--ds-tint-orange-tile)] text-[var(--ds-tint-orange-fg)]',
+    Access: 'bg-[var(--ds-danger-bg)] text-[var(--ds-danger)]',
 };
 
 /** Two-sheet paper miniature for prompt templates, examples, and employee questions. */
-function PromptPaperArtwork({ icon: Icon, title, text, phrasings = [], wash = 'bg-violet-100/65 text-violet-700 dark:bg-violet-950/30 dark:text-violet-300' }) {
+function PromptPaperArtwork({ icon: Icon, title, text, phrasings = [], wash = 'bg-[var(--ds-tint-violet-tile)] text-[var(--ds-tint-violet-fg)]' }) {
     return (
         <div className={cn('relative size-full overflow-hidden', wash)}>
             <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-7 top-4 bottom-[-14px] origin-bottom-left rotate-[-2deg] rounded-t-xl border border-black/[0.05] bg-surface/65 shadow-2xs dark:border-white/[0.06] dark:bg-surface/40"
+                className="pointer-events-none absolute inset-x-7 top-4 bottom-[-14px] origin-bottom-left rotate-[-2deg] rounded-t-xl border border-[var(--ds-border-tile)] bg-[var(--ds-surface-2)] opacity-65"
             />
-            <div className="relative mx-5 mt-4 flex h-[calc(100%-8px)] flex-col overflow-hidden rounded-t-xl border border-black/[0.07] bg-surface px-4 pt-3.5 pb-4 text-left shadow-[0_6px_20px_-10px_rgba(15,23,42,0.18)] transition-transform duration-200 group-hover:-translate-y-0.5 dark:border-white/[0.08]">
+            <div
+                className="relative mx-5 mt-4 flex h-[calc(100%-8px)] flex-col overflow-hidden rounded-t-xl border border-[var(--ds-border-tile)] bg-[var(--ds-surface-2)] px-4 pt-3.5 pb-4 text-left"
+                style={{ boxShadow: 'var(--ds-shadow-tile)' }}
+            >
                 <div className="mb-1.5 flex items-center gap-1.5">
-                    {Icon && <Icon className="size-3.5 shrink-0 text-label-3" aria-hidden />}
+                    {Icon && <Icon className="size-3.5 shrink-0 text-[var(--ds-text-muted)]" stroke={1.5} aria-hidden />}
                     <p
                         style={{ fontFamily: 'var(--font-editorial)' }}
-                        className="line-clamp-1 text-[12.5px] font-semibold leading-snug text-label-1"
+                        className="line-clamp-1 text-[12.5px] font-semibold leading-snug text-[var(--ds-text-primary)]"
                     >
                         {title}
                     </p>
                 </div>
                 {text && (
-                    <p className="line-clamp-4 text-[10px] leading-[1.45] text-label-2">
+                    <p className="line-clamp-4 text-[10px] leading-[1.45] text-[var(--ds-text-secondary)]">
                         {text}
                     </p>
                 )}
                 {phrasings.length > 0 && (
                     <div className="mt-1 grid gap-1 overflow-hidden">
                         {phrasings.slice(0, 3).map((p) => (
-                            <p key={p} className="truncate text-[9.5px] italic leading-[1.4] text-label-2/90">
+                            <p key={p} className="truncate text-[9.5px] italic leading-[1.4] text-[var(--ds-text-secondary)]">
                                 « {p} »
                             </p>
                         ))}
@@ -54,7 +57,7 @@ function PromptPaperArtwork({ icon: Icon, title, text, phrasings = [], wash = 'b
                 )}
                 <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-surface via-surface/85 to-transparent"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[var(--ds-surface-2)] via-[var(--ds-surface-2)]/85 to-transparent"
                 />
             </div>
         </div>
@@ -89,7 +92,7 @@ function AskedCard({ group, busy, onPrimary, actions }) {
     ].filter(Boolean);
 
     return (
-        <li data-testid="asked-group">
+        <li className="min-w-0" data-testid="asked-group">
             <ArtifactCard
                 variant="course"
                 title={group.question}
@@ -104,7 +107,7 @@ function AskedCard({ group, busy, onPrimary, actions }) {
                         title={group.question}
                         phrasings={group.phrasings}
                         text={group.phrasings.length === 0 ? __('When the assistant does not find the answer in your courses, the question comes here: an idea of tutorial.') : null}
-                        wash="bg-amber-100/65 text-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
+                        wash="bg-[var(--ds-tint-yellow-tile)] text-[var(--ds-tint-yellow-fg)]"
                     />
                 )}
                 notice={<div className="flex flex-wrap gap-1.5 pt-1">{actions(busy)}</div>}
@@ -221,8 +224,8 @@ export function Inspiration() {
     }
 
     return (
-        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 gap-6 pb-10">
-            <div className="grid gap-3">
+        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 grid-cols-1 gap-6 pb-10">
+            <div className="grid min-w-0 grid-cols-1 gap-3">
                 <h1
                     style={{ fontFamily: 'var(--font-editorial)' }}
                     className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
@@ -244,7 +247,7 @@ export function Inspiration() {
             {tab === 'examples' && (
                 <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
                     {examples().map((e) => (
-                        <li key={e.title}>
+                        <li key={e.title} className="min-w-0">
                             <ArtifactCard
                                 variant="course"
                                 title={e.title}
@@ -252,7 +255,7 @@ export function Inspiration() {
                                 hoverBadge={(
                                     <>
                                         {__('Start a request from it')}
-                                        <ArrowRight className="size-3" aria-hidden />
+                                        <ArrowRight className="size-3" stroke={1.5} aria-hidden />
                                     </>
                                 )}
                                 metaParts={[__('Example')]}
@@ -262,7 +265,7 @@ export function Inspiration() {
                                         icon={Lightbulb}
                                         title={e.title}
                                         text={e.text}
-                                        wash="bg-sky-100/65 text-sky-700 dark:bg-sky-950/30 dark:text-sky-300"
+                                        wash="bg-[var(--ds-tint-blue-tile)] text-[var(--ds-tint-blue-fg)]"
                                     />
                                 )}
                             />
@@ -280,9 +283,9 @@ export function InspirationButton({ onClick }) {
         <button
             type="button"
             onClick={onClick}
-            className="mx-auto flex h-9 items-center gap-1.5 rounded-full bg-warning/10 px-4 text-sm text-warning transition-colors duration-150 hover:bg-warning/15 [&_svg]:size-4"
+            className="mx-auto flex h-9 items-center gap-1.5 rounded-full bg-[var(--ds-yellow-bg)] px-4 text-sm text-[var(--ds-yellow)] transition-opacity duration-[var(--ds-dur-hover)] hover:opacity-85 [&_svg]:size-4"
         >
-            <Lightbulb />
+            <Lightbulb stroke={1.5} />
             {__('Explore inspiration')}
         </button>
     );

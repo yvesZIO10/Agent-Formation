@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CircleAlert, CircleCheck, Clock, Eye, Plus, Send, Store, TicketPercent, Trash2, Undo2 } from 'lucide-react';
+import { IconAlertCircle as CircleAlert, IconCircleCheck as CircleCheck, IconClock as Clock, IconEye as Eye, IconPlus as Plus, IconSend as Send, IconBuildingStore as Store, IconTicket as TicketPercent, IconTrash as Trash2, IconArrowBackUp as Undo2 } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, LoadError, Loading } from '../common';
@@ -24,14 +24,14 @@ function State({ listing }) {
         rejected: [CircleAlert, 'text-destructive', __('Refused'), null],
         withdrawn: [CircleAlert, 'text-destructive', __('Withdrawn from the sale'), null],
     };
-    const [Icon, tone, title, text] = states[listing.status];
+    const [Icon, tone, title, text] = states[listing?.status] ?? states.draft;
     return (
         <Card className="flex items-start gap-3 p-4" data-testid="listing-state">
             <Icon className={cn('mt-0.5 size-5 shrink-0', tone)} aria-hidden />
             <div className="grid gap-1">
                 <p className="text-sm font-semibold">{title}</p>
                 {text && <p className="text-sm text-label-2">{text}</p>}
-                {listing.reason && <p className="text-sm text-label-2">{__('The platform says: « :reason »', { reason: listing.reason })}</p>}
+                {listing?.reason && <p className="text-sm text-label-2">{__('The platform says: « :reason »', { reason: listing.reason })}</p>}
             </div>
         </Card>
     );
@@ -48,7 +48,7 @@ function Coupons({ path, canEdit = false }) {
     const [form, setForm] = useState({ code: '', percent: '', ends_on: '', max_uses: '' });
     const [busy, setBusy] = useState(false);
     const set = (patch) => setForm((f) => ({ ...f, ...patch }));
-    const items = data?.data ?? [];
+    const items = Array.isArray(data?.data) ? data.data : [];
     const add = async () => {
         setBusy(true);
         try {
@@ -145,7 +145,8 @@ export function CourseSale({ coursePath, course }) {
     const path = `${coursePath}/listing`;
     const { data, error, loading, reload } = useResource(() => api('GET', path), path);
     const [fresh, setFresh] = useState(null);
-    const listing = fresh ?? data?.data;
+    const rawListing = fresh ?? data?.data;
+    const listing = rawListing && typeof rawListing === 'object' ? rawListing : null;
     const [draft, setDraft] = useState(null);
     const [busy, setBusy] = useState(null);
     // A new editor after a save or a cancel, with the text kept.
@@ -159,20 +160,24 @@ export function CourseSale({ coursePath, course }) {
     if (!listing) {
         return null;
     }
+    const categories = Array.isArray(listing.categories) ? listing.categories : [];
     const form = draft ?? {
-        price: listing.price === null ? '' : String(listing.price),
+        price: listing.price === null || listing.price === undefined ? '' : String(listing.price),
         pitch: listing.pitch ?? '',
         category: listing.category?.id ?? '',
-        preview_lessons: listing.preview_lessons,
-        community_open: listing.community_open,
+        preview_lessons: Array.isArray(listing.preview_lessons) ? listing.preview_lessons : [],
+        community_open: Boolean(listing.community_open),
     };
+    const previewLessons = Array.isArray(form.preview_lessons) ? form.preview_lessons : [];
     const canEdit = Boolean(listing.may_submit);
     const set = (patch) => { if (canEdit) setDraft({ ...form, ...patch }); };
-    const lessons = course.sections.flatMap((s) => s.lessons);
+    const sections = Array.isArray(course?.sections) ? course.sections : [];
+    const lessons = sections.flatMap((s) => (Array.isArray(s?.lessons) ? s.lessons : []));
     const call = async (key, method, url, body) => {
         setBusy(key);
         try {
-            setFresh((await api(method, url, body)).data);
+            const res = await api(method, url, body);
+            setFresh(res?.data ?? null);
             setDraft(null);
             setRound((n) => n + 1);
             return true;
@@ -187,12 +192,12 @@ export function CourseSale({ coursePath, course }) {
         price: form.price === '' ? null : Number(form.price),
         pitch: form.pitch,
         category: form.category || null,
-        preview_lessons: form.preview_lessons,
+        preview_lessons: previewLessons,
         community_open: form.community_open,
     });
-    const toggle = (id) => set({ preview_lessons: form.preview_lessons.includes(id) ? form.preview_lessons.filter((l) => l !== id) : [...form.preview_lessons, id] });
+    const toggle = (id) => set({ preview_lessons: previewLessons.includes(id) ? previewLessons.filter((l) => l !== id) : [...previewLessons, id] });
     const changed = draft !== null;
-    const sendable = !changed && listing.price !== null && listing.category && listing.pitch && course.status === 'published';
+    const sendable = !changed && listing.price !== null && listing.price !== undefined && listing.category && listing.pitch && course?.status === 'published';
 
     return (
         <div className="grid max-w-3xl gap-5" data-testid="course-sale">
@@ -219,8 +224,8 @@ export function CourseSale({ coursePath, course }) {
                             disabled={!canEdit}
                             value={form.category}
                             onValueChange={(v) => set({ category: v })}
-                            placeholder={listing.categories.length === 0 ? __('No category yet') : __('Choose a category')}
-                            options={listing.categories.map((c) => ({ value: c.id, label: c.parent_id ? `— ${c.name}` : c.name }))}
+                            placeholder={categories.length === 0 ? __('No category yet') : __('Choose a category')}
+                            options={categories.map((c) => ({ value: c.id, label: c.parent_id ? `— ${c.name}` : c.name }))}
                         />
                     </div>
                 </div>
@@ -235,9 +240,9 @@ export function CourseSale({ coursePath, course }) {
                         {lessons.map((lesson) => (
                             <li key={lesson.id}>
                                 <label className={cn('flex items-center gap-3 rounded-md px-2 py-1.5 text-sm', canEdit ? 'cursor-pointer hover:bg-fill-1' : 'opacity-80')}>
-                                    <Checkbox disabled={!canEdit} checked={form.preview_lessons.includes(lesson.id)} onChange={() => canEdit && toggle(lesson.id)} />
+                                    <Checkbox disabled={!canEdit} checked={previewLessons.includes(lesson.id)} onChange={() => canEdit && toggle(lesson.id)} />
                                     <span className="min-w-0 flex-1 truncate">{lesson.title}</span>
-                                    {form.preview_lessons.includes(lesson.id) && <Eye className="size-3.5 text-primary" aria-label={__('Open to all')} />}
+                                    {previewLessons.includes(lesson.id) && <Eye className="size-3.5 text-primary" aria-label={__('Open to all')} />}
                                 </label>
                             </li>
                         ))}
@@ -261,7 +266,7 @@ export function CourseSale({ coursePath, course }) {
             {listing.id && <Coupons path={path} canEdit={canEdit} />}
             <div className="flex flex-wrap items-center justify-end gap-3">
                 {!listing.may_submit && <p className="text-sm text-label-3">{__('The owner or an admin of the company sends the course to be checked.')}</p>}
-                {listing.may_submit && course.status !== 'published' && <p className="text-sm text-label-3">{__('Publish the course first.')}</p>}
+                {listing.may_submit && course?.status !== 'published' && <p className="text-sm text-label-3">{__('Publish the course first.')}</p>}
                 {listing.may_submit && ['submitted', 'live'].includes(listing.status) && (
                     <ConfirmDialog
                         trigger={<Button variant="outline"><Undo2 />{listing.status === 'live' ? __('Take off the sale') : __('Take back the request')}</Button>}

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ArrowUpRight, CalendarClock, Check, FileText, Mail, MessageCircle, Radio, Send, Sparkles } from 'lucide-react';
+import { IconArrowUpRight as ArrowUpRight, IconCalendarTime as CalendarClock, IconCheck as Check, IconFileText as FileText, IconMail as Mail, IconMessageCircle as MessageCircle, IconRadio as Radio, IconSend as Send, IconSparkles as Sparkles } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { Field } from '../common';
 import { api, boot, cn, useSubmit } from '../lib';
@@ -91,7 +91,7 @@ function ContactForm() {
                 <span className="flex gap-1.5" aria-hidden>
                     <span className="size-2.5 rounded-full bg-label-3/30" />
                     <span className="size-2.5 rounded-full bg-label-3/30" />
-                    <span className="size-2.5 rounded-full bg-[#FA5D19]/70" />
+                    <span className="size-2.5 rounded-full bg-[var(--ds-brand)]/70" />
                 </span>
                 <span className={cn(mono, 'text-label-3')}>{__('New message')} · {boot.site_name}</span>
             </div>
@@ -100,7 +100,7 @@ function ContactForm() {
                 <div className="grid justify-items-center gap-5 px-6 py-16 text-center sm:px-10" role="status">
                     <div className="relative">
                         <Orb size={72} speaking={false} />
-                        <span className="absolute -bottom-1 -right-1 flex size-7 items-center justify-center rounded-full bg-[#FA5D19] text-white shadow-lg">
+                        <span className="absolute -bottom-1 -right-1 flex size-7 items-center justify-center rounded-full bg-[var(--ds-brand)] text-white shadow-lg">
                             <Check className="size-4" aria-hidden />
                         </span>
                     </div>
@@ -147,7 +147,7 @@ function NextSteps() {
                 {/* the line that fills as the steps light up */}
                 <span className="absolute bottom-4 left-[15px] top-4 w-px bg-hairline dark:bg-white/[0.1]" aria-hidden />
                 <span
-                    className="absolute left-[15px] top-4 w-px origin-top bg-[#FA5D19] transition-transform duration-[1400ms] ease-out"
+                    className="absolute left-[15px] top-4 w-px origin-top bg-[var(--ds-brand)] transition-transform duration-[1400ms] ease-out"
                     style={{ bottom: '1rem', transform: `scaleY(${seen ? 1 : 0})` }}
                     aria-hidden
                 />
@@ -159,7 +159,7 @@ function NextSteps() {
                     >
                         <span className={cn(
                             'relative z-[1] flex size-8 shrink-0 items-center justify-center rounded-full border font-mono text-xs transition-colors duration-500',
-                            seen ? 'border-[#FA5D19] bg-[#FA5D19] text-white' : 'border-hairline bg-surface text-label-3',
+                            seen ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-white' : 'border-hairline bg-surface text-label-3',
                         )} style={{ transitionDelay: `${seen ? i * 450 : 0}ms` }}>
                             0{i + 1}
                         </span>
@@ -182,14 +182,14 @@ export function ContactPage() {
         <PublicFrame fullBleed showBasket={false} signOutRedirect="/" footer={<LandingFooter />} {...landingFrame(cta)}>
             <section className="relative overflow-hidden bg-ground text-label-1">
                 {/* a soft glow behind the window, as on the product pages */}
-                <div className="pointer-events-none absolute -right-40 top-10 size-[520px] rounded-full bg-[#FA5D19]/[0.07] blur-3xl" aria-hidden />
+                <div className="pointer-events-none absolute -right-40 top-10 size-[520px] rounded-full bg-[var(--ds-brand)]/[0.07] blur-3xl" aria-hidden />
                 <div className="relative mx-auto grid max-w-6xl gap-12 px-4 py-14 sm:px-8 sm:py-20 lg:grid-cols-12">
                     <Reveal className="flex flex-col gap-8 lg:col-span-5 lg:pt-4">
                         <div className="flex flex-col gap-6">
                             <BracketBadge>{__('Contact')}</BracketBadge>
                             <h1 className="font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] sm:text-5xl lg:text-[56px]">
                                 {__('Let\'s talk about')}{' '}
-                                <span className="italic text-[#FA5D19]">{__('your software.')}</span>
+                                <span className="italic text-[var(--ds-brand)]">{__('your software.')}</span>
                             </h1>
                             <p className="text-base leading-7 text-label-2">
                                 {__('Tell us which software your teams use and who needs to learn it: we come back to you with a demo, a quote or a place in the pilot programme.')}
@@ -222,14 +222,14 @@ export function ContactPage() {
                                             {...(w.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                                             padding="sm"
                                             className="group flex h-full transition-transform duration-200 hover:-translate-y-0.5"
-                                            innerClassName="flex flex-1 flex-col gap-4 p-5 transition-colors duration-200 group-hover:border-[#FA5D19]/50"
+                                            innerClassName="flex flex-1 flex-col gap-4 p-5 transition-colors duration-200 group-hover:border-[var(--ds-brand)]/50"
                                         >
                                             {w.live ? <Orb size={44} /> : <BracketIcon><w.icon className="size-5" /></BracketIcon>}
                                             <div className="grid min-w-0 gap-1">
                                                 <p className="text-base font-semibold tracking-tight text-label-1">{w.title}</p>
                                                 <p className="break-words text-sm leading-6 text-label-2">{w.text}</p>
                                             </div>
-                                            <span className="mt-auto inline-flex items-center gap-1.5 text-sm font-medium text-[#FA5D19]">
+                                            <span className="mt-auto inline-flex items-center gap-1.5 text-sm font-medium text-[var(--ds-brand)]">
                                                 {w.action}<ArrowUpRight className="size-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
                                             </span>
                                         </DottedFrameCard>

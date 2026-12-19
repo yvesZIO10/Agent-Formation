@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Banknote, Pencil, ShoppingBag, Smartphone } from 'lucide-react';
+import { IconCash as Banknote, IconPencil as Pencil, IconShoppingBag as ShoppingBag, IconDeviceMobile as Smartphone } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, Forbidden, LoadError, Loading, PageHeader, useListTools } from '../common';
@@ -141,7 +141,7 @@ export function Sales() {
     return (
         <>
             <PageHeader title={__('Market sales')} description={__('Your courses sold on the market place: what each sale brings, net of the commission and of the Paystack fees, and the payouts.')} />
-            <div className="grid max-w-4xl gap-6" data-testid="sales">
+            <div className="grid min-w-0 max-w-5xl grid-cols-1 gap-6" data-testid="sales">
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                     <Figure label={__('Sold')} value={s.sold} />
                     <Figure label={__('Commission of the platform')} value={s.commission} />
@@ -176,36 +176,36 @@ export function Sales() {
                 {sales.sales.length === 0
                     ? <EmptyState icon={ShoppingBag} title={__('No sale yet')}>{__('The courses you put on sale are sold from the shop window of the market place.')}</EmptyState>
                     : (
-                        <div className="grid gap-3">
+                        <div className="grid min-w-0 grid-cols-1 gap-3">
                         {list.tools(sales.sales.length)}
-                        <Card className="overflow-hidden">
+                        <Card className="min-w-0 overflow-hidden">
                             {/* On a narrow screen only, the table scrolls sideways inside its card. */}
-                            <div className="overflow-x-auto">
+                            <div className="min-w-0 overflow-x-auto">
                             <table className="w-full text-sm">
                                 <thead className="text-left text-xs text-label-3">
                                     <tr className="border-b border-hairline">
-                                        <th className="px-3 py-2 font-medium">{__('Date')}</th>
-                                        <th className="px-3 py-2 font-medium">{__('Course')}</th>
-                                        <th className="px-3 py-2 text-right font-medium">{__('Price')}</th>
-                                        <th className="px-3 py-2 text-right font-medium">{__('Commission')}</th>
-                                        <th className="px-3 py-2 text-right font-medium">{__('Fees')}</th>
-                                        <th className="px-3 py-2 text-right font-medium">{__('Net')}</th>
-                                        <th className="px-3 py-2 font-medium">{__('State')}</th>
+                                        <th className="whitespace-nowrap px-2.5 py-2 font-medium">{__('Date')}</th>
+                                        <th className="px-2.5 py-2 font-medium">{__('Course')}</th>
+                                        <th className="whitespace-nowrap px-2.5 py-2 text-right font-medium">{__('Price')}</th>
+                                        <th className="whitespace-nowrap px-2.5 py-2 text-right font-medium">{__('Commission')}</th>
+                                        <th className="whitespace-nowrap px-2.5 py-2 text-right font-medium">{__('Fees')}</th>
+                                        <th className="whitespace-nowrap px-2.5 py-2 text-right font-medium">{__('Net')}</th>
+                                        <th className="whitespace-nowrap px-2.5 py-2 font-medium">{__('State')}</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-hairline">
                                     {list.apply(sales.sales).map((sale, n) => {
-                                        const [label, variant] = states()[sale.state];
+                                        const [label, variant] = states()[sale.state] ?? [sale.state, 'default'];
                                         return (
                                             // eslint-disable-next-line react/no-array-index-key -- a sale has no id of its own here
                                             <tr key={n}>
-                                                <td className="whitespace-nowrap px-3 py-2 text-label-2">{dateOf(sale.paid_at)}</td>
-                                                <td className="px-3 py-2"><span className="block max-w-56 truncate">{sale.title}</span><span className="text-xs text-label-3">{sale.buyer}</span></td>
-                                                <td className="px-3 py-2 text-right tabular-nums">{price(sale.price)}{sale.list_price !== null && sale.list_price !== sale.price && <span className="block text-xs text-label-3 line-through">{price(sale.list_price)}</span>}</td>
-                                                <td className="px-3 py-2 text-right tabular-nums text-label-2">−{price(sale.commission)}</td>
-                                                <td className="px-3 py-2 text-right tabular-nums text-label-2">−{price(sale.fees)}</td>
-                                                <td className="px-3 py-2 text-right font-medium tabular-nums">{price(sale.net)}</td>
-                                                <td className="px-3 py-2"><Badge variant={variant}>{label}</Badge></td>
+                                                <td className="whitespace-nowrap px-2.5 py-2 text-label-2">{dateOf(sale.paid_at)}</td>
+                                                <td className="min-w-0 px-2.5 py-2"><span className="block max-w-48 truncate">{sale.title}</span><span className="text-xs text-label-3">{sale.buyer}</span></td>
+                                                <td className="whitespace-nowrap px-2.5 py-2 text-right tabular-nums">{price(sale.price)}{sale.list_price !== null && sale.list_price !== sale.price && <span className="block text-xs text-label-3 line-through">{price(sale.list_price)}</span>}</td>
+                                                <td className="whitespace-nowrap px-2.5 py-2 text-right tabular-nums text-label-2">−{price(sale.commission)}</td>
+                                                <td className="whitespace-nowrap px-2.5 py-2 text-right tabular-nums text-label-2">−{price(sale.fees)}</td>
+                                                <td className="whitespace-nowrap px-2.5 py-2 text-right font-medium tabular-nums">{price(sale.net)}</td>
+                                                <td className="whitespace-nowrap px-2.5 py-2"><Badge variant={variant} className="whitespace-nowrap">{label}</Badge></td>
                                             </tr>
                                         );
                                     })}

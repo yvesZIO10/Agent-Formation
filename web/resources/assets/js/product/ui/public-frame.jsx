@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { Award, BookOpen, ChevronDown, Equal, House, LayoutGrid, LogOut, ShoppingBag, ShoppingCart } from 'lucide-react';
+import { IconAward as Award, IconBook as BookOpen, IconChevronDown as ChevronDown, IconMenu2 as Equal, IconHome as House, IconLayoutGrid as LayoutGrid, IconLogout as LogOut, IconShoppingBag as ShoppingBag, IconShoppingCart as ShoppingCart } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { api, boot, cn } from '../lib';
 import { Logo, ThemeToggle } from './brand';
@@ -15,13 +15,13 @@ const signOutPublic = async (redirect = '/formations') => {
 };
 
 const navLink = (active) => cn(
-    'inline-flex h-9 items-center gap-1.5 text-[13.5px] font-medium transition-colors duration-150',
+    'inline-flex h-9 items-center gap-1.5 text-[13.5px] font-medium transition-colors duration-[var(--ds-dur-hover)]',
     active
-        ? 'text-label-1 dark:text-label-1'
-        : 'text-label-2 hover:text-label-1 dark:text-label-2 dark:hover:text-[#F5F5F4]',
+        ? 'text-[var(--ds-text-primary)]'
+        : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
 );
 
-const firecrawlPill = 'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#111111]/[0.06] px-3.5 text-[13px] font-medium text-label-1 transition-colors duration-150 hover:bg-[#111111]/[0.11] dark:bg-white/[0.09] dark:text-label-1 dark:hover:bg-white/[0.15] [&_svg]:size-3.5 [&_svg]:shrink-0';
+const firecrawlPill = 'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--ds-radius-base)] bg-[var(--ds-fill-secondary)] px-3.5 text-[13px] font-medium text-[var(--ds-text-primary)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-secondary-hover)] [&_svg]:size-3.5 [&_svg]:shrink-0';
 
 const mobileRow = (active) => cn(
     'flex h-10 items-center gap-2.5 rounded-lg px-3 text-sm transition-colors duration-150 [&_svg]:size-4 [&_svg]:shrink-0',
@@ -82,14 +82,14 @@ export function PublicFrame({
     const loginHref = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
 
     return (
-        <div className="flex min-h-dvh flex-col overflow-x-clip bg-background text-label-1">
+        <div className="flex min-h-dvh flex-col overflow-x-clip bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
             {fullBleed && (
-                <div className="border-b border-hairline bg-ground dark:border-white/[0.08] dark:bg-ground">
-                    <div className="mx-auto max-w-6xl border-x border-hairline px-3 py-2 sm:px-6 dark:border-white/[0.08]">
+                <div className="bg-[var(--ds-surface-0)]">
+                    <div className="mx-auto max-w-6xl border-x border-[var(--ds-border-divider)] px-3 py-2 sm:px-6">
                         {announcement ? (
                             <SmartLink
                                 href={announcement.href}
-                                className="block w-full rounded-lg bg-[#FA5D19] px-3 py-1.5 text-center text-xs font-medium leading-snug text-white transition-colors hover:bg-[#E54E0D] sm:px-4"
+                                className="block w-full rounded-[var(--ds-radius-base)] bg-[var(--ds-brand)] px-3 py-1.5 text-center text-xs font-medium leading-snug text-[var(--ds-on-brand)] transition-colors hover:bg-[var(--ds-brand-emphasized)] sm:px-4"
                             >
                                 <span>{announcement.text}</span>{' '}
                                 <span className="whitespace-nowrap underline underline-offset-2">{announcement.action} &rarr;</span>
@@ -97,7 +97,7 @@ export function PublicFrame({
                         ) : (
                             <Link
                                 to="/formations"
-                                className="block w-full rounded-lg bg-[#FA5D19] px-3 py-1.5 text-center text-xs font-medium leading-snug text-white transition-colors hover:bg-[#E54E0D] sm:px-4"
+                                className="block w-full rounded-[var(--ds-radius-base)] bg-[var(--ds-brand)] px-3 py-1.5 text-center text-xs font-medium leading-snug text-[var(--ds-on-brand)] transition-colors hover:bg-[var(--ds-brand-emphasized)] sm:px-4"
                             >
                                 <span>{__('New: AI tutorial studio & 24/7 live voice rooms in DemoBox.')}</span>{' '}
                                 <span className="whitespace-nowrap underline underline-offset-2">{__('Explore open courses')} &rarr;</span>
@@ -107,8 +107,13 @@ export function PublicFrame({
                 </div>
             )}
 
-            <header className="sticky top-0 z-30 border-b border-hairline bg-ground/92 backdrop-blur-md dark:border-white/[0.08] dark:bg-ground/90">
-                <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 border-x border-hairline px-4 sm:px-6 dark:border-white/[0.08]">
+            <header className="sticky top-0 z-30">
+                <div
+                    aria-hidden="true"
+                    className="ds-header-feather pointer-events-none absolute inset-x-0 top-0"
+                    style={{ height: 'var(--ds-header-feather-h)' }}
+                />
+                <div className="relative mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 border-x border-[var(--ds-border-divider)] px-4 sm:px-6">
                     {/* Left: Brand logo */}
                     <div className="flex shrink-0 items-center">
                         <Link to="/" aria-label={__('Home')} className="flex shrink-0 items-center">
@@ -168,7 +173,7 @@ export function PublicFrame({
                                     {__('Sign in')}
                                 </SmartLink>
                                 {cta ? (
-                                    <SmartLink href={cta.href} data-demo-trigger={cta.demo} className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#FA5D19] px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-[#E54E0D]">
+                                    <SmartLink href={cta.href} data-demo-trigger={cta.demo} className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[var(--ds-radius-base)] bg-[var(--ds-brand)] px-3.5 text-[13px] font-medium text-[var(--ds-on-brand)] transition-colors hover:bg-[var(--ds-brand-emphasized)]">
                                         {cta.label}
                                     </SmartLink>
                                 ) : boot.signup && (
@@ -213,7 +218,7 @@ export function PublicFrame({
                                                 <span className="px-3 pb-1 pt-2 font-mono text-[10px] uppercase tracking-[0.12em] text-label-3">{menu.label}</span>
                                                 {menu.columns.flatMap((c) => c.items).map((m) => {
                                                     const Icon = m.icon;
-                                                    return <SmartLink key={m.href} href={m.href} onClick={() => setMenuOpen(false)} className={mobileRow(false)}>{Icon && <Icon className="!text-[#FA5D19]" aria-hidden />}{m.label}</SmartLink>;
+                                                    return <SmartLink key={m.href} href={m.href} onClick={() => setMenuOpen(false)} className={mobileRow(false)}>{Icon && <Icon className="!text-[var(--ds-brand)]" aria-hidden />}{m.label}</SmartLink>;
                                                 })}
                                                 <span className="my-1 h-px bg-hairline" aria-hidden="true" />
                                             </div>

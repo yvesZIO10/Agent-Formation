@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CornerDownLeft, Search, X } from 'lucide-react';
+import { IconCornerDownLeft, IconSearch, IconX } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
 import { Badge } from './misc';
@@ -76,7 +76,7 @@ export function SearchWithSuggestions({
                 maxHeight: 340,
                 preferredSide: 'bottom',
                 gap: 6,
-                margin: 10,
+                margin: 12,
             }),
         });
     }, [flatCount, groups.length, showEmpty]);
@@ -195,7 +195,7 @@ export function SearchWithSuggestions({
                     inputClassName,
                 )}
             >
-                <Search className="size-4 shrink-0 text-label-3" aria-hidden />
+                <IconSearch size={15} stroke={1.5} className="shrink-0 text-[var(--ds-text-muted)]" aria-hidden="true" />
                 <input
                     ref={inputRef}
                     type="text"
@@ -229,7 +229,7 @@ export function SearchWithSuggestions({
                             aria-label={__('Clear')}
                             className="grid size-6 shrink-0 place-items-center rounded-sm text-label-3 transition-colors hover:bg-fill-1 hover:text-label-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                            <X className="size-3.5" aria-hidden />
+                            <IconX size={13} stroke={1.5} aria-hidden="true" />
                         </button>
                     </Tooltip>
                 )}
@@ -243,7 +243,7 @@ export function SearchWithSuggestions({
                     aria-label={__('Suggestions')}
                     data-testid={testId ? `${testId}-suggestions` : undefined}
                     data-side={placement.side}
-                    className="motion-menu fixed z-50 flex flex-col overflow-hidden rounded-lg border border-stroke bg-surface text-label-1 shadow-float"
+                    className="motion-menu fixed z-50 flex flex-col overflow-hidden rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-popover)]"
                     style={{
                         top: placement.top,
                         left: placement.left,
@@ -312,7 +312,7 @@ export function SearchWithSuggestions({
                                                     </span>
                                                 )}
                                                 {active && (
-                                                    <CornerDownLeft className="hidden size-3.5 shrink-0 text-label-3 sm:block" aria-hidden />
+                                                    <IconCornerDownLeft size={14} stroke={1.5} className="hidden shrink-0 text-[var(--ds-text-muted)] sm:block" aria-hidden="true" />
                                                 )}
                                             </button>
                                         );

@@ -48,14 +48,14 @@ function Days({ moment, options, value, onChange }) {
 /** The e-mail as the learner reads it, the fields filled with an example. */
 function Preview({ moment, subject, body }) {
     const due = new Date(Date.now() + (moment === 'before' ? 3 : -2) * 86400000).toLocaleDateString('fr-FR');
-    const fill = (text) => FIELDS.reduce((t, f, i) => t.replaceAll(f, ['Awa', __('Getting started with Word'), due][i]), text);
+    const fill = (text) => FIELDS.reduce((t, f, i) => t.replaceAll(f, ['Awa', __('Getting started with Word'), due][i]), String(text ?? ''));
     return (
         <div className="grid content-start gap-3 self-start rounded-xl border border-hairline bg-fill-1 p-4 lg:sticky lg:top-4" data-testid="reminder-preview">
             <p className="text-xs text-label-3">{__('Preview, with an example')}</p>
             <div className="grid gap-3 rounded-lg border border-stroke bg-surface p-4">
                 <p className="text-sm"><span className="text-label-3">{__('Subject:')}</span> <span className="font-medium">{fill(subject)}</span></p>
                 <p className="whitespace-pre-line break-words text-sm text-label-2">{fill(body)}</p>
-                <span className="justify-self-start rounded-md bg-[#00A6FB] px-3 py-1.5 text-sm font-medium text-white">{__('Open the course')}</span>
+                <span className="justify-self-start rounded-[var(--ds-radius-base)] bg-[var(--ds-brand)] px-3 py-1.5 text-sm font-medium text-[var(--ds-on-brand)]">{__('Open the course')}</span>
             </div>
         </div>
     );
@@ -96,8 +96,8 @@ export function Reminders({ company }) {
     const focused = useRef(null);
     useEffect(() => {
         api('GET', path).then((r) => {
-            setData(r.data);
-            setRule(r.data.rule);
+            setData(r?.data ?? null);
+            setRule(r?.data?.rule ?? null);
         }).catch(() => {});
     }, [path]);
     if (!rule) {
@@ -109,7 +109,7 @@ export function Reminders({ company }) {
     const insert = (field) => {
         const el = focused.current;
         const key = el?.name === subjectKey ? subjectKey : bodyKey;
-        const text = rule[key];
+        const text = String(rule[key] ?? '');
         const at = el?.name === key ? el.selectionStart ?? text.length : text.length;
         const end = el?.name === key ? el.selectionEnd ?? at : at;
         set({ [key]: text.slice(0, at) + field + text.slice(end) });
@@ -146,11 +146,11 @@ export function Reminders({ company }) {
                 <div className="grid content-start gap-5">
                     <div className="grid gap-2">
                         <Label>{__('Before the due date')}</Label>
-                        <Days moment="before" options={BEFORE} value={rule.days_before} onChange={(days_before) => set({ days_before })} />
+                        <Days moment="before" options={BEFORE} value={Array.isArray(rule.days_before) ? rule.days_before : []} onChange={(days_before) => set({ days_before })} />
                     </div>
                     <div className="grid gap-2">
                         <Label>{__('When late')}</Label>
-                        <Days moment="after" options={AFTER} value={rule.days_after} onChange={(days_after) => set({ days_after })} />
+                        <Days moment="after" options={AFTER} value={Array.isArray(rule.days_after) ? rule.days_after : []} onChange={(days_after) => set({ days_after })} />
                     </div>
                     <div className="grid gap-3">
                         <div className="inline-flex h-9 items-center justify-self-start rounded-full bg-fill-1 p-0.5 text-sm" role="group" aria-label={__('E-mail')}>
@@ -168,11 +168,11 @@ export function Reminders({ company }) {
                         </div>
                         <div className="grid gap-2">
                             <Label htmlFor={subjectKey}>{__('Subject')}</Label>
-                            <Input id={subjectKey} name={subjectKey} value={rule[subjectKey]} maxLength={200} onFocus={(e) => { focused.current = e.target; }} onChange={(e) => set({ [subjectKey]: e.target.value })} />
+                            <Input id={subjectKey} name={subjectKey} value={rule[subjectKey] ?? ''} maxLength={200} onFocus={(e) => { focused.current = e.target; }} onChange={(e) => set({ [subjectKey]: e.target.value })} />
                         </div>
                         <div className="grid gap-2">
                             <Label htmlFor={bodyKey}>{__('Text')}</Label>
-                            <Textarea id={bodyKey} name={bodyKey} value={rule[bodyKey]} rows={7} maxLength={5000} onFocus={(e) => { focused.current = e.target; }} onChange={(e) => set({ [bodyKey]: e.target.value })} />
+                            <Textarea id={bodyKey} name={bodyKey} value={rule[bodyKey] ?? ''} rows={7} maxLength={5000} onFocus={(e) => { focused.current = e.target; }} onChange={(e) => set({ [bodyKey]: e.target.value })} />
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
                             <span className="text-xs text-label-3">{__('Insert:')}</span>
@@ -181,7 +181,7 @@ export function Reminders({ company }) {
                                     {field}
                                 </button>
                             ))}
-                            <Button variant="ghost" size="sm" className="ml-auto" onClick={() => set({ [subjectKey]: data.defaults[subjectKey], [bodyKey]: data.defaults[bodyKey] })}>
+                            <Button variant="ghost" size="sm" className="ml-auto" onClick={() => set({ [subjectKey]: data?.defaults?.[subjectKey] ?? '', [bodyKey]: data?.defaults?.[bodyKey] ?? '' })}>
                                 {__('Provided text')}
                             </Button>
                         </div>
@@ -192,7 +192,7 @@ export function Reminders({ company }) {
             </div>
             <div className="mt-8 grid gap-3">
                 <h3 className="text-base font-semibold">{__('History of the sends')}</h3>
-                <History rows={data.history} />
+                <History rows={Array.isArray(data?.history) ? data.history : []} />
             </div>
         </Card>
     );

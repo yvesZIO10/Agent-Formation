@@ -1,4 +1,4 @@
-import { Clapperboard, Lock, MessageCircle, Users } from 'lucide-react';
+import { IconMovie as Clapperboard, IconLock as Lock, IconMessageCircle as MessageCircle, IconUsers as Users } from '@tabler/icons-react';
 import { __ } from '../../../base/translate';
 import { BracketAction, BracketBadge, BracketIcon, CtaButton } from './ConversePrimitives';
 
@@ -24,7 +24,7 @@ export function ConversePilot({ cta }) {
                         <BracketBadge>{__('Pilot programme')}</BracketBadge>
                         <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
                             {__('Pilot programme:')}{' '}
-                            <span className="text-[#FA5D19]">{__('we film your first tutorial with you.')}</span>
+                            <span className="text-[var(--ds-brand)]">{__('we film your first tutorial with you.')}</span>
                         </h2>
                     </div>
                     <div className="flex flex-col gap-5 lg:col-span-5 lg:items-end lg:text-right">

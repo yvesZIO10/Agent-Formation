@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { AudioLines, Captions, ChevronLeft, ChevronRight, Clapperboard, FileText, Film, Images, ListOrdered, ListVideo, Loader2, Maximize2, Music, Sparkles, TriangleAlert } from 'lucide-react';
+import { IconWaveSine as AudioLines, IconBadgeCc as Captions, IconChevronLeft as ChevronLeft, IconChevronRight as ChevronRight, IconMovie as Clapperboard, IconFileText as FileText, IconMovie as Film, IconPhoto as Images, IconListNumbers as ListOrdered, IconPlaylist as ListVideo, IconLoader2 as Loader2, IconArrowsMaximize as Maximize2, IconMusic as Music, IconSparkles as Sparkles, IconAlertTriangle as TriangleAlert } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { api, cn } from '../lib';
 import { Tooltip } from '../ui/tooltip';

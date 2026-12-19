@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarClock, CheckCircle2, Clock, FileCheck2, Lock, Send, ShieldAlert, XCircle } from 'lucide-react';
+import { IconCalendarTime as CalendarClock, IconCircleCheck as CheckCircle2, IconClock as Clock, IconFileCheck as FileCheck2, IconLock as Lock, IconSend as Send, IconShieldExclamation as ShieldAlert, IconCircleX as XCircle } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';

@@ -1,22 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-    AlertTriangle,
-    CheckCircle2,
-    Compass,
-    Copy,
-    Download,
-    FilePlus2,
-    Globe,
-    HelpCircle,
-    KeyRound,
-    Lock,
-    Monitor,
-    Plus,
-    ShieldCheck,
-    Sparkles,
-    Trash2,
-    X,
-} from 'lucide-react';
+import { IconAlertTriangle as AlertTriangle, IconCircleCheck as CheckCircle2, IconCompass as Compass, IconCopy as Copy, IconDownload as Download, IconFilePlus as FilePlus2, IconWorld as Globe, IconHelpCircle as HelpCircle, IconKey as KeyRound, IconLock as Lock, IconDeviceDesktop as Monitor, IconPlus as Plus, IconShieldCheck as ShieldCheck, IconSparkles as Sparkles, IconTrash as Trash2, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, ShieldCheck } from 'lucide-react';
+import { IconArrowUpRight as ArrowUpRight, IconShieldCheck as ShieldCheck } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, LoadError, Loading, PageHeader, useListTools } from '../common';
@@ -79,7 +79,7 @@ export function PlatformModeration() {
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {queue && (
-                <div className="grid min-w-0 max-w-3xl gap-4">
+                <div className="grid w-full min-w-0 gap-4">
                     <div role="tablist" aria-label={__('Moderation')} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-hairline">
                         {tabs.map(([key, label, n]) => (
                             <button

@@ -1,24 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-    Archive,
-    Building2,
-    Check,
-    Clock,
-    Inbox,
-    Laptop,
-    Mail,
-    MessageCircle,
-    Phone,
-    Save,
-    Search,
-    Send,
-    Trash2,
-    Users,
-} from 'lucide-react';
+import { IconArchive as Archive, IconBuilding as Building2, IconCheck as Check, IconClock as Clock, IconInbox as Inbox, IconDeviceLaptop as Laptop, IconMail as Mail, IconMessageCircle as MessageCircle, IconPhone as Phone, IconDeviceFloppy as Save, IconSearch as Search, IconSend as Send, IconTrash as Trash2, IconUsers as Users } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { ConfirmDialog, EmptyState, FormError, LoadError, Loading, PageHeader } from '../common';
 import { cn, dateTimeOf, humanError, useResource, useSubmit } from '../lib';
 import { Button } from '../ui/button';
+import { PillTabs } from '../components/ui/Controls';
 import { IconButton } from '../ui/icon-button';
 import { Input, Label, Textarea } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
@@ -140,38 +126,17 @@ export function ContactsInbox() {
             />
 
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filtrer par statut">
-                    {STATUS_TABS.map(({ key, label }) => {
-                        const active = statusFilter === key;
-                        return (
-                            <button
-                                key={key}
-                                type="button"
-                                role="tab"
-                                aria-selected={active}
-                                onClick={() => setStatusFilter(key)}
-                                className={cn(
-                                    'inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors',
-                                    active
-                                        ? 'border-primary bg-primary/10 text-label-1'
-                                        : 'border-hairline bg-surface text-label-2 hover:text-label-1',
-                                )}
-                            >
-                                {label}
-                                <span
-                                    className={cn(
-                                        'rounded-full px-1.5 py-0.5 text-xs tabular-nums',
-                                        key === 'new' && (counts.new || 0) > 0
-                                            ? 'bg-primary text-white'
-                                            : 'bg-fill-2 text-label-2',
-                                    )}
-                                >
-                                    {counts[key] ?? 0}
-                                </span>
-                            </button>
-                        );
-                    })}
-                </div>
+                <PillTabs
+                    ariaLabel="Filtrer par statut"
+                    value={statusFilter}
+                    onChange={setStatusFilter}
+                    items={STATUS_TABS.map(({ key, label }) => ({
+                        key,
+                        label,
+                        count: counts[key] ?? 0,
+                        tone: key === 'new' && (counts.new || 0) > 0 ? 'accent' : undefined,
+                    }))}
+                />
 
                 <div className="flex flex-wrap items-center gap-2">
                     <div className="relative w-56">

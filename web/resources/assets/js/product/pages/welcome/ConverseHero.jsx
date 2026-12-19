@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowDown, ArrowUp, Clapperboard, Film, GraduationCap, Play, Radio, Volume2, VolumeX } from 'lucide-react';
+import { IconArrowDown as ArrowDown, IconArrowUp as ArrowUp, IconMovie as Clapperboard, IconMovie as Film, IconSchool as GraduationCap, IconPlayerPlay as Play, IconRadio as Radio, IconVolume as Volume2, IconVolumeOff as VolumeX } from '@tabler/icons-react';
 import { __ } from '../../../base/translate';
 import { boot, cn } from '../../lib';
 import { storyText, useScrollStory } from './story/useScrollStory';
@@ -95,7 +95,7 @@ export function ConverseHero({ cta }) {
 
             {/* Chapter label and five-stop rail: HTML, so they stay readable on a phone */}
             <div ref={refs.label} aria-hidden="true" style={{ opacity: 0 }} className="pointer-events-none absolute left-4 top-4 z-10 flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.1em] text-label-2 sm:left-8 sm:top-6">
-                <span className="text-[#FA5D19]">01</span>
+                <span className="text-[var(--ds-brand)]">01</span>
                 <span className="h-px w-6 bg-label-4" />
                 <span>{text.chapters[0]}</span>
             </div>
@@ -104,7 +104,7 @@ export function ConverseHero({ cta }) {
                 {text.chapters.map((c) => <span key={c} className="relative size-2 rounded-full border border-label-4 bg-ground transition-colors" />)}
             </div>
             <p ref={refs.end} aria-hidden="true" className="pointer-events-none absolute inset-x-4 top-[8%] z-10 text-center font-editorial text-2xl leading-tight text-label-1 opacity-0 sm:text-4xl xl:text-5xl">
-                {text.end[0]} <span className="italic dark:text-[#FCE5CC]">{text.end[1]}</span>
+                {text.end[0]} <span className="italic dark:text-[var(--ds-tint-orange-fg)]">{text.end[1]}</span>
             </p>
             {/* Voice-over and foley (story/sound.js): on by default, started by the first click, touch or key. Until then the
                 button calls for attention (« Turn on sound »); once the voice can speak it is a plain icon that turns it off */}
@@ -117,13 +117,13 @@ export function ConverseHero({ cta }) {
                 className={cn(
                     'absolute bottom-5 right-4 z-20 flex items-center justify-center rounded-full border backdrop-blur-md transition-colors sm:bottom-16 sm:right-8',
                     soundStatus === 'on'
-                        ? 'size-9 border-hairline bg-surface/70 text-[#FA5D19] hover:border-[#FA5D19]/60'
-                        : 'sound-call h-9 gap-2 border-[#FA5D19]/60 bg-surface/90 px-3.5 text-[13px] font-medium text-label-1',
+                        ? 'size-9 border-hairline bg-surface/70 text-[var(--ds-brand)] hover:border-[var(--ds-brand)]/60'
+                        : 'sound-call h-9 gap-2 border-[var(--ds-brand)]/60 bg-surface/90 px-3.5 text-[13px] font-medium text-label-1',
                 )}
             >
                 {soundStatus === 'on'
                     ? <Volume2 className="size-4" aria-hidden />
-                    : <><VolumeX className="size-4 text-[#FA5D19]" aria-hidden /><span>{__('Turn on sound')}</span></>}
+                    : <><VolumeX className="size-4 text-[var(--ds-brand)]" aria-hidden /><span>{__('Turn on sound')}</span></>}
             </button>
             {/* the story is over: an arrow leads on down the page (useScrollStory shows it at the end) */}
             <button
@@ -137,7 +137,7 @@ export function ConverseHero({ cta }) {
                 className="pointer-events-none absolute bottom-8 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-2 opacity-0 transition-opacity duration-500"
             >
                 <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-label-2">{text.continue}</span>
-                <span className="flex size-10 items-center justify-center rounded-full border border-[#FA5D19]/60 bg-surface/80 text-[#FA5D19] shadow-sm backdrop-blur-md motion-safe:animate-bounce">
+                <span className="flex size-10 items-center justify-center rounded-full border border-[var(--ds-brand)]/60 bg-surface/80 text-[var(--ds-brand)] shadow-sm backdrop-blur-md motion-safe:animate-bounce">
                     <ArrowDown className="size-4" aria-hidden />
                 </span>
             </button>
@@ -146,7 +146,7 @@ export function ConverseHero({ cta }) {
             <style>{'@keyframes hero-wheel{0%{transform:translateY(0);opacity:1}70%{transform:translateY(6px);opacity:0}100%{transform:translateY(0);opacity:0}}'}</style>
             <div ref={refs.hint} aria-hidden="true" className="pointer-events-none absolute left-1/2 top-4 z-20 flex -translate-x-1/2 items-center gap-2 transition-opacity duration-300 sm:top-5">
                 <span className="flex h-5 w-3.5 shrink-0 justify-center rounded-full border-[1.25px] border-label-3">
-                    <span className="mt-1 h-1 w-[2px] rounded-full bg-[#FA5D19] motion-safe:animate-[hero-wheel_1.6s_ease-in-out_infinite]" />
+                    <span className="mt-1 h-1 w-[2px] rounded-full bg-[var(--ds-brand)] motion-safe:animate-[hero-wheel_1.6s_ease-in-out_infinite]" />
                 </span>
                 <span className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.12em] text-label-3 transition-colors">{text.slowly}</span>
             </div>
@@ -154,12 +154,12 @@ export function ConverseHero({ cta }) {
             {/* The welcome, before the story starts: a short title, the way in, and the four productions around it (hero.js) */}
             <div ref={refs.welcome} className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 px-5 pb-14 pt-6 text-center sm:gap-6 sm:px-6 sm:py-0">
                 <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-label-2">
-                    <span className="text-[#FA5D19]">DemoBox</span> · {text.welcome.eyebrow}
+                    <span className="text-[var(--ds-brand)]">DemoBox</span> · {text.welcome.eyebrow}
                 </p>
                 <h1 className="max-w-5xl font-editorial text-[34px] font-normal leading-[1.06] tracking-[-0.015em] text-label-1 sm:text-5xl lg:text-[64px]">
                     <span className="sm:whitespace-nowrap">{text.welcome.title[0]}</span>
                     <br />
-                    <span className="italic dark:text-[#FCE5CC]">{text.welcome.title[1]}</span>
+                    <span className="italic dark:text-[var(--ds-tint-orange-fg)]">{text.welcome.title[1]}</span>
                 </h1>
                 <p className="max-w-xl text-sm leading-6 text-label-2 sm:text-base">{text.welcome.sub}</p>
                 <div className="flex flex-wrap items-center justify-center gap-3">
@@ -168,9 +168,9 @@ export function ConverseHero({ cta }) {
                         type="button"
                         data-story-start
                         onClick={startStory}
-                        className="inline-flex h-9 items-center gap-2 rounded-xl border border-hairline bg-surface/80 pl-1.5 pr-3.5 text-[13px] font-medium text-label-1 backdrop-blur-md transition-colors hover:border-[#FA5D19]/50"
+                        className="inline-flex h-9 items-center gap-2 rounded-xl border border-hairline bg-surface/80 pl-1.5 pr-3.5 text-[13px] font-medium text-label-1 backdrop-blur-md transition-colors hover:border-[var(--ds-brand)]/50"
                     >
-                        <span className="flex size-6 items-center justify-center rounded-full bg-[#FA5D19]/10 text-[#FA5D19]"><Play className="size-3 fill-current" aria-hidden /></span>
+                        <span className="flex size-6 items-center justify-center rounded-full bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]"><Play className="size-3 fill-current" aria-hidden /></span>
                         {text.welcome.story}
                     </button>
                 </div>
@@ -180,7 +180,7 @@ export function ConverseHero({ cta }) {
             <div ref={refs.head} style={{ opacity: 0 }} className="relative z-10 mx-auto flex w-full max-w-4xl flex-col items-center gap-6 px-4 text-center sm:gap-7 sm:px-6">
                 <h2 className="max-w-3xl font-editorial text-4xl font-normal tracking-[-0.015em] leading-[1.04] text-label-1 sm:text-5xl lg:text-[62px] dark:text-label-1">
                     <span className="block">{__('Describe the tutorial.')}</span>
-                    <span className="block italic text-label-1 dark:text-[#FCE5CC]">
+                    <span className="block italic text-[var(--ds-text-primary)] dark:text-[var(--ds-tint-orange-fg)]">
                         {__('The agent films it.')}
                     </span>
                 </h2>
@@ -192,13 +192,13 @@ export function ConverseHero({ cta }) {
                         className={cn(
                             DOTTED_CARD_INNER,
                             'w-full overflow-hidden p-3.5 text-left transition-colors duration-200 sm:p-4',
-                            focused && 'border-[#FA5D19]/60 dark:border-[#FA5D19]/60',
+                            focused && 'border-[var(--ds-brand)]/60 dark:border-[var(--ds-brand)]/60',
                         )}
                     >
                     <span
                         aria-hidden="true"
                         className={cn(
-                            'pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[#FA5D19]/75 to-transparent transition-opacity duration-300',
+                            'pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[var(--ds-brand)]/75 to-transparent transition-opacity duration-300',
                             focused ? 'opacity-100' : 'opacity-35',
                         )}
                     />
@@ -228,11 +228,11 @@ export function ConverseHero({ cta }) {
                                         className={cn(
                                             'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-[11px] font-medium transition-colors',
                                             active
-                                                ? 'bg-[#111111] text-white shadow-xs dark:bg-white dark:text-[#111111]'
+                                                ? 'bg-[var(--ds-text-primary)] text-white shadow-xs dark:bg-white dark:text-[var(--ds-text-primary)]'
                                                 : 'bg-black/[0.05] text-label-2 hover:bg-black/[0.09] hover:text-label-1 dark:bg-white/[0.06] dark:text-white/65 dark:hover:bg-white/[0.11] dark:hover:text-white',
                                         )}
                                     >
-                                        <Icon className={cn('size-3.5', active && 'text-[#FA5D19]')} aria-hidden />
+                                        <Icon className={cn('size-3.5', active && 'text-[var(--ds-brand)]')} aria-hidden />
                                         <span>{label}</span>
                                     </button>
                                 );
@@ -244,7 +244,7 @@ export function ConverseHero({ cta }) {
                             type="submit"
                             aria-label={__('Launch in studio')}
                             data-testid="landing-prompt-submit"
-                            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#FA5D19] px-4 font-mono text-xs font-medium uppercase tracking-[0.06em] text-white transition-colors hover:bg-[#E54E0D] active:scale-[0.98]"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--ds-brand)] px-4 font-mono text-xs font-medium uppercase tracking-[0.06em] text-white transition-colors hover:bg-[var(--ds-brand-emphasized)] active:scale-[0.98]"
                         >
                             <span>{__('Produce')}</span>
                             <ArrowUp className="size-4" aria-hidden />

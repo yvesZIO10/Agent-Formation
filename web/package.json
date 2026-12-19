@@ -10,7 +10,8 @@
   "scripts": {
     "dev": "vite",
     "build": "node scripts/split-locales.mjs && node scripts/build-visual-pdf-renderer.mjs && node scripts/copy-tabler-nodes.mjs && node scripts/build-chrome-extension-zip.mjs && vite build && node scripts/prune-stale-assets.mjs && node scripts/precompress-assets.mjs",
-    "serve": "vite preview"
+    "serve": "vite preview",
+    "test:visual": "node tests/e2e/visual-design-system.mjs"
   },
   "repository": {
     "type": "git",
@@ -38,8 +39,8 @@
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
-    "@fontsource-variable/source-serif-4": "^5.3.1",
-    "@fontsource/instrument-serif": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/newsreader": "^5.3.1",
     "@lexical/history": "0.50.0",
     "@lexical/plain-text": "0.50.0",
     "@radix-ui/react-dialog": "1.1.15",
@@ -49,6 +50,7 @@
     "@radix-ui/react-progress": "1.1.7",
     "@radix-ui/react-select": "2.2.6",
     "@radix-ui/react-slot": "1.2.3",
+    "@tabler/icons-react": "^3.59.0",
     "@tabler/icons-webfont": "^3.48.0",
     "@tiptap/extension-drag-handle-react": "^3.33.0",
     "@tiptap/extension-highlight": "^3.33.0",
@@ -72,7 +74,6 @@
     "katex": "^0.18.11",
     "lexical": "0.50.0",
     "libphonenumber-js": "^1.12.6",
-    "lucide-react": "0.544.0",
     "mermaid": "^12.3.0",
     "morphdom": "^2.7.5",
     "pdfjs-dist": "^6.5.438",

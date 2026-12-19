@@ -1,49 +1,5 @@
 import { useState } from 'react';
-import {
-    AlignCenter,
-    AlignCenterHorizontal,
-    AlignCenterVertical,
-    AlignEndHorizontal,
-    AlignEndVertical,
-    AlignHorizontalDistributeCenter,
-    AlignLeft,
-    AlignRight,
-    AlignStartHorizontal,
-    AlignStartVertical,
-    AlignVerticalDistributeCenter,
-    AlignVerticalJustifyCenter,
-    AlignVerticalJustifyEnd,
-    AlignVerticalJustifyStart,
-    ArrowDown,
-    ArrowRight,
-    ArrowUp,
-    Bold,
-    Check,
-    ChevronDown,
-    Copy,
-    Download,
-    Group,
-    Highlighter,
-    ImageDown,
-    Italic,
-    Layers,
-    List,
-    ListOrdered,
-    Minus,
-    MoreHorizontal,
-    Palette,
-    PenTool,
-    Plus,
-    SlidersHorizontal,
-    Sparkles,
-    Spline,
-    Trash2,
-    Underline,
-    Ungroup,
-    Upload,
-    Wand2,
-    X,
-} from 'lucide-react';
+import { IconAlignCenter as AlignCenter, IconLayoutAlignCenter as AlignCenterHorizontal, IconLayoutAlignMiddle as AlignCenterVertical, IconLayoutAlignRight as AlignEndHorizontal, IconLayoutAlignBottom as AlignEndVertical, IconLayoutDistributeHorizontal as AlignHorizontalDistributeCenter, IconAlignLeft as AlignLeft, IconAlignRight as AlignRight, IconLayoutAlignLeft as AlignStartHorizontal, IconLayoutAlignTop as AlignStartVertical, IconLayoutDistributeVertical as AlignVerticalDistributeCenter, IconAlignBoxCenterMiddle as AlignVerticalJustifyCenter, IconAlignBoxBottomCenter as AlignVerticalJustifyEnd, IconAlignBoxTopCenter as AlignVerticalJustifyStart, IconArrowDown as ArrowDown, IconArrowRight as ArrowRight, IconArrowUp as ArrowUp, IconBold as Bold, IconCheck as Check, IconChevronDown as ChevronDown, IconCopy as Copy, IconDownload as Download, IconLayersUnion as Group, IconHighlight as Highlighter, IconPhotoDown as ImageDown, IconItalic as Italic, IconStack2 as Layers, IconList as List, IconListNumbers as ListOrdered, IconMinus as Minus, IconDots as MoreHorizontal, IconPalette as Palette, IconPencil as PenTool, IconPlus as Plus, IconAdjustmentsHorizontal as SlidersHorizontal, IconSparkles as Sparkles, IconVectorSpline as Spline, IconTrash as Trash2, IconUnderline as Underline, IconLayersSubtract as Ungroup, IconUpload as Upload, IconWand as Wand2, IconX as X } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
 import {
@@ -141,11 +97,11 @@ export function CanvasSelectionToolbar({
 
         return (
             <div
-                className="flex items-center gap-1 rounded-xl border border-stroke bg-surface/95 px-2 py-1 text-xs shadow-float backdrop-blur-md"
+                className="flex items-center gap-1 rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] px-2 py-1 text-xs shadow-[var(--ds-shadow-popover)]"
                 data-testid="canvas-pen-bar"
             >
                 <span className="inline-flex items-center gap-1.5 px-1.5 font-medium text-label-1">
-                    {isHi ? <Highlighter className="size-3.5 text-amber-500" /> : <PenTool className="size-3.5 text-primary" />}
+                    {isHi ? <Highlighter className="size-3.5 text-[var(--ds-yellow)]" /> : <PenTool className="size-3.5 text-primary" />}
                     <span>{isHi ? __('Highlighter') : __('Freehand pen')}</span>
                 </span>
                 <span className="mx-0.5 h-4 w-px bg-hairline" />
@@ -170,21 +126,22 @@ export function CanvasSelectionToolbar({
 
                 <div className="flex items-center gap-0.5">
                     {widths.map((w, idx) => (
-                        <button
-                            key={w}
-                            type="button"
-                            onClick={() => onChangePenSettings?.({ strokeWidth: w })}
-                            className={cn(
-                                'grid size-7 place-items-center rounded-md transition-colors hover:bg-fill-1',
-                                width === w && 'bg-fill-2',
-                            )}
-                            title={`${w}px`}
-                        >
-                            <span
-                                className="rounded-full bg-label-1"
-                                style={{ width: 5 + idx * 3, height: 5 + idx * 3 }}
-                            />
-                        </button>
+                        <Tooltip key={w} label={`${w}px`} side="top">
+                            <button
+                                type="button"
+                                aria-label={`${w}px`}
+                                onClick={() => onChangePenSettings?.({ strokeWidth: w })}
+                                className={cn(
+                                    'grid size-7 place-items-center rounded-md transition-colors hover:bg-fill-1',
+                                    width === w && 'bg-fill-2',
+                                )}
+                            >
+                                <span
+                                    className="rounded-full bg-label-1"
+                                    style={{ width: 5 + idx * 3, height: 5 + idx * 3 }}
+                                />
+                            </button>
+                        </Tooltip>
                     ))}
                 </div>
 
@@ -223,7 +180,7 @@ export function CanvasSelectionToolbar({
 
         return (
             <div
-                className="flex items-center gap-1 rounded-xl border border-stroke bg-surface/95 px-2 py-1 text-xs shadow-float backdrop-blur-md"
+                className="flex items-center gap-1 rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] px-2 py-1 text-xs shadow-[var(--ds-shadow-popover)]"
                 data-testid="canvas-multi-format-bar"
             >
                 <span className="whitespace-nowrap px-1.5 font-medium tabular-nums text-label-2" data-testid="canvas-selection-count">
@@ -456,7 +413,7 @@ export function CanvasSelectionToolbar({
 
     return (
         <div
-            className="flex items-center gap-1 rounded-xl border border-stroke bg-surface/95 px-2 py-1 text-xs shadow-float backdrop-blur-md"
+            className="flex items-center gap-1 rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] px-2 py-1 text-xs shadow-[var(--ds-shadow-popover)]"
             data-testid="slides-element-bar"
         >
             {/* TEXT CONTROLS */}

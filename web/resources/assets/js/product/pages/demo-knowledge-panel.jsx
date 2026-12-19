@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-    BookOpenText, Check, ExternalLink, FileText, FileUp, Folder, FolderPlus, Globe, Info, Plus, Save, Search, Sparkles, Type, Upload, X,
-} from 'lucide-react';
+import { IconBook2 as BookOpenText, IconCheck as Check, IconExternalLink as ExternalLink, IconFileText as FileText, IconFileUpload as FileUp, IconFolder as Folder, IconFolderPlus as FolderPlus, IconWorld as Globe, IconInfoCircle as Info, IconPlus as Plus, IconDeviceFloppy as Save, IconSearch as Search, IconSparkles as Sparkles, IconTypography as Type, IconUpload as Upload, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';

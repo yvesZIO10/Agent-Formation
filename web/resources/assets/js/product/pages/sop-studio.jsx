@@ -1,54 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import {
-    AlignLeft,
-    ArrowLeft,
-    ArrowUpRight,
-    AtSign,
-    AudioLines,
-    BookmarkPlus,
-    BookOpen,
-    Check,
-    CheckCircle2,
-    ChevronDown,
-    Clapperboard,
-    ClipboardList,
-    Copy,
-    Download,
-    Eye,
-    FileText,
-    FileUp,
-    Film,
-    GitCompare,
-    Globe,
-    GraduationCap,
-    History,
-    Image as ImageIcon,
-    LayoutGrid,
-    LayoutTemplate,
-    Link2,
-    List,
-    Loader2,
-    Lock,
-    MessageSquare,
-    Minus,
-    Monitor,
-    MoreHorizontal,
-    PanelRight,
-    Pencil,
-    Plus,
-    Radio,
-    RotateCcw,
-    Search,
-    SlidersHorizontal,
-    Sparkles,
-    Target,
-    Trash2,
-    UserPlus,
-    Users,
-    UsersRound,
-    X, Play, Presentation,
-} from 'lucide-react';
+import { IconAlignLeft as AlignLeft, IconArrowLeft as ArrowLeft, IconArrowUpRight as ArrowUpRight, IconAt as AtSign, IconWaveSine as AudioLines, IconBookmarkPlus as BookmarkPlus, IconBook as BookOpen, IconCheck as Check, IconCircleCheck as CheckCircle2, IconChevronDown as ChevronDown, IconMovie as Clapperboard, IconClipboardList as ClipboardList, IconCopy as Copy, IconDownload as Download, IconEye as Eye, IconFileText as FileText, IconFileUpload as FileUp, IconMovie as Film, IconGitCompare as GitCompare, IconWorld as Globe, IconSchool as GraduationCap, IconHistory as History, IconPhoto as ImageIcon, IconLayoutGrid as LayoutGrid, IconLayout as LayoutTemplate, IconLink as Link2, IconList as List, IconLoader2 as Loader2, IconLock as Lock, IconMessage as MessageSquare, IconMinus as Minus, IconDeviceDesktop as Monitor, IconDots as MoreHorizontal, IconLayoutSidebarRight as PanelRight, IconPencil as Pencil, IconPlus as Plus, IconRadio as Radio, IconRotate as RotateCcw, IconSearch as Search, IconAdjustmentsHorizontal as SlidersHorizontal, IconSparkles as Sparkles, IconTarget as Target, IconTrash as Trash2, IconUserPlus as UserPlus, IconUsers as Users, IconUsersGroup as UsersRound, IconX as X, IconPlayerPlay as Play, IconPresentation as Presentation } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { getCsrfToken } from '../../helpers';
@@ -72,6 +24,8 @@ import {
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import {
+    AdaptiveContextMenu,
+    ClickOutsidePopover,
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
@@ -81,6 +35,9 @@ import {
     DropdownMenuSubContent,
     DropdownMenuSubTrigger,
     DropdownMenuTrigger,
+    MenuPanel,
+    MenuRowItem,
+    createContextAnchor,
 } from '../ui/dropdown-menu';
 import { IconButton } from '../ui/icon-button';
 import { Input, Label } from '../ui/input';
@@ -958,8 +915,8 @@ function VersionDiffDialog({ open, onOpenChange, versions, currentDraft, base, s
                                             key={idx}
                                             className={cn(
                                                 'whitespace-pre-wrap px-2 py-0.5',
-                                                row.type === 'add' && 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
-                                                row.type === 'del' && 'bg-rose-500/12 text-rose-700 line-through dark:text-rose-300',
+                                                row.type === 'add' && 'bg-[var(--ds-green-bg)] text-[var(--ds-green)]',
+                                                row.type === 'del' && 'bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] line-through',
                                                 row.type === 'same' && 'text-label-2',
                                             )}
                                         >
@@ -2077,8 +2034,14 @@ export function SopStudioPage() {
                 )}
                 data-testid="sop-editor-pane"
             >
-                {/* Ultra-minimal Claude-style Top Bar: [← Title ▾ +] on left · [Share · Publish · Show chat] on right */}
-                <header className="flex h-12 shrink-0 flex-nowrap items-center gap-2 border-b border-hairline px-3 sm:px-4">
+                {/* Floating 48px top bar with 76px progressive feather (zero hard border-b) */}
+                <div className="relative z-20 shrink-0">
+                    <div
+                        aria-hidden="true"
+                        className="ds-header-feather pointer-events-none absolute inset-x-0 top-0"
+                        style={{ height: 'var(--ds-header-feather-h)' }}
+                    />
+                    <header className="relative flex h-12 shrink-0 flex-nowrap items-center gap-2 px-3 sm:px-4">
                         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
                             <UnfoldSidebar />
                             <Tooltip label={__('Knowledge Base')} side="bottom">
@@ -2445,8 +2408,10 @@ export function SopStudioPage() {
                                             >
                                                 <span
                                                     className={cn(
-                                                        'grid size-6 place-items-center rounded-full border-2 border-surface text-[10px] font-semibold text-white',
-                                                        p.mode === 'edit' ? 'bg-primary' : 'bg-label-2',
+                                                        'grid size-6 place-items-center rounded-full border-2 border-surface text-[10px] font-semibold',
+                                                        p.mode === 'edit'
+                                                            ? 'bg-primary text-[var(--ds-on-brand)]'
+                                                            : 'bg-[var(--ds-fill-primary)] text-[var(--ds-text-on-primary)]',
                                                     )}
                                                 >
                                                     {initials}
@@ -2528,7 +2493,8 @@ export function SopStudioPage() {
                                 className="hidden"
                             />
                         </div>
-                </header>
+                    </header>
+                </div>
 
                 {/* Collaborative conflict banner (when 2 editors save simultaneously) */}
                 {conflictInfo && (
@@ -2768,82 +2734,94 @@ export function SopStudioPage() {
                         </nav>
                     ) : null;
 
-                    /* Claude-style floating anchored comment card next to highlighted text */
+                    /* Floating anchored comment card via ClickOutsidePopover (fixed portal, 4-way auto-flip, 12px viewport margin) */
+                    const closeFloatingComment = () => {
+                        setFloatingComment(null);
+                        setPendingQuote('');
+                        setCommentBody('');
+                    };
                     const floatingCommentNode = floatingComment ? (
-                        <form
-                            onSubmit={(e) => handleCreateComment(e, null)}
+                        <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute right-4 size-px"
                             style={{ top: `${floatingComment.top}px` }}
-                            data-testid="sop-floating-comment-card"
-                            className="absolute right-4 z-30 w-[300px] max-w-[calc(100vw-2rem)] rounded-xl border border-stroke bg-surface p-3 shadow-float"
                         >
-                            <div className="mb-2 flex items-center justify-between gap-2">
-                                <div className="flex min-w-0 items-center gap-2">
-                                    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-label-1 text-[10px] font-semibold text-surface">
-                                        {currentUserInitials}
-                                    </span>
-                                    <span className="truncate text-xs font-medium text-label-1">{currentUserName}</span>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setFloatingComment(null);
-                                        setPendingQuote('');
-                                        setCommentBody('');
-                                    }}
-                                    aria-label={__('Close')}
-                                    className="grid size-6 place-items-center rounded-md text-label-3 hover:bg-fill-1 hover:text-label-1"
-                                >
-                                    <X className="size-3.5" />
-                                </button>
-                            </div>
-                            {floatingComment.quote && (
-                                <div className="mb-2 line-clamp-2 border-l-2 border-primary/70 pl-2 text-xs italic text-label-3" data-testid="sop-comment-quote">
-                                    « {floatingComment.quote} »
-                                </div>
-                            )}
-                            <textarea
-                                value={commentBody}
-                                onChange={(e) => setCommentBody(e.target.value)}
-                                onKeyDown={(e) => {
-                                    if (e.key === 'Escape') {
-                                        setFloatingComment(null);
-                                        setPendingQuote('');
-                                    } else if (e.key === 'Enter' && !e.shiftKey) {
-                                        e.preventDefault();
-                                        handleCreateComment(e, null);
-                                    }
-                                }}
-                                rows={2}
-                                autoFocus
-                                data-testid="sop-comment-input"
-                                placeholder={__('Add a comment…')}
-                                className="w-full resize-none rounded-lg border border-stroke bg-surface px-2.5 py-1.5 text-sm text-label-1 outline-none transition-colors placeholder:text-label-3 focus:border-primary"
-                            />
-                            <div className="mt-2 flex items-center justify-end gap-1.5">
-                                <Button
-                                    type="button"
-                                    size="xs"
-                                    variant="ghost"
-                                    onClick={() => {
-                                        setFloatingComment(null);
-                                        setPendingQuote('');
-                                        setCommentBody('');
-                                    }}
-                                >
-                                    {__('Cancel')}
-                                </Button>
-                                <Button
-                                    type="submit"
-                                    size="xs"
-                                    disabled={submittingComment || !commentBody.trim()}
-                                    data-testid="sop-comment-submit"
-                                    className="px-3"
-                                >
-                                    {submittingComment && <Loader2 className="size-3 animate-spin" />}
-                                    {__('Comment')}
-                                </Button>
-                            </div>
-                        </form>
+                            <ClickOutsidePopover
+                                open={Boolean(floatingComment)}
+                                onClose={closeFloatingComment}
+                                side="bottom"
+                                align="end"
+                                offset={0}
+                                popover={(
+                                    <form
+                                        onSubmit={(e) => handleCreateComment(e, null)}
+                                        data-testid="sop-floating-comment-card"
+                                        className="w-[300px] max-w-[calc(100vw-24px)] rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] p-3 text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-popover)]"
+                                    >
+                                        <div className="mb-2 flex items-center justify-between gap-2">
+                                            <div className="flex min-w-0 items-center gap-2">
+                                                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-label-1 text-[10px] font-semibold text-surface">
+                                                    {currentUserInitials}
+                                                </span>
+                                                <span className="truncate text-xs font-medium text-label-1">{currentUserName}</span>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={closeFloatingComment}
+                                                aria-label={__('Close')}
+                                                className="grid size-6 place-items-center rounded-md text-label-3 hover:bg-fill-1 hover:text-label-1"
+                                            >
+                                                <X className="size-3.5" />
+                                            </button>
+                                        </div>
+                                        {floatingComment.quote && (
+                                            <div className="mb-2 line-clamp-2 border-l-2 border-primary/70 pl-2 text-xs italic text-label-3" data-testid="sop-comment-quote">
+                                                « {floatingComment.quote} »
+                                            </div>
+                                        )}
+                                        <textarea
+                                            value={commentBody}
+                                            onChange={(e) => setCommentBody(e.target.value)}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Escape') {
+                                                    closeFloatingComment();
+                                                } else if (e.key === 'Enter' && !e.shiftKey) {
+                                                    e.preventDefault();
+                                                    handleCreateComment(e, null);
+                                                }
+                                            }}
+                                            rows={2}
+                                            autoFocus
+                                            data-testid="sop-comment-input"
+                                            placeholder={__('Add a comment…')}
+                                            className="w-full resize-none rounded-lg border border-stroke bg-surface-2 px-2.5 py-1.5 text-sm text-label-1 outline-none transition-colors placeholder:text-label-3 focus:border-primary"
+                                        />
+                                        <div className="mt-2 flex items-center justify-end gap-1.5">
+                                            <Button
+                                                type="button"
+                                                size="xs"
+                                                variant="ghost"
+                                                onClick={closeFloatingComment}
+                                            >
+                                                {__('Cancel')}
+                                            </Button>
+                                            <Button
+                                                type="submit"
+                                                size="xs"
+                                                disabled={submittingComment || !commentBody.trim()}
+                                                data-testid="sop-comment-submit"
+                                                className="px-3"
+                                            >
+                                                {submittingComment && <Loader2 className="size-3 animate-spin" />}
+                                                {__('Comment')}
+                                            </Button>
+                                        </div>
+                                    </form>
+                                )}
+                            >
+                                <span className="block size-px" />
+                            </ClickOutsidePopover>
+                        </div>
                     ) : null;
 
                     /* Mode & Format menu items reused inside Claude Slides' unified "View" dropdown (no separate bar) */
@@ -3030,7 +3008,7 @@ export function SopStudioPage() {
                                                 data-testid="slides-read-view-menu"
                                                 className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 data-[state=open]:text-label-1"
                                             >
-                                                <span>{__('View')}</span>
+                                                <span>{__('Display')}</span>
                                                 <ChevronDown className="size-3.5 text-label-3" />
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent align="start" className="w-56">
@@ -3107,7 +3085,7 @@ export function SopStudioPage() {
                                     {/* Compact bottom floating pill in Reading mode (Comments + Ask AI) */}
                                     <div className="pointer-events-none sticky bottom-4 z-20 flex justify-center px-4 pb-1">
                                         <div
-                                            className="pointer-events-auto inline-flex items-center gap-0.5 rounded-xl border border-stroke bg-surface/95 p-1 shadow-float backdrop-blur-md"
+                                            className="pointer-events-auto inline-flex items-center gap-0.5 rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] p-1 shadow-[var(--ds-shadow-popover)]"
                                             data-testid="sop-read-dock"
                                         >
                                             <Tooltip label={__('Comments')} side="top">
@@ -3130,8 +3108,8 @@ export function SopStudioPage() {
                                                     className={cn(
                                                         'ml-0.5 inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-medium transition-colors',
                                                         showAiPanel
-                                                            ? 'bg-primary text-white hover:bg-primary/90'
-                                                            : 'bg-fill-2 text-label-1 hover:bg-fill-3',
+                                                            ? 'bg-primary text-[var(--ds-on-brand)] hover:bg-brand-emphasized'
+                                                            : 'bg-fill-2 text-label-1 hover:bg-fill-2-hover',
                                                     )}
                                                 >
                                                     <span>{__('Ask the AI')}</span>
@@ -3679,47 +3657,47 @@ export const ARTIFACT_CREATION_TILES = () => [
         id: 'blank',
         label: __('Blank document'),
         icon: FileText,
-        tileBg: 'bg-sky-100/90 text-sky-700 hover:bg-sky-100 dark:bg-sky-500/15 dark:text-sky-300 dark:hover:bg-sky-500/20',
+        tileBg: 'bg-[var(--ds-tint-blue-bg)] text-[var(--ds-tint-blue-fg)] hover:bg-[var(--ds-tint-blue-tile)]',
     },
     {
         id: 'operational',
         label: __('Operational SOP'),
         icon: Target,
-        tileBg: 'bg-orange-100/85 text-orange-700 hover:bg-orange-100 dark:bg-orange-500/15 dark:text-orange-300 dark:hover:bg-orange-500/20',
+        tileBg: 'bg-[var(--ds-tint-orange-bg)] text-[var(--ds-tint-orange-fg)] hover:bg-[var(--ds-tint-orange-tile)]',
     },
     {
         id: 'it_tool',
         label: __('IT procedure'),
         icon: Monitor,
-        tileBg: 'bg-emerald-100/80 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/20',
+        tileBg: 'bg-[var(--ds-tint-aqua-bg)] text-[var(--ds-tint-aqua-fg)] hover:bg-[var(--ds-tint-aqua-tile)]',
     },
     {
         id: 'onboarding',
         label: __('Role onboarding'),
         icon: UserPlus,
-        tileBg: 'bg-violet-100/80 text-violet-700 hover:bg-violet-100 dark:bg-violet-500/15 dark:text-violet-300 dark:hover:bg-violet-500/20',
+        tileBg: 'bg-[var(--ds-tint-violet-bg)] text-[var(--ds-tint-violet-fg)] hover:bg-[var(--ds-tint-violet-tile)]',
     },
     {
         id: 'sales_support',
         label: __('Sales / Support'),
         icon: MessageSquare,
-        tileBg: 'bg-rose-100/80 text-rose-700 hover:bg-rose-100 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/20',
+        tileBg: 'bg-[var(--ds-tint-yellow-bg)] text-[var(--ds-tint-yellow-fg)] hover:bg-[var(--ds-tint-yellow-tile)]',
     },
 ];
 
 function sopCoverWash(sop) {
     if (sop.sop_meta?.layout === 'slides') {
-        return 'bg-indigo-100/65 dark:bg-indigo-950/30';
+        return 'bg-[var(--ds-tint-violet-tile)]';
     }
     if (sop.published_version > 0) {
-        return 'bg-sky-100/75 dark:bg-sky-950/35';
+        return 'bg-[var(--ds-tint-blue-tile)]';
     }
     const tpl = sop.sop_meta?.template;
-    if (tpl === 'operational') return 'bg-orange-100/55 dark:bg-orange-950/25';
-    if (tpl === 'it_tool') return 'bg-emerald-100/55 dark:bg-emerald-950/25';
-    if (tpl === 'onboarding') return 'bg-violet-100/55 dark:bg-violet-950/25';
-    if (tpl === 'sales_support') return 'bg-rose-100/55 dark:bg-rose-950/25';
-    return 'bg-fill-1/90 dark:bg-fill-2/45';
+    if (tpl === 'operational') return 'bg-[var(--ds-tint-orange-tile)]';
+    if (tpl === 'it_tool') return 'bg-[var(--ds-tint-aqua-tile)]';
+    if (tpl === 'onboarding') return 'bg-[var(--ds-tint-violet-tile)]';
+    if (tpl === 'sales_support') return 'bg-[var(--ds-tint-yellow-tile)]';
+    return 'bg-[var(--ds-surface-0)]';
 }
 
 /**
@@ -3737,6 +3715,7 @@ export function LearnerSopsPage() {
     const [accessFilter, setAccessFilter] = useState('all'); // 'all' | 'edit' | 'read'
     const [sortBy, setSortBy] = useState('recent'); // 'recent' | 'title'
     const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
+    const [ctxMenu, setCtxMenu] = useState(null);
     const searchInputRef = useRef(null);
     const base = `/api/workspaces/${workspace.id}/knowledge`;
 
@@ -3821,18 +3800,60 @@ export function LearnerSopsPage() {
         );
     };
 
-    return (
-        <div className="mx-auto grid w-full max-w-[1000px] gap-6 pb-10" data-testid="learner-sops-list">
-            {/* Header + clean Claude-minimal sticky sub-toolbar (zero creation noise) */}
-            <div className="grid gap-3">
-                <h1
-                    style={{ fontFamily: 'var(--font-editorial)' }}
-                    className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
-                >
-                    {__('Documents & SOP')}
-                </h1>
+    const renderContextMenuPanel = (s, close) => {
+        if (!s) return null;
+        const isSlides = s.sop_meta?.layout === 'slides';
+        const isCollab = s.my_access === 'edit';
+        return (
+            <MenuPanel minWidth={208}>
+                <MenuRowItem
+                    icon={isCollab ? Pencil : BookOpen}
+                    label={isCollab ? __('Open to edit') : __('Open')}
+                    onClick={() => {
+                        close();
+                        navigate(`/app/sops/${s.id}`, { state: { from: '/app/sops' } });
+                    }}
+                />
+                <MenuRowItem
+                    icon={Link2}
+                    label={__('Copy link')}
+                    onClick={() => {
+                        close();
+                        copyLink(s.id);
+                    }}
+                />
+                {!isSlides && (
+                    <MenuRowItem
+                        icon={Download}
+                        label={__('Export SOP as PDF')}
+                        onClick={() => {
+                            close();
+                            window.location.assign(`${base}/sop/${s.id}/pdf`);
+                        }}
+                    />
+                )}
+            </MenuPanel>
+        );
+    };
 
-                <div className="sticky top-0 z-20 -mx-1 flex flex-wrap items-center justify-between gap-2 bg-surface/95 px-1 py-1.5 backdrop-blur-sm">
+    return (
+        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 grid-cols-1 gap-6 pb-10" data-testid="learner-sops-list">
+            {/* Header */}
+            <h1
+                style={{ fontFamily: 'var(--font-editorial)' }}
+                className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
+            >
+                {__('Documents & SOP')}
+            </h1>
+
+            {/* Sticky sub-toolbar with ds-header-feather progressive fade */}
+            <div className="sticky top-0 z-20 -mx-1 -mt-3">
+                <div
+                    aria-hidden="true"
+                    className="ds-header-feather pointer-events-none absolute inset-x-0 top-0"
+                    style={{ height: 'var(--ds-header-feather-h)' }}
+                />
+                <div className="relative flex h-12 flex-wrap items-center justify-between gap-2 px-1">
                     {/* Left: compact tab pills (`Tous` · `Documents` · `Présentations`) */}
                     <div role="tablist" aria-label={__('Filter documents')} className="flex items-center gap-1">
                         {[
@@ -4006,12 +4027,13 @@ export function LearnerSopsPage() {
                                 <li
                                     key={s.id}
                                     data-testid={`sop-card-${s.id}`}
-                                    className="group relative flex h-[54px] items-center justify-between gap-3 px-4 transition-colors hover:bg-fill-1/60"
+                                    onContextMenu={(e) => setCtxMenu({ item: s, anchor: createContextAnchor(e) })}
+                                    className="group relative flex h-[54px] min-w-0 items-center justify-between gap-3 px-4 transition-colors hover:bg-fill-1/60"
                                 >
                                     <div className="flex min-w-0 flex-1 items-center gap-3">
                                         <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg', sopCoverWash(s))}>
                                             {isSlides
-                                                ? <Presentation className="size-4 text-indigo-600 dark:text-indigo-400" aria-hidden />
+                                                ? <Presentation className="size-4 text-[var(--ds-tint-violet-fg)]" aria-hidden />
                                                 : <FileText className="size-4 text-label-2" aria-hidden />}
                                         </span>
                                         <div className="min-w-0 flex-1">
@@ -4078,19 +4100,20 @@ export function LearnerSopsPage() {
                                 key={s.id}
                                 role="listitem"
                                 data-testid={`sop-card-${s.id}`}
-                                className="group relative flex flex-col overflow-hidden rounded-xl border border-stroke/90 bg-surface transition-all duration-150 hover:border-label-1/20 hover:shadow-[0_4px_20px_-8px_rgba(0,0,0,0.12)] active:scale-[0.99] dark:hover:border-white/20"
+                                onContextMenu={(e) => setCtxMenu({ item: s, anchor: createContextAnchor(e) })}
+                                className="group relative flex min-w-0 flex-col overflow-hidden rounded-[var(--ds-radius-card)] bg-surface shadow-[var(--ds-shadow-card-flat)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-tile-halo-hover)]"
                             >
-                                {/* Top Preview: Claude Artifacts stacked miniature (16:9 slide card or editorial doc sheet) */}
+                                {/* Top Preview: stacked paper miniature (dark-mode native via --ds-surface-2 & --ds-border-tile, zero bounce) */}
                                 <div className={cn('relative aspect-[2/1] w-full overflow-hidden', sopCoverWash(s))}>
                                     {/* Rotated back sheet */}
                                     <div
                                         aria-hidden="true"
-                                        className="pointer-events-none absolute left-[13.5%] top-[12%] h-[96%] w-[75%] rotate-[2.2deg] rounded-lg border border-black/[0.06] bg-white/75 dark:border-white/[0.06] dark:bg-surface/75"
+                                        className="pointer-events-none absolute left-[13.5%] top-[12%] h-[96%] w-[75%] rotate-[2.2deg] rounded-lg border border-[var(--ds-border-tile)] bg-[var(--ds-surface-2)]/75"
                                     />
                                     {/* Front miniature sheet */}
                                     <div
                                         aria-hidden="true"
-                                        className="pointer-events-none absolute left-[11%] top-[19%] h-[92%] w-[78%] overflow-hidden rounded-t-lg border border-black/[0.08] bg-white px-3.5 pt-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-transform duration-200 group-hover:-translate-y-0.5 dark:border-white/[0.09] dark:bg-surface"
+                                        className="pointer-events-none absolute left-[11%] top-[19%] h-[92%] w-[78%] overflow-hidden rounded-t-lg border border-[var(--ds-border-tile)] bg-[var(--ds-surface-2)] px-3.5 pt-3 shadow-[var(--ds-shadow-tile)]"
                                     >
                                         <p
                                             style={{ fontFamily: 'var(--font-editorial)' }}
@@ -4123,10 +4146,10 @@ export function LearnerSopsPage() {
                                     </div>
 
                                     {/* Floating hover-only `⋯` action button */}
-                                    <div className="absolute right-2.5 top-2.5 z-10">
+                                    <div className="absolute right-2 top-2 z-10">
                                         {renderCardMenu(
                                             s,
-                                            'border border-stroke/80 bg-surface/95 text-label-2 opacity-0 shadow-xs backdrop-blur-sm transition-opacity hover:bg-surface hover:text-label-1 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100',
+                                            'bg-[var(--ds-surface-popover)] text-[var(--ds-text-primary)] opacity-0 shadow-[var(--ds-shadow-tile-more)] transition-opacity hover:bg-[var(--ds-surface-popover)] group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100',
                                         )}
                                     </div>
                                 </div>
@@ -4144,7 +4167,7 @@ export function LearnerSopsPage() {
                                     </h2>
                                     <div className="flex items-center gap-1.5 text-xs text-label-3">
                                         <span className="inline-flex items-center gap-1 truncate">
-                                            {isSlides && <Presentation className="size-3 shrink-0 text-indigo-600 dark:text-indigo-400" aria-hidden />}
+                                            {isSlides && <Presentation className="size-3 shrink-0 text-[var(--ds-tint-violet-fg)]" aria-hidden />}
                                             {isSlides
                                                 ? __('Presentation')
                                                 : (s.published_version > 0 ? `SOP v${s.published_version}` : __('Document'))}
@@ -4175,6 +4198,10 @@ export function LearnerSopsPage() {
                     })}
                 </div>
             )}
+
+            <AdaptiveContextMenu anchor={ctxMenu?.anchor || null} onClose={() => setCtxMenu(null)}>
+                {renderContextMenuPanel(ctxMenu?.item || null, () => setCtxMenu(null))}
+            </AdaptiveContextMenu>
         </div>
     );
 }

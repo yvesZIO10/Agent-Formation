@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { ArrowDown, ArrowUpRight, FileText, Film, GraduationCap, Radio, Users, X } from 'lucide-react';
+import { IconArrowDown as ArrowDown, IconArrowUpRight as ArrowUpRight, IconFileText as FileText, IconMovie as Film, IconSchool as GraduationCap, IconRadio as Radio, IconUsers as Users, IconX as X } from '@tabler/icons-react';
 import { __ } from '../../../base/translate';
 import { cn } from '../../lib';
 import { PublicFrame } from '../../ui/public-frame';
@@ -68,10 +68,10 @@ function CostLedger({ lines }) {
                 </ol>
                 <a
                     href="#avec-demobox"
-                    className={cn('group flex items-center gap-3 border-t border-hairline px-5 py-4 transition-colors duration-500 sm:px-6 dark:border-white/[0.08]', shown > lines.length ? 'bg-[#FA5D19]/[0.08]' : 'bg-surface-2/40')}
+                    className={cn('group flex items-center gap-3 border-t border-hairline px-5 py-4 transition-colors duration-500 sm:px-6 dark:border-white/[0.08]', shown > lines.length ? 'bg-[var(--ds-brand)]/[0.08]' : 'bg-surface-2/40')}
                 >
                     <span className="flex-1 text-sm font-medium text-label-1">{__('With DemoBox, step by step')}</span>
-                    <ArrowDown className="size-4 text-[#FA5D19] transition-transform group-hover:translate-y-0.5" aria-hidden />
+                    <ArrowDown className="size-4 text-[var(--ds-brand)] transition-transform group-hover:translate-y-0.5" aria-hidden />
                 </a>
             </DottedFrameCard>
         </div>
@@ -82,10 +82,10 @@ function CostLedger({ lines }) {
 function LinkCard({ href, icon: Icon, name, text, delay }) {
     return (
         <Reveal delay={delay} className="h-full">
-            <a href={href} className={cn(card, 'group flex h-full flex-col gap-5 p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FA5D19]/40')}>
+            <a href={href} className={cn(card, 'group flex h-full flex-col gap-5 p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--ds-brand)]/40')}>
                 <div className="flex items-start justify-between gap-3">
                     <BracketIcon><Icon className="size-5" aria-hidden /></BracketIcon>
-                    <ArrowUpRight className="size-4 text-label-3 transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#FA5D19]" aria-hidden />
+                    <ArrowUpRight className="size-4 text-label-3 transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--ds-brand)]" aria-hidden />
                 </div>
                 <div className="grid gap-1.5">
                     <h3 className="text-lg font-semibold tracking-tight text-label-1">{name}</h3>
@@ -122,7 +122,7 @@ export function SolutionPage({ notFound }) {
                         <BracketBadge>{page.name}</BracketBadge>
                         <h1 className="text-balance font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] sm:text-5xl lg:text-[56px]">
                             {page.title[0]}{' '}
-                            <span className="italic text-[#FA5D19]">{page.title[1]}</span>
+                            <span className="italic text-[var(--ds-brand)]">{page.title[1]}</span>
                         </h1>
                         <p className="text-base leading-7 text-label-2">{page.sub}</p>
                         {cta && <div><CtaButton cta={cta} /></div>}
@@ -141,7 +141,7 @@ export function SolutionPage({ notFound }) {
                         <BracketBadge>{__('Today')}</BracketBadge>
                         <h2 className={h2}>
                             {__('What it costs')}{' '}
-                            <span className="text-[#FA5D19]">{__('you today.')}</span>
+                            <span className="text-[var(--ds-brand)]">{__('you today.')}</span>
                         </h2>
                     </Reveal>
                     <div className="lg:col-span-7">
@@ -162,7 +162,7 @@ export function SolutionPage({ notFound }) {
                         <BracketBadge>{__('The modules')}</BracketBadge>
                         <h2 className={h2}>
                             {__('What makes')}{' '}
-                            <span className="text-[#FA5D19]">{__('it work.')}</span>
+                            <span className="text-[var(--ds-brand)]">{__('it work.')}</span>
                         </h2>
                     </Reveal>
                     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -180,7 +180,7 @@ export function SolutionPage({ notFound }) {
                         <BracketBadge>{__('Other needs')}</BracketBadge>
                         <h2 className={h2}>
                             {__('DemoBox also')}{' '}
-                            <span className="text-[#FA5D19]">{__('answers these.')}</span>
+                            <span className="text-[var(--ds-brand)]">{__('answers these.')}</span>
                         </h2>
                     </Reveal>
                     <div className="grid grid-cols-1 gap-5 md:grid-cols-3">

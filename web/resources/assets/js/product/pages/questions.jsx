@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Loader2, MessageCircleQuestion, MessagesSquare, Plus, Search, Trash2, X } from 'lucide-react';
+import { IconArrowLeft as ArrowLeft, IconCircleCheck as CheckCircle2, IconLoader2 as Loader2, IconMessageQuestion as MessageCircleQuestion, IconMessages as MessagesSquare, IconPlus as Plus, IconSearch as Search, IconTrash as Trash2, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -286,7 +286,7 @@ export function LessonQuestions({ path, lesson, playing, now, onJump, initial = 
     return (
         <div className="grid gap-3" data-testid="lesson-questions">
             <div className="flex flex-wrap items-center gap-2">
-                <div className="flex rounded-lg bg-fill-1 p-0.5 text-xs" role="tablist" aria-label={__('Questions')}>
+                <div className="flex rounded-[var(--ds-radius-base)] bg-[var(--ds-fill-secondary)] p-0.5 text-xs" role="tablist" aria-label={__('Questions')}>
                     {[[false, __('This lesson')], [true, __('Whole course')]].map(([value, label]) => (
                         <button
                             key={label}
@@ -294,7 +294,12 @@ export function LessonQuestions({ path, lesson, playing, now, onJump, initial = 
                             role="tab"
                             aria-selected={all === value}
                             onClick={() => setAll(value)}
-                            className={cn('rounded-md px-2.5 py-1 transition-colors duration-150', all === value ? 'bg-surface font-medium text-label-1 shadow-sm' : 'text-label-2 hover:text-label-1')}
+                            className={cn(
+                                'rounded-[var(--ds-radius-xs)] px-2.5 py-1 transition-colors duration-150',
+                                all === value
+                                    ? 'bg-[var(--ds-surface-2)] font-medium text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)]'
+                                    : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
+                            )}
                         >
                             {label}
                         </button>
@@ -337,7 +342,7 @@ export function QuestionsPanel({ data, error, loading, reload, base }) {
     };
     return course && id
         ? (
-            <Card className="max-w-3xl p-4 sm:p-5">
+            <Card className="min-w-0 p-4 sm:p-5">
                 <QuestionThread path={`${base}/catalogue/${course}`} id={id} onBack={close} onChanged={reload} />
             </Card>
         )
@@ -349,7 +354,7 @@ export function QuestionsPanel({ data, error, loading, reload, base }) {
                     <EmptyState icon={MessageCircleQuestion} title={__('Nothing to answer')}>{__('Every question has its answer kept.')}</EmptyState>
                 )}
                 {items.length > 0 && (
-                    <Card className="max-w-3xl p-2">
+                    <Card className="min-w-0 p-2">
                         <ul className="grid gap-0.5">
                             {items.map((q) => <QuestionRow key={q.id} question={q} course onOpen={(one) => setSearch({ course: one.course.id, question: one.id })} />)}
                         </ul>

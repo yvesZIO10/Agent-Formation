@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Captions, Check, Maximize, Minimize, Pause, PictureInPicture2, Play, RotateCcw, Settings2, Volume1, Volume2, VolumeX } from 'lucide-react';
+import { IconBadgeCc as Captions, IconCheck as Check, IconMaximize as Maximize, IconMinimize as Minimize, IconPlayerPause as Pause, IconPictureInPicture as PictureInPicture2, IconPlayerPlay as Play, IconRotate as RotateCcw, IconAdjustmentsHorizontal as Settings2, IconVolume2 as Volume1, IconVolume as Volume2, IconVolumeOff as VolumeX } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
+import { ClickOutsidePopover, MenuPanel, MenuRowItem } from '../components/ui/Overlays';
 import { Tooltip } from '../ui/tooltip';
 
 const clock = (s) => {
@@ -74,39 +75,34 @@ function useMedia(media, frame) {
 const DARK_BTN = 'relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-white/90 transition-colors duration-150 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 [&_svg]:size-[17px]';
 const LIGHT_BTN = 'inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-label-1 transition-colors duration-150 hover:bg-fill-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4';
 
-/** Dark frosted-glass popover rendered inside the player frame so menus also work seamlessly in fullscreen. */
-function OverlayMenu({ open, label, children }) {
-    if (!open) {
-        return null;
-    }
+/** Adaptive fixed-portal menu rendered inside document.fullscreenElement || document.body (zero position: absolute). */
+function OverlayMenuPopover({ open, onClose, label, trigger, children }) {
     return (
-        <div
-            role="menu"
-            aria-label={label}
-            className="motion-fade absolute bottom-full right-0 z-40 mb-2 min-w-[132px] overflow-hidden rounded-xl border border-white/15 bg-neutral-950/92 p-1 text-white shadow-2xl backdrop-blur-xl"
-            onClick={(e) => e.stopPropagation()}
+        <ClickOutsidePopover
+            open={open}
+            onClose={onClose}
+            side="top"
+            align="end"
+            offset={8}
+            popover={(
+                <MenuPanel minWidth={148} aria-label={label} onClick={(e) => e.stopPropagation()}>
+                    <div className="px-2.5 py-1 text-[11px] font-medium text-[var(--ds-text-muted)]">{label}</div>
+                    {children}
+                </MenuPanel>
+            )}
         >
-            <div className="px-2.5 py-1 text-[11px] font-medium text-white/50">{label}</div>
-            {children}
-        </div>
+            {trigger}
+        </ClickOutsidePopover>
     );
 }
 
 function OverlayMenuItem({ active, onClick, children }) {
     return (
-        <button
-            type="button"
-            role="menuitemradio"
-            aria-checked={active}
-            onClick={onClick}
-            className={cn(
-                'flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors',
-                active ? 'bg-white/15 font-medium text-white' : 'text-white/80 hover:bg-white/10 hover:text-white',
-            )}
-        >
-            <span>{children}</span>
-            {active && <Check className="size-3.5 text-primary" aria-hidden />}
-        </button>
+        <MenuRowItem
+            label={children}
+            rightIcon={active ? 'check' : undefined}
+            onPress={onClick}
+        />
     );
 }
 
@@ -437,72 +433,80 @@ export function MediaControls({
                         )}
 
                         {onSpeedChange && speed !== null && (
-                            <div className="relative">
-                                <Tooltip label={menu === 'speed' ? null : __('Speed')} side="top">
-                                    <button
-                                        type="button"
-                                        onClick={() => setMenu((m) => (m === 'speed' ? null : 'speed'))}
-                                        aria-haspopup="menu"
-                                        aria-expanded={menu === 'speed'}
-                                        aria-label={`${__('Speed')} : ${speed.replace('.', ',')}×`}
-                                        className={cn(
-                                            'inline-flex h-8 shrink-0 items-center justify-center rounded-lg px-2 text-xs font-semibold tabular-nums text-white/90 transition-colors duration-150 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
-                                            menu === 'speed' && 'bg-white/15 text-white',
-                                        )}
-                                    >
-                                        {`${speed.replace('.', ',')}×`}
-                                    </button>
-                                </Tooltip>
-                                <OverlayMenu open={menu === 'speed'} label={__('Speed')}>
-                                    {speeds.map((s) => (
-                                        <OverlayMenuItem
-                                            key={s}
-                                            active={speed === s}
-                                            onClick={() => { onSpeedChange(s); setMenu(null); }}
+                            <OverlayMenuPopover
+                                open={menu === 'speed'}
+                                onClose={() => setMenu(null)}
+                                label={__('Speed')}
+                                trigger={(
+                                    <Tooltip label={menu === 'speed' ? null : __('Speed')} side="top">
+                                        <button
+                                            type="button"
+                                            onClick={() => setMenu((m) => (m === 'speed' ? null : 'speed'))}
+                                            aria-haspopup="menu"
+                                            aria-expanded={menu === 'speed'}
+                                            aria-label={`${__('Speed')} : ${speed.replace('.', ',')}×`}
+                                            className={cn(
+                                                'inline-flex h-8 shrink-0 items-center justify-center rounded-lg px-2 text-xs font-semibold tabular-nums text-white/90 transition-colors duration-150 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
+                                                menu === 'speed' && 'bg-white/15 text-white',
+                                            )}
                                         >
-                                            {s === '1' ? '1× (Normal)' : `${s.replace('.', ',')}×`}
-                                        </OverlayMenuItem>
-                                    ))}
-                                </OverlayMenu>
-                            </div>
+                                            {`${speed.replace('.', ',')}×`}
+                                        </button>
+                                    </Tooltip>
+                                )}
+                            >
+                                {speeds.map((s) => (
+                                    <OverlayMenuItem
+                                        key={s}
+                                        active={speed === s}
+                                        onClick={() => { onSpeedChange(s); setMenu(null); }}
+                                    >
+                                        {s === '1' ? '1× (Normal)' : `${s.replace('.', ',')}×`}
+                                    </OverlayMenuItem>
+                                ))}
+                            </OverlayMenuPopover>
                         )}
 
                         {levels.length > 1 && onLevelChange && (
-                            <div className="relative">
-                                <Tooltip label={menu === 'quality' ? null : __('Quality')} side="top">
-                                    <button
-                                        type="button"
-                                        onClick={() => setMenu((m) => (m === 'quality' ? null : 'quality'))}
-                                        aria-haspopup="menu"
-                                        aria-expanded={menu === 'quality'}
-                                        aria-label={`${__('Quality')} : ${activeLevel ? activeLevel.label : __('Auto')}`}
-                                        className={cn(
-                                            'inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium text-white/90 transition-colors duration-150 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 [&_svg]:size-3.5',
-                                            menu === 'quality' && 'bg-white/15 text-white',
-                                        )}
-                                    >
-                                        <Settings2 />
-                                        <span className="hidden tabular-nums sm:inline">{activeLevel ? activeLevel.label : __('Auto')}</span>
-                                    </button>
-                                </Tooltip>
-                                <OverlayMenu open={menu === 'quality'} label={__('Quality')}>
-                                    <OverlayMenuItem
-                                        active={level === '-1'}
-                                        onClick={() => { onLevelChange('-1'); setMenu(null); }}
-                                    >
-                                        {__('Automatic')}
-                                    </OverlayMenuItem>
-                                    {levels.slice().reverse().map((opt) => (
-                                        <OverlayMenuItem
-                                            key={opt.value}
-                                            active={level === opt.value}
-                                            onClick={() => { onLevelChange(opt.value); setMenu(null); }}
+                            <OverlayMenuPopover
+                                open={menu === 'quality'}
+                                onClose={() => setMenu(null)}
+                                label={__('Quality')}
+                                trigger={(
+                                    <Tooltip label={menu === 'quality' ? null : __('Quality')} side="top">
+                                        <button
+                                            type="button"
+                                            onClick={() => setMenu((m) => (m === 'quality' ? null : 'quality'))}
+                                            aria-haspopup="menu"
+                                            aria-expanded={menu === 'quality'}
+                                            aria-label={`${__('Quality')} : ${activeLevel ? activeLevel.label : __('Auto')}`}
+                                            className={cn(
+                                                'inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium text-white/90 transition-colors duration-150 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 [&_svg]:size-3.5',
+                                                menu === 'quality' && 'bg-white/15 text-white',
+                                            )}
                                         >
-                                            {opt.label}
-                                        </OverlayMenuItem>
-                                    ))}
-                                </OverlayMenu>
-                            </div>
+                                            <Settings2 />
+                                            <span className="hidden tabular-nums sm:inline">{activeLevel ? activeLevel.label : __('Auto')}</span>
+                                        </button>
+                                    </Tooltip>
+                                )}
+                            >
+                                <OverlayMenuItem
+                                    active={level === '-1'}
+                                    onClick={() => { onLevelChange('-1'); setMenu(null); }}
+                                >
+                                    {__('Automatic')}
+                                </OverlayMenuItem>
+                                {levels.slice().reverse().map((opt) => (
+                                    <OverlayMenuItem
+                                        key={opt.value}
+                                        active={level === opt.value}
+                                        onClick={() => { onLevelChange(opt.value); setMenu(null); }}
+                                    >
+                                        {opt.label}
+                                    </OverlayMenuItem>
+                                ))}
+                            </OverlayMenuPopover>
                         )}
 
                         {extraRight}

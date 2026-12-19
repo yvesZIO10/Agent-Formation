@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AtSign, Check, CircleX, LoaderCircle, Mail, Search, Shield, Trash2, User, UserPlus, Users, UsersRound } from 'lucide-react';
+import { IconAt as AtSign, IconCheck as Check, IconCircleX as CircleX, IconLoader2 as LoaderCircle, IconMail as Mail, IconSearch as Search, IconShield as Shield, IconTrash as Trash2, IconUser as User, IconUserPlus as UserPlus, IconUsers as Users, IconUsersGroup as UsersRound } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, Forbidden, LoadError, Loading, PageHeader, SideSubMenuLayout } from '../common';

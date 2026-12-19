@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { cn } from '../lib';
 
 const GAP = 8;
-const MARGIN = 8;
+const MARGIN = 12;
 const DEFAULT_DELAY = 240;
 
 function computePlacement(anchor, box, side) {
@@ -78,7 +78,7 @@ function TooltipBubble({ anchor, label, side = 'bottom', shortcut = null, id, cl
             id={id}
             role="tooltip"
             className={cn(
-                'pointer-events-none fixed z-[120] inline-flex w-max max-w-[min(22rem,calc(100vw-16px))] items-center gap-1.5 rounded-lg bg-label-1 px-2.5 py-1.5 text-left text-xs font-medium leading-snug text-surface shadow-float ring-1 ring-white/10 transition-[opacity,transform] duration-150 ease-out',
+                'pointer-events-none fixed z-[120] inline-flex w-max max-w-[min(22rem,calc(100vw-24px))] items-center gap-1.5 rounded-[var(--ds-radius-base)] bg-[var(--ds-fill-primary)] px-2.5 py-1.5 text-left text-xs font-medium leading-snug text-[var(--ds-text-on-primary)] shadow-[var(--ds-shadow-popover)] transition-[opacity,transform] duration-[var(--ds-dur-hover)] ease-out',
                 className,
             )}
             style={{
@@ -92,7 +92,7 @@ function TooltipBubble({ anchor, label, side = 'bottom', shortcut = null, id, cl
             {shortcut?.length > 0 && (
                 <span className="inline-flex shrink-0 items-center gap-1">
                     {shortcut.map((key) => (
-                        <kbd key={key} className="rounded-sm bg-white/20 px-1 font-sans text-[11px] leading-4">{key}</kbd>
+                        <kbd key={key} className="rounded-[4px] bg-[var(--ds-fill-secondary)] px-1 font-sans text-[11px] leading-4 opacity-85">{key}</kbd>
                     ))}
                 </span>
             )}

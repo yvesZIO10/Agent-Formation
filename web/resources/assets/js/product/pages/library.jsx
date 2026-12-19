@@ -1,16 +1,16 @@
 import { Fragment, Suspense, lazy, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Archive, Clock, CornerDownRight, FileVideo, Play, FolderCog, GitCompare, GraduationCap, MoreHorizontal, PanelRight, Pencil, Plus, RefreshCw, RotateCcw, Layers, Sparkles, Trash2 } from 'lucide-react';
+import { IconArchive as Archive, IconClock as Clock, IconCornerDownRight as CornerDownRight, IconVideo as FileVideo, IconPlayerPlay as Play, IconFolderCog as FolderCog, IconGitCompare as GitCompare, IconSchool as GraduationCap, IconDots as MoreHorizontal, IconLayoutSidebarRight as PanelRight, IconPencil as Pencil, IconPlus as Plus, IconRefresh as RefreshCw, IconRotate as RotateCcw, IconStack2 as Layers, IconSparkles as Sparkles, IconTrash as Trash2 } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader, useListTools } from '../common';
+import { MenuPanel, MenuRowItem } from '../components/ui/Overlays';
 import { api, canSeeTeams, cn, humanError, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { ArtifactCard, ArtifactSubToolbar } from '../ui/artifact-card';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, SheetContent } from '../ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
-import { IconButton } from '../ui/icon-button';
 import { Input, Label, Textarea } from '../ui/input';
 import { Badge } from '../ui/misc';
 import { Select } from '../ui/select';
@@ -29,13 +29,13 @@ const kindLabels = () => ({
 const freshnessBadge = (freshness) => {
     switch (freshness) {
         case 'outdated':
-            return { label: __('Software updated'), className: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300' };
+            return { label: __('Software updated'), className: 'bg-[var(--ds-yellow-bg)] text-[var(--ds-yellow)]' };
         case 'diff_ready':
-            return { label: __('Changes detected'), className: 'border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-200' };
+            return { label: __('Changes detected'), className: 'bg-[var(--ds-orange-bg)] text-[var(--ds-orange)]' };
         case 'updating':
-            return { label: __('Updating'), className: 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300' };
+            return { label: __('Updating'), className: 'bg-[var(--ds-tint-blue-bg)] text-[var(--ds-tint-blue-fg)]' };
         case 'pending_validation':
-            return { label: __('Ready to validate'), className: 'border-emerald-500/50 bg-emerald-500/15 text-emerald-800 dark:text-emerald-200' };
+            return { label: __('Ready to validate'), className: 'bg-[var(--ds-green-bg)] text-[var(--ds-green)]' };
         default:
             return null;
     }
@@ -68,8 +68,8 @@ function Watch({ item }) {
         <button type="button" onClick={() => setPlaying(true)} aria-label="Lire la vidéo" data-testid="library-play" className="group relative block w-full text-left">
             <Poster item={item} />
             <span className="absolute inset-0 grid place-items-center">
-                <span className="grid size-12 place-items-center rounded-full bg-black/60 text-white transition group-hover:scale-105 group-hover:bg-black/75">
-                    <Play className="size-5 translate-x-px fill-current" aria-hidden />
+                <span className="grid size-12 place-items-center rounded-full bg-[var(--ds-surface-glass)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-panel-sm)] backdrop-blur-md transition-opacity duration-[var(--ds-dur-hover)] group-hover:opacity-95">
+                    <Play className="size-5 translate-x-px fill-current" stroke={1.5} aria-hidden />
                 </span>
             </span>
         </button>
@@ -79,17 +79,17 @@ function Watch({ item }) {
 function Poster({ item, className }) {
     const badge = freshnessBadge(item.freshness);
     return (
-        <div className={cn('relative aspect-video overflow-hidden rounded-md bg-fill-2', className)}>
+        <div className={cn('relative aspect-video overflow-hidden rounded-[var(--ds-radius-tile)] bg-[var(--ds-surface-0)] shadow-[var(--ds-shadow-card-flat)]', className)}>
             {item.poster_url
                 ? <img src={item.poster_url} alt="" loading="lazy" className="size-full object-cover" />
-                : <FileVideo className="absolute inset-0 m-auto size-8 text-label-3" aria-hidden />}
+                : <FileVideo className="absolute inset-0 m-auto size-8 text-[var(--ds-text-muted)]" stroke={1.5} aria-hidden />}
             {badge && (
-                <span className={cn('absolute left-1.5 top-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium backdrop-blur-sm', badge.className)}>
+                <span className={cn('absolute left-1.5 top-1.5 rounded-[var(--ds-radius-xs)] px-2 py-0.5 text-[11px] font-medium backdrop-blur-sm', badge.className)}>
                     {badge.label}
                 </span>
             )}
-            <span className="absolute bottom-1.5 right-1.5 flex items-center gap-1 rounded-sm bg-black/70 px-1.5 py-0.5 text-xs text-white">
-                <Clock className="size-3" aria-hidden />{duration(item.duration_ms)}
+            <span className="absolute bottom-1.5 right-1.5 flex items-center gap-1 rounded-[var(--ds-radius-xs)] bg-[var(--ds-surface-glass)] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)] backdrop-blur-md">
+                <Clock className="size-3" stroke={1.5} aria-hidden />{duration(item.duration_ms)}
             </span>
         </div>
     );
@@ -135,7 +135,7 @@ function SoftwareVersionRow({ software, base, reload }) {
                 <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-label-1">{software.name}</span>
                     {software.outdated_count > 0 && (
-                        <Badge variant="outline" className="border-amber-500/40 text-amber-700 dark:text-amber-300">
+                        <Badge variant="warning">
                             {__(':count to update', { count: software.outdated_count })}
                         </Badge>
                     )}
@@ -396,7 +396,7 @@ function TutorialPanel({ item, base, software, reload, onCompare, onAddToCourse,
                     )}
                     {active && active.status === 'ready_for_validation' && (
                         <>
-                            <p className="text-xs text-emerald-700 dark:text-emerald-300">
+                            <p className="text-xs text-[var(--ds-green)]">
                                 {__('The updated version is assembled and ready for your validation. Published courses keep the previous video until you validate.')}
                             </p>
                             <Button size="sm" className="justify-self-start" onClick={() => onCompare(active.id)}>
@@ -552,8 +552,8 @@ export function Library() {
     const labels = kindLabels();
 
     return (
-        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 gap-6 pb-10">
-            <div className="grid gap-3">
+        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 grid-cols-1 gap-6 pb-10">
+            <div className="grid min-w-0 grid-cols-1 gap-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h1
                         style={{ fontFamily: 'var(--font-editorial)' }}
@@ -605,7 +605,7 @@ export function Library() {
                                             : null;
 
                                 return (
-                                    <li key={one.request_id}>
+                                    <li key={one.request_id} className="min-w-0">
                                         <ArtifactCard
                                             variant="media"
                                             title={one.title}
@@ -613,20 +613,33 @@ export function Library() {
                                             fallbackIcon={FileVideo}
                                             onClick={() => (one.video_id ? setWatching(one.request_id) : setSelected(one.request_id))}
                                             showPlayOnHover
-                                            actions={(
-                                                <IconButton
-                                                    size="xs"
-                                                    label="Détails"
-                                                    data-testid={`library-details-${one.request_id}`}
-                                                    onClick={() => setSelected(one.request_id)}
-                                                    className="bg-surface/90 shadow-xs backdrop-blur-sm hover:bg-surface"
-                                                >
-                                                    <PanelRight />
-                                                </IconButton>
+                                            menuContent={(close) => (
+                                                <MenuPanel minWidth={208}>
+                                                    <MenuRowItem
+                                                        icon={PanelRight}
+                                                        label="Détails"
+                                                        data-testid={`library-details-${one.request_id}`}
+                                                        onPress={() => {
+                                                            close();
+                                                            setSelected(one.request_id);
+                                                        }}
+                                                    />
+                                                    {!one.archived && (
+                                                        <MenuRowItem
+                                                            icon={GraduationCap}
+                                                            label={__('Add to a course')}
+                                                            data-testid={`library-add-course-${one.request_id}`}
+                                                            onPress={() => {
+                                                                close();
+                                                                setCourseTarget(one);
+                                                            }}
+                                                        />
+                                                    )}
+                                                </MenuPanel>
                                             )}
                                             bottomRightPill={duration(one.duration_ms)}
                                             topLeftBadge={badge ? (
-                                                <span className={cn('rounded-full border px-2 py-0.5 text-[11px] font-medium backdrop-blur-sm', badge.className)}>
+                                                <span className={cn('rounded-[var(--ds-radius-xs)] px-2 py-0.5 text-[11px] font-medium backdrop-blur-sm', badge.className)}>
                                                     {badge.label}
                                                 </span>
                                             ) : null}
@@ -645,7 +658,7 @@ export function Library() {
                                                     {__('Compare and validate')}
                                                 </Button>
                                             ) : null}
-                                            titleClamp={2}
+                                            titleClamp={1}
                                         />
                                     </li>
                                 );

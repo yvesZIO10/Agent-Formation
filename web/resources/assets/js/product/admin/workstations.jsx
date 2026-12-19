@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Cpu, HardDrive, MonitorSmartphone, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { IconAlertTriangle as AlertTriangle, IconCpu as Cpu, IconServer as HardDrive, IconDevices as MonitorSmartphone, IconRefresh as RefreshCw, IconWifi as Wifi, IconWifiOff as WifiOff } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, LoadError, Loading, PageHeader } from '../common';
 import { api, cn, dateTimeOf, humanError, useResource } from '../lib';
 import { Button } from '../ui/button';
+import { PillTabs } from '../components/ui/Controls';
 import { Input } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 
@@ -20,13 +21,13 @@ const FILTERS = () => [
 const badgeFor = (status) => {
     switch (status) {
         case 'online':
-            return { label: __('Online'), className: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300', icon: Wifi };
+            return { label: __('Online'), className: 'border-[color-mix(in_srgb,var(--ds-green)_32%,transparent)] bg-[var(--ds-green-bg)] text-[var(--ds-green)]', icon: Wifi };
         case 'busy':
-            return { label: __('Working'), className: 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300', icon: Cpu };
+            return { label: __('Working'), className: 'border-[color-mix(in_srgb,var(--ds-tint-blue-fg)_32%,transparent)] bg-[var(--ds-tint-blue-bg)] text-[var(--ds-tint-blue-fg)]', icon: Cpu };
         case 'outdated':
-            return { label: __('Update required'), className: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300', icon: AlertTriangle };
+            return { label: __('Update required'), className: 'border-[color-mix(in_srgb,var(--ds-yellow)_32%,transparent)] bg-[var(--ds-yellow-bg)] text-[var(--ds-yellow)]', icon: AlertTriangle };
         case 'error':
-            return { label: __('Error'), className: 'border-destructive/40 bg-destructive/10 text-destructive', icon: AlertTriangle };
+            return { label: __('Error'), className: 'border-[color-mix(in_srgb,var(--ds-danger)_32%,transparent)] bg-[var(--ds-danger-bg)] text-[var(--ds-danger)]', icon: AlertTriangle };
         case 'revoked':
             return { label: __('Revoked'), className: 'border-border text-label-3', icon: WifiOff };
         default:
@@ -107,23 +108,13 @@ export function AdminWorkstations() {
             )}
 
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex max-w-full gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label={__('Filter by status')}>
-                    {FILTERS().map(([val, label]) => (
-                        <button
-                            key={val}
-                            type="button"
-                            role="tab"
-                            aria-selected={status === val}
-                            onClick={() => setStatus(val)}
-                            className={cn(
-                                'h-8 shrink-0 rounded-full px-3 text-sm transition-colors',
-                                status === val ? 'bg-fill-3 text-label-1' : 'text-label-2 hover:bg-fill-1',
-                            )}
-                        >
-                            {label}
-                        </button>
-                    ))}
-                </div>
+                <PillTabs
+                    ariaLabel={__('Filter by status')}
+                    value={status}
+                    onChange={setStatus}
+                    items={FILTERS().map(([key, label]) => ({ key, label }))}
+                    className="max-w-full flex-nowrap overflow-x-auto pb-1"
+                />
                 <Input
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
@@ -169,17 +160,35 @@ export function AdminWorkstations() {
                                             )}
                                         </div>
                                     </div>
-                                    <p className="text-xs text-label-2">
-                                        {w.workspace?.name}
-                                        {w.owner && <> · {w.owner.name}</>}
-                                        {w.os_version && <> · {w.os_version}</>}
-                                        {typeof w.disk_free_mb === 'number' && (
-                                            <> · <HardDrive className="mr-0.5 inline size-3" aria-hidden />
-                                                {w.disk_free_mb >= 1024 ? `${(w.disk_free_mb / 1024).toFixed(1)} Go` : `${w.disk_free_mb} Mo`}
-                                            </>
-                                        )}
-                                        <> · {__('Last activity: :date', { date: dateTimeOf(w.last_seen_at) })}</>
-                                    </p>
+                                    {(() => {
+                                        const workspaceName = w.workspace?.name || w.workspace_name;
+                                        const diskText = typeof w.disk_free_mb === 'number'
+                                            ? (w.disk_free_mb >= 1024 ? `${(w.disk_free_mb / 1024).toFixed(1)} Go` : `${w.disk_free_mb} Mo`)
+                                            : null;
+                                        const lastSeen = w.last_seen_at ? __('Last activity: :date', { date: dateTimeOf(w.last_seen_at) }) : null;
+                                        const metaParts = [
+                                            workspaceName,
+                                            w.owner?.name,
+                                            w.os_version,
+                                            diskText ? (
+                                                <span key="disk" className="inline-flex items-center gap-0.5">
+                                                    <HardDrive className="inline size-3" stroke={1.5} aria-hidden />
+                                                    {diskText}
+                                                </span>
+                                            ) : null,
+                                            lastSeen,
+                                        ].filter(Boolean);
+                                        return metaParts.length > 0 ? (
+                                            <p className="text-xs text-label-2">
+                                                {metaParts.map((part, idx) => (
+                                                    <span key={idx}>
+                                                        {idx > 0 && ' · '}
+                                                        {part}
+                                                    </span>
+                                                ))}
+                                            </p>
+                                        ) : null;
+                                    })()}
                                     {w.last_error && (
                                         <p className="text-xs text-destructive">{__('Last error: :msg', { msg: w.last_error })}</p>
                                     )}

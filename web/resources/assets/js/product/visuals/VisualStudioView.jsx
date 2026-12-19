@@ -1,36 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { Placeholder } from '@tiptap/extensions';
-import {
-    ArrowLeft,
-    ArrowRight,
-    Check,
-    ChevronDown,
-    Circle,
-    Diamond,
-    FileText,
-    Globe,
-    Highlighter,
-    Image as ImageIcon,
-    Loader2,
-    Minus,
-    Pencil,
-    PenTool,
-    Plus,
-    RectangleHorizontal,
-    Redo2,
-    Search,
-    Share2,
-    Sparkles,
-    Spline,
-    Square,
-    Trash2,
-    Type,
-    Undo2,
-    Wand2,
-    X,
-    Zap,
-} from 'lucide-react';
+import { IconArrowLeft as ArrowLeft, IconArrowRight as ArrowRight, IconCheck as Check, IconChevronDown as ChevronDown, IconCircle as Circle, IconDiamond as Diamond, IconFileText as FileText, IconWorld as Globe, IconHighlight as Highlighter, IconPhoto as ImageIcon, IconLoader2 as Loader2, IconMinus as Minus, IconPencil as Pencil, IconPencil as PenTool, IconPlus as Plus, IconRectangle as RectangleHorizontal, IconArrowForwardUp as Redo2, IconSearch as Search, IconShare as Share2, IconSparkles as Sparkles, IconVectorSpline as Spline, IconSquare as Square, IconTrash as Trash2, IconTypography as Type, IconArrowBackUp as Undo2, IconWand as Wand2, IconX as X, IconBolt as Zap } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { api, canSeeTeams, cn } from '../lib';

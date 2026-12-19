@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import {
-    ArrowDown, ArrowUp, Check, CircleAlert, CircleCheck, Clock, Copy, CornerDownRight, FilePen, Info, Loader2, Mic, Pencil, Plus, RotateCcw, Sparkles, Square, ThumbsDown, ThumbsUp, X,
-} from 'lucide-react';
+import { IconArrowDown as ArrowDown, IconArrowUp as ArrowUp, IconCheck as Check, IconAlertCircle as CircleAlert, IconCircleCheck as CircleCheck, IconClock as Clock, IconCopy as Copy, IconCornerDownRight as CornerDownRight, IconFilePencil as FilePen, IconInfoCircle as Info, IconLoader2 as Loader2, IconMicrophone as Mic, IconPencil as Pencil, IconPlus as Plus, IconRotate as RotateCcw, IconSparkles as Sparkles, IconSquare as Square, IconThumbDown as ThumbsDown, IconThumbUp as ThumbsUp, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { loadKatex, markdownToProductHtml } from '../../base/markdown';
@@ -10,6 +8,7 @@ import { announceCreditsExhausted, cn, api, humanError, isCreditsExhaustedCode, 
 import { Button } from './button';
 import { createRealtimeBuffer, isRealtimeQuotaOrAuthError, joinDictation, localeForSpeechRecognition, shortLanguageCode } from './dictation-helpers';
 import { IconButton } from './icon-button';
+import { AdaptiveContextMenu, MenuDivider, MenuFooter, MenuPanel, MenuRowItem, createContextAnchor } from '../components/ui/Overlays';
 import { computePopdownPlacement } from './popdown';
 import { Tooltip } from './tooltip';
 import { useAppDarkMode } from '../visuals/visual-dark-adapt.js';
@@ -270,12 +269,19 @@ export function ChatMarkdown({ text, scope = '', compact = false, citations = nu
     );
 }
 
-/** Shared top header bar for any chat surface (full-page or docked side panel). */
-export function ChatHeader({ left, right = null, bordered = false, compact = false, className }) {
+/** Shared top floating header bar for any chat surface: 48 px with progressive 76 px feather (zero hard border-b). */
+export function ChatHeader({ left, right = null, compact = false, className }) {
     return (
-        <header className={cn('flex shrink-0 items-center gap-1.5', compact ? 'h-12 px-3' : 'h-[52px] px-3', bordered && 'border-b border-hairline', className)}>
-            <div className="flex min-w-0 flex-1 items-center gap-1.5">{left}</div>
-            {right && <div className="ml-auto flex shrink-0 items-center gap-0.5">{right}</div>}
+        <header className={cn('relative z-20 shrink-0', className)}>
+            <div
+                aria-hidden="true"
+                className="ds-header-feather pointer-events-none absolute inset-x-0 top-0"
+                style={{ height: 'var(--ds-header-feather-h)' }}
+            />
+            <div className={cn('relative flex items-center gap-1.5', compact ? 'h-12 px-3' : 'h-12 px-4 sm:px-5')}>
+                <div className="flex min-w-0 flex-1 items-center gap-1.5">{left}</div>
+                {right && <div className="ml-auto flex shrink-0 items-center gap-1">{right}</div>}
+            </div>
         </header>
     );
 }
@@ -314,18 +320,31 @@ export function ChatUserActions({ text, onStartEdit = null, disabled = false }) 
     );
 }
 
-/** Shared user bubble primitive: identical shape, fill, spacing, and animation across all chats. */
-export function ChatUserBubble({ text, compact = false, attachments = null, actions = null, className, children = null }) {
+/** Shared user bubble primitive with Suite DS surface, 18 px radius, and right-click AdaptiveContextMenu. */
+export function ChatUserBubble({ text, compact = false, attachments = null, actions = null, timestamp = null, onEdit = null, className, children = null }) {
+    const [ctxAnchor, setCtxAnchor] = useState(null);
+    const copyText = async () => {
+        if (!text) return;
+        try {
+            await navigator.clipboard.writeText(text);
+            toast.success(__('Copied'));
+        } catch {
+            toast.error(__('The text could not be copied.'));
+        }
+    };
     return (
-        <div className={cn('motion-message group/user grid justify-items-end gap-1', className)}>
+        <div
+            onContextMenu={text ? (e) => setCtxAnchor(createContextAnchor(e)) : undefined}
+            className={cn('motion-message group/user relative grid justify-items-end gap-1', className)}
+        >
             {attachments && (
                 <div className="flex max-w-[85%] flex-wrap justify-end gap-2">{attachments}</div>
             )}
             {text && (
                 <div
                     className={cn(
-                        'max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-bubble px-4 py-2.5 text-label-1',
-                        compact ? 'text-[14.5px] leading-6' : 'text-message',
+                        'max-w-[85%] whitespace-pre-wrap break-words rounded-[var(--ds-radius-bubble)] rounded-br-[6px] bg-[var(--ds-surface-bubble-user)] px-4 py-2.5 text-[var(--ds-text-primary)]',
+                        compact ? 'text-[14px] leading-5' : 'text-[15px] leading-[22px]',
                     )}
                 >
                     {text}
@@ -333,6 +352,22 @@ export function ChatUserBubble({ text, compact = false, attachments = null, acti
             )}
             {children}
             {actions}
+            {text && (
+                <AdaptiveContextMenu anchor={ctxAnchor} onClose={() => setCtxAnchor(null)}>
+                    <MenuPanel>
+                        <MenuRowItem icon={Copy} label={__('Copy')} onPress={() => { setCtxAnchor(null); copyText(); }} />
+                        {onEdit && (
+                            <MenuRowItem icon={Pencil} label={__('Edit')} onPress={() => { setCtxAnchor(null); onEdit(); }} />
+                        )}
+                        {timestamp && (
+                            <>
+                                <MenuDivider />
+                                <MenuFooter text={timestamp} />
+                            </>
+                        )}
+                    </MenuPanel>
+                </AdaptiveContextMenu>
+            )}
         </div>
     );
 }
@@ -363,18 +398,18 @@ export function ChatErrorBanner({ message, onRetry = null, disabled = false }) {
     );
 }
 
-/** Platform/system note card inside a thread (status notes, unanswered learner notice, etc.). */
+/** Platform/system note card inside a thread (flat Card without drop shadow). */
 export function ChatNoteCard({ tone = 'info', icon: CustomIcon = null, className, children, testId = 'platform-note' }) {
     const styles = {
-        error: { icon: CircleAlert, iconClass: 'text-destructive', box: 'border-destructive/20 bg-destructive/5' },
-        success: { icon: CircleCheck, iconClass: 'text-success', box: 'border-hairline bg-fill-1/60' },
-        info: { icon: Info, iconClass: 'text-label-3', box: 'border-hairline bg-fill-1/60' },
-    }[tone] || { icon: Info, iconClass: 'text-label-3', box: 'border-hairline bg-fill-1/60' };
+        error: { icon: CircleAlert, iconClass: 'text-[var(--ds-danger)]', box: 'bg-[var(--ds-danger-bg)]' },
+        success: { icon: CircleCheck, iconClass: 'text-[var(--ds-green)]', box: 'bg-[var(--ds-surface-0)] shadow-[var(--ds-shadow-card-flat)]' },
+        info: { icon: Info, iconClass: 'text-[var(--ds-text-muted)]', box: 'bg-[var(--ds-surface-0)] shadow-[var(--ds-shadow-card-flat)]' },
+    }[tone] || { icon: Info, iconClass: 'text-[var(--ds-text-muted)]', box: 'bg-[var(--ds-surface-0)] shadow-[var(--ds-shadow-card-flat)]' };
     const Icon = CustomIcon || styles.icon;
     return (
-        <div className={cn('flex items-start gap-3 rounded-xl border px-3.5 py-3 text-sm leading-6', styles.box, className)} data-testid={testId}>
-            <Icon className={cn('mt-0.5 size-[18px] shrink-0', styles.iconClass)} aria-hidden />
-            <div className="min-w-0 flex-1 whitespace-pre-line text-label-1">{children}</div>
+        <div className={cn('flex items-start gap-3 rounded-[var(--ds-radius-card)] px-3.5 py-3 text-sm leading-6', styles.box, className)} data-testid={testId}>
+            <Icon className={cn('mt-0.5 size-[18px] shrink-0', styles.iconClass)} aria-hidden="true" />
+            <div className="min-w-0 flex-1 whitespace-pre-line text-[var(--ds-text-primary)]">{children}</div>
         </div>
     );
 }
@@ -423,7 +458,7 @@ export function ChatMessageActions({ text, last = false, meta = null, regenerate
     );
 }
 
-/** Shared assistant turn wrapper: activity/status, Markdown answer, streaming dots, extras, errors, and action bar. */
+/** Shared assistant turn wrapper with right-click AdaptiveContextMenu and MenuFooter timestamp. */
 export function ChatAssistantTurn({
     className,
     leading = null,
@@ -440,10 +475,25 @@ export function ChatAssistantTurn({
     onRetry = null,
     retryDisabled = false,
     actions = null,
+    timestamp = null,
     testId = 'assistant-message',
 }) {
+    const [ctxAnchor, setCtxAnchor] = useState(null);
+    const copyText = async () => {
+        if (!text) return;
+        try {
+            await navigator.clipboard.writeText(text);
+            toast.success(__('Copied'));
+        } catch {
+            toast.error(__('The text could not be copied.'));
+        }
+    };
     return (
-        <div className={cn('motion-message group/answer min-w-0', className)} data-testid={testId}>
+        <div
+            onContextMenu={text ? (e) => setCtxAnchor(createContextAnchor(e)) : undefined}
+            className={cn('motion-message group/answer relative min-w-0', className)}
+            data-testid={testId}
+        >
             {leading}
             {text && (
                 <div data-assistant-prose="">
@@ -460,6 +510,22 @@ export function ChatAssistantTurn({
             {afterText}
             {error && <ChatErrorBanner message={error} onRetry={onRetry} disabled={retryDisabled} />}
             {actions}
+            {text && (
+                <AdaptiveContextMenu anchor={ctxAnchor} onClose={() => setCtxAnchor(null)}>
+                    <MenuPanel>
+                        <MenuRowItem icon={Copy} label={__('Copy')} onPress={() => { setCtxAnchor(null); copyText(); }} />
+                        {onRetry && !retryDisabled && (
+                            <MenuRowItem icon={RotateCcw} label={__('Regenerate')} onPress={() => { setCtxAnchor(null); onRetry(); }} />
+                        )}
+                        {timestamp && (
+                            <>
+                                <MenuDivider />
+                                <MenuFooter text={timestamp} />
+                            </>
+                        )}
+                    </MenuPanel>
+                </AdaptiveContextMenu>
+            )}
         </div>
     );
 }
@@ -526,8 +592,8 @@ export function ChatComposer({
                 onDragLeave={onDropFiles ? () => setOver(false) : undefined}
                 onDrop={onDropFiles ? (e) => { e.preventDefault(); setOver(false); onDropFiles([...e.dataTransfer.files]); } : undefined}
                 className={cn(
-                    'rounded-2xl border bg-surface shadow-float transition-[border-color,box-shadow] duration-300 focus-within:border-separator',
-                    over ? 'border-primary' : 'border-stroke',
+                    'rounded-[var(--ds-radius-composer)] bg-[var(--ds-surface-2)] shadow-[var(--ds-shadow-composer)] transition-[box-shadow] duration-[var(--ds-dur-hover)] focus-within:shadow-[var(--ds-shadow-composer-focus)]',
+                    over && 'ring-2 ring-[var(--ds-brand)]',
                 )}
             >
                 {quote && (
@@ -612,9 +678,11 @@ export function ChatComposer({
                                 aria-label={__('Send')}
                                 disabled={!ready}
                                 className={cn(
-                                    'grid shrink-0 place-items-center rounded-full transition-colors duration-150',
+                                    'grid shrink-0 place-items-center rounded-full transition-colors duration-[var(--ds-dur-hover)]',
                                     compact ? 'size-8 [&_svg]:size-4' : 'size-9 [&_svg]:size-[18px]',
-                                    ready ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-fill-3 text-white',
+                                    ready
+                                        ? 'bg-[var(--ds-fill-primary)] text-[var(--ds-text-on-primary)] hover:bg-[var(--ds-fill-primary-hover)]'
+                                        : 'bg-[var(--ds-fill-secondary)] text-[var(--ds-text-muted)]',
                                 )}
                             >
                                 {sending ? <Loader2 className="animate-spin" /> : <ArrowUp />}
@@ -740,11 +808,11 @@ export function ChatThreadViewport({
     const dockClass = compact ? 'w-full px-3' : CHAT_COLUMN;
 
     return (
-        <div className={cn('flex min-h-0 flex-1 flex-col', className)}>
+        <div data-thread-bounds="true" className={cn('relative flex min-h-0 flex-1 flex-col', className)}>
             <div ref={scrollBox} onScroll={onThreadScroll} className="chat-scroll min-h-0 flex-1 overflow-y-auto">
                 <div
                     className={cn(
-                        compact ? 'grid grid-cols-[minmax(0,1fr)] px-3.5 pt-4 pb-8' : cn(CHAT_COLUMN, 'grid grid-cols-[minmax(0,1fr)] pt-5 pb-14'),
+                        compact ? 'grid grid-cols-[minmax(0,1fr)] px-3.5 pt-4 pb-8' : cn(CHAT_COLUMN, 'grid grid-cols-[minmax(0,1fr)] pt-6 pb-16'),
                     )}
                     data-testid={testId}
                 >
@@ -758,7 +826,7 @@ export function ChatThreadViewport({
                     aria-label={__('Selection actions')}
                     data-testid="selection-reply-popover"
                     style={{ left: `${selectionPopover.x}px`, top: `${selectionPopover.y}px` }}
-                    className="fixed z-50 -translate-x-1/2 -translate-y-full rounded-xl border border-hairline bg-surface p-1 shadow-float"
+                    className="ds-pop fixed z-50 -translate-x-1/2 -translate-y-full rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] p-1.5 shadow-[var(--ds-shadow-popover)]"
                 >
                     <button
                         type="button"
@@ -770,26 +838,25 @@ export function ChatThreadViewport({
                             onQuote(quoted);
                         }}
                         data-testid="selection-reply-btn"
-                        className="inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-label-1 transition-colors hover:bg-fill-1"
+                        className="inline-flex h-7 items-center gap-1.5 rounded-[var(--ds-radius-base)] px-2.5 text-[13.5px] font-normal text-[var(--ds-text-primary)] transition-colors hover:bg-[var(--ds-fill-ghost-selected)]"
                     >
-                        <CornerDownRight className="size-3.5 text-label-2" />
+                        <CornerDownRight className="size-3.5 text-[var(--ds-text-secondary)]" />
                         <span>{__('Reply')}</span>
                     </button>
                 </div>
             )}
-            <div
-                className={cn(
-                    dockClass,
-                    'relative pb-3 before:pointer-events-none before:absolute before:inset-x-0 before:-top-7 before:h-7 before:bg-gradient-to-t before:from-surface before:to-transparent',
-                )}
-            >
+            <div className={cn(dockClass, 'relative pb-3')}>
+                <div
+                    aria-hidden="true"
+                    className="ds-footer-feather pointer-events-none absolute inset-x-0 -top-10 h-10"
+                />
                 {showScrollDown && (
                     <div className="pointer-events-none absolute inset-x-0 -top-12 z-20 flex justify-center">
                         <button
                             type="button"
                             onClick={() => scrollToBottom(true)}
                             aria-label={__('Scroll to bottom')}
-                            className="pointer-events-auto grid size-9 place-items-center rounded-full border border-hairline bg-surface/90 text-label-2 shadow-md backdrop-blur-xs transition hover:bg-fill-1 hover:text-label-1 hover:shadow-lg"
+                            className="ds-jump-pill pointer-events-auto grid size-9 place-items-center rounded-full text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]"
                             data-testid="scroll-to-bottom"
                         >
                             <ArrowDown className="size-4" />
@@ -799,7 +866,7 @@ export function ChatThreadViewport({
                 {statusBanner}
                 {composer}
                 {footerHint && (
-                    <p className="mt-2 text-center text-xs text-label-3">{footerHint}</p>
+                    <p className="mt-2 text-center text-xs text-[var(--ds-text-muted)]">{footerHint}</p>
                 )}
             </div>
         </div>
@@ -1902,7 +1969,7 @@ export function ChatComposerPanel({ items, active, onChoose, onHover }) {
             ref={panel}
             onMouseDown={(e) => e.preventDefault()}
             className={cn(
-                'motion-menu chat-scroll scroll-rounded @container fixed z-50 overflow-y-auto rounded-2xl border border-stroke bg-surface p-1.5 shadow-float [--scroll-corner:1rem]',
+                'motion-menu chat-scroll scroll-rounded @container fixed z-50 overflow-y-auto rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] p-1.5 shadow-[var(--ds-shadow-popover)] [--scroll-corner:0.875rem]',
                 place.above ? 'origin-bottom' : 'origin-top',
             )}
             style={{
@@ -1956,7 +2023,7 @@ export function ChatUserEditBox({ initialText, onCancel, onSubmit, running = fal
     }, [initialText]);
 
     return (
-        <div className={cn('motion-message grid gap-2 rounded-2xl border border-separator bg-surface p-3 shadow-float', className)} data-testid="edit-message-box">
+        <div className={cn('motion-message grid gap-2 rounded-[var(--ds-radius-composer)] bg-[var(--ds-surface-2)] p-3 shadow-[var(--ds-shadow-composer-focus)]', className)} data-testid="edit-message-box">
             <textarea
                 autoFocus
                 rows={compact ? 2 : 3}
@@ -2067,7 +2134,7 @@ export function ChatStarterList({ title = null, subtitle = null, items = [], onP
                                 disabled={disabled}
                                 onClick={() => onPick(item.prompt || item.label)}
                                 className={cn(
-                                    'group flex w-full items-center gap-3 rounded-xl border border-stroke bg-surface text-left transition-colors duration-150 hover:border-separator hover:bg-fill-1 disabled:opacity-50',
+                                    'group flex w-full items-center gap-3 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] text-left shadow-[var(--ds-shadow-card-flat)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)] disabled:opacity-50',
                                     compact ? 'px-3 py-2.5 text-[13.5px] leading-5' : 'px-4 py-3 text-sm leading-5',
                                 )}
                             >

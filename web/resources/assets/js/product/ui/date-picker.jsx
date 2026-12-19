@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
+import { IconCalendarEvent as CalendarDays, IconChevronLeft as ChevronLeft, IconChevronRight as ChevronRight, IconClock as Clock } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
 import { Button } from './button';

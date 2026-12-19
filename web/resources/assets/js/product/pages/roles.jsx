@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AtSign, Check, ChevronRight, Plus, Shield, Trash2, Users } from 'lucide-react';
+import { IconAt as AtSign, IconCheck as Check, IconChevronRight as ChevronRight, IconPlus as Plus, IconShield as Shield, IconTrash as Trash2, IconUsers as Users } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, Field, FormError } from '../common';
@@ -11,13 +11,34 @@ import { Badge, Card } from '../ui/misc';
 import { Select } from '../ui/select';
 
 export const ROLE_COLORS = {
-    orange: { dot: 'bg-orange-500', pill: 'bg-orange-500/12 text-orange-700 dark:text-orange-300 border-orange-500/25' },
-    blue: { dot: 'bg-blue-500', pill: 'bg-blue-500/12 text-blue-700 dark:text-blue-300 border-blue-500/25' },
-    emerald: { dot: 'bg-emerald-500', pill: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25' },
-    violet: { dot: 'bg-violet-500', pill: 'bg-violet-500/12 text-violet-700 dark:text-violet-300 border-violet-500/25' },
-    amber: { dot: 'bg-amber-500', pill: 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25' },
-    rose: { dot: 'bg-rose-500', pill: 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/25' },
-    slate: { dot: 'bg-slate-500', pill: 'bg-slate-500/12 text-slate-700 dark:text-slate-300 border-slate-500/25' },
+    orange: {
+        dot: 'bg-[var(--ds-brand)]',
+        pill: 'border-[color-mix(in_srgb,var(--ds-tint-orange-fg)_25%,transparent)] bg-[var(--ds-tint-orange-bg)] text-[var(--ds-tint-orange-fg)]',
+    },
+    blue: {
+        dot: 'bg-[var(--ds-blue-dot)]',
+        pill: 'border-[color-mix(in_srgb,var(--ds-tint-blue-fg)_25%,transparent)] bg-[var(--ds-tint-blue-bg)] text-[var(--ds-tint-blue-fg)]',
+    },
+    emerald: {
+        dot: 'bg-[var(--ds-green)]',
+        pill: 'border-[color-mix(in_srgb,var(--ds-tint-aqua-fg)_25%,transparent)] bg-[var(--ds-tint-aqua-bg)] text-[var(--ds-tint-aqua-fg)]',
+    },
+    violet: {
+        dot: 'bg-[var(--ds-tint-violet-fg)]',
+        pill: 'border-[color-mix(in_srgb,var(--ds-tint-violet-fg)_25%,transparent)] bg-[var(--ds-tint-violet-bg)] text-[var(--ds-tint-violet-fg)]',
+    },
+    amber: {
+        dot: 'bg-[var(--ds-yellow)]',
+        pill: 'border-[color-mix(in_srgb,var(--ds-tint-yellow-fg)_25%,transparent)] bg-[var(--ds-tint-yellow-bg)] text-[var(--ds-tint-yellow-fg)]',
+    },
+    rose: {
+        dot: 'bg-[var(--ds-danger)]',
+        pill: 'border-[color-mix(in_srgb,var(--ds-danger)_25%,transparent)] bg-[var(--ds-danger-bg)] text-[var(--ds-danger)]',
+    },
+    slate: {
+        dot: 'bg-[var(--ds-text-muted)]',
+        pill: 'border-[var(--ds-border)] bg-[var(--ds-fill-secondary)] text-[var(--ds-text-secondary)]',
+    },
 };
 
 export function roleColorStyle(color) {
@@ -398,7 +419,8 @@ export function RolesPanel({ roles, people, editable, workspace, reload }) {
                         return (
                             <Card
                                 key={r.id}
-                                className="group cursor-pointer p-4 transition-all hover:border-primary/40 hover:shadow-float"
+                                className="group cursor-pointer p-4 transition-colors hover:bg-[var(--ds-fill-ghost-hover)]"
+                                style={{ boxShadow: 'var(--ds-shadow-card-flat)' }}
                                 onClick={() => setSelectedId(r.id)}
                             >
                                 <div className="flex items-start justify-between gap-2">

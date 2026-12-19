@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import {
-    ArrowRight, Calendar, Check, CheckCircle2, Clock, Download, ExternalLink, FileText, Globe, Lock, Mail, MessageSquare, Mic, Presentation, Radio, Users, X,
-} from 'lucide-react';
+import { IconArrowRight as ArrowRight, IconCalendar as Calendar, IconCheck as Check, IconCircleCheck as CheckCircle2, IconClock as Clock, IconDownload as Download, IconExternalLink as ExternalLink, IconFileText as FileText, IconWorld as Globe, IconLock as Lock, IconMail as Mail, IconMessage as MessageSquare, IconMicrophone as Mic, IconPresentation as Presentation, IconRadio as Radio, IconUsers as Users, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, Loading } from '../common';

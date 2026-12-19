@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { GraduationCap, ShoppingCart, TicketPercent, Trash2, X } from 'lucide-react';
+import { IconSchool as GraduationCap, IconShoppingCart as ShoppingCart, IconTicket as TicketPercent, IconTrash as Trash2, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, Loading } from '../common';

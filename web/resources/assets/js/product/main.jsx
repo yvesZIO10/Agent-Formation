@@ -73,9 +73,9 @@ class ChunkErrorBoundary extends Component {
         };
         return (
             <div className="flex min-h-[70vh] items-center justify-center p-6">
-                <div className="w-full max-w-sm rounded-2xl border border-stroke bg-surface p-7 text-center shadow-sm">
-                    <p className="text-base font-semibold text-label-1">{__('Page loading interrupted')}</p>
-                    <p className="mt-2 text-sm leading-relaxed text-label-2">
+                <div className="w-full max-w-sm rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] p-7 text-center shadow-[var(--ds-shadow-popover)]">
+                    <p className="text-base font-semibold text-[var(--ds-text-primary)]">{__('Page loading interrupted')}</p>
+                    <p className="mt-2 text-sm leading-relaxed text-[var(--ds-text-secondary)]">
                         {__('A module could not be loaded. Check your connection and try again.')}
                     </p>
                     <Button type="button" className="mt-5" onClick={handleReload}>
@@ -241,7 +241,22 @@ function ScrollToTop() {
     return null;
 }
 
+function useDocumentTheme() {
+    const read = () => {
+        const t = document.documentElement.dataset.theme || document.documentElement.dataset.mode;
+        return t === 'dark' ? 'dark' : 'light';
+    };
+    const [theme, setTheme] = useState(read);
+    useEffect(() => {
+        const observer = new MutationObserver(() => setTheme(read()));
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-mode'] });
+        return () => observer.disconnect();
+    }, []);
+    return theme;
+}
+
 function App() {
+    const theme = useDocumentTheme();
     return (
         <BrowserRouter basename={basename}>
             <ScrollToTop />
@@ -372,12 +387,22 @@ function App() {
             <ConsentBanner />
             <TooltipHost />
             <Toaster
-                position="bottom-right"
-                theme={document.documentElement.dataset.mode}
-                richColors
+                position="bottom-center"
+                theme={theme}
                 closeButton
                 containerAriaLabel={__('Notifications')}
-                toastOptions={{ closeButtonAriaLabel: __('Close') }}
+                toastOptions={{
+                    closeButtonAriaLabel: __('Close'),
+                    style: {
+                        background: 'var(--ds-surface-popover)',
+                        color: 'var(--ds-text-primary)',
+                        border: 'none',
+                        borderRadius: 'var(--ds-radius-menu)',
+                        boxShadow: 'var(--ds-shadow-popover)',
+                        fontFamily: 'var(--ds-font-ui)',
+                        fontSize: '13.5px',
+                    },
+                }}
             />
         </BrowserRouter>
     );

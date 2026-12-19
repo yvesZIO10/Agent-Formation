@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Activity, ArrowUpRight, Building2, Check, Compass, DatabaseBackup, EyeOff, FileText, KeyRound, LockKeyhole, Server, ShieldCheck, UserCheck } from 'lucide-react';
+import { IconActivity as Activity, IconArrowUpRight as ArrowUpRight, IconBuilding as Building2, IconCheck as Check, IconCompass as Compass, IconDatabaseImport as DatabaseBackup, IconEyeOff as EyeOff, IconFileText as FileText, IconKey as KeyRound, IconLock as LockKeyhole, IconServer as Server, IconShieldCheck as ShieldCheck, IconUserCheck as UserCheck } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { boot, cn } from '../lib';
 import { Badge } from '../ui/misc';
@@ -96,7 +96,7 @@ function IsolationConsole() {
                     <span className="flex shrink-0 gap-1.5" aria-hidden>
                         <span className="size-2.5 rounded-full bg-label-3/30" />
                         <span className="size-2.5 rounded-full bg-label-3/30" />
-                        <span className="size-2.5 rounded-full bg-[#FA5D19]/70" />
+                        <span className="size-2.5 rounded-full bg-[var(--ds-brand)]/70" />
                     </span>
                     <span className={cn(mono, 'truncate text-label-3')}>{__('Isolation test')}</span>
                 </div>
@@ -109,15 +109,15 @@ function IsolationConsole() {
                             style={{ opacity: shown > i ? 1 : 0, transform: shown > i ? 'none' : 'translateY(4px)' }}
                         >
                             <span className="min-w-0 truncate text-label-2"><span className="text-label-3">→ </span>{l}</span>
-                            <span className="inline-flex shrink-0 items-center gap-1 text-[#FA5D19]">{__('refused')}<Check className="size-3.5" aria-hidden /></span>
+                            <span className="inline-flex shrink-0 items-center gap-1 text-[var(--ds-brand)]">{__('refused')}<Check className="size-3.5" aria-hidden /></span>
                         </div>
                     ))}
                 </div>
                 <div
-                    className={cn('flex items-center gap-3 border-t border-hairline px-4 py-3.5 transition-colors duration-500 sm:px-5 sm:py-4 dark:border-white/[0.08]', done ? 'bg-[#FA5D19]/[0.08]' : 'bg-surface-2/40')}
+                    className={cn('flex items-center gap-3 border-t border-hairline px-4 py-3.5 transition-colors duration-500 sm:px-5 sm:py-4 dark:border-white/[0.08]', done ? 'bg-[var(--ds-brand)]/[0.08]' : 'bg-surface-2/40')}
                     aria-live="polite"
                 >
-                    <ShieldCheck className={cn('size-5 shrink-0 transition-colors duration-500', done ? 'text-[#FA5D19]' : 'text-label-3')} aria-hidden />
+                    <ShieldCheck className={cn('size-5 shrink-0 transition-colors duration-500', done ? 'text-[var(--ds-brand)]' : 'text-label-3')} aria-hidden />
                     <p className="text-sm text-label-1">
                         {done ? __('Every address tried: no leak.') : __('Trying every address…')}
                     </p>
@@ -143,7 +143,7 @@ export function SecuritePage() {
                         <BracketBadge>{__('Trust')}</BracketBadge>
                         <h1 className="font-editorial text-3xl font-normal leading-[1.08] tracking-[-0.015em] sm:text-5xl sm:leading-[1.06] lg:text-[56px]">
                             {__('Security, proven')}{' '}
-                            <span className="italic text-[#FA5D19]">{__('in the code.')}</span>
+                            <span className="italic text-[var(--ds-brand)]">{__('in the code.')}</span>
                         </h1>
                         <p className="text-sm leading-7 text-label-2 sm:text-base">
                             {__('An agent that drives your software has to be held. Here is what holds it, and what protects the courses, the videos and the people of your company: only what the platform really does.')}
@@ -169,12 +169,12 @@ export function SecuritePage() {
                         <BracketBadge>{__('Your data')}</BracketBadge>
                         <h2 className={h2}>
                             {__('What protects')}{' '}
-                            <span className="text-[#FA5D19]">{__('your company.')}</span>
+                            <span className="text-[var(--ds-brand)]">{__('your company.')}</span>
                         </h2>
                     </Reveal>
                     <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
                         {protections().map(({ icon: Icon, title, text, proof }, i) => (
-                            <Reveal key={title} delay={(i % 3) * 100} className={cn(card, 'group flex flex-col gap-5 p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FA5D19]/40')}>
+                            <Reveal key={title} delay={(i % 3) * 100} className={cn(card, 'group flex flex-col gap-5 p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--ds-brand)]/40')}>
                                 <div className="flex items-start justify-between gap-3">
                                     <BracketIcon><Icon className="size-5" aria-hidden /></BracketIcon>
                                     <Badge variant="outline">{proof}</Badge>
@@ -196,7 +196,7 @@ export function SecuritePage() {
                         <BracketBadge>{__('Your IT department')}</BracketBadge>
                         <h2 className={h2}>
                             {__('A question from your IT department?')}{' '}
-                            <span className="text-[#FA5D19]">{__('We answer it.')}</span>
+                            <span className="text-[var(--ds-brand)]">{__('We answer it.')}</span>
                         </h2>
                         <div className="flex flex-wrap items-center gap-3">
                             <BracketAction href="/contact">{__('Write to us')}</BracketAction>
@@ -207,7 +207,7 @@ export function SecuritePage() {
                         <Reveal delay={120} className={cn(card, 'divide-y divide-hairline overflow-hidden lg:col-span-6 dark:divide-white/[0.08]')}>
                             {[...documents.map(([key, href, label]) => ({ key, href, label, icon: FileText })), ...(status ? [{ key: 'status', href: status, label: __('Service status'), icon: Activity }] : [])].map((d) => (
                                 <a key={d.key} href={d.href} className="group flex items-center gap-4 px-6 py-4 transition-colors hover:bg-surface-2/60">
-                                    <d.icon className="size-4 shrink-0 text-[#FA5D19]" aria-hidden />
+                                    <d.icon className="size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
                                     <span className="flex-1 text-sm font-medium text-label-1">{d.label}</span>
                                     <ArrowUpRight className="size-4 text-label-3 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
                                 </a>

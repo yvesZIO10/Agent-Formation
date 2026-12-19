@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, CreditCard, FileText, Minus } from 'lucide-react';
+import { IconArrowRight as ArrowRight, IconCheck as Check, IconCreditCard as CreditCard, IconFileText as FileText, IconMinus as Minus } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { price } from '../admin/lib';
 import { boot, cn } from '../lib';
@@ -119,7 +119,7 @@ function Ticket() {
             >
                 <div className="flex items-center justify-between border-b border-dashed border-hairline px-6 py-4 dark:border-white/[0.12]">
                     <span className={cn(mono, 'text-label-3')}>{__('Example')} · {yearly ? __('Your year') : __('Your month')}</span>
-                    <span className={cn(mono, 'text-[#FA5D19]')}>{boot.site_name}</span>
+                    <span className={cn(mono, 'text-[var(--ds-brand)]')}>{boot.site_name}</span>
                 </div>
                 <div className="grid gap-3 px-6 py-5">
                     {plan ? lines.map((l, i) => (
@@ -149,7 +149,7 @@ function Ticket() {
 
 function TierCell({ value }) {
     if (value === true) {
-        return <Check className="mx-auto size-4 text-[#FA5D19]" aria-label={__('Included')} />;
+        return <Check className="mx-auto size-4 text-[var(--ds-brand)]" aria-label={__('Included')} />;
     }
     if (value === false) {
         return <Minus className="mx-auto size-4 text-label-4" aria-label={__('Not included')} />;
@@ -172,7 +172,7 @@ function TiersComparison() {
                     <BracketBadge>{__('Tiers')}</BracketBadge>
                     <h2 className={h2}>
                         {__('Standard, Pro or Enterprise:')}{' '}
-                        <span className="text-[#FA5D19]">{__('grow at your pace.')}</span>
+                        <span className="text-[var(--ds-brand)]">{__('grow at your pace.')}</span>
                     </h2>
                     <p className="text-sm leading-7 text-label-2 sm:text-base">
                         {__('Every plan includes filmed tutorials, courses, verifiable certificates and unified credits. Pro and Enterprise unlock advanced governance, Copilot, MCP and AI Oral Roleplay.')}
@@ -222,7 +222,7 @@ function TiersComparison() {
                             <tr className="border-b border-hairline dark:border-white/[0.08]">
                                 <th className="w-[46%] px-5 py-4 text-xs font-semibold uppercase tracking-wide text-label-3">{__('Capabilities')}</th>
                                 <th className="w-[18%] border-l border-hairline px-4 py-4 text-center text-sm font-semibold text-label-1 dark:border-white/[0.08]">Standard</th>
-                                <th className="w-[18%] border-l border-[#FA5D19]/25 bg-[#FA5D19]/[0.05] px-4 py-4 text-center text-sm font-semibold text-[#FA5D19]">Pro</th>
+                                <th className="w-[18%] border-l border-[var(--ds-brand)]/25 bg-[var(--ds-brand)]/[0.05] px-4 py-4 text-center text-sm font-semibold text-[var(--ds-brand)]">Pro</th>
                                 <th className="w-[18%] border-l border-hairline px-4 py-4 text-center text-sm font-semibold text-label-1 dark:border-white/[0.08]">{__('Enterprise')}</th>
                             </tr>
                         </thead>
@@ -231,7 +231,7 @@ function TiersComparison() {
                                 <tr key={row.label} className="border-b border-hairline last:border-b-0 dark:border-white/[0.08]">
                                     <td className="px-5 py-3.5 text-sm text-label-1">{row.label}</td>
                                     <td className="border-l border-hairline px-4 py-3.5 text-center dark:border-white/[0.08]"><TierCell value={row.std} /></td>
-                                    <td className="border-l border-[#FA5D19]/20 bg-[#FA5D19]/[0.03] px-4 py-3.5 text-center"><TierCell value={row.pro} /></td>
+                                    <td className="border-l border-[var(--ds-brand)]/20 bg-[var(--ds-brand)]/[0.03] px-4 py-3.5 text-center"><TierCell value={row.pro} /></td>
                                     <td className="border-l border-hairline px-4 py-3.5 text-center dark:border-white/[0.08]"><TierCell value={row.ent} /></td>
                                 </tr>
                             ))}
@@ -254,7 +254,7 @@ export function TarifsPage() {
                         <BracketBadge>{__('Pricing')}</BracketBadge>
                         <h1 className="font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] sm:text-5xl lg:text-[56px]">
                             {__('A clear price,')}{' '}
-                            <span className="italic text-[#FA5D19]">{__('by the seat.')}</span>
+                            <span className="italic text-[var(--ds-brand)]">{__('by the seat.')}</span>
                         </h1>
                         <p className="text-base leading-7 text-label-2">
                             {__('You pay for those who create the courses and, at a small price, for those who follow them. Nothing else to buy, nothing to install for your learners.')}
@@ -283,7 +283,7 @@ export function TarifsPage() {
                         <BracketBadge>{__('Paying')}</BracketBadge>
                         <h2 className={h2}>
                             {__('Pay the way')}{' '}
-                            <span className="text-[#FA5D19]">{__('your company pays.')}</span>
+                            <span className="text-[var(--ds-brand)]">{__('your company pays.')}</span>
                         </h2>
                     </Reveal>
                     <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -298,7 +298,7 @@ export function TarifsPage() {
                                 <ol className="flex flex-wrap items-center gap-x-2 gap-y-2">
                                     {w.steps.map((s, n) => (
                                         <li key={s} className="flex items-center gap-2">
-                                            <Badge variant="outline"><span className="font-mono text-[#FA5D19]">0{n + 1}</span>{s}</Badge>
+                                            <Badge variant="outline"><span className="font-mono text-[var(--ds-brand)]">0{n + 1}</span>{s}</Badge>
                                             {n < w.steps.length - 1 && <ArrowRight className="size-3.5 text-label-3" aria-hidden />}
                                         </li>
                                     ))}

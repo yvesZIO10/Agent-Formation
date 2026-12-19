@@ -1,17 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-    Check,
-    Download,
-    ImageDown,
-    Layers,
-    Loader2,
-    Palette,
-    Plus,
-    Search,
-    Sparkles,
-    Wand2,
-    Zap,
-} from 'lucide-react';
+import { IconCheck as Check, IconDownload as Download, IconPhotoDown as ImageDown, IconStack2 as Layers, IconLoader2 as Loader2, IconPalette as Palette, IconPlus as Plus, IconSearch as Search, IconSparkles as Sparkles, IconWand as Wand2, IconBolt as Zap } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { api, cn, humanError } from '../lib';

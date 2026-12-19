@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, Monitor, Pause, Play, RotateCcw, Sparkles, Square, Volume2, VolumeX } from 'lucide-react';
+import { IconMicrophone as Mic, IconMicrophoneOff as MicOff, IconDeviceDesktop as Monitor, IconPlayerPause as Pause, IconPlayerPlay as Play, IconRotate as RotateCcw, IconSparkles as Sparkles, IconSquare as Square, IconVolume as Volume2, IconVolumeOff as VolumeX } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
 import { Button } from '../ui/button';
@@ -303,7 +303,7 @@ export function ChromeTabCaptureDialog({ open, onOpenChange, onRecorded }) {
 
                     {activeRecording && (
                         <>
-                            <div className="relative overflow-hidden rounded-xl border border-stroke bg-black">
+                            <div className="relative overflow-hidden rounded-xl border border-stroke bg-[var(--ds-surface-0)]">
                                 <video
                                     ref={liveVideoRef}
                                     autoPlay
@@ -311,8 +311,11 @@ export function ChromeTabCaptureDialog({ open, onOpenChange, onRecorded }) {
                                     playsInline
                                     className="aspect-video w-full object-contain"
                                 />
-                                <div className="absolute left-3 top-3 inline-flex items-center gap-2 rounded-full bg-black/75 px-3 py-1 text-xs font-medium text-white backdrop-blur-xs">
-                                    <span className={cn('size-2 rounded-full', phase === 'recording' ? 'animate-pulse bg-red-500' : 'bg-amber-400')} />
+                                <div
+                                    className="absolute left-3 top-3 inline-flex items-center gap-2 rounded-full bg-[var(--ds-surface-glass)] px-3 py-1 text-xs font-medium text-[var(--ds-text-primary)] backdrop-blur-xs"
+                                    style={{ boxShadow: 'var(--ds-shadow-panel-sm)' }}
+                                >
+                                    <span className={cn('size-2 rounded-full', phase === 'recording' ? 'animate-pulse bg-[var(--ds-danger)]' : 'bg-[var(--ds-yellow)]')} />
                                     <span>{phase === 'recording' ? __('Recording') : __('Paused')}</span>
                                     <span className="font-mono tabular-nums">{formatClock(elapsed)}</span>
                                 </div>
@@ -332,7 +335,7 @@ export function ChromeTabCaptureDialog({ open, onOpenChange, onRecorded }) {
 
                     {phase === 'review' && recordedFile && (
                         <>
-                            <div className="overflow-hidden rounded-xl border border-stroke bg-black">
+                            <div className="overflow-hidden rounded-xl border border-stroke bg-[var(--ds-surface-0)]">
                                 <video controls src={previewUrl || ''} className="aspect-video w-full object-contain" />
                             </div>
                             <div className="flex flex-wrap items-center justify-between gap-2">

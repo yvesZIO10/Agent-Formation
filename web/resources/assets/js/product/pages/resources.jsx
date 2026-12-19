@@ -1,25 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import {
-    ArrowLeft,
-    ArrowRight,
-    ArrowUpRight,
-    BookOpen,
-    Check,
-    ChevronRight,
-    Clock,
-    Copy,
-    LifeBuoy,
-    List as ListIcon,
-    MessageCircle,
-    Radio,
-    Rss,
-    Share2,
-    Sparkles,
-    Star,
-    Tag,
-    X,
-} from 'lucide-react';
+import { IconArrowLeft as ArrowLeft, IconArrowRight as ArrowRight, IconArrowUpRight as ArrowUpRight, IconBook as BookOpen, IconCheck as Check, IconChevronRight as ChevronRight, IconClock as Clock, IconCopy as Copy, IconLifebuoy as LifeBuoy, IconList as ListIcon, IconMessageCircle as MessageCircle, IconRadio as Radio, IconRss as Rss, IconShare as Share2, IconSparkles as Sparkles, IconStar as Star, IconTag as Tag, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { extractMarkdownHeadings } from '../../base/markdown';
 import { __ } from '../../base/translate';
@@ -59,7 +40,7 @@ function Prose({ text, editorial = false }) {
 }
 
 const CATEGORY_ACCENTS = {
-    'Méthode & Formation': 'from-[#FA5D19]/16 via-[#FA5D19]/5 to-transparent text-[#FA5D19]',
+    'Méthode & Formation': 'from-[var(--ds-brand)]/16 via-[var(--ds-brand)]/5 to-transparent text-[var(--ds-brand)]',
     Onboarding: 'from-emerald-500/16 via-emerald-500/5 to-transparent text-emerald-600 dark:text-emerald-400',
     'ERP & Logiciels': 'from-sky-500/16 via-sky-500/5 to-transparent text-sky-600 dark:text-sky-400',
     'Conformité & Qualité': 'from-amber-500/16 via-amber-500/5 to-transparent text-amber-600 dark:text-amber-400',
@@ -210,7 +191,7 @@ function ReadingProgressBar() {
     }, []);
     return (
         <div className="pointer-events-none fixed inset-x-0 top-16 z-30 h-[2.5px] bg-transparent" aria-hidden>
-            <div className="h-full bg-[#FA5D19] transition-[width] duration-75" style={{ width: `${pct}%` }} />
+            <div className="h-full bg-[var(--ds-brand)] transition-[width] duration-75" style={{ width: `${pct}%` }} />
         </div>
     );
 }
@@ -255,7 +236,7 @@ function TableOfContents({ headings }) {
                                         'block border-l-2 py-1.5 pr-4 text-[13px] leading-5 transition-colors',
                                         h.level === 3 ? 'pl-7 text-xs' : 'pl-4',
                                         active
-                                            ? 'border-[#FA5D19] bg-[#FA5D19]/[0.06] font-medium text-label-1'
+                                            ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/[0.06] font-medium text-label-1'
                                             : 'border-transparent text-label-2 hover:bg-surface-2/50 hover:text-label-1',
                                     )}
                                 >
@@ -278,7 +259,7 @@ function Window({ label, children, className }) {
                 <span className="flex gap-1.5" aria-hidden>
                     <span className="size-2.5 rounded-full bg-label-3/30" />
                     <span className="size-2.5 rounded-full bg-label-3/30" />
-                    <span className="size-2.5 rounded-full bg-[#FA5D19]/70" />
+                    <span className="size-2.5 rounded-full bg-[var(--ds-brand)]/70" />
                 </span>
                 <span className={cn(mono, 'truncate text-label-3')}>{label}</span>
             </div>
@@ -297,7 +278,7 @@ function Featured({ section, items }) {
                     <Orb size={72} speaking={Boolean(first)} dim={!first} />
                     {first ? (
                         <>
-                            <span className={cn(mono, 'text-[#FA5D19]')}>{first.next_starts_at ? sessionTime(first.next_starts_at) : __('On demand, at any time')}</span>
+                            <span className={cn(mono, 'text-[var(--ds-brand)]')}>{first.next_starts_at ? sessionTime(first.next_starts_at) : __('On demand, at any time')}</span>
                             <p className="font-editorial text-2xl leading-tight text-label-1">{first.title}</p>
                             <p className="text-xs text-label-3">{__('Hosted by %s', first.agent_name)} · {__('%d min', first.duration_min)}</p>
                             <Button asChild variant="brand"><a href={first.path}>{__('See the session')}<ArrowRight className="size-4" aria-hidden /></a></Button>
@@ -316,10 +297,10 @@ function Featured({ section, items }) {
     return (
         <Window label={label}>
             <a href={href} className="group flex flex-col gap-4 px-6 py-7 transition-colors hover:bg-surface-2/40">
-                <span className={cn(mono, 'text-[#FA5D19]')}>{section.key === 'aide' ? `${__('Step')} ${num(0)}` : day(featured.date)}</span>
+                <span className={cn(mono, 'text-[var(--ds-brand)]')}>{section.key === 'aide' ? `${__('Step')} ${num(0)}` : day(featured.date)}</span>
                 <span className="font-editorial text-2xl leading-tight text-label-1 sm:text-3xl">{featured.title}</span>
                 {featured.description && <span className="text-sm leading-6 text-label-2">{featured.description}</span>}
-                <span className="inline-flex items-center gap-2 text-sm font-medium text-[#FA5D19]">
+                <span className="inline-flex items-center gap-2 text-sm font-medium text-[var(--ds-brand)]">
                     {section.key === 'nouveautes' ? __('Read below') : __('Read')}
                     <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
                 </span>
@@ -335,7 +316,7 @@ function Featured({ section, items }) {
 }
 
 const RELEASE_BADGE_STYLES = {
-    Nouveauté: 'border-[#FA5D19]/30 bg-[#FA5D19]/10 text-[#FA5D19]',
+    Nouveauté: 'border-[var(--ds-brand)]/30 bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]',
     Amélioration: 'border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400',
     'IA & Voix': 'border-violet-500/30 bg-violet-500/10 text-violet-600 dark:text-violet-400',
     Sécurité: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
@@ -388,7 +369,7 @@ function HelpCentrePage({ section, items }) {
                             <BracketBadge>{section.title}</BracketBadge>
                             <h1 className="text-balance font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] sm:text-5xl lg:text-[56px]">
                                 {section.hero[0]}{' '}
-                                <span className="italic text-[#FA5D19]">{section.hero[1]}</span>
+                                <span className="italic text-[var(--ds-brand)]">{section.hero[1]}</span>
                             </h1>
                             <p className="text-base leading-7 text-label-2">{section.lead}</p>
                         </Reveal>
@@ -403,7 +384,7 @@ function HelpCentrePage({ section, items }) {
                             />
                             <Button asChild variant="outline" size="sm">
                                 <a href="/guides">
-                                    <BookOpen className="size-3.5 text-[#FA5D19]" aria-hidden />
+                                    <BookOpen className="size-3.5 text-[var(--ds-brand)]" aria-hidden />
                                     Guides & Méthodes
                                 </a>
                             </Button>
@@ -420,7 +401,7 @@ function HelpCentrePage({ section, items }) {
                                 className={cn(
                                     'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors',
                                     activeCategory === 'all'
-                                        ? 'border-[#FA5D19] bg-[#FA5D19] text-white'
+                                        ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-white'
                                         : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
                                 )}
                             >
@@ -441,7 +422,7 @@ function HelpCentrePage({ section, items }) {
                                         className={cn(
                                             'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors',
                                             active
-                                                ? 'border-[#FA5D19] bg-[#FA5D19] text-white'
+                                                ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-white'
                                                 : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
                                         )}
                                     >
@@ -456,7 +437,7 @@ function HelpCentrePage({ section, items }) {
                                 <button
                                     type="button"
                                     onClick={() => setActiveTag('')}
-                                    className="inline-flex items-center gap-1.5 rounded-full border border-[#FA5D19]/40 bg-[#FA5D19]/10 px-3 py-1.5 text-xs font-medium text-[#FA5D19]"
+                                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ds-brand)]/40 bg-[var(--ds-brand)]/10 px-3 py-1.5 text-xs font-medium text-[var(--ds-brand)]"
                                 >
                                     <Tag className="size-3" aria-hidden />
                                     #{activeTag}
@@ -474,18 +455,18 @@ function HelpCentrePage({ section, items }) {
                 <div className={cn(wrap, 'max-w-4xl')}>
                     {filtered.length > 0 ? (
                         <ol className="relative grid gap-4">
-                            <span className="absolute bottom-8 left-[27px] top-8 w-px bg-gradient-to-b from-[#FA5D19]/60 via-hairline to-transparent dark:via-white/[0.1]" aria-hidden />
+                            <span className="absolute bottom-8 left-[27px] top-8 w-px bg-gradient-to-b from-[var(--ds-brand)]/60 via-hairline to-transparent dark:via-white/[0.1]" aria-hidden />
                             {filtered.map((it) => {
                                 const stepIdx = items.findIndex((o) => o.slug === it.slug);
                                 return (
                                     <Reveal key={it.slug} delay={Math.min(stepIdx, 6) * 55}>
                                         <li className="relative flex gap-4 sm:gap-5">
-                                            <span className="relative z-10 flex size-14 shrink-0 items-center justify-center rounded-2xl border border-hairline bg-surface font-mono text-sm font-medium text-[#FA5D19] dark:border-white/[0.1]">
+                                            <span className="relative z-10 flex size-14 shrink-0 items-center justify-center rounded-2xl border border-hairline bg-surface font-mono text-sm font-medium text-[var(--ds-brand)] dark:border-white/[0.1]">
                                                 {num(stepIdx >= 0 ? stepIdx : 0)}
                                             </span>
                                             <Link
                                                 to={itemPath(section, it)}
-                                                className={cn(card, 'group flex flex-1 items-center gap-4 p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FA5D19]/40 sm:p-6')}
+                                                className={cn(card, 'group flex flex-1 items-center gap-4 p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--ds-brand)]/40 sm:p-6')}
                                             >
                                                 {it.cover_image && (
                                                     <img
@@ -497,7 +478,7 @@ function HelpCentrePage({ section, items }) {
                                                 )}
                                                 <span className="grid min-w-0 flex-1 gap-1.5">
                                                     <span className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-label-3">
-                                                        {it.category && <span className="font-medium text-[#FA5D19]">{it.category}</span>}
+                                                        {it.category && <span className="font-medium text-[var(--ds-brand)]">{it.category}</span>}
                                                         {it.reading_time > 0 && (
                                                             <span className="inline-flex items-center gap-1">
                                                                 {it.category ? '· ' : ''}
@@ -505,12 +486,12 @@ function HelpCentrePage({ section, items }) {
                                                             </span>
                                                         )}
                                                     </span>
-                                                    <span className="text-lg font-semibold tracking-tight text-label-1 transition-colors group-hover:text-[#FA5D19]">
+                                                    <span className="text-lg font-semibold tracking-tight text-label-1 transition-colors group-hover:text-[var(--ds-brand)]">
                                                         {it.title}
                                                     </span>
                                                     {it.description && <span className="text-sm leading-6 text-label-2">{it.description}</span>}
                                                 </span>
-                                                <ArrowUpRight className="size-4 shrink-0 text-label-3 transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#FA5D19]" aria-hidden />
+                                                <ArrowUpRight className="size-4 shrink-0 text-label-3 transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--ds-brand)]" aria-hidden />
                                             </Link>
                                         </li>
                                     </Reveal>
@@ -606,7 +587,7 @@ function GuidesMagazine({ section, items }) {
                             <BracketBadge>{section.title}</BracketBadge>
                             <h1 className="text-balance font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] sm:text-5xl lg:text-[56px]">
                                 {section.hero[0]}{' '}
-                                <span className="italic text-[#FA5D19]">{section.hero[1]}</span>
+                                <span className="italic text-[var(--ds-brand)]">{section.hero[1]}</span>
                             </h1>
                             <p className="text-base leading-7 text-label-2">
                                 Méthodes terrain, onboarding logiciel, déploiements ERP, conformité et agents IA : nos guides pratiques pour former vos équipes durablement.
@@ -623,7 +604,7 @@ function GuidesMagazine({ section, items }) {
                             />
                             <Button asChild variant="outline" size="sm">
                                 <a href="/guides/rss.xml" target="_blank" rel="noreferrer">
-                                    <Rss className="size-3.5 text-[#FA5D19]" aria-hidden />
+                                    <Rss className="size-3.5 text-[var(--ds-brand)]" aria-hidden />
                                     Flux RSS
                                 </a>
                             </Button>
@@ -640,7 +621,7 @@ function GuidesMagazine({ section, items }) {
                             className={cn(
                                 'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors',
                                 activeCategory === 'all'
-                                    ? 'border-[#FA5D19] bg-[#FA5D19] text-white'
+                                    ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-white'
                                     : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
                             )}
                         >
@@ -661,7 +642,7 @@ function GuidesMagazine({ section, items }) {
                                     className={cn(
                                         'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors',
                                         active
-                                            ? 'border-[#FA5D19] bg-[#FA5D19] text-white'
+                                            ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-white'
                                             : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
                                     )}
                                 >
@@ -676,7 +657,7 @@ function GuidesMagazine({ section, items }) {
                             <button
                                 type="button"
                                 onClick={() => setActiveTag('')}
-                                className="inline-flex items-center gap-1.5 rounded-full border border-[#FA5D19]/40 bg-[#FA5D19]/10 px-3 py-1.5 text-xs font-medium text-[#FA5D19]"
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ds-brand)]/40 bg-[var(--ds-brand)]/10 px-3 py-1.5 text-xs font-medium text-[var(--ds-brand)]"
                             >
                                 <Tag className="size-3" aria-hidden />
                                 #{activeTag}
@@ -705,10 +686,10 @@ function GuidesMagazine({ section, items }) {
                                     <div className="flex flex-col justify-between gap-5 p-6 sm:p-8 lg:col-span-5 lg:p-10">
                                         <div className="grid gap-3">
                                             <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-wider">
-                                                <span className="rounded-full bg-[#FA5D19]/12 px-2.5 py-0.5 font-semibold text-[#FA5D19]">À la une</span>
+                                                <span className="rounded-full bg-[var(--ds-brand)]/12 px-2.5 py-0.5 font-semibold text-[var(--ds-brand)]">À la une</span>
                                                 {spotlight.category && <span className="text-label-3">· {spotlight.category}</span>}
                                             </div>
-                                            <h2 className="font-editorial text-2xl leading-tight text-label-1 transition-colors group-hover:text-[#FA5D19] sm:text-3xl">
+                                            <h2 className="font-editorial text-2xl leading-tight text-label-1 transition-colors group-hover:text-[var(--ds-brand)] sm:text-3xl">
                                                 {spotlight.title}
                                             </h2>
                                             {spotlight.description && (
@@ -734,7 +715,7 @@ function GuidesMagazine({ section, items }) {
                                                     )}
                                                 </span>
                                             </div>
-                                            <span className="inline-flex items-center gap-2 text-sm font-medium text-[#FA5D19]">
+                                            <span className="inline-flex items-center gap-2 text-sm font-medium text-[var(--ds-brand)]">
                                                 Lire le guide
                                                 <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden />
                                             </span>
@@ -752,19 +733,19 @@ function GuidesMagazine({ section, items }) {
                                 <Reveal key={it.slug} delay={Math.min(n, 5) * 70} className="h-full">
                                     <Link
                                         to={itemPath(section, it)}
-                                        className={cn(card, 'group flex h-full flex-col overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FA5D19]/40')}
+                                        className={cn(card, 'group flex h-full flex-col overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--ds-brand)]/40')}
                                     >
                                         <GuideCover article={it} />
                                         <div className="flex flex-1 flex-col gap-3 p-6">
                                             <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-label-3">
-                                                <span className="truncate font-medium text-[#FA5D19]">{it.category || 'Guide'}</span>
+                                                <span className="truncate font-medium text-[var(--ds-brand)]">{it.category || 'Guide'}</span>
                                                 {it.reading_time > 0 && (
                                                     <span className="inline-flex shrink-0 items-center gap-1">
                                                         <Clock className="size-3" aria-hidden />{it.reading_time} min
                                                     </span>
                                                 )}
                                             </div>
-                                            <h2 className="font-editorial text-xl leading-snug text-label-1 transition-colors group-hover:text-[#FA5D19] sm:text-[22px]">
+                                            <h2 className="font-editorial text-xl leading-snug text-label-1 transition-colors group-hover:text-[var(--ds-brand)] sm:text-[22px]">
                                                 {it.title}
                                             </h2>
                                             {it.description && (
@@ -814,7 +795,7 @@ function GuidesMagazine({ section, items }) {
                     {/* RSS Subscription Strip */}
                     <div className={cn(card, 'flex flex-col items-start justify-between gap-4 bg-surface-2/50 p-6 sm:flex-row sm:items-center')}>
                         <div className="flex items-start gap-3.5">
-                            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#FA5D19]/12 text-[#FA5D19]">
+                            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--ds-brand)]/12 text-[var(--ds-brand)]">
                                 <Rss className="size-5" aria-hidden />
                             </span>
                             <div>
@@ -830,7 +811,7 @@ function GuidesMagazine({ section, items }) {
                             </Button>
                             <Button asChild variant="outline" size="sm">
                                 <a href="/guides/rss.xml" target="_blank" rel="noreferrer">
-                                    <Rss className="size-3.5 text-[#FA5D19]" aria-hidden />Ouvrir le flux
+                                    <Rss className="size-3.5 text-[var(--ds-brand)]" aria-hidden />Ouvrir le flux
                                 </a>
                             </Button>
                         </div>
@@ -886,7 +867,7 @@ function ChangelogPage({ section, items }) {
                             <BracketBadge>{section.title}</BracketBadge>
                             <h1 className="text-balance font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] sm:text-5xl lg:text-[56px]">
                                 {section.hero[0]}{' '}
-                                <span className="italic text-[#FA5D19]">{section.hero[1]}</span>
+                                <span className="italic text-[var(--ds-brand)]">{section.hero[1]}</span>
                             </h1>
                             <p className="text-base leading-7 text-label-2">{section.lead}</p>
                         </Reveal>
@@ -901,7 +882,7 @@ function ChangelogPage({ section, items }) {
                             />
                             <Button asChild variant="outline" size="sm">
                                 <a href="/nouveautes/rss.xml" target="_blank" rel="noreferrer">
-                                    <Rss className="size-3.5 text-[#FA5D19]" aria-hidden />
+                                    <Rss className="size-3.5 text-[var(--ds-brand)]" aria-hidden />
                                     Flux RSS
                                 </a>
                             </Button>
@@ -918,7 +899,7 @@ function ChangelogPage({ section, items }) {
                                 className={cn(
                                     'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors',
                                     activeCategory === 'all'
-                                        ? 'border-[#FA5D19] bg-[#FA5D19] text-white'
+                                        ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-white'
                                         : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
                                 )}
                             >
@@ -939,7 +920,7 @@ function ChangelogPage({ section, items }) {
                                         className={cn(
                                             'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors',
                                             active
-                                                ? 'border-[#FA5D19] bg-[#FA5D19] text-white'
+                                                ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-white'
                                                 : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
                                         )}
                                     >
@@ -969,19 +950,19 @@ function ChangelogPage({ section, items }) {
                                         <span
                                             className={cn(
                                                 'absolute left-0 top-1.5 size-[11px] rounded-full border-2 lg:left-[25%]',
-                                                n === 0 || it.featured ? 'border-[#FA5D19] bg-[#FA5D19]' : 'border-label-3/50 bg-surface',
+                                                n === 0 || it.featured ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]' : 'border-label-3/50 bg-surface',
                                             )}
                                             aria-hidden
                                         />
                                         <div className="flex flex-wrap items-center gap-2 lg:sticky lg:top-24 lg:flex-col lg:items-end lg:self-start lg:pr-8 lg:text-right">
-                                            <span className={cn(mono, n === 0 || it.featured ? 'text-[#FA5D19]' : 'text-label-3')}>{day(it.date)}</span>
+                                            <span className={cn(mono, n === 0 || it.featured ? 'text-[var(--ds-brand)]' : 'text-label-3')}>{day(it.date)}</span>
                                             {it.category && (
                                                 <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium', badgeCls)}>
                                                     {it.category}
                                                 </span>
                                             )}
                                             {it.featured && (
-                                                <span className="inline-flex items-center gap-1 rounded-full bg-[#FA5D19]/12 px-2.5 py-0.5 text-[11px] font-medium text-[#FA5D19]">
+                                                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--ds-brand)]/12 px-2.5 py-0.5 text-[11px] font-medium text-[var(--ds-brand)]">
                                                     <Star className="size-3 fill-current" aria-hidden />Version majeure
                                                 </span>
                                             )}
@@ -1064,14 +1045,14 @@ function WebinarGrid({ items }) {
                 const date = w.next_starts_at ? new Date(w.next_starts_at * 1000) : null;
                 return (
                     <Reveal key={w.slug} delay={n * 100} className="h-full">
-                        <a href={w.path} className={cn(card, 'group flex h-full gap-5 p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FA5D19]/40')}>
+                        <a href={w.path} className={cn(card, 'group flex h-full gap-5 p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--ds-brand)]/40')}>
                             <span className="flex size-16 shrink-0 flex-col items-center justify-center rounded-xl border border-hairline bg-surface-2/60 dark:border-white/[0.1]">
                                 {date ? (
                                     <>
                                         <span className="font-editorial text-2xl leading-none text-label-1">{date.getDate()}</span>
-                                        <span className={cn(mono, 'mt-1 text-[#FA5D19]')}>{date.toLocaleDateString(locale(), { month: 'short' })}</span>
+                                        <span className={cn(mono, 'mt-1 text-[var(--ds-brand)]')}>{date.toLocaleDateString(locale(), { month: 'short' })}</span>
                                     </>
-                                ) : <Radio className="size-5 text-[#FA5D19]" aria-hidden />}
+                                ) : <Radio className="size-5 text-[var(--ds-brand)]" aria-hidden />}
                             </span>
                             <span className="grid flex-1 content-start gap-1.5">
                                 <span className={cn(mono, 'text-label-3')}>{date ? sessionTime(w.next_starts_at) : __('On demand, at any time')}</span>
@@ -1079,7 +1060,7 @@ function WebinarGrid({ items }) {
                                 {w.subtitle && <span className="text-sm leading-6 text-label-2">{w.subtitle}</span>}
                                 <span className="text-xs text-label-3">{__('Hosted by %s', w.agent_name)} · {__('%d min', w.duration_min)}</span>
                             </span>
-                            <ArrowUpRight className="size-4 shrink-0 text-label-3 transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#FA5D19]" aria-hidden />
+                            <ArrowUpRight className="size-4 shrink-0 text-label-3 transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--ds-brand)]" aria-hidden />
                         </a>
                     </Reveal>
                 );
@@ -1108,7 +1089,7 @@ function List({ section, items, cta }) {
                         <BracketBadge>{section.title}</BracketBadge>
                         <h1 className="text-balance font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] sm:text-5xl lg:text-[56px]">
                             {section.hero[0]}{' '}
-                            <span className="italic text-[#FA5D19]">{section.hero[1]}</span>
+                            <span className="italic text-[var(--ds-brand)]">{section.hero[1]}</span>
                         </h1>
                         <p className="text-base leading-7 text-label-2">{section.lead}</p>
                         <div className="flex flex-wrap items-center gap-3">
@@ -1179,7 +1160,7 @@ function GuideArticle({ section, article, items }) {
                                 <ChevronRight className="size-3.5" aria-hidden />
                                 <Link
                                     to={`/guides?rubrique=${encodeURIComponent(article.category)}`}
-                                    className="font-medium text-[#FA5D19] hover:underline"
+                                    className="font-medium text-[var(--ds-brand)] hover:underline"
                                 >
                                     {article.category}
                                 </Link>
@@ -1192,7 +1173,7 @@ function GuideArticle({ section, article, items }) {
                         {article.category && (
                             <Link
                                 to={`/guides?rubrique=${encodeURIComponent(article.category)}`}
-                                className="rounded-full bg-[#FA5D19]/12 px-3 py-0.5 font-medium text-[#FA5D19] transition-colors hover:bg-[#FA5D19]/20"
+                                className="rounded-full bg-[var(--ds-brand)]/12 px-3 py-0.5 font-medium text-[var(--ds-brand)] transition-colors hover:bg-[var(--ds-brand)]/20"
                             >
                                 {article.category}
                             </Link>
@@ -1215,7 +1196,7 @@ function GuideArticle({ section, article, items }) {
                     {/* Author & Share bar */}
                     <div className="flex flex-wrap items-center justify-between gap-4 border-t border-hairline pt-5 dark:border-white/[0.08]">
                         <div className="flex items-center gap-3">
-                            <span className="grid size-10 place-items-center rounded-full bg-[#FA5D19]/12 font-semibold text-sm text-[#FA5D19]">
+                            <span className="grid size-10 place-items-center rounded-full bg-[var(--ds-brand)]/12 font-semibold text-sm text-[var(--ds-brand)]">
                                 {initialsOf(authorName)}
                             </span>
                             <div>
@@ -1263,7 +1244,7 @@ function GuideArticle({ section, article, items }) {
                                         <Link
                                             key={tag}
                                             to={`/guides?tag=${encodeURIComponent(tag)}`}
-                                            className="rounded-full border border-hairline bg-fill-1/60 px-3 py-1 text-xs font-medium text-label-2 transition-colors hover:border-[#FA5D19]/40 hover:text-[#FA5D19]"
+                                            className="rounded-full border border-hairline bg-fill-1/60 px-3 py-1 text-xs font-medium text-label-2 transition-colors hover:border-[var(--ds-brand)]/40 hover:text-[var(--ds-brand)]"
                                         >
                                             #{tag}
                                         </Link>
@@ -1275,7 +1256,7 @@ function GuideArticle({ section, article, items }) {
                         {/* Bottom Share & Author Callout */}
                         <div className={cn(card, 'flex flex-col justify-between gap-4 bg-surface-2/45 p-6 sm:flex-row sm:items-center')}>
                             <div className="flex items-center gap-3">
-                                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#FA5D19]/12 text-[#FA5D19]">
+                                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--ds-brand)]/12 text-[var(--ds-brand)]">
                                     <Share2 className="size-4" aria-hidden />
                                 </span>
                                 <div>
@@ -1290,14 +1271,14 @@ function GuideArticle({ section, article, items }) {
                         {(prev || next) && (
                             <nav className="grid gap-3 sm:grid-cols-2" aria-label={section.title}>
                                 {prev ? (
-                                    <Link to={itemPath(section, prev)} className={cn(card, 'group flex flex-col gap-1 p-5 transition-colors hover:border-[#FA5D19]/40')}>
+                                    <Link to={itemPath(section, prev)} className={cn(card, 'group flex flex-col gap-1 p-5 transition-colors hover:border-[var(--ds-brand)]/40')}>
                                         <span className={cn(mono, 'inline-flex items-center gap-1.5 text-label-3')}><ArrowLeft className="size-3" aria-hidden />Guide précédent</span>
                                         <span className="text-sm font-semibold text-label-1">{prev.title}</span>
                                     </Link>
                                 ) : <span className="hidden sm:block" />}
                                 {next && (
-                                    <Link to={itemPath(section, next)} className={cn(card, 'group flex flex-col items-end gap-1 p-5 text-right transition-colors hover:border-[#FA5D19]/40')}>
-                                        <span className={cn(mono, 'inline-flex items-center gap-1.5 text-[#FA5D19]')}>Guide suivant<ArrowRight className="size-3" aria-hidden /></span>
+                                    <Link to={itemPath(section, next)} className={cn(card, 'group flex flex-col items-end gap-1 p-5 text-right transition-colors hover:border-[var(--ds-brand)]/40')}>
+                                        <span className={cn(mono, 'inline-flex items-center gap-1.5 text-[var(--ds-brand)]')}>Guide suivant<ArrowRight className="size-3" aria-hidden /></span>
                                         <span className="text-sm font-semibold text-label-1">{next.title}</span>
                                     </Link>
                                 )}
@@ -1312,7 +1293,7 @@ function GuideArticle({ section, article, items }) {
 
                             <div className={cn(card, 'grid gap-3 p-5')}>
                                 <div className="flex items-center gap-2 text-sm font-semibold text-label-1">
-                                    <Rss className="size-4 text-[#FA5D19]" aria-hidden />
+                                    <Rss className="size-4 text-[var(--ds-brand)]" aria-hidden />
                                     Flux RSS des guides
                                 </div>
                                 <p className="text-xs leading-5 text-label-2">
@@ -1320,7 +1301,7 @@ function GuideArticle({ section, article, items }) {
                                 </p>
                                 <Button asChild variant="outline" size="sm" className="w-full">
                                     <a href="/guides/rss.xml" target="_blank" rel="noreferrer">
-                                        <Rss className="size-3.5 text-[#FA5D19]" aria-hidden />S’abonner au flux RSS
+                                        <Rss className="size-3.5 text-[var(--ds-brand)]" aria-hidden />S’abonner au flux RSS
                                     </a>
                                 </Button>
                             </div>
@@ -1337,7 +1318,7 @@ function GuideArticle({ section, article, items }) {
                         <div className={cn(wrap, 'grid gap-6')}>
                             <div className="flex flex-wrap items-end justify-between gap-4">
                                 <div>
-                                    <span className={cn(mono, 'text-[#FA5D19]')}>Pour aller plus loin</span>
+                                    <span className={cn(mono, 'text-[var(--ds-brand)]')}>Pour aller plus loin</span>
                                     <h2 className="mt-1 font-editorial text-3xl font-normal text-label-1">Autres guides à lire</h2>
                                 </div>
                                 <Link to="/guides" className={cn(badgeLink, 'text-sm')}>
@@ -1350,15 +1331,15 @@ function GuideArticle({ section, article, items }) {
                                     <Link
                                         key={it.slug}
                                         to={itemPath(section, it)}
-                                        className={cn(card, 'group flex h-full flex-col overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FA5D19]/40')}
+                                        className={cn(card, 'group flex h-full flex-col overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--ds-brand)]/40')}
                                     >
                                         <GuideCover article={it} />
                                         <div className="flex flex-1 flex-col gap-2.5 p-5">
                                             <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-label-3">
-                                                <span className="truncate text-[#FA5D19]">{it.category || 'Guide'}</span>
+                                                <span className="truncate text-[var(--ds-brand)]">{it.category || 'Guide'}</span>
                                                 {it.reading_time > 0 && <span>{it.reading_time} min</span>}
                                             </div>
-                                            <h3 className="font-editorial text-xl leading-snug text-label-1 transition-colors group-hover:text-[#FA5D19]">
+                                            <h3 className="font-editorial text-xl leading-snug text-label-1 transition-colors group-hover:text-[var(--ds-brand)]">
                                                 {it.title}
                                             </h3>
                                             {it.description && (
@@ -1398,7 +1379,7 @@ function HelpArticle({ section, article, items }) {
                                 <ChevronRight className="size-3.5" aria-hidden />
                                 <Link
                                     to={`/aide?rubrique=${encodeURIComponent(article.category)}`}
-                                    className="font-medium text-[#FA5D19] hover:underline"
+                                    className="font-medium text-[var(--ds-brand)] hover:underline"
                                 >
                                     {article.category}
                                 </Link>
@@ -1408,7 +1389,7 @@ function HelpArticle({ section, article, items }) {
 
                     <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs text-label-3">
                         {at >= 0 && (
-                            <span className="rounded-full bg-[#FA5D19]/12 px-3 py-0.5 font-medium text-[#FA5D19]">
+                            <span className="rounded-full bg-[var(--ds-brand)]/12 px-3 py-0.5 font-medium text-[var(--ds-brand)]">
                                 {__('Step %d of %d', at + 1, items.length)}
                             </span>
                         )}
@@ -1468,7 +1449,7 @@ function HelpArticle({ section, article, items }) {
                                         <Link
                                             key={tag}
                                             to={`/aide?tag=${encodeURIComponent(tag)}`}
-                                            className="rounded-full border border-hairline bg-fill-1/60 px-3 py-1 text-xs font-medium text-label-2 transition-colors hover:border-[#FA5D19]/40 hover:text-[#FA5D19]"
+                                            className="rounded-full border border-hairline bg-fill-1/60 px-3 py-1 text-xs font-medium text-label-2 transition-colors hover:border-[var(--ds-brand)]/40 hover:text-[var(--ds-brand)]"
                                         >
                                             #{tag}
                                         </Link>
@@ -1480,14 +1461,14 @@ function HelpArticle({ section, article, items }) {
                         {(prev || next) && (
                             <nav className="grid gap-3 sm:grid-cols-2" aria-label={section.title}>
                                 {prev ? (
-                                    <Link to={itemPath(section, prev)} className={cn(card, 'group flex flex-col gap-1 p-5 transition-colors hover:border-[#FA5D19]/40')}>
+                                    <Link to={itemPath(section, prev)} className={cn(card, 'group flex flex-col gap-1 p-5 transition-colors hover:border-[var(--ds-brand)]/40')}>
                                         <span className={cn(mono, 'inline-flex items-center gap-1.5 text-label-3')}><ArrowLeft className="size-3" aria-hidden />{__('Previous step')}</span>
                                         <span className="text-sm font-semibold text-label-1">{prev.title}</span>
                                     </Link>
                                 ) : <span className="hidden sm:block" />}
                                 {next && (
-                                    <Link to={itemPath(section, next)} className={cn(card, 'group flex flex-col items-end gap-1 p-5 text-right transition-colors hover:border-[#FA5D19]/40')}>
-                                        <span className={cn(mono, 'inline-flex items-center gap-1.5 text-[#FA5D19]')}>{__('Next step')}<ArrowRight className="size-3" aria-hidden /></span>
+                                    <Link to={itemPath(section, next)} className={cn(card, 'group flex flex-col items-end gap-1 p-5 text-right transition-colors hover:border-[var(--ds-brand)]/40')}>
+                                        <span className={cn(mono, 'inline-flex items-center gap-1.5 text-[var(--ds-brand)]')}>{__('Next step')}<ArrowRight className="size-3" aria-hidden /></span>
                                         <span className="text-sm font-semibold text-label-1">{next.title}</span>
                                     </Link>
                                 )}
@@ -1510,9 +1491,9 @@ function HelpArticle({ section, article, items }) {
                                                     <Link
                                                         to={itemPath(section, o)}
                                                         aria-current={current ? 'page' : undefined}
-                                                        className={cn('flex items-start gap-3 border-l-2 px-5 py-2.5 text-sm transition-colors', current ? 'border-[#FA5D19] bg-[#FA5D19]/[0.06] font-medium text-label-1' : 'border-transparent text-label-2 hover:bg-surface-2/50 hover:text-label-1')}
+                                                        className={cn('flex items-start gap-3 border-l-2 px-5 py-2.5 text-sm transition-colors', current ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/[0.06] font-medium text-label-1' : 'border-transparent text-label-2 hover:bg-surface-2/50 hover:text-label-1')}
                                                     >
-                                                        <span className={cn('font-mono text-xs leading-5', current ? 'text-[#FA5D19]' : 'text-label-3')}>{num(n)}</span>
+                                                        <span className={cn('font-mono text-xs leading-5', current ? 'text-[var(--ds-brand)]' : 'text-label-3')}>{num(n)}</span>
                                                         <span>{o.title}</span>
                                                     </Link>
                                                 </li>
@@ -1622,7 +1603,7 @@ export function ResourcesPage() {
                                 <BracketBadge>{__('Contact')}</BracketBadge>
                                 <h2 className="font-editorial text-3xl font-medium leading-[1.12] tracking-[-0.02em] text-label-1 sm:text-4xl">
                                     {__('Still a question?')}{' '}
-                                    <span className="text-[#FA5D19]">{__('We answer you.')}</span>
+                                    <span className="text-[var(--ds-brand)]">{__('We answer you.')}</span>
                                 </h2>
                             </div>
                             <div className="flex flex-wrap items-center gap-3">
