@@ -544,6 +544,7 @@ final class MontageTest extends AgentTestCase
         self::assertSame('ready', $this->connection()->fetchOne('SELECT render FROM media_asset'));
 
         $base = "/api/workspaces/{$this->c->id()}/media/{$id}";
+        self::assertSame(1, $this->json($this->request('GET', $base, $this->c->creator))['data']['presentation']['version']);
         self::assertSame('%PDF-1.7 rendu', (string) $this->request('GET', "$base/guide", $this->c->creator)->getBody(), 'the rendered guide');
         self::assertSame('%PDF-1.7 diapos', (string) $this->request('GET', "$base/slides", $this->c->creator)->getBody());
         $zip = $this->request('GET', "$base/steps", $this->c->creator);

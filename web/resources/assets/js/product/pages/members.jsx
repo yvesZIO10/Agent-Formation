@@ -441,7 +441,7 @@ function InvitationsPanel({ company, role, reload, focusTrigger }) {
                 <h2 className="mb-3 text-lg font-semibold">
                     {__('Pending')}
                     {company.invitations.length > 0 && (
-                        <span className="ml-1.5 font-normal text-label-3">({company.invitations.length})</span>
+                        <span className="ml-1.5 font-normal text-label-3">({company.invitations.filter((invite) => !invite.is_expired).length})</span>
                     )}
                 </h2>
                 {company.invitations.length === 0
@@ -563,7 +563,7 @@ export function PeopleHub({ activeTab = 'members' }) {
 
     const tabs = [
         { key: 'members', to: '/app/members', icon: Users, label: __('Members'), count: members.length },
-        { key: 'invitations', to: '/app/invitations', icon: Mail, label: __('Invitations'), count: invitations.length, accent: invitations.length > 0 },
+        { key: 'invitations', to: '/app/invitations', icon: Mail, label: __('Invitations'), count: invitations.filter((invite) => !invite.is_expired).length, accent: invitations.some((invite) => !invite.is_expired) },
         { key: 'teams', to: '/app/teams', icon: UsersRound, label: __('Teams'), count: teams.length },
         { key: 'roles', to: '/app/roles', icon: AtSign, label: __('Business roles'), count: orgRoles.length },
     ];

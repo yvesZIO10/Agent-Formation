@@ -66,6 +66,14 @@ function decodeHtmlEntities(str) {
 }
 
 /** A presentation is a document of the SOP editor read as slides: its own badge, tab and colour. */
+function knowledgeStatus(item) {
+    if (item.kind === 'sop' && !item.published_version) {
+        return { ...STATUS_BADGE.ready, label: __('Draft') };
+    }
+    if (item.rag_status === 'indexed' && !(item.chunk_count > 0)) return STATUS_BADGE.ready;
+    return STATUS_BADGE[item.rag_status] || STATUS_BADGE.ready;
+}
+
 function kindKey(item) {
     return item?.kind === 'sop' && item.sop_meta?.layout === 'slides' ? 'presentation' : item?.kind;
 }
@@ -772,7 +780,7 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat,
     };
 
     const kind = item ? (KIND_META[kindKey(item)] || KIND_META.document) : null;
-    const statusInfo = item ? (STATUS_BADGE[item.rag_status] || STATUS_BADGE.ready) : null;
+    const statusInfo = item ? (knowledgeStatus(item)) : null;
     const sourceHost = item?.source_url ? (() => {
         try { return new URL(item.source_url).hostname.replace(/^www\./, ''); } catch { return item.source_url; }
     })() : null;
@@ -2130,12 +2138,8 @@ export function KnowledgeBase() {
                     {items.map((item) => {
                         const resolvedKind = kindKey(item);
                         const meta = KIND_META[resolvedKind] || KIND_META.document;
-                        const st = STATUS_BADGE[item.rag_status] || STATUS_BADGE.ready;
-                        const typeLabel = resolvedKind === 'presentation'
-                            ? meta.label
-                            : item.kind === 'sop'
-                                ? (item.published_version > 0 ? `SOP v${item.published_version}` : __('Draft'))
-                                : meta.label;
+                        const st = knowledgeStatus(item);
+                        const typeLabel = item.kind === 'sop' && item.published_version > 0 ? meta.label + ' v' + item.published_version : meta.label;
                         const subtitleParts = [
                             typeLabel,
                             isCreator ? (item.active ? st.label : __('Inactive')) : null,
@@ -2234,12 +2238,8 @@ export function KnowledgeBase() {
                             const resolvedKind = kindKey(item);
                             const meta = KIND_META[resolvedKind] || KIND_META.document;
                             const Icon = meta.icon;
-                            const st = STATUS_BADGE[item.rag_status] || STATUS_BADGE.ready;
-                            const typeLabel = resolvedKind === 'presentation'
-                                ? meta.label
-                                : item.kind === 'sop'
-                                    ? (item.published_version > 0 ? `SOP v${item.published_version}` : __('Draft'))
-                                    : meta.label;
+                            const st = knowledgeStatus(item);
+                            const typeLabel = item.kind === 'sop' && item.published_version > 0 ? meta.label + ' v' + item.published_version : meta.label;
                             const canCollaborateEdit = !isCreator && item.kind === 'sop' && item.my_access === 'edit';
                             return (
                                 <li

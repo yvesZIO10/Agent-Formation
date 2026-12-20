@@ -358,15 +358,15 @@ export function VisualRenderer({
                             {nd.metric && (
                                 <g>
                                     <rect
-                                        x={nd.x + nd.w - 38}
+                                        x={nd.x + nd.w - 58}
                                         y={nd.y + 10}
-                                        width="28"
+                                        width="48"
                                         height="22"
                                         rx="11"
                                         fill={`${nd.accent}20`}
                                     />
                                     <text
-                                        x={nd.x + nd.w - 24}
+                                        x={nd.x + nd.w - 34}
                                         y={nd.y + 25}
                                         textAnchor="middle"
                                         fill={nd.accent}
@@ -374,7 +374,7 @@ export function VisualRenderer({
                                         fontSize="11"
                                         fontWeight="700"
                                     >
-                                        {nd.metric.slice(0, 4)}
+                                        {nd.metric.slice(0, 6)}
                                     </text>
                                 </g>
                             )}

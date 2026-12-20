@@ -21,6 +21,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[ORM\Entity]
 #[ORM\Table(name: 'media_asset')]
 #[ORM\Index(columns: ['status', 'updated_at'])]
+#[ORM\Index(name: 'ix_media_sha_workspace', columns: ['sha256', 'workspace_id'])]
 class MediaAssetEntity implements WorkspaceScoped
 {
     public const UPLOADING = 'uploading';

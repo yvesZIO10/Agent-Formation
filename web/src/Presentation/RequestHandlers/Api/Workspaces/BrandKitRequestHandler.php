@@ -124,7 +124,7 @@ class BrandKitRequestHandler extends ConversationApi implements RequestHandlerIn
             }
             $filename = basename(str_replace('\\', '/', trim((string) $uploaded->getClientFilename()))) ?: 'charte-graphique.pdf';
             try {
-                $kit = $this->extractor->extractFromDocument($workspace, $filename, $bytes);
+                $kit = $this->extractor->extractFromDocument($workspace, $filename, $bytes, ($request->getQueryParams()['preview'] ?? '') === '1');
             } catch (RuntimeException $e) {
                 throw new ValidationException($e->getMessage(), 'file');
             }
@@ -139,7 +139,7 @@ class BrandKitRequestHandler extends ConversationApi implements RequestHandlerIn
             throw new ValidationException('Indiquez l\'URL d\'un site web ou importez un PDF de charte graphique.', 'url');
         }
         try {
-            $kit = $this->extractor->extractFromWebsite($workspace, $url);
+            $kit = $this->extractor->extractFromWebsite($workspace, $url, ($request->getQueryParams()['preview'] ?? '') === '1');
         } catch (RuntimeException $e) {
             throw new ValidationException($e->getMessage(), 'url');
         }

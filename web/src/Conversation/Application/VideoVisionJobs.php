@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Conversation\Application;
 
+use Ai\Application\VideoVision\TrainingOutline;
 use Ai\Application\VideoVision\VideoVisionEngine;
 use Ai\Application\VideoVision\VideoVisionPrompts;
 use Ai\Application\VideoVision\VideoVisionRequest;
@@ -35,7 +36,7 @@ class VideoVisionJobs
 {
     private const MAX_ATTEMPTS = 5;
     private const POLL_BATCH = 6;
-    private const STALE_UPLOADING_SECONDS = 900;
+    private const STALE_UPLOADING_SECONDS = 120;
 
     public function __construct(
         private EntityManagerInterface $em,
@@ -140,6 +141,21 @@ class VideoVisionJobs
      */
     public function processById(string $jobId, ?bool $persistentOverride = null): void
     {
+        // A live upload can take several minutes. MySQL releases the session lock on worker death.
+        $conn = $this->em->getConnection();
+        $key = 'vision:' . Uuid::fromString($jobId)->toString();
+        if ((int) $conn->fetchOne('SELECT GET_LOCK(?, 0)', [$key]) !== 1) {
+            return;
+        }
+        try {
+            $this->processLocked($jobId, $persistentOverride);
+        } finally {
+            $conn->fetchOne('SELECT RELEASE_LOCK(?)', [$key]);
+        }
+    }
+
+    private function processLocked(string $jobId, ?bool $persistentOverride): void
+    {
         $uuid = Uuid::fromString($jobId);
         $conn = $this->em->getConnection();
 
@@ -156,9 +172,9 @@ class VideoVisionJobs
                AND (
                    status = 'queued'
                    OR (status = 'running' AND provider_response_id IS NOT NULL)
-                   OR (status = 'uploading' AND updated_at < ? AND attempts < ?)
+                   OR (status = 'uploading' AND updated_at < ?)
                )",
-            [$now->format('Y-m-d H:i:s'), $uuid->getBytes(), $staleCutoff, self::MAX_ATTEMPTS],
+            [$now->format('Y-m-d H:i:s'), $uuid->getBytes(), $staleCutoff],
         );
         if ($claimed !== 1) {
             return;
@@ -177,6 +193,12 @@ class VideoVisionJobs
         }
 
         $conversation = $job->getConversation();
+        if ($job->getStatus() === 'uploading' && $job->getAttempts() > self::MAX_ATTEMPTS) {
+            $job->markFailed('Envoi interrompu à plusieurs reprises. Vérifiez le fichier avant de réessayer.');
+            $this->em->flush();
+            $this->events->append($conversation, 'video-job', $job->toView());
+            return;
+        }
         $attachment = $job->getAttachment();
         $workspace = $job->getWorkspace();
         $user = $job->getRequestedBy();
@@ -271,8 +293,15 @@ class VideoVisionJobs
                 $job->clearProviderFileId();
             }
 
+            $structured = $result->structured;
+            $markdown = $result->markdown;
+            if ($job->getMode() === VideoVisionJobEntity::MODE_TRAINING && is_array($structured)) {
+                $structured = TrainingOutline::prepare($structured, $job->getDurationMs(), $job->getInstructions());
+                $markdown = VideoVisionPrompts::renderMarkdown($structured, $job->getMode());
+            }
+
             $charged = $this->engine->chargeUsage($job->getProvider(), $job->getModel(), $result->usage, $workspace, $user);
-            $job->markCompleted($result->structured, $result->markdown, $charged);
+            $job->markCompleted($structured, $markdown, $charged);
 
             // Cache dossier on attachment so all subsequent turns in this thread read it immediately.
             // In QA mode, preserve any existing training dossier on a creator's source video attachment.
@@ -281,7 +310,7 @@ class VideoVisionJobs
                 || $attachment->getText() === null
                 || trim($attachment->getText()) === ''
             ) {
-                $attachment->keepText(mb_convert_encoding($result->markdown, 'UTF-8', 'UTF-8'));
+                $attachment->keepText(mb_convert_encoding($markdown, 'UTF-8', 'UTF-8'));
             }
             $this->em->flush();
 
@@ -294,9 +323,14 @@ class VideoVisionJobs
                         $localPath = $this->attachments->localCopy($attachment);
                     }
                     $bridged = $this->bridge->bridge($job, $localPath);
-                } catch (Throwable) {
-                    // Never lose the paid vision dossier if S3/quota prevents materializing the MediaAsset.
+                } catch (Throwable $failure) {
+                    // Retain the paid analysis. Never expose signed object URLs in the conversation.
+                    error_log('video_bridge_failure ' . $job->getId() . ' ' . $failure::class);
                     $bridged = null;
+                }
+                if ($bridged === null) {
+                    $job->markMediaUnavailable('Le module vidéo n’a pas pu être créé. Vérifiez le stockage et le quota. L’analyse reste disponible.');
+                    $this->em->flush();
                 }
             }
 
@@ -331,10 +365,10 @@ class VideoVisionJobs
             "SELECT id FROM video_vision_job
              WHERE status = 'queued'
                 OR (status = 'running' AND provider_response_id IS NOT NULL)
-                OR (status = 'uploading' AND updated_at < ? AND attempts < ?)
+                OR (status = 'uploading' AND updated_at < ?)
              ORDER BY updated_at ASC
              LIMIT " . self::POLL_BATCH,
-            [$staleCutoff, self::MAX_ATTEMPTS],
+            [$staleCutoff],
         );
 
         $count = 0;
@@ -368,7 +402,9 @@ class VideoVisionJobs
         if ($job->getMode() === VideoVisionJobEntity::MODE_TRAINING && is_array($structured)) {
             $steps = count((array) ($structured['steps'] ?? []));
             $warnings = count((array) ($structured['errors_and_pitfalls'] ?? []));
-            $quiz = count((array) ($structured['quiz'] ?? []));
+            $quiz = $bridged === null
+                ? count((array) ($structured['quiz'] ?? []))
+                : count($bridged['asset']->getNarration()['video_vision']['course_quiz']['questions'] ?? []);
             $audio = count((array) ($structured['audio_highlights'] ?? []));
             $title = trim((string) ($structured['summary']['title'] ?? $name));
             $duration = $job->getDurationMs() !== null ? ' (' . VideoVisionPrompts::msToClock($job->getDurationMs()) . ')' : '';
@@ -378,7 +414,7 @@ class VideoVisionJobs
             ];
             if ($bridged !== null && $bridged['keyframes'] > 0) {
                 $kf = $bridged['keyframes'];
-                $parts[] = "{$kf} capture" . ($kf > 1 ? 's' : '') . ' HD extraite' . ($kf > 1 ? 's' : '');
+                $parts[] = $kf === 1 ? '1 image source HD' : "{$kf} images sources HD";
             }
             if ($audio > 0) {
                 $parts[] = "{$audio} repère" . ($audio > 1 ? 's' : '') . ' sonore' . ($audio > 1 ? 's' : '');
@@ -395,9 +431,10 @@ class VideoVisionJobs
             }
 
             $tail = $bridged !== null
-                ? ' La vidéo et ses étapes illustrées sont en cours de préparation pour le lecteur et le guide PDF. '
-                    . 'Dis-moi si tu veux inspecter les captures, ajuster la voix off ou les repères visuels, ou assembler la formation complète avec le quiz.'
-                : ' Dis-moi si tu veux consulter le détail, ajuster le script/les étapes, ou bâtir le module complet.';
+                ? ' Le lecteur et les documents apparaissent dans le canevas dès qu’ils sont prêts. '
+                    . 'Le guide regroupe les images par étape. Tu peux ajuster la voix off, modifier les repères ou assembler la formation'
+                    . ($quiz > 0 ? ' avec le quiz.' : '.')
+                : ' ' . ($job->getError() ?? 'Analyse disponible sans module vidéo.');
 
             return "Visionnage terminé pour « {$title} »{$duration} : " . implode(', ', $parts) . '.' . $tail;
         }

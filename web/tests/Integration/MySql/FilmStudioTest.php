@@ -119,6 +119,9 @@ final class FilmStudioTest extends AgentTestCase
     public function testAFilmIsPlannedValidatedMadePreparedThenRetouched(): void
     {
         $em = $this->service(EntityManagerInterface::class);
+        $this->c->workspace->setBrandKit(['colors' => [
+            ['role' => 'primary', 'hex' => '#2563EB'], ['role' => 'accent', 'hex' => '#ea580c'],
+        ]]);
         $conversation = new ConversationEntity($this->c->workspace, $this->c->owner, 'Film sécurité');
         $em->persist($conversation);
         $em->flush();
@@ -140,6 +143,8 @@ final class FilmStudioTest extends AgentTestCase
         $id = $job['id'];
         self::assertSame([1, 'plan', 'first', $id, null], [$job['attempt'], $job['stage'], $job['mode'], $job['job'], $job['resume']]);
         self::assertStringContainsString('sécurité en entrepôt', $job['brief']);
+        self::assertStringContainsString('"primary":"#2563eb"', $job['brief']);
+        self::assertStringContainsString('"accent":"#ea580c"', $job['brief']);
         self::assertStringContainsString('Instruction Manual Art (dossier `instruction-manual`)', $job['brief']);
         self::assertStringContainsString('1920×1080', $job['brief']);
         self::assertSame(['plan1_1.png', 'plan1_2.png', 'plan1_3.png'], array_keys($job['plan_upload_urls']));
@@ -231,10 +236,67 @@ final class FilmStudioTest extends AgentTestCase
         self::assertStringContainsString("00:00:01.000 --> 00:00:04.000\nBienvenue à l'entrepôt.", $playback->subtitles($asset));
         self::assertSame(5.14, $asset->getNarration()['film']['cost_usd']);
 
+        // Change the kit after delivery. The agreed palette stays with both the copy and the retouch.
+        [$conversation] = $this->again($conversation);
+        $conversation->getWorkspace()->setBrandKit(['colors' => [['role' => 'primary', 'hex' => '#ff0000']]]);
+        $this->service(EntityManagerInterface::class)->flush();
+
+        // The colour copy is opt-in and independent from playback, payment and the regular studio queue.
+        $mediaPath = "/api/workspaces/{$this->c->id()}/media/$id";
+        $rgb = fn() => $this->request('POST', "$mediaPath/film/rgb", $this->c->owner, '{}');
+        self::assertSame('queued', $this->json($rgb())['data']['rgb_export']['status']);
+        self::assertSame('queued', $this->json($rgb())['data']['rgb_export']['status']);
+        self::assertSame(204, $this->studio('/jobs/next')->getStatusCode());
+        $colorJob = $this->json($this->studio('/jobs/next', ['rgb' => true]));
+        self::assertSame('rgb', $colorJob['stage']);
+        self::assertArrayNotHasKey('api_key', $colorJob);
+        self::assertEqualsCanonicalizing(['#2563eb', '#ea580c'], $colorJob['palette']);
+        self::assertSame($film, (string) (new Client())->get($colorJob['source_url'])->getBody());
+        self::assertSame('encoding', $this->json($rgb())['data']['rgb_export']['status']);
+        $end = ['stage' => 'rgb', 'attempt' => 1, 'bytes' => 4, 'frames' => 25, 'together' => 0, 'pixels' => ['#2563eb' => 2048]];
+        self::assertSame(422, $this->studio("/jobs/$id/complete", $end)->getStatusCode());
+        self::assertSame(200, $this->studio("/jobs/$id/fail", $end)->getStatusCode());
+        self::assertSame('queued', $this->json($rgb())['data']['rgb_export']['status']);
+        $colorJob = $this->json($this->studio('/jobs/next', ['rgb' => true]));
+        self::assertSame(2, $colorJob['attempt']);
+        self::assertSame(200, $this->studio("/jobs/$id/fail", ['attempt' => 2, 'interrupted' => true] + $end)->getStatusCode());
+        $colorJob = $this->json($this->studio('/jobs/next', ['rgb' => true]));
+        self::assertSame(3, $colorJob['attempt'], 'a restarted studio can reclaim the export immediately');
+        (new Client())->put($colorJob['upload_url'], ['body' => 'webm']);
+        self::assertSame(404, $this->studio("/jobs/$id/complete", $end)->getStatusCode());
+        self::assertSame(200, $this->studio("/jobs/$id/complete", ['attempt' => 3] + $end)->getStatusCode());
+        $readyRgb = $this->json($rgb())['data']['rgb_export'];
+        self::assertSame('ready', $readyRgb['status']);
+        self::assertSame([25, 0], [$readyRgb['frames'], $readyRgb['together']]);
+        self::assertSame(2048, $readyRgb['pixels']['#2563eb']);
+        $dl = $this->request('GET', $readyRgb['url'], $this->c->owner);
+        self::assertSame(200, $dl->getStatusCode());
+        $readDownload = static function ($response): string {
+            ob_start();
+            try {
+                echo $response->getBody();
+                return (string) ob_get_contents();
+            } finally {
+                ob_end_clean();
+            }
+        };
+        self::assertSame('webm', $readDownload($dl));
+        self::assertSame('attachment; filename="film-rvb.webm"', $dl->getHeaderLine('Content-Disposition'));
+        self::assertFalse($dl->hasHeader('Location'));
+        $partial = $this->request('GET', $readyRgb['url'], $this->c->owner, [], ['Range' => 'bytes=1-2']);
+        self::assertSame(206, $partial->getStatusCode());
+        self::assertSame('eb', $readDownload($partial));
+        self::assertSame('bytes 1-2/4', $partial->getHeaderLine('Content-Range'));
+        self::assertSame(403, $this->request('GET', $readyRgb['url'], $this->c->learner)->getStatusCode());
+        self::assertSame(403, $this->request('POST', "$mediaPath/film/rgb", $this->c->learner, '{}')->getStatusCode());
+        self::assertSame($film, (string) $this->request('GET', "$mediaPath/download", $this->c->owner)->getBody());
+
         // A retouch goes straight to the making, in the same project and the same conversation of the studio.
         [$conversation, $owner] = $this->again($conversation);
         self::assertTrue($tool->call($conversation, $owner, ['title' => 'Les trois réflexes', 'brief' => 'Ralentis la fin.', 'retouch' => true])['making']);
         $retouch = $this->json($this->studio('/jobs/next'));
+        $revision = $this->service(EntityManagerInterface::class)->find(MediaAssetEntity::class, new Id($retouch['id']));
+        self::assertSame('#2563eb', $revision->getNarration()['film']['palette']['primary']);
         self::assertNotSame($id, $retouch['id'], 'the film before stays until the new one is ready');
         self::assertSame([$id, self::SESSION, 'make', 'retouch', 'Ralentis la fin.'], [$retouch['job'], $retouch['resume'], $retouch['stage'], $retouch['mode'], $retouch['brief']]);
         // The studio was restarted in the middle: the try is given back uncounted, and taken again at once.

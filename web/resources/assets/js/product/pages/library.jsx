@@ -1,4 +1,4 @@
-import { Fragment, Suspense, lazy, useState } from 'react';
+import { Fragment, Suspense, lazy, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { IconArchive as Archive, IconClock as Clock, IconCornerDownRight as CornerDownRight, IconVideo as FileVideo, IconPlayerPlay as Play, IconFolderCog as FolderCog, IconGitCompare as GitCompare, IconSchool as GraduationCap, IconDots as MoreHorizontal, IconLayoutSidebarRight as PanelRight, IconPencil as Pencil, IconPlus as Plus, IconRefresh as RefreshCw, IconRotate as RotateCcw, IconStack2 as Layers, IconSparkles as Sparkles, IconTrash as Trash2 } from '@tabler/icons-react';
 import { toast } from 'sonner';
@@ -511,26 +511,38 @@ export function Library() {
     const [courseTarget, setCourseTarget] = useState(null);
     const [compareId, setCompareId] = useState(null);
     const [shown, setShown] = useState('active');
+    const [page, setPage] = useState(null);
+    const [query, setQuery] = useState('');
     const list = useListTools({ text: (one) => `${one.title} ${one.software?.name ?? ''} ${one.category?.name ?? ''}`, placeholder: 'Rechercher un tuto ou un film', testId: 'library-tools' });
+    useEffect(() => {
+        const timer = setTimeout(() => setQuery(list.query.trim()), 250);
+        return () => clearTimeout(timer);
+    }, [list.query]);
+    const filter = JSON.stringify([workspace.id, shown, query, list.sort]);
+    const offset = page?.filter === filter ? page.offset : 0;
+    const limit = 18;
     const allowed = canSeeTeams(role);
     const base = `/api/workspaces/${workspace.id}`;
-    const { data, error, loading, reload } = useResource(async () => {
+    const gallery = useResource(() => allowed ? api('GET', `${base}/library?${new URLSearchParams({ state: shown, limit, offset, q: query, sort: list.sort })}`) : null, JSON.stringify([filter, offset]));
+    const meta = useResource(async () => {
         if (!allowed) {
             return null;
         }
-        const [items, software, categories, replays] = await Promise.all([
-            api('GET', `${base}/library`),
+        const [software, categories, replays] = await Promise.all([
             api('GET', `${base}/software`),
             api('GET', `${base}/categories`),
             api('GET', `${base}/replays`),
         ]);
         return {
-            items: items.data,
             software: software.data,
             categories: categories.data,
             replays: replays.data,
         };
     }, workspace.id);
+    const data = gallery.data && meta.data ? { ...meta.data, ...gallery.data, items: gallery.data.data } : null;
+    const error = meta.error || gallery.error;
+    const loading = meta.loading || gallery.loading;
+    const reload = () => Promise.all([gallery.reload(), meta.reload()]);
 
     if (!allowed) {
         return <><PageHeader title={__('Library')} /><Forbidden /></>;
@@ -538,17 +550,15 @@ export function Library() {
 
     const item = data?.items.find((one) => one.request_id === selected);
     const watched = data?.items.find((one) => one.request_id === watching);
-    const activeItems = (data?.items ?? []).filter((one) => !one.archived);
-    const archivedItems = (data?.items ?? []).filter((one) => one.archived);
-    const updateItems = activeItems.filter((one) => one.freshness && one.freshness !== 'up_to_date');
+    const counts = data?.counts ?? { active: 0, archived: 0, updates: 0 };
     const validatedReplays = (data?.replays ?? []).filter((r) => r.status === 'validated').slice(0, 10);
 
     const tabs = [
-        { key: 'active', label: __('Tutorials'), count: activeItems.length },
-        { key: 'updates', label: __('Updates'), count: updateItems.length, tone: updateItems.length > 0 ? 'accent' : 'neutral' },
-        { key: 'archived', label: __('Archived tutorials'), count: archivedItems.length },
+        { key: 'active', label: __('Tutorials'), count: counts.active },
+        { key: 'updates', label: __('Updates'), count: counts.updates, tone: counts.updates > 0 ? 'accent' : 'neutral' },
+        { key: 'archived', label: __('Archived tutorials'), count: counts.archived },
     ];
-    const items = list.apply(shown === 'archived' ? archivedItems : shown === 'updates' ? updateItems : activeItems);
+    const items = data?.items ?? [];
     const labels = kindLabels();
 
     return (
@@ -568,7 +578,7 @@ export function Library() {
                         </div>
                     )}
                 </div>
-                {data && data.items.length > 0 && (
+                {data && data.catalogue > 0 && (
                     <ArtifactSubToolbar
                         tabs={tabs}
                         value={shown}
@@ -576,17 +586,17 @@ export function Library() {
                         ariaLabel={__('State')}
                     />
                 )}
-                {list.tools(data?.items.length ?? 0)}
+                {list.tools(data?.catalogue ?? 0)}
             </div>
 
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
-            {data && data.items.length === 0 && (
+            {data && data.catalogue === 0 && (
                 <EmptyState icon={FileVideo} title={__('No tutorial yet')}>
                     {__('A tutorial appears here once its video is ready. Ask for one in a conversation.')}
                 </EmptyState>
             )}
-            {data && data.items.length > 0 && (
+            {data && data.catalogue > 0 && (
                 <>
                     {items.length === 0 ? (
                         <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">
@@ -664,6 +674,13 @@ export function Library() {
                                 );
                             })}
                         </ul>
+                    )}
+                    {data.total > limit && (
+                        <nav aria-label="Pages de la bibliothèque" className="flex items-center justify-center gap-3">
+                            <Button size="sm" variant="ghost" disabled={loading || !data.offset} onClick={() => setPage({ filter, offset: data.offset - limit })}>Précédent</Button>
+                            <span aria-live="polite">{data.offset + 1}–{data.offset + items.length} sur {data.total}</span>
+                            <Button size="sm" variant="ghost" disabled={loading || data.next_offset == null} onClick={() => setPage({ filter, offset: data.next_offset })}>Suivant</Button>
+                        </nav>
                     )}
                     {shown === 'updates' && validatedReplays.length > 0 && (
                         <section className="mt-4 grid gap-3 border-t border-hairline pt-6">

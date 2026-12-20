@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { IconWaveSine as AudioLines, IconBook as BookOpen, IconCheck as Check, IconChevronDown as ChevronDown, IconDownload as Download, IconLayout as LayoutTemplate, IconPlaylist as ListVideo, IconLoader2 as Loader2, IconPlayerPlay as Play, IconAlertTriangle as TriangleAlert } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { api, cn, humanError } from '../lib';
 import { MediaControls } from './Controls';
+import { PlaybackError, usePlayback } from './usePlayback';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { Tooltip } from '../ui/tooltip';
 
@@ -26,8 +27,6 @@ const AUDIO_MODES = [
     },
 ];
 const WAITING = ['uploading', 'processing'];
-/** The links of a playlist live five minutes: the player reads it again a little before. */
-const RELOAD_MS = 4 * 60 * 1000;
 /** What is behind the subtitles the player draws, as the montage burns them (Captions, 23/11). */
 const PLATES = { none: 'transparent', dark: 'rgba(12, 12, 14, 0.78)', light: 'rgba(255, 255, 255, 0.9)' };
 const OVERLAY_ICON_BTN = 'inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-white/90 transition-colors duration-150 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 [&_svg]:size-[17px]';
@@ -281,7 +280,7 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
     const [savingAudio, setSavingAudio] = useState(false);
     const video = useRef(null);
     const frame = useRef(null);
-    const hls = useRef(null);
+    const playerId = useId();
     const hideTimer = useRef(null);
 
     const wakeControls = useCallback(() => {
@@ -364,38 +363,24 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
     }, [workspace, mediaId, savingAudio, montagePending, media?.audio_mode]);
 
     const ready = media?.status === 'ready';
+    const { hls, failed, retry, canRecord } = usePlayback(video, ready ? media?.master_url : null, {
+        revision: media?.montage_version, startAt, setLevels,
+    });
+    const [captionsError, setCaptionsError] = useState(false);
+    const [trackRevision, setTrackRevision] = useState(0);
+    const retryTrack = useCallback(() => {
+        setCaptionsError(false);
+        setTrackRevision(n => n + 1);
+    }, []);
+    useEffect(() => { setCaptionsError(false); }, [media?.subtitles_url, media?.montage_version]);
     useEffect(() => {
-        const element = video.current;
-        if (!ready || !element) {
-            return undefined;
-        }
-        let alive = true;
-        let reload;
-        (async () => {
-            const { default: Hls } = await import('hls.js');
-            if (!alive) {
-                return;
-            }
-            if (Hls.isSupported()) {
-                const player = new Hls({ enableWorker: true });
-                hls.current = player;
-                player.on(Hls.Events.MANIFEST_PARSED, (_, d) => setLevels(d.levels.map((l, i) => ({ value: String(i), label: `${l.height}p` }))));
-                player.on(Hls.Events.ERROR, (_, d) => d.fatal && setError(new Error(d.details)));
-                player.loadSource(media.master_url);
-                player.attachMedia(element);
-                // Fresh links before the old ones expire: the playlists are read again, the position kept.
-                reload = setInterval(() => player.loadSource(media.master_url), RELOAD_MS);
-            } else if (element.canPlayType('application/vnd.apple.mpegurl')) {
-                element.src = media.master_url;
-            }
-        })();
-        return () => {
-            alive = false;
-            clearInterval(reload);
-            hls.current?.destroy();
-            hls.current = null;
+        const resume = () => {
+            load();
+            if (captionsError) retryTrack();
         };
-    }, [ready, media?.master_url, media?.montage_version]); // eslint-disable-line react-hooks/exhaustive-deps
+        window.addEventListener('online', resume);
+        return () => window.removeEventListener('online', resume);
+    }, [load, captionsError, retryTrack]);
 
     useEffect(() => {
         if (video.current) {
@@ -407,7 +392,7 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
         if (hls.current) {
             hls.current.currentLevel = Number(level);
         }
-    }, [level]);
+    }, [level, levels, hls]);
 
     // Shown or hidden when the player opens, as the creator chose; the learner can still switch them.
     const shownAtFirst = media?.captions?.shown !== false;
@@ -418,7 +403,7 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
         if (track) {
             track.mode = subtitles ? 'showing' : 'hidden';
         }
-    }, [subtitles, ready]);
+    }, [subtitles, ready, trackRevision, media?.subtitles_url, media?.montage_version]);
 
     // The size of the subtitles follows the height of the video, as when they are burned into it.
     useEffect(() => {
@@ -444,7 +429,7 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
         const tag = element.querySelector('track');
         tag?.addEventListener('load', place);
         return () => tag?.removeEventListener('load', place);
-    }, [ready, position, subtitles]);
+    }, [ready, position, subtitles, trackRevision, media?.subtitles_url, media?.montage_version]);
 
     const seek = useCallback((ms) => {
         if (video.current) {
@@ -498,7 +483,7 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
 
     if (!media) {
         return error
-            ? <p className="text-sm text-destructive">{__('The video could not be read.')}</p>
+            ? <PlaybackError onRetry={load} message={__('The video could not be read.')} />
             : <div className="grid h-40 place-items-center rounded-xl bg-fill-1"><Loader2 className="size-5 animate-spin text-label-3" /></div>;
     }
     if (media.status === 'failed') {
@@ -527,7 +512,7 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
     const inStudio = layout === 'studio';
     const inLesson = layout === 'lesson';
     const captions = media.captions;
-    const cueId = `video-${mediaId}`;
+    const cueId = 'video-' + playerId.replace(/[^a-zA-Z0-9_-]/g, '');
     const showOverlay = controlsAwake || !playing || menuPinned;
 
     const handleStageKeyDown = (e) => {
@@ -666,8 +651,8 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
                         + `background: ${PLATES[captions.plate] || PLATES.dark}; text-shadow: ${captions.plate === 'none' ? '0 1px 3px rgba(0, 0, 0, 0.9)' : '0 1px 2px rgba(0, 0, 0, 0.5)'}; }`}</style>
                 )}
 
-                {/* Top-left subtle glass chapter pill: glides in with controls, vanishes cleanly during playback. */}
-                {!inThread && current && (
+                {/* A single step already has a label below the video. Keep short recordings unobstructed. */}
+                {!inThread && current && media.chapters.length > 1 && (
                     <div
                         className={cn(
                             'pointer-events-none absolute inset-x-3 top-3 z-20 flex items-start justify-between transition-opacity duration-200',
@@ -714,24 +699,33 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
                     }}
                     onDoubleClick={() => (document.fullscreenElement ? document.exitFullscreen() : frame.current?.requestFullscreen?.())?.catch?.(() => {})}
                     onPlay={() => { setPlaying(true); wakeControls(); }}
-                    onPause={(e) => { setPlaying(false); setControlsAwake(true); onTime?.(e.currentTarget.currentTime * 1000, true); }}
+                    onPause={(e) => { setPlaying(false); setControlsAwake(true); if (canRecord(e.currentTarget)) onTime?.(e.currentTarget.currentTime * 1000, true); }}
                     onEnded={() => { setPlaying(false); setControlsAwake(true); }}
                     onLoadedMetadata={(e) => {
                         if (e.currentTarget.videoWidth > 0 && e.currentTarget.videoHeight > 0) {
                             setNaturalRatio(e.currentTarget.videoWidth / e.currentTarget.videoHeight);
                         }
-                        if (startAt > 0) {
-                            e.currentTarget.currentTime = startAt / 1000;
-                        }
                     }}
                     onTimeUpdate={(e) => {
+                        if (!canRecord(e.currentTarget)) return;
                         const ms = e.currentTarget.currentTime * 1000;
                         setTime(ms);
                         onTime?.(ms);
                         window.dispatchEvent(new CustomEvent(TIME, { detail: { mediaId, ms } }));
                     }}
                 >
-                    {media.subtitles_url && <track kind="subtitles" src={media.subtitles_url} srcLang="fr" label={__('Comments of the steps')} default />}
+                    {media.subtitles_url && (
+                        <track
+                            key={[media.subtitles_url, media.montage_version, trackRevision].join('-')}
+                            kind="subtitles"
+                            src={media.subtitles_url}
+                            srcLang="fr"
+                            label={__('Comments of the steps')}
+                            onError={() => setCaptionsError(true)}
+                            onLoad={() => setCaptionsError(false)}
+                            default
+                        />
+                    )}
                 </video>
 
                 <MediaControls
@@ -747,12 +741,19 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
                     level={level}
                     onLevelChange={setLevel}
                     hasSubtitles={Boolean(media.subtitles_url)}
-                    subtitles={subtitles}
-                    onToggleSubtitles={() => setSubtitles((on) => !on)}
+                    subtitles={subtitles && !captionsError}
+                    onToggleSubtitles={() => {
+                        if (captionsError) {
+                            setSubtitles(true);
+                            retryTrack();
+                        } else setSubtitles((on) => !on);
+                    }}
                     extraRight={extraOverlayRight}
                 />
             </div>
 
+            {failed && <PlaybackError onRetry={retry} />}
+            {!failed && captionsError && subtitles && <PlaybackError onRetry={retryTrack} message={__('Subtitles could not be loaded.')} />}
             {!inThread && !inLesson && guide && media.guide && <Guide media={media} onSeek={seek} />}
         </div>
     );

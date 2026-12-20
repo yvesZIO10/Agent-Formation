@@ -213,7 +213,7 @@ final class InspectRecordedVideoTool implements ConversationTool, AgentToolInter
                     . 'Dès que la vidéo est prête, tu peux ajuster la voix off, le mixage audio terrain (`audio_mode`), ou les repères visuels avec edit_video, '
                     . 'proposer mount_video (1 clic), ou assembler la formation complète via build_course (avec `request_id`, `video_vision.vigilance_sheet_markdown` et `video_vision.course_quiz`).'
                 : ($asset->isIngested()
-                    ? 'Observe les captures HD, les coordonnées [x, y] (0..1), le `audio_mode` actif (ducking audio terrain) et le dossier `video_vision`. '
+                    ? 'Observe les captures HD, les coordonnées [x, y] (0..1), le `audio_mode` actif et le dossier `video_vision`. '
                         . 'Tu peux ajuster la voix off, `audio_mode` (`duck_original_under_voiceover` | `keep_original_only` | `replace_with_voiceover`), '
                         . 'ou les effets visuels via edit_video puis proposer mount_video (1 clic), ET/OU assembler la formation complète via build_course '
                         . 'en combinant la leçon vidéo (`request_id`), la fiche écrite (`video_vision.vigilance_sheet_markdown`) et le quiz pré-construit (`video_vision.course_quiz`).'

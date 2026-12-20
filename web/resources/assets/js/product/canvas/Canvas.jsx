@@ -633,13 +633,29 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
     const showVideo = Boolean(video) && pane === 'video';
     // What the guide exports (retours du 10/11): the A4 guide at once, the rest once rendered.
     const [exports, setExports] = useState(null);
+    const [render, setRender] = useState(null);
     useEffect(() => {
-        if (!video) {
-            setExports(null);
-            return;
-        }
-        api('GET', `/api/workspaces/${workspace.id}/media/${video.id}`).then(({ data }) => setExports(data.presentation?.exports || null)).catch(() => {});
-    }, [workspace.id, video?.id, target?.stamp]); // eslint-disable-line react-hooks/exhaustive-deps
+        setExports(null);
+        setRender(null);
+        if (!video) return;
+        let alive = true;
+        let timer;
+        let failures = 0;
+        const read = async () => {
+            try {
+                const { data } = await api('GET', `/api/workspaces/${workspace.id}/media/${video.id}`);
+                if (!alive) return;
+                failures = 0;
+                setExports(data.presentation?.exports || null);
+                setRender(data.presentation?.render);
+                if (data.presentation?.render === 'pending') timer = setTimeout(read, 3000);
+            } catch {
+                if (alive && ++failures <= 5) timer = setTimeout(read, 5000);
+            }
+        };
+        read();
+        return () => { alive = false; clearTimeout(timer); };
+    }, [workspace.id, video?.id, video?.render, target?.stamp]);
 
     const load = useCallback(async () => {
         if (isVideo) {
@@ -657,6 +673,12 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
             toast.error(humanError(e));
         }
     }, [base, isVideo, scenario, target?.id, shown]);
+
+    useEffect(() => {
+        if (mode === 'edit' || saving || live || isVideo) return;
+        window.addEventListener('online', load);
+        return () => window.removeEventListener('online', load);
+    }, [load, mode, saving, live, isVideo]);
 
     // Another document, a new version (Claude, the agent, another tab), or a new state: read again.
     useEffect(() => {
@@ -958,7 +980,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                                     <DropdownMenuItem key={key} disabled className="gap-3 whitespace-nowrap">
                                         <span>{label}</span>
                                         <span className="ml-auto shrink-0 whitespace-nowrap rounded-md bg-fill-1 px-1.5 py-0.5 text-[11px] font-medium text-label-3">
-                                            {__('Being prepared')}
+                                            {(isVideo ? videoMeta?.render : render) === 'pending' ? __('Being prepared') : 'Indisponible'}
                                         </span>
                                     </DropdownMenuItem>
                                 )))}

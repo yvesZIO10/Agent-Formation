@@ -64,6 +64,8 @@ final class PrivacyDatabaseEraser
         'assignment_notice',
         'assignment',
         'notification',
+        'learning_path_enrollment_item',
+        'learning_path_enrollment',
         'learning_path_item',
         'learning_path',
         'quiz_attempt_grant',

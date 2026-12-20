@@ -2178,7 +2178,7 @@ export function SopStudioPage() {
                                     <DropdownMenuSeparator />
 
                                     {slidesLayout ? (
-                                        <DropdownMenuItem className="whitespace-nowrap" onSelect={exportSlidesPdf} data-testid="sop-export-slides-pdf">
+                                        <DropdownMenuItem className="whitespace-nowrap" onSelect={() => exportSlidesPdf()} data-testid="sop-export-slides-pdf">
                                             <Download /><span>{__('Export as PDF (16:9)')}</span>
                                         </DropdownMenuItem>
                                     ) : (

@@ -77,6 +77,9 @@ class MediaPlayback
             'retouch' => $asset->getRetouch(),
             'failure_reason' => $asset->getFailureReason(),
             'montage' => $asset->getMontage(),
+            'render' => $asset->getRender(),
+            'guide_ready' => isset($asset->getPresentation()['documents']['guide_pdf']),
+            'slides_ready' => isset($asset->getPresentation()['documents']['slides_pdf']),
             'poster_url' => $posterName !== null ? $this->store->getUrl($asset->prefix() . 'hls/' . $posterName, self::LINK_SECONDS) : null,
             'preview_url' => $previewName !== null ? $this->store->getUrl($asset->prefix() . 'hls/' . $previewName, self::LINK_SECONDS) : null,
             'preview_count' => count($frames),
@@ -131,7 +134,7 @@ class MediaPlayback
             'download_url' => $ready && is_string($output['mp4'] ?? null) ? "{$base}/download" : null,
             'render_qa' => is_array($asset->getNarration()['render_qa'] ?? null) ? $asset->getNarration()['render_qa'] : null,
             // Burned into the image by the montage, they are not drawn a second time by the player (23/11).
-            'subtitles_url' => $ready && ($output['burned'] ?? false) !== true ? "{$base}/subtitles" : null,
+            'subtitles_url' => $ready && ($output['burned'] ?? false) !== true && (!self::usesSourceAudio($asset) || $this->spoken($asset) !== []) ? "{$base}/subtitles" : null,
             'captions' => Captions::of($asset) + ['size_px' => Captions::SIZES[Captions::of($asset)['size']]],
             // The preview of a retouch or 2D lesson, before its montage/render.
             'retouch' => [
@@ -162,6 +165,7 @@ class MediaPlayback
                 ),
                 'chosen' => (object) ($asset->getPresentation()['chosen'] ?? []),
                 'render' => $asset->getRender(),
+                'version' => $asset->getPresentation()['version'] ?? null,
                 'exports' => [
                     'guide' => $ready ? "{$base}/guide" : null,
                     'slides' => isset($asset->getPresentation()['documents']['slides_pdf']) ? "{$base}/slides" : null,
@@ -249,8 +253,14 @@ class MediaPlayback
     {
         $request = $asset->getTrainingRequest();
         $title = trim((string) $request->getTitle()) ?: $this->conversationTitle($request);
+
+        return self::formatTutorialTitle($title, $request->getPrompt());
+    }
+
+    public static function formatTutorialTitle(string $title, string $prompt): string
+    {
         if ($title === '') {
-            $title = trim(strtok($request->getPrompt(), "\n") ?: '');
+            $title = trim(strtok($prompt, "\n") ?: '');
         }
 
         return mb_strlen($title) > 120 ? rtrim(mb_substr($title, 0, 119)) . '…' : $title;
@@ -330,6 +340,7 @@ class MediaPlayback
             'conclusion' => PdfText::cleanPlain(Narrations::said($asset, 'conclusion', (string) ($scenario['conclusion'] ?? ''))),
             'theme' => $theme,
             'steps' => $docSteps,
+            'reminder' => GuidePages::reminder($asset, $scenario),
         ];
 
         return $this->studioPdf->renderGuide($doc, $fallbackSteps, $logo);
@@ -427,16 +438,18 @@ class MediaPlayback
         return $this->encrypter->decrypt((string) $asset->getHlsKey(), MediaJobs::keyContext($asset));
     }
 
-    /**
-     * WebVTT. With the voice-over (lot 5): what the voice says, sentence by
-     * sentence, each one given its share of the track's length. Before it:
-     * one cue per chapter, the comment of the step, or the step itself.
-     */
+    private static function usesSourceAudio(MediaAssetEntity $asset): bool
+    {
+        return $asset->isIngested() && isset($asset->getNarration()['video_vision'])
+            && Narrations::audioMode($asset) === Narrations::AUDIO_KEEP_ORIGINAL;
+    }
+
+    /** WebVTT timed to studio speech, the original source or the placed narration tracks. */
     public function subtitles(MediaAssetEntity $asset): string
     {
         $spans = $this->spoken($asset);
         // A film of the studio has one chapter and no step to read: its subtitles are its own, or none.
-        if ($spans === [] && !$asset->isFilm()) {
+        if ($spans === [] && !$asset->isFilm() && !self::usesSourceAudio($asset)) {
             foreach ($this->chapters($asset) as $c) {
                 $spans[] = [$c['start_ms'], $c['end_ms'], $c['comment'] !== '' ? $c['comment'] : $c['title']];
             }
@@ -467,6 +480,27 @@ class MediaPlayback
     private function spoken(MediaAssetEntity $asset): array
     {
         $narration = $asset->getNarration() ?? [];
+        if (self::usesSourceAudio($asset)) {
+            $vision = $narration['video_vision'];
+            $duration = (int) $asset->getDurationMs();
+            // Timings belong to the source. Never substitute suggested narration or reuse after cuts.
+            if (abs($duration - (int) ($vision['source_duration_ms'] ?? 0)) > 100) {
+                return [];
+            }
+            $spans = [];
+            $last = 0;
+            foreach ($vision['source_captions'] ?? [] as $cue) {
+                $start = max($last, (int) ($cue['start_ms'] ?? 0));
+                $end = min($duration, (int) ($cue['end_ms'] ?? 0));
+                $text = trim(strip_tags((string) ($cue['text'] ?? '')));
+                if ($end > $start && $text !== '') {
+                    $spans[] = [$start, $end, $text];
+                    $last = $end;
+                }
+            }
+
+            return $spans;
+        }
         if ($asset->isFilm()) {
             return is_array($narration['film']['cues'] ?? null) ? $narration['film']['cues'] : [];
         }

@@ -252,17 +252,17 @@ export function QuizPlayer({ quizOf, lessonId }) {
                     )
                     : (
                         <div className="grid gap-1">
-                            <p className="flex items-center gap-2 font-medium"><ListChecks className="size-4 text-primary" aria-hidden />{__(':count questions', { count: state.questions_count })}</p>
+                            <p className="flex items-center gap-2 font-medium"><ListChecks className="size-4 text-primary" aria-hidden />{state.questions_count === 1 ? __('1 question') : __(':count questions', { count: state.questions_count })}</p>
                             <p className="text-sm text-label-2">
                                 {__('Passed at :percent %', { percent: state.pass_percent })}
                                 {state.time_limit_s ? ` · ${__(':minutes min', { minutes: Math.round(state.time_limit_s / 60) })}` : ''}
-                                {state.attempts_max ? ` · ${__(':count attempts', { count: state.attempts_max })}` : ''}
+                                {state.attempts_max ? ' · ' + (state.attempts_max === 1 ? __('1 attempt') : __(':count attempts', { count: state.attempts_max })) : ''}
                             </p>
                         </div>
                     )}
                 {state.passed && !result?.passed && <p className="text-sm text-success">{__('You already passed this quiz.')}</p>}
                 {state.attempts_left !== null && state.attempts_used > 0 && (
-                    <p className="text-sm text-label-2">{noneLeft ? __('No attempt left.') : __(':count attempts left', { count: state.attempts_left })}</p>
+                    <p className="text-sm text-label-2">{noneLeft ? __('No attempt left.') : state.attempts_left === 1 ? __('1 attempt left') : __(':count attempts left', { count: state.attempts_left })}</p>
                 )}
                 {!noneLeft && state.questions_count > 0 && (
                     <Button className="justify-self-start" busy={busy} onClick={begin} data-testid="quiz-start">

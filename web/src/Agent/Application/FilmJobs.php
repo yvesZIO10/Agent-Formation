@@ -65,6 +65,7 @@ class FilmJobs
         private CreditMeter $meter,
         private WorkspaceScope $scope,
     ) {
+        $this->store = $store->forFilmStudio();
     }
 
     /** The films of this company asked and not finished: in the queue, being made, or waiting for their creator. */
@@ -119,6 +120,8 @@ class FilmJobs
             $narration = $asset->getNarration();
             $film = $narration['film'];
             $stage = (string) $film['stage'];
+            // Freeze the swatches agreed at the scenario stage through validation and retouches.
+            $film['palette'] ??= FilmColorExports::palette($asset->getWorkspace());
             // When this try started, for the time the creator sees pass; what the try before said is gone.
             $narration['film'] = ['started_at' => time(), 'progress' => null] + $film;
             $asset->narrate($narration);
@@ -149,6 +152,7 @@ class FilmJobs
                 'resume' => is_string($film['session'] ?? null) ? $film['session'] : null,
                 'brief' => $this->brief($asset),
                 'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS, inside: false),
+                'probe_url' => $this->store->putUrl($asset->prefix() . 'studio-probe', 300, public: true),
                 'upload_url' => $this->store->putUrl($asset->sourceKey(), self::LINK_SECONDS, public: true),
                 'download_upload_url' => $this->store->putUrl($asset->prefix() . 'hls/' . self::DOWNLOAD, self::LINK_SECONDS, public: true),
             ];
@@ -231,7 +235,17 @@ class FilmJobs
             $lines[] = "- Format : {$film['format']}.";
         }
         $accent = $asset->getWorkspace()->getAppearance()['accent'] ?? null;
-        if (is_string($accent) && preg_match('/\A#[0-9a-f]{6}\z/i', $accent) === 1) {
+        if (!empty($film['palette'])) {
+            $lines[] = '- Charte du film en sRGB, valeurs exactes par rôle : ' . json_encode($film['palette'], JSON_THROW_ON_ERROR) . '.'
+                . ' Utilise ces couleurs dès les images du scénario puis dans le film. Pour les graphismes, applique background au fond,'
+                . ' primary aux formes principales, secondary aux traits ou titres, text au texte si défini et accent aux repères importants.'
+                . ' Conserve des aplats francs, sans filtre ni teinte par-dessus. Ne crée ni nuancier ni barre de contrôle.'
+                . ' Si le brief veut toutes les couleurs en continu, conserve un élément utile et visible de chaque rôle sur chaque image,'
+                . ' y compris la première et la dernière. Anime à partir de cette composition, sans fondu initial ni final.'
+                . ' Dans ce cas, vérifie sur le vrai rendu à 0 %, 10 %, 50 %, 90 % et sur la dernière image que chaque aplat reste présent.'
+                . ' Garde les messages essentiels à distance du bas de l’écran pour les sous-titres et les contrôles du lecteur.'
+                . ' Respecte une palette différente explicitement demandée par le créateur et préserve ses médias.';
+        } elseif (is_string($accent) && preg_match('/\A#[0-9a-f]{6}\z/i', $accent) === 1) {
             $lines[] = "- Couleur de la marque : {$accent}, à employer si le style le permet.";
         }
         if ($asset->getWorkspace()->getLogoKey() !== null) {

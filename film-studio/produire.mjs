@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { query } from '@anthropic-ai/claude-agent-sdk';
+import { plafondRendu } from './concurrence.mjs';
 
 const JOB = process.env.FILM_JOB_DIR || '/job';
 const LIB = process.env.LEMO_OPUSCAR_HOME || '/opt/lemo-opuscar';
@@ -43,7 +44,7 @@ const REGLE_STYLE = !nouveauStyle ? '' : etape === 'plan'
     + 'Dans `/job/livraison.json`, ajoute `"style": {"slug": "<slug>"}`.';
 const BUT = etape === 'plan' ? `jusqu'au scénario (${JOB}/plan.json), puis arrête-toi` : `jusqu'à la livraison (${JOB}/livraison.json)`;
 const regles = fs.readFileSync(new URL('./SANS-ECRAN.md', import.meta.url), 'utf8').replace('{etape}', REGLE_ETAPE + REGLE_STYLE).replaceAll('/job', JOB)
-  .replaceAll('{workers}', String(Math.max(1, Number(process.env.FILM_MAX_WORKERS) || 2)));
+  .replaceAll('{workers}', String(plafondRendu()));
 
 const journal = fs.createWriteStream(path.join(JOB, 'session.jsonl'));
 const arret = new AbortController();

@@ -157,8 +157,8 @@ function Asked({ workspace, create }) {
                     <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
                         {lists.open.map((group) => {
                             const startTutorial = async () => {
-                                if (await act(group, 'request')) {
-                                    create(askedPrompt(group));
+                                if (await create(askedPrompt(group))) {
+                                    await act(group, 'request');
                                 }
                             };
                             return (

@@ -132,6 +132,7 @@ RUN composer install --no-dev --optimize-autoloader --no-interaction
 # Copy configurations
 COPY docker/nginx-main.conf /etc/nginx/nginx.conf
 COPY docker/nginx.conf /etc/nginx/sites-available/default
+COPY docker/chat-streams.conf /usr/local/etc/php-fpm.d/chat-streams.conf
 COPY docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY docker/cron-runner.sh /usr/local/bin/cron-runner.sh

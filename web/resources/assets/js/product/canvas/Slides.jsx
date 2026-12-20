@@ -283,6 +283,7 @@ export function Presenter({ content, slides: legacySlides, start = 0, fullscreen
 
 /** Export every slide on its own 1280×720 landscape PDF page via browser print. */
 export function printSlides(input) {
+    if (typeof input !== 'string' && !Array.isArray(input) && !Array.isArray(input?.slides)) return;
     const deck = resolveDeckInput(input);
     if (!deck.slides.length) return;
     const host = document.createElement('div');

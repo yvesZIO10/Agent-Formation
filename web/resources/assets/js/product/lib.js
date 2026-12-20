@@ -312,15 +312,19 @@ export function humanError(error) {
 /** Loads on mount and when the key changes. */
 export function useResource(load, key = '') {
     const [state, setState] = useState({ loading: true, data: null, error: null });
+    const sequence = useRef(0);
     const latest = useRef(load);
     latest.current = load;
 
     const reload = useCallback(async () => {
+        const ticket = ++sequence.current;
         try {
             const data = await latest.current();
+            if (ticket !== sequence.current) return null;
             setState({ loading: false, data, error: null });
             return data;
         } catch (error) {
+            if (ticket !== sequence.current) return null;
             if (error.status === 401) {
                 window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
                 return null;

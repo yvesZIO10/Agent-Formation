@@ -80,6 +80,27 @@ test('computeSmartSnap detects Canva equal horizontal spacing between two siblin
     assert.equal(snapped.spacingGuides[0].gap, 50);
 });
 
+test('a branch crossing a third card uses the gutter and preserves manual ports', () => {
+    const cards = [100, 320, 540].map((x, i) => createShapeElement('rounded', { id: 'n' + i, x, y: 200, w: 160, h: 80 }));
+    const link = createConnectorElement({ fromId: 'n0', toId: 'n2', curve: 'curved' });
+    const map = buildElementMap(cards);
+    const result = buildConnectorPaths(link, map);
+    assert.equal(result.side1, 'bottom');
+    assert.equal(result.side2, 'bottom');
+    assert.equal(result.labelPoint.y, 296);
+    assert.equal(buildConnectorPaths({ ...link, fromPort: 'right' }, map).side1, 'right');
+});
+
+test('vertical links clear three intervening cards in both directions', () => {
+    const map = buildElementMap([40, 155, 270, 385, 500].map((y, i) =>
+        createShapeElement('rounded', { id: 'd' + i, x: 300, y, w: 180, h: 80 })));
+    for (const [fromId, toId] of [['d0', 'd4'], ['d4', 'd0']]) {
+        const result = buildConnectorPaths(createConnectorElement({ fromId, toId, curve: 'curved' }), map);
+        assert.ok(result.labelPoint.x < 300 || result.labelPoint.x > 480);
+        assert.equal(result.side1, result.side2);
+    }
+});
+
 test('dynamic connectors re-route automatically when bound shapes move', () => {
     const n1 = createShapeElement('rounded', { id: 'n1', x: 100, y: 200, w: 160, h: 80 });
     const n2 = createShapeElement('rounded', { id: 'n2', x: 420, y: 200, w: 160, h: 80 });

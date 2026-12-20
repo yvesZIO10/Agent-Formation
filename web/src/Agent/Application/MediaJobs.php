@@ -271,10 +271,13 @@ class MediaJobs
             $pages[] = $page("step_{$n}.png", "step-{$n}", 'png', 1600, 1000);
             $pages[] = $page("background_{$n}.png", "background-{$n}", 'png', 1600, 1000);
             if (isset($filmed[$n])) {
+                [$start, $end] = isset($asset->getNarration()['video_vision'])
+                    ? GuidePages::clipWindow($filmed[$n])
+                    : [$filmed[$n]['start_ms'], $filmed[$n]['end_ms']];
                 $clips[] = [
                     'name' => "{$prefix}clip_{$n}.mp4",
-                    'start_ms' => $filmed[$n]['start_ms'],
-                    'end_ms' => $filmed[$n]['end_ms'],
+                    'start_ms' => $start,
+                    'end_ms' => $end,
                     'background' => "{$prefix}background_{$n}.png",
                     'mask' => "{$prefix}mask.png",
                     'frame' => ['x' => $f['x'], 'y' => $f['y'], 'width' => $f['width'], 'height' => $f['height']],

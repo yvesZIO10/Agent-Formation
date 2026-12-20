@@ -63,13 +63,9 @@ export function AddToCourseDialog({ open, onOpenChange, workspaceId, requestId, 
                     setCourseQuery('');
                 } else {
                     setMode('existing');
-                    // Prefer a draft course that already has « À produire » slots.
-                    const preferred = recent.find((c) => c.planned_count > 0 && c.status === 'draft')
-                        || recent.find((c) => c.status === 'draft')
-                        || recent[0];
-                    setCourseId(preferred.id);
-                    setChosen(preferred);
-                    setCourseQuery(preferred.title);
+                    setCourseId('');
+                    setChosen(null);
+                    setCourseQuery('');
                 }
             })
             .catch((err) => {
@@ -144,24 +140,27 @@ export function AddToCourseDialog({ open, onOpenChange, workspaceId, requestId, 
         }
     }
 
+    const duplicate = mode === 'existing' && courseDetail?.sections?.some(section =>
+        section.lessons?.some(lesson => lesson.type === 'tutorial' && lesson.request_id === requestId),
+    );
+
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!requestId || busy) return;
+        if (!requestId || busy || duplicate || (mode === 'existing' && (!destination || !courseDetail))) return;
         setBusy(true);
         try {
             if (mode === 'new') {
                 const cleanCourseTitle = newCourseTitle.trim() || title || __('Untitled course');
                 const cleanSecTitle = newSectionTitle.trim() || __('Module 1');
                 const { data: created } = await api('POST', `${base}/courses`, { title: cleanCourseTitle });
-                const { data: withSec } = await api('POST', `${base}/courses/${created.id}/sections`, { title: cleanSecTitle });
-                const sectionId = withSec?.sections?.[0]?.id;
-                if (sectionId) {
-                    await api('POST', `${base}/courses/${created.id}/sections/${sectionId}/lessons`, {
-                        type: 'tutorial',
-                        request_id: requestId,
-                        ...(lessonTitle.trim() ? { title: lessonTitle.trim() } : {}),
-                    });
-                }
+                const sectionId = created.sections?.[0]?.id;
+                if (!sectionId) throw new Error(__('Something went wrong on our side. Try again in a moment.'));
+                await api('PATCH', `${base}/courses/${created.id}/sections/${sectionId}`, { title: cleanSecTitle });
+                await api('POST', `${base}/courses/${created.id}/sections/${sectionId}/lessons`, {
+                    type: 'tutorial',
+                    request_id: requestId,
+                    ...(lessonTitle.trim() ? { title: lessonTitle.trim() } : {}),
+                });
                 toast.success(__('Course created with this video!'));
                 onOpenChange(false);
                 onAdded?.(created.id);
@@ -278,7 +277,13 @@ export function AddToCourseDialog({ open, onOpenChange, workspaceId, requestId, 
                                 <Label htmlFor="atc-course">{__('Course')}</Label>
                                 <SearchWithSuggestions
                                     value={courseQuery}
-                                    onChange={setCourseQuery}
+                                    onChange={(query) => {
+                                        setCourseQuery(query);
+                                        if (query !== chosen?.title) {
+                                            setChosen(null);
+                                            setCourseId('');
+                                        }
+                                    }}
                                     onSelect={(item) => {
                                         setChosen(item.course);
                                         setCourseId(item.course.id);
@@ -322,6 +327,7 @@ export function AddToCourseDialog({ open, onOpenChange, workspaceId, requestId, 
                                                 </Badge>
                                             )}
                                         </div>
+                                        {duplicate && <p role="status" className="text-sm text-label-2">{__('This video is already in this course.')}</p>}
                                         <Select
                                             id="atc-dest"
                                             value={destination}
@@ -402,7 +408,7 @@ export function AddToCourseDialog({ open, onOpenChange, workspaceId, requestId, 
                             type="submit"
                             size="sm"
                             busy={busy}
-                            disabled={loadingCourses || (mode === 'existing' && (!courseId || loadingDetail))}
+                            disabled={loadingCourses || (mode === 'existing' && (!courseId || loadingDetail || !courseDetail || !destination || duplicate))}
                             data-testid="add-course-submit-btn"
                         >
                             {mode === 'new' ? <Plus className="size-3.5" /> : <GraduationCap className="size-3.5" />}

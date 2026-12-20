@@ -1075,6 +1075,7 @@ function useThreads(session) {
                     ...(extraState && typeof extraState === 'object' ? extraState : {}),
                 },
             });
+            return thread.id;
         } catch (e) {
             toast.error(humanError(e));
         } finally {

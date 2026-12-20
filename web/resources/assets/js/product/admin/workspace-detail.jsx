@@ -175,21 +175,34 @@ function CycleMeter({ balance, cycle }) {
 }
 
 function AdjustCreditsForm({ company, onDone, compact = false }) {
-    const [amount, setAmount] = useState('500');
-    const [reason, setReason] = useState('');
+    const key = `demobox:pending-credit:${company.id}`;
+    const [pending, setPending] = useState(() => {
+        try { return JSON.parse(sessionStorage.getItem(key)); } catch { return null; }
+    });
+    const [amount, setAmount] = useState(String(pending?.amount ?? 500));
+    const [operation, setOperation] = useState(() => pending?.operation_id ?? crypto.randomUUID());
+    const [reason, setReason] = useState(pending?.reason ?? '');
     const submission = useSubmit(async () => {
-        await adminApi('POST', `/workspaces/${company.id}/credits`, {
+        const payload = {
             amount: Number(amount),
             reason: reason.trim(),
-        });
+            operation_id: operation,
+        };
+        sessionStorage.setItem(key, JSON.stringify(payload));
+        setPending(payload);
+        await adminApi('POST', `/workspaces/${company.id}/credits`, payload);
+        sessionStorage.removeItem(key);
+        setPending(null);
         announceCreditsUpdated(company.id);
         toast.success('Crédits ajoutés au solde de l’entreprise.');
         setReason('');
+        setOperation(crypto.randomUUID());
         await onDone();
     });
 
     return (
         <div className="grid gap-3" data-testid="admin-adjust-credits">
+            {pending && !submission.busy && <p role="status">Vérifiez le journal avant de modifier la demande. Réessayez à l’identique pour éviter un double crédit. Référence {pending.operation_id}</p>}
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <p className="text-sm font-semibold text-label-1">Ajustement manuel de crédits</p>
@@ -281,8 +294,12 @@ function CreditLedgerTable({ ledger }) {
                                 <td className="max-w-[180px] truncate px-3 py-2.5 text-label-2">
                                     {entry.user_name || entry.user_email || <span className="text-label-3">Système / Visiteur</span>}
                                 </td>
-                                <td className="max-w-[260px] truncate px-3 py-2.5 text-label-3" title={entry.reference || ''}>
-                                    {entry.reference || '—'}
+                                <td className="max-w-[260px] break-words px-3 py-2.5 text-label-3">
+                                    {entry.receipt ? <details>
+                                        <summary className="cursor-pointer">{entry.receipt.reason}</summary>
+                                        <p>Solde des recharges · {formatCredits(entry.receipt.before)} → {formatCredits(entry.receipt.after)}</p>
+                                        <p className="break-all">Référence {entry.receipt.operation}</p>
+                                    </details> : entry.reference || '—'}
                                 </td>
                                 <td className={cn(
                                     'px-5 py-2.5 text-right font-semibold whitespace-nowrap tabular-nums sm:px-6',

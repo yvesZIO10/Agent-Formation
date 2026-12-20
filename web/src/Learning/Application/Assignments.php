@@ -33,6 +33,7 @@ class Assignments
         private EntityManagerInterface $em,
         private Courses $courses,
         private LearningPaths $paths,
+        private PathEnrollments $pathEnrollments,
         private Catalogue $catalogue,
         private Notifications $notifications,
         private EventDispatcherInterface $events,
@@ -312,7 +313,19 @@ class Assignments
     private function tell(AssignmentEntity $assignment, UserEntity $user): void
     {
         $item = $assignment->getItem();
-        $courses = $item instanceof CourseEntity ? [$item] : $this->paths->coursesOf($item);
+        if ($item instanceof LearningPathEntity) {
+            $this->pathEnrollments->assign($item, $user);
+            $edition = $this->pathEnrollments->forLearner($user, $item->getWorkspace())[(string) $item->getId()] ?? null;
+            $courses = [];
+            foreach ($edition['courses'] ?? [] as $required) {
+                $course = $this->courses->find(CourseEntity::class, $required['id'], $item->getWorkspace());
+                if ($course instanceof CourseEntity) {
+                    $courses[] = $course;
+                }
+            }
+        } else {
+            $courses = [$item];
+        }
         foreach ($courses as $course) {
             if ($course->getStatus() !== CourseEntity::PUBLISHED) {
                 continue;

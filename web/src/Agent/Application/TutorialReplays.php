@@ -917,14 +917,19 @@ final class TutorialReplays
         ?SoftwareEntity $software,
         ?TutorialReplayEntity $activeReplay,
     ): string {
-        if ($activeReplay !== null) {
-            return match ($activeReplay->getStatus()) {
+        return self::freshness($asset->getSoftwareVersion(), $software?->getVersion(), $activeReplay?->getStatus());
+    }
+
+    public static function freshness(?string $assetVersion, ?string $softwareVersion, ?string $replayStatus): string
+    {
+        if ($replayStatus !== null) {
+            return match ($replayStatus) {
                 TutorialReplayEntity::STATUS_READY_FOR_VALIDATION => 'pending_validation',
                 TutorialReplayEntity::STATUS_DIFF_READY => 'diff_ready',
                 default => 'updating',
             };
         }
-        if ($software !== null && $software->getVersion() !== null && $asset->getSoftwareVersion() !== $software->getVersion()) {
+        if ($softwareVersion !== null && $assetVersion !== $softwareVersion) {
             return 'outdated';
         }
 

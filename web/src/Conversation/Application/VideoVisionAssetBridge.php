@@ -10,6 +10,7 @@ use Agent\Domain\Entities\MediaAssetEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Domain\ValueObjects\TrainingSoftware;
 use Agent\Infrastructure\MediaStore;
+use Ai\Application\VideoVision\TrainingQuiz;
 use Ai\Infrastructure\VideoVision\FfmpegVideoInspector;
 use Billing\Application\Services\QuotaService;
 use Billing\Domain\ValueObjects\Quota;
@@ -253,6 +254,9 @@ final class VideoVisionAssetBridge
                 $edits['texts'] = $texts;
             }
 
+            $studioCaptions = SourceCaptions::fromStudio(
+                $this->em->getConnection(), $workspace, $user, $sha256, $size, $durationMs,
+            );
             $narration = [
                 'filmed' => $chapters,
                 // Keep pure OpenScreen rendering (zoom + cursor + frame): no automatic visual overlays injected.
@@ -264,6 +268,9 @@ final class VideoVisionAssetBridge
                     'level' => is_string($summary['level'] ?? null) ? $summary['level'] : 'beginner',
                     'prerequisites' => array_values(array_filter(array_map('strval', (array) ($summary['prerequisites'] ?? [])))),
                     'safety_equipment' => array_values(array_filter(array_map('strval', (array) ($summary['safety_equipment'] ?? [])))),
+                    'caption_source' => $studioCaptions !== null ? 'studio' : 'analysis',
+                    'source_captions' => $studioCaptions ?? (is_array($montageNotes['source_captions'] ?? null) ? $montageNotes['source_captions'] : []),
+                    'source_duration_ms' => $durationMs,
                     'recommended_audio_mode' => is_string($montageNotes['recommended_audio_mode'] ?? null)
                         ? $montageNotes['recommended_audio_mode']
                         : 'duck_original_under_voiceover',
@@ -543,7 +550,7 @@ final class VideoVisionAssetBridge
     }
 
     /**
-     * Converts Astra's structured `quiz` items into 100% `QuizQuestionEntity`-valid payloads
+     * Converts validated video questions into quiz payloads
      * directly consumable by `build_course` (including boolean answers for `true_false`).
      *
      * @param list<array<string,mixed>> $rawQuiz
@@ -551,84 +558,7 @@ final class VideoVisionAssetBridge
      */
     public static function normalizeQuizForCourse(array $rawQuiz): array
     {
-        $questions = [];
-        foreach (array_slice($rawQuiz, 0, 20) as $q) {
-            $type = strtolower(trim((string) ($q['type'] ?? 'single')));
-            if (!in_array($type, ['single', 'multiple', 'true_false'], true)) {
-                $type = 'single';
-            }
-            $prompt = mb_substr(trim((string) ($q['prompt'] ?? '')), 0, 1000);
-            if ($prompt === '') {
-                continue;
-            }
-            $explanation = mb_substr(trim((string) ($q['explanation'] ?? '')), 0, 2000);
-            $rawChoices = is_array($q['choices'] ?? null) ? array_values($q['choices']) : [];
-            $rawAnswers = is_array($q['answers'] ?? null) ? array_values($q['answers']) : [];
-
-            if ($type === 'true_false') {
-                $boolVal = true;
-                $first = $rawAnswers[0] ?? null;
-                if (is_bool($first)) {
-                    $boolVal = $first;
-                } elseif (is_int($first) || is_numeric($first)) {
-                    $idx = (int) $first;
-                    $picked = mb_strtolower(trim((string) ($rawChoices[$idx] ?? '')));
-                    if ($picked !== '' && preg_match('/\b(faux|false|non|no)\b/u', $picked) === 1) {
-                        $boolVal = false;
-                    } elseif ($picked !== '' && preg_match('/\b(vrai|true|oui|yes)\b/u', $picked) === 1) {
-                        $boolVal = true;
-                    } else {
-                        $boolVal = $idx === 0;
-                    }
-                }
-                $questions[] = [
-                    'type' => 'true_false',
-                    'prompt' => $prompt,
-                    'choices' => [],
-                    'answers' => [$boolVal],
-                    'explanation' => $explanation,
-                ];
-                continue;
-            }
-
-            $choices = [];
-            foreach (array_slice($rawChoices, 0, 8) as $c) {
-                $text = mb_substr(trim(is_scalar($c) ? (string) $c : ''), 0, 300);
-                if ($text !== '') {
-                    $choices[] = $text;
-                }
-            }
-            if (count($choices) < 2) {
-                continue;
-            }
-
-            $validAnswers = [];
-            foreach ($rawAnswers as $a) {
-                if (is_int($a) || (is_numeric($a) && (string) (int) $a === trim((string) $a))) {
-                    $idx = (int) $a;
-                    if (isset($choices[$idx])) {
-                        $validAnswers[$idx] = $idx;
-                    }
-                }
-            }
-            sort($validAnswers);
-            if ($validAnswers === []) {
-                $validAnswers = [0];
-            }
-            if ($type === 'single') {
-                $validAnswers = [$validAnswers[0]];
-            }
-
-            $questions[] = [
-                'type' => $type,
-                'prompt' => $prompt,
-                'choices' => $choices,
-                'answers' => array_values($validAnswers),
-                'explanation' => $explanation,
-            ];
-        }
-
-        return $questions;
+        return TrainingQuiz::forCourse($rawQuiz);
     }
 
     /**
@@ -671,7 +601,7 @@ final class VideoVisionAssetBridge
                     continue;
                 }
                 $at = \Ai\Application\VideoVision\VideoVisionPrompts::msToClock((int) ($a['at_ms'] ?? 0));
-                $lines[] = "- **{$at}** — {$desc}" . ($imp !== '' ? " : {$imp}" : '');
+                $lines[] = "- **{$at}** — {$desc}" . ($imp !== '' && $imp !== $desc ? "\n  *{$imp}*" : '');
             }
             $lines[] = '';
         }
@@ -688,7 +618,7 @@ final class VideoVisionAssetBridge
                     'tip' => 'Astuce',
                     default => 'Attention',
                 };
-                $lines[] = "- **[{$sev}]** {$desc}" . ($corr !== '' ? " → *Correction : {$corr}*" : '');
+                $lines[] = "- **{$sev}** — {$desc}" . ($corr !== '' && $corr !== $desc ? "\n  *{$corr}*" : '');
             }
             $lines[] = '';
         }

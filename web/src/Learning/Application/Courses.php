@@ -8,6 +8,7 @@ use Agent\Application\MediaPlayback;
 use Agent\Domain\Entities\MediaAssetEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Infrastructure\MediaStore;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use finfo;
 use InvalidArgumentException;
@@ -47,6 +48,7 @@ class Courses
     public function __construct(
         private EntityManagerInterface $em,
         private Library $library,
+        private PathEnrollments $pathEnrollments,
         private MediaStore $store,
         private SecurityAuditTrail $audit,
         private CourseFiles $files,
@@ -64,13 +66,62 @@ class Courses
      */
     public function all(): array
     {
-        $courses = $this->em->getRepository(CourseEntity::class)->findBy([], ['updatedAt' => 'DESC', 'id.value' => 'DESC']);
-        $lessons = [];
-        foreach ($this->em->getRepository(LessonEntity::class)->findAll() as $lesson) {
-            $lessons[(string) $lesson->getSection()->getCourse()->getId()][] = $lesson;
+        $courses = $this->em->createQueryBuilder()
+            ->select('c', 'software', 'category')->from(CourseEntity::class, 'c')
+            ->leftJoin('c.software', 'software')->leftJoin('c.category', 'category')
+            ->orderBy('c.updatedAt', 'DESC')->addOrderBy('c.id.value', 'DESC')->getQuery()->getResult();
+        if ($courses === []) {
+            return [];
+        }
+        $metrics = $this->programmeMetrics($courses);
+
+        return array_map(fn(CourseEntity $c): array => $this->summary($c, $metrics[(string) $c->getId()] ?? []), $courses);
+    }
+
+    /**
+     * Only the metrics and the first poster belong in a card. Read file metadata
+     * without hydrating the lesson text, narration or individual course sections.
+     *
+     * @param list<CourseEntity> $courses
+     * @return array<string,array{lessons:int,planned:int,duration:int,poster:?string}>
+     */
+    private function programmeMetrics(array $courses): array
+    {
+        $ids = array_map(static fn(CourseEntity $c) => $c->getId()->getValue()->getBytes(), $courses);
+        $metrics = [];
+        // The course identifiers come from the scoped ORM query above. Every
+        // association is constrained to that course's workspace as well.
+        $rows = $this->em->getConnection()->iterateAssociative(<<<'SQL'
+            SELECT BIN_TO_UUID(s.course_id) AS course_id, BIN_TO_UUID(s.workspace_id) AS workspace_id, l.type,
+                   COALESCE(f.duration_ms, 0) + COALESCE(v.duration_ms, 0) AS duration_ms,
+                   BIN_TO_UUID(f.id) AS file_id, IF(f.kind='video' AND f.status='ready'
+                       AND JSON_TYPE(JSON_EXTRACT(f.output, '$.poster'))='STRING',
+                       JSON_UNQUOTE(JSON_EXTRACT(f.output, '$.poster')), NULL) AS file_poster,
+                   BIN_TO_UUID(v.id) AS video_id,
+                   IF(JSON_TYPE(JSON_EXTRACT(v.output, '$.poster'))='STRING',
+                       JSON_UNQUOTE(JSON_EXTRACT(v.output, '$.poster')), NULL) AS video_poster
+            FROM course_section s
+            JOIN lesson l ON l.course_section_id=s.id AND l.workspace_id=s.workspace_id
+            LEFT JOIN course_file f ON f.id=l.course_file_id AND f.workspace_id=l.workspace_id
+            LEFT JOIN media_asset v ON v.id=l.media_asset_id AND v.workspace_id=l.workspace_id
+            WHERE s.course_id IN (?)
+            ORDER BY l.id
+            SQL, [$ids], [ArrayParameterType::BINARY]);
+        foreach ($rows as $row) {
+            $ws = $row['workspace_id'];
+            $courseId = $row['course_id'];
+            $metrics[$courseId] ??= ['lessons' => 0, 'planned' => 0, 'duration' => 0, 'poster' => null];
+            ++$metrics[$courseId]['lessons'];
+            $metrics[$courseId]['planned'] += (int) ($row['type'] === LessonEntity::PLANNED);
+            $metrics[$courseId]['duration'] += (int) $row['duration_ms'];
+            if ($row['file_poster'] !== null) {
+                $metrics[$courseId]['poster'] ??= "media/{$ws}/course-files/{$row['file_id']}/hls/{$row['file_poster']}";
+            } elseif ($row['video_poster'] !== null) {
+                $metrics[$courseId]['poster'] ??= "media/{$ws}/{$row['video_id']}/hls/{$row['video_poster']}";
+            }
         }
 
-        return array_map(fn(CourseEntity $c): array => $this->summary($c, $lessons[(string) $c->getId()] ?? []), $courses);
+        return $metrics;
     }
 
     /**
@@ -183,6 +234,13 @@ class Courses
                     throw new InvalidArgumentException("Des leçons restent à produire avant de publier : {$names}{$more}.");
                 }
                 foreach ($lessons as $lesson) {
+                    if ($lesson->getType() === LessonEntity::WEBINAR) {
+                        $agent = $this->webinars->lmsSummary($course->getWorkspace(), $lesson->getWebinarId());
+                        if (!$agent || (!in_array($agent['status'], [Webinars::LIVE, Webinars::SCHEDULED], true)
+                            && !($agent['status'] === Webinars::ENDED && $agent['has_replay']))) {
+                            throw new InvalidArgumentException('Activez l’agent ou rendez son replay disponible pour « ' . $lesson->getTitle() . ' ».');
+                        }
+                    }
                     if ($lesson->getType() === LessonEntity::QUIZ && $this->quizzes->questions($this->quizzes->of($lesson)) === []) {
                         throw new InvalidArgumentException('A quiz has no question yet: write its questions before publishing.');
                     }
@@ -399,11 +457,14 @@ class Courses
             throw new InvalidArgumentException('A published course must be unpublished or archived before it is deleted.');
         }
         $files = $this->filesOf($this->lessons($course));
-        if ($course->getImageKey() !== null) {
-            $this->store->deletePrefix(self::imagePrefix($course));
+        $image = $course->getImageKey() !== null ? self::imagePrefix($course) : null;
+        $this->pathEnrollments->removeIfUnused($course, null, function () use ($course): void {
+            $this->em->remove($course);
+            $this->em->flush();
+        });
+        if ($image !== null) {
+            $this->store->deletePrefix($image);
         }
-        $this->em->remove($course);
-        $this->em->flush();
         // Its sections and lessons left with it in the database: nothing of them is kept in memory.
         $this->em->clear();
         $this->sweep($files);
@@ -484,13 +545,17 @@ class Courses
     public function removeSection(CourseSectionEntity $section): array
     {
         $course = $section->getCourse();
-        $files = $this->filesOf(array_filter(
+        $lessons = array_values(array_filter(
             $this->lessons($course),
             static fn(LessonEntity $l): bool => $l->getSection()->getId()->equals($section->getId()),
         ));
-        $this->em->remove($section);
-        $course->touch();
-        $this->em->flush();
+        $files = $this->filesOf($lessons);
+        $ids = array_map(static fn(LessonEntity $l): string => (string) $l->getId(), $lessons);
+        $this->pathEnrollments->removeIfUnused($course, $ids, function () use ($section, $course): void {
+            $this->em->remove($section);
+            $course->touch();
+            $this->em->flush();
+        });
         $this->sweep($files);
         $this->em->clear();
         $course = $this->em->find(CourseEntity::class, $course->getId()) ?? throw new InvalidArgumentException('The course is gone.');
@@ -593,9 +658,11 @@ class Courses
         $course = $lesson->getSection()->getCourse();
         $section = $lesson->getSection();
         $files = $this->filesOf([$lesson]);
-        $this->em->remove($lesson);
-        $course->touch();
-        $this->em->flush();
+        $this->pathEnrollments->removeIfUnused($course, [(string) $lesson->getId()], function () use ($lesson, $course): void {
+            $this->em->remove($lesson);
+            $course->touch();
+            $this->em->flush();
+        });
         $this->sweep($files);
         $rank = 0;
         foreach ($this->lessons($course) as $left) {
@@ -766,7 +833,7 @@ class Courses
         $lessons = $this->lessons($course);
         $latest = $this->latestVideos($lessons);
 
-        return $this->summary($course, $lessons) + [
+        return $this->summary($course, $this->lessonMetrics($lessons)) + [
             'subtitle' => $course->getSubtitle(),
             'description' => $course->getDescription(),
             'objectives' => $course->getObjectives(),
@@ -976,24 +1043,18 @@ class Courses
 
     /**
      * @param list<LessonEntity> $lessons
-     * @return array<string,mixed>
+     * @return array{lessons:int,planned:int,duration:int,poster:?string}
      */
-    private function summary(CourseEntity $course, array $lessons): array
+    private function lessonMetrics(array $lessons): array
     {
-        $software = $course->getSoftware();
-        $category = $course->getCategory();
         $duration = 0;
         $poster = null;
-        $image = $course->getImageKey();
-        if ($image !== null) {
-            $poster = $this->store->getUrl($image, MediaPlayback::LINK_SECONDS);
-        }
         foreach ($lessons as $lesson) {
-            $duration += (int) $lesson->getFile()?->getDurationMs();
-            // Without an image of its own, the image of its first video, sent or of the agent.
             $sent = $lesson->getFile();
-            if ($sent !== null && $sent->getKind() === CourseFileEntity::VIDEO) {
-                $poster ??= $this->videos->posterUrl($sent);
+            $duration += (int) $sent?->getDurationMs();
+            $sentPoster = $sent?->getOutput()['poster'] ?? null;
+            if ($sent !== null && $sent->isReady() && $sent->getKind() === CourseFileEntity::VIDEO && is_string($sentPoster)) {
+                $poster ??= $sent->prefix() . 'hls/' . $sentPoster;
             }
             $video = $lesson->getVideo();
             if ($video === null) {
@@ -1002,8 +1063,20 @@ class Courses
             $duration += $video->getDurationMs();
             // Without an image of its own, the image of its first tutorial.
             $name = $video->getOutput()['poster'] ?? null;
-            $poster ??= is_string($name) ? $this->store->getUrl($video->prefix() . 'hls/' . $name, MediaPlayback::LINK_SECONDS) : null;
+            $poster ??= is_string($name) ? $video->prefix() . 'hls/' . $name : null;
         }
+
+        return ['lessons' => count($lessons), 'planned' => count(array_filter($lessons,
+            static fn(LessonEntity $l): bool => $l->isPlanned())), 'duration' => $duration, 'poster' => $poster];
+    }
+
+    /** @param array{lessons?:int,planned?:int,duration?:int,poster?:?string} $metrics */
+    private function summary(CourseEntity $course, array $metrics): array
+    {
+        $software = $course->getSoftware();
+        $category = $course->getCategory();
+        $image = $course->getImageKey();
+        $posterKey = $image ?? $metrics['poster'] ?? null;
 
         return [
             'id' => (string) $course->getId(),
@@ -1019,10 +1092,10 @@ class Courses
                 'name' => $category->getName(),
                 'parent_id' => $category->getParent() === null ? null : (string) $category->getParent()->getId(),
             ],
-            'lessons_count' => count($lessons),
-            'planned_count' => count(array_filter($lessons, static fn(LessonEntity $l): bool => $l->isPlanned())),
-            'duration_ms' => $duration,
-            'poster_url' => $poster,
+            'lessons_count' => $metrics['lessons'] ?? 0,
+            'planned_count' => $metrics['planned'] ?? 0,
+            'duration_ms' => $metrics['duration'] ?? 0,
+            'poster_url' => $posterKey === null ? null : $this->store->getUrl($posterKey, MediaPlayback::LINK_SECONDS),
             'has_image' => $image !== null,
             'published_at' => $course->getPublishedAt()?->getTimestamp(),
             'updated_at' => $course->getUpdatedAt()->getTimestamp(),

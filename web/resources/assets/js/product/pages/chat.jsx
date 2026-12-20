@@ -1457,6 +1457,7 @@ function Message({ message, className, onDecide, last, running, models, hasPendi
     const cards = message.tool_calls.filter((call) => call.confirm && call.name !== 'ask_questions');
     const documents = message.tool_calls.filter((call) => !call.confirm && CANVAS_TOOLS.includes(call.name));
     const finished = message.status === 'complete' || message.status === 'waiting';
+    const fromVideo = message.tool_calls.some((call) => call.name === 'build_course' && call.input?.video_job_id);
     const hasActivity = Boolean(message.thinking?.trim()) || Boolean(message.progress?.focus) || Boolean(message.progress?.steps?.length) || message.tool_calls.some((c) => !c.confirm && c.name !== 'update_progress');
 
     // What the platform writes when the agent works: a card of its own, not a voice of Claude.
@@ -1516,7 +1517,7 @@ function Message({ message, className, onDecide, last, running, models, hasPendi
             error={message.status === 'failed' ? (message.error || __('The answer could not be finished.')) : null}
             onRetry={() => onRegenerate()}
             retryDisabled={running}
-            actions={finished && message.text ? <Actions message={message} last={last} models={models} onRegenerate={onRegenerate} onRate={onRate} onOpenAnswer={onOpenAnswer} /> : null}
+            actions={finished && message.text && !fromVideo ? <Actions message={message} last={last} models={models} onRegenerate={onRegenerate} onRate={onRate} onOpenAnswer={onOpenAnswer} /> : null}
         />
     );
 }
@@ -1524,16 +1525,20 @@ function Message({ message, className, onDecide, last, running, models, hasPendi
 /** Folds an event of the thread into the messages shown, as the server ordered them. */
 function applyEvent(messages, type, data) {
     const update = (id, change) => messages.map((m) => (m.id === id ? { ...m, ...change(m) } : m));
-    const withCall = (call, confirm) => messages.map((m) => {
-        const known = m.tool_calls.some((c) => c.tool_use_id === call.tool_use_id);
-        if (!known && !(m.role === 'assistant' && m === messages.findLast((x) => x.role === 'assistant'))) {
-            return m;
-        }
-        const calls = known
-            ? m.tool_calls.map((c) => (c.tool_use_id === call.tool_use_id ? { ...c, ...call } : c))
-            : [...m.tool_calls, { ...call, confirm }];
-        return { ...m, tool_calls: calls };
-    });
+    const withCall = (call, confirm) => {
+        // A background note may arrive between a proposal and its confirmation.
+        // Older event logs have no message id. Reuse the known owner when possible.
+        const owner = call.message_id
+            ?? messages.find((m) => m.tool_calls.some((c) => c.tool_use_id === call.tool_use_id))?.id
+            ?? messages.findLast((m) => m.role === 'assistant' && !m.note)?.id;
+        return update(owner, (m) => {
+            const sameCall = (c) => c.tool_use_id === call.tool_use_id;
+            const calls = m.tool_calls.some(sameCall)
+                ? m.tool_calls.map((c) => (sameCall(c) ? { ...c, ...call } : c))
+                : [...m.tool_calls, { ...call, confirm }];
+            return { note: false, tool_calls: calls };
+        });
+    };
 
     switch (type) {
         case 'user-message':
@@ -1652,9 +1657,13 @@ function requestLine(request) {
     if (request.software === 'ingested_video') {
         const vStatus = request.video?.status;
         if (vStatus === 'ready') {
-            return request.video?.montage === 'pending'
-                ? 'Montage en cours (voix off, effets visuels, guide illustré)…'
-                : 'Module vidéo prêt (chapitres, captures HD et guide illustré).';
+            if (request.video?.montage === 'failed') return 'Le montage a échoué. La vidéo source reste disponible.';
+            if (request.video?.montage === 'pending') return 'Vidéo disponible. Montage en cours…';
+            if (request.video?.render === 'pending') return 'Vidéo disponible. Guide et présentation en préparation…';
+            if (request.video?.render === 'failed') return 'Vidéo disponible. La génération des documents a échoué.';
+            if (!request.video?.guide_ready) return 'Vidéo disponible. Guide illustré indisponible.';
+            if (!request.video?.slides_ready) return 'Vidéo et guide disponibles. Présentation indisponible.';
+            return 'Vidéo, guide et présentation disponibles.';
         }
         if (vStatus === 'processing') return 'Préparation de la vidéo (lecteur, chapitres et guide illustré)…';
         if (vStatus === 'failed') return 'La préparation de la vidéo a échoué.';
@@ -1808,12 +1817,12 @@ function RequestProgress({ path, workspace, onChange, onRequest, tick }) {
                 setRequest(data);
                 onRequest?.(data);
                 // A video prepared or a voice-over mounted writes in the thread too: it is read as soon as it lands.
-                const key = data ? `${data.status}:${data.version}:${data.run?.status}:${data.video?.status}:${data.video?.montage}` : null;
+                const key = data ? `${data.status}:${data.version}:${data.run?.status}:${data.video?.status}:${data.video?.montage}:${data.video?.render}` : null;
                 if (last.current !== null && key !== last.current) {
                     onChange();
                 }
                 last.current = key;
-                const preparing = data?.video && (data.video.status === 'processing' || data.video.montage === 'pending');
+                const preparing = data?.video && (data.video.status === 'processing' || data.video.montage === 'pending' || data.video.render === 'pending');
                 timer = setTimeout(read, data && (ACTIVE.includes(data.status) || preparing) ? 4000 : 15000);
             } catch {
                 timer = alive ? setTimeout(read, 15000) : undefined;
@@ -1865,7 +1874,7 @@ function RequestProgress({ path, workspace, onChange, onRequest, tick }) {
  * Two or three things to say next, from where the request is: no call to
  * Claude. A click only sends the words; validating still needs its card.
  */
-function suggestionsFor(request) {
+function suggestionsFor(request, courseLabel) {
     if (!request) {
         return [];
     }
@@ -1879,7 +1888,7 @@ function suggestionsFor(request) {
             return [__('Start the recording')];
         case 'completed':
             return request.software === 'ingested_video'
-                ? ['Ajuster la voix off ou les repères visuels', 'Assembler la formation avec le quiz']
+                ? [__('Adjust the voice-over or visual cues'), courseLabel].filter(Boolean)
                 : [__('Make another tutorial')];
         case 'failed':
         case 'rejected':
@@ -1890,8 +1899,24 @@ function suggestionsFor(request) {
 }
 
 /** What to say next, under the latest answer: shared Perplexity-style follow-up list. */
-function Suggestions({ request, onPick, disabled }) {
-    return <ChatFollowUps items={suggestionsFor(request)} onPick={onPick} disabled={disabled} />;
+function Suggestions({ request, videoJobs, messages, onPick, disabled }) {
+    const video = request?.video;
+    const job = video?.status === 'ready' && !video.review_status && videoJobs.find(
+        (entry) => entry.mode === 'training' && entry.status === 'completed' && entry.asset_id === video.id,
+    );
+    const assembled = job && messages.some((message) => message.tool_calls?.some(
+        (call) => call.name === 'build_course' && call.status === 'done' && call.input?.video_job_id === job.id,
+    ));
+    const courseLabel = job && !assembled
+        ? (job.quiz_count ? __('Assemble the course with the quiz') : __('Assemble the course'))
+        : null;
+    return (
+        <ChatFollowUps
+            items={suggestionsFor(request, courseLabel)}
+            onPick={(said) => onPick(said, said === courseLabel ? job.id : undefined)}
+            disabled={disabled}
+        />
+    );
 }
 
 const CREATION_MODES = () => [
@@ -3002,7 +3027,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     const [editingId, setEditingId] = useState(null);
     const [zoomFile, setZoomFile] = useState(null);
     // A template or a former request arrives written in the composer; otherwise restore persisted draft.
-    const [text, setText] = useState(() => location.state?.draft || readDraft(id));
+    const [text, setText] = useState(() => readDraft(id) || location.state?.draft || '');
     const [quote, setQuote] = useState('');
     const [sending, setSending] = useState(false);
     const models = useModels(workspace);
@@ -3098,7 +3123,9 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                     return;
                 }
                 api('GET', path).then((fresh) => {
+                    if (source.current !== events || fresh.last_event < cursor.current) return;
                     setMessages(fromServer(fresh));
+                    setRan((n) => n + 1);
                     cursor.current = Math.max(cursor.current, fresh.last_event);
                     if (!fresh.running) {
                         setRunning(false);
@@ -3224,7 +3251,10 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     }, [path]);
 
     // Poll active asynchronous video vision jobs every 12s and refresh thread notes + bridged video card when one finishes.
-    const hasActiveVideoJob = videoJobs.some((j) => ['queued', 'uploading', 'running'].includes(j.status));
+    // A paid dossier may complete before its asset is linked. Keep reading during that hand-off.
+    const pendingJob = j => ['queued', 'uploading', 'running'].includes(j.status)
+        || (j.status === 'completed' && j.media_status === 'waiting' && Date.now() - Date.parse(j.updated_at) < 300000);
+    const hasActiveVideoJob = videoJobs.some(pendingJob);
     useEffect(() => {
         if (!hasActiveVideoJob) return undefined;
         const timer = window.setInterval(async () => {
@@ -3232,7 +3262,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 const res = await api('GET', `${path}/video-jobs`);
                 const next = Array.isArray(res?.data) ? res.data : [];
                 setVideoJobs(next);
-                const stillActive = next.some((j) => ['queued', 'uploading', 'running'].includes(j.status));
+                const stillActive = next.some(pendingJob);
                 if (!stillActive) {
                     setRan((n) => n + 1);
                     refresh();
@@ -3244,13 +3274,33 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         return () => window.clearInterval(timer);
     }, [hasActiveVideoJob, path, refresh]);
 
-    const post = async (value, attached) => {
+    useEffect(() => {
+        let active = true;
+        const restore = async () => {
+            try {
+                const [thread, jobs] = await Promise.all([api('GET', path), api('GET', `${path}/video-jobs`)]);
+                if (!active || thread.last_event < cursor.current) return;
+                setError(null);
+                setMessages(fromServer(thread));
+                setVideoJobs(jobs.data ?? []);
+                setRunning(thread.running);
+                cursor.current = thread.last_event;
+                if (thread.running && !source.current) listen();
+                if (!thread.running) close();
+                setRan((n) => n + 1);
+            } catch { /* SSE retries independently. Never replay a paid POST. */ }
+        };
+        window.addEventListener('online', restore);
+        return () => { active = false; window.removeEventListener('online', restore); };
+    }, [path, listen]);
+
+    const post = async (value, attached, videoJobId) => {
         setSending(true);
         try {
             // The model sent is one the plan offers: the picker shows no other.
             const offered = models?.find((m) => m.key === model) || models?.find((m) => m.key === DEFAULT_MODEL) || models?.[0];
             const chosen = offered && (offered.efforts.includes(effort) ? effort : offered.default_effort);
-            const sent = await api('POST', `${path}/messages`, {
+            const sent = await api('POST', `${path}/messages`, videoJobId ? { course_from_video: videoJobId } : {
                 text: value,
                 model: offered?.key,
                 effort: chosen || undefined,
@@ -3581,7 +3631,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                             )}
                             <span className="min-w-0 truncate font-medium text-label-1">{job.attachment_name}</span>
                         </div>
-                        <span className="truncate text-label-3">{job.progress_label || 'Visionnage en cours…'}</span>
+                        <span className="truncate text-label-3">{job.status === 'uploading' && job.attempts > 1 ? `Reprise de l’envoi · essai ${job.attempts}` : job.progress_label || 'Visionnage en cours…'}</span>
                     </div>
                 );
             })}
@@ -3596,6 +3646,16 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         <div>
             {targetBanner}
             {videoJobBanner}
+            {!activeVideoJobs.length && videoJobs.some(j => j.status === 'completed') && (
+                <details className="mb-2 text-xs text-label-2">
+                    <summary className="cursor-pointer">Analyses vidéo et crédits</summary>
+                    {videoJobs.filter(j => j.status === 'completed').map(j => (
+                        <p key={j.id} className="break-words">{j.attachment_name} · {j.credits_charged == null ? 'Coût indisponible' : `${Number(j.credits_charged).toLocaleString('fr-FR', { maximumFractionDigits: 6 })} crédits`}
+                            {j.media_status === 'unavailable' ? ' · Montage indisponible' : j.asset_id ? ' · Montage associé' : j.media_status === 'waiting' ? ' · Montage non confirmé' : ''}
+                        </p>
+                    ))}
+                </details>
+            )}
             <Composer
                 onVoice={() => voiceSession?.start({ id, path, title: title || __('New conversation') })}
                 folder={thread?.folder_id ? <FolderPicker workspace={workspace} thread={thread} /> : null}
@@ -3612,7 +3672,13 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 effort={effort}
                 setModel={(key, e) => { setModel(key); setEffort(e || null); }}
                 creationMode={creationMode}
-                setCreationMode={setCreationMode}
+                setCreationMode={(next) => {
+                    const seed = location.state?.draft;
+                    if (!next && creationMode === 'capsule' && seed && text.startsWith(seed)) {
+                        setText(text.slice(seed.length).trimStart());
+                    }
+                    setCreationMode(next);
+                }}
                 executionTarget={executionTarget}
                 setExecutionTarget={setExecutionTarget}
                 aspectRatio={aspectRatio}
@@ -3660,6 +3726,9 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         </div>
     );
 
+    const latestDocument = messages.flatMap((message) => message.tool_calls || [])
+        .findLast((call) => call.name === 'write_document' && call.status === 'done' && call.result?.id);
+    const toggleCanvas = () => onCanvas(latestDocument?.result.id);
     const docCount = messages.reduce(
         (acc, m) => acc + (m.tool_calls || []).filter((c) => c.status === 'done' && CANVAS_TOOLS.includes(c.name)).length,
         0,
@@ -3677,7 +3746,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                                 <Brain />
                             </IconButton>
                             <div className="relative">
-                                <IconButton size="sm" label={canvas ? __('Close the canvas') : __('Open the canvas')} onClick={onCanvas} aria-pressed={canvas}>
+                                <IconButton size="sm" label={canvas ? __('Close the canvas') : __('Open the canvas')} onClick={toggleCanvas} aria-pressed={canvas}>
                                     <PanelRight />
                                 </IconButton>
                                 {docCount > 0 && !canvas && (
@@ -3717,7 +3786,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                                 <Download />
                             </IconButton>
                             <div className="relative">
-                                <IconButton label={canvas ? __('Close the canvas') : __('Open the canvas')} onClick={onCanvas} aria-pressed={canvas}>
+                                <IconButton label={canvas ? __('Close the canvas') : __('Open the canvas')} onClick={toggleCanvas} aria-pressed={canvas}>
                                     <PanelRight />
                                 </IconButton>
                                 {docCount > 0 && !canvas && (
@@ -3827,7 +3896,13 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                     )}
                     {/* No suggestion while a card waits for its click, nor while the video is prepared: the card is the answer. */}
                     {!running && !videoPhase(request?.video, request) && messages.at(-1)?.role === 'assistant' && !messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending')) && (
-                        <Suggestions request={request} onPick={(said) => post(said, [])} disabled={sending} />
+                        <Suggestions
+                            request={request}
+                            videoJobs={videoJobs}
+                            messages={messages}
+                            onPick={(said, jobId) => post(said, [], jobId)}
+                            disabled={sending}
+                        />
                     )}
                 </ChatThreadViewport>
             )}
@@ -3958,11 +4033,11 @@ export function Chat() {
                     title={threads.find((t) => t.id === id)?.title}
                     canvas={target !== null}
                     canvasVideoOpen={target?.kind === 'video'}
-                    onCanvas={() => setTarget((t) => (t
+                    onCanvas={(documentId) => setTarget((t) => (t
                         ? null
                         : request?.video?.id
                             ? { kind: 'video', mediaId: request.video.id, stamp: Date.now() }
-                            : { kind: request?.version ? 'scenario' : 'document', id: null, stamp: Date.now() }))}
+                            : { kind: request?.version ? 'scenario' : 'document', id: request?.version ? null : documentId || null, stamp: Date.now() }))}
                     onOpen={open}
                     onRequest={onRequest}
                     tick={tick}

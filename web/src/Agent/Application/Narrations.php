@@ -200,6 +200,16 @@ class Narrations
         return is_int($tempo) || is_float($tempo) ? (float) $tempo : 1.0;
     }
 
+    public static function normalizeRecommendation(mixed $value): ?string
+    {
+        return match ($value) {
+            'keep_original', self::AUDIO_KEEP_ORIGINAL => self::AUDIO_KEEP_ORIGINAL,
+            'voiceover_only', self::AUDIO_REPLACE => self::AUDIO_REPLACE,
+            'duck_with_cues', self::AUDIO_DUCK => self::AUDIO_DUCK,
+            default => null,
+        };
+    }
+
     /** Resolved audio mixing mode for montage (creator override -> Astra recommendation -> sensible default). */
     public static function audioMode(MediaAssetEntity $asset): string
     {
@@ -208,6 +218,7 @@ class Narrations
             return $edit;
         }
         $recommended = $asset->getNarration()['video_vision']['recommended_audio_mode'] ?? null;
+        $recommended = self::normalizeRecommendation($recommended);
         if ($asset->isIngested() && is_string($recommended) && in_array($recommended, self::AUDIO_MODES, true)) {
             return $recommended;
         }

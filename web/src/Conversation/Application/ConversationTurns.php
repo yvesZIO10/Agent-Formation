@@ -83,6 +83,7 @@ class ConversationTurns
         private ClaudeRelay $relay,
         private ConversationToolbox $toolbox,
         private ConversationEvents $events,
+        private VideoCourseProposal $videoCourses,
         private SecurityAuditTrail $audit,
         private ConversationAttachments $attachments,
         private ShortTitles $titles,
@@ -218,6 +219,39 @@ class ConversationTurns
         );
     }
 
+    /** Called with the usual turn lock. A second click must not cancel a waiting card. */
+    public function proposeVideoCourse(ConversationEntity $conversation, UserEntity $user, string $jobId): ?ConversationMessageEntity
+    {
+        if ($this->pendingCalls($conversation) !== []) {
+            return null;
+        }
+        $input = $this->videoCourses->forJob($conversation, $jobId);
+        if ($input === null) {
+            return null;
+        }
+        $types = array_column($input['sections'][0]['lessons'], 'type');
+        $hasQuiz = in_array('quiz', $types, true);
+        $label = $hasQuiz ? 'Assembler la formation avec le quiz' : 'Assembler la formation';
+        $parts = ['la vidéo'];
+        if (in_array('text', $types, true)) {
+            $parts[] = 'la fiche de vigilance';
+        }
+        if ($hasQuiz) {
+            $parts[] = 'le quiz corrigé';
+        }
+        $last = array_pop($parts);
+        $source = ($parts ? implode(', ', $parts) . ' et ' : '') . $last;
+        $note = "La formation reprendra {$source} sans modification. Confirmez pour créer un brouillon privé.";
+
+        return $this->em->getConnection()->transactional(function () use ($conversation, $user, $label, $note, $input) {
+            $message = $this->say($conversation, $user, $label);
+            $this->queueProposedToolCall($conversation, $note, 'build_course', $input, VideoCourseProposal::MODEL);
+            $this->finish($conversation, 'waiting');
+
+            return $message;
+        });
+    }
+
     /**
      * What the creator wrote, with the files dropped in the composer. A call
      * still waiting is refused first: they wrote instead of clicking.
@@ -275,6 +309,7 @@ class ConversationTurns
             ? 'Le créateur a passé ces questions — avance avec tes meilleurs choix.'
             : null;
         $conversation = $call->getConversation();
+        $fromVideo = $call->getName() === 'build_course' && $call->getMessage()->getModel() === VideoCourseProposal::MODEL;
         $reserved = 0.0;
         if ($confirmed && $this->creditEstimator !== null) {
             $estimateInput = $this->enrichToolEstimateInput($conversation, $call->getName(), $call->getInput());
@@ -295,7 +330,13 @@ class ConversationTurns
             $isQuestions = $call->getName() === 'ask_questions';
             $toolInput = $isQuestions ? ($call->getInput() + ['_response' => $payload]) : $call->getInput();
             try {
-                [$result, $failed] = $this->toolbox->call($call->getName(), $conversation, $user, $toolInput);
+                // An imported video might have been replaced while the confirmation card was open.
+                if ($fromVideo && $this->videoCourses->forJob($conversation, $toolInput['video_job_id']) != $toolInput) {
+                    $result = ['error' => 'Ce tutoriel a changé. Relancez l’assemblage depuis sa dernière version.'];
+                    $failed = true;
+                } else {
+                    [$result, $failed] = $this->toolbox->call($call->getName(), $conversation, $user, $toolInput);
+                }
             } finally {
                 if ($reserved > 0.0 && $this->creditEstimator !== null) {
                     $this->creditEstimator->release($conversation->getWorkspace(), $reserved);
@@ -320,7 +361,8 @@ class ConversationTurns
         $this->toolResults($call->getMessage());
         $this->em->flush();
 
-        return true;
+        // The result card already links to the draft. There is no generative turn to bill.
+        return !$fromVideo;
     }
 
     /**
@@ -1228,6 +1270,12 @@ class ConversationTurns
                 $this->toolbox->needsConfirmation($name, $conversation, $input),
             );
             $this->em->persist($call);
+            if ($call->isPending() && ($issue = $this->toolbox->publicationIssue($name, $conversation, $input)) !== null) {
+                $call->complete(['error' => $issue, 'shown' => $issue], true);
+                $this->em->flush();
+                $this->events->append($conversation, 'tool-result', $this->callView($call));
+                continue;
+            }
             if ($call->isPending()) {
                 $waiting = true;
                 $this->em->flush();
@@ -1579,9 +1627,8 @@ class ConversationTurns
         $conversation->touch();
         $this->em->flush();
 
-        if (trim($text) !== '') {
-            $this->events->append($conversation, 'note', ['message_id' => (string) $message->getId(), 'text' => trim($text)]);
-        }
+        // A note is rendered as plain status text and cannot host a confirmation card.
+        $this->events->append($conversation, 'message', ['message_id' => (string) $message->getId(), 'text' => trim($text)]);
         $this->events->append($conversation, 'confirmation', $this->callView($call));
 
         return $call;
@@ -1664,6 +1711,7 @@ class ConversationTurns
     public function callView(ConversationToolCallEntity $call): array
     {
         $view = [
+            'message_id' => (string) $call->getMessage()->getId(),
             'tool_call_id' => (string) $call->getId(),
             'tool_use_id' => $call->getToolUseId(),
             'name' => $call->getName(),

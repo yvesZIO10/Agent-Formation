@@ -465,7 +465,70 @@ function sideVector(side) {
  * Compile a live connector into crisp or hand-drawn SVG path strings + arrowhead + midpoint label position.
  */
 export function buildConnectorPaths(connector, elementsById = null) {
-    const ep = resolveConnectorEndpoints(connector, elementsById);
+    let ep = resolveConnectorEndpoints(connector, elementsById);
+    let channel = null;
+    let column = null;
+    const from = elementsById?.get(connector.fromId);
+    const to = elementsById?.get(connector.toId);
+    // For automatic flow diagrams, keep long arrows in the gutter between rows.
+    if (from && to && from !== to && (connector.fromPort || 'auto') === 'auto'
+        && (connector.toPort || 'auto') === 'auto' && connector.curve !== 'straight') {
+        const top = from.y <= to.y ? from : to;
+        const bottom = top === from ? to : from;
+        const gap = bottom.y - (top.y + top.h);
+        const left = from.x <= to.x ? from : to;
+        const right = left === from ? to : from;
+        const obstacles = [...elementsById.values()].filter(el => el !== from && el !== to
+            && el.type === 'shape' && el.h >= Math.min(from.h, to.h) * 0.5
+            && el.x < right.x && el.x + el.w > left.x + left.w);
+        let ports;
+        if (gap >= 24 && Math.abs(from.x - to.x) > Math.min(from.w, to.w) && obstacles.length) {
+            channel = bottom.y - gap / 2;
+            ports = top === from ? ['bottom', 'top'] : ['top', 'bottom'];
+        } else if (Math.abs(ep.y1 - ep.y2) < 12 && obstacles.some(el => el.y < ep.y1 && el.y + el.h > ep.y1)) {
+            const rowBottom = Math.max(from.y + from.h, to.y + to.h);
+            const rowTop = Math.min(from.y, to.y);
+            const free = y => y > 0 && !obstacles.some(el => el.y - 4 < y && el.y + el.h + 4 > y);
+            if (free(rowBottom + 16)) {
+                channel = rowBottom + 16;
+                ports = ['bottom', 'bottom'];
+            } else if (free(rowTop - 16)) {
+                channel = rowTop - 16;
+                ports = ['top', 'top'];
+            }
+        }
+        // Check all three segments, including the two legs leading to a free gutter.
+        const cards = [...elementsById.values()].filter(el => el !== from && el !== to && el.type === 'shape'
+            && el.w > 0 && el.h > 0 && el.w * el.h < Math.max(from.w * from.h, to.w * to.h) * 8);
+        const hits = (a, b, c, d) => cards.some(el =>
+            Math.min(a, c) < el.x + el.w + 4 && Math.max(a, c) > el.x - 4 &&
+            Math.min(b, d) < el.y + el.h + 4 && Math.max(b, d) > el.y - 4);
+        const ax = from.x + from.w / 2, bx = to.x + to.w / 2;
+        const ay = from.y + from.h / 2, by = to.y + to.h / 2;
+        const clearRow = y => !hits(ax, ay, ax, y) && !hits(ax, y, bx, y) && !hits(bx, y, bx, by);
+        const clearColumn = x => !hits(ax, ay, x, ay) && !hits(x, ay, x, by) && !hits(x, by, bx, by);
+        if ((channel !== null && !clearRow(channel)) ||
+            (channel === null && hits(ep.x1, ep.y1, ep.x2, ep.y2) && (gap >= 0 || right.x >= left.x + left.w))) {
+            const rows = [from, to, ...cards].flatMap(el => [el.y - 16, el.y + el.h + 16]);
+            const cols = [from, to, ...cards].flatMap(el => [el.x - 16, el.x + el.w + 16]);
+            const byDistance = (a, b) => (x, y) => Math.abs(x - a) + Math.abs(x - b) - Math.abs(y - a) - Math.abs(y - b);
+            const x = cols.filter(v => v > 0 && v < 1280 && [from, to].every(n => v <= n.x - 8 || v >= n.x + n.w + 8))
+                .sort(byDistance(ax, bx)).find(clearColumn);
+            const y = rows.filter(v => v > 0 && v < 720 && [from, to].every(n => v <= n.y - 8 || v >= n.y + n.h + 8))
+                .sort(byDistance(ay, by)).find(clearRow);
+            if (x !== undefined && (y === undefined || Math.abs(by - ay) > Math.abs(bx - ax))) {
+                channel = null;
+                column = x;
+                ports = [x < ax ? 'left' : 'right', x < bx ? 'left' : 'right'];
+            } else if (y !== undefined) {
+                channel = y;
+                ports = [y < ay ? 'top' : 'bottom', y < by ? 'top' : 'bottom'];
+            }
+        }
+        if (ports) {
+            ep = resolveConnectorEndpoints({ ...connector, fromPort: ports[0], toPort: ports[1] }, elementsById);
+        }
+    }
     const { x1, y1, side1, x2, y2, side2 } = ep;
     const roughness = connector.sketch ? 0.95 : 0;
     const curve = connector.curve || 'curved';
@@ -476,7 +539,17 @@ export function buildConnectorPaths(connector, elementsById = null) {
     let midX = (x1 + x2) / 2;
     let midY = (y1 + y2) / 2;
 
-    if (curve === 'straight') {
+    if (column !== null) {
+        path = `M ${r1(x1)} ${r1(y1)} H ${r1(column)} V ${r1(y2)} H ${r1(x2)}`;
+        startAngle = x1 > column ? 0 : Math.PI;
+        endAngle = x2 > column ? 0 : Math.PI;
+        midX = column;
+    } else if (channel !== null) {
+        path = `M ${r1(x1)} ${r1(y1)} V ${r1(channel)} H ${r1(x2)} V ${r1(y2)}`;
+        startAngle = y1 > channel ? Math.PI / 2 : -Math.PI / 2;
+        endAngle = y2 > channel ? Math.PI / 2 : -Math.PI / 2;
+        midY = channel;
+    } else if (curve === 'straight') {
         path = sketchLinePath(x1, y1, x2, y2, seed, roughness);
     } else if (curve === 'elbow') {
         const horiz = side1 === 'left' || side1 === 'right' || Math.abs(x2 - x1) >= Math.abs(y2 - y1);

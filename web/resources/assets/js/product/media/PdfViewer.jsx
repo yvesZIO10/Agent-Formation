@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { IconChevronLeft as ChevronLeft, IconChevronRight as ChevronRight, IconDownload as Download, IconExternalLink as ExternalLink, IconFileAlert as FileWarning, IconArrowsMaximize as Maximize2, IconArrowsMinimize as Minimize2, IconMinus as Minus, IconPlus as Plus } from '@tabler/icons-react';
-import { PDFWorker, TextLayer, getDocument, setLayerDimensions } from 'pdfjs-dist';
-import PdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?worker';
+import { PDFWorker, TextLayer, getDocument, setLayerDimensions } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import PdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker';
 import { __ } from '../../base/translate';
 import { Loading } from '../common';
 import { cn } from '../lib';
@@ -166,7 +166,8 @@ function PdfPage({ doc, pageNumber, baseWidth, zoom, defaultAspect, onVisible })
  * Automatically scales to fit BOTH width and height of its container at Retina DPI,
  * with zero scrollbars and selectable TextLayer.
  */
-function PdfPresentationSlide({ doc, pageNumber, containerW, containerH }) {
+function PdfPresentationSlide({ doc, pageNumber, containerW, containerH, src }) {
+    const [fallback, setFallback] = useState(false);
     const canvasRef = useRef(null);
     const textRef = useRef(null);
     const [rendered, setRendered] = useState(false);
@@ -178,7 +179,11 @@ function PdfPresentationSlide({ doc, pageNumber, containerW, containerH }) {
         let cancelled = false;
         let renderTask = null;
         let textLayer = null;
-        setRendered(false);
+        // Rendering can be cancelled by a resize. Never let two PDF.js tasks own the same canvas.
+        let painted = false;
+        const deadline = window.setTimeout(() => {
+            if (!cancelled && !painted) setFallback(true);
+        }, 8000);
 
         (async () => {
             const safePage = Math.max(1, Math.min(doc.numPages, pageNumber));
@@ -202,14 +207,21 @@ function PdfPresentationSlide({ doc, pageNumber, containerW, containerH }) {
             canvas.style.width = `${cssW}px`;
             canvas.style.height = `${cssH}px`;
 
+            const buffer = document.createElement('canvas');
+            buffer.width = canvas.width;
+            buffer.height = canvas.height;
             renderTask = page.render({
-                canvas,
+                canvas: buffer,
+                canvasContext: buffer.getContext('2d', { alpha: false }),
                 viewport,
                 transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
             });
             await renderTask.promise;
             if (cancelled) return;
+            canvas.getContext('2d').drawImage(buffer, 0, 0);
+            painted = true;
             setRendered(true);
+            setFallback(false);
 
             textEl.replaceChildren();
             textEl.style.setProperty('--total-scale-factor', String(viewport.scale));
@@ -222,14 +234,24 @@ function PdfPresentationSlide({ doc, pageNumber, containerW, containerH }) {
                 viewport,
             });
             await textLayer.render();
-        })().catch(() => {});
+        })().catch((error) => {
+            if (cancelled || painted) return;
+            console.warn('PDF slide render failed', pageNumber, error?.name);
+            setFallback(true);
+        });
 
         return () => {
+            window.clearTimeout(deadline);
             cancelled = true;
             try { renderTask?.cancel(); } catch { /* ignore */ }
             try { textLayer?.cancel(); } catch { /* ignore */ }
         };
     }, [doc, pageNumber, containerW, containerH]);
+
+    if (fallback) {
+        return <iframe className="size-full border-0" title={__('Presentation deck')}
+            src={src.split('#')[0] + '#page=' + pageNumber + '&view=Fit&toolbar=0'} />;
+    }
 
     return (
         <div className="relative overflow-hidden rounded-xl border border-hairline bg-white shadow-float">
@@ -446,6 +468,8 @@ export function PdfViewer({
                         </div>
                     ) : (
                         <PdfPresentationSlide
+                            key={currentPage}
+                            src={src}
                             doc={doc}
                             pageNumber={currentPage}
                             containerW={containerWidth}

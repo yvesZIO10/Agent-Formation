@@ -11,6 +11,7 @@ import { api, canSeeTeams, cn, humanError, requestHeaders, upload, useResource, 
 import { FileSender, fileSize } from '../course-files';
 import { useSession } from '../shell';
 import { Button, buttonVariants } from '../ui/button';
+import { Button as SuiteButton, Card } from '../components/ui';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { Label, NumberInput, SearchField, Textarea } from '../ui/input';
@@ -801,22 +802,22 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
     const last = course.sections.length - 1;
 
     return (
-        <div className="grid max-w-3xl gap-4" data-testid="programme">
+        <div className="grid w-full min-w-0 max-w-3xl grid-cols-1 gap-4" data-testid="programme">
             {course.sections.map((section, index) => (
-                <section
+                <Card variant="flat"
                     key={section.id}
                     className={cn(
-                        'rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] shadow-[var(--ds-shadow-card-flat)]',
+                        'min-w-0',
                         over === section.id && 'ring-1 ring-[var(--ds-brand)]',
                     )}
                     onDragOver={allow(section.id)}
                     onDrop={drop(section.id, null)}
                 >
-                    <header className="flex items-center gap-1 border-b border-hairline px-3 py-2">
+                    <div className="flex min-w-0 items-center gap-1 px-3 py-2">
                         {renaming === section.id
                             ? (
                                 <form
-                                    className="flex flex-1 gap-2"
+                                    className="flex min-w-0 flex-1 flex-wrap gap-2"
                                     onSubmit={async (event) => {
                                         event.preventDefault();
                                         await call('PATCH', `/sections/${section.id}`, { title: new FormData(event.currentTarget).get('title') });
@@ -836,20 +837,20 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                                                 setRenaming(null);
                                             }
                                         }}
-                                        className="h-8 min-w-0 flex-1 rounded-md border border-separator bg-surface px-2 text-sm"
+                                        className="h-8 min-w-0 basis-full rounded-md border sm:flex-1 border-separator bg-surface px-2 text-sm"
                                     />
-                                    <Button type="submit" size="sm" variant="outline">{__('Rename')}</Button>
-                                    <Button type="button" size="sm" variant="ghost" onClick={() => setRenaming(null)}>{__('Cancel')}</Button>
+                                    <SuiteButton type="submit" size="sm" variant="outline">{__('Rename')}</SuiteButton>
+                                    <SuiteButton type="button" size="sm" variant="ghost" onClick={() => setRenaming(null)}>{__('Cancel')}</SuiteButton>
                                 </form>
                             )
                             : (
                                 <>
                                     <h2 className="min-w-0 flex-1 truncate font-sans text-sm font-semibold">{section.title}</h2>
-                                    <Button variant="ghost" size="icon-sm" aria-label={__('Move :name up', { name: section.title })} disabled={index === 0} onClick={() => stepSection(index, -1)}><ArrowUp /></Button>
-                                    <Button variant="ghost" size="icon-sm" aria-label={__('Move :name down', { name: section.title })} disabled={index === last} onClick={() => stepSection(index, 1)}><ArrowDown /></Button>
-                                    <Button variant="ghost" size="icon-sm" aria-label={__('Rename :name', { name: section.title })} onClick={() => setRenaming(section.id)}><Pencil /></Button>
+                                    <SuiteButton variant="ghost" size="icon-sm" aria-label={__('Move :name up', { name: section.title })} disabled={index === 0} onClick={() => stepSection(index, -1)}><ArrowUp size={16} stroke={1.5} aria-hidden /></SuiteButton>
+                                    <SuiteButton variant="ghost" size="icon-sm" aria-label={__('Move :name down', { name: section.title })} disabled={index === last} onClick={() => stepSection(index, 1)}><ArrowDown size={16} stroke={1.5} aria-hidden /></SuiteButton>
+                                    <SuiteButton variant="ghost" size="icon-sm" aria-label={__('Rename :name', { name: section.title })} onClick={() => setRenaming(section.id)}><Pencil size={16} stroke={1.5} aria-hidden /></SuiteButton>
                                     <ConfirmDialog
-                                        trigger={<Button variant="ghost" size="icon-sm" aria-label={__('Delete :name', { name: section.title })}><Trash2 /></Button>}
+                                        trigger={<SuiteButton variant="ghost" size="icon-sm" aria-label={__('Delete :name', { name: section.title })}><Trash2 size={16} stroke={1.5} aria-hidden /></SuiteButton>}
                                         title={__('Delete :name?', { name: section.title })}
                                         description={section.lessons.length ? __('Its lessons are deleted with it.') : __('This section is empty.')}
                                         confirm={__('Delete')}
@@ -857,7 +858,7 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                                     />
                                 </>
                             )}
-                    </header>
+                    </div>
                     <ul className="divide-y divide-hairline">
                         {section.lessons.map((lesson, place) => {
                             const Icon = types[lesson.type]?.icon ?? FileText;
@@ -870,15 +871,15 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                                     onDragOver={allow(lesson.id)}
                                     onDrop={drop(section.id, lesson.id)}
                                     className={cn(
-                                        'flex items-center gap-2 px-3 py-1.5 text-sm',
+                                        'flex min-w-0 flex-wrap items-center gap-1 px-3 py-1.5 text-sm sm:gap-2',
                                         dragged === lesson.id && 'opacity-40',
                                         over === lesson.id && dragged !== lesson.id && 'shadow-[inset_0_2px_0_var(--ds-brand)]',
                                     )}
                                 >
-                                    <GripVertical className="size-4 shrink-0 cursor-grab text-label-3" aria-hidden />
-                                    <Icon className={cn('size-4 shrink-0', lesson.type === 'planned' ? 'text-warning' : 'text-label-2')} aria-hidden />
-                                    <span className="min-w-0 flex-1">
-                                        <span className="block truncate">{lesson.title}</span>
+                                    <GripVertical stroke={1.5} className="hidden size-4 shrink-0 cursor-grab text-label-3 sm:block" aria-hidden />
+                                    <Icon stroke={1.5} className={cn('size-4 shrink-0', lesson.type === 'planned' ? 'text-warning' : 'text-label-2')} aria-hidden />
+                                    <span className="min-w-0 flex-[1_1_8rem]">
+                                        <span className="line-clamp-2 break-words sm:line-clamp-1">{lesson.title}</span>
                                         {lesson.type === 'planned' && lesson.brief && <span className="block truncate text-xs text-label-3">{lesson.brief}</span>}
                                         {lesson.type === 'roleplay' && lesson.roleplay && (
                                             <span className="block truncate text-xs text-label-3">
@@ -892,7 +893,7 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                                     {lesson.type === 'planned' && (
                                         <>
                                             <Badge variant="warning">{__('À produire')}</Badge>
-                                            <Button
+                                            <SuiteButton
                                                 type="button"
                                                 size="xs"
                                                 variant="outline"
@@ -901,19 +902,19 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                                                 data-testid="produce-planned-lesson-btn"
                                             >
                                                 <Sparkles className="size-3" />{__('Produce with AI')}
-                                            </Button>
+                                            </SuiteButton>
                                         </>
                                     )}
                                     {lesson.type === 'webinar' && lesson.webinar?.has_replay && <Badge variant="success">{__('Replay ready')}</Badge>}
                                     {lesson.newer_video && <Badge variant="warning">{__('New version')}</Badge>}
                                     <VideoState file={lesson.type === 'video' ? lesson.file : null} />
-                                    {lesson.resources?.length > 0 && <span className="flex items-center gap-0.5 text-xs text-label-3"><Paperclip className="size-3" aria-hidden />{lesson.resources.length}</span>}
+                                    {lesson.resources?.length > 0 && <span className="flex items-center gap-0.5 text-xs text-label-3"><Paperclip stroke={1.5} className="size-3" aria-hidden />{lesson.resources.length}</span>}
                                     {lesson.duration_ms ? <span className="text-xs text-label-3">{duration(lesson.duration_ms)}</span> : null}
-                                    <Button variant="ghost" size="icon-sm" aria-label={__('Move :name up', { name: lesson.title })} disabled={index === 0 && place === 0} onClick={() => step(section, place, -1)}><ArrowUp /></Button>
-                                    <Button variant="ghost" size="icon-sm" aria-label={__('Move :name down', { name: lesson.title })} disabled={index === last && place === section.lessons.length - 1} onClick={() => step(section, place, 1)}><ArrowDown /></Button>
-                                    <Button variant="ghost" size="icon-sm" aria-label={__('Edit :name', { name: lesson.title })} onClick={() => setEditing({ lesson, section: section.id, sectionTitle: section.title })}><Pencil /></Button>
+                                    <SuiteButton variant="ghost" size="icon-sm" aria-label={__('Move :name up', { name: lesson.title })} disabled={index === 0 && place === 0} onClick={() => step(section, place, -1)}><ArrowUp size={16} stroke={1.5} aria-hidden /></SuiteButton>
+                                    <SuiteButton variant="ghost" size="icon-sm" aria-label={__('Move :name down', { name: lesson.title })} disabled={index === last && place === section.lessons.length - 1} onClick={() => step(section, place, 1)}><ArrowDown size={16} stroke={1.5} aria-hidden /></SuiteButton>
+                                    <SuiteButton variant="ghost" size="icon-sm" aria-label={__('Edit :name', { name: lesson.title })} onClick={() => setEditing({ lesson, section: section.id, sectionTitle: section.title })}><Pencil size={16} stroke={1.5} aria-hidden /></SuiteButton>
                                     <ConfirmDialog
-                                        trigger={<Button variant="ghost" size="icon-sm" aria-label={__('Delete :name', { name: lesson.title })}><Trash2 /></Button>}
+                                        trigger={<SuiteButton variant="ghost" size="icon-sm" aria-label={__('Delete :name', { name: lesson.title })}><Trash2 size={16} stroke={1.5} aria-hidden /></SuiteButton>}
                                         title={__('Delete :name?', { name: lesson.title })}
                                         description={lesson.type === 'tutorial' || lesson.type === 'simulation' ? __('The tutorial stays in your library.') : __('What this lesson holds is lost, its files too.')}
                                         confirm={__('Delete')}
@@ -928,22 +929,22 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                         <DropdownMenu>
                             {/* The trigger itself, not a Button inside it: the menu is placed from the element Radix holds. */}
                             <DropdownMenuTrigger className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-                                <Plus />{__('Add a lesson')}
+                                <Plus size={16} stroke={1.5} aria-hidden />{__('Add a lesson')}
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="start" side="bottom" className="grid w-[min(32rem,calc(100vw-2rem))] grid-cols-1 gap-0.5 p-1.5 sm:grid-cols-2">
                                 {Object.entries(types).map(([type, { label, icon: Icon }]) => (
                                     <DropdownMenuItem key={type} className="whitespace-nowrap" onSelect={() => setEditing({ lesson: { type }, section: section.id })}>
-                                        <Icon className="size-4 shrink-0" />
+                                        <Icon stroke={1.5} className="size-4 shrink-0" />
                                         <span className="truncate">{label}</span>
                                     </DropdownMenuItem>
                                 ))}
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </footer>
-                </section>
+                </Card>
             ))}
             <form
-                className="flex gap-2"
+                className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]"
                 onSubmit={async (event) => {
                     event.preventDefault();
                     const form = event.currentTarget;
@@ -951,8 +952,8 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                     form.reset();
                 }}
             >
-                <input name="title" required maxLength={120} placeholder={__('New section')} aria-label={__('New section')} className="h-9 min-w-0 flex-1 rounded-md border border-separator bg-surface px-3 text-sm" />
-                <Button type="submit" variant="outline"><Plus />{__('Add a section')}</Button>
+                <input name="title" required maxLength={120} placeholder={__('New section')} aria-label={__('New section')} className="h-9 w-full min-w-0 rounded-md border border-separator bg-surface px-3 text-sm" />
+                <SuiteButton type="submit" variant="outline"><Plus size={16} stroke={1.5} aria-hidden />{__('Add a section')}</SuiteButton>
             </form>
             {editing && (
                 <LessonDialog
@@ -1248,6 +1249,13 @@ export function Course() {
                         {course.status === 'published' && <FreshnessBadge freshness={course.freshness} />}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                    {course.sections.some(section => section.lessons.length > 0) && (
+                        <SuiteButton variant="secondary" asChild>
+                            <Link to={'/app/courses/' + course.id + '/preview'} data-testid="course-learner-preview">
+                                <Eye size={16} stroke={1.5} aria-hidden /> {__('Learner preview')}
+                            </Link>
+                        </SuiteButton>
+                    )}
                     {course.status === 'published' && (
                         <PublishVersionDialog course={course} base={base} onPublished={reload} />
                     )}

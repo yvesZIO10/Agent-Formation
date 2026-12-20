@@ -62,7 +62,7 @@ final class WebinarRelayClient
         $webinar = $ctx['webinar'];
         $widHex = strtolower(str_replace('-', '', Uuid::fromBytes($webinar['id'])->toString()));
         if (!empty($ctx['is_dry_run'])) {
-            return "wb_{$widHex}_rehearsal";
+            return "wb_{$widHex}_rehearsal" . (isset($ctx['rehearsal_id']) ? '_' . $ctx['rehearsal_id'] : '');
         }
         $scheduleMode = (string) ($webinar['schedule_mode'] ?? Webinars::SCHEDULE_EVERGREEN);
         if ($scheduleMode === Webinars::SCHEDULE_FIXED) {
@@ -145,6 +145,7 @@ final class WebinarRelayClient
         string $question,
         string $kbExcerpt = '',
         bool $force = false,
+        string $answer = '',
     ): array {
         if (!$this->isConfigured()) {
             return ['injected' => false, 'error' => 'Relais audio non configuré.'];
@@ -155,6 +156,7 @@ final class WebinarRelayClient
             'author_name' => $authorName,
             'question' => $question,
             'kb_excerpt' => $kbExcerpt,
+            'answer' => $answer,
             'force' => $force,
         ];
 

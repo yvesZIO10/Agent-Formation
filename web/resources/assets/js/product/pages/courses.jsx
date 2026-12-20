@@ -195,6 +195,12 @@ export function Courses() {
                                         fallbackSubtitle={course.subtitle}
                                         bottomRightPill={pill || null}
                                         statusDot={statusDot}
+                                        notice={course.lessons_count > 0 && (
+                                            <Button size="sm" variant="ghost" aria-label={`Aperçu apprenant · ${course.title}`}
+                                                onClick={() => navigate(`/app/courses/${course.id}/preview`)}>
+                                                <Eye size={16} stroke={1.5} /> Aperçu apprenant
+                                            </Button>
+                                        )}
                                         metaParts={[
                                             labels[course.status],
                                             course.planned_count > 0 ? `${course.planned_count} à produire` : null,

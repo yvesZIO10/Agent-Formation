@@ -467,7 +467,7 @@ export function DemoKnowledgePanel({ workspace, webinar, meta, savedMeta, setMet
                 ? meta.kb_item_ids
                 : (meta.kb_folder_id
                     ? allItems.filter((it) => it.folder_id === meta.kb_folder_id).map((it) => it.id)
-                    : allItems.map((it) => it.id));
+                    : []);
             setMeta((m) => ({ ...m, kb_folder_id: null, kb_item_ids: initialIds }));
         }
     };
@@ -507,6 +507,7 @@ export function DemoKnowledgePanel({ workspace, webinar, meta, savedMeta, setMet
                 q: testQuery.trim(),
                 kind: 'knowledge',
                 limit: 4,
+                verify_terms: true,
             };
             if (scopeMode === 'selected') {
                 payload.item_ids = Array.isArray(meta.kb_item_ids) ? meta.kb_item_ids : [];
@@ -756,8 +757,8 @@ export function DemoKnowledgePanel({ workspace, webinar, meta, savedMeta, setMet
                                                     </p>
                                                 </div>
                                             </div>
-                                            <Badge variant={it.rag_status === 'indexed' || it.rag_status === 'ready' ? 'success' : 'outline'} className="shrink-0">
-                                                {it.rag_status === 'indexed' || it.rag_status === 'ready' ? __('Indexed') : it.rag_status}
+                                            <Badge variant={it.rag_status === 'indexed' && it.chunk_count > 0 ? 'success' : 'outline'} className="shrink-0">
+                                                {it.rag_status === 'indexed' && it.chunk_count > 0 ? __('Indexed') : it.kind === 'sop' && !it.published_version ? __('Draft') : it.rag_status}
                                             </Badge>
                                         </RowTag>
                                     );
@@ -834,7 +835,7 @@ export function DemoKnowledgePanel({ workspace, webinar, meta, savedMeta, setMet
                                         <div className="flex items-center justify-between gap-2">
                                             <span className="truncate text-xs font-semibold text-label-1">{chunk.title || chunk.label}</span>
                                             <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium tabular-nums text-primary">
-                                                {Math.round(Math.min(1, chunk.score) * 100)}%
+                                                {chunk.page ? `Page ${chunk.page}` : 'Extrait'}
                                             </span>
                                         </div>
                                         <p className="line-clamp-3 whitespace-pre-line text-xs leading-relaxed text-label-2">{chunk.excerpt}</p>

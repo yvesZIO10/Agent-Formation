@@ -64,6 +64,10 @@ class WebinarRehearsalRequestHandler extends WorkspaceApi implements RequestHand
         if ($ctx === null) {
             throw new NotFoundException(param: 'wid');
         }
+        $run = $request->getQueryParams()['rehearsal'] ?? null;
+        if (!$hostLiveMode && is_string($run) && \Ramsey\Uuid\Uuid::isValid($run)) {
+            $ctx['rehearsal_id'] = str_replace('-', '', strtolower($run));
+        }
         $ctx['viewer_role'] = $this->ac->roleOf($user, $workspace)?->value;
 
         $path = $request->getUri()->getPath();

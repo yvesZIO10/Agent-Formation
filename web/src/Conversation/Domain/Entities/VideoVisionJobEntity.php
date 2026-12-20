@@ -362,6 +362,12 @@ class VideoVisionJobEntity implements WorkspaceScoped
         $this->touch();
     }
 
+    public function markMediaUnavailable(string $reason): void
+    {
+        $this->error = $reason;
+        $this->touch();
+    }
+
     public function markFailed(string $error): void
     {
         $this->status = self::STATUS_FAILED;
@@ -398,6 +404,10 @@ class VideoVisionJobEntity implements WorkspaceScoped
             'qa_score' => is_numeric($structured['overall_score'] ?? null) ? (int) $structured['overall_score'] : null,
             'qa_verdict' => is_string($structured['verdict'] ?? null) ? $structured['verdict'] : null,
             'asset_id' => $this->getAssetId(),
+            'credits_charged' => (float) $this->creditsCharged,
+            'attempts' => $this->attempts,
+            'media_status' => $this->mode !== self::MODE_TRAINING ? null
+                : ($this->getAssetId() !== null ? 'linked' : ($this->error !== null ? 'unavailable' : 'waiting')),
             'error' => $this->error,
             'created_at' => $this->createdAt->format(DateTimeInterface::ATOM),
             'updated_at' => $this->updatedAt->format(DateTimeInterface::ATOM),

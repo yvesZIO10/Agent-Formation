@@ -3,6 +3,7 @@ import { IconWaveSine as AudioLines, IconBadgeCc as Captions, IconChevronLeft as
 import { __ } from '../../base/translate';
 import { api, cn } from '../lib';
 import { Tooltip } from '../ui/tooltip';
+import { FilmColorExport } from './FilmColorExport';
 import { FilmMaking, FilmStyleOffer } from './FilmMaking';
 
 const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.Player })));
@@ -137,6 +138,12 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
     const wasReady = useRef(false);
     const filmStage = useRef(undefined);
 
+    const [reconnected, setReconnected] = useState(0);
+    useEffect(() => {
+        const refresh = () => setReconnected(n => n + 1);
+        window.addEventListener('online', refresh);
+        return () => window.removeEventListener('online', refresh);
+    }, []);
     const activeId = mediaId || request?.video?.id || null;
 
     useEffect(() => {
@@ -153,12 +160,14 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
         }
         let alive = true;
         let timer;
+        let failures = 0;
         const poll = async () => {
             try {
                 const { data } = await api('GET', `/api/workspaces/${workspace.id}/media/${activeId}`);
                 if (!alive) {
                     return;
                 }
+                failures = 0;
                 setMedia(data);
                 // A film changed stage (its scenario arrived, its making started): the platform wrote it in the thread, which reads it again.
                 const stageNow = data.film?.stage ?? null;
@@ -174,16 +183,18 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
                     wasReady.current = false;
                 }
                 const busy = Boolean(draftingTool)
+                    || ['queued', 'encoding'].includes(data.rgb_export?.status)
                     || data.status === 'processing'
                     || (data.status === 'uploading' && (!data.is_2d || data.is_film))
+                    || data.presentation?.render === 'pending'
                     || data.retouch?.status === 'pending'
                     || data.retouch?.montage === 'pending';
                 if (busy) {
                     timer = setTimeout(poll, 3000);
                 }
             } catch {
-                if (alive && draftingTool) {
-                    timer = setTimeout(poll, 3000);
+                if (alive && ++failures <= 5) {
+                    timer = setTimeout(poll, Math.min(30000, 1500 * 2 ** failures));
                 }
             }
         };
@@ -192,7 +203,7 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
             alive = false;
             clearTimeout(timer);
         };
-    }, [workspace.id, activeId, draftingTool, stamp, request?.video?.status, request?.video?.montage, request?.video?.retouch]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [workspace.id, activeId, draftingTool, stamp, reconnected, request?.video?.render, request?.video?.status, request?.video?.montage, request?.video?.retouch]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const frames = Array.isArray(media?.retouch?.frames) && media.retouch.frames.length > 0
         ? media.retouch.frames
@@ -218,6 +229,7 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
             title: media?.title || request?.video?.title || request?.prompt || 'Vidéo studio',
             status: isFailed ? 'failed' : media?.film ? (media.film.stage === 'review' ? 'review' : !media.film.working ? 'queued' : media.film.stage === 'plan' ? 'scenario' : 'making') : isRendering ? 'rendering' : isDrafting ? 'drafting' : isReady ? 'ready' : frames.length > 0 ? 'preview' : 'drafting',
             downloadUrl: isReady ? (media?.download_url || null) : null,
+            render: media?.presentation?.render,
             exports: isReady ? (media?.presentation?.exports || null) : null,
             width: media?.width || request?.video?.width || null,
             height: media?.height || request?.video?.height || null,
@@ -259,6 +271,9 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
     const specs = [
         width && height ? `${width}×${height}` : null,
         media?.fps ? `${media.fps} i/s` : null,
+        media?.presentation?.version > 0 ? `Documents v${media.presentation.version}` : null,
+        media?.montage_version > 0 ? `Montage v${media.montage_version}` : null,
+        media?.film_credits != null ? `${Number(media.film_credits).toLocaleString('fr-FR', { maximumFractionDigits: 6 })} crédits film` : null,
         duration,
         bpm ? `♪ ${bpm}` : null,
     ].filter(Boolean);
@@ -356,6 +371,18 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
                         <Suspense fallback={<div className="grid h-64 place-items-center rounded-xl bg-fill-1"><Loader2 className="size-5 animate-spin text-label-3" /></div>}>
                             <Player workspace={workspace} mediaId={activeId} layout="studio" startAt={seekMs} />
                         </Suspense>
+                        {media?.rgb_export && media.id === activeId && (
+                            <FilmColorExport
+                                key={activeId}
+                                info={media.rgb_export}
+                                workspaceId={workspace.id}
+                                mediaId={activeId}
+                                onChange={info => {
+                                    setMedia(m => m?.id === activeId ? { ...m, rgb_export: info } : m);
+                                    setReconnected(n => n + 1);
+                                }}
+                            />
+                        )}
                     </>
                 ) : media?.film && activeId ? (
                     <FilmMaking film={media.film} workspace={workspace} mediaId={activeId} onChanged={setMedia} footer={foot} />

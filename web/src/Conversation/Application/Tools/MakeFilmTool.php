@@ -131,7 +131,7 @@ final class MakeFilmTool extends TrainingTool implements ConfirmedWhen
                 throw new ToolRefusal("Ce fil n'a pas de film fini à retoucher.", 'Demande un nouveau film, sans `retouch`.');
             }
             // The same project and the same conversation of the studio: only what the brief says changes, and the film is made again.
-            $film = ['stage' => FilmJobs::MAKE, 'mode' => 'retouch', 'brief' => $brief, 'style' => $made['style'] ?? null, 'format' => $made['format'] ?? null, 'job' => $made['job'], 'session' => $made['session']];
+            $film = ['stage' => FilmJobs::MAKE, 'mode' => 'retouch', 'brief' => $brief, 'style' => $made['style'] ?? null, 'format' => $made['format'] ?? null, 'job' => $made['job'], 'session' => $made['session'], 'palette' => $made['palette'] ?? null];
         }
 
         $resolved = Studio2dProjects::ensure($this->em, $this->playback, $conversation->getWorkspace(), $user, $conversation, $title, 0, [], updateTitleIfExisting: true);

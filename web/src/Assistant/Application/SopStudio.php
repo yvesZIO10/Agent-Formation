@@ -1292,6 +1292,7 @@ MD,
                     'properties' => [
                         'text' => ['type' => 'string', 'description' => 'Le contenu, les étapes ou idées clés à transformer en schéma visuel.'],
                         'instruction' => ['type' => 'string', 'description' => 'Consigne optionnelle (ex. "4 étapes", "comparaison avant/après").'],
+                        'palette' => ['type' => 'string', 'enum' => ['brand-kit', 'ink']],
                         'archetype' => ['type' => 'string', 'enum' => VisualGeneratorService::ARCHETYPES, 'description' => 'Archétype visuel souhaité (optionnel).'],
                         'style' => ['type' => 'string', 'enum' => ['hand-drawn', 'marker', 'clean', 'editorial', 'blueprint', 'dark'], 'description' => 'Style graphique ("hand-drawn" par défaut).'],
                         'section_heading' => ['type' => 'string', 'description' => 'Section cible `##` dans un document (optionnel).'],
@@ -1468,6 +1469,22 @@ TXT;
             $summary = "Visuel « {$caption} » inséré dans « {$resolvedHeading} »";
         } elseif ($toolName === 'insert_visual_diagram') {
             $spec = $this->visualGenerator->generate($workspace, $input);
+            if (($input['palette'] ?? 'brand-kit') === 'brand-kit' && $workspace->getBrandKit()) {
+                $kit = \Workspace\Application\BrandKitExtractor::normalize($workspace->getBrandKit(), $workspace);
+                $snapshot = ['colors' => [], 'allColors' => []];
+                foreach ($kit['colors'] as $color) {
+                    $role = $color['role'];
+                    $snapshot['allColors'][] = $color['hex'];
+                    if (in_array($role, ['primary', 'secondary', 'accent'], true)) {
+                        $snapshot['colors'][] = $color['hex'];
+                    }
+                    $snapshot[$role] ??= $color['hex'];
+                }
+                if ($snapshot['colors'] !== []) {
+                    $spec['palette'] = 'brand-kit';
+                    $spec['brandKit'] = $snapshot;
+                }
+            }
             $json = json_encode($spec, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             $block = "```visual\n{$json}\n```";
             $isSlides = ($meta['layout'] ?? 'document') === 'slides';
@@ -1591,7 +1608,9 @@ TXT;
         }
 
         $role = $this->memberships->roleOf($workspace, $user);
-        $memorySummary = $this->memory->promptSummary($workspace);
+        $memorySummary = $this->memory->promptSummary($workspace)
+            . "\n" . \Workspace\Application\BrandKitExtractor::promptSummary($workspace)
+            . "\nPour la charte, utilise le Brand Kit fourni directement. Pour un schéma aux couleurs de la marque, appelle insert_visual_diagram avec palette brand-kit. N’invente aucune règle, échéance, relance ou consigne absente des sources.";
         $appliedOps = [];
         $allChanged = [];
         $profile = CapabilityProfile::sopStudio();

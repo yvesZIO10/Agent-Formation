@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\FilmStudio;
 
+use Agent\Application\FilmColorExports;
 use Agent\Application\FilmJobs;
 use Agent\Infrastructure\FilmStudioHeartbeat;
 use Option\Infrastructure\OptionResolver;
@@ -27,6 +28,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 class NextFilmRequestHandler extends FilmStudioApi implements RequestHandlerInterface
 {
     public function __construct(
+        private FilmColorExports $colors,
         private FilmJobs $films,
         private FilmStudioHeartbeat $heartbeat,
         private OptionResolver $options,
@@ -43,6 +45,10 @@ class NextFilmRequestHandler extends FilmStudioApi implements RequestHandlerInte
         $key = $this->options->resolve('option.anthropic.api_key');
         $key = is_string($key) ? trim($key) : '';
         $job = $key === '' && !$own ? null : $this->films->next();
+
+        if ($job === null && ($body['rgb'] ?? false) === true && ($rgb = $this->colors->next()) !== null) {
+            return new JsonResponse($rgb);
+        }
 
         return $job === null
             ? new EmptyResponse(StatusCode::NO_CONTENT)

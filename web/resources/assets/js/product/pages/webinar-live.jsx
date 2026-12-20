@@ -345,7 +345,21 @@ function WebinarLiveRoomInner({ dryRun = false }) {
     const apiPrefix = dryRun
         ? `/api/workspaces/${workspaceId}/webinars/${id}/rehearsal`
         : `/api/public/webinars/${encodeURIComponent(slug || '')}/live`;
-    const hostModeQuery = isHostLiveMode ? '?mode=host' : '';
+    const rehearsalKey = `demobox:rehearsal:${workspaceId}:${id}`;
+    const [previousRun] = useState(() => {
+        try { return sessionStorage.getItem(rehearsalKey); } catch { return null; }
+    });
+    const [rehearsalId] = useState(() => {
+        if (!dryRun || isHostLiveMode) return null;
+        const resume = search.get('resume');
+        return resume && resume === previousRun && /^[a-f0-9-]{36}$/.test(resume) ? resume : crypto.randomUUID();
+    });
+    useEffect(() => {
+        if (!rehearsalId || !workspaceId || search.get('resume') === rehearsalId) return;
+        try { sessionStorage.setItem(rehearsalKey, rehearsalId); } catch { /* Optional on private browsers. */ }
+    }, [rehearsalKey, rehearsalId, workspaceId, search]);
+    const hostModeQuery = isHostLiveMode ? '?mode=host' : rehearsalId ? '?rehearsal=' + rehearsalId : '';
+    const sessionQuery = rehearsalId ? hostModeQuery : '';
 
     const [room, setRoom] = useState(null);
     const [error, setError] = useState(null);
@@ -771,7 +785,11 @@ function WebinarLiveRoomInner({ dryRun = false }) {
             onQaAnsweringLive: (msg) => {
                 setQaRefreshTick((t) => t + 1);
                 if (msg?.author_name) {
-                    toast.info(__(':agent is answering :name’s question live!', { agent: agentNameRef.current, name: msg.author_name }));
+                    if (msg.spoken === true) {
+                        toast.success(__(':agent answered :name live!', { agent: agentNameRef.current, name: msg.author_name }));
+                    } else if (msg.spoken === false) {
+                        toast.info(__('Spoken reply not confirmed. The written answer is available in Q&A.'));
+                    }
                 }
             },
             onQaRefresh: () => {
@@ -833,7 +851,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
             try {
                 const res = await api('POST', `${apiPrefix}/sync${hostModeQuery}`, {
                     ...(dryRun ? {} : { token }),
-                    watched_delta_sec: firstTick ? 0 : 5,
+                    watched_delta_sec: firstTick || document.hidden ? 0 : 5,
                     current_slide: currentDeckPageRef.current,
                     phase: broadcastPhaseRef.current,
                 });
@@ -925,7 +943,9 @@ function WebinarLiveRoomInner({ dryRun = false }) {
             const answered = res?.data?.answered;
             if (answered) {
                 relayRef.current?.notifyQaUpdated();
-                toast.success(__(':agent answered :name live!', { agent: agentName, name: answered.author_name }));
+                toast.info(res.data.live_injected
+                    ? __('Written reply available. Waiting for the host to read it aloud.')
+                    : __('Written reply available in Q&A.'));
             } else {
                 toast.info(__('No pending question left to answer.'));
             }
@@ -1052,7 +1072,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
         setTurns((cur) => [...cur, optimistic]);
 
         try {
-            const res = await api('POST', `${apiPrefix}/turns`, {
+            const res = await api('POST', `${apiPrefix}/turns${sessionQuery}`, {
                 ...(dryRun ? {} : { token }),
                 kind,
                 content: text,
@@ -1069,9 +1089,10 @@ function WebinarLiveRoomInner({ dryRun = false }) {
             }
             return res;
         } catch {
+            setTurns(cur => cur.filter(t => t.id !== tempId));
             return null;
         }
-    }, [apiPrefix, applyStageCommand, dryRun, token]);
+    }, [apiPrefix, applyStageCommand, dryRun, sessionQuery, token]);
 
     const startLive = useCallback(async (attempt = 0, { force = false } = {}) => {
         if (!room?.voice_available) {
@@ -1134,6 +1155,10 @@ function WebinarLiveRoomInner({ dryRun = false }) {
             setStreamingTurn((cur) => (cur?.role === role ? null : cur));
             if (!text || (text.length < 2 && !/[0-9a-zA-ZÀ-ÿ]/.test(text))) return;
             if (role === 'assistant' && FILLER_NOISE.test(text)) return;
+            if (role === 'assistant' && text === rt.writtenReply) {
+                rt.writtenReply = null;
+                return;
+            }
             persistTurn(role === 'assistant' ? 'presenter_a' : 'participant_q', text);
             // Safety net for 1-to-1 voice calls: if user explicitly asks to cut/hang up and the voice model forgets `conclude_webinar`, hang up after its brief goodbye.
             if (role === 'user' && !isSharedWebinar && !rt.concluding && isExplicitHangUpPhrase(text)) {
@@ -1262,7 +1287,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                 for (const call of calls) {
                     let output;
                     try {
-                        const res = await api('POST', `${apiPrefix}/tools`, {
+                        const res = await api('POST', `${apiPrefix}/tools${sessionQuery}`, {
                             ...(dryRun ? {} : { token }),
                             name: call.name,
                             arguments: call.arguments || '{}',
@@ -1286,7 +1311,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                 }
             };
 
-            const asked = await api('POST', `${apiPrefix}/session`, { ...(dryRun ? {} : { token }) });
+            const asked = await api('POST', `${apiPrefix}/session${sessionQuery}`, { ...(dryRun ? {} : { token }) });
             if (rt.disposed) return;
             if (asked?.transport === 'ws_live') {
                 rt.endVoice = meterVoice(asked.voice_id, () => {
@@ -1508,7 +1533,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                 return;
             }
 
-            const answer = await api('POST', `${apiPrefix}/session`, {
+            const answer = await api('POST', `${apiPrefix}/session${sessionQuery}`, {
                 ...(dryRun ? {} : { token }),
                 sdp: rawSdp,
             });
@@ -1565,17 +1590,21 @@ function WebinarLiveRoomInner({ dryRun = false }) {
         if (!q || sendingChat) return;
         const voiceActive = liveState === 'listening' || liveState === 'speaking' || liveState === 'working';
         setSendingChat(true);
-        if (!voiceActive) {
-            setAwaitingTextReply(true);
-        }
+        const wantsHangUp = voiceActive && !isSharedWebinar && isExplicitHangUpPhrase(q);
+        if (!wantsHangUp) setAwaitingTextReply(true);
         try {
-            transportRef.current?.flushAll?.();
+            // A typed message must not split an ongoing spoken introduction in two.
+            if (!voiceActive) transportRef.current?.flushAll?.();
             setChatText('');
             setRailTab('chat');
-            await persistTurn('participant_q', q, { requestReply: !voiceActive });
+            const answer = await persistTurn('participant_q', q, { requestReply: !wantsHangUp });
+            if (!answer) {
+                setChatText(current => current || q);
+                toast.error('Envoi non confirmé. Vérifiez les échanges avant de réessayer.');
+                return;
+            }
             viewportRef.current?.scrollToBottom?.(true);
             if (voiceActive) {
-                const wantsHangUp = !isSharedWebinar && isExplicitHangUpPhrase(q);
                 const rt = transportRef.current;
                 if (wantsHangUp && rt && !rt.disposed && !rt.concluding) {
                     rt.userHangupRequested = true;
@@ -1586,14 +1615,13 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                         }
                     }, 6000);
                 }
+                if (rt && answer.reply?.content) rt.writtenReply = answer.reply.content.trim().replace(/\s+/g, ' ');
                 sendDc({
                     type: 'session.commentary.append',
                     delegation_id: null,
                     content: (wantsHangUp
                         ? `Le participant demande de couper/raccrocher la session (« ${q} ») : dis une courte phrase d'au revoir chaleureuse et appelle IMMÉDIATEMENT conclude_webinar.`
-                        : (roomAgentMode === 'onboarding'
-                            ? `Question écrite par l'apprenant pendant l'onboarding : ${q} — Réponds clairement et pédagogiquement depuis la base de connaissances puis poursuis l'étape en cours.`
-                            : `Message écrit par le prospect pendant la démo : ${q} — Réponds clairement et brièvement en t'appuyant sur la base de connaissances puis poursuis la démo.`)).slice(0, 1400),
+                        : `Réponse écrite déjà affichée dans le chat. À la fin de ta phrase, lis-la exactement une fois sans la reformuler ni exécuter de nouvelle action : ${answer.reply?.content || 'La réponse est indisponible.'}`).slice(0, 1400),
                 });
             }
         } finally {
@@ -1635,7 +1663,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
         const stepTitle = stepObj.title || __('current step');
         setHandoverStep(null);
         try {
-            const res = await api('POST', `${apiPrefix}/tools`, {
+            const res = await api('POST', `${apiPrefix}/tools${sessionQuery}`, {
                 ...(dryRun ? {} : { token }),
                 name: 'complete_onboarding_step',
                 arguments: { step_id: stepId, title: stepTitle, status: 'completed' },
@@ -1671,7 +1699,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
         }
         stopLive();
         try {
-            const res = await api('POST', `${apiPrefix}/tools`, {
+            const res = await api('POST', `${apiPrefix}/tools${sessionQuery}`, {
                 ...(dryRun ? {} : { token }),
                 name: 'conclude_webinar',
                 arguments: {
@@ -1959,6 +1987,12 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                     <ArrowLeft className="size-4" />{__('Studio')}
                                 </Link>
                             </Button>
+                        )}
+                        {rehearsalId && previousRun && previousRun !== rehearsalId && !search.get('resume') && (
+                            <Button size="sm" variant="ghost" onClick={() => {
+                                sessionStorage.setItem(rehearsalKey, previousRun);
+                                window.location.assign(`${window.location.pathname}?resume=${previousRun}`);
+                            }}>Reprendre les échanges précédents</Button>
                         )}
                         {room.company?.logo_url && !logoFailed ? (
                             <img
@@ -2744,7 +2778,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                                         <div className="min-w-0 flex-1">
                                                             <div className="flex flex-wrap items-center gap-1.5">
                                                                 <span className="font-semibold text-label-1">{q.author_name}</span>
-                                                                {isAnswered && <Badge variant="success" className="h-4 px-1.5 text-[10px]">{__('Answered')}</Badge>}
+                                                                {isAnswered && <Badge variant="success" className="h-4 px-1.5 text-[10px]">{__('Written reply')}</Badge>}
                                                                 {q.merged_count > 0 && (
                                                                     <span className="text-[10px] text-label-3">
                                                                         · {__('+:n similar', { n: q.merged_count })}

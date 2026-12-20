@@ -906,8 +906,8 @@ final class Webinars
             $leftAt = self::ts($r['left_at']);
             $ctaAt = self::ts($r['cta_clicked_at']);
             $durFromBounds = ($attendedAt !== null && $leftAt !== null && $leftAt > $attendedAt) ? ($leftAt - $attendedAt) : 0;
-            $watchSec = max($durFromBounds, (int) ($r['watch_seconds'] ?? 0));
-            $dur = $watchSec;
+            $watchSec = max(0, (int) ($r['watch_seconds'] ?? 0));
+            $dur = max($durFromBounds, $watchSec);
             $maxSlideSeen = (int) ($r['max_slide_seen'] ?? 0);
             $stayedQa = !empty($r['stayed_for_qa']);
             if ($attendedAt !== null && $maxSlideSeen === 0 && $deckPageCount > 0) {

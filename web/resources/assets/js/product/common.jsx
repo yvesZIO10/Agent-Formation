@@ -52,7 +52,7 @@ export function useListTools({ text, title = (item) => item.title ?? item.name ?
             />
         </div>
     );
-    return { apply, tools, searching: words.length > 0 };
+    return { apply, tools, query, sort, searching: words.length > 0 };
 }
 
 export function PageHeader({ title, description, actions, children }) {

@@ -1,11 +1,14 @@
-import { useState } from 'react';
-import { IconMovie as Film, IconSparkles as Sparkles, IconTrash as Trash2 } from '@tabler/icons-react';
+import { lazy, Suspense, useRef, useState } from 'react';
+import { IconMovie as Film, IconPlayerPlay, IconSparkles as Sparkles, IconTrash as Trash2 } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { ConfirmDialog, EmptyState, LoadError, Loading } from '../common';
 import { api, cn, useResource } from '../lib';
 import { ArtifactCard } from '../ui/artifact-card';
+import { Button } from '../ui/button';
 import { IconButton } from '../ui/icon-button';
 import { SearchField } from '../ui/input';
+
+const StylePreview = lazy(() => import('../visuals/style-motion/StylePreview'));
 
 export const CREATE_STYLE_PROMPT = "Crée un style de film propre à mon entreprise. Je pars de [un style existant, ou d'une page blanche]. Voici le style que je veux : ";
 
@@ -19,7 +22,13 @@ const filmPrompt = (style, own) => (own
  * line under it, same actions on hover. A click writes the request, which the creator completes; `onPick` gets the
  * prompt and the style.
  */
-function FilmStyleGrid({ styles, company = [], query = '', limit = null, withCreate = false, onPick, onDelete = null, className }) {
+function FilmStyleGrid({ styles, previews = null, company = [], query = '', limit = null, withCreate = false, onPick, onDelete = null, className }) {
+    const [playing, setPlaying] = useState(null);
+    const trigger = useRef(null);
+    const close = () => {
+        setPlaying(null);
+        trigger.current?.focus({ preventScroll: true });
+    };
     const q = query.trim().toLowerCase();
     const own = company.filter((s) => !q || `${s.name} entreprise`.toLowerCase().includes(q));
     const library = styles.filter((s) => !q || `${s.name} ${s.name_en} ${s.category}`.toLowerCase().includes(q));
@@ -34,54 +43,72 @@ function FilmStyleGrid({ styles, company = [], query = '', limit = null, withCre
         return <EmptyState icon={Film} title="Aucun style ne correspond">Essayez un autre mot-clé.</EmptyState>;
     }
     return (
-        <ul className={cn('grid w-full min-w-0 grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3', className)} data-testid="film-style-grid">
-            {withCreate && !q && (
-                <li>
-                    <ArtifactCard
-                        variant="media"
-                        title="Créer mon style"
-                        fallbackIcon={Sparkles}
-                        fallbackSubtitle="Un style propre à votre entreprise"
-                        metaParts={["À partir d'un style ou d'une page blanche"]}
-                        onClick={() => onPick?.(CREATE_STYLE_PROMPT, null)}
-                        testId="film-style-create"
-                    />
-                </li>
+        <>
+            <ul className={cn('grid w-full min-w-0 grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3', className)} data-testid="film-style-grid">
+                {withCreate && !q && (
+                    <li>
+                        <ArtifactCard
+                            variant="media"
+                            title="Créer mon style"
+                            fallbackIcon={Sparkles}
+                            fallbackSubtitle="Un style propre à votre entreprise"
+                            metaParts={["À partir d'un style ou d'une page blanche"]}
+                            onClick={() => onPick?.(CREATE_STYLE_PROMPT, null)}
+                            testId="film-style-create"
+                        />
+                    </li>
+                )}
+                {shown.map((s) => (
+                    <li key={`${s.own ? 'own' : 'lib'}-${s.slug}`}>
+                        <ArtifactCard
+                            variant="media"
+                            title={s.name}
+                            posterUrl={s.poster}
+                            fallbackIcon={Film}
+                            metaParts={[s.category]}
+                            notice={previews && (
+                                <Button variant="ghost" size="sm" data-testid={`film-preview-${s.slug}`}
+                                    onClick={event => { trigger.current = event.currentTarget; setPlaying(s); }}>
+                                    <IconPlayerPlay size={15} stroke={1.5} aria-hidden="true" />
+                                    {Object.hasOwn(previews, s.slug) ? 'Voir un extrait de l’espace' : 'Voir l’animation'}
+                                </Button>
+                            )}
+                            statusDot={s.own ? 'primary' : null}
+                            hoverBadge="Faire un film dans ce style"
+                            onClick={() => onPick?.(filmPrompt(s, s.own), s)}
+                            testId={`film-style-${s.slug}`}
+                            actions={s.own && onDelete ? (
+                                <ConfirmDialog
+                                    title={`Supprimer le style « ${s.name} » ?`}
+                                    description="Il disparaît de vos styles de film et ne pourra plus servir à de nouveaux films. Les films déjà faits dans ce style restent."
+                                    confirm="Supprimer le style"
+                                    onConfirm={() => onDelete(s)}
+                                    trigger={(
+                                        <IconButton
+                                            size="xs"
+                                            label={`Supprimer le style ${s.name}`}
+                                            data-testid={`film-style-delete-${s.slug}`}
+                                            className="bg-surface/90 shadow-xs backdrop-blur-sm hover:bg-surface"
+                                        >
+                                            <Trash2 />
+                                        </IconButton>
+                                    )}
+                                />
+                            ) : null}
+                        />
+                    </li>
+                ))}
+            </ul>
+            {playing && (
+                <Suspense fallback={<Loading />}>
+                    <StylePreview style={playing} excerpt={previews[playing.slug]} onClose={close}
+                        onChoose={() => {
+                            close();
+                            onPick?.(filmPrompt(playing, playing.own), playing);
+                        }} />
+                </Suspense>
             )}
-            {shown.map((s) => (
-                <li key={`${s.own ? 'own' : 'lib'}-${s.slug}`}>
-                    <ArtifactCard
-                        variant="media"
-                        title={s.name}
-                        posterUrl={s.poster}
-                        fallbackIcon={Film}
-                        metaParts={[s.category]}
-                        statusDot={s.own ? 'primary' : null}
-                        hoverBadge="Faire un film dans ce style"
-                        onClick={() => onPick?.(filmPrompt(s, s.own), s)}
-                        testId={`film-style-${s.slug}`}
-                        actions={s.own && onDelete ? (
-                            <ConfirmDialog
-                                title={`Supprimer le style « ${s.name} » ?`}
-                                description="Il disparaît de vos styles de film et ne pourra plus servir à de nouveaux films. Les films déjà faits dans ce style restent."
-                                confirm="Supprimer le style"
-                                onConfirm={() => onDelete(s)}
-                                trigger={(
-                                    <IconButton
-                                        size="xs"
-                                        label={`Supprimer le style ${s.name}`}
-                                        data-testid={`film-style-delete-${s.slug}`}
-                                        className="bg-surface/90 shadow-xs backdrop-blur-sm hover:bg-surface"
-                                    >
-                                        <Trash2 />
-                                    </IconButton>
-                                )}
-                            />
-                        ) : null}
-                    />
-                </li>
-            ))}
-        </ul>
+        </>
     );
 }
 
@@ -113,8 +140,8 @@ export function HomeFilmStyles({ workspace, onPick }) {
 /** The tab « Styles de film » of Inspiration: the styles of the film studio, with a filter. */
 export function FilmStyleGallery({ workspace, onApplyPrompt }) {
     const { data, error, loading, reload } = useResource(
-        () => api('GET', `/api/workspaces/${workspace.id}/style-references`),
-        `style-refs-${workspace.id}`,
+        () => api('GET', `/api/workspaces/${workspace.id}/style-references?previews=1`),
+        `style-previews-${workspace.id}`,
     );
     const [query, setQuery] = useState('');
     const remove = async (style) => {
@@ -132,8 +159,9 @@ export function FilmStyleGallery({ workspace, onApplyPrompt }) {
         <div className="grid gap-4" data-testid="film-style-gallery">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="max-w-[60ch] text-sm text-label-2">
-                    Choisissez un style : l&apos;atelier écrit le scénario, vous le validez, puis il réalise le film entier.
-                    Comptez de une à plusieurs heures ; les styles 3D sont les plus longs.
+                    Choisissez un style et validez le scénario avant le rendu. La 3D peut demander plusieurs heures.
+                    <span className="block">Estimations pour le film seul · {(data?.film_estimates || []).map(({ seconds, credits }) =>
+                        `${seconds} s ≈ ${credits == null ? 'tarif indisponible' : credits.toLocaleString('fr-FR') + ' crédits'}`).join(' · ')}</span>
                 </p>
                 <SearchField
                     className="sm:w-64"
@@ -148,6 +176,7 @@ export function FilmStyleGallery({ workspace, onApplyPrompt }) {
                 styles={data?.film_styles || []}
                 company={data?.company_film_styles || []}
                 query={query}
+                previews={data?.film_previews}
                 withCreate
                 onDelete={remove}
                 onPick={(prompt) => onApplyPrompt?.(prompt, { sendImmediately: false })}

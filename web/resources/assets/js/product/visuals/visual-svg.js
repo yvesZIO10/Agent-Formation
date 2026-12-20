@@ -520,7 +520,7 @@ export function renderVisualSvgString(rawSpec, { transparentBg = false, darkUi =
             : '';
 
         const badgeG = nd.metric
-            ? `<g><rect x="${nd.x + nd.w - 38}" y="${nd.y + 10}" width="28" height="22" rx="11" fill="${nd.accent}20" /><text x="${nd.x + nd.w - 24}" y="${nd.y + 25}" text-anchor="middle" fill="${nd.accent}" font-family="${escapeXml(style.bodyFont)}" font-size="11" font-weight="700">${escapeXml(nd.metric.slice(0, 4))}</text></g>`
+            ? `<g><rect x="${nd.x + nd.w - 58}" y="${nd.y + 10}" width="48" height="22" rx="11" fill="${nd.accent}20" /><text x="${nd.x + nd.w - 34}" y="${nd.y + 25}" text-anchor="middle" fill="${nd.accent}" font-family="${escapeXml(style.bodyFont)}" font-size="11" font-weight="700">${escapeXml(nd.metric.slice(0, 6))}</text></g>`
             : '';
 
         const labels = nd.labelLines.map((ln, li) => (

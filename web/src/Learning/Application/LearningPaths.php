@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Learning\Application;
 
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 use Learning\Domain\Entities\CourseEntity;
@@ -24,6 +25,7 @@ class LearningPaths
         private EntityManagerInterface $em,
         private Courses $courses,
         private Catalogue $catalogue,
+        private PathEnrollments $enrollments,
     ) {
     }
 
@@ -65,6 +67,20 @@ class LearningPaths
      */
     public function edit(LearningPathEntity $path, array $changes): array
     {
+        $this->em->getConnection()->transactional(function () use ($path, $changes): void {
+            $this->em->refresh($path, LockMode::PESSIMISTIC_WRITE);
+            $this->applyChanges($path, $changes);
+        });
+
+        return $this->view($path);
+    }
+
+    /** @param array<string,mixed> $changes */
+    private function applyChanges(LearningPathEntity $path, array $changes): void
+    {
+        $before = [$path->getTitle(), $path->getDescription(), $path->isOrdered()];
+        $wasPublished = $path->getStatus() === LearningPathEntity::PUBLISHED;
+        $hadEdition = $path->getPublishedAt() !== null;
         if (array_key_exists('title', $changes)) {
             $path->entitle(is_string($changes['title']) ? $changes['title'] : '');
         }
@@ -96,9 +112,38 @@ class LearningPaths
                 $path->withdraw($status === LearningPathEntity::ARCHIVED);
             }
         }
+        if ($path->getStatus() === LearningPathEntity::PUBLISHED && $hadEdition
+            && (!$wasPublished || $before !== [$path->getTitle(), $path->getDescription(), $path->isOrdered()])) {
+            $path->nextRevision();
+        }
         $this->em->flush();
+        if (!$wasPublished && $path->getStatus() === LearningPathEntity::PUBLISHED) {
+            $this->enrollments->recognisePriorStudy($path);
+        }
+    }
 
-        return $this->view($path);
+    /** @param array<mixed> $ids */
+    public function publicationIssue(WorkspaceEntity $workspace, array $ids): ?string
+    {
+        if ($ids === [] || count($ids) > LearningPathEntity::COURSES_MAX) {
+            return 'Choisissez entre 1 et ' . LearningPathEntity::COURSES_MAX . ' formations.';
+        }
+        $seen = [];
+        foreach ($ids as $id) {
+            $course = is_string($id) ? $this->courses->find(CourseEntity::class, $id, $workspace) : null;
+            if (!$course) {
+                return 'Une formation du parcours est introuvable.';
+            }
+            if (isset($seen[(string) $course->getId()])) {
+                return 'Une formation ne peut apparaître deux fois dans le parcours.';
+            }
+            $seen[(string) $course->getId()] = true;
+            if ($course->getStatus() !== CourseEntity::PUBLISHED) {
+                return 'Publiez d’abord la formation « ' . $course->getTitle() . ' » ou retirez-la du parcours.';
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -132,15 +177,31 @@ class LearningPaths
         if ($path->getStatus() === LearningPathEntity::PUBLISHED && $courses === []) {
             throw new InvalidArgumentException('A published path keeps one course at least.');
         }
-        foreach ($this->items($path) as $item) {
-            $this->em->remove($item);
-        }
-        $this->em->flush();
-        foreach ($courses as $rank => $course) {
-            $this->em->persist(new LearningPathItemEntity($path, $course, $rank));
-        }
-        $path->touch();
-        $this->em->flush();
+        $this->em->getConnection()->transactional(function () use ($path, $courses): void {
+            $this->em->refresh($path, LockMode::PESSIMISTIC_WRITE);
+            $items = $this->items($path);
+            if (array_map(static fn(LearningPathItemEntity $item) => $item->getCourse(), $items) === $courses) {
+                return;
+            }
+            if ($path->getStatus() === LearningPathEntity::PUBLISHED) {
+                if (!$courses || array_filter($courses, static fn(CourseEntity $c): bool => $c->getStatus() !== CourseEntity::PUBLISHED)) {
+                    throw new InvalidArgumentException('A published path needs published courses.');
+                }
+                $path->nextRevision();
+            }
+            foreach ($items as $item) {
+                $this->em->remove($item);
+            }
+            $this->em->flush();
+            foreach ($courses as $rank => $course) {
+                $this->em->persist(new LearningPathItemEntity($path, $course, $rank));
+            }
+            $path->touch();
+            $this->em->flush();
+            if ($path->getStatus() === LearningPathEntity::PUBLISHED) {
+                $this->enrollments->recognisePriorStudy($path);
+            }
+        });
 
         return $this->view($path);
     }
@@ -181,8 +242,10 @@ class LearningPaths
     {
         $mine = $this->mine($user);
 
+        $editions = $this->enrollments->forLearner($user);
+
         return array_values(array_map(
-            fn(LearningPathEntity $path): array => $this->learnerView($path, $mine, false),
+            fn(LearningPathEntity $path): array => $this->learnerView($path, $mine, false, $editions[(string) $path->getId()] ?? null),
             $this->em->getRepository(LearningPathEntity::class)->findBy(['status' => LearningPathEntity::PUBLISHED], ['publishedAt' => 'DESC', 'id.value' => 'DESC']),
         ));
     }
@@ -203,32 +266,52 @@ class LearningPaths
      */
     public function follow(LearningPathEntity $path, UserEntity $user): array
     {
-        return $this->learnerView($path, $this->mine($user), true);
+        $edition = $this->enrollments->forLearner($user, $path->getWorkspace())[(string) $path->getId()] ?? null;
+
+        return $this->learnerView($path, $this->mine($user), true, $edition);
     }
 
     /**
      * @param array<string,array<string,mixed>> $mine the catalogue of the person, by course
      * @return array<string,mixed>
      */
-    private function learnerView(LearningPathEntity $path, array $mine, bool $withCourses): array
+    private function learnerView(LearningPathEntity $path, array $mine, bool $withCourses, ?array $edition): array
     {
-        // Whether a course is closed comes from the catalogue: the order of a path holds everywhere.
-        $courses = array_values(array_filter(array_map(
-            static fn(CourseEntity $course): ?array => $mine[(string) $course->getId()] ?? null,
-            $this->coursesOf($path),
-        )));
-        $done = count(array_filter($courses, static fn(array $c): bool => (bool) $c['completed']));
+        $courses = [];
+        $requirements = $edition['courses'] ?? null;
+        if ($requirements !== null) {
+            foreach ($requirements as $rank => $required) {
+                if (isset($mine[$required['id']])) {
+                    // Only safe metadata is frozen. Keep fresh media URLs, current access and ratings.
+                    $courses[] = ['position' => $rank + 1] + $required + $mine[$required['id']];
+                }
+            }
+        } else {
+            foreach ($this->coursesOf($path) as $course) {
+                if (isset($mine[(string) $course->getId()])) {
+                    $courses[] = $mine[(string) $course->getId()];
+                }
+            }
+        }
+
+        $program = $requirements ?? $courses;
+        $done = count(array_filter($program, static fn(array $c): bool => (bool) $c['completed']));
+        $completed = $program !== [] && $done === count($program);
         $view = [
             'id' => (string) $path->getId(),
-            'title' => $path->getTitle(),
-            'description' => $path->getDescription(),
-            'ordered' => $path->isOrdered(),
-            'courses_count' => count($courses),
+            'title' => $edition['title'] ?? $path->getTitle(),
+            'description' => $edition === null ? $path->getDescription() : $edition['description'],
+            'ordered' => $edition['ordered'] ?? $path->isOrdered(),
+            'version_number' => $edition['version_number'] ?? $path->getRevision(),
+            'pinned' => $edition !== null,
+            'unavailable_count' => count($program) - count($courses),
+            'courses_count' => count($program),
             'courses_done' => $done,
-            'duration_ms' => array_sum(array_map(static fn(array $c): int => (int) $c['duration_ms'], $courses)),
+            'duration_ms' => array_sum(array_column($program, 'duration_ms')),
             'poster_url' => $courses[0]['poster_url'] ?? null,
-            'started' => array_filter($courses, static fn(array $c): bool => (bool) $c['enrolled']) !== [],
-            'completed' => $courses !== [] && $done === count($courses),
+            'started' => $edition !== null || array_filter($courses, static fn(array $c): bool => (bool) $c['enrolled']) !== [],
+            'completed' => $completed,
+            'completed_at' => $completed && $edition !== null ? max(array_column($program, 'completed_at')) : null,
             'course_ids' => array_column($courses, 'id'),
         ];
 
@@ -257,6 +340,7 @@ class LearningPaths
             'title' => $path->getTitle(),
             'description' => $path->getDescription(),
             'ordered' => $path->isOrdered(),
+            'version_number' => $path->getRevision(),
             'status' => $path->getStatus(),
             'courses_count' => count($courses),
             'duration_ms' => array_sum(array_map(static fn(array $c): int => (int) $c['duration_ms'], $courses)),

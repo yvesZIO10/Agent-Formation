@@ -237,7 +237,7 @@ final class BrandKitExtractor
      *
      * @return array<string,mixed>
      */
-    public function extractFromWebsite(WorkspaceEntity $workspace, string $rawUrl): array
+    public function extractFromWebsite(WorkspaceEntity $workspace, string $rawUrl, bool $preview = false): array
     {
         $url = self::normalizeUrl($rawUrl);
         if ($url === null) {
@@ -339,7 +339,7 @@ final class BrandKitExtractor
             'custom_elements' => $synthesized['custom_elements'],
         ];
 
-        return $this->mergeIntoWorkspace($workspace, $extracted);
+        return $this->mergeIntoWorkspace($workspace, $extracted, $preview);
     }
 
     /**
@@ -347,7 +347,7 @@ final class BrandKitExtractor
      *
      * @return array<string,mixed>
      */
-    public function extractFromDocument(WorkspaceEntity $workspace, string $filename, string $bytes): array
+    public function extractFromDocument(WorkspaceEntity $workspace, string $filename, string $bytes, bool $preview = false): array
     {
         $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
         $text = '';
@@ -421,7 +421,7 @@ final class BrandKitExtractor
             'custom_elements' => $synthesized['custom_elements'],
         ];
 
-        return $this->mergeIntoWorkspace($workspace, $extracted);
+        return $this->mergeIntoWorkspace($workspace, $extracted, $preview);
     }
 
     /**
@@ -497,7 +497,7 @@ final class BrandKitExtractor
      * @param array<string,mixed> $extracted
      * @return array<string,mixed>
      */
-    private function mergeIntoWorkspace(WorkspaceEntity $workspace, array $extracted): array
+    private function mergeIntoWorkspace(WorkspaceEntity $workspace, array $extracted, bool $preview): array
     {
         $current = self::normalize($workspace->getBrandKit(), $workspace);
 
@@ -587,7 +587,9 @@ final class BrandKitExtractor
             'updated_at' => (new DateTimeImmutable())->format(DATE_ATOM),
         ], $workspace);
 
-        $workspace->setBrandKit($merged);
+        if (!$preview) {
+            $workspace->setBrandKit($merged);
+        }
 
         return $merged;
     }

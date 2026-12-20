@@ -72,12 +72,48 @@ function makeId() {
         : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+function PaletteAudit({ colors }) {
+    const [result, setResult] = useState(null);
+    const [busy, setBusy] = useState(false);
+    const check = async (event) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        event.target.value = '';
+        setBusy(true);
+        setResult(null);
+        try {
+            const { samplePalette } = await import('./palette-audit');
+            setResult({ name: file.name, frames: await samplePalette(file, colors) });
+        } catch { setResult({ name: 'Lecture impossible. Essayez un PNG, un PDF non protégé, un MP4 ou un WebM compatible.' }); }
+        finally { setBusy(false); }
+    };
+    return (
+        <div className="grid gap-2 text-sm">
+            <label className="grid gap-2">Vérifier les couleurs sur une capture, un PDF ou un film
+                <input type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,application/pdf" disabled={busy} onChange={check} />
+            </label>
+            <p className="text-xs text-label-2">Analyse locale de 10 pages ou 3 images maximum. Une teinte voisine peut venir de la compression. Une correspondance ponctuelle ne garantit pas tout le style.</p>
+            <div role="status">{busy ? 'Analyse en cours…' : result?.name}</div>
+            {result?.frames?.map(({ label, colors: matches }) => (
+                <details key={label}>
+                    <summary className="cursor-pointer">{label} · Couleurs exactes {matches.filter(m => m.exact).length}/{matches.length}</summary>
+                    {matches.map(({ hex, nearest, exact, delta }, index) => (
+                        <p key={index}>{hex} · {exact ? `${exact} pixels exacts` : delta <= 12 ? `teinte proche ${nearest}` : 'absente de l’échantillon'}</p>
+                    ))}
+                </details>
+            ))}
+        </div>
+    );
+}
+
 /** Arcade-inspired Brand Kit extraction dialog built strictly with DemoBox Dialog, Button, Input & semantic tokens. */
 function BrandSetupModal({ open, onOpenChange, workspaceId, initialTab = 'website', onExtracted }) {
     const [tab, setTab] = useState(initialTab);
     const [url, setUrl] = useState('');
     const [authorized, setAuthorized] = useState(true);
     const [docFile, setDocFile] = useState(null);
+    const [preview, setPreview] = useState(null);
+    const [saving, setSaving] = useState(false);
     const [extracting, setExtracting] = useState(false);
     const [stepIdx, setStepIdx] = useState(0);
     const [error, setError] = useState(null);
@@ -86,6 +122,7 @@ function BrandSetupModal({ open, onOpenChange, workspaceId, initialTab = 'websit
     useEffect(() => {
         if (open) {
             setTab(initialTab);
+            setPreview(null);
             setError(null);
             setExtracting(false);
             setStepIdx(0);
@@ -123,14 +160,27 @@ function BrandSetupModal({ open, onOpenChange, workspaceId, initialTab = 'websit
         try {
             let res;
             if (tab === 'website') {
-                res = await api('POST', `/api/workspaces/${workspaceId}/brand-kit/extract`, { url: url.trim() });
+                res = await api('POST', `/api/workspaces/${workspaceId}/brand-kit/extract?preview=1`, { url: url.trim() });
             } else {
                 const form = new FormData();
                 form.append('file', docFile, docFile.name);
-                res = await upload(`/api/workspaces/${workspaceId}/brand-kit/extract`, form);
+                res = await upload(`/api/workspaces/${workspaceId}/brand-kit/extract?preview=1`, form);
             }
             setStepIdx(EXTRACT_STEPS_WEB.length - 1);
-            await new Promise((r) => setTimeout(r, 320));
+            setPreview(res.data);
+            setExtracting(false);
+        } catch (err) {
+            setError(humanError(err));
+            setExtracting(false);
+        }
+    };
+
+    const applyPreview = async () => {
+        if (!preview || saving) return;
+        setSaving(true);
+        setError(null);
+        try {
+            const res = await api('PATCH', `/api/workspaces/${workspaceId}/brand-kit`, preview);
             onExtracted?.(res.data);
             toast.success('Brand Kit extrait et mis à jour.');
             setUrl('');
@@ -138,23 +188,44 @@ function BrandSetupModal({ open, onOpenChange, workspaceId, initialTab = 'websit
             onOpenChange(false);
         } catch (err) {
             setError(humanError(err));
-            setExtracting(false);
+        } finally {
+            setSaving(false);
         }
     };
 
     const steps = tab === 'pdf' ? EXTRACT_STEPS_PDF : EXTRACT_STEPS_WEB;
 
     return (
-        <Dialog open={open} onOpenChange={(next) => !extracting && onOpenChange(next)}>
+        <Dialog open={open} onOpenChange={(next) => !extracting && !saving && onOpenChange(next)}>
             <DialogContent
-                title={extracting ? 'Extraction de votre marque' : 'Configurez votre marque'}
-                description={extracting
+                title={preview ? 'Vérifier le Brand Kit proposé' : extracting ? 'Extraction de votre marque' : 'Configurez votre marque'}
+                description={preview ? "Voici le résultat de la fusion. La charte actuelle reste en place jusqu’à votre validation." : extracting
                     ? 'DemoBox analyse votre source pour assembler couleurs, typographies et voix éditoriale.'
                     : 'Indiquez votre site web ou importez votre charte graphique (PDF) pour alimenter automatiquement votre Brand Kit.'}
                 className="max-w-lg"
                 data-testid="brand-kit-setup-dialog"
             >
-                {extracting ? (
+                {preview ? (
+                    <div className="grid gap-4">
+                        <div className="grid max-h-[50dvh] gap-3 overflow-y-auto">
+                            <div className="flex flex-wrap gap-2">
+                                {preview.colors.map((color) => (
+                                    <span key={color.id || color.hex} className="flex items-center gap-1 text-sm">
+                                        <span className="size-4 rounded-full" style={{ backgroundColor: color.hex }} />
+                                        {color.name} {color.hex}
+                                    </span>
+                                ))}
+                            </div>
+                            <p className="text-sm">{preview.logos.length} logo(s) · {preview.fonts.map(f => f.family).join(', ') || 'Aucune typographie'}</p>
+                            {[preview.messaging.summary, preview.messaging.voice, preview.messaging.audience].filter(Boolean).map((line, i) => <p key={i} className="text-sm">{line}</p>)}
+                            {error && <p role="alert">{error}</p>}
+                        </div>
+                        <div className="flex justify-end gap-2">
+                            <Button variant="ghost" disabled={saving} onClick={() => onOpenChange(false)}>Annuler</Button>
+                            <Button busy={saving} onClick={applyPreview}>Appliquer à l’espace</Button>
+                        </div>
+                    </div>
+                ) : extracting ? (
                     <div className="grid gap-5 py-2" data-testid="brand-kit-extracting">
                         <ul className="grid gap-3">
                             {steps.map((label, i) => {
@@ -859,7 +930,8 @@ export function BrandKitPage() {
                         <Card className="grid gap-6 p-5 sm:p-6" data-testid="brand-kit-colors">
                             <div>
                                 <h2 className="text-base font-semibold text-label-1">Palette de couleurs</h2>
-                                <p className="mt-1 text-sm text-muted-foreground">Couleurs exactes injectées dans vos vidéos, diapositives et documents.</p>
+                                <p className="mt-1 text-sm text-muted-foreground">Couleurs de référence pour les vidéos, diapositives et documents.</p>
+                                {current.colors.length > 0 && <PaletteAudit key={JSON.stringify(current.colors)} colors={current.colors} />}
                             </div>
 
                             {current.colors.length > 0 && (

@@ -11,6 +11,7 @@ use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Domain\Entities\TutorialReplayEntity;
 use Agent\Domain\ValueObjects\TrainingSoftware;
 use Agent\Infrastructure\MediaStore;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
@@ -43,18 +44,41 @@ class Library
      *
      * @return list<array<string,mixed>>
      */
-    public function items(): array
+    public function items(?int $limit = null, int $offset = 0, bool $sign = true): array
     {
-        $videos = $this->em->getRepository(MediaAssetEntity::class)
-            ->findBy(['status' => MediaAssetEntity::READY, 'reviewStatus' => null], ['createdAt' => 'DESC', 'id.value' => 'DESC']);
+        // Apply the same workspace filter to both aliases and hydrate only the latest eligible render.
+        $newer = $this->em->createQueryBuilder()->select('1')->from(MediaAssetEntity::class, 'n')
+            ->where('n.trainingRequest = v.trainingRequest AND n.status = :ready AND n.reviewStatus IS NULL')
+            ->andWhere('n.createdAt > v.createdAt OR (n.createdAt = v.createdAt AND n.id.value > v.id.value)');
+        $videos = $this->em->createQueryBuilder()->select('v', 'r')->from(MediaAssetEntity::class, 'v')
+            ->join('v.trainingRequest', 'r')
+            ->where('v.status = :ready AND v.reviewStatus IS NULL')
+            ->andWhere('NOT EXISTS (' . $newer->getDQL() . ')')
+            ->setParameter('ready', MediaAssetEntity::READY)
+            ->orderBy('v.createdAt', 'DESC')->addOrderBy('v.id.value', 'DESC')
+            ->setFirstResult(max(0, $offset))->setMaxResults($limit)
+            ->getQuery()->getResult();
+        return $this->views($videos, $sign);
+    }
+
+    /** @param list<MediaAssetEntity> $videos */
+    private function views(array $videos, bool $sign = true): array
+    {
+        if ($videos === []) {
+            return [];
+        }
+        $scope = ['trainingRequest' => array_map(
+            static fn(MediaAssetEntity $video) => $video->getTrainingRequest(),
+            $videos,
+        )];
         $filed = [];
-        foreach ($this->em->getRepository(TutorialEntity::class)->findAll() as $tutorial) {
+        foreach ($this->em->getRepository(TutorialEntity::class)->findBy($scope) as $tutorial) {
             $filed[(string) $tutorial->getTrainingRequest()->getId()] = $tutorial;
         }
         $activeReplays = [];
         foreach (
             $this->em->getRepository(TutorialReplayEntity::class)->findBy(
-                ['status' => TutorialReplayEntity::ACTIVE_STATUSES],
+                ['status' => TutorialReplayEntity::ACTIVE_STATUSES] + $scope,
                 ['createdAt' => 'DESC', 'id.value' => 'DESC'],
             ) as $replay
         ) {
@@ -66,10 +90,120 @@ class Library
         foreach ($videos as $video) {
             $key = (string) $video->getTrainingRequest()->getId();
             // The latest active ready video of a request is the one the library shows.
-            $items[$key] ??= $this->view($video, $filed[$key] ?? null, $activeReplays[$key] ?? null);
+            $items[$key] ??= $this->view($video, $filed[$key] ?? null, $activeReplays[$key] ?? null, $sign);
         }
 
         return array_values($items);
+    }
+
+    public function gallery(WorkspaceEntity $workspace, string $state, string $query, string $sort, int $limit, int $offset): array
+    {
+        // The compact listing and its selected versions must describe the same snapshot.
+        return $this->em->getConnection()->transactional(fn() => $this->galleryPage($workspace, $state, $query, $sort, $limit, $offset));
+    }
+
+    private function galleryPage(WorkspaceEntity $workspace, string $state, string $query, string $sort, int $limit, int $offset): array
+    {
+        $fold = static fn(string $s): string => mb_strtolower(strtr($s, [
+            'é'=>'e','è'=>'e','ê'=>'e','ë'=>'e','à'=>'a','â'=>'a','ä'=>'a','ç'=>'c','ï'=>'i','î'=>'i',
+            'ô'=>'o','ö'=>'o','ù'=>'u','û'=>'u','ü'=>'u','œ'=>'oe',
+        ]));
+        $words = preg_split('/\s+/u', $fold(mb_strtolower(mb_substr($query, 0, 200))), -1, PREG_SPLIT_NO_EMPTY);
+        $counts = ['active' => 0, 'updates' => 0, 'archived' => 0];
+        $matches = [];
+        $catalogueCount = 0;
+        foreach ($this->galleryRows($workspace) as $item) {
+            ++$catalogueCount;
+            $title = $item['filed_title'] ?? MediaPlayback::formatTutorialTitle(
+                trim((string) $item['request_title']) ?: trim((string) $item['conversation_title']),
+                (string) $item['prompt'],
+            );
+            $text = $fold(mb_strtolower($title . ' ' . ($item['software_name'] ?? '')));
+            foreach ($words as $word) {
+                if (!str_contains($text, $word)) {
+                    continue 2;
+                }
+            }
+            $tab = $item['archived_at'] !== null ? 'archived' : 'active';
+            ++$counts[$tab];
+            $update = $tab === 'active' && TutorialReplays::freshness(
+                $item['recorded_version'], $item['current_version'], $item['replay_status'],
+            ) !== 'up_to_date';
+            if ($update) {
+                ++$counts['updates'];
+            }
+            if ($tab === $state || ($state === 'updates' && $update)) {
+                $matches[] = ['id' => $item['video_id'], 'title' => $title];
+            }
+        }
+        if (in_array($sort, ['az', 'za'], true)) {
+            $direction = $sort === 'za' ? -1 : 1;
+            usort($matches, static fn($a, $b) => $direction * strnatcmp(
+                $fold(mb_strtolower($a['title'])), $fold(mb_strtolower($b['title']))
+            ));
+        }
+        $total = count($matches);
+        $offset = min($offset, intdiv(max(0, $total - 1), $limit) * $limit);
+        $ids = array_column(array_slice($matches, $offset, $limit), 'id');
+        $page = $this->galleryItems($workspace, $ids);
+        return ['object'=>'list', 'data'=>$page, 'total'=>$total, 'counts'=>$counts, 'catalogue'=>$catalogueCount,
+            'offset'=>$offset, 'next_offset'=>$offset + $limit < $total ? $offset + $limit : null];
+    }
+
+    /** Only name and freshness fields are needed to select a page. Do not hydrate unrelated media or narration. */
+    private function galleryRows(WorkspaceEntity $workspace): iterable
+    {
+        return $this->em->getConnection()->iterateAssociative(<<<'SQL'
+            SELECT BIN_TO_UUID(v.id) AS video_id, f.archived_at, f.title AS filed_title,
+                   r.title AS request_title, s.name AS software_name, v.software_version AS recorded_version,
+                   s.version AS current_version,
+                   CASE WHEN f.id IS NULL AND TRIM(COALESCE(r.title, '')) = '' THEN r.prompt END AS prompt,
+                   CASE WHEN f.id IS NULL AND TRIM(COALESCE(r.title, '')) = '' THEN (
+                       SELECT c.title FROM conversation c
+                       WHERE c.workspace_id=v.workspace_id AND c.training_request_id=r.id
+                       ORDER BY c.id LIMIT 1
+                   ) END AS conversation_title,
+                   (SELECT replay.status FROM tutorial_replay replay
+                    WHERE replay.workspace_id=v.workspace_id AND replay.training_request_id=r.id
+                      AND replay.status IN (?)
+                    ORDER BY replay.created_at DESC, replay.id DESC LIMIT 1) AS replay_status
+            FROM media_asset v
+            JOIN training_request r ON r.id=v.training_request_id AND r.workspace_id=v.workspace_id
+            LEFT JOIN tutorial f ON f.training_request_id=r.id AND f.workspace_id=v.workspace_id
+            LEFT JOIN software s ON s.id=f.software_id AND s.workspace_id=v.workspace_id
+            WHERE v.workspace_id=UUID_TO_BIN(?) AND v.status=? AND v.review_status IS NULL
+              AND NOT EXISTS (
+                  SELECT 1 FROM media_asset newer
+                  WHERE newer.training_request_id=r.id AND newer.workspace_id=v.workspace_id
+                    AND newer.status=v.status AND newer.review_status IS NULL
+                    AND (newer.created_at>v.created_at OR (newer.created_at=v.created_at AND newer.id>v.id))
+              )
+            ORDER BY v.created_at DESC, v.id DESC
+            SQL, [TutorialReplayEntity::ACTIVE_STATUSES, (string) $workspace->getId(), MediaAssetEntity::READY],
+            [ArrayParameterType::STRING, ParameterType::STRING, ParameterType::STRING]);
+    }
+
+    /** @param list<string> $ids */
+    private function galleryItems(WorkspaceEntity $workspace, array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $videos = $this->em->createQueryBuilder()->select('v', 'r')
+            ->from(MediaAssetEntity::class, 'v')->join('v.trainingRequest', 'r')
+            ->where('v.workspace = :workspace AND v.id.value IN (:ids)')
+            ->setParameter('workspace', $workspace->getId()->getValue()->getBytes(), ParameterType::BINARY)
+            ->setParameter('ids', array_map(static fn(string $id) => (new Id($id))->getValue()->getBytes(), $ids), ArrayParameterType::BINARY)
+            ->getQuery()->getResult();
+        $byId = array_column($this->views($videos), null, 'video_id');
+        $ordered = [];
+        foreach ($ids as $id) {
+            if (isset($byId[$id])) {
+                $ordered[] = $byId[$id];
+            }
+        }
+
+        return $ordered;
     }
 
     /** The latest active (non-candidate) ready video of a request: without one, a tutorial is not in the library. */
@@ -353,7 +487,7 @@ class Library
     }
 
     /** @return array<string,mixed> */
-    private function view(MediaAssetEntity $latest, ?TutorialEntity $tutorial, ?TutorialReplayEntity $activeReplay = null): array
+    private function view(MediaAssetEntity $latest, ?TutorialEntity $tutorial, ?TutorialReplayEntity $activeReplay = null, bool $sign = true): array
     {
         $request = $latest->getTrainingRequest();
         $poster = $latest->getOutput()['poster'] ?? null;
@@ -379,7 +513,7 @@ class Library
             ],
             'video_id' => (string) $latest->getId(),
             'duration_ms' => $latest->getDurationMs(),
-            'poster_url' => is_string($poster)
+            'poster_url' => $sign && is_string($poster)
                 ? $this->store->getUrl($latest->prefix() . 'hls/' . $poster, MediaPlayback::LINK_SECONDS)
                 : null,
             'created_at' => $request->getCreatedAt()->getTimestamp(),

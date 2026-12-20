@@ -23,6 +23,15 @@ final class CreditsTest extends PaystackTestCase
 {
     private Company $c;
 
+    public function testAdjustmentRetryIsAppliedOnce(): void
+    {
+        $before = $this->balance()['available'];
+        foreach ([true, false] as $expected) {
+            self::assertSame($expected, $this->credits()->grant($this->workspace(), 17, 'admin_adjustment', str_repeat('x', 64), null, 'nova'));
+        }
+        self::assertSame($before + 17, $this->balance()['available']);
+    }
+
     protected function setUp(): void
     {
         parent::setUp();

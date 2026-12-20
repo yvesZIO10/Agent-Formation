@@ -59,6 +59,8 @@ export function Sections({ course, lessons, current, onOpen, progress = {} }) {
             </div>
             <ol>
                 {section.lessons.map((one) => {
+                    const label = kindOf(one);
+                    const redundant = one.title?.trim().localeCompare(label, undefined, { sensitivity: 'accent' }) === 0;
                     const Icon = iconOf(one);
                     const open = one.id === current;
                     return (
@@ -84,12 +86,14 @@ export function Sections({ course, lessons, current, onOpen, progress = {} }) {
                                     ))}
                                 <span className="grid min-w-0 flex-1 gap-0.5">
                                     <span className={cn('line-clamp-2 text-sm leading-5 text-label-1', open && 'font-medium')}>{one.title}</span>
-                                    <span className="flex items-center gap-1.5 text-xs text-label-3">
-                                        <Icon className="size-3.5" aria-hidden />
-                                        {kindOf(one)}
-                                        {one.duration_ms ? <span>· {duration(one.duration_ms)}</span> : null}
-                                        {course.on_sale && !one.locked && <span className="inline-flex items-center gap-1 font-medium text-primary">· <Eye className="size-3" aria-hidden />{__('Open to all')}</span>}
-                                    </span>
+                                    {(!redundant || one.duration_ms > 0 || (course.on_sale && !one.locked)) && (
+                                        <span className="flex items-center gap-1.5 text-xs text-label-3">
+                                            <Icon className="size-3.5" stroke={1.5} aria-hidden />
+                                            {!redundant && label}
+                                            {one.duration_ms ? <span>· {duration(one.duration_ms)}</span> : null}
+                                            {course.on_sale && !one.locked && <span className="inline-flex items-center gap-1 font-medium text-primary">· <Eye className="size-3" aria-hidden />{__('Open to all')}</span>}
+                                        </span>
+                                    )}
                                 </span>
                             </button>
                             </Tooltip>
@@ -481,6 +485,18 @@ function ChapteredVideoEmbed({ lesson }) {
 }
 
 /** What a lesson shows, as the learner will see it. */
+// A standalone handout can include its own heading. The reader already renders the lesson title.
+function lessonText({ title, body = '' }) {
+    const source = body || '';
+    const heading = source.match(/^\s*#\s+([^\r\n]+)(?:\r?\n|$)/);
+    if (!heading || !title) return source;
+    const text = heading[1].trim();
+    if (text === title.trim()) return source.slice(heading[0].length);
+    const prefix = title.trim() + ' — ';
+    if (!text.startsWith(prefix)) return source;
+    return '## ' + text.slice(prefix.length) + '\n\n' + source.slice(heading[0].length);
+}
+
 function LessonContent({ lesson, courseId, workspace, base, startAt = 0, onTime, quizOf, onCourseUpdated, preview = false, onSale = false, onMediaState = null, onOpenSteps = null }) {
     const fileUrl = lesson.file ? `${base}/course-files/${lesson.file.id}/content` : null;
     switch (lesson.type) {
@@ -510,7 +526,7 @@ function LessonContent({ lesson, courseId, workspace, base, startAt = 0, onTime,
                     className="prose-thread max-w-none"
                     // The Markdown is sanitised by markdownToHtml, as in the thread.
                     // eslint-disable-next-line react/no-danger
-                    dangerouslySetInnerHTML={{ __html: markdownToHtml(lesson.body || '') }}
+                    dangerouslySetInnerHTML={{ __html: markdownToHtml(lessonText(lesson)) }}
                 />
             );
         case 'link':
@@ -576,7 +592,7 @@ export function CoursePreview() {
     }
     const banner = (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-hairline bg-fill-1 px-4 py-2 text-sm" role="status">
-            <span className="flex-1 text-label-2">{__('Preview: the course as your employees will see it. Nothing is recorded.')}</span>
+            <span className="basis-full text-label-2 sm:flex-1">{__('Preview: the course as your employees will see it. Nothing is recorded.')}</span>
             <Button asChild variant="outline" size="sm"><Link to={`/app/courses/${data.data.id}`}><ArrowLeft />{__('Back to the builder')}</Link></Button>
         </div>
     );
@@ -937,7 +953,9 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                             {course.subtitle && <p className="break-words text-lg text-label-2">{course.subtitle}</p>}
                             <p className="flex flex-wrap items-center gap-2 text-sm text-label-2">
                                 <Badge>{levelLabels()[course.level] ?? course.level}</Badge>
-                                {course.freshness && <FreshnessBadge freshness={course.freshness} />}
+                                {course.status === 'draft' ? <Badge>{__('Draft')}</Badge>
+                                    : course.status === 'archived' ? <Badge>{__('Archived')}</Badge>
+                                    : course.freshness && <FreshnessBadge freshness={course.freshness} />}
                                 {onRecord && course.completed && <Badge variant="success">{__('Course completed')}</Badge>}
                                 <span>{contents(course)}</span>
                                 {course.software && <span>· {course.software.name}</span>}

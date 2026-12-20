@@ -40989,6 +40989,9 @@ msgstr "Terminée"
 msgid "Course content"
 msgstr "Contenu de la formation"
 
+msgid "This video is already in this course."
+msgstr "Cette vidéo figure déjà dans cette formation."
+
 msgid "Course created with this video!"
 msgstr "Formation créée avec cette vidéo !"
 
@@ -51484,4 +51487,92 @@ msgstr "Contacter le support"
 msgid "Pair this PC with your workspace"
 msgstr "Appairer ce PC avec votre espace"
 
+msgid "Written reply"
+msgstr "Réponse écrite"
 
+msgid "Spoken reply not confirmed. The written answer is available in Q&A."
+msgstr "Lecture orale non confirmée. La réponse écrite reste disponible dans le Q&A."
+
+msgid "Written reply available. Waiting for the host to read it aloud."
+msgstr "Réponse écrite disponible. Lecture à voix haute en attente."
+
+msgid "Written reply available in Q&A."
+msgstr "Réponse écrite disponible dans le Q&A."
+
+msgid "Brand Kit colors"
+msgstr "Couleurs du Brand Kit"
+
+msgid "Exact colors in the WebM film: :found/:total. The MP4 is unchanged."
+msgstr "Le WebM reprend :found/:total teintes de la palette. Le MP4 reste intact."
+
+msgid "Preparing the RGB copy. You can leave this page and return later."
+msgstr "Copie RVB en cours. Vous pouvez quitter cette page et revenir plus tard."
+
+msgid "The WebM copy restores colors close to the palette (±6 per RGB channel). It can be large. Your MP4 stays available."
+msgstr "La copie WebM corrige les teintes proches de la palette (±6 par canal RVB). Elle peut être volumineuse. Le MP4 reste disponible."
+
+msgid "Absent"
+msgstr "Absente"
+
+msgid "Could not prepare the copy. Try again."
+msgstr "Impossible de préparer la copie. Réessayez."
+
+msgid "Download WebM · :size MB"
+msgstr "Télécharger le WebM · :size Mo"
+
+msgid "Prepare RGB copy"
+msgstr "Préparer la copie RVB"
+
+msgid "Preparing…"
+msgstr "Préparation…"
+
+msgid "All colors appear together in :count of :frames frames."
+msgstr "Présence simultanée sur :count/:frames images."
+
+msgid "Path version :n"
+msgstr "Version :n du parcours"
+
+msgid "After enrollment, learners keep their original course list and order. Changes apply to new enrollments."
+msgstr "Les personnes déjà inscrites conservent leur liste de formations et leur ordre. Les modifications s’appliquent aux prochaines inscriptions."
+
+msgid "Enrolled in version :n"
+msgstr "Inscription en version :n"
+
+msgid "Part of your original path is unavailable. Your progress is saved. Contact the training team."
+msgstr "Une partie du parcours initial est indisponible. Votre progression est conservée. Contactez l’équipe de formation."
+
+msgid "At enrollment: :version"
+msgstr "Version à l’inscription :version"
+
+msgid "The browser received the complete file."
+msgstr "Le navigateur a reçu le fichier complet."
+
+msgid "Transfer interrupted. Try downloading again."
+msgstr "Transfert interrompu. Relancez le téléchargement."
+
+msgid "Receiving file · :percent%"
+msgstr "Réception du fichier · :percent %"
+
+msgid "Subtitles could not be loaded."
+msgstr "Impossible de charger les sous-titres."
+
+msgid "1 question"
+msgstr "1 question"
+
+msgid "1 attempt"
+msgstr "1 tentative"
+
+msgid "1 attempt left"
+msgstr "1 tentative restante"
+
+msgid "Learner preview"
+msgstr "Aperçu apprenant"
+
+msgid "Assemble the course with the quiz"
+msgstr "Assembler la formation avec le quiz"
+
+msgid "Assemble the course"
+msgstr "Assembler la formation"
+
+msgid "Adjust the voice-over or visual cues"
+msgstr "Ajuster la voix off ou les repères visuels"
