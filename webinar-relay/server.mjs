@@ -610,11 +610,11 @@ function grantFloorToEntry(room, entry) {
         levelSentAt: 0,
     };
 
-    // Explicit barge-in: immediately interrupt ongoing AI speech so the new speaker is heard cleanly without overlap.
-    if (room.aiSpeaking || room.liveStatus === 'speaking') {
-        sendDcToHost(room, { type: 'response.cancel' });
-        room.aiSpeaking = false;
-        clearTimeout(room.aiQuietTimer);
+    // Explicit barge-in: gpt-live-1.1 does not accept legacy Realtime 'response.cancel'.
+    // Mute outgoing AI audio relay while the human speaker holds the floor and instruct the model to yield immediately.
+    room.aiSpeaking = false;
+    clearTimeout(room.aiQuietTimer);
+    if (room.liveStatus === 'speaking') {
         room.liveStatus = 'live';
         broadcastJson(room, { type: 'room_status', live_status: 'live', live_error: null });
     }
@@ -629,8 +629,8 @@ function grantFloorToEntry(room, entry) {
         type: 'session.commentary.append',
         delegation_id: null,
         content: entry.role === 'host'
-            ? `[Intervention de l’hôte] ${entry.firstName} (l’organisateur) prend la parole en direct. Écoute ses consignes et réponds brièvement.`
-            : `[Prise de parole prioritaire] ${entry.firstName} vient de lever la main et a maintenant le micro en direct (max ${maxSec}s). Salue-le brièvement par son prénom, écoute sa question, réponds avec précision depuis la base de connaissances (appelle search_knowledge si nécessaire), puis reprends le webinaire.`,
+            ? `[Interruption prioritaire de l’hôte] Arrête immédiatement ta phrase en cours : ${entry.firstName} (l’organisateur) prend la parole en direct. Écoute ses consignes sans lui couper la parole puis réponds brièvement.`
+            : `[Interruption prioritaire] Arrête immédiatement ta phrase en cours : ${entry.firstName} vient de lever la main et a le micro en direct (max ${maxSec}s). Écoute sa question sans lui couper la parole, réponds avec précision depuis la base de connaissances (appelle search_knowledge si nécessaire), puis reprends le webinaire.`,
     });
 
     broadcastFloorState(room);
@@ -1229,7 +1229,10 @@ function attachHostWs(room, ws) {
         if (isBinary) {
             const buf = Buffer.isBuffer(data) ? data : Buffer.from(data);
             if (buf.length > 1 && buf[0] === 0x01) {
-                broadcastBinary(room, buf);
+                // Suppress stale AI speech frames while a human speaker holds the floor (clean zero-overlap barge-in).
+                if (room.activeSpeaker === null) {
+                    broadcastBinary(room, buf);
+                }
             }
             return;
         }
