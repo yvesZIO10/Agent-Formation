@@ -60,8 +60,13 @@ final class VideoVisionPrompts
 
         $milliseconds = isset($facts['duration']) ? (int) round((float) $facts['duration'] * 1000) : null;
 
-        return self::trainingPrompt($measures, $request->transcript, $extra, $nativeAudio,
-            TrainingOutline::guidance($milliseconds, $request->instructions));
+        return self::trainingPrompt(
+            $measures,
+            $request->transcript,
+            $extra,
+            $nativeAudio,
+            TrainingOutline::guidance($milliseconds, $request->instructions)
+        );
     }
 
     /**

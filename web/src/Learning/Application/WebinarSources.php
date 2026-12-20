@@ -137,7 +137,9 @@ final class WebinarSources
         }
         // Recover the physical page from verbatim evidence, independent of search order and line wraps.
         $normalize = static fn(string $text): string => trim(mb_strtolower((string) preg_replace(
-            '/\s+/u', ' ', str_replace(['’', '‐', '‑', '«', '»'], ["'", '-', '-', '', ''], $text),
+            '/\s+/u',
+            ' ',
+            str_replace(['’', '‐', '‑', '«', '»'], ["'", '-', '-', '', ''], $text),
         )), " \t\n\r.\"");
         $needle = $normalize($quote);
         if (mb_strlen($needle) < 3) {

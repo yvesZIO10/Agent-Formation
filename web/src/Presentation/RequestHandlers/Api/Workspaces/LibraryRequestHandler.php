@@ -57,7 +57,12 @@ class LibraryRequestHandler extends WorkspaceApi implements
             $offset = max(0, (int) ($query['offset'] ?? 0));
             if (isset($query['state'])) {
                 return new JsonResponse($this->library->gallery(
-                    $workspace, (string) $query['state'], (string) ($query['q'] ?? ''), (string) ($query['sort'] ?? ''), $limit, $offset
+                    $workspace,
+                    (string) $query['state'],
+                    (string) ($query['q'] ?? ''),
+                    (string) ($query['sort'] ?? ''),
+                    $limit,
+                    $offset
                 ));
             }
             $items = $this->library->items($limit + 1, $offset);

@@ -56,7 +56,7 @@ class KnowledgeActionsRequestHandler extends ConversationApi implements RequestH
             if (($body['verify_terms'] ?? false) === true) {
                 $words = array_unique(\Assistant\Application\Words::of($q));
                 $result['chunks'] = array_values(array_filter($result['chunks'], static function (array $hit) use ($words): bool {
-                    $terms = \Assistant\Application\Words::of($hit['title'].' '.$hit['excerpt']);
+                    $terms = \Assistant\Application\Words::of($hit['title'] . ' ' . $hit['excerpt']);
                     return count(array_intersect($words, $terms)) >= max(1, min(2, count($words)));
                 }));
             }

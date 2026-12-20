@@ -112,8 +112,10 @@ class LearningPaths
                 $path->withdraw($status === LearningPathEntity::ARCHIVED);
             }
         }
-        if ($path->getStatus() === LearningPathEntity::PUBLISHED && $hadEdition
-            && (!$wasPublished || $before !== [$path->getTitle(), $path->getDescription(), $path->isOrdered()])) {
+        if (
+            $path->getStatus() === LearningPathEntity::PUBLISHED && $hadEdition
+            && (!$wasPublished || $before !== [$path->getTitle(), $path->getDescription(), $path->isOrdered()])
+        ) {
             $path->nextRevision();
         }
         $this->em->flush();

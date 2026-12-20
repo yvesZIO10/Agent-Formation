@@ -60,7 +60,7 @@ class StyleReferencesRequestHandler extends ConversationApi implements RequestHa
                 }
                 $style = $asset->getNarration()['film']['style'] ?? null;
                 if (is_string($style) && $style !== '') {
-                    $previews[$style] = $this->store->getUrl($asset->prefix().'hls/film.mp4', 1800);
+                    $previews[$style] = $this->store->getUrl($asset->prefix() . 'hls/film.mp4', 1800);
                 }
             }
         }

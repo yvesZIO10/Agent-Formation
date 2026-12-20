@@ -55,8 +55,10 @@ final class SourceCaptions
                 return null;
             }
             [$start, $end, $text] = $cue;
-            if (!is_int($start) || !is_int($end) || $start < $last || $end <= $start || $end > $durationMs
-                || !is_string($text) || trim(strip_tags($text)) === '' || mb_strlen($text) > 500) {
+            if (
+                !is_int($start) || !is_int($end) || $start < $last || $end <= $start || $end > $durationMs
+                || !is_string($text) || trim(strip_tags($text)) === '' || mb_strlen($text) > 500
+            ) {
                 return null;
             }
             $captions[] = ['start_ms' => $start, 'end_ms' => $end, 'text' => trim(strip_tags($text))];

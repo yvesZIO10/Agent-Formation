@@ -925,9 +925,11 @@ final class WebinarBroadcastService
             try {
                 $res = $this->workspaceKnowledge->search($ctx['workspace'], $query, WebinarSources::filters($webinar), 4);
                 foreach ($res['chunks'] as $hit) {
-                    if (isset($webinar['deck_kb_item_id'], $hit['item_id']) && Uuid::isValid($hit['item_id'])
+                    if (
+                        isset($webinar['deck_kb_item_id'], $hit['item_id']) && Uuid::isValid($hit['item_id'])
                         && Uuid::fromString($hit['item_id'])->getBytes() === $webinar['deck_kb_item_id']
-                        && in_array($hit['page'] ?? null, array_column($out, 'page'), true)) {
+                        && in_array($hit['page'] ?? null, array_column($out, 'page'), true)
+                    ) {
                         continue;
                     }
                     if (is_array($hit) && trim((string) ($hit['excerpt'] ?? '')) !== '') {

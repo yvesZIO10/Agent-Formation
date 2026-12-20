@@ -24,8 +24,10 @@ final class FilmColorExports
         foreach ($workspace->getBrandKit()['colors'] ?? [] as $color) {
             $hex = $color['hex'] ?? null;
             $role = $color['role'] ?? null;
-            if (in_array($role, ['primary', 'secondary', 'accent', 'background', 'surface', 'text'], true)
-                && is_string($hex) && preg_match('/\A#[a-f0-9]{6}\z/i', $hex)) {
+            if (
+                in_array($role, ['primary', 'secondary', 'accent', 'background', 'surface', 'text'], true)
+                && is_string($hex) && preg_match('/\A#[a-f0-9]{6}\z/i', $hex)
+            ) {
                 $roles[$role] ??= strtolower($hex);
             }
         }
@@ -35,8 +37,10 @@ final class FilmColorExports
 
     private function targets(MediaAssetEntity $asset): array
     {
-        if (!$asset->isFilm() || $asset->getStatus() !== MediaAssetEntity::READY
-            || ($asset->getOutput()['mp4'] ?? null) !== FilmJobs::DOWNLOAD) {
+        if (
+            !$asset->isFilm() || $asset->getStatus() !== MediaAssetEntity::READY
+            || ($asset->getOutput()['mp4'] ?? null) !== FilmJobs::DOWNLOAD
+        ) {
             return [];
         }
 
@@ -137,8 +141,10 @@ final class FilmColorExports
             foreach (json_decode($row['palette'], true) as $hex) {
                 $counts['colors'][$hex] = max(0, (int) ($data['pixels'][$hex] ?? 0));
             }
-            if (is_int($data['frames'] ?? null) && $data['frames'] > 0
-                && is_int($data['together'] ?? null) && $data['together'] >= 0 && $data['together'] <= $data['frames']) {
+            if (
+                is_int($data['frames'] ?? null) && $data['frames'] > 0
+                && is_int($data['together'] ?? null) && $data['together'] >= 0 && $data['together'] <= $data['frames']
+            ) {
                 $counts['frames'] = $data['frames'];
                 $counts['together'] = $data['together'];
             }

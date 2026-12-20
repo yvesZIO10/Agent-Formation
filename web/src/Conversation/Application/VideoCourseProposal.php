@@ -29,14 +29,18 @@ final class VideoCourseProposal
     public function forJob(ConversationEntity $conversation, string $jobId): ?array
     {
         $request = $conversation->getTrainingRequest();
-        if ($request === null || $request->getStatus() !== TrainingRequestStatus::COMPLETED
-            || !$request->getWorkspace()->getId()->equals($conversation->getWorkspace()->getId())) {
+        if (
+            $request === null || $request->getStatus() !== TrainingRequestStatus::COMPLETED
+            || !$request->getWorkspace()->getId()->equals($conversation->getWorkspace()->getId())
+        ) {
             return null;
         }
         $job = $this->em->find(VideoVisionJobEntity::class, new Id($jobId));
-        if (!$job instanceof VideoVisionJobEntity || $job->getConversation() !== $conversation
+        if (
+            !$job instanceof VideoVisionJobEntity || $job->getConversation() !== $conversation
             || $job->getMode() !== VideoVisionJobEntity::MODE_TRAINING
-            || $job->getStatus() !== VideoVisionJobEntity::STATUS_COMPLETED) {
+            || $job->getStatus() !== VideoVisionJobEntity::STATUS_COMPLETED
+        ) {
             return null;
         }
         // Courses::assemble resolves the current active revision, even for an older card.

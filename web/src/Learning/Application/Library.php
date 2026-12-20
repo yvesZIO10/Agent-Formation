@@ -105,8 +105,8 @@ class Library
     private function galleryPage(WorkspaceEntity $workspace, string $state, string $query, string $sort, int $limit, int $offset): array
     {
         $fold = static fn(string $s): string => mb_strtolower(strtr($s, [
-            'é'=>'e','è'=>'e','ê'=>'e','ë'=>'e','à'=>'a','â'=>'a','ä'=>'a','ç'=>'c','ï'=>'i','î'=>'i',
-            'ô'=>'o','ö'=>'o','ù'=>'u','û'=>'u','ü'=>'u','œ'=>'oe',
+            'é' => 'e','è' => 'e','ê' => 'e','ë' => 'e','à' => 'a','â' => 'a','ä' => 'a','ç' => 'c','ï' => 'i','î' => 'i',
+            'ô' => 'o','ö' => 'o','ù' => 'u','û' => 'u','ü' => 'u','œ' => 'oe',
         ]));
         $words = preg_split('/\s+/u', $fold(mb_strtolower(mb_substr($query, 0, 200))), -1, PREG_SPLIT_NO_EMPTY);
         $counts = ['active' => 0, 'updates' => 0, 'archived' => 0];
@@ -127,7 +127,9 @@ class Library
             $tab = $item['archived_at'] !== null ? 'archived' : 'active';
             ++$counts[$tab];
             $update = $tab === 'active' && TutorialReplays::freshness(
-                $item['recorded_version'], $item['current_version'], $item['replay_status'],
+                $item['recorded_version'],
+                $item['current_version'],
+                $item['replay_status'],
             ) !== 'up_to_date';
             if ($update) {
                 ++$counts['updates'];
@@ -139,21 +141,23 @@ class Library
         if (in_array($sort, ['az', 'za'], true)) {
             $direction = $sort === 'za' ? -1 : 1;
             usort($matches, static fn($a, $b) => $direction * strnatcmp(
-                $fold(mb_strtolower($a['title'])), $fold(mb_strtolower($b['title']))
+                $fold(mb_strtolower($a['title'])),
+                $fold(mb_strtolower($b['title']))
             ));
         }
         $total = count($matches);
         $offset = min($offset, intdiv(max(0, $total - 1), $limit) * $limit);
         $ids = array_column(array_slice($matches, $offset, $limit), 'id');
         $page = $this->galleryItems($workspace, $ids);
-        return ['object'=>'list', 'data'=>$page, 'total'=>$total, 'counts'=>$counts, 'catalogue'=>$catalogueCount,
-            'offset'=>$offset, 'next_offset'=>$offset + $limit < $total ? $offset + $limit : null];
+        return ['object' => 'list', 'data' => $page, 'total' => $total, 'counts' => $counts, 'catalogue' => $catalogueCount,
+            'offset' => $offset, 'next_offset' => $offset + $limit < $total ? $offset + $limit : null];
     }
 
     /** Only name and freshness fields are needed to select a page. Do not hydrate unrelated media or narration. */
     private function galleryRows(WorkspaceEntity $workspace): iterable
     {
-        return $this->em->getConnection()->iterateAssociative(<<<'SQL'
+        return $this->em->getConnection()->iterateAssociative(
+            <<<'SQL'
             SELECT BIN_TO_UUID(v.id) AS video_id, f.archived_at, f.title AS filed_title,
                    r.title AS request_title, s.name AS software_name, v.software_version AS recorded_version,
                    s.version AS current_version,
@@ -179,8 +183,10 @@ class Library
                     AND (newer.created_at>v.created_at OR (newer.created_at=v.created_at AND newer.id>v.id))
               )
             ORDER BY v.created_at DESC, v.id DESC
-            SQL, [TutorialReplayEntity::ACTIVE_STATUSES, (string) $workspace->getId(), MediaAssetEntity::READY],
-            [ArrayParameterType::STRING, ParameterType::STRING, ParameterType::STRING]);
+            SQL,
+            [TutorialReplayEntity::ACTIVE_STATUSES, (string) $workspace->getId(), MediaAssetEntity::READY],
+            [ArrayParameterType::STRING, ParameterType::STRING, ParameterType::STRING]
+        );
     }
 
     /** @param list<string> $ids */

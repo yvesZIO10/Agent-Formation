@@ -82,7 +82,10 @@ final class TrainingOutline
         $data['steps'] = [];
         foreach ($groups as $i => $group) {
             $data['steps'][] = self::merge(
-                $group, $i + 1, $i === 0 ? 0 : $breakpoint, $i === count($groups) - 1 ? $durationMs : $breakpoint,
+                $group,
+                $i + 1,
+                $i === 0 ? 0 : $breakpoint,
+                $i === count($groups) - 1 ? $durationMs : $breakpoint,
                 count($groups) === 1 ? trim((string) ($summary['title'] ?? '')) : '',
             );
         }

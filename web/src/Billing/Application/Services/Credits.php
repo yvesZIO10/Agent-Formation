@@ -806,8 +806,11 @@ class Credits
                     'before' => $this->decimal((float) $row['credits'] - $credits),
                     'after' => $this->decimal((float) $row['credits']),
                 ];
-                $this->db()->executeStatement('UPDATE credit_entry SET adjustment_receipt = ? WHERE id = ?',
-                    [json_encode($receipt, JSON_THROW_ON_ERROR), $entry], [ParameterType::STRING, ParameterType::BINARY]);
+                $this->db()->executeStatement(
+                    'UPDATE credit_entry SET adjustment_receipt = ? WHERE id = ?',
+                    [json_encode($receipt, JSON_THROW_ON_ERROR), $entry],
+                    [ParameterType::STRING, ParameterType::BINARY]
+                );
             }
 
             return $row;

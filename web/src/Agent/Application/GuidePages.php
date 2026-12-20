@@ -149,9 +149,11 @@ class GuidePages
     {
         $doc = $vars['doc'] ?? [];
         // Explicit introductions, conclusions and long-form material retain the full guide.
-        if (in_array($name, ['guide', 'slides'], true) && !empty($doc['reminder'])
+        if (
+            in_array($name, ['guide', 'slides'], true) && !empty($doc['reminder'])
             && in_array(count($doc['steps'] ?? []), [1, 2], true)
-            && trim((string) ($doc['introduction'] ?? '')) === '' && trim((string) ($doc['conclusion'] ?? '')) === '') {
+            && trim((string) ($doc['introduction'] ?? '')) === '' && trim((string) ($doc['conclusion'] ?? '')) === ''
+        ) {
             $vars['isSlide'] = $name === 'slides';
             $name = 'reminder';
         }

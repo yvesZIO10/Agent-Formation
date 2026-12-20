@@ -15,6 +15,7 @@ final class TrainingQuiz
      */
     public static function valid(array $raw): array
     {
+        /** @var array<array-key, array<string,mixed>> $kept */
         $kept = [];
         foreach ($raw as $item) {
             if (!is_array($item)) {
@@ -23,8 +24,10 @@ final class TrainingQuiz
             $prompt = self::text($item['prompt'] ?? null);
             $type = self::text($item['type'] ?? 'single');
             $key = self::key($prompt);
-            if ($key === '' || isset($kept[$key]) || mb_strlen($prompt) > QuizQuestionEntity::PROMPT_MAX
-                || !in_array($type, ['single', 'multiple', 'true_false'], true)) {
+            if (
+                $key === '' || isset($kept[$key]) || mb_strlen($prompt) > QuizQuestionEntity::PROMPT_MAX
+                || !in_array($type, ['single', 'multiple', 'true_false'], true)
+            ) {
                 continue;
             }
             $options = is_array($item['choices'] ?? null) ? array_values($item['choices']) : [];

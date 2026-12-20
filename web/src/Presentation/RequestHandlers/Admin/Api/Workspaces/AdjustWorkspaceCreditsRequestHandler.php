@@ -63,8 +63,14 @@ class AdjustWorkspaceCreditsRequestHandler extends WorkspaceApi implements Reque
         if (mb_strlen($reason) > 200 || ($operation !== null && (!is_string($operation) || !\Ramsey\Uuid\Uuid::isValid($operation)))) {
             throw new HttpException('Motif trop long ou identifiant invalide.', StatusCode::UNPROCESSABLE_ENTITY);
         }
-        $applied = $this->credits->grant($workspace, $amount, 'admin_adjustment', mb_substr($reason, 0, 64), $admin,
-            ($operation ?? \Ramsey\Uuid\Uuid::uuid4()->toString()) . '/' . $reason);
+        $applied = $this->credits->grant(
+            $workspace,
+            $amount,
+            'admin_adjustment',
+            mb_substr($reason, 0, 64),
+            $admin,
+            ($operation ?? \Ramsey\Uuid\Uuid::uuid4()->toString()) . '/' . $reason
+        );
         if (!$applied) {
             return new JsonResponse(['data' => $this->credits->balance($workspace)]);
         }

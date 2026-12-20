@@ -260,7 +260,7 @@ final class WebinarLiveSessions
      * Resolves an internal 1-to-N shared broadcast host context for `webinar-relay`.
      * Caller MUST already have verified the shared `X-Webinar-Relay-Secret`.
      *
-     * @return array{webinar:array<string,mixed>,workspace:WorkspaceEntity,registration:null,actor_user_id:null,is_dry_run:bool,is_shared_broadcast:bool,room_key:string,participant_name:string}|null
+     * @return array{webinar:array<string,mixed>,workspace:WorkspaceEntity,registration:?array<string,mixed>,actor_user_id:null,is_dry_run:bool,is_shared_broadcast:bool,room_key:string,rehearsal_id:?string,participant_name:string}|null
      */
     public function resolveInternalRelayContext(
         string $webinarId,
@@ -420,7 +420,7 @@ final class WebinarLiveSessions
      *
      * `is_host` is only set for workspace members, `raw_token` only for public registrants.
      *
-     * @param array{webinar:array<string,mixed>,workspace:WorkspaceEntity,registration:?array<string,mixed>,is_dry_run:bool,participant_name:string,is_host?:bool,raw_token?:string,viewer_role?:?string} $ctx
+     * @param array{webinar:array<string,mixed>,workspace:WorkspaceEntity,registration:?array<string,mixed>,is_dry_run:bool,participant_name:string,is_host?:bool,raw_token?:string,viewer_role?:?string,rehearsal_id?:?string} $ctx
      * @return array<string,mixed>
      */
     public function roomState(array $ctx): array
@@ -906,7 +906,7 @@ final class WebinarLiveSessions
     /**
      * Records a spoken or written participant question / presenter answer in `webinar_live_turn`.
      *
-     * @param array{webinar:array<string,mixed>,workspace:WorkspaceEntity,registration:?array<string,mixed>,is_dry_run:bool,participant_name:string} $ctx
+     * @param array{webinar:array<string,mixed>,workspace:WorkspaceEntity,registration:?array<string,mixed>,is_dry_run:bool,participant_name:string,rehearsal_id?:?string} $ctx
      * @param array<string,mixed>|null $meta
      * @return array<string,mixed>
      */
@@ -962,7 +962,7 @@ final class WebinarLiveSessions
      * Generates and persists a live AI demo agent text reply when a participant chats in text-only mode
      * (without an active WebRTC voice stream), grounded in the demo plan, slides and company Knowledge Base.
      *
-     * @param array{webinar:array<string,mixed>,workspace:WorkspaceEntity,registration:?array<string,mixed>,is_dry_run:bool,participant_name:string} $ctx
+     * @param array{webinar:array<string,mixed>,workspace:WorkspaceEntity,registration:?array<string,mixed>,is_dry_run:bool,participant_name:string,rehearsal_id?:?string} $ctx
      * @return array<string,mixed>|null
      */
     public function replyToTextQuestion(array $ctx, string $question, ?int $slidePosition = null): ?array

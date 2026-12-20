@@ -42,8 +42,10 @@ class MediaStore
     public function forFilmStudio(): self
     {
         $endpoint = self::env('FILM_S3_ENDPOINT');
-        if ($endpoint === '' && $this->publicEndpoint === 'http://127.0.0.1:8333'
-            && $this->endpoint === 'http://storage:8333' && is_file('/.dockerenv')) {
+        if (
+            $endpoint === '' && $this->publicEndpoint === 'http://127.0.0.1:8333'
+            && $this->endpoint === 'http://storage:8333' && is_file('/.dockerenv')
+        ) {
             $endpoint = 'http://host.docker.internal:8333';
         }
         if ($endpoint === '') {

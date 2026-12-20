@@ -255,7 +255,12 @@ final class VideoVisionAssetBridge
             }
 
             $studioCaptions = SourceCaptions::fromStudio(
-                $this->em->getConnection(), $workspace, $user, $sha256, $size, $durationMs,
+                $this->em->getConnection(),
+                $workspace,
+                $user,
+                $sha256,
+                $size,
+                $durationMs,
             );
             $narration = [
                 'filmed' => $chapters,

@@ -236,8 +236,10 @@ class Courses
                 foreach ($lessons as $lesson) {
                     if ($lesson->getType() === LessonEntity::WEBINAR) {
                         $agent = $this->webinars->lmsSummary($course->getWorkspace(), $lesson->getWebinarId());
-                        if (!$agent || (!in_array($agent['status'], [Webinars::LIVE, Webinars::SCHEDULED], true)
-                            && !($agent['status'] === Webinars::ENDED && $agent['has_replay']))) {
+                        if (
+                            !$agent || (!in_array($agent['status'], [Webinars::LIVE, Webinars::SCHEDULED], true)
+                            && !($agent['status'] === Webinars::ENDED && $agent['has_replay']))
+                        ) {
                             throw new InvalidArgumentException('Activez l’agent ou rendez son replay disponible pour « ' . $lesson->getTitle() . ' ».');
                         }
                     }
@@ -1066,8 +1068,10 @@ class Courses
             $poster ??= is_string($name) ? $video->prefix() . 'hls/' . $name : null;
         }
 
-        return ['lessons' => count($lessons), 'planned' => count(array_filter($lessons,
-            static fn(LessonEntity $l): bool => $l->isPlanned())), 'duration' => $duration, 'poster' => $poster];
+        return ['lessons' => count($lessons), 'planned' => count(array_filter(
+            $lessons,
+            static fn(LessonEntity $l): bool => $l->isPlanned()
+        )), 'duration' => $duration, 'poster' => $poster];
     }
 
     /** @param array{lessons?:int,planned?:int,duration?:int,poster?:?string} $metrics */
