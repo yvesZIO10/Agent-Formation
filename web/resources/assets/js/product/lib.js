@@ -365,9 +365,32 @@ export function useSubmit(action) {
     return { busy, error, submit, message: error ? humanError(error) : null };
 }
 
-export const dateOf = (timestamp) => timestamp
-    ? new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'long' }).format(timestamp * 1000)
-    : '—';
+function toSafeDate(timestamp) {
+    if (timestamp === null || timestamp === undefined || timestamp === '') {
+        return null;
+    }
+    if (typeof timestamp === 'number' && Number.isFinite(timestamp)) {
+        const d = new Date(timestamp > 1e12 ? timestamp : timestamp * 1000);
+        return Number.isNaN(d.getTime()) ? null : d;
+    }
+    if (typeof timestamp === 'string') {
+        const num = Number(timestamp);
+        if (Number.isFinite(num) && timestamp.trim() !== '') {
+            const d = new Date(num > 1e12 ? num : num * 1000);
+            return Number.isNaN(d.getTime()) ? null : d;
+        }
+        const d = new Date(timestamp);
+        return Number.isNaN(d.getTime()) ? null : d;
+    }
+    return null;
+}
+
+export const dateOf = (timestamp) => {
+    const d = toSafeDate(timestamp);
+    return d
+        ? new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'long' }).format(d)
+        : '—';
+};
 
 /** « 18 nov. 2026, 09:30:12 », from a UTC ISO instant or a Unix timestamp in seconds. */
 export const instantOf = (at) => {
@@ -377,12 +400,18 @@ export const instantOf = (at) => {
     if (!at || typeof at !== 'string') {
         return '—';
     }
-    return new Date(`${at.slice(0, 23)}Z`).toLocaleString(document.documentElement.lang, { dateStyle: 'medium', timeStyle: 'medium' });
+    const d = toSafeDate(at.endsWith('Z') || /[+-]\d\d:\d\d$/.test(at) ? at : `${at.slice(0, 23)}Z`);
+    return d
+        ? d.toLocaleString(document.documentElement.lang, { dateStyle: 'medium', timeStyle: 'medium' })
+        : '—';
 };
 
-export const dateTimeOf = (timestamp) => timestamp
-    ? new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'short', timeStyle: 'short' }).format(timestamp * 1000)
-    : '—';
+export const dateTimeOf = (timestamp) => {
+    const d = toSafeDate(timestamp);
+    return d
+        ? new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'short', timeStyle: 'short' }).format(d)
+        : '—';
+};
 
 export const money = (amount, code = 'XOF') => new Intl.NumberFormat(document.documentElement.lang, {
     style: 'currency',

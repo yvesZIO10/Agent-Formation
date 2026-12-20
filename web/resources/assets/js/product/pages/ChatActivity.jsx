@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Brain, CheckCircle2, ChevronRight, Circle, CircleAlert, Download, ExternalLink, FileDown, Film, Globe, Image as ImageIcon, Loader2, Sparkles, X } from 'lucide-react';
+import { IconArrowUpRight as ArrowUpRight, IconBrain as Brain, IconCircleCheck as CheckCircle2, IconChevronRight as ChevronRight, IconCircle as Circle, IconAlertCircle as CircleAlert, IconDownload as Download, IconExternalLink as ExternalLink, IconFileDownload as FileDown, IconMovie as Film, IconWorld as Globe, IconPhoto as ImageIcon, IconLoader2 as Loader2, IconSparkles as Sparkles, IconX as X } from '@tabler/icons-react';
 import { cn } from '../lib';
 import { badgeLink } from '../ui/misc';
 import { Tooltip } from '../ui/tooltip';

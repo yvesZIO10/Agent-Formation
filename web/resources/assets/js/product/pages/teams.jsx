@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronRight, Shield, Trash2, UsersRound } from 'lucide-react';
+import { IconChevronRight as ChevronRight, IconShield as Shield, IconTrash as Trash2, IconUsersGroup as UsersRound } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, Field, FormError, useListTools } from '../common';

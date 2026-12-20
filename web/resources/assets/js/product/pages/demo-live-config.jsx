@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-    CheckCircle2, ChevronDown, ChevronRight, Globe, KeyRound, Link2, Lock, MessageSquarePlus, MonitorPlay, Plus, Radio, ShieldAlert, Sparkles, Trash2,
-} from 'lucide-react';
+import { IconCircleCheck as CheckCircle2, IconChevronDown as ChevronDown, IconChevronRight as ChevronRight, IconWorld as Globe, IconKey as KeyRound, IconLink as Link2, IconLock as Lock, IconMessagePlus as MessageSquarePlus, IconScreenShare as MonitorPlay, IconPlus as Plus, IconRadio as Radio, IconShieldExclamation as ShieldAlert, IconSparkles as Sparkles, IconTrash as Trash2 } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
 import { Button } from '../ui/button';
@@ -227,7 +225,7 @@ export function LiveDemoConfigCard({ meta, setMeta, webinarId, agentMode = 'sale
                                                         }}
                                                         className={cn(
                                                             'rounded-md px-2 py-1 font-medium transition-colors',
-                                                            actor === 'agent' ? 'bg-surface text-label-1 shadow-xs' : 'text-label-3 hover:text-label-1',
+                                                            actor === 'agent' ? 'bg-surface-2 text-label-1 shadow-[var(--ds-shadow-tile)]' : 'text-label-3 hover:text-label-1',
                                                         )}
                                                     >
                                                         {__('Agent shows')}
@@ -243,7 +241,7 @@ export function LiveDemoConfigCard({ meta, setMeta, webinarId, agentMode = 'sale
                                                         }}
                                                         className={cn(
                                                             'rounded-md px-2 py-1 font-medium transition-colors',
-                                                            actor === 'user' ? 'bg-primary text-primary-foreground shadow-xs' : 'text-label-3 hover:text-label-1',
+                                                            actor === 'user' ? 'bg-primary text-primary-foreground shadow-[var(--ds-shadow-tile)]' : 'text-label-3 hover:text-label-1',
                                                         )}
                                                     >
                                                         {__('User does it')}
@@ -581,7 +579,7 @@ export function LivePollOverlay({ poll, tally, onVote, onDismiss }) {
     const total = tally?.total ?? 0;
     return (
         <div
-            className="absolute right-4 bottom-4 z-30 w-full max-w-sm rounded-2xl border border-stroke bg-surface/96 p-4 shadow-float backdrop-blur-md"
+            className="absolute right-4 bottom-4 z-30 w-full max-w-sm rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] p-4 shadow-[var(--ds-shadow-popover)]"
             data-testid="live-poll-overlay"
         >
             <div className="mb-2.5 flex items-start justify-between gap-2">

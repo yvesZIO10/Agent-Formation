@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { IconPlus as Plus } from '@tabler/icons-react';
 import { __ } from '../../../base/translate';
 import { cn } from '../../lib';
 import { BracketBadge } from './ConversePrimitives';
@@ -59,7 +59,7 @@ export function ConverseFaq({ items = null }) {
                     <BracketBadge>{__('Questions')}</BracketBadge>
                     <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
                         {__('What people ask us')}{' '}
-                        <span className="text-[#FA5D19]">{__('before they start.')}</span>
+                        <span className="text-[var(--ds-brand)]">{__('before they start.')}</span>
                     </h2>
                 </div>
 
@@ -78,7 +78,7 @@ export function ConverseFaq({ items = null }) {
                                         className="flex w-full items-center justify-between gap-4 whitespace-normal px-5 py-4 text-left text-base font-semibold tracking-tight transition-colors duration-150 hover:bg-ground sm:px-6 dark:hover:bg-white/[0.03]"
                                     >
                                         <span>{q}</span>
-                                        <Plus className={cn('size-4 shrink-0 transition-transform duration-300', on ? 'rotate-45 text-[#FA5D19]' : 'text-label-2 dark:text-label-2')} aria-hidden />
+                                        <Plus className={cn('size-4 shrink-0 transition-transform duration-300', on ? 'rotate-45 text-[var(--ds-brand)]' : 'text-label-2 dark:text-label-2')} aria-hidden />
                                     </button>
                                 </h3>
                                 <div

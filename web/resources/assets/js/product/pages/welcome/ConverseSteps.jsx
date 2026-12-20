@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, CalendarClock, Check, Paperclip } from 'lucide-react';
+import { IconBell as Bell, IconCalendarTime as CalendarClock, IconCheck as Check, IconPaperclip as Paperclip } from '@tabler/icons-react';
 import { __ } from '../../../base/translate';
 import { cn } from '../../lib';
 import { BracketBadge, CornerBrackets, DottedFrameCard } from './ConversePrimitives';
@@ -21,11 +21,11 @@ function ScenarioDrawing() {
         <div className="grid gap-2">
             {['72%', '58%', '66%', '44%'].map((w, i) => (
                 <div key={w} className={cn('mini-in flex h-9 items-center gap-3 rounded-md border px-3', paper)} style={{ animationDelay: `${200 + i * 300}ms` }}>
-                    <Check className="size-3.5 text-[#FA5D19]" />
+                    <Check className="size-3.5 text-[var(--ds-brand)]" />
                     <Bar w={w} />
                 </div>
             ))}
-            <span className="mini-in mt-1 w-fit bg-[#FA5D19] px-4 py-2 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-white" style={{ animationDelay: '1500ms' }}>
+            <span className="mini-in mt-1 w-fit bg-[var(--ds-brand)] px-4 py-2 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-white" style={{ animationDelay: '1500ms' }}>
                 {__('Validate the scenario')}
             </span>
         </div>
@@ -41,10 +41,10 @@ function EditDrawing() {
     );
     return (
         <div className="relative grid gap-3">
-            {track(__('Video'), <><span className="h-5 flex-[3] rounded-sm bg-[#FA5D19]" /><span className={cn('h-5 flex-[2] rounded-sm', ink)} /><span className={cn('h-5 flex-[4] rounded-sm', ink)} /></>)}
+            {track(__('Video'), <><span className="h-5 flex-[3] rounded-sm bg-[var(--ds-brand)]" /><span className={cn('h-5 flex-[2] rounded-sm', ink)} /><span className={cn('h-5 flex-[4] rounded-sm', ink)} /></>)}
             {track(__('Voice'), <Wave bars={30} className="h-5" />)}
             {track(__('Subtitles'), <><span className={cn('h-2 flex-[2] rounded-full', ink)} /><span className={cn('h-2 flex-[3] rounded-full', ink)} /><span className={cn('h-2 flex-[2] rounded-full', ink)} /><span className="flex-[2]" /></>)}
-            <div className="absolute inset-y-0 left-[92px] right-0"><span className="mini-progress block h-full border-r border-[#FA5D19]" /></div>
+            <div className="absolute inset-y-0 left-[92px] right-0"><span className="mini-progress block h-full border-r border-[var(--ds-brand)]" /></div>
         </div>
     );
 }
@@ -53,9 +53,9 @@ function PublishDrawing() {
     return (
         <div className="grid gap-4">
             <div className={cn('flex items-center gap-3 rounded-lg border p-3', paper)}>
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-[#111111] dark:bg-white/10"><span className="size-0 border-y-[5px] border-l-[8px] border-y-transparent border-l-[#FA5D19]" /></span>
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-[var(--ds-text-primary)] dark:bg-white/10"><span className="size-0 border-y-[5px] border-l-[8px] border-y-transparent border-l-[var(--ds-brand)]" /></span>
                 <div className="grid flex-1 gap-2"><Bar w="70%" /><Bar w="40%" /></div>
-                <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#FA5D19]">{__('Published')}</span>
+                <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ds-brand)]">{__('Published')}</span>
             </div>
             <div className="flex items-center gap-2">
                 {[0, 1, 2, 3, 4].map((i) => (
@@ -140,7 +140,7 @@ export function ConverseSteps() {
                         <BracketBadge>{__('How it works')}</BracketBadge>
                         <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
                             {__('You describe.')}{' '}
-                            <span className="text-[#FA5D19]">{__('The agent films, edits and writes.')}</span>
+                            <span className="text-[var(--ds-brand)]">{__('The agent films, edits and writes.')}</span>
                         </h2>
                     </div>
                     <div className="lg:col-span-5 lg:text-right">
@@ -153,9 +153,9 @@ export function ConverseSteps() {
                 <div ref={thread} className="relative">
                     {/* The thread: a rail, the part already drawn, and its glowing tip. */}
                     <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-[5px] w-px bg-hairline lg:left-1/2 dark:bg-white/[0.1]">
-                        <span className="absolute inset-x-0 top-0 bg-[#FA5D19]" style={{ height: 'var(--tip, 0px)' }} />
-                        <span className="absolute left-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#FA5D19] shadow-[0_0_16px_4px_rgba(250,93,25,0.55)]" style={{ top: 'var(--tip, 0px)' }}>
-                            <span className="mini-ring absolute inset-0 rounded-full border border-[#FA5D19]" />
+                        <span className="absolute inset-x-0 top-0 bg-[var(--ds-brand)]" style={{ height: 'var(--tip, 0px)' }} />
+                        <span className="absolute left-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--ds-brand)] shadow-[0_0_16px_4px_rgba(250,93,25,0.55)]" style={{ top: 'var(--tip, 0px)' }}>
+                            <span className="mini-ring absolute inset-0 rounded-full border border-[var(--ds-brand)]" />
                         </span>
                     </div>
 
@@ -174,11 +174,11 @@ export function ConverseSteps() {
                                         aria-hidden="true"
                                         className={cn(
                                             'absolute left-0 top-3 size-[11px] rotate-45 border transition-colors duration-500 lg:left-1/2 lg:top-1/2 lg:-translate-x-1/2',
-                                            on ? 'border-[#FA5D19] bg-[#FA5D19]' : 'border-[#D5D3CC] bg-ground dark:border-white/25 dark:bg-ground',
+                                            on ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]' : 'border-[var(--ds-border-strong)] bg-[var(--ds-surface-0)]',
                                         )}
                                     />
                                     <div className={cn('grid gap-3', enter, flip && 'lg:order-2', on ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0')}>
-                                        <span className={cn('font-editorial text-6xl italic leading-none transition-colors duration-700 sm:text-7xl', on ? 'text-[#FA5D19]' : 'text-[#111111]/15 dark:text-white/15')}>
+                                        <span className={cn('font-editorial text-6xl italic leading-none transition-colors duration-700 sm:text-7xl', on ? 'text-[var(--ds-brand)]' : 'text-[var(--ds-text-primary)]/15 dark:text-white/15')}>
                                             0{i + 1}
                                         </span>
                                         <h3 className="text-2xl font-semibold tracking-tight text-label-1 sm:text-3xl dark:text-label-1">{title}</h3>

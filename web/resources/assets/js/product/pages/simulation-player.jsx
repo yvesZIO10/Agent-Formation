@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Award, CheckCircle2, Compass, Eye, Globe, Keyboard, MousePointerClick, RotateCcw, Sparkles, XCircle } from 'lucide-react';
+import { IconAward as Award, IconCircleCheck as CheckCircle2, IconCompass as Compass, IconEye as Eye, IconWorld as Globe, IconKeyboard as Keyboard, IconClick as MousePointerClick, IconRotate as RotateCcw, IconSparkles as Sparkles, IconCircleX as XCircle } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';
@@ -471,7 +471,7 @@ export function SimulationPlayer({ lesson, courseId, base, onCourseUpdated, prev
 
                                 {showHotspot && (
                                     <span
-                                        className="pointer-events-none absolute flex items-center justify-center rounded-md border-[2.5px] border-[#2563EB] bg-[#2563EB]/15 shadow-[0_0_0_2px_rgba(255,255,255,0.95),0_4px_14px_rgba(37,99,235,0.45)]"
+                                        className="pointer-events-none absolute flex items-center justify-center rounded-md border-[2.5px] border-[var(--ds-blue-dot)] bg-[var(--ds-tint-blue-bg)] shadow-[var(--ds-shadow-panel-sm)]"
                                         style={{
                                             left: `${norm.x * 100}%`,
                                             top: `${norm.y * 100}%`,
@@ -481,7 +481,7 @@ export function SimulationPlayer({ lesson, courseId, base, onCourseUpdated, prev
                                         data-testid="simulation-hotspot"
                                         aria-hidden
                                     >
-                                        <span className="size-2.5 rounded-full bg-[#2563EB] ring-2 ring-white animate-ping" />
+                                        <span className="size-2.5 rounded-full bg-[var(--ds-blue-dot)] ring-2 ring-[var(--ds-surface-2)] animate-ping" />
                                     </span>
                                 )}
 

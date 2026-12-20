@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, ChevronDown, CircleAlert, ShieldOff } from 'lucide-react';
+import { IconArrowUpRight as ArrowUpRight, IconChevronDown as ChevronDown, IconAlertCircle as CircleAlert, IconShieldOff as ShieldOff } from '@tabler/icons-react';
 import { __ } from '../base/translate';
 import { humanError, cn, useSubmit } from './lib';
 import { Button } from './ui/button';
 import { DatePicker, DateTimePicker } from './ui/date-picker';
 import { Dialog, DialogClose, DialogContent } from './ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
-import { Input, Label, NumberInput, SearchField } from './ui/input';
+import { Input, Label, NumberInput } from './ui/input';
+import { SearchBar } from './components/ui/Controls';
 import { Select } from './ui/select';
 import { Alert, Card, Skeleton } from './ui/misc';
 import { Tooltip } from './ui/tooltip';
@@ -34,7 +35,14 @@ export function useListTools({ text, title = (item) => item.title ?? item.name ?
     };
     const tools = (count) => (count > 6 || words.length > 0) && (
         <div className="flex flex-wrap items-center gap-2" data-testid={testId}>
-            <SearchField className="min-w-0 flex-1 sm:max-w-sm" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={placeholder} aria-label={placeholder} data-testid={`${testId}-search`} />
+            <SearchBar
+                className="min-w-0 flex-1 sm:max-w-sm"
+                value={query}
+                onChangeText={setQuery}
+                placeholder={placeholder}
+                ariaLabel={placeholder}
+                data-testid={`${testId}-search`}
+            />
             <Select
                 className="w-full sm:w-44"
                 aria-label="Trier"
@@ -52,8 +60,8 @@ export function PageHeader({ title, description, actions, children }) {
     return (
         <header className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
             <div className="min-w-[min(100%,14rem)] flex-1">
-                <h1 className="font-serif text-[22px] font-medium leading-8 tracking-[-0.015em] text-label-1 sm:text-2xl">{title}</h1>
-                {description && <p className="mt-1 max-w-2xl text-[13.5px] text-label-3">{description}</p>}
+                <h1 className="font-editorial text-[26px] font-medium leading-tight tracking-[-0.02em] text-[var(--ds-text-primary)]">{title}</h1>
+                {description && <p className="mt-1 max-w-2xl text-[13.5px] leading-5 text-[var(--ds-text-secondary)]">{description}</p>}
             </div>
             {slot && <div className="flex flex-wrap items-center gap-2">{slot}</div>}
         </header>
@@ -184,12 +192,12 @@ export function SideSubMenuLayout({
     return (
         <div className={cn('flex min-w-0 flex-col gap-6 md:flex-row md:items-start md:gap-8 lg:gap-10', className)}>
             <div className="relative w-full min-w-0 shrink-0 md:sticky md:top-6 md:w-52 lg:w-56">
-                <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-surface to-transparent md:hidden" />
+                <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-[var(--ds-surface-1)] to-transparent md:hidden" />
                 <nav
                     role="tablist"
                     aria-label={ariaLabel}
                     data-testid={testId}
-                    className="subtle-scroll flex w-full snap-x gap-1 overflow-x-auto border-b border-hairline pb-3 pr-6 md:grid md:gap-5 md:overflow-visible md:border-b-0 md:pb-0 md:pr-0"
+                    className="no-scrollbar flex w-full snap-x gap-1 overflow-x-auto pb-2 pr-6 md:grid md:gap-5 md:overflow-visible md:pb-0 md:pr-0"
                 >
                 {normalizedSections.map((section, sIdx) => (
                     <div key={section.label || sIdx} className="flex shrink-0 items-center gap-1 md:grid md:gap-0.5">

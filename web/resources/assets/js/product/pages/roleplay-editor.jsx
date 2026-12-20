@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Lock, Mic, Plus, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
+import { IconLock as Lock, IconMicrophone as Mic, IconPlus as Plus, IconShieldCheck as ShieldCheck, IconSparkles as Sparkles, IconTrash as Trash2 } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { humanError } from '../lib';

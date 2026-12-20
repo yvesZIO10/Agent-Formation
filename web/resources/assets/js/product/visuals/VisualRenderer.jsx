@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Palette, Plus, Search, Trash2, X } from 'lucide-react';
+import { IconPalette as Palette, IconPlus as Plus, IconSearch as Search, IconTrash as Trash2, IconX as X } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
 import { VISUAL_ICONS, searchVisualIcons } from './visual-icons.js';

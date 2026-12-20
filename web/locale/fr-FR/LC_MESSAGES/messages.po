@@ -1612,7 +1612,7 @@ msgid "Price"
 msgstr "Prix"
 
 msgid "Active"
-msgstr "Active"
+msgstr "Actif"
 
 msgid "Trialing"
 msgstr "En essai"
@@ -35139,8 +35139,8 @@ msgstr "Ouvrir la démo"
 msgid "Our agent presents DemoBox to you, by voice, right now."
 msgstr "Notre agent vous présente DemoBox, à la voix, tout de suite."
 
-msgid "Receives the messages of the contact page, and is shown on it. Empty: the messages go to ADMIN_EMAIL and the address is not shown."
-msgstr "Reçoit les messages de la page Contact, qui l’affiche. Vide : les messages partent à ADMIN_EMAIL et aucune adresse n’est affichée."
+msgid "Receives the messages of the contact page, and is shown on it. Empty: the messages go to the administrator address configured on the server and no address is shown."
+msgstr "Reçoit les messages de la page Contact, qui l’affiche. Vide : les messages partent à l’adresse administrateur configurée sur le serveur et aucune adresse n’est affichée."
 
 msgid "Sage, Odoo, an ERP of your own…"
 msgstr "Sage, Odoo, un ERP maison…"
@@ -40753,7 +40753,7 @@ msgid "Confirmation + .ics"
 msgstr "Confirmation + .ics"
 
 msgid "Confirmed"
-msgstr "Confirmée"
+msgstr "Confirmé"
 
 msgid "Connect an app"
 msgstr "Connecter une application"

@@ -1,7 +1,5 @@
 import { useRef, useState } from 'react';
-import {
-    ChevronDown, ChevronRight, FileText, Globe, Layers, Loader2, Radio, Sparkles, Trash2, Upload, X,
-} from 'lucide-react';
+import { IconChevronDown as ChevronDown, IconChevronRight as ChevronRight, IconFileText as FileText, IconWorld as Globe, IconStack2 as Layers, IconLoader2 as Loader2, IconRadio as Radio, IconSparkles as Sparkles, IconTrash as Trash2, IconUpload as Upload, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { api, cn, humanError, upload, useResource } from '../lib';

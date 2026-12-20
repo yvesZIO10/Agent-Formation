@@ -1,38 +1,47 @@
 import { forwardRef, useState } from 'react';
 import * as LabelPrimitive from '@radix-ui/react-label';
-import { Loader2, Minus, Plus, Search } from 'lucide-react';
+import { IconLoader2, IconMinus, IconPlus, IconSearch } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
 
-const field = 'w-full rounded-md border border-separator bg-surface text-sm text-label-1 transition-colors duration-150 placeholder:text-label-4 hover:border-fill-4 focus-visible:border-label-3 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-destructive';
+const field = 'w-full rounded-[var(--ds-radius-base)] border border-[var(--ds-border)] bg-[var(--ds-surface-2)] text-sm text-[var(--ds-text-primary)] transition-colors duration-[var(--ds-dur-hover)] placeholder:text-[var(--ds-text-muted)] hover:border-[var(--ds-border-strong)] focus-visible:border-[var(--ds-border-strong)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-[var(--ds-danger)]';
 
 export const Input = forwardRef(({ className, ...props }, ref) => (
     <input ref={ref} className={cn(field, 'h-9 px-3', className)} {...props} />
 ));
 Input.displayName = 'Input';
 
-/**
- * The search field of the product, one grammar everywhere: the magnifier inside a field of the same height, corners
- * and border as any other (`Input`), and as the search with suggestions (ui/search-input.jsx). `size="sm"` in a dense
- * toolbar; `busy` turns the magnifier into a spinner; children sit inside the field, on the right (a clear button).
- */
 export const SearchField = forwardRef(({ className, inputClassName, size = 'default', busy = false, children, ...props }, ref) => {
-    const Icon = busy ? Loader2 : Search;
+    const Icon = busy ? IconLoader2 : IconSearch;
     return (
         <div className={cn('relative w-full', className)}>
             <Icon
-                className={cn('pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 text-label-3', size === 'sm' ? 'left-2.5' : 'left-3', busy && 'animate-spin')}
-                aria-hidden
+                size={15}
+                stroke={1.5}
+                className={cn(
+                    'pointer-events-none absolute top-1/2 -translate-y-1/2 text-[var(--ds-text-muted)]',
+                    size === 'sm' ? 'left-2.5' : 'left-3',
+                    busy && 'animate-spin',
+                )}
+                aria-hidden="true"
             />
-            <Input ref={ref} type="search" className={cn(size === 'sm' ? 'h-8 pl-8' : 'pl-9', inputClassName)} {...props} />
+            <Input
+                ref={ref}
+                type="search"
+                className={cn(
+                    'rounded-[var(--ds-radius-tile)]',
+                    size === 'sm' ? 'h-8 pl-8' : 'h-9 pl-9',
+                    inputClassName,
+                )}
+                {...props}
+            />
             {children}
         </div>
     );
 });
 SearchField.displayName = 'SearchField';
 
-/** A text area scrolls inside rounded corners: its line is a ring, and its scrollbar keeps clear of the corners (scroll-rounded). */
-const area = 'w-full min-h-32 rounded-md bg-surface px-3 py-0.5 text-sm text-label-1 ring-1 ring-separator transition-shadow duration-150 placeholder:text-label-4 hover:ring-fill-4 focus-visible:ring-label-3 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:ring-destructive subtle-scroll scroll-rounded [--scroll-corner:0.375rem]';
+const area = 'w-full min-h-32 rounded-[var(--ds-radius-base)] bg-[var(--ds-surface-2)] px-3 py-1 text-sm text-[var(--ds-text-primary)] ring-1 ring-[var(--ds-border)] transition-shadow duration-[var(--ds-dur-hover)] placeholder:text-[var(--ds-text-muted)] hover:ring-[var(--ds-border-strong)] focus-visible:ring-[var(--ds-border-strong)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-[var(--ds-danger)] subtle-scroll scroll-rounded [--scroll-corner:0.375rem]';
 
 export const Textarea = forwardRef(({ className, ...props }, ref) => (
     <textarea ref={ref} className={cn(area, className)} {...props} />
@@ -40,15 +49,9 @@ export const Textarea = forwardRef(({ className, ...props }, ref) => (
 Textarea.displayName = 'Textarea';
 
 export const Label = ({ className, ...props }) => (
-    <LabelPrimitive.Root className={cn('text-sm font-medium leading-snug', className)} {...props} />
+    <LabelPrimitive.Root className={cn('text-sm font-medium leading-snug text-[var(--ds-text-primary)]', className)} {...props} />
 );
 
-/**
- * A number, without the arrows of the browser (the founder, 15/11): our − and +, the arrows
- * of the keyboard, and only what a number is typed. The interface of Input: `onChange`
- * receives `{ target: { value, name } }`, the value a string, empty when nothing is typed.
- * Decimals only when `step` says so (« any » or 0.5…); − and + stay within `min` and `max`.
- */
 export function NumberInput({ className, value, defaultValue, onChange, min, max, step, disabled, name, 'aria-invalid': invalid, ...props }) {
     const [own, setOwn] = useState(defaultValue ?? '');
     const current = String(value ?? own ?? '');
@@ -81,14 +84,14 @@ export function NumberInput({ className, value, defaultValue, onChange, min, max
             bump(e.key === 'ArrowUp' ? 1 : -1);
         }
     };
-    const stepper = 'grid size-7 shrink-0 place-items-center rounded-sm text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-3.5';
+    const stepper = 'grid size-7 shrink-0 place-items-center rounded-[var(--ds-radius-xs)] text-[var(--ds-text-secondary)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] disabled:pointer-events-none disabled:opacity-40';
 
     return (
         <div
             className={cn(
-                'flex h-9 w-full min-w-0 items-center rounded-md border border-separator bg-surface pr-1 transition-colors duration-150 hover:border-fill-4 focus-within:border-label-3',
-                invalid && 'border-destructive',
-                disabled && 'cursor-not-allowed opacity-60',
+                'flex h-9 w-full min-w-0 items-center rounded-[var(--ds-radius-base)] border border-[var(--ds-border)] bg-[var(--ds-surface-2)] pr-1 transition-colors duration-[var(--ds-dur-hover)] hover:border-[var(--ds-border-strong)] focus-within:border-[var(--ds-border-strong)]',
+                invalid && 'border-[var(--ds-danger)]',
+                disabled && 'cursor-not-allowed opacity-50',
                 className,
             )}
         >
@@ -102,12 +105,15 @@ export function NumberInput({ className, value, defaultValue, onChange, min, max
                 onKeyDown={keys}
                 disabled={disabled}
                 aria-invalid={invalid || undefined}
-                // w-0: the box of the browser (20 characters) no longer widens the field beyond its column.
-                className="h-full w-0 min-w-0 flex-1 bg-transparent px-3 text-sm tabular-nums text-label-1 placeholder:text-label-4 focus:outline-none disabled:cursor-not-allowed"
+                className="h-full w-0 min-w-0 flex-1 bg-transparent px-3 text-sm tabular-nums text-[var(--ds-text-primary)] placeholder:text-[var(--ds-text-muted)] focus:outline-none disabled:cursor-not-allowed"
                 {...props}
             />
-            <button type="button" tabIndex={-1} className={stepper} aria-label={__('Decrease')} disabled={disabled || (low !== null && n !== null && n <= low)} onClick={() => bump(-1)}><Minus /></button>
-            <button type="button" tabIndex={-1} className={stepper} aria-label={__('Increase')} disabled={disabled || (high !== null && n !== null && n >= high)} onClick={() => bump(1)}><Plus /></button>
+            <button type="button" tabIndex={-1} className={stepper} aria-label={__('Decrease')} disabled={disabled || (low !== null && n !== null && n <= low)} onClick={() => bump(-1)}>
+                <IconMinus size={14} stroke={1.5} aria-hidden="true" />
+            </button>
+            <button type="button" tabIndex={-1} className={stepper} aria-label={__('Increase')} disabled={disabled || (high !== null && n !== null && n >= high)} onClick={() => bump(1)}>
+                <IconPlus size={14} stroke={1.5} aria-hidden="true" />
+            </button>
         </div>
     );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Volume2, VolumeX } from 'lucide-react';
+import { IconVolume as Volume2, IconVolumeOff as VolumeX } from '@tabler/icons-react';
 import { __ } from '../../../base/translate';
 import { cn } from '../../lib';
 import { SOUND_EVENT, pageActivated, soundOn, write as writeSound } from './story/sound';
@@ -32,13 +32,13 @@ export function EpisodeSoundToggle() {
             className={cn(
                 'flex shrink-0 items-center justify-center rounded-full transition-colors',
                 speaking
-                    ? 'size-7 text-[#FA5D19] hover:bg-surface'
-                    : 'sound-call h-7 gap-1.5 border border-[#FA5D19]/60 bg-surface px-2.5 text-[11px] font-medium text-label-1',
+                    ? 'size-7 text-[var(--ds-brand)] hover:bg-surface'
+                    : 'sound-call h-7 gap-1.5 border border-[var(--ds-brand)]/60 bg-surface px-2.5 text-[11px] font-medium text-label-1',
             )}
         >
             {speaking
                 ? <Volume2 className="size-3.5" aria-hidden />
-                : <><VolumeX className="size-3.5 text-[#FA5D19]" aria-hidden /><span>{__('Turn on sound')}</span></>}
+                : <><VolumeX className="size-3.5 text-[var(--ds-brand)]" aria-hidden /><span>{__('Turn on sound')}</span></>}
         </button>
     );
 }

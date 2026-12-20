@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MessageSquareReply, Star } from 'lucide-react';
+import { IconMessageReply as MessageSquareReply, IconStar as Star } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, LoadError, Loading, useListTools } from '../common';

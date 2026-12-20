@@ -6,7 +6,7 @@ import { BubbleMenu } from '@tiptap/react/menus';
 import DragHandle from '@tiptap/extension-drag-handle-react';
 import Suggestion from '@tiptap/suggestion';
 import { PluginKey, TextSelection } from '@tiptap/pm/state';
-import { ArrowDown, ArrowUp, ArrowUpRight, AtSign, Bold, Check, ChevronDown, ChevronRight, Code, Copy, CornerDownRight, Feather, GripVertical, Languages, Loader2, MessageSquarePlus, Plus, RotateCcw, Sparkles, TextQuote, Unlink, UsersRound, X, Heading1, Heading2, Heading3, Highlighter, Italic, Link, List, ListChecks, ListOrdered, MousePointerClick, Minus, Quote, Strikethrough, Trash2, Type, Underline, SquareCode, Repeat, Table, Zap } from 'lucide-react';
+import { IconArrowDown as ArrowDown, IconArrowUp as ArrowUp, IconArrowUpRight as ArrowUpRight, IconAt as AtSign, IconBold as Bold, IconCheck as Check, IconChevronDown as ChevronDown, IconChevronRight as ChevronRight, IconCode as Code, IconCopy as Copy, IconCornerDownRight as CornerDownRight, IconFeather as Feather, IconGripVertical as GripVertical, IconLanguage as Languages, IconLoader2 as Loader2, IconMessagePlus as MessageSquarePlus, IconPlus as Plus, IconRotate as RotateCcw, IconSparkles as Sparkles, IconQuote as TextQuote, IconUnlink as Unlink, IconUsersGroup as UsersRound, IconX as X, IconH1 as Heading1, IconH2 as Heading2, IconH3 as Heading3, IconHighlight as Highlighter, IconItalic as Italic, IconLink as Link, IconList as List, IconChecklist as ListChecks, IconListNumbers as ListOrdered, IconClick as MousePointerClick, IconMinus as Minus, IconQuote as Quote, IconStrikethrough as Strikethrough, IconTrash as Trash2, IconTypography as Type, IconUnderline as Underline, IconFileCode as SquareCode, IconRepeat as Repeat, IconTable as Table, IconBolt as Zap } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
 import { cn } from '../lib';
@@ -101,7 +101,7 @@ const SlashList = forwardRef(function SlashList({ items, command, maxHeight = 36
         <div
             ref={listRef}
             className={cn(
-                'motion-menu chat-scroll scroll-rounded overflow-y-auto rounded-xl border border-hairline bg-surface p-1.5 shadow-float',
+                'motion-menu chat-scroll scroll-rounded overflow-y-auto rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] p-1.5 shadow-[var(--ds-shadow-popover)]',
                 rich ? 'w-72' : 'w-60',
             )}
             style={{ maxHeight, transformOrigin: origin }}
@@ -367,7 +367,7 @@ function AiPanel({ editor, ai, setAi, assist }) {
 
     const item = 'flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-label-1 hover:bg-fill-1 [&_svg]:size-4 [&_svg]:text-label-2';
     return (
-        <div className="chat-scroll max-h-[min(420px,calc(100vh-24px))] w-[min(420px,calc(100vw-24px))] overflow-y-auto rounded-2xl border border-hairline bg-surface p-1.5 shadow-float" data-testid="ai-panel">
+        <div className="chat-scroll max-h-[min(420px,calc(100vh-24px))] w-[min(420px,calc(100vw-24px))] overflow-y-auto rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] p-1.5 shadow-[var(--ds-shadow-popover)]" data-testid="ai-panel">
             {ai.phase === 'menu' ? (
                 <>
                     <form
@@ -487,7 +487,7 @@ function LinkPanel({ editor, draft, onClose }) {
 
     return (
         <div
-            className="grid w-[min(380px,calc(100vw-24px))] gap-1 rounded-xl border border-hairline bg-surface p-1.5 shadow-float"
+            className="grid w-[min(380px,calc(100vw-24px))] gap-1 rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] p-1.5 shadow-[var(--ds-shadow-popover)]"
             data-testid="link-panel"
         >
             <form className="flex items-center gap-1" onSubmit={apply}>
@@ -801,7 +801,7 @@ export function BubbleBar({ editor, assist, onComment = null, onGenerateVisual =
                 data-testid="bubble-bar"
             >
                 {!ai && !linkDraft && (
-                    <div ref={barRef} className="flex max-w-[calc(100vw-24px)] flex-wrap items-center gap-0.5 rounded-xl border border-hairline bg-surface p-1 shadow-float">
+                    <div ref={barRef} className="flex max-w-[calc(100vw-24px)] flex-wrap items-center gap-0.5 rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] p-1 shadow-[var(--ds-shadow-popover)]">
                         {assist && (
                             <>
                                 <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={askAi} className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-sm text-label-1 hover:bg-fill-1" data-testid="ask-ai">
@@ -826,7 +826,7 @@ export function BubbleBar({ editor, assist, onComment = null, onGenerateVisual =
                                                 onGenerateVisual({ text, range: { from, to } });
                                             }
                                         }}
-                                        className="flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-sm font-medium text-blue-600 hover:bg-blue-500/10 dark:text-blue-400"
+                                        className="flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-sm font-medium text-[var(--ds-brand)] hover:bg-[var(--ds-tint-orange-bg)]"
                                     >
                                         <Zap className="size-3.5 fill-current" />
                                         <span>{__('Visual')}</span>
@@ -905,7 +905,7 @@ export function BubbleBar({ editor, assist, onComment = null, onGenerateVisual =
             {turning && turnPlace && portalHost && createPortal(
                 <div
                     ref={turnMenuRef}
-                    className="motion-menu chat-scroll fixed z-[60] w-56 overflow-y-auto overscroll-contain rounded-xl border border-stroke bg-surface p-1 shadow-float"
+                    className="motion-menu chat-scroll fixed z-[60] w-56 overflow-y-auto overscroll-contain rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] p-1.5 shadow-[var(--ds-shadow-popover)]"
                     style={{
                         ...(turnPlace.top !== undefined ? { top: `${turnPlace.top}px` } : {}),
                         ...(turnPlace.bottom !== undefined ? { bottom: `${turnPlace.bottom}px` } : {}),
@@ -1048,7 +1048,7 @@ export function BlockHandle({ editor, onGenerateVisual = null }) {
                                     onGenerateVisual({ text, insertPos });
                                 }
                             }}
-                            className="grid size-6 shrink-0 place-items-center rounded-full bg-blue-600 text-white shadow-xs transition-transform hover:scale-105 hover:bg-blue-700"
+                            className="grid size-6 shrink-0 place-items-center rounded-full bg-[var(--ds-brand)] text-[var(--ds-on-brand)] shadow-[var(--ds-shadow-tile)] transition-transform hover:scale-105 hover:bg-[var(--ds-brand-emphasized)]"
                         >
                             <Zap className="size-3 fill-current" />
                         </button>
@@ -1077,7 +1077,7 @@ export function BlockHandle({ editor, onGenerateVisual = null }) {
                     {canSpark && (
                         <>
                             <DropdownMenuItem onSelect={run(({ node, pos }) => onGenerateVisual({ text: node.textContent.trim(), insertPos: pos + node.nodeSize }))}>
-                                <Zap className="text-blue-600" /><span>{__('Generate visual')}</span>
+                                <Zap className="!text-[var(--ds-brand)]" /><span>{__('Generate visual')}</span>
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                         </>
@@ -1109,13 +1109,13 @@ export function BlockHandle({ editor, onGenerateVisual = null }) {
 }
 
 const MENTION_DOT = {
-    orange: 'bg-orange-500',
-    blue: 'bg-blue-500',
-    emerald: 'bg-emerald-500',
-    violet: 'bg-violet-500',
-    amber: 'bg-amber-500',
-    rose: 'bg-rose-500',
-    slate: 'bg-slate-500',
+    orange: 'bg-[var(--ds-brand)]',
+    blue: 'bg-[var(--ds-tint-blue-fg)]',
+    emerald: 'bg-[var(--ds-green)]',
+    violet: 'bg-[var(--ds-tint-violet-fg)]',
+    amber: 'bg-[var(--ds-yellow)]',
+    rose: 'bg-[var(--ds-danger)]',
+    slate: 'bg-[var(--ds-text-muted)]',
 };
 
 const MentionList = forwardRef(function MentionList({ items, command, maxHeight = 280, origin = 'top left' }, ref) {
@@ -1161,7 +1161,7 @@ const MentionList = forwardRef(function MentionList({ items, command, maxHeight 
     return (
         <div
             ref={boxRef}
-            className="motion-menu chat-scroll w-64 overflow-y-auto overscroll-contain rounded-xl border border-stroke bg-surface p-1 shadow-float"
+            className="motion-menu chat-scroll w-64 overflow-y-auto overscroll-contain rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] p-1.5 shadow-[var(--ds-shadow-popover)]"
             style={{ maxHeight, transformOrigin: origin }}
             data-state="open"
             role="listbox"
@@ -1190,7 +1190,7 @@ const MentionList = forwardRef(function MentionList({ items, command, maxHeight 
                     ) : item.kind === 'team' ? (
                         <UsersRound className="size-4 shrink-0 text-label-2" />
                     ) : (
-                        <span className={cn('size-2.5 shrink-0 rounded-full', MENTION_DOT[item.color] || 'bg-orange-500')} />
+                        <span className={cn('size-2.5 shrink-0 rounded-full', MENTION_DOT[item.color] || 'bg-[var(--ds-brand)]')} />
                     )}
                     <span className="min-w-0 flex-1 truncate font-medium">
                         {item.kind === 'create' ? __('Create role @:name', { name: item.name }) : `@${item.name}`}

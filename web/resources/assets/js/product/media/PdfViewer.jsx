@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, ExternalLink, FileWarning, Maximize2, Minimize2, Minus, Plus } from 'lucide-react';
+import { IconChevronLeft as ChevronLeft, IconChevronRight as ChevronRight, IconDownload as Download, IconExternalLink as ExternalLink, IconFileAlert as FileWarning, IconArrowsMaximize as Maximize2, IconArrowsMinimize as Minimize2, IconMinus as Minus, IconPlus as Plus } from '@tabler/icons-react';
 import { PDFWorker, TextLayer, getDocument, setLayerDimensions } from 'pdfjs-dist';
 import PdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?worker';
 import { __ } from '../../base/translate';

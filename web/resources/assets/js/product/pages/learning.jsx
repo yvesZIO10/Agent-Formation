@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, GraduationCap, Play, Route as PathIcon } from 'lucide-react';
+import { IconArrowRight as ArrowRight, IconSchool as GraduationCap, IconPlayerPlay as Play, IconRoute as PathIcon } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { EmptyState, LoadError, Loading } from '../common';
 import { api, useResource } from '../lib';
@@ -72,7 +72,7 @@ function AssignedCard({ item }) {
 function Assigned({ items }) {
     return (
         <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3" data-testid="assigned">
-            {items.map((item) => <li key={`${item.kind}:${item.id}`}><AssignedCard item={item} /></li>)}
+            {items.map((item) => <li key={`${item.kind}:${item.id}`} className="min-w-0"><AssignedCard item={item} /></li>)}
         </ul>
     );
 }
@@ -80,7 +80,7 @@ function Assigned({ items }) {
 function Grid({ courses, resume = false }) {
     return (
         <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
-            {courses.map((course) => <li key={course.id}><CourseCard course={course} to={resume ? resumeTo(course) : undefined} /></li>)}
+            {courses.map((course) => <li key={course.id} className="min-w-0"><CourseCard course={course} to={resume ? resumeTo(course) : undefined} /></li>)}
         </ul>
     );
 }
@@ -115,8 +115,12 @@ export function LearningHome({ quiet = false }) {
                 </section>
             )}
             {last && (
-                <section className="grid gap-4 rounded-[22px] border border-stroke bg-surface p-4 shadow-[0_2px_10px_-4px_rgb(0_0_0/0.06)] transition-shadow duration-300 hover:shadow-float sm:grid-cols-[16rem_minmax(0,1fr)] sm:items-center" data-testid="resume">
-                    <div className="relative aspect-video overflow-hidden rounded-[14px] border border-hairline bg-gradient-to-br from-fill-1 to-fill-2">
+                <section
+                    className="grid gap-4 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-2)] p-4 sm:grid-cols-[16rem_minmax(0,1fr)] sm:items-center"
+                    style={{ boxShadow: 'var(--ds-shadow-card-flat)' }}
+                    data-testid="resume"
+                >
+                    <div className="relative aspect-video overflow-hidden rounded-[var(--ds-radius-tile)] border border-hairline bg-gradient-to-br from-fill-1 to-fill-2">
                         {last.poster_url
                             ? <img src={last.poster_url} alt="" className="size-full object-cover" />
                             : <GraduationCap className="absolute inset-0 m-auto size-8 text-label-3" aria-hidden />}
@@ -175,7 +179,7 @@ export function MyCourses() {
     const shown = tabs.find((t) => t.key === tab);
 
     return (
-        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 gap-6 pb-10">
+        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 grid-cols-1 gap-6 pb-10">
             <div className="grid gap-3">
                 <h1
                     style={{ fontFamily: 'var(--font-editorial)' }}

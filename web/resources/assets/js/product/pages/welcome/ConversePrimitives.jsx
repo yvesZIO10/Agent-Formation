@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { IconArrowRight as ArrowRight } from '@tabler/icons-react';
 import { cn } from '../../lib';
 
 /** Kept as a no-op export for any legacy callers while aligning with Claude Pure White surfaces. */
@@ -86,7 +86,7 @@ export function HatchDivider() {
 /** The page's single call to action ({ label, href, spa }, see landingCta in welcome.jsx), the same on every section. */
 export function CtaButton({ cta, small = false, className }) {
     const cls = cn(
-        'inline-flex max-w-full items-center justify-center gap-2 rounded-xl bg-[#FA5D19] text-center font-medium leading-snug text-white transition-colors hover:bg-[#E54E0D]',
+        'inline-flex max-w-full items-center justify-center gap-2 rounded-xl bg-[var(--ds-brand)] text-center font-medium leading-snug text-white transition-colors hover:bg-[var(--ds-brand-emphasized)]',
         small ? 'min-h-9 px-4 py-2 text-[13px]' : 'min-h-11 px-5 py-2.5 text-sm sm:px-6',
         className,
     );

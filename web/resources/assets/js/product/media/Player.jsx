@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AudioLines, BookOpen, Check, ChevronDown, Download, LayoutTemplate, ListVideo, Loader2, Play, TriangleAlert } from 'lucide-react';
+import { IconWaveSine as AudioLines, IconBook as BookOpen, IconCheck as Check, IconChevronDown as ChevronDown, IconDownload as Download, IconLayout as LayoutTemplate, IconPlaylist as ListVideo, IconLoader2 as Loader2, IconPlayerPlay as Play, IconAlertTriangle as TriangleAlert } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { api, cn, humanError } from '../lib';

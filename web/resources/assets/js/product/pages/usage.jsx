@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowUpRight, Building2, ChevronDown, ChevronRight, Gauge, RefreshCw } from 'lucide-react';
+import { IconArrowUpRight as ArrowUpRight, IconBuilding as Building2, IconChevronDown as ChevronDown, IconChevronRight as ChevronRight, IconGauge as Gauge, IconRefresh as RefreshCw } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';

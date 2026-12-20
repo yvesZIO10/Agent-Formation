@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Building2, CircleCheck, Copy, Database, Gauge, KeyRound, Mail, RefreshCw, Shield, ShieldCheck, SlidersHorizontal, UserRound } from 'lucide-react';
+import { IconBuilding as Building2, IconCircleCheck as CircleCheck, IconCopy as Copy, IconDatabase as Database, IconGauge as Gauge, IconKey as KeyRound, IconMail as Mail, IconRefresh as RefreshCw, IconShield as Shield, IconShieldCheck as ShieldCheck, IconAdjustmentsHorizontal as SlidersHorizontal, IconUser as UserRound } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, ErrorAlert, Field, FormError, PageHeader, SideSubMenuLayout } from '../common';

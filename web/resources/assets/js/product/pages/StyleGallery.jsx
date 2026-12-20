@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Film, Sparkles, Trash2 } from 'lucide-react';
+import { IconMovie as Film, IconSparkles as Sparkles, IconTrash as Trash2 } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { ConfirmDialog, EmptyState, LoadError, Loading } from '../common';
 import { api, cn, useResource } from '../lib';

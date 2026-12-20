@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Brain, Building2, FileText, GraduationCap, LibraryBig, Loader2, MessageSquare, MessageSquarePlus, Pin, Plus, Save, Search, Trash2, UsersRound } from 'lucide-react';
+import { IconBrain as Brain, IconBuilding as Building2, IconFileText as FileText, IconSchool as GraduationCap, IconBooks as LibraryBig, IconLoader2 as Loader2, IconMessage as MessageSquare, IconMessagePlus as MessageSquarePlus, IconPin as Pin, IconPlus as Plus, IconDeviceFloppy as Save, IconSearch as Search, IconTrash as Trash2, IconUsersGroup as UsersRound } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { api, canManage, cn, humanError } from '../lib';
 import { useSession } from '../shell';

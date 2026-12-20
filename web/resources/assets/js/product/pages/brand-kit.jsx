@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-    Brush, Camera, Check, CircleCheck, ExternalLink, FileText, Globe, Image as ImageIcon, Laptop, LayoutGrid, Loader2, MessageSquare, Palette, Paperclip, Plus, Sparkles, Tag, Trash2, Type, Upload, X,
-} from 'lucide-react';
+import { IconBrush as Brush, IconCamera as Camera, IconCheck as Check, IconCircleCheck as CircleCheck, IconExternalLink as ExternalLink, IconFileText as FileText, IconWorld as Globe, IconPhoto as ImageIcon, IconDeviceLaptop as Laptop, IconLayoutGrid as LayoutGrid, IconLoader2 as Loader2, IconMessage as MessageSquare, IconPalette as Palette, IconPaperclip as Paperclip, IconPlus as Plus, IconSparkles as Sparkles, IconTag as Tag, IconTrash as Trash2, IconTypography as Type, IconUpload as Upload, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import {
     ActionMenuButton, EmptyState, Forbidden, LoadError, Loading, PageHeader, SideSubMenuLayout,
@@ -188,7 +186,7 @@ function BrandSetupModal({ open, onOpenChange, workspaceId, initialTab = 'websit
                     </div>
                 ) : (
                     <div className="grid gap-4">
-                        <div className="inline-flex w-fit rounded-lg bg-fill-1 p-1 text-xs font-medium" role="tablist">
+                        <div className="inline-flex w-fit rounded-[var(--ds-radius-base)] bg-[var(--ds-fill-secondary)] p-1 text-xs font-medium" role="tablist">
                             <button
                                 type="button"
                                 role="tab"
@@ -196,11 +194,11 @@ function BrandSetupModal({ open, onOpenChange, workspaceId, initialTab = 'websit
                                 onClick={() => { setTab('website'); setError(null); }}
                                 data-testid="brand-kit-tab-website"
                                 className={cn(
-                                    'inline-flex h-7 items-center gap-1.5 rounded-md px-3 transition-colors duration-150',
-                                    tab === 'website' ? 'bg-surface text-label-1 shadow-2xs ring-1 ring-hairline' : 'text-label-2 hover:text-label-1',
+                                    'inline-flex h-7 items-center gap-1.5 rounded-[var(--ds-radius-xs)] px-3 transition-colors duration-[var(--ds-dur-hover)]',
+                                    tab === 'website' ? 'bg-[var(--ds-surface-2)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)]' : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                                 )}
                             >
-                                <Globe className="size-3.5" aria-hidden />
+                                <Globe className="size-3.5" stroke={1.5} aria-hidden />
                                 Site web
                             </button>
                             <button
@@ -210,11 +208,11 @@ function BrandSetupModal({ open, onOpenChange, workspaceId, initialTab = 'websit
                                 onClick={() => { setTab('pdf'); setError(null); }}
                                 data-testid="brand-kit-tab-pdf"
                                 className={cn(
-                                    'inline-flex h-7 items-center gap-1.5 rounded-md px-3 transition-colors duration-150',
-                                    tab === 'pdf' ? 'bg-surface text-label-1 shadow-2xs ring-1 ring-hairline' : 'text-label-2 hover:text-label-1',
+                                    'inline-flex h-7 items-center gap-1.5 rounded-[var(--ds-radius-xs)] px-3 transition-colors duration-[var(--ds-dur-hover)]',
+                                    tab === 'pdf' ? 'bg-[var(--ds-surface-2)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)]' : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                                 )}
                             >
-                                <FileText className="size-3.5" aria-hidden />
+                                <FileText className="size-3.5" stroke={1.5} aria-hidden />
                                 Charte graphique (PDF)
                             </button>
                         </div>
@@ -521,45 +519,49 @@ export function BrandKitPage() {
         <div data-testid="brand-kit-page">
             <input ref={assetInput} type="file" accept="image/*" hidden onChange={handleAssetFile} />
 
-            <PageHeader
-                title="Brand Kit"
-                description="Couleurs, typographies, médias et voix éditoriale injectés automatiquement dans le chat et le studio vidéo."
-                actions={(
-                    <>
-                        {!isEmpty && (
-                            <Badge variant="success">
-                                <span className="size-1.5 rounded-full bg-success" aria-hidden />
-                                Actif dans le studio
-                            </Badge>
-                        )}
-                        {!canEdit && (
-                            <Badge variant="outline">Lecture seule · Administrateur</Badge>
-                        )}
-                        {canEdit && (
-                            <ActionMenuButton
-                                label="Alimenter la marque"
-                                testId="brand-kit-import-menu"
-                                items={[
-                                    {
-                                        key: 'website',
-                                        icon: Globe,
-                                        label: 'Extraire depuis un site web',
-                                        testId: 'brand-kit-import-web-btn',
-                                        onSelect: () => setSetupModal({ open: true, tab: 'website' }),
-                                    },
-                                    {
-                                        key: 'pdf',
-                                        icon: FileText,
-                                        label: 'Importer une charte graphique (PDF)',
-                                        testId: 'brand-kit-import-pdf-btn',
-                                        onSelect: () => setSetupModal({ open: true, tab: 'pdf' }),
-                                    },
-                                ]}
-                            />
-                        )}
-                    </>
-                )}
-            />
+            <header className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                <div className="min-w-[min(100%,14rem)] flex-1">
+                    <h1 className="font-editorial text-[26px] font-medium leading-tight tracking-[-0.02em] text-[var(--ds-text-primary)]">
+                        Brand Kit
+                    </h1>
+                    <p className="mt-1 max-w-2xl text-[13.5px] leading-5 text-[var(--ds-text-secondary)]">
+                        Couleurs, typographies, médias et voix éditoriale injectés automatiquement dans le chat et le studio vidéo.
+                    </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    {!isEmpty && (
+                        <Badge variant="success">
+                            <span className="size-1.5 rounded-full bg-success" aria-hidden />
+                            Actif dans le studio
+                        </Badge>
+                    )}
+                    {!canEdit && (
+                        <Badge variant="outline">Lecture seule · Administrateur</Badge>
+                    )}
+                    {canEdit && (
+                        <ActionMenuButton
+                            label="Alimenter la marque"
+                            testId="brand-kit-import-menu"
+                            items={[
+                                {
+                                    key: 'website',
+                                    icon: Globe,
+                                    label: 'Extraire depuis un site web',
+                                    testId: 'brand-kit-import-web-btn',
+                                    onSelect: () => setSetupModal({ open: true, tab: 'website' }),
+                                },
+                                {
+                                    key: 'pdf',
+                                    icon: FileText,
+                                    label: 'Importer une charte graphique (PDF)',
+                                    testId: 'brand-kit-import-pdf-btn',
+                                    onSelect: () => setSetupModal({ open: true, tab: 'pdf' }),
+                                },
+                            ]}
+                        />
+                    )}
+                </div>
+            </header>
 
             {loading && !kit ? (
                 <Loading />
@@ -609,7 +611,7 @@ export function BrandKitPage() {
                                 <button
                                     type="button"
                                     onClick={() => setSection('colors')}
-                                    className="flex flex-col justify-between gap-4 rounded-lg border border-stroke bg-surface p-5 text-left transition-colors duration-150 hover:bg-fill-1"
+                                    className="flex flex-col justify-between gap-4 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] p-5 text-left shadow-[var(--ds-shadow-card-flat)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)]"
                                 >
                                     <div className="flex items-center justify-between gap-2">
                                         <span className="text-sm font-medium text-label-1">Couleurs</span>
@@ -621,7 +623,7 @@ export function BrandKitPage() {
                                                 <span
                                                     key={c.id}
                                                     aria-label={`${c.name} (${c.hex})`}
-                                                    className="size-7 rounded-sm ring-1 ring-inset ring-black/10"
+                                                    className="size-7 rounded-sm border border-[var(--ds-border)]"
                                                     style={{ backgroundColor: c.hex }}
                                                 />
                                             ))}
@@ -634,7 +636,7 @@ export function BrandKitPage() {
                                 <button
                                     type="button"
                                     onClick={() => setSection('fonts')}
-                                    className="flex flex-col justify-between gap-4 rounded-lg border border-stroke bg-surface p-5 text-left transition-colors duration-150 hover:bg-fill-1"
+                                    className="flex flex-col justify-between gap-4 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] p-5 text-left shadow-[var(--ds-shadow-card-flat)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)]"
                                 >
                                     <div className="flex items-center justify-between gap-2">
                                         <span className="text-sm font-medium text-label-1">Typographies</span>
@@ -656,7 +658,7 @@ export function BrandKitPage() {
                                 <button
                                     type="button"
                                     onClick={() => setSection('logos')}
-                                    className="flex flex-col justify-between gap-4 rounded-lg border border-stroke bg-surface p-5 text-left transition-colors duration-150 hover:bg-fill-1"
+                                    className="flex flex-col justify-between gap-4 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] p-5 text-left shadow-[var(--ds-shadow-card-flat)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)]"
                                 >
                                     <div className="flex items-center justify-between gap-2">
                                         <span className="text-sm font-medium text-label-1">Logos</span>
@@ -681,7 +683,7 @@ export function BrandKitPage() {
                                 <button
                                     type="button"
                                     onClick={() => setSection('sources')}
-                                    className="flex flex-col justify-between gap-4 rounded-lg border border-stroke bg-surface p-5 text-left transition-colors duration-150 hover:bg-fill-1"
+                                    className="flex flex-col justify-between gap-4 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] p-5 text-left shadow-[var(--ds-shadow-card-flat)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)]"
                                 >
                                     <div className="flex items-center justify-between gap-2">
                                         <span className="text-sm font-medium text-label-1">Sources</span>
@@ -695,11 +697,13 @@ export function BrandKitPage() {
                                 <button
                                     type="button"
                                     onClick={() => setSection('voice')}
-                                    className="flex flex-col justify-between gap-3 rounded-lg border border-stroke bg-surface p-5 text-left transition-colors duration-150 hover:bg-fill-1 sm:col-span-2"
+                                    className="flex flex-col justify-between gap-3 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] p-5 text-left shadow-[var(--ds-shadow-card-flat)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)] sm:col-span-2"
                                 >
                                     <div className="flex items-center justify-between gap-2">
                                         <span className="text-sm font-medium text-label-1">Voix &amp; Tons</span>
-                                        <span className="text-xs tabular-nums text-label-3">{current.messaging.tones.length} ton(s)</span>
+                                        <span className="text-xs tabular-nums text-label-3">
+                                            {current.messaging.tones.length} {current.messaging.tones.length <= 1 ? 'ton' : 'tons'}
+                                        </span>
                                     </div>
                                     <p className="line-clamp-2 text-xs leading-5 text-label-2">
                                         {current.messaging.voice || current.messaging.summary || 'Définissez le style éditorial, l\'audience cible et les prononciations voix off.'}

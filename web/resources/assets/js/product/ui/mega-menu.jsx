@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, ChevronDown } from 'lucide-react';
+import { IconArrowUpRight as ArrowUpRight, IconChevronDown as ChevronDown } from '@tabler/icons-react';
 import { cn } from '../lib';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu';
 import { Badge, badgeLink } from './misc';
@@ -60,10 +60,10 @@ export function MegaMenu({ menu, triggerClassName }) {
                                 <div key={item.href} className="group/item flex flex-col gap-2 border-b border-hairline px-3 py-2 last:border-b-0 dark:border-white/[0.08]">
                                     <DropdownMenuItem asChild className="h-auto items-start gap-3 rounded-lg px-3 py-2.5 data-[highlighted]:bg-fill-1 [&_svg]:size-[18px]">
                                         <MenuLink href={item.href} onNavigate={() => setOpen(false)}>
-                                            {Icon && <Icon className="mt-0.5 shrink-0 !text-[#FA5D19]" strokeWidth={1.75} aria-hidden />}
+                                            {Icon && <Icon className="mt-0.5 shrink-0 !text-[var(--ds-brand)]" stroke={1.5} aria-hidden />}
                                             <span className="grid min-w-0 gap-0.5">
-                                                <span className="text-[15px] font-medium text-label-1 transition-colors group-hover/item:text-[#FA5D19]">{item.label}</span>
-                                                {item.text && <span className="text-sm leading-5 text-label-2">{item.text}</span>}
+                                                <span className="text-[15px] font-medium text-[var(--ds-text-primary)] transition-colors group-hover/item:text-[var(--ds-brand)]">{item.label}</span>
+                                                {item.text && <span className="text-sm leading-5 text-[var(--ds-text-secondary)]">{item.text}</span>}
                                             </span>
                                         </MenuLink>
                                     </DropdownMenuItem>
@@ -91,13 +91,13 @@ export function MegaMenu({ menu, triggerClassName }) {
                                 className={cn(
                                     'group/feat relative h-auto flex-col items-start gap-3 rounded-none px-6 py-6',
                                     f.accent
-                                        ? 'bg-[#FA5D19] text-white data-[highlighted]:bg-[#E54E0D] [&_svg]:!text-white'
-                                        : 'border-b border-hairline last:border-b-0 data-[highlighted]:bg-fill-1 dark:border-white/[0.08]',
+                                        ? 'bg-[var(--ds-brand)] text-[var(--ds-on-brand)] data-[highlighted]:bg-[var(--ds-brand-emphasized)] [&_svg]:!text-[var(--ds-on-brand)]'
+                                        : 'border-b border-[var(--ds-border-divider)] last:border-b-0 data-[highlighted]:bg-[var(--ds-fill-ghost-hover)]',
                                 )}
                             >
                                 <MenuLink href={f.href} onNavigate={() => setOpen(false)}>
                                     <ArrowUpRight className="absolute right-5 top-5 transition-transform group-hover/feat:-translate-y-0.5 group-hover/feat:translate-x-0.5" aria-hidden />
-                                    {f.badge && <Badge variant="outline" className={cn(f.accent ? 'border-white/60 text-white' : 'border-[#FA5D19]/40 bg-[#FA5D19]/10 text-[#FA5D19]')}>{f.badge}</Badge>}
+                                    {f.badge && <Badge variant="outline" className={cn(f.accent ? 'border-white/60 text-white' : 'border-[var(--ds-brand)]/40 bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]')}>{f.badge}</Badge>}
                                     <span className={cn('font-editorial text-[22px] leading-tight', f.accent ? 'text-white' : 'text-label-1')}>{f.title}</span>
                                     {f.text && <span className={cn('text-sm leading-5', f.accent ? 'text-white/85' : 'text-label-2')}>{f.text}</span>}
                                 </MenuLink>

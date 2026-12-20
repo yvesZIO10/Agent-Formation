@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, KeyRound, PauseCircle, Play } from 'lucide-react';
+import { IconAlertTriangle as AlertTriangle, IconKey as KeyRound, IconPlayerPause as PauseCircle, IconPlayerPlay as Play } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog } from '../common';

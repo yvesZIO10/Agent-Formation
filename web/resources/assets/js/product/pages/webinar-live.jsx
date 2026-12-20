@@ -1,8 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import {
-    ArrowLeft, Ban, Calendar, Check, CheckCircle2, Clock, Download, ExternalLink, FileText, Globe, GraduationCap, Hand, HelpCircle, Link2, Loader2, Lock, MessageSquare, Mic, MicOff, MonitorPlay, MousePointer2, Pause, PhoneOff, Play, Presentation, Radio, RefreshCw, Send, ShieldCheck, Sparkles, ThumbsUp, Unlock, Users, Volume2, VolumeX, X,
-} from 'lucide-react';
+import { IconArrowLeft as ArrowLeft, IconBan as Ban, IconCalendar as Calendar, IconCheck as Check, IconCircleCheck as CheckCircle2, IconClock as Clock, IconDownload as Download, IconExternalLink as ExternalLink, IconFileText as FileText, IconWorld as Globe, IconSchool as GraduationCap, IconHandStop as Hand, IconHelpCircle as HelpCircle, IconLink as Link2, IconLoader2 as Loader2, IconLock as Lock, IconMessage as MessageSquare, IconMicrophone as Mic, IconMicrophoneOff as MicOff, IconScreenShare as MonitorPlay, IconPointer as MousePointer2, IconPlayerPause as Pause, IconPhoneOff as PhoneOff, IconPlayerPlay as Play, IconPresentation as Presentation, IconRadio as Radio, IconRefresh as RefreshCw, IconSend as Send, IconShieldCheck as ShieldCheck, IconSparkles as Sparkles, IconThumbUp as ThumbsUp, IconLockOpen as Unlock, IconUsers as Users, IconVolume as Volume2, IconVolumeOff as VolumeX, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, Forbidden, Loading, PageHeader } from '../common';
@@ -97,10 +95,10 @@ function WebinarWaitingRoom({ room, agentName, waitingUntil, onReady, isEmbed, o
                     <X />
                 </IconButton>
             )}
-            <Card className="grid w-full max-w-lg justify-items-center gap-6 p-7 text-center shadow-float sm:p-9">
+            <Card className="grid w-full max-w-lg justify-items-center gap-6 p-7 text-center sm:p-9">
                 <div className="flex items-center gap-2.5">
                     {room?.company?.logo_url ? (
-                        <img src={room.company.logo_url} alt={room.company.name} className="h-7 w-auto max-w-36 rounded bg-white object-contain p-0.5" />
+                        <img src={room.company.logo_url} alt={room.company.name} className="h-7 w-auto max-w-36 rounded bg-[var(--ds-surface-2)] object-contain p-0.5" />
                     ) : (
                         <span className="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary">
                             <Presentation className="size-4" />
@@ -234,7 +232,7 @@ function PreparingDemoScreen({ room, agentName, step, errorText, onRetryMic, onC
                 </IconButton>
             )}
 
-            <Card className="grid w-full max-w-md justify-items-center gap-6 p-7 text-center shadow-float sm:p-8">
+            <Card className="grid w-full max-w-md justify-items-center gap-6 p-7 text-center sm:p-8">
                 <VoiceBars state={errorText ? 'error' : 'connecting'} muted={false} />
 
                 <div className="grid gap-1">
@@ -436,7 +434,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
     const autoStartedRef = useRef(false);
     const mutedRef = useRef(false);
     mutedRef.current = muted || paused;
-    const agentNameRef = useRef('Aria');
+    const agentNameRef = useRef('Clara');
     const participantNameRef = useRef('');
     const hangUpRef = useRef(null);
 
@@ -485,7 +483,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
         return () => { alive = false; };
     }, [apiPrefix, dryRun, hostModeQuery, token, workspaceId]);
 
-    const agentName = room?.webinar?.agent_name || 'Aria';
+    const agentName = room?.webinar?.agent_name || room?.agent_name || 'Clara';
     const participantName = room?.participant?.name || __('Guest');
     const roomAgentMode = room?.webinar?.agent_mode || 'sales';
     agentNameRef.current = agentName;
@@ -1862,16 +1860,16 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                     : __('Text mode'));
 
     const voiceHairline = effectiveLiveState === 'error'
-        ? 'from-rose-500/70 via-red-500/70 to-rose-400/70'
+        ? 'from-[var(--ds-danger)]/75 via-[var(--ds-danger)] to-[var(--ds-danger)]/75'
         : (!isSharedWebinar && (muted || paused)) || !isVoiceConnected
             ? 'from-fill-3 via-fill-3 to-fill-3'
             : activeSpeaker
-                ? 'from-amber-400 via-orange-400 to-primary'
+                ? 'from-[var(--ds-yellow)] via-[var(--ds-brand-emphasized)] to-[var(--ds-brand)]'
                 : effectiveLiveState === 'speaking'
-                    ? 'from-primary via-orange-400 to-amber-400'
+                    ? 'from-[var(--ds-brand)] via-[var(--ds-brand-emphasized)] to-[var(--ds-yellow)]'
                     : effectiveLiveState === 'working'
-                        ? 'from-amber-400 via-primary to-orange-500'
-                        : 'from-primary/80 via-orange-400/70 to-amber-400/75';
+                        ? 'from-[var(--ds-yellow)] via-[var(--ds-brand)] to-[var(--ds-brand-emphasized)]'
+                        : 'from-[var(--ds-brand)]/80 via-[var(--ds-brand-emphasized)]/70 to-[var(--ds-yellow)]/75';
 
     const pendingQaCount = qaQuestions.filter((q) => q.status === 'pending').length;
 
@@ -1967,7 +1965,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                 src={room.company.logo_url}
                                 alt={room.company.name}
                                 onError={() => setLogoFailed(true)}
-                                className="h-7 w-auto max-w-28 rounded bg-white object-contain p-0.5"
+                                className="h-7 w-auto max-w-28 rounded bg-[var(--ds-surface-2)] object-contain p-0.5"
                             />
                         ) : (
                             <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
@@ -2053,7 +2051,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                     className="flex min-h-0 flex-col bg-ground p-3 sm:p-5"
                     data-testid="webinar-stage"
                 >
-                    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-stroke bg-surface shadow-float">
+                    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[var(--ds-radius-card)] bg-surface shadow-[var(--ds-shadow-card-flat)]">
                         {/* Stage Chrome Bar: PDF Deck Title OR Live Browser URL + Hybrid Switcher */}
                         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hairline bg-fill-1/50 px-4 py-2">
                             <div className="flex min-w-0 flex-1 items-center gap-2 text-xs text-label-2">
@@ -2142,15 +2140,15 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                 className={cn(
                                     'flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2',
                                     myFloorStatus?.is_speaking
-                                        ? 'border-emerald-500/30 bg-emerald-500/10'
+                                        ? 'border-[color-mix(in_srgb,var(--ds-green)_30%,transparent)] bg-[var(--ds-green-bg)]'
                                         : 'border-primary/25 bg-primary/8',
                                 )}
                                 data-testid="webinar-active-speaker-banner"
                             >
                                 <div className="flex min-w-0 items-center gap-2 text-xs text-label-1">
                                     <span className="relative flex size-2.5 shrink-0">
-                                        <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-75" />
-                                        <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500" />
+                                        <span className="absolute inline-flex size-full animate-ping rounded-full bg-[var(--ds-green)] opacity-75" />
+                                        <span className="relative inline-flex size-2.5 rounded-full bg-[var(--ds-green)]" />
                                     </span>
                                     <Mic className="size-3.5 shrink-0 text-primary" />
                                     <span className="truncate font-semibold">
@@ -2330,7 +2328,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                 /* REAL LIVE PILOTED SOFTWARE STAGE (MJPEG Stream + 60fps Animated AI Cursor + Spotlight) */
                                 <div className="relative flex h-full w-full items-center justify-center" data-testid="live-browser-stage">
                                     {browserSession?.stream_url ? (
-                                        <div className="relative aspect-video max-h-full w-full overflow-hidden rounded-xl border border-hairline bg-white shadow-sm">
+                                        <div className="relative aspect-video max-h-full w-full overflow-hidden rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-2)] shadow-[var(--ds-shadow-card-flat)]">
                                             <img
                                                 src={browserSession.stream_url}
                                                 alt={browserOverlay.title || room.webinar.title}
@@ -2342,7 +2340,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                             {browserOverlay.highlight && (
                                                 <div
                                                     aria-hidden
-                                                    className="pointer-events-none absolute z-10 rounded-lg border-2 border-primary bg-primary/10 shadow-[0_0_0_4px_rgba(29,75,62,0.22)] transition-all duration-300"
+                                                    className="pointer-events-none absolute z-10 rounded-lg border-2 border-primary bg-primary/10 shadow-[0_0_0_4px_color-mix(in_srgb,var(--ds-brand)_22%,transparent)] transition-all duration-300"
                                                     style={{
                                                         left: `${(browserOverlay.highlight.x / 1280) * 100}%`,
                                                         top: `${(browserOverlay.highlight.y / 720) * 100}%`,
@@ -2352,7 +2350,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                                     data-testid="live-browser-highlight"
                                                 >
                                                     {browserOverlay.highlight.label && (
-                                                        <span className="absolute -top-7 left-0 whitespace-nowrap rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-semibold text-primary-foreground shadow">
+                                                        <span className="absolute -top-7 left-0 whitespace-nowrap rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-semibold text-primary-foreground shadow-[var(--ds-shadow-panel-sm)]">
                                                             {browserOverlay.highlight.label}
                                                         </span>
                                                     )}
@@ -2373,10 +2371,10 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                                     {browserOverlay.cursor.clicking && (
                                                         <span className="absolute -top-3 -left-3 size-7 animate-ping rounded-full bg-primary/50" />
                                                     )}
-                                                    <svg width="22" height="22" viewBox="0 0 24 24" className="-translate-x-0.5 -translate-y-0.5 drop-shadow-md">
-                                                        <path d="M4 3l7.2 18 2.6-6.8L21 11.4 4 3z" fill="var(--primary, #fa5d19)" stroke="#ffffff" strokeWidth="1.8" strokeLinejoin="round" />
+                                                    <svg width="22" height="22" viewBox="0 0 24 24" className="-translate-x-0.5 -translate-y-0.5">
+                                                        <path d="M4 3l7.2 18 2.6-6.8L21 11.4 4 3z" fill="var(--ds-brand)" stroke="var(--ds-on-brand)" strokeWidth="1.8" strokeLinejoin="round" />
                                                     </svg>
-                                                    <span className="ml-4 -mt-1 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground shadow">
+                                                    <span className="ml-4 -mt-1 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground shadow-[var(--ds-shadow-panel-sm)]">
                                                         {agentName}{browserOverlay.cursor.label && !browserOverlay.highlight?.label ? ` · ${browserOverlay.cursor.label}` : ''}
                                                     </span>
                                                 </div>

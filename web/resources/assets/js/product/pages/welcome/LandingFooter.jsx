@@ -91,7 +91,7 @@ export function LandingFooter() {
 
                 <div
                     aria-hidden="true"
-                    className="select-none whitespace-nowrap px-4 text-center font-editorial text-[22vw] leading-[0.8] tracking-[-0.03em] text-[#111111]/[0.07] sm:px-8 lg:text-[232px] dark:text-white/[0.07]"
+                    className="select-none whitespace-nowrap px-4 text-center font-editorial text-[22vw] leading-[0.8] tracking-[-0.03em] text-[var(--ds-text-primary)]/[0.07] sm:px-8 lg:text-[232px] dark:text-white/[0.07]"
                 >
                     {boot.site_name}
                 </div>

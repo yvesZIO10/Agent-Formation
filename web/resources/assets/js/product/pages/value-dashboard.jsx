@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Award, CheckCircle2, Clock, Download, FileSpreadsheet, FileText, Lock, ShieldCheck, Sparkles, TrendingUp } from 'lucide-react';
+import { IconAward as Award, IconCircleCheck as CheckCircle2, IconClock as Clock, IconDownload as Download, IconFileSpreadsheet as FileSpreadsheet, IconFileText as FileText, IconLock as Lock, IconShieldCheck as ShieldCheck, IconSparkles as Sparkles, IconTrendingUp as TrendingUp } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';
 import { api, canManage, dateTimeOf, useResource } from '../lib';
@@ -86,9 +86,9 @@ export function ValueDashboardPanel({ base }) {
                         <Sparkles className="size-3.5 text-primary" aria-hidden />
                         {__('Hours saved')}
                     </span>
-                    <p className="text-2xl font-semibold tabular-nums text-label-1">{`${value.total_hours_saved ?? 0} h`}</p>
+                    <p className="text-2xl font-semibold tabular-nums text-label-1">{`${value.total_hours_saved ?? 0}\u00a0h`}</p>
                     <p className="text-xs text-label-3">
-                        {__('Authoring :a h · Support :s h', { a: value.authoring_hours_saved ?? 0, s: value.support_hours_saved ?? 0 })}
+                        {__('Authoring :a h · Support :s h', { a: value.authoring_hours_saved ?? 0, s: value.support_hours_saved ?? 0 }).replace(/ h\b/g, '\u00a0h')}
                     </p>
                 </Card>
 
@@ -98,7 +98,7 @@ export function ValueDashboardPanel({ base }) {
                         {__('Compliance rate')}
                     </span>
                     <p className="text-2xl font-semibold tabular-nums text-label-1">
-                        {compliance.compliance_rate === null || compliance.compliance_rate === undefined ? '—' : `${compliance.compliance_rate} %`}
+                        {compliance.compliance_rate === null || compliance.compliance_rate === undefined ? '—' : `${compliance.compliance_rate}\u00a0%`}
                     </p>
                     <p className="text-xs text-label-3">
                         {__(':done of :total completions', { done: learning.completions ?? 0, total: learning.enrollments ?? 0 })}
@@ -108,7 +108,7 @@ export function ValueDashboardPanel({ base }) {
                 <Card className="grid min-w-0 gap-1 p-4" data-testid="kpi-certificates">
                     <span className="flex items-center gap-1.5 text-xs font-medium text-label-3">
                         <Award className="size-3.5 text-primary" aria-hidden />
-                        {__('Valid certificates')}
+                        {document.documentElement.lang?.startsWith('en') ? 'Valid certificates' : 'Attestations valides'}
                     </span>
                     <p className="text-2xl font-semibold tabular-nums text-label-1">{learning.certificates_issued ?? 0}</p>
                     <p className="text-xs text-label-3">

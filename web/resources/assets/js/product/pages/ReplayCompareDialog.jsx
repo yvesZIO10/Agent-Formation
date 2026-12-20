@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { AlertTriangle, ArrowRight, CheckCircle2, Play, RotateCcw, XCircle } from 'lucide-react';
+import { IconAlertTriangle as AlertTriangle, IconArrowRight as ArrowRight, IconCircleCheck as CheckCircle2, IconPlayerPlay as Play, IconRotate as RotateCcw, IconCircleX as XCircle } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';
@@ -124,13 +124,13 @@ export function ReplayCompareDialog({ open, onOpenChange, replayId, workspace, b
                         </div>
 
                         {publishedCourses.length > 0 && canValidate && (
-                            <Alert className="flex items-start gap-2.5 text-sm">
-                                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />
+                            <Alert variant="warning" className="flex items-start gap-2.5 text-sm">
+                                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-[var(--ds-yellow)]" stroke={1.5} aria-hidden />
                                 <div className="min-w-0">
-                                    <p className="font-medium text-label-1">
+                                    <p className="font-medium text-[var(--ds-text-primary)]">
                                         {__(':count published course(s) will switch to this version upon validation:', { count: publishedCourses.length })}
                                     </p>
-                                    <p className="mt-0.5 text-xs text-label-2">
+                                    <p className="mt-0.5 text-xs text-[var(--ds-text-secondary)]">
                                         {publishedCourses.map((c) => c.title).join(' · ')}
                                     </p>
                                 </div>
@@ -200,8 +200,10 @@ export function ReplayCompareDialog({ open, onOpenChange, replayId, workspace, b
                                     <li
                                         key={c.step}
                                         className={cn(
-                                            'grid gap-2.5 rounded-lg border p-3',
-                                            c.changed ? 'border-amber-500/40 bg-amber-500/5' : 'border-border',
+                                            'grid gap-2.5 rounded-[var(--ds-radius-card)] border p-3',
+                                            c.changed
+                                                ? 'border-[color-mix(in_srgb,var(--ds-yellow)_35%,transparent)] bg-[var(--ds-yellow-bg)]'
+                                                : 'border-[var(--ds-border)] bg-[var(--ds-surface-1)]',
                                         )}
                                     >
                                         <div className="flex flex-wrap items-center justify-between gap-2">

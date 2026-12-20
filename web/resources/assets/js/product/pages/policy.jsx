@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { IconArrowLeft as ArrowLeft } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { markdownToProductHtml } from '../../base/markdown';
 import { EmptyState } from '../common';

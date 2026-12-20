@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, GraduationCap, Lock, MoreHorizontal, Pencil, Play, Plus, Route as PathIcon, Trash2 } from 'lucide-react';
+import { IconArrowDown as ArrowDown, IconArrowLeft as ArrowLeft, IconArrowUp as ArrowUp, IconCircleCheck as CheckCircle2, IconSchool as GraduationCap, IconLock as Lock, IconPencil as Pencil, IconPlayerPlay as Play, IconPlus as Plus, IconRoute as PathIcon, IconTrash as Trash2 } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader, useListTools } from '../common';
+import { MenuDivider, MenuPanel, MenuRowItem } from '../components/ui/Overlays';
 import { api, canSeeTeams, cn, humanError, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { ArtifactCard, ArtifactSubToolbar } from '../ui/artifact-card';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { IconButton } from '../ui/icon-button';
 import { Label, Textarea } from '../ui/input';
 import { Badge, badgeLink } from '../ui/misc';
@@ -41,9 +41,9 @@ function CreatePath({ base }) {
                 label={__('New path')}
                 tooltip="bottom"
                 onClick={() => setOpen(true)}
-                className="bg-label-1 text-surface hover:bg-label-1/90 hover:text-surface"
+                className="bg-[var(--ds-fill-primary)] text-[var(--ds-text-on-primary)] hover:bg-[var(--ds-fill-primary-hover)] hover:text-[var(--ds-text-on-primary)]"
             >
-                <Plus />
+                <Plus stroke={1.5} />
             </IconButton>
             <DialogContent title={__('New path')} description={__('Give it a title. You then choose its courses, in their order.')}>
                 <form className="grid gap-4" onSubmit={submission.submit}>
@@ -91,14 +91,14 @@ export function Paths() {
     const tabs = [
         { key: 'all', label: __('All'), count: allPaths.length },
         { key: 'draft', label: __('Drafts'), count: allPaths.filter((p) => p.status === 'draft').length },
-        { key: 'published', label: __('Published'), count: allPaths.filter((p) => p.status === 'published').length },
-        { key: 'archived', label: __('Archived'), count: allPaths.filter((p) => p.status === 'archived').length },
+        { key: 'published', label: 'Publiés', count: allPaths.filter((p) => p.status === 'published').length },
+        { key: 'archived', label: 'Archivés', count: allPaths.filter((p) => p.status === 'archived').length },
     ];
     const paths = list.apply(allPaths.filter((p) => shown === 'all' || p.status === shown));
 
     return (
-        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 gap-6 pb-10">
-            <div className="grid gap-3">
+        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 grid-cols-1 gap-6 pb-10">
+            <div className="grid min-w-0 grid-cols-1 gap-3">
                 <h1
                     style={{ fontFamily: 'var(--font-editorial)' }}
                     className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
@@ -124,7 +124,7 @@ export function Paths() {
             )}
             {allPaths.length > 0 && (
                 paths.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">
+                    <div className="rounded-[var(--ds-radius-card)] border border-dashed border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-6 py-14 text-center text-sm text-[var(--ds-text-muted)]">
                         {list.searching ? 'Aucun résultat pour cette recherche.' : __('No path yet')}
                     </div>
                 ) : (
@@ -135,7 +135,7 @@ export function Paths() {
                             const pill = [countLabel, path.duration_ms > 0 ? duration(path.duration_ms) : null].filter(Boolean).join(' · ');
 
                             return (
-                                <li key={path.id}>
+                                <li key={path.id} className="min-w-0">
                                     <ArtifactCard
                                         variant="path"
                                         stacked
@@ -151,37 +151,33 @@ export function Paths() {
                                             path.ordered ? __('In order') : null,
                                         ]}
                                         muted={path.status === 'archived'}
-                                        titleClamp={2}
-                                        actions={(
-                                            <DropdownMenu>
-                                                <DropdownMenuTrigger asChild>
-                                                    <IconButton
-                                                        size="xs"
-                                                        label={__('Actions')}
-                                                        data-testid={`path-card-actions-${path.id}`}
-                                                        className="bg-surface/90 shadow-xs backdrop-blur-sm hover:bg-surface"
-                                                    >
-                                                        <MoreHorizontal />
-                                                    </IconButton>
-                                                </DropdownMenuTrigger>
-                                                <DropdownMenuContent align="end" className="w-auto min-w-[11rem]">
-                                                    <DropdownMenuItem className="whitespace-nowrap" onSelect={() => navigate(`/app/paths/${path.id}`)}>
-                                                        <Pencil /><span>{__('Edit')}</span>
-                                                    </DropdownMenuItem>
-                                                    {path.status !== 'published' && (
-                                                        <>
-                                                            <DropdownMenuSeparator />
-                                                            <DropdownMenuItem
-                                                                className="whitespace-nowrap text-destructive focus:text-destructive"
-                                                                onSelect={() => setDeleteTarget(path)}
-                                                                data-testid={`path-card-delete-${path.id}`}
-                                                            >
-                                                                <Trash2 /><span>{__('Delete')}</span>
-                                                            </DropdownMenuItem>
-                                                        </>
-                                                    )}
-                                                </DropdownMenuContent>
-                                            </DropdownMenu>
+                                        titleClamp={1}
+                                        menuContent={(close) => (
+                                            <MenuPanel minWidth={184}>
+                                                <MenuRowItem
+                                                    icon={Pencil}
+                                                    label={__('Edit')}
+                                                    onPress={() => {
+                                                        close();
+                                                        navigate(`/app/paths/${path.id}`);
+                                                    }}
+                                                />
+                                                {path.status !== 'published' && (
+                                                    <>
+                                                        <MenuDivider />
+                                                        <MenuRowItem
+                                                            icon={Trash2}
+                                                            label={__('Delete')}
+                                                            danger
+                                                            data-testid={`path-card-delete-${path.id}`}
+                                                            onPress={() => {
+                                                                close();
+                                                                setDeleteTarget(path);
+                                                            }}
+                                                        />
+                                                    </>
+                                                )}
+                                            </MenuPanel>
                                         )}
                                     />
                                 </li>
@@ -282,32 +278,32 @@ export function PathBuilder() {
                     <Label htmlFor="path-description">{__('Description')}</Label>
                     <Textarea id="path-description" name="description" rows={3} maxLength={4000} defaultValue={current.description ?? ''} placeholder={__('Who it is for, and what they will be able to do.')} />
                 </div>
-                <label className="flex items-start gap-3 rounded-lg border border-stroke p-3 text-sm">
+                <label className="flex items-start gap-3 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] p-3.5 text-sm shadow-[var(--ds-shadow-card-flat)]">
                     <Switch checked={current.ordered} onCheckedChange={(ordered) => act(async () => (await api('PATCH', path, { ordered })).data)} className="mt-0.5" />
                     <span>
-                        <span className="font-medium">{__('Courses in order')}</span>
-                        <span className="block text-xs text-muted-foreground">{__('A course opens once the one before is finished. Off, the order is a suggestion.')}</span>
+                        <span className="font-medium text-[var(--ds-text-primary)]">{__('Courses in order')}</span>
+                        <span className="block text-xs text-[var(--ds-text-secondary)]">{__('A course opens once the one before is finished. Off, the order is a suggestion.')}</span>
                     </span>
                 </label>
                 <Button type="submit" variant="outline" busy={sheet.busy} className="justify-self-start">{__('Save')}</Button>
             </form>
 
             <section className="grid max-w-2xl gap-3" data-testid="path-courses">
-                <h2 className="font-sans text-base font-semibold">{__('Courses of the path')}</h2>
-                {courses.length === 0 && <p className="text-sm text-muted-foreground">{__('No course yet. A path is published with one course at least.')}</p>}
+                <h2 className="font-sans text-base font-semibold text-[var(--ds-text-primary)]">{__('Courses of the path')}</h2>
+                {courses.length === 0 && <p className="text-sm text-[var(--ds-text-secondary)]">{__('No course yet. A path is published with one course at least.')}</p>}
                 <ol className="grid gap-2">
                     {courses.map((course, rank) => (
-                        <li key={course.id} className="flex items-center gap-3 rounded-lg border border-stroke px-3 py-2">
-                            <span className="w-5 text-right text-sm tabular-nums text-label-3">{rank + 1}</span>
+                        <li key={course.id} className="flex items-center gap-3 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] px-3.5 py-2.5 shadow-[var(--ds-shadow-card-flat)]">
+                            <span className="w-5 text-right text-sm tabular-nums text-[var(--ds-text-muted)]">{rank + 1}</span>
                             <span className="grid min-w-0 flex-1">
-                                <span className="truncate text-sm font-medium">{course.title}</span>
-                                <span className="flex flex-wrap items-center gap-1.5 text-xs text-label-2">
+                                <span className="truncate text-sm font-medium text-[var(--ds-text-primary)]">{course.title}</span>
+                                <span className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--ds-text-secondary)]">
                                     <Badge variant={courseStatusVariant[course.status]}>{courseLabels[course.status]}</Badge>{contents(course)}
                                 </span>
                             </span>
-                            <Button variant="ghost" size="icon-sm" aria-label={__('Move :name up', { name: course.title })} disabled={rank === 0} onClick={() => move(rank, -1)}><ArrowUp /></Button>
-                            <Button variant="ghost" size="icon-sm" aria-label={__('Move :name down', { name: course.title })} disabled={rank === courses.length - 1} onClick={() => move(rank, 1)}><ArrowDown /></Button>
-                            <Button variant="ghost" size="icon-sm" aria-label={__('Take :name out of the path', { name: course.title })} onClick={() => arrange(ids.filter((one) => one !== course.id))}><Trash2 /></Button>
+                            <Button variant="ghost" size="icon-sm" aria-label={__('Move :name up', { name: course.title })} disabled={rank === 0} onClick={() => move(rank, -1)}><ArrowUp stroke={1.5} /></Button>
+                            <Button variant="ghost" size="icon-sm" aria-label={__('Move :name down', { name: course.title })} disabled={rank === courses.length - 1} onClick={() => move(rank, 1)}><ArrowDown stroke={1.5} /></Button>
+                            <Button variant="ghost" size="icon-sm" aria-label={__('Take :name out of the path', { name: course.title })} onClick={() => arrange(ids.filter((one) => one !== course.id))}><Trash2 stroke={1.5} /></Button>
                         </li>
                     ))}
                 </ol>
@@ -380,7 +376,7 @@ export function PathCards({ paths }) {
                 const pct = path.courses_count > 0 ? Math.min(100, Math.round((100 * (path.courses_done || 0)) / path.courses_count)) : 0;
 
                 return (
-                    <li key={path.id}>
+                    <li key={path.id} className="min-w-0">
                         <ArtifactCard
                             variant="path"
                             stacked
@@ -396,7 +392,7 @@ export function PathCards({ paths }) {
                             metaParts={inProgress
                                 ? [__(':done of :count finished', { done: path.courses_done, count: path.courses_count }), `${pct}%`]
                                 : [path.completed ? __('Finished') : __('Path'), countLabel, path.ordered ? __('In order') : null]}
-                            titleClamp={2}
+                            titleClamp={1}
                         />
                     </li>
                 );
@@ -432,25 +428,25 @@ export function LearnPath() {
                     {path.ordered && <Badge variant="outline">{__('In order')}</Badge>}
                 </div>
                 <div className="grid max-w-md gap-1">
-                    <div className="h-1.5 overflow-hidden rounded-full bg-fill-2"><div className="h-full bg-primary" style={{ width: `${path.courses_count ? (100 * path.courses_done) / path.courses_count : 0}%` }} /></div>
-                    <span className="text-xs text-label-3">{__('Finished: :done of :count', { done: path.courses_done, count: path.courses_count })}</span>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-[var(--ds-fill-secondary)]"><div className="h-full bg-[var(--ds-brand)]" style={{ width: `${path.courses_count ? (100 * path.courses_done) / path.courses_count : 0}%` }} /></div>
+                    <span className="text-xs text-[var(--ds-text-muted)]">{__('Finished: :done of :count', { done: path.courses_done, count: path.courses_count })}</span>
                 </div>
                 {path.completed
-                    ? <p className="flex items-center gap-2 text-sm font-medium text-success"><CheckCircle2 className="size-4" />{__('Path finished')}</p>
+                    ? <p className="flex items-center gap-2 text-sm font-medium text-[var(--ds-green)]"><CheckCircle2 className="size-4" stroke={1.5} />{__('Path finished')}</p>
                     : next && <Button asChild className="justify-self-start"><Link to={`/app/learn/${next.id}`}>{next.enrolled ? __('Resume :name', { name: next.title }) : __('Start :name', { name: next.title })}</Link></Button>}
             </header>
             <ol className="grid max-w-3xl gap-2">
                 {path.courses.map((course, rank) => {
                     const body = (
                         <>
-                            <span className="w-5 shrink-0 text-right text-sm tabular-nums text-label-3">{rank + 1}</span>
+                            <span className="w-5 shrink-0 text-right text-sm tabular-nums text-[var(--ds-text-muted)]">{rank + 1}</span>
                             <span className="grid min-w-0 flex-1">
-                                <span className="truncate text-sm font-medium text-label-1">{course.title}</span>
-                                <span className="text-xs text-label-2">{contents(course)}</span>
+                                <span className="truncate text-sm font-medium text-[var(--ds-text-primary)]">{course.title}</span>
+                                <span className="text-xs text-[var(--ds-text-secondary)]">{contents(course)}</span>
                                 {/* Under the title, not beside it: on a phone the title keeps its width. */}
-                                {course.locked && <span className="text-xs text-label-3">{__('Opens once the course before is finished')}</span>}
+                                {course.locked && <span className="text-xs text-[var(--ds-text-muted)]">{__('Opens once the course before is finished')}</span>}
                             </span>
-                            {course.locked && <Lock className="size-4 shrink-0 text-label-3" aria-label={__('Locked')} />}
+                            {course.locked && <Lock className="size-4 shrink-0 text-[var(--ds-text-muted)]" stroke={1.5} aria-label={__('Locked')} />}
                             {!course.locked && course.completed && <Badge variant="success">{__('Course finished')}</Badge>}
                             {!course.locked && !course.completed && course.enrolled && <Badge variant="outline">{course.lessons_count === 1 ? __(':done of 1 lesson', { done: course.done }) : __(':done of :count lessons', { done: course.done, count: course.lessons_count })}</Badge>}
                         </>
@@ -458,8 +454,8 @@ export function LearnPath() {
                     return (
                         <li key={course.id}>
                             {course.locked
-                                ? <div className="flex items-center gap-3 rounded-lg border border-stroke px-3 py-3 opacity-70" aria-disabled="true">{body}</div>
-                                : <Link to={`/app/learn/${course.id}`} className="flex items-center gap-3 rounded-lg border border-stroke px-3 py-3 transition-colors duration-150 hover:bg-fill-1">{body}</Link>}
+                                ? <div className="flex items-center gap-3 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] px-3.5 py-3 opacity-70 shadow-[var(--ds-shadow-card-flat)]" aria-disabled="true">{body}</div>
+                                : <Link to={`/app/learn/${course.id}`} className="flex items-center gap-3 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] px-3.5 py-3 shadow-[var(--ds-shadow-card-flat)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)]">{body}</Link>}
                         </li>
                     );
                 })}

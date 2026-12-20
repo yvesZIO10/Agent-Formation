@@ -1,19 +1,32 @@
 import * as Menu from '@radix-ui/react-dropdown-menu';
-import { ChevronRight } from 'lucide-react';
+import { IconChevronRight } from '@tabler/icons-react';
 import { cn } from '../lib';
+
+export {
+    MenuPanel,
+    MenuRowItem,
+    MenuDivider,
+    MenuFooter,
+    AdaptiveContextMenu,
+    ClickOutsidePopover,
+    createContextAnchor,
+} from '../components/ui/Overlays';
 
 export const DropdownMenu = Menu.Root;
 export const DropdownMenuTrigger = Menu.Trigger;
 
-export const DropdownMenuContent = ({ className, avoidCollisions = true, collisionPadding = 8, ...props }) => (
+/**
+ * Unifié sur la grammaire Suite Design System :
+ * MenuPanel (rayon 14 px, padding 6 px, shadowPopover, marge viewport >= 12 px, bascule auto).
+ */
+export const DropdownMenuContent = ({ className, avoidCollisions = true, collisionPadding = 12, ...props }) => (
     <Menu.Portal>
         <Menu.Content
             sideOffset={6}
             avoidCollisions={avoidCollisions}
-            // Never against the edge of the screen: 8 px of air, auto-flips below <-> above and clamps height.
             collisionPadding={collisionPadding}
             className={cn(
-                'motion-menu chat-scroll z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-48 origin-(--radix-dropdown-menu-content-transform-origin) overflow-y-auto overscroll-contain rounded-xl border border-stroke/90 bg-surface p-1.5 text-label-1 shadow-float',
+                'motion-menu chat-scroll z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[196px] origin-(--radix-dropdown-menu-content-transform-origin) overflow-y-auto overscroll-contain rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] p-1.5 text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-popover)]',
                 className,
             )}
             {...props}
@@ -21,27 +34,32 @@ export const DropdownMenuContent = ({ className, avoidCollisions = true, collisi
     </Menu.Portal>
 );
 
-/** A row that opens a menu beside it, on hover, as in the reference design. */
 export const DropdownMenuSub = Menu.Sub;
 
 export const DropdownMenuSubTrigger = ({ className, children, hint, ...props }) => (
     <Menu.SubTrigger
-        className={cn('flex h-8 cursor-pointer select-none items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] font-normal text-label-1 outline-none data-[highlighted]:bg-fill-1 data-[state=open]:bg-fill-1 [&_svg]:size-4 [&_svg]:text-label-2', className)}
+        className={cn(
+            'flex h-[34px] cursor-pointer select-none items-center gap-2.5 rounded-[var(--ds-radius-base)] px-2.5 text-[14px] font-normal text-[var(--ds-text-primary)] outline-none transition-colors duration-100 data-[highlighted]:bg-[var(--ds-fill-ghost-selected)] data-[state=open]:bg-[var(--ds-fill-ghost-selected)] [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-[var(--ds-text-secondary)]',
+            className,
+        )}
         {...props}
     >
         {children}
-        <span className="ml-auto flex items-center gap-1 text-label-3">{hint}<ChevronRight /></span>
+        <span className="ml-auto flex items-center gap-1 text-xs text-[var(--ds-text-secondary)]">
+            {hint}
+            <IconChevronRight size={14} stroke={1.5} aria-hidden="true" />
+        </span>
     </Menu.SubTrigger>
 );
 
-export const DropdownMenuSubContent = ({ className, avoidCollisions = true, collisionPadding = 8, ...props }) => (
+export const DropdownMenuSubContent = ({ className, avoidCollisions = true, collisionPadding = 12, ...props }) => (
     <Menu.Portal>
         <Menu.SubContent
             sideOffset={6}
             avoidCollisions={avoidCollisions}
             collisionPadding={collisionPadding}
             className={cn(
-                'motion-menu chat-scroll z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-44 origin-(--radix-dropdown-menu-content-transform-origin) overflow-y-auto overscroll-contain rounded-xl border border-stroke/90 bg-surface p-1.5 text-label-1 shadow-float',
+                'motion-menu chat-scroll z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[196px] origin-(--radix-dropdown-menu-content-transform-origin) overflow-y-auto overscroll-contain rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] p-1.5 text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-popover)]',
                 className,
             )}
             {...props}
@@ -51,13 +69,19 @@ export const DropdownMenuSubContent = ({ className, avoidCollisions = true, coll
 
 export const DropdownMenuItem = ({ className, destructive, ...props }) => (
     <Menu.Item
-        className={cn('flex h-8 cursor-pointer select-none items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] font-normal text-label-1 outline-none data-[highlighted]:bg-fill-1 [&_svg]:size-4 [&_svg]:text-label-2', destructive && 'text-destructive [&_svg]:text-destructive', className)}
+        className={cn(
+            'flex h-[34px] cursor-pointer select-none items-center gap-2.5 rounded-[var(--ds-radius-base)] px-2.5 text-[14px] font-normal text-[var(--ds-text-primary)] outline-none transition-colors duration-100 data-[highlighted]:bg-[var(--ds-fill-ghost-selected)] [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-[var(--ds-text-secondary)]',
+            destructive && 'text-[var(--ds-danger)] data-[highlighted]:bg-[var(--ds-danger)] data-[highlighted]:text-[var(--ds-on-brand)] [&_svg]:text-[var(--ds-danger)] data-[highlighted]:[&_svg]:text-[var(--ds-on-brand)]',
+            className,
+        )}
         {...props}
     />
 );
 
 export const DropdownMenuLabel = ({ className, ...props }) => (
-    <Menu.Label className={cn('px-2.5 py-1 text-xs font-medium text-label-3', className)} {...props} />
+    <Menu.Label className={cn('px-2.5 py-1 text-xs font-medium text-[var(--ds-text-muted)]', className)} {...props} />
 );
 
-export const DropdownMenuSeparator = () => <Menu.Separator className="my-1 h-px bg-hairline" />;
+export const DropdownMenuSeparator = () => (
+    <Menu.Separator className="mx-2.5 my-1 h-px bg-[var(--ds-border-divider)]" />
+);

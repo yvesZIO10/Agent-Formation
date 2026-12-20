@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import {
-    GraduationCap, LayoutGrid, List, Play, Presentation, Radio, Search, X,
-} from 'lucide-react';
+import { IconSchool as GraduationCap, IconLayoutGrid as LayoutGrid, IconList as List, IconPlayerPlay as Play, IconPresentation as Presentation, IconRadio as Radio, IconSearch as Search, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';
@@ -18,19 +16,19 @@ const MODE_META = () => ({
         id: 'onboarding',
         label: __('Onboarding'),
         icon: GraduationCap,
-        wash: 'bg-emerald-100/65 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200',
+        wash: 'bg-[var(--ds-tint-aqua-tile)] text-[var(--ds-tint-aqua-fg)]',
     },
     sales: {
         id: 'sales',
         label: __('Live demo'),
         icon: Radio,
-        wash: 'bg-orange-100/65 text-orange-800 dark:bg-orange-950/30 dark:text-orange-200',
+        wash: 'bg-[var(--ds-tint-orange-tile)] text-[var(--ds-tint-orange-fg)]',
     },
     webinar: {
         id: 'webinar',
         label: __('Webinar'),
         icon: Presentation,
-        wash: 'bg-violet-100/65 text-violet-800 dark:bg-violet-950/30 dark:text-violet-200',
+        wash: 'bg-[var(--ds-tint-violet-tile)] text-[var(--ds-tint-violet-fg)]',
     },
 });
 
@@ -106,7 +104,7 @@ export function LearnerLiveAgentsPage() {
     ];
 
     return (
-        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 gap-6 pb-10" data-testid="learner-live-agents-page">
+        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 grid-cols-1 gap-6 pb-10" data-testid="learner-live-agents-page">
             <div className="grid gap-3">
                 <h1
                     style={{ fontFamily: 'var(--font-editorial)' }}
@@ -226,7 +224,7 @@ export function LearnerLiveAgentsPage() {
                         return (
                             <li
                                 key={ag.id}
-                                className={isHighlighted ? 'rounded-2xl ring-2 ring-primary ring-offset-2 ring-offset-surface' : undefined}
+                                className={cn('min-w-0', isHighlighted && 'rounded-2xl ring-2 ring-primary ring-offset-2 ring-offset-surface')}
                             >
                                 <ArtifactCard
                                     variant="live"
@@ -260,7 +258,10 @@ export function LearnerLiveAgentsPage() {
                                                     backgroundSize: '18px 18px',
                                                 }}
                                             />
-                                            <div className="relative flex items-center gap-2 rounded-xl border border-black/[0.06] bg-surface/90 px-3.5 py-2 shadow-2xs backdrop-blur-sm dark:border-white/[0.08]">
+                                            <div
+                                                className="relative flex items-center gap-2 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-2)] px-3.5 py-2"
+                                                style={{ boxShadow: 'var(--ds-shadow-card-flat)' }}
+                                            >
                                                 <ModeIcon className="size-4 shrink-0" aria-hidden />
                                                 <span className="text-xs font-medium text-label-1">{ag.agent_name}</span>
                                                 <span className="flex items-end gap-[2px] pl-1" aria-hidden>

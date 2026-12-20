@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import {
-    ArrowLeft, ArrowRight, Award, BookOpen, Building2, Check, ChevronRight, Clock, CreditCard, Eye, GraduationCap, Layers, Play, RotateCcw, Search, ShieldCheck, Store, X,
-} from 'lucide-react';
+import { IconArrowLeft as ArrowLeft, IconArrowRight as ArrowRight, IconAward as Award, IconBook as BookOpen, IconBuilding as Building2, IconCheck as Check, IconChevronRight as ChevronRight, IconClock as Clock, IconCreditCard as CreditCard, IconEye as Eye, IconSchool as GraduationCap, IconStack2 as Layers, IconPlayerPlay as Play, IconRotate as RotateCcw, IconSearch as Search, IconShieldCheck as ShieldCheck, IconBuildingStore as Store, IconX as X } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
 import { EmptyState, LoadError, Loading } from '../common';

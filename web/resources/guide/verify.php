@@ -19,42 +19,43 @@
     *, *::before, *::after { box-sizing: border-box; }
     :root {
         color-scheme: light dark;
-        --bg: #ffffff;
-        --surface-2: #f7f7f8;
+        --bg: #fcfcfc;
+        --surface-2: #f9f9f9;
         --card: #ffffff;
-        --fill: rgba(17, 17, 19, 0.04);
-        --text: #111113;
-        --muted: #52525b;
-        --subtle: #71717a;
-        --hairline: rgba(17, 17, 19, 0.08);
-        --line: rgba(17, 17, 19, 0.13);
+        --fill: rgba(11, 11, 11, 0.05);
+        --text: #0b0b0b;
+        --muted: #515151;
+        --subtle: #878787;
+        --hairline: rgba(11, 11, 11, 0.10);
+        --line: rgba(11, 11, 11, 0.10);
         --accent: #fa5d19;
-        --cta: #111113;
+        --cta: #0b0b0b;
         --on-cta: #ffffff;
-        --ok: #16a34a;
-        --ok-bg: rgba(22, 163, 74, 0.1);
-        --no: #dc2626;
-        --no-bg: rgba(220, 38, 38, 0.1);
-        --shadow: 0 2px 12px -4px rgba(17, 17, 19, 0.06), 0 1px 2px 0 rgba(17, 17, 19, 0.04);
+        --ok: #006c10;
+        --ok-bg: rgba(0, 108, 16, 0.10);
+        --no: #a42528;
+        --no-bg: rgba(220, 60, 61, 0.11);
+        --shadow: inset 0 0 0 1px rgba(11, 11, 11, 0.10);
     }
     @media (prefers-color-scheme: dark) {
         :root {
-            --bg: #1f1e1d;
-            --surface-2: #30302e;
-            --card: #262624;
-            --fill: rgba(250, 249, 245, 0.05);
-            --text: #faf9f5;
-            --muted: #c2c0b6;
-            --subtle: #9c9a92;
-            --hairline: rgba(222, 220, 209, 0.10);
-            --line: rgba(222, 220, 209, 0.15);
+            --bg: #151515;
+            --surface-2: #0b0b0b;
+            --card: #1a1a1a;
+            --fill: rgba(255, 255, 255, 0.075);
+            --text: #efefef;
+            --muted: #c2c2c2;
+            --subtle: #878787;
+            --hairline: rgba(255, 255, 255, 0.10);
+            --line: rgba(255, 255, 255, 0.10);
             --accent: #fa5d19;
-            --cta: #faf9f5;
-            --on-cta: #1f1e1d;
-            --ok: #4ade80;
-            --ok-bg: rgba(74, 222, 128, 0.14);
-            --no: #f87171;
-            --no-bg: rgba(248, 113, 113, 0.14);
+            --cta: #ffffff;
+            --on-cta: #0b0b0b;
+            --ok: #53c556;
+            --ok-bg: rgba(83, 197, 86, 0.16);
+            --no: #f49090;
+            --no-bg: rgba(220, 60, 61, 0.20);
+            --shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10);
         }
     }
     body {
@@ -70,13 +71,16 @@
         -webkit-font-smoothing: antialiased;
     }
     header {
-        border-bottom: 1px solid var(--hairline);
-        background: var(--card);
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 62%, transparent 100%);
     }
     .bar {
         max-width: 72rem;
         margin: 0 auto;
-        padding: 12px 20px;
+        height: 48px;
+        padding: 0 20px;
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -88,7 +92,7 @@
         gap: 6px;
         color: inherit;
         text-decoration: none;
-        font-family: "Source Serif 4", Georgia, "Times New Roman", serif;
+        font-family: "Newsreader", Georgia, "Times New Roman", serif;
         font-size: 18px;
         font-weight: 500;
         letter-spacing: -0.02em;
@@ -113,8 +117,7 @@
         width: 100%;
         max-width: 500px;
         background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 20px;
+        border-radius: 12px;
         padding: 28px;
         box-shadow: var(--shadow);
     }
@@ -127,11 +130,11 @@
     }
     h1 {
         margin: 0 0 8px;
-        font-family: "Source Serif 4", Georgia, "Times New Roman", serif;
-        font-size: 26px;
-        font-weight: 500;
+        font-family: "Newsreader", Georgia, "Times New Roman", serif;
+        font-size: 24px;
+        font-weight: 600;
         letter-spacing: -0.02em;
-        line-height: 1.2;
+        line-height: 1.25;
     }
     .muted { color: var(--muted); margin: 0; font-size: 14px; }
     .state {

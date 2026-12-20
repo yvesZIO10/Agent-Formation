@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, ChevronDown, ChevronUp, Clock, Mic, ShieldCheck, UserCheck } from 'lucide-react';
+import { IconCircleCheck as CheckCircle2, IconChevronDown as ChevronDown, IconChevronUp as ChevronUp, IconClock as Clock, IconMicrophone as Mic, IconShieldCheck as ShieldCheck, IconUserCheck as UserCheck } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';
-import { api, dateTimeOf, humanError, useResource } from '../lib';
+import { api, cn, dateTimeOf, humanError, useResource } from '../lib';
 import { Button } from '../ui/button';
 import { Label, NumberInput, Textarea } from '../ui/input';
 import { Badge } from '../ui/misc';
@@ -168,16 +168,32 @@ export function RoleplayReviewsPanel({ base }) {
             </div>
 
             {/* Filter controls */}
-            <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" size="sm" variant={filter === 'all' ? 'default' : 'outline'} onClick={() => setFilter('all')}>
-                    {__('All attempts')} ({rows.length})
-                </Button>
-                <Button type="button" size="sm" variant={filter === 'pending' ? 'default' : 'outline'} onClick={() => setFilter('pending')}>
-                    {__('To review')} ({pendingCount})
-                </Button>
-                <Button type="button" size="sm" variant={filter === 'reviewed' ? 'default' : 'outline'} onClick={() => setFilter('reviewed')}>
-                    {__('Reviewed')} ({reviewedCount})
-                </Button>
+            <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label={__('Oral roleplay reviews')}>
+                {[
+                    { key: 'all', label: __('All attempts'), count: rows.length },
+                    { key: 'pending', label: __('To review'), count: pendingCount },
+                    { key: 'reviewed', label: __('Reviewed'), count: reviewedCount },
+                ].map((tab) => {
+                    const active = filter === tab.key;
+                    return (
+                        <button
+                            key={tab.key}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            onClick={() => setFilter(tab.key)}
+                            className={cn(
+                                'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[var(--ds-radius-base)] px-2.5 text-[13.5px] transition-colors duration-[var(--ds-dur-hover)]',
+                                active
+                                    ? 'bg-[var(--ds-fill-ghost-selected)] font-medium text-[var(--ds-text-primary)]'
+                                    : 'font-normal text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
+                            )}
+                        >
+                            <span>{tab.label}</span>
+                            <span className="text-xs tabular-nums text-[var(--ds-text-muted)]">{tab.count}</span>
+                        </button>
+                    );
+                })}
             </div>
 
             {visible.length === 0 ? (
@@ -202,7 +218,7 @@ export function RoleplayReviewsPanel({ base }) {
                                             <span className="text-xs text-label-3">{att.learner_email}</span>
                                         </div>
                                         <p className="min-w-0 break-words text-xs text-label-2">
-                                            {att.course_title} · {att.lesson_title} ({att.persona_name})
+                                            {att.course_title} · {att.lesson_title}{att.persona_name ? ` (${att.persona_name})` : ''}
                                         </p>
                                         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                                             {att.mode === 'certifying'
@@ -290,7 +306,7 @@ export function RoleplayReviewsPanel({ base }) {
                                                     {turns.map((turn, idx) => (
                                                         <li key={idx} className="min-w-0">
                                                             <span className="font-medium text-label-2">
-                                                                {turn.role === 'persona' ? att.persona_name : att.learner_name}
+                                                                {turn.role === 'persona' ? (att.persona_name || 'Persona') : att.learner_name}
                                                             </span>{' '}
                                                             <span className="tabular-nums text-label-3">({formatClock(turn.t_sec)})</span>
                                                             <span className="text-label-1"> : {turn.text}</span>

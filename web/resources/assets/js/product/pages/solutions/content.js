@@ -1,4 +1,4 @@
-import { Calculator, ClipboardCheck, Megaphone, UserPlus } from 'lucide-react';
+import { IconCalculator as Calculator, IconClipboardCheck as ClipboardCheck, IconSpeakerphone as Megaphone, IconUserPlus as UserPlus } from '@tabler/icons-react';
 import { __ } from '../../../base/translate';
 
 // The use-case pages (/solutions/:slug): one need of a company, told with the modules that answer it. Every claim is

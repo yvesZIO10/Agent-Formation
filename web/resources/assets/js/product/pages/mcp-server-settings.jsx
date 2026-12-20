@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, ChevronDown, ChevronUp, Copy, KeyRound, Lock, Plug, Plus, Trash2 } from 'lucide-react';
+import { IconCheck as Check, IconChevronDown as ChevronDown, IconChevronUp as ChevronUp, IconCopy as Copy, IconKey as KeyRound, IconLock as Lock, IconPlug as Plug, IconPlus as Plus, IconTrash as Trash2 } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';

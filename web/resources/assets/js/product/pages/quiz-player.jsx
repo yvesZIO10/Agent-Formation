@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, Clock, ListChecks, RotateCcw, XCircle } from 'lucide-react';
+import { IconArrowLeft as ArrowLeft, IconArrowRight as ArrowRight, IconCheck as Check, IconCircleCheck as CheckCircle2, IconClock as Clock, IconChecklist as ListChecks, IconRotate as RotateCcw, IconCircleX as XCircle } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';

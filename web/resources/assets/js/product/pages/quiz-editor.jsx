@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, Loader2, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { IconArrowDown as ArrowDown, IconArrowUp as ArrowUp, IconLoader2 as Loader2, IconPlus as Plus, IconSparkles as Sparkles, IconTrash as Trash2, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { humanError } from '../lib';

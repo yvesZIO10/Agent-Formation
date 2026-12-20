@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, Banknote, CircleAlert, CircleCheck, Clapperboard, Clock, Copy, Download, Eye, File, Search, FileText, FileVideo, Globe, GripVertical, Headphones, ImagePlus, Link2, ListChecks, Megaphone, Mic, MousePointerClick, Paperclip, Pencil, Plus, Radio, RefreshCw, ShieldCheck, Sparkles, Star, Trash2 } from 'lucide-react';
+import { IconArrowDown as ArrowDown, IconArrowLeft as ArrowLeft, IconArrowUp as ArrowUp, IconCash as Banknote, IconAlertCircle as CircleAlert, IconCircleCheck as CircleCheck, IconMovie as Clapperboard, IconClock as Clock, IconCopy as Copy, IconDownload as Download, IconEye as Eye, IconFile as File, IconSearch as Search, IconFileText as FileText, IconVideo as FileVideo, IconWorld as Globe, IconGripVertical as GripVertical, IconHeadphones as Headphones, IconPhotoPlus as ImagePlus, IconLink as Link2, IconChecklist as ListChecks, IconSpeakerphone as Megaphone, IconMicrophone as Mic, IconClick as MousePointerClick, IconPaperclip as Paperclip, IconPencil as Pencil, IconPlus as Plus, IconRadio as Radio, IconRefresh as RefreshCw, IconShieldCheck as ShieldCheck, IconSparkles as Sparkles, IconStar as Star, IconTrash as Trash2 } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading, SideSubMenuLayout } from '../common';
@@ -206,11 +206,11 @@ function Sheet({ course, base, software, categories, onSaved }) {
                     />
                 </div>
             </div>
-            <label className="flex items-start gap-3 rounded-lg border border-stroke p-3 text-sm">
+            <label className="flex items-start gap-3 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] p-3.5 text-sm shadow-[var(--ds-shadow-card-flat)]">
                 <Switch checked={chosen.progressive} onCheckedChange={choose('progressive')} className="mt-0.5" />
                 <span>
-                    <span className="font-medium">{__('Progressive unlocking')}</span>
-                    <span className="block text-xs text-muted-foreground">{__('A lesson opens once the one before is finished, and a quiz once it is passed. Off, every lesson is open.')}</span>
+                    <span className="font-medium text-[var(--ds-text-primary)]">{__('Progressive unlocking')}</span>
+                    <span className="block text-xs text-[var(--ds-text-secondary)]">{__('A lesson opens once the one before is finished, and a quiz once it is passed. Off, every lesson is open.')}</span>
                 </span>
             </label>
             <Button type="submit" busy={save.busy} className="justify-self-start">{__('Save')}</Button>
@@ -456,14 +456,14 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
                 flush
                 title={fresh ? type.label : (wasPlanned ? __('Remplir ou modifier la leçon à produire') : __('Edit the lesson'))}
                 className={cn('flex flex-col', activeType === 'text' || isQuiz || isRoleplay ? 'max-w-3xl' : 'max-w-lg')}
-                headerClassName="shrink-0 border-b border-hairline px-6 py-4 pr-12"
+                headerClassName="shrink-0 px-6 pb-2 pt-5 pr-12"
                 closeClassName="right-4 top-4"
             >
                 <form className="flex min-h-0 flex-1 flex-col" onSubmit={save.submit} data-testid="lesson-dialog">
                     <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto subtle-scroll px-6 py-4">
                     <FormError submission={save} />
                     {wasPlanned && (
-                        <div className="grid gap-1.5 rounded-md border border-warning/30 bg-warning/10 p-3">
+                        <div className="grid gap-1.5 rounded-[var(--ds-radius-base)] border border-[color-mix(in_srgb,var(--ds-yellow)_35%,transparent)] bg-[var(--ds-yellow-bg)] p-3">
                             <Label htmlFor="fulfill-type">{__('Contenu de cette leçon')}</Label>
                             <Select
                                 id="fulfill-type"
@@ -505,8 +505,8 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
                                 </div>
                             )}
                             {lesson.newer_video && (
-                                <p className="flex items-center gap-2 rounded-md bg-warning/15 px-3 py-2 text-xs text-warning">
-                                    <RefreshCw className="size-3.5" aria-hidden />{__('This tutorial was filmed again. Save to take its new version.')}
+                                <p className="flex items-center gap-2 rounded-[var(--ds-radius-base)] bg-[var(--ds-yellow-bg)] px-3 py-2 text-xs text-[var(--ds-yellow)]">
+                                    <RefreshCw className="size-3.5" stroke={1.5} aria-hidden />{__('This tutorial was filmed again. Save to take its new version.')}
                                 </p>
                             )}
                         </>
@@ -805,7 +805,10 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
             {course.sections.map((section, index) => (
                 <section
                     key={section.id}
-                    className={cn('rounded-lg border border-stroke bg-surface', over === section.id && 'border-primary')}
+                    className={cn(
+                        'rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] shadow-[var(--ds-shadow-card-flat)]',
+                        over === section.id && 'ring-1 ring-[var(--ds-brand)]',
+                    )}
                     onDragOver={allow(section.id)}
                     onDrop={drop(section.id, null)}
                 >
@@ -869,7 +872,7 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                                     className={cn(
                                         'flex items-center gap-2 px-3 py-1.5 text-sm',
                                         dragged === lesson.id && 'opacity-40',
-                                        over === lesson.id && dragged !== lesson.id && 'shadow-[inset_0_2px_0_var(--primary)]',
+                                        over === lesson.id && dragged !== lesson.id && 'shadow-[inset_0_2px_0_var(--ds-brand)]',
                                     )}
                                 >
                                     <GripVertical className="size-4 shrink-0 cursor-grab text-label-3" aria-hidden />
@@ -1019,7 +1022,7 @@ function Publication({ course, coursePath, onSaved }) {
                 <Badge variant={courseStatusVariant[course.status]}>{courseStatusLabels()[course.status]}</Badge>
                 <span className="text-label-2">{contents(course)}</span>
             </p>
-            <ul className="grid gap-1.5 rounded-lg border border-stroke p-4" data-testid="checks" aria-label={__('Before publishing')}>
+            <ul className="grid gap-1.5 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] p-4 shadow-[var(--ds-shadow-card-flat)]" data-testid="checks" aria-label={__('Before publishing')}>
                 {checks.map((check) => (
                     <li key={check.label} className="flex items-center gap-2 text-sm">
                         {check.ok
@@ -1126,7 +1129,7 @@ function ScormExportCard({ coursePath, courseTitle }) {
     };
 
     return (
-        <section className="mt-4 grid gap-3 rounded-lg border border-border bg-fill-1/40 p-4" data-testid="scorm-export">
+        <section className="mt-4 grid gap-3 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-0)] p-4 shadow-[var(--ds-shadow-card-flat)]" data-testid="scorm-export">
             <div>
                 <h3 className="text-sm font-semibold text-label-1">{__('Export to an external LMS (SCORM 1.2)')}</h3>
                 <p className="mt-0.5 text-xs text-label-2">

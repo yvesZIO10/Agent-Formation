@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Lock, Plug, ShieldCheck, XCircle } from 'lucide-react';
+import { IconCircleCheck as CheckCircle2, IconLock as Lock, IconPlug as Plug, IconShieldCheck as ShieldCheck, IconCircleX as XCircle } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';
@@ -103,7 +103,9 @@ export function McpOAuthConsent() {
                             <Badge variant="outline">OAuth 2.1 + PKCE</Badge>
                         </div>
                         <p className="mt-1 text-sm text-label-2">
-                            {__(':client wants to connect to your DemoBox workspace via MCP.', { client: data?.client_name || '' })}
+                            {__(':client wants to connect to your DemoBox workspace via MCP.', {
+                                client: data?.client_name?.trim() || (document.documentElement.lang?.startsWith('en') ? 'An external assistant' : 'Un assistant externe'),
+                            })}
                         </p>
                         {redirectHost && (
                             <p className="mt-1 truncate font-mono text-xs text-label-3" data-testid="mcp-oauth-redirect-origin">

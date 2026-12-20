@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Award, Building2, CreditCard, GraduationCap, MonitorSmartphone, Palette, Plug, Radio, Search, ShieldCheck, Users, X } from 'lucide-react';
+import { IconAward as Award, IconBuilding as Building2, IconCreditCard as CreditCard, IconSchool as GraduationCap, IconDevices as MonitorSmartphone, IconPalette as Palette, IconPlug as Plug, IconRadio as Radio, IconSearch as Search, IconShieldCheck as ShieldCheck, IconUsers as Users, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading, PageHeader, SideSubMenuLayout } from '../common';
@@ -24,7 +24,7 @@ export const supportReasons = () => ({ customer: __('A request of the customer')
 function SupportVisits({ company }) {
     const { data, error, reload } = useResource(() => api('GET', `/api/workspaces/${company.id}/support-visits`), `support-visits-${company.id}`);
     const reasons = supportReasons();
-    const visits = data?.data;
+    const visits = Array.isArray(data?.data) ? data.data : null;
     return (
         <Card className="p-5 sm:p-6">
             <h2 className="text-lg font-semibold">{__('Openings by the platform')}</h2>
@@ -70,7 +70,7 @@ function AssistantNames({ company, reload }) {
                     <span className="text-sm font-medium">{__('Show who asked')}</span>
                     <span className="text-xs text-muted-foreground">{__('Off: the creators see the questions, never the names.')}</span>
                 </span>
-                <Switch checked={company.assistant_show_names} disabled={busy} onCheckedChange={change} aria-label={__('Show who asked')} />
+                <Switch checked={Boolean(company?.assistant_show_names)} disabled={busy} onCheckedChange={change} aria-label={__('Show who asked')} />
             </label>
         </Card>
     );
@@ -78,7 +78,7 @@ function AssistantNames({ company, reload }) {
 
 function Transfer({ company, reload }) {
     const [target, setTarget] = useState('');
-    const others = company.users.filter((user) => user.id !== company.owner.id);
+    const others = (Array.isArray(company?.users) ? company.users : []).filter((user) => user.id !== company?.owner?.id);
 
     return (
         <Card className="p-5 sm:p-6">
@@ -143,7 +143,7 @@ function Logo({ company, reload }) {
             <p className="mt-1 text-sm text-muted-foreground">{__('On the written guides, the title screen of your tutorials and at the top of the menu of your members. PNG or JPEG, 1 MB at most.')}</p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
                 {company.logo_url && (
-                    <img src={company.logo_url} alt={__('Logo of :company', { company: company.name })} className="h-12 w-auto max-w-48 rounded border border-hairline bg-white object-contain p-1" />
+                    <img src={company.logo_url} alt={__('Logo of :company', { company: company.name })} className="h-12 w-auto max-w-48 rounded border border-hairline bg-[var(--ds-surface-2)] object-contain p-1" />
                 )}
                 <input
                     ref={input}
@@ -234,14 +234,16 @@ const GRADIENT_LABELS = () => ({
 /** A row of choices, the one in use marked: the corners, the shadow. */
 function Segmented({ value, options, onChange, label }) {
     return (
-        <div className="inline-flex h-9 items-center rounded-full bg-fill-1 p-0.5 text-sm" role="group" aria-label={label}>
+        <div className="inline-flex h-9 items-center rounded-[var(--ds-radius-base)] bg-[var(--ds-fill-secondary)] p-0.5 text-sm" role="group" aria-label={label}>
             {options.map(([key, text]) => (
                 <button
                     key={key}
                     type="button"
                     aria-pressed={value === key}
                     onClick={() => onChange(key)}
-                    className={value === key ? 'h-8 rounded-full bg-surface px-3.5 font-medium text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'h-8 rounded-full px-3.5 text-label-2 hover:text-label-1'}
+                    className={value === key
+                        ? 'h-8 rounded-[var(--ds-radius-xs)] bg-[var(--ds-surface-2)] px-3.5 font-medium text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)]'
+                        : 'h-8 rounded-[var(--ds-radius-xs)] px-3.5 text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]'}
                 >
                     {text}
                 </button>
@@ -787,16 +789,29 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
         }
     };
 
-    const connections = payload?.connections ?? [];
-    const connectedMap = new Map(connections.map((c) => [c.toolkit, c]));
+    const normKey = (v) => String(v || '').trim().toLowerCase();
+    const connections = Array.isArray(payload?.connections) ? payload.connections : [];
+    const connectedMap = new Map();
+    for (const c of connections) {
+        const k = normKey(c.toolkit || c.slug || c.key);
+        if (k) connectedMap.set(k, c);
+        if (c.slug) connectedMap.set(normKey(c.slug), c);
+    }
     const activeOrPending = connections.filter((c) => c.status === 'active' || c.status === 'pending' || c.status === 'expired');
     const featuredSuggestions = connections.filter((c) => c.featured);
 
     const showingDynamicCatalog = Boolean(payload?.configured) && (catalogView === 'all' || debouncedQuery !== '');
     const visibleCatalog = (showingDynamicCatalog
         ? catalogItems.map((item) => {
-            const local = connectedMap.get(item.toolkit);
-            return local ? { ...item, status: local.status, account_label: local.account_label || item.account_label } : item;
+            const local = connectedMap.get(normKey(item.toolkit || item.slug || item.key));
+            return local
+                ? {
+                    ...item,
+                    status: local.status,
+                    account_label: local.account_label || item.account_label,
+                    connected_by: local.connected_by || item.connected_by,
+                }
+                : item;
         })
         : featuredSuggestions.filter((item) => {
             if (!debouncedQuery) return true;
@@ -805,7 +820,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
         })
     ).filter((item) => String(item.toolkit || '').toLowerCase() !== 'composio');
 
-    const renderToolkitCard = (item) => (
+    const renderToolkitCard = (item, inCatalog = false) => (
         <div key={item.toolkit} className="flex items-start justify-between gap-3 rounded-lg border border-hairline p-3.5">
             <div className="flex min-w-0 items-start gap-3">
                 <ToolkitLogo name={item.name} logo={item.logo} />
@@ -830,9 +845,15 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
             </div>
             <div className="shrink-0">
                 {item.status === 'active' ? (
-                    <Button variant="ghost" size="sm" busy={busyToolkit === item.toolkit} onClick={() => disconnect(item.toolkit)}>
-                        {__('Disconnect')}
-                    </Button>
+                    inCatalog ? (
+                        <Button variant="outline" size="sm" disabled>
+                            {__('Connected')}
+                        </Button>
+                    ) : (
+                        <Button variant="ghost" size="sm" busy={busyToolkit === item.toolkit} onClick={() => disconnect(item.toolkit)}>
+                            {__('Disconnect')}
+                        </Button>
+                    )
                 ) : (
                     <Button variant="outline" size="sm" busy={busyToolkit === item.toolkit} disabled={!payload?.configured} onClick={() => connect(item)}>
                         {item.status === 'expired' ? __('Reconnect') : __('Connect')}
@@ -880,7 +901,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
                                 </h3>
                             </div>
                             <div className="grid gap-3 sm:grid-cols-2" data-testid="composio-connected-list">
-                                {activeOrPending.map(renderToolkitCard)}
+                                {activeOrPending.map((item) => renderToolkitCard(item, false))}
                             </div>
                         </div>
                     )}
@@ -982,7 +1003,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
                             </p>
                         ) : (
                             <div className="grid gap-3 sm:grid-cols-2" data-testid="composio-catalog-results">
-                                {visibleCatalog.map(renderToolkitCard)}
+                                {visibleCatalog.map((item) => renderToolkitCard(item, true))}
                             </div>
                         )}
 
@@ -1225,7 +1246,7 @@ export function Company() {
                                 <form className="mt-4 grid gap-4 sm:max-w-md" onSubmit={submission.submit}>
                                     <FormError submission={submission} fields={['name']} />
                                     <Field label={__('Company name')} name="name" key={company.name} defaultValue={company.name} required maxLength={50} error={submission.error} />
-                                    <p className="text-sm text-muted-foreground">{__('Owner: :name', { name: company.owner.name })}</p>
+                                    <p className="text-sm text-muted-foreground">{__('Owner: :name', { name: company?.owner?.name ?? '—' })}</p>
                                     <Button type="submit" busy={submission.busy} className="justify-self-start">{__('Save')}</Button>
                                 </form>
                             </Card>

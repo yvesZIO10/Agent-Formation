@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChartNoAxesColumn, Download, RotateCcw } from 'lucide-react';
+import { IconChartBar as ChartNoAxesColumn, IconDownload as Download, IconRotate as RotateCcw } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, Forbidden, LoadError, Loading, PageHeader, useListTools } from '../common';
@@ -195,7 +195,7 @@ export function TrackingReport({ report, base = null, reload = () => {} }) {
 
     return (
         <>
-            <div className="grid gap-6">
+            <div className="grid min-w-0 grid-cols-1 gap-6">
                 <div className="flex flex-wrap items-center gap-3">
                     <Select
                         className="w-full sm:w-64"
@@ -216,25 +216,31 @@ export function TrackingReport({ report, base = null, reload = () => {} }) {
                 </div>
                 <div className="min-w-0">
                     {/* Four tabs: on a phone they scroll, the page stays its width. */}
-                    <div role="tablist" aria-label={__('Tracking')} className="no-scrollbar mb-4 flex gap-1 overflow-x-auto border-b border-hairline">
-                        {tabs.map((t) => (
-                            <button
-                                key={t.key}
-                                type="button"
-                                role="tab"
-                                aria-selected={tab === t.key}
-                                onClick={(e) => {
-                                    setTab(t.key);
-                                    e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-                                }}
-                                className={cn(
-                                    '-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm transition-colors duration-150',
-                                    tab === t.key ? 'border-primary font-medium text-label-1' : 'border-transparent text-label-2 hover:text-label-1',
-                                )}
-                            >
-                                {t.label} <span className="tabular-nums text-label-3">{t.count}</span>
-                            </button>
-                        ))}
+                    <div className="relative mb-4">
+                        <div role="tablist" aria-label={__('Tracking')} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-hairline pr-6 sm:pr-0">
+                            {tabs.map((t) => (
+                                <button
+                                    key={t.key}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={tab === t.key}
+                                    onClick={(e) => {
+                                        setTab(t.key);
+                                        e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+                                    }}
+                                    className={cn(
+                                        '-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm transition-colors duration-150',
+                                        tab === t.key ? 'border-primary font-medium text-label-1' : 'border-transparent text-label-2 hover:text-label-1',
+                                    )}
+                                >
+                                    {t.label} <span className="tabular-nums text-label-3">{t.count}</span>
+                                </button>
+                            ))}
+                        </div>
+                        <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[var(--ds-surface-1)] to-transparent sm:hidden"
+                        />
                     </div>
                     {tab === 'people' && (people.length === 0
                         ? <EmptyState icon={ChartNoAxesColumn} title={__('Nobody in this team')}>{__('Add people to the team, or choose every team.')}</EmptyState>

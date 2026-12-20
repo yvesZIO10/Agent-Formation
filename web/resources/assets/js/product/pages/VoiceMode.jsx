@@ -1,21 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import {
-    AlertCircle,
-    ArrowUpRight,
-    CheckCircle2,
-    Film,
-    Keyboard,
-    Loader2,
-    Mic,
-    MicOff,
-    PhoneOff,
-    Radio,
-    RefreshCw,
-    Send,
-    Sparkles,
-    X,
-} from 'lucide-react';
+import { IconAlertCircle as AlertCircle, IconArrowUpRight as ArrowUpRight, IconCircleCheck as CheckCircle2, IconMovie as Film, IconKeyboard as Keyboard, IconLoader2 as Loader2, IconMicrophone as Mic, IconMicrophoneOff as MicOff, IconPhoneOff as PhoneOff, IconRadio as Radio, IconRefresh as RefreshCw, IconSend as Send, IconSparkles as Sparkles, IconX as X } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { api, cn, humanError, meterVoice } from '../lib';
 import { openGoogleLive } from '../media/googleLive';
@@ -249,29 +234,27 @@ export function VoiceBars({ getLevels, state, muted, compact = false }) {
     }, [getLevels, state, muted]);
 
     const palette = state === 'error'
-        ? { ring: 'from-rose-500/20 via-red-500/20 to-orange-500/20', core: 'from-rose-500 to-red-600', bar: 'bg-white' }
+        ? { ring: 'bg-[var(--ds-danger-bg)]', core: 'bg-[var(--ds-danger)]', bar: 'bg-[var(--ds-on-brand)]' }
         : muted
-            ? { ring: 'from-neutral-400/20 to-neutral-500/20', core: 'from-neutral-500 to-neutral-700', bar: 'bg-white/75' }
-            : state === 'working'
-                ? { ring: 'from-amber-400/30 via-primary/30 to-orange-500/30', core: 'from-amber-500 via-primary to-orange-600', bar: 'bg-white' }
-                : state === 'speaking'
-                    ? { ring: 'from-primary/35 via-orange-400/35 to-amber-400/35', core: 'from-primary via-orange-500 to-amber-500', bar: 'bg-white' }
-                    : state === 'reconnecting' || state === 'connecting'
-                        ? { ring: 'from-indigo-400/25 to-sky-400/25', core: 'from-indigo-500 to-sky-500', bar: 'bg-white/90' }
-                        : { ring: 'from-emerald-400/30 via-teal-400/25 to-sky-400/30', core: 'from-emerald-500 via-teal-500 to-sky-600', bar: 'bg-white' };
+            ? { ring: 'bg-[var(--ds-fill-secondary)]', core: 'bg-[var(--ds-text-muted)]', bar: 'bg-[var(--ds-surface-2)]' }
+            : state === 'working' || state === 'speaking'
+                ? { ring: 'bg-[var(--ds-tint-orange-bg)]', core: 'bg-[var(--ds-brand)]', bar: 'bg-[var(--ds-on-brand)]' }
+                : state === 'reconnecting' || state === 'connecting'
+                    ? { ring: 'bg-[var(--ds-tint-blue-bg)]', core: 'bg-[var(--ds-accent)]', bar: 'bg-[var(--ds-on-brand)]' }
+                    : { ring: 'bg-[var(--ds-green-bg)]', core: 'bg-[var(--ds-green)]', bar: 'bg-[var(--ds-on-brand)]' };
 
     return (
         <div className={cn('relative grid shrink-0 place-items-center', compact ? 'size-10' : 'size-12')} aria-hidden="true">
             <span
                 ref={haloRef}
                 className={cn(
-                    'pointer-events-none absolute -inset-1.5 rounded-full bg-gradient-to-br blur-md transition-colors duration-300',
+                    'pointer-events-none absolute -inset-1.5 rounded-full blur-md transition-colors duration-300',
                     palette.ring,
                 )}
             />
             <span
                 className={cn(
-                    'relative flex items-center justify-center rounded-full bg-gradient-to-br shadow-sm transition-colors duration-300',
+                    'relative flex items-center justify-center rounded-full shadow-[var(--ds-shadow-tile)] transition-colors duration-300',
                     palette.core,
                     compact ? 'size-10 gap-[2.5px] px-2' : 'size-12 gap-[3px] px-2.5',
                 )}
@@ -1321,8 +1304,8 @@ export function VoiceConsole({ onOpenVideo, compact = false }) {
         return (
             <div
                 className={cn(
-                    'overflow-hidden border border-stroke bg-surface shadow-[0_8px_30px_rgba(15,23,42,0.08)]',
-                    compact ? 'rounded-2xl p-4' : 'rounded-3xl p-5',
+                    'overflow-hidden bg-[var(--ds-surface-2)] shadow-[var(--ds-shadow-composer)]',
+                    compact ? 'rounded-[var(--ds-radius-composer)] p-4' : 'rounded-[var(--ds-radius-bubble)] p-5',
                 )}
                 data-testid="voice-notice"
             >
@@ -1358,18 +1341,18 @@ export function VoiceConsole({ onOpenVideo, compact = false }) {
     const { state, muted, startedAt, activeTool, pendingCard, errorMessage, getLevels, subscribeSubtitle } = voice;
 
     const statusMeta = state === 'error'
-        ? { dot: 'bg-rose-500', accent: 'from-rose-500 via-red-500 to-rose-400', label: 'Appel interrompu' }
+        ? { dot: 'bg-[var(--ds-danger)]', accent: 'bg-[var(--ds-danger)]', label: 'Appel interrompu' }
         : state === 'reconnecting'
-            ? { dot: 'bg-amber-500 animate-pulse', accent: 'from-amber-400 via-orange-400 to-amber-500', label: 'Reconnexion…' }
+            ? { dot: 'bg-[var(--ds-yellow)] animate-pulse', accent: 'bg-[var(--ds-yellow)]', label: 'Reconnexion…' }
             : state === 'connecting'
-                ? { dot: 'bg-indigo-500 animate-pulse', accent: 'from-indigo-400 via-sky-400 to-indigo-500', label: __('Connecting…') }
+                ? { dot: 'bg-[var(--ds-accent)] animate-pulse', accent: 'bg-[var(--ds-accent)]', label: __('Connecting…') }
                 : muted
-                    ? { dot: 'bg-neutral-400', accent: 'from-neutral-300 via-neutral-400 to-neutral-300', label: __('Microphone muted') }
+                    ? { dot: 'bg-[var(--ds-text-muted)]', accent: 'bg-[var(--ds-border-strong)]', label: __('Microphone muted') }
                     : state === 'working'
-                        ? { dot: 'bg-amber-500 animate-pulse', accent: 'from-amber-400 via-primary to-indigo-500', label: isLearner ? 'Recherche en cours' : 'Création en direct' }
+                        ? { dot: 'bg-[var(--ds-yellow)] animate-pulse', accent: 'bg-[var(--ds-brand)]', label: isLearner ? 'Recherche en cours' : 'Création en direct' }
                         : state === 'speaking'
-                            ? { dot: 'bg-primary animate-pulse', accent: 'from-sky-400 via-primary to-indigo-500', label: 'Assistant en train de parler' }
-                            : { dot: 'bg-emerald-500', accent: 'from-emerald-400 via-teal-400 to-sky-400', label: 'En direct · À l\'écoute' };
+                            ? { dot: 'bg-[var(--ds-brand)] animate-pulse', accent: 'bg-[var(--ds-brand)]', label: 'Assistant en train de parler' }
+                            : { dot: 'bg-[var(--ds-green)]', accent: 'bg-[var(--ds-green)]', label: 'En direct · À l\'écoute' };
 
     const handleSendNote = async (e) => {
         e?.preventDefault();
@@ -1384,13 +1367,13 @@ export function VoiceConsole({ onOpenVideo, compact = false }) {
     return (
         <div
             className={cn(
-                'overflow-hidden border border-stroke bg-surface shadow-[0_10px_36px_rgba(15,23,42,0.09)] transition-all',
-                compact ? 'rounded-2xl' : 'rounded-3xl',
+                'overflow-hidden bg-[var(--ds-surface-2)] shadow-[var(--ds-shadow-composer)] transition-all',
+                compact ? 'rounded-[var(--ds-radius-composer)]' : 'rounded-[var(--ds-radius-bubble)]',
             )}
             data-testid="voice-mode"
         >
             {/* Ambient 2px state hairline along top edge */}
-            <div className={cn('h-[2.5px] w-full bg-gradient-to-r transition-all duration-300', statusMeta.accent)} />
+            <div className={cn('h-[2.5px] w-full transition-colors duration-300', statusMeta.accent)} />
 
             {/* Top status header */}
             <div className={cn('flex items-center justify-between gap-2 border-b border-hairline/80 bg-fill-1/35 py-2 text-xs', compact ? 'px-3' : 'px-4')}>
@@ -1436,11 +1419,11 @@ export function VoiceConsole({ onOpenVideo, compact = false }) {
             {/* Pending confirmation callout when a clickable card waits above */}
             {pendingCard && !activeTool && (
                 <div
-                    className={cn('flex items-center gap-2 border-b border-hairline bg-amber-500/[0.08] py-2 text-xs text-label-1', compact ? 'px-3' : 'px-4')}
+                    className={cn('flex items-center gap-2 border-b border-hairline bg-[var(--ds-yellow-bg)] py-2 text-xs text-label-1', compact ? 'px-3' : 'px-4')}
                     role="status"
                     data-testid="voice-pending-card"
                 >
-                    <CheckCircle2 className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <CheckCircle2 className="size-3.5 shrink-0 text-[var(--ds-yellow)]" stroke={1.5} />
                     <span className="min-w-0 flex-1 truncate">
                         Action prête ci-dessus — cliquez sur <strong>Confirmer</strong> dans le fil pour lancer.
                     </span>
@@ -1453,12 +1436,12 @@ export function VoiceConsole({ onOpenVideo, compact = false }) {
 
                 <div className="min-w-0 flex-1" aria-live="polite">
                     {state === 'error' ? (
-                        <div className="flex items-start gap-1.5 text-xs text-destructive">
-                            <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+                        <div className="flex items-start gap-1.5 text-xs text-[var(--ds-danger)]">
+                            <AlertCircle className="mt-0.5 size-3.5 shrink-0" stroke={1.5} />
                             <p className="line-clamp-2 leading-snug">{errorMessage || 'Connexion vocale interrompue.'}</p>
                         </div>
                     ) : errorMessage && state === 'reconnecting' ? (
-                        <p className="line-clamp-2 text-xs leading-snug text-amber-700 dark:text-amber-300">{errorMessage}</p>
+                        <p className="line-clamp-2 text-xs leading-snug text-[var(--ds-yellow)]">{errorMessage}</p>
                     ) : (
                         <ConsoleSubtitle subscribeSubtitle={subscribeSubtitle} muted={muted} activeTool={activeTool} isLearner={isLearner} />
                     )}
@@ -1529,7 +1512,7 @@ export function VoiceConsole({ onOpenVideo, compact = false }) {
                                 aria-label={__('End the voice mode')}
                                 data-testid="voice-end"
                                 className={cn(
-                                    'inline-flex items-center justify-center rounded-full bg-destructive/10 text-xs font-medium text-destructive transition-colors duration-150 hover:bg-destructive hover:text-white',
+                                    'inline-flex items-center justify-center rounded-full bg-[var(--ds-danger-bg)] text-xs font-medium text-[var(--ds-danger)] transition-colors duration-150 hover:bg-[var(--ds-danger)] hover:text-[var(--ds-on-brand)]',
                                     compact ? 'size-8' : 'h-10 gap-1.5 px-3.5',
                                 )}
                             >
@@ -1582,7 +1565,7 @@ export function FloatingVoiceDock() {
 
     return (
         <aside
-            className="fixed right-5 bottom-5 z-40 w-[336px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-stroke bg-surface/95 shadow-[0_18px_48px_rgba(15,23,42,0.18)] backdrop-blur-md"
+            className="fixed right-5 bottom-5 z-40 w-[336px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-glass)] shadow-[var(--ds-shadow-popover)] backdrop-blur-md"
             aria-label="Appel vocal en cours"
             data-testid="floating-voice-dock"
         >
@@ -1592,7 +1575,7 @@ export function FloatingVoiceDock() {
                     <div className="flex items-center gap-1.5 text-[11px] font-medium text-label-2">
                         <span className={cn(
                             'size-1.5 rounded-full',
-                            state === 'error' ? 'bg-rose-500' : state === 'working' ? 'bg-amber-500 animate-pulse' : muted ? 'bg-neutral-400' : 'bg-emerald-500',
+                            state === 'error' ? 'bg-[var(--ds-danger)]' : state === 'working' ? 'bg-[var(--ds-yellow)] animate-pulse' : muted ? 'bg-[var(--ds-text-muted)]' : 'bg-[var(--ds-green)]',
                         )} />
                         <span className="truncate">
                             {activeTool ? activeTool.label : state === 'reconnecting' ? 'Reconnexion…' : muted ? 'Micro coupé' : 'En direct'}
@@ -1630,9 +1613,9 @@ export function FloatingVoiceDock() {
                             type="button"
                             onClick={voice.stop}
                             aria-label="Terminer l'appel"
-                            className="grid size-8 place-items-center rounded-full bg-destructive/10 text-destructive transition hover:bg-destructive hover:text-white"
+                            className="grid size-8 place-items-center rounded-full bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] transition hover:bg-[var(--ds-danger)] hover:text-[var(--ds-on-brand)]"
                         >
-                            <PhoneOff className="size-3.5" />
+                            <PhoneOff className="size-3.5" stroke={1.5} />
                         </button>
                     </Tooltip>
                 </div>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Clock, CornerDownLeft, Delete, Globe, Play, ShieldCheck, Square } from 'lucide-react';
+import { IconArrowLeft as ArrowLeft, IconCircleCheck as CheckCircle2, IconClock as Clock, IconCornerDownLeft as CornerDownLeft, IconBackspace as Delete, IconWorld as Globe, IconPlayerPlay as Play, IconShieldCheck as ShieldCheck, IconSquare as Square } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { api, cn, humanError } from '../lib';

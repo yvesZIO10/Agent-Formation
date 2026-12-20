@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { GraduationCap, MessageCircle, MoreHorizontal, Pencil, Plus, Settings, Trash2 } from 'lucide-react';
+import { IconArchive as Archive, IconCopy as Copy, IconEye as Eye, IconSchool as GraduationCap, IconMessageCircle as MessageCircle, IconDots as MoreHorizontal, IconPencil as Pencil, IconPlus as Plus, IconSettings as Settings, IconTrash as Trash2 } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader, useListTools } from '../common';
@@ -9,7 +9,7 @@ import { useSession } from '../shell';
 import { ArtifactCard, ArtifactSubToolbar } from '../ui/artifact-card';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, MenuDivider, MenuPanel, MenuRowItem } from '../ui/dropdown-menu';
 import { IconButton } from '../ui/icon-button';
 import { duration } from './library';
 
@@ -72,6 +72,30 @@ export function Courses() {
         }
     };
 
+    const handleDuplicateCourse = async (course) => {
+        try {
+            const res = await api('POST', `${base}/courses/${course.id}/duplicate`);
+            toast.success('Formation dupliquée.');
+            if (res?.data?.id) {
+                navigate(`/app/courses/${res.data.id}`);
+            } else {
+                reload();
+            }
+        } catch (err) {
+            toast.error(humanError(err));
+        }
+    };
+
+    const handleArchiveCourse = async (course) => {
+        try {
+            await api('PATCH', `${base}/courses/${course.id}`, { status: 'archived' });
+            toast.success(__('Course archived.'));
+            reload();
+        } catch (err) {
+            toast.error(humanError(err));
+        }
+    };
+
     if (!allowed) {
         return <><PageHeader title={__('Courses')} /><Forbidden /></>;
     }
@@ -87,8 +111,8 @@ export function Courses() {
     const labels = courseStatusLabels();
 
     return (
-        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 gap-6 pb-10">
-            <div className="grid gap-3">
+        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 grid-cols-1 gap-6 pb-10">
+            <div className="grid min-w-0 grid-cols-1 gap-3">
                 <h1
                     style={{ fontFamily: 'var(--font-editorial)' }}
                     className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
@@ -162,7 +186,7 @@ export function Courses() {
                             ].filter(Boolean).join(' · ');
 
                             return (
-                                <li key={course.id}>
+                                <li key={course.id} className="min-w-0">
                                     <ArtifactCard
                                         variant="course"
                                         to={`/app/courses/${course.id}`}
@@ -177,37 +201,44 @@ export function Courses() {
                                             course.category?.name,
                                         ]}
                                         muted={course.status === 'archived'}
-                                        titleClamp={2}
-                                        actions={(
-                                            <DropdownMenu>
-                                                <DropdownMenuTrigger asChild>
-                                                    <IconButton
-                                                        size="xs"
-                                                        label={__('Actions')}
-                                                        data-testid={`course-card-actions-${course.id}`}
-                                                        className="bg-surface/90 shadow-xs backdrop-blur-sm hover:bg-surface"
-                                                    >
-                                                        <MoreHorizontal />
-                                                    </IconButton>
-                                                </DropdownMenuTrigger>
-                                                <DropdownMenuContent align="end" className="w-auto min-w-[11rem]">
-                                                    <DropdownMenuItem className="whitespace-nowrap" onSelect={() => navigate(`/app/courses/${course.id}`)}>
-                                                        <Pencil /><span>{__('Edit')}</span>
-                                                    </DropdownMenuItem>
-                                                    {course.status !== 'published' && (
-                                                        <>
-                                                            <DropdownMenuSeparator />
-                                                            <DropdownMenuItem
-                                                                className="whitespace-nowrap text-destructive focus:text-destructive"
-                                                                onSelect={() => setDeleteTarget(course)}
-                                                                data-testid={`course-card-delete-${course.id}`}
-                                                            >
-                                                                <Trash2 /><span>{__('Delete')}</span>
-                                                            </DropdownMenuItem>
-                                                        </>
-                                                    )}
-                                                </DropdownMenuContent>
-                                            </DropdownMenu>
+                                        titleClamp={1}
+                                        menuContent={(close) => (
+                                            <MenuPanel minWidth={200}>
+                                                <MenuRowItem
+                                                    icon={Pencil}
+                                                    label="Ouvrir l’éditeur"
+                                                    onPress={() => { close(); navigate(`/app/courses/${course.id}`); }}
+                                                />
+                                                <MenuRowItem
+                                                    icon={Eye}
+                                                    label="Aperçu apprenant"
+                                                    onPress={() => { close(); navigate(`/app/courses/${course.id}/preview`); }}
+                                                />
+                                                <MenuRowItem
+                                                    icon={Copy}
+                                                    label={__('Duplicate')}
+                                                    onPress={() => { close(); handleDuplicateCourse(course); }}
+                                                />
+                                                {course.status !== 'archived' && (
+                                                    <MenuRowItem
+                                                        icon={Archive}
+                                                        label={__('Archive')}
+                                                        onPress={() => { close(); handleArchiveCourse(course); }}
+                                                    />
+                                                )}
+                                                {course.status !== 'published' && (
+                                                    <>
+                                                        <MenuDivider />
+                                                        <MenuRowItem
+                                                            icon={Trash2}
+                                                            label={__('Delete')}
+                                                            danger
+                                                            data-testid={`course-card-delete-${course.id}`}
+                                                            onPress={() => { close(); setDeleteTarget(course); }}
+                                                        />
+                                                    </>
+                                                )}
+                                            </MenuPanel>
                                         )}
                                     />
                                 </li>

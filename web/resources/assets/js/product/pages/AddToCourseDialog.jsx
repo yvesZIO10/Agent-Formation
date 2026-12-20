@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Clock, GraduationCap, Loader2, Plus, Sparkles } from 'lucide-react';
+import { IconClock as Clock, IconSchool as GraduationCap, IconLoader2 as Loader2, IconPlus as Plus, IconSparkles as Sparkles } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { api, cn, humanError } from '../lib';

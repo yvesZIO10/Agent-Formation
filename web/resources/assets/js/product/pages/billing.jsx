@@ -1,6 +1,6 @@
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, Check, ChevronDown, ChevronUp, CreditCard, Gauge, Printer, ReceiptText, Sparkles } from 'lucide-react';
+import { IconArrowUpRight as ArrowUpRight, IconCheck as Check, IconChevronDown as ChevronDown, IconChevronUp as ChevronUp, IconCreditCard as CreditCard, IconGauge as Gauge, IconPrinter as Printer, IconReceipt2 as ReceiptText, IconSparkles as Sparkles } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, ErrorAlert, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
@@ -10,6 +10,8 @@ import { Button } from '../ui/button';
 import { Label, NumberInput } from '../ui/input';
 import { Alert, Badge, Card, Progress } from '../ui/misc';
 import { PlanIcon } from '../ui/tabler-icon-picker';
+
+const formatMoney = (amount, code = 'XOF') => money(amount, code).replace(/F[\s\u00a0\u202f]*CFA/g, 'F\u00a0CFA');
 
 const cycleLabel = (cycle) => ({
     monthly: __('per month'),
@@ -61,7 +63,7 @@ const subscriptionState = (subscription) => {
     }
     return subscription.status === 'canceled'
         ? { label: __('Cancelled, usable until the due date'), variant: 'warning' }
-        : { label: __('Active'), variant: 'success' };
+        : { label: document.documentElement.lang?.startsWith('en') ? 'Active' : 'Actif', variant: 'success' };
 };
 
 /** What each kind of debit or credit grant is, in plain words for the workspace owner. */
@@ -197,7 +199,7 @@ function SeatsSection({ seats, paidUntil, reload }) {
                         {__('Creator seats')}: <span className="tabular-nums text-label-2">{__(':taken taken out of :bought', { taken: seats.creator.taken, bought: seats.creator.bought })}</span>
                         {' · '}
                         {__('Learner seats')}: <span className="tabular-nums text-label-2">{__(':taken taken out of :bought', { taken: seats.learner.taken, bought: seats.learner.bought })}</span>
-                        {seats.next_charge !== null && <> · {__('Next charge')}: <span className="tabular-nums text-label-2">{money(seats.next_charge)} ({dateOf(paidUntil)})</span></>}
+                        {seats.next_charge !== null && <> · {__('Next charge')}: <span className="tabular-nums text-label-2">{formatMoney(seats.next_charge)} ({dateOf(paidUntil)})</span></>}
                     </p>
                 </div>
                 <Button type="button" variant="outline" size="sm" className="whitespace-nowrap" onClick={() => setEditing((v) => !v)}>
@@ -211,7 +213,7 @@ function SeatsSection({ seats, paidUntil, reload }) {
                     <SeatInputs creators={creators} learners={learners} setCreators={setCreators} setLearners={setLearners} min={{ creator: seats.creator.taken, learner: seats.learner.taken }} />
                     {changed && (
                         <p className="text-xs text-label-2" data-testid="seats-summary">
-                            {added > 0 && __('To pay now: :amount.', { amount: money(added) })}{' '}
+                            {added > 0 && __('To pay now: :amount.', { amount: formatMoney(added) })}{' '}
                             {fewer && __('The fewer seats take effect on :date.', { date: dateOf(paidUntil) })}
                         </p>
                     )}
@@ -352,7 +354,7 @@ function CreditsSection({ balance, reload }) {
                                 <NumberInput id="topup_amount" min={1} max={100000000} value={amount} onChange={(event) => setAmount(Number(event.target.value))} className="w-40" />
                             </div>
                             <Button type="submit" busy={custom.busy} disabled={amount < 1} className="whitespace-nowrap">
-                                {__('Pay :amount for :count credits', { amount: money(amount), count: credits(amount * balance.custom_rate) })}
+                                {__('Pay :amount for :count credits', { amount: formatMoney(amount), count: credits(amount * balance.custom_rate) })}
                             </Button>
                             <FormError submission={custom} />
                         </form>
@@ -370,7 +372,7 @@ function CreditsSection({ balance, reload }) {
                         </p>
                     </div>
                     {ledger.length > 0 && (
-                        <div className="flex items-center gap-1 rounded-lg bg-fill-1 p-0.5 text-xs">
+                        <div className="flex items-center gap-1 rounded-[var(--ds-radius-base)] bg-[var(--ds-fill-secondary)] p-0.5 text-xs">
                             {[
                                 ['all', __('All')],
                                 ['grants', `${__('Credits added')} (${grantsCount})`],
@@ -381,8 +383,10 @@ function CreditsSection({ balance, reload }) {
                                     type="button"
                                     onClick={() => setLedgerFilter(k)}
                                     className={cn(
-                                        'rounded-md px-2.5 py-1 font-medium whitespace-nowrap transition-colors',
-                                        ledgerFilter === k ? 'bg-surface text-label-1 shadow-xs' : 'text-label-3 hover:text-label-1',
+                                        'rounded-[var(--ds-radius-xs)] px-2.5 py-1 font-medium whitespace-nowrap transition-colors',
+                                        ledgerFilter === k
+                                            ? 'bg-[var(--ds-surface-2)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)]'
+                                            : 'text-[var(--ds-text-muted)] hover:text-[var(--ds-text-primary)]',
                                     )}
                                 >
                                     {lbl}
@@ -419,7 +423,7 @@ function CreditsSection({ balance, reload }) {
                                                 </Badge>
                                             </td>
                                             <td className="max-w-[260px] truncate px-3 py-2 text-label-2">
-                                                {entry.note || entry.actor || __('Agents Live, storage and platform')}
+                                                {entry.label || entry.description || entry.note || entry.actor || __('Agents Live, storage and platform')}
                                             </td>
                                             <td className={cn(
                                                 'px-3.5 py-2 text-right font-semibold whitespace-nowrap tabular-nums',
@@ -447,7 +451,7 @@ function Pack({ pack, pay }) {
         <form className="grid gap-2 rounded-lg border border-stroke bg-surface p-4" onSubmit={submission.submit}>
             <p className="font-serif text-2xl font-semibold tabular-nums">{__(':count credits', { count: credits(pack.creator_credits) })}</p>
             <p className="text-sm text-muted-foreground">{pack.title}</p>
-            <Button type="submit" variant="outline" size="sm" className="whitespace-nowrap" busy={submission.busy}>{__('Pay :amount', { amount: money(pack.price) })}</Button>
+            <Button type="submit" variant="outline" size="sm" className="whitespace-nowrap" busy={submission.busy}>{__('Pay :amount', { amount: formatMoney(pack.price) })}</Button>
             <FormError submission={submission} />
         </form>
     );
@@ -496,7 +500,7 @@ function OrdersSection() {
                                 <tr key={order.id} className="hover:bg-fill-1/30">
                                     <td className="px-4 py-3 whitespace-nowrap text-label-2">{dateOf(order.created_at)}</td>
                                     <td className="max-w-[260px] truncate px-3 py-3 font-medium text-label-1">{orderTitle(order)}</td>
-                                    <td className="px-3 py-3 text-right tabular-nums whitespace-nowrap text-label-1">{money(order.total, order.currency.code)}</td>
+                                    <td className="px-3 py-3 text-right tabular-nums whitespace-nowrap text-label-1">{formatMoney(order.total, order.currency.code)}</td>
                                     <td className="px-3 py-3 whitespace-nowrap">
                                         <Badge variant={state.variant}>{state.label}</Badge>
                                     </td>
@@ -829,7 +833,7 @@ export function Billing() {
     );
 }
 
-function Plan({ plan, current, seatUpgrade, ready, reloading, taken }) {
+function Plan({ plan, current, recommended = false, seatUpgrade, ready, reloading, taken }) {
     const navigate = useNavigate();
     const { workspace } = useSession();
     const [creators, setCreators] = useState(taken.creator);
@@ -847,16 +851,20 @@ function Plan({ plan, current, seatUpgrade, ready, reloading, taken }) {
     const shortCycle = plan.billing_cycle === 'yearly' ? '/ an' : '/ mois';
 
     return (
-        <Card className={cn('flex flex-col p-5', current && 'border-primary')}>
-            <div className="flex items-center gap-2.5">
-                <PlanIcon icon={plan.icon} boxed />
-                <h2 className="text-lg font-semibold">{plan.title.replace(/^PROVISOIRE - /, '')}</h2>
+        <Card className={cn('flex flex-col p-5', current && 'border-primary ring-1 ring-primary/20')}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
+                    <PlanIcon icon={plan.icon} boxed />
+                    <h2 className="truncate text-lg font-semibold">{plan.title.replace(/^PROVISOIRE - /, '')}</h2>
+                </div>
+                {current && <Badge variant="success">{__('Current plan')}</Badge>}
+                {!current && recommended && <Badge variant="default">{__('Recommended')}</Badge>}
             </div>
             <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5">
-                <span className="font-serif text-2xl font-semibold tabular-nums whitespace-nowrap">{money(price)}</span>
+                <span className="font-serif text-2xl font-semibold tabular-nums whitespace-nowrap">{formatMoney(price)}</span>
                 <span className="text-sm text-muted-foreground whitespace-nowrap">/ créateur {shortCycle}</span>
             </p>
-            <p className="text-sm text-muted-foreground">{money(plan.learner_seat_price)} / apprenant {shortCycle}</p>
+            <p className="text-sm text-muted-foreground">{formatMoney(plan.learner_seat_price)} / apprenant {shortCycle}</p>
             <ul className="mt-4 grid flex-1 content-start gap-1.5 text-sm [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-primary">
                 <li className="flex gap-2"><Check aria-hidden />{plan.member_cap === null ? __('Unlimited seats') : __('Up to :count seats', { count: plan.member_cap + 1 })}</li>
                 <li className="flex gap-2"><Check aria-hidden />{plan.storage_cap_bytes === null ? __('Unlimited storage') : __(':count GB of storage per Creator seat', { count: gigabytes(plan.storage_cap_bytes) })}</li>
@@ -867,11 +875,20 @@ function Plan({ plan, current, seatUpgrade, ready, reloading, taken }) {
             </ul>
             <div className="mt-5 grid gap-3">
                 {!current && <SeatInputs idPrefix={plan.id} creators={creators} learners={learners} setCreators={setCreators} setLearners={setLearners} min={taken} />}
-                {!current && <p className="text-sm font-medium tabular-nums">{__('Total: :amount', { amount: money(total) })} {cycleLabel(plan.billing_cycle)}</p>}
+                {!current && <p className="text-sm font-medium tabular-nums">{__('Total: :amount', { amount: formatMoney(total) })} {cycleLabel(plan.billing_cycle)}</p>}
                 <FormError submission={submission} />
                 {current
-                    ? <Button variant="outline" disabled>{__('Your current plan')}</Button>
-                    : <Button busy={submission.busy} disabled={!ready || reloading || !workspace} onClick={() => submission.submit()}>{seatUpgrade ? __('Switch to seat-based billing') : __('Pay and activate')}</Button>}
+                    ? <Button variant="outline" disabled>{__('Current plan')}</Button>
+                    : (
+                        <Button
+                            variant={recommended ? 'default' : 'outline'}
+                            busy={submission.busy}
+                            disabled={!ready || reloading || !workspace}
+                            onClick={() => submission.submit()}
+                        >
+                            {seatUpgrade ? __('Switch to seat-based billing') : __('Pay and activate')}
+                        </Button>
+                    )}
             </div>
         </Card>
     );
@@ -915,20 +932,31 @@ export function Plans() {
                 </Alert>
             )}
             {data && data.plans.length === 0 && <EmptyState title={__('No plan is available for the moment')} />}
-            {data && (
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3" data-testid="plans">
-                    {data.plans.map((plan) => (
-                        <Plan
-                            key={plan.id}
-                            plan={plan}
-                            ready={ready}
-                            taken={{ creator: data.overview.seats.creator.taken, learner: data.overview.seats.learner.taken }}
-                            current={subscription?.is_entitled && data.overview.seats.by_seat && subscription.plan.id === plan.snapshot?.id}
-                            seatUpgrade={subscription?.is_entitled && !data.overview.seats.by_seat && subscription.plan.id === plan.snapshot?.id}
-                        />
-                    ))}
-                </div>
-            )}
+            {data && (() => {
+                const isSamePlan = (plan) => Boolean(subscription?.plan?.id && (subscription.plan.id === plan.snapshot?.id || subscription.plan.id === plan.id));
+                const isCurrent = (plan) => Boolean(subscription?.is_entitled && data.overview.seats.by_seat && isSamePlan(plan));
+                const selectable = data.plans.filter((p) => !isCurrent(p));
+                const featured = selectable.find((p) => p.is_featured || p.recommended);
+                const recommendedId = featured?.id ?? (selectable.length >= 3 ? selectable[1].id : selectable[0]?.id ?? null);
+                return (
+                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3" data-testid="plans">
+                        {data.plans.map((plan) => {
+                            const current = isCurrent(plan);
+                            return (
+                                <Plan
+                                    key={plan.id}
+                                    plan={plan}
+                                    ready={ready}
+                                    taken={{ creator: data.overview.seats.creator.taken, learner: data.overview.seats.learner.taken }}
+                                    current={current}
+                                    recommended={!current && plan.id === recommendedId}
+                                    seatUpgrade={Boolean(subscription?.is_entitled && !data.overview.seats.by_seat && isSamePlan(plan))}
+                                />
+                            );
+                        })}
+                    </div>
+                );
+            })()}
         </>
     );
 }
@@ -988,10 +1016,10 @@ export function Receipt() {
                     </div>
                     <dl className="mt-6 grid gap-2 border-t border-border pt-4 text-sm">
                         <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{__('Reference')}</dt><dd className="break-all text-right font-mono text-xs">{order.id}</dd></div>
-                        <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{__('Subtotal')}</dt><dd className="tabular-nums">{money(order.subtotal, order.currency.code)}</dd></div>
-                        {order.discount > 0 && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{__('Discount')}</dt><dd className="tabular-nums">−{money(order.discount, order.currency.code)}</dd></div>}
-                        {order.tax > 0 && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{__('Tax')}</dt><dd className="tabular-nums">{money(order.tax, order.currency.code)}</dd></div>}
-                        <div className="mt-2 flex justify-between gap-3 border-t border-border pt-3 text-base font-semibold"><dt>{__('Total')}</dt><dd className="tabular-nums">{money(order.total, order.currency.code)}</dd></div>
+                        <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{__('Subtotal')}</dt><dd className="tabular-nums">{formatMoney(order.subtotal, order.currency.code)}</dd></div>
+                        {order.discount > 0 && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{__('Discount')}</dt><dd className="tabular-nums">−{formatMoney(order.discount, order.currency.code)}</dd></div>}
+                        {order.tax > 0 && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{__('Tax')}</dt><dd className="tabular-nums">{formatMoney(order.tax, order.currency.code)}</dd></div>}
+                        <div className="mt-2 flex justify-between gap-3 border-t border-border pt-3 text-base font-semibold"><dt>{__('Total')}</dt><dd className="tabular-nums">{formatMoney(order.total, order.currency.code)}</dd></div>
                     </dl>
                 </Card>
             )}

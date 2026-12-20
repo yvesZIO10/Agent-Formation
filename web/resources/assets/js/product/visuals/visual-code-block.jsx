@@ -1,19 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import CodeBlock from '@tiptap/extension-code-block';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
-import {
-    Check,
-    Copy,
-    Download,
-    ImageDown,
-    Layers,
-    Palette,
-    RefreshCw,
-    SlidersHorizontal,
-    Sparkles,
-    Trash2,
-    Wand2,
-} from 'lucide-react';
+import { IconCheck as Check, IconCopy as Copy, IconDownload as Download, IconPhotoDown as ImageDown, IconStack2 as Layers, IconPalette as Palette, IconRefresh as RefreshCw, IconAdjustmentsHorizontal as SlidersHorizontal, IconSparkles as Sparkles, IconTrash as Trash2, IconWand as Wand2 } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { cn } from '../lib';

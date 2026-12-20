@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, Eye, ScrollText, ShieldCheck, Users, X } from 'lucide-react';
+import { IconArrowLeft as ArrowLeft, IconBook as BookOpen, IconEye as Eye, IconFileDescription as ScrollText, IconShieldCheck as ShieldCheck, IconUsers as Users, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, LoadError, Loading, PageHeader } from '../common';
@@ -310,7 +310,7 @@ export function AuditJournal() {
                     <Button variant="outline" size="sm" busy={checking} onClick={verify}><ShieldCheck />{__('Check the chain')}</Button>
                 </div>
             </PageHeader>
-            <div className="grid min-w-0 max-w-4xl gap-4">
+            <div className="grid w-full min-w-0 gap-4">
                 {check && (
                     check.ok
                         ? <Alert variant="success"><ShieldCheck aria-hidden /><span>{check.entries === 1 ? __('1 entry checked: none was changed.') : __(':n entries checked: none was changed.', { n: check.entries })}</span></Alert>

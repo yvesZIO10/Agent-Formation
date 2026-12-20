@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Copy, Download, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { IconCopy as Copy, IconDownload as Download, IconPencil as Pencil, IconPlus as Plus, IconSearch as Search, IconTrash as Trash2 } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, LoadError, Loading, PageHeader } from '../common';
@@ -349,7 +349,7 @@ export function SubscriptionsList() {
                         href={`/admin/subscriptions/${sub.id}`}
                         badges={<Badge variant={statusVariant(sub.status)}>{subscriptionStatusLabels()[sub.status] || sub.status}</Badge>}
                     >
-                        {sub.plan.title} · {billingCycleLabels()[sub.plan.billing_cycle]}
+                        {[sub.plan?.title, billingCycleLabels()[sub.plan?.billing_cycle]].filter(Boolean).join(' · ')}
                     </Main>
                     <Meta>{dateOf(sub.created_at)}</Meta>
                 </>
@@ -379,9 +379,9 @@ export function OrdersList() {
                         href={`/admin/orders/${order.id}`}
                         badges={<Badge variant={statusVariant(order.status)}>{orderStatusLabels()[order.status] || order.status}</Badge>}
                     >
-                        {order.plan.title} · {billingCycleLabels()[order.plan.billing_cycle]}
+                        {[order.plan?.title, billingCycleLabels()[order.plan?.billing_cycle]].filter(Boolean).join(' · ')}
                     </Main>
-                    <span className="text-sm font-medium tabular-nums sm:w-32 sm:text-right">{price(order.total, order.currency.code)}</span>
+                    <span className="text-sm font-medium tabular-nums sm:w-32 sm:text-right">{price(order.total, order.currency?.code)}</span>
                     <Meta>{dateOf(order.created_at)}</Meta>
                 </>
             )}

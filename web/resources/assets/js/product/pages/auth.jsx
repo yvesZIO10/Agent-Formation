@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { CircleCheck, MailCheck } from 'lucide-react';
+import { IconCircleCheck as CircleCheck, IconMailCheck as MailCheck } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { ErrorAlert, Field, FormError, Loading } from '../common';
 import { api, boot, humanError, roleLabels, useResource, useSubmit } from '../lib';
 import { Logo, logout, ThemeToggle } from '../shell';
 import { Button } from '../ui/button';
-import { Alert, Card, badgeLink } from '../ui/misc';
+import { Alert, Card } from '../ui/misc';
 import { Checkbox } from '../ui/switch';
 import { safeRedirect } from '../../base/safe-urls';
+
+const inlineLink = 'font-medium text-label-1 underline-offset-4 hover:underline';
 
 function Page({ title, description, children, footer, audience = __('For companies and their teams.') }) {
     return (
@@ -165,7 +167,7 @@ export function Login() {
     return (
         <Page
             title={__('Sign in')}
-            footer={boot.signup && <>{__('New here?')} <Link className={badgeLink} to="/signup">{__('Register your company')}</Link></>}
+            footer={boot.signup && <>{__('New here?')} <Link className={inlineLink} to="/signup">{__('Register your company')}</Link></>}
         >
             <form className="grid gap-4" onSubmit={submission.submit}>
                 {params.get('error') === 'sso' && <ErrorAlert>{__('The connection with this provider failed. Try again or use your password.')}</ErrorAlert>}
@@ -179,7 +181,7 @@ export function Login() {
                         <Checkbox name="remember" />
                         {__('Stay signed in')}
                     </label>
-                    <Link className={badgeLink} to="/recovery">{__('Forgot password?')}</Link>
+                    <Link className={inlineLink} to="/recovery">{__('Forgot password?')}</Link>
                 </div>
                 {captcha.element}
                 <Button type="submit" busy={submission.busy}>{__('Sign in')}</Button>
@@ -201,7 +203,7 @@ export function Signup() {
         <Page
             title={__('Register your company')}
             description={__('You will be its owner. Choose a plan next, then invite your colleagues.')}
-            footer={<>{__('Already registered?')} <Link className={badgeLink} to="/login">{__('Sign in')}</Link></>}
+            footer={<>{__('Already registered?')} <Link className={inlineLink} to="/login">{__('Sign in')}</Link></>}
             audience={__('For training managers.')}
         >
             <form className="grid gap-4" onSubmit={submission.submit}>
@@ -248,7 +250,7 @@ export function Recovery() {
 
     if (sent) {
         return (
-            <Page title={__('Check your inbox')} footer={<Link className={badgeLink} to="/login">{__('Back to sign in')}</Link>}>
+            <Page title={__('Check your inbox')} footer={<Link className={inlineLink} to="/login">{__('Back to sign in')}</Link>}>
                 <Alert variant="success"><MailCheck /><span>{__('If an account exists for this address, a link to choose a new password is on its way.')}</span></Alert>
             </Page>
         );
@@ -258,7 +260,7 @@ export function Recovery() {
         <Page
             title={__('Forgot password')}
             description={__('Enter your address: we will send you a link to choose a new password.')}
-            footer={<Link className={badgeLink} to="/login">{__('Back to sign in')}</Link>}
+            footer={<Link className={inlineLink} to="/login">{__('Back to sign in')}</Link>}
         >
             <form className="grid gap-4" onSubmit={submission.submit}>
                 <FormError submission={submission} />
@@ -280,7 +282,7 @@ export function Reset() {
 
     if (done) {
         return (
-            <Page title={__('Password changed')} footer={<Link className={badgeLink} to="/login">{__('Sign in')}</Link>}>
+            <Page title={__('Password changed')} footer={<Link className={inlineLink} to="/login">{__('Sign in')}</Link>}>
                 <Alert variant="success"><CircleCheck /><span>{__('You can now sign in with your new password.')}</span></Alert>
             </Page>
         );
@@ -369,7 +371,7 @@ function JoinExistingAccount({ token, invitation, redirect }) {
         );
     }
 
-    if (session.data.email?.toLowerCase() !== invitation.email.toLowerCase()) {
+    if (session.data.email?.toLowerCase() !== invitation?.email?.toLowerCase()) {
         return (
             <div className="grid gap-4">
                 <ErrorAlert>
@@ -404,7 +406,7 @@ export function Invitation() {
                 description={error.status === 404
                     ? __('It has expired or has already been used. Ask your administrator for a new one.')
                     : humanError(error)}
-                footer={<Link className={badgeLink} to="/login">{__('Back to sign in')}</Link>}
+                footer={<Link className={inlineLink} to="/login">{__('Back to sign in')}</Link>}
             />
         );
     }
@@ -412,7 +414,7 @@ export function Invitation() {
     return (
         <Page
             title={__('Join :company', { company: invitation.workspace })}
-            description={__('You are invited as :role.', { role: roleLabels()[invitation.role].toLowerCase() })}
+            description={__('You are invited as :role.', { role: (roleLabels()[invitation?.role] || invitation?.role || '').toLowerCase() })}
             audience={__('For the team of :company.', { company: invitation.workspace })}
         >
             <Card className="border-0 bg-transparent">

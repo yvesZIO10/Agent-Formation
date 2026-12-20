@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Paperclip, Upload, X } from 'lucide-react';
+import { IconPaperclip as Paperclip, IconUpload as Upload, IconX as X } from '@tabler/icons-react';
 import { __ } from '../base/translate';
 import { getCsrfToken } from '../helpers';
 import { ApiError, api, humanError, requestHeaders } from './lib';

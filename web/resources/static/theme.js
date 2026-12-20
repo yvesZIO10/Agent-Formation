@@ -1,4 +1,4 @@
-// Before the first paint: same keys as the super-admin (layouts/base.twig).
+// Before the first paint: align both data-theme (Suite Design System) and data-mode.
 (function () {
     var dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     var preference = null;
@@ -9,7 +9,10 @@
         // Storage refused: the system decides.
     }
 
-    document.documentElement.dataset.mode = preference === 'dark' || preference === 'light'
+    var resolved = preference === 'dark' || preference === 'light'
         ? preference
         : (dark ? 'dark' : 'light');
+
+    document.documentElement.dataset.theme = resolved;
+    document.documentElement.dataset.mode = resolved;
 })();
