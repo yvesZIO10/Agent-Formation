@@ -40,6 +40,7 @@ final class KnowledgeIndex
         private Embeddings $embeddings,
         private Qdrant $qdrant,
         private ?LoggerInterface $logger = null,
+        private ?WorkspaceKnowledge $workspaceKnowledge = null,
     ) {
     }
 
@@ -183,6 +184,7 @@ final class KnowledgeIndex
     {
         $this->qdrant->recreate();
         $this->db->executeStatement('UPDATE knowledge_chunk SET indexed = 0');
+        $this->workspaceKnowledge?->rebuildAll();
     }
 
     /**

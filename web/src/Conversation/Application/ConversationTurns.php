@@ -258,8 +258,14 @@ class ConversationTurns
      *
      * @param list<ConversationAttachmentEntity> $files Of this thread, not sent yet: the caller checked.
      */
-    public function say(ConversationEntity $conversation, UserEntity $user, string $text, array $files = []): ConversationMessageEntity
-    {
+    public function say(
+        ConversationEntity $conversation,
+        UserEntity $user,
+        string $text,
+        array $files = [],
+        ?string $idempotencyKey = null,
+        ?int $afterSeq = null,
+    ): ConversationMessageEntity {
         $answers = [];
         foreach ($this->pendingCalls($conversation) as $call) {
             $cancelReason = $call->getName() === 'ask_questions'
@@ -288,11 +294,18 @@ class ConversationTurns
             $file->attachTo($message);
         }
         $this->em->flush();
-        $this->events->append($conversation, 'user-message', [
+        $payload = [
             'message_id' => (string) $message->getId(),
             'text' => $text,
             'files' => array_map(static fn(ConversationAttachmentEntity $f): array => self::fileView($f), $files),
-        ]);
+        ];
+        if ($idempotencyKey !== null && $idempotencyKey !== '') {
+            $payload['idempotency_key'] = $idempotencyKey;
+            if ($afterSeq !== null) {
+                $payload['after'] = $afterSeq;
+            }
+        }
+        $this->events->append($conversation, 'user-message', $payload);
 
         return $message;
     }
@@ -1475,65 +1488,76 @@ class ConversationTurns
         int $inputTokens = 0,
         int $outputTokens = 0,
     ): ConversationToolCallEntity {
-        $existing = $this->findSpokenCall($conversation, $callId);
-        if ($existing instanceof ConversationToolCallEntity) {
-            return $existing;
-        }
+        $db = $this->em->getConnection();
+        $callLock = 'spoken_tool:' . sha1((string) $conversation->getId() . "\0" . $callId);
+        $gotCallLock = (int) $db->fetchOne('SELECT GET_LOCK(?, 10)', [$callLock]) === 1;
+        try {
+            $existing = $this->findSpokenCall($conversation, $callId);
+            if ($existing instanceof ConversationToolCallEntity) {
+                return $existing;
+            }
 
-        $needsConfirmation = $this->toolbox->needsConfirmation($name, $conversation, $input);
+            $needsConfirmation = $this->toolbox->needsConfirmation($name, $conversation, $input);
 
-        if ($needsConfirmation) {
+            if ($needsConfirmation) {
+                $locked = $this->claimWithRetry($conversation, 25, 150);
+                if (!$locked) {
+                    throw new RuntimeException('Une autre opération est en cours dans cette conversation.');
+                }
+                try {
+                    $message = $this->message($conversation, MessageRole::ASSISTANT, []);
+                    $message->finish([['type' => 'tool_use', 'id' => $callId, 'name' => $name, 'input' => $input]], MessageStatus::COMPLETE, $model, $inputTokens, $outputTokens);
+                    $call = new ConversationToolCallEntity($message, $callId, $name, $input, true);
+                    $this->em->persist($call);
+                    $this->message($conversation, MessageRole::USER, [[
+                        'type' => 'tool_result',
+                        'tool_use_id' => $callId,
+                        'content' => json_encode(self::WAITING_FOR_CLICK, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                        'is_error' => false,
+                    ]]);
+                    $conversation->touch();
+                    $this->em->flush();
+                } finally {
+                    $this->release($conversation);
+                }
+                $this->events->append($conversation, 'message', ['message_id' => (string) $message->getId(), 'text' => '']);
+                $this->events->append($conversation, 'confirmation', $this->callView($call));
+
+                return $call;
+            }
+
+            // Run the tool WITHOUT holding turn_started_at so live voice transcripts keep flowing smoothly.
+            $this->events->append($conversation, 'tool-call', ['tool_use_id' => $callId, 'name' => $name, 'input' => $input]);
+            [$result, $failed] = $this->toolbox->call($name, $conversation, $user, $input);
+
+            // Atomically persist [tool_use, tool_result] back-to-back under a brief lock.
             $locked = $this->claimWithRetry($conversation, 25, 150);
+            if (!$locked) {
+                throw new RuntimeException('Une autre opération est en cours dans cette conversation.');
+            }
             try {
                 $message = $this->message($conversation, MessageRole::ASSISTANT, []);
                 $message->finish([['type' => 'tool_use', 'id' => $callId, 'name' => $name, 'input' => $input]], MessageStatus::COMPLETE, $model, $inputTokens, $outputTokens);
-                $call = new ConversationToolCallEntity($message, $callId, $name, $input, true);
+                $call = new ConversationToolCallEntity($message, $callId, $name, $input, false);
+                $call->complete($result, $failed);
                 $this->em->persist($call);
-                $this->message($conversation, MessageRole::USER, [[
-                    'type' => 'tool_result',
-                    'tool_use_id' => $callId,
-                    'content' => json_encode(self::WAITING_FOR_CLICK, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
-                    'is_error' => false,
-                ]]);
+                $this->audit($call, $user);
+                $this->message($conversation, MessageRole::USER, [$this->resultBlock($call)]);
                 $conversation->touch();
                 $this->em->flush();
             } finally {
-                if ($locked) {
-                    $this->release($conversation);
-                }
-            }
-            $this->events->append($conversation, 'message', ['message_id' => (string) $message->getId(), 'text' => '']);
-            $this->events->append($conversation, 'confirmation', $this->callView($call));
-
-            return $call;
-        }
-
-        // Run the tool WITHOUT holding turn_started_at so live voice transcripts keep flowing smoothly.
-        $this->events->append($conversation, 'tool-call', ['tool_use_id' => $callId, 'name' => $name, 'input' => $input]);
-        [$result, $failed] = $this->toolbox->call($name, $conversation, $user, $input);
-
-        // Atomically persist [tool_use, tool_result] back-to-back under a brief lock.
-        $locked = $this->claimWithRetry($conversation, 25, 150);
-        try {
-            $message = $this->message($conversation, MessageRole::ASSISTANT, []);
-            $message->finish([['type' => 'tool_use', 'id' => $callId, 'name' => $name, 'input' => $input]], MessageStatus::COMPLETE, $model, $inputTokens, $outputTokens);
-            $call = new ConversationToolCallEntity($message, $callId, $name, $input, false);
-            $call->complete($result, $failed);
-            $this->em->persist($call);
-            $this->audit($call, $user);
-            $this->message($conversation, MessageRole::USER, [$this->resultBlock($call)]);
-            $conversation->touch();
-            $this->em->flush();
-        } finally {
-            if ($locked) {
                 $this->release($conversation);
             }
+
+            $this->events->append($conversation, 'message', ['message_id' => (string) $message->getId(), 'text' => '']);
+            $this->events->append($conversation, 'tool-result', $this->callView($call));
+
+            return $call;
+        } finally {
+            if ($gotCallLock) {
+                $db->executeStatement('SELECT RELEASE_LOCK(?)', [$callLock]);
+            }
         }
-
-        $this->events->append($conversation, 'message', ['message_id' => (string) $message->getId(), 'text' => '']);
-        $this->events->append($conversation, 'tool-result', $this->callView($call));
-
-        return $call;
     }
 
     /** The click on a card called at the voice: its real result replaces « waiting for the click ». */

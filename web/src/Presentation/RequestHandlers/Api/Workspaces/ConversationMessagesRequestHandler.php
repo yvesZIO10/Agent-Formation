@@ -58,6 +58,7 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
             'aspect_ratio' => 'nullable|string|in:16:9,1:1,9:16',
             'target_duration_s' => 'nullable|integer|min:5|max:600',
             'course_from_video' => 'nullable|string|uuid',
+            'client_message_id' => 'nullable|string|max:128',
             'files' => 'nullable|array|max:10',
             'files.*' => 'string|uuid',
         ]);
@@ -89,54 +90,83 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
             throw new ValidationException('Écrivez un message ou joignez au moins un fichier.', 'text');
         }
 
+        $idemRaw = trim($request->getHeaderLine('Idempotency-Key'));
+        if ($idemRaw === '' && is_object($body) && is_string($body->client_message_id ?? null)) {
+            $idemRaw = trim($body->client_message_id);
+        }
+        $idemKey = $idemRaw !== '' && strlen($idemRaw) <= 128 && preg_match('/\A[A-Za-z0-9._:-]+\z/', $idemRaw) === 1
+            ? $idemRaw
+            : null;
+
         // Crédit unifié: a company with nothing left is refused before its message is kept (402, credits_exhausted).
         $this->meter->assertCanSpend();
-        $since = $this->events->last($conversation);
-        if (!$this->turns->claim($conversation)) {
-            throw $this->busy();
-        }
-        $user = $this->user($request);
-        if ($videoJob !== null) {
-            try {
-                $message = $this->turns->proposeVideoCourse($conversation, $user, $videoJob);
-                if ($message === null) {
-                    throw new ValidationException('Ce tutoriel ne peut plus être assemblé depuis cette conversation. Actualisez la page.', 'course_from_video');
-                }
 
-                return new JsonResponse(['message_id' => (string) $message->getId(), 'after' => $since], StatusCode::ACCEPTED);
-            } finally {
-                $this->turns->release($conversation);
-            }
-        }
+        $db = $this->em->getConnection();
+        $idemLock = $idemKey !== null ? 'chat_idem:' . sha1((string) $conversation->getId() . "\0" . $idemKey) : null;
+        $gotIdemLock = $idemLock !== null && (int) $db->fetchOne('SELECT GET_LOCK(?, 5)', [$idemLock]) === 1;
         try {
-            if ($model !== null) {
-                $conversation->useModel((string) $model);
-                $conversation->useEffort($effort === null ? null : (string) $effort);
+            if ($idemKey !== null) {
+                $existing = $this->events->findIdempotentUserMessage($conversation, $idemKey);
+                if ($existing !== null) {
+                    return new JsonResponse([
+                        'message_id' => $existing['message_id'],
+                        'after' => $existing['after'],
+                        'deduplicated' => true,
+                    ], StatusCode::ACCEPTED);
+                }
             }
-            if ($creationMode !== null) {
-                $conversation->useCreationMode((string) $creationMode);
-            }
-            if ($executionTarget !== null) {
-                $conversation->useExecutionTarget((string) $executionTarget);
-            }
-            if ($hasAspect) {
-                $conversation->useAspectRatio($aspectRatio);
-            }
-            if ($hasDuration) {
-                $conversation->useTargetDurationS($targetDurationS);
-            }
-            $message = $this->turns->say($conversation, $user, $text, $files);
-        } catch (\Throwable $e) {
-            $this->turns->release($conversation);
-            throw $e;
-        }
-        $this->after->later($this->turns->later($conversation, $user));
 
-        return new JsonResponse([
-            'message_id' => (string) $message->getId(),
-            // The events of this turn come after this one.
-            'after' => $since,
-        ], StatusCode::ACCEPTED);
+            $since = $this->events->last($conversation);
+            if (!$this->turns->claim($conversation)) {
+                throw $this->busy();
+            }
+            $user = $this->user($request);
+            if ($videoJob !== null) {
+                try {
+                    $message = $this->turns->proposeVideoCourse($conversation, $user, $videoJob);
+                    if ($message === null) {
+                        throw new ValidationException('Ce tutoriel ne peut plus être assemblé depuis cette conversation. Actualisez la page.', 'course_from_video');
+                    }
+
+                    return new JsonResponse(['message_id' => (string) $message->getId(), 'after' => $since], StatusCode::ACCEPTED);
+                } finally {
+                    $this->turns->release($conversation);
+                }
+            }
+            try {
+                if ($model !== null) {
+                    $conversation->useModel((string) $model);
+                    $conversation->useEffort($effort === null ? null : (string) $effort);
+                }
+                if ($creationMode !== null) {
+                    $conversation->useCreationMode((string) $creationMode);
+                }
+                if ($executionTarget !== null) {
+                    $conversation->useExecutionTarget((string) $executionTarget);
+                }
+                if ($hasAspect) {
+                    $conversation->useAspectRatio($aspectRatio);
+                }
+                if ($hasDuration) {
+                    $conversation->useTargetDurationS($targetDurationS);
+                }
+                $message = $this->turns->say($conversation, $user, $text, $files, $idemKey, $since);
+            } catch (\Throwable $e) {
+                $this->turns->release($conversation);
+                throw $e;
+            }
+            $this->after->later($this->turns->later($conversation, $user));
+
+            return new JsonResponse([
+                'message_id' => (string) $message->getId(),
+                // The events of this turn come after this one.
+                'after' => $since,
+            ], StatusCode::ACCEPTED);
+        } finally {
+            if ($gotIdemLock && $idemLock !== null) {
+                $db->executeStatement('SELECT RELEASE_LOCK(?)', [$idemLock]);
+            }
+        }
     }
 
     /**

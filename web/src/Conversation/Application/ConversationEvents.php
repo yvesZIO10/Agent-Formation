@@ -43,6 +43,40 @@ class ConversationEvents
         return (int) $this->db->lastInsertId();
     }
 
+    /**
+     * Looks up a previously accepted user message for the same idempotency key in this thread.
+     *
+     * @return array{message_id:string,after:int}|null
+     */
+    public function findIdempotentUserMessage(ConversationEntity $conversation, string $key): ?array
+    {
+        $row = $this->db->fetchAssociative(
+            "SELECT seq, data FROM conversation_event"
+                . " WHERE workspace_id = ? AND conversation_id = ? AND type = 'user-message'"
+                . " AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.idempotency_key')) = ?"
+                . ' ORDER BY seq DESC LIMIT 1',
+            [
+                $conversation->getWorkspace()->getId()->getValue()->getBytes(),
+                $conversation->getId()->getValue()->getBytes(),
+                $key,
+            ],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::STRING],
+        );
+        if ($row === false) {
+            return null;
+        }
+        $data = json_decode((string) $row['data'], true);
+        $messageId = is_array($data) && is_string($data['message_id'] ?? null) ? $data['message_id'] : '';
+        if ($messageId === '') {
+            return null;
+        }
+        $after = is_array($data) && isset($data['after']) && is_numeric($data['after'])
+            ? (int) $data['after']
+            : max(0, ((int) $row['seq']) - 1);
+
+        return ['message_id' => $messageId, 'after' => $after];
+    }
+
     /** @return list<array{seq:int,type:string,data:array<string,mixed>}> */
     public function after(ConversationEntity $conversation, int $seq, int $limit = 500): array
     {

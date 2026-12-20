@@ -1598,6 +1598,53 @@ class WorkspaceKnowledge
     }
 
     /**
+     * Rebuilds the entire Enterprise Knowledge Base Qdrant collection (`workspace_knowledge`) from MySQL `kb_chunk`,
+     * reusing stored dense embeddings so disaster recovery incurs zero OpenAI re-embedding cost.
+     */
+    public function rebuildAll(): int
+    {
+        $this->qdrant->recreate();
+        $this->db->executeStatement('UPDATE kb_chunk SET indexed = 0');
+
+        $rows = $this->db->fetchAllAssociative(
+            'SELECT c.id, c.workspace_id, c.item_id, c.label, c.body, c.embedding, i.kind '
+            . 'FROM kb_chunk c INNER JOIN kb_item i ON i.id = c.item_id '
+            . 'WHERE i.active = 1 ORDER BY c.created_at ASC',
+        );
+        $points = [];
+        $indexedIds = [];
+        foreach ($rows as $r) {
+            $blob = is_resource($r['embedding']) ? stream_get_contents($r['embedding']) : $r['embedding'];
+            $vec = is_string($blob) && $blob !== '' ? Embeddings::unpack($blob) : null;
+            $words = Words::vector(((string) $r['label']) . "\n" . ((string) $r['body']));
+            if ($vec === null && $words['indices'] === []) {
+                continue;
+            }
+            $points[] = [
+                'id' => Uuid::fromBytes((string) $r['id'])->toString(),
+                'workspace' => Uuid::fromBytes((string) $r['workspace_id'])->toString(),
+                'item' => Uuid::fromBytes((string) $r['item_id'])->toString(),
+                'kind' => (string) $r['kind'],
+                'meaning' => $vec,
+                'words' => $words,
+            ];
+            $indexedIds[] = (string) $r['id'];
+        }
+        foreach (array_chunk($points, 64) as $batch) {
+            $this->qdrant->upsert($batch);
+        }
+        foreach (array_chunk($indexedIds, 200) as $ids) {
+            $this->db->executeStatement(
+                'UPDATE kb_chunk SET indexed = 1 WHERE id IN (?)',
+                [$ids],
+                [ArrayParameterType::BINARY],
+            );
+        }
+
+        return count($points);
+    }
+
+    /**
      * Fetches a web page safely via SSRF-guarded HTTP client and extracts clean text + title.
      *
      * @return array{title: string, text: string, mime: string}

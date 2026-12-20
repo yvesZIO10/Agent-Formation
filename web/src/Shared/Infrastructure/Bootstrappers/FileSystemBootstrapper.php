@@ -72,8 +72,13 @@ class FileSystemBootstrapper implements BootstrapperInterface
             if ($bucket === '') {
                 throw new \RuntimeException('PRIVATE_STORAGE_S3_BUCKET is required.');
             }
-            $options = ['version' => 'latest', 'region' => (string) env('PRIVATE_STORAGE_S3_REGION', 'eu-west-2'),
-                'use_path_style_endpoint' => filter_var(env('PRIVATE_STORAGE_S3_PATH_STYLE', false), FILTER_VALIDATE_BOOLEAN)];
+            $options = [
+                'version' => 'latest',
+                'region' => (string) env('PRIVATE_STORAGE_S3_REGION', 'eu-west-2'),
+                'use_path_style_endpoint' => filter_var(env('PRIVATE_STORAGE_S3_PATH_STYLE', false), FILTER_VALIDATE_BOOLEAN),
+                'request_checksum_calculation' => 'when_required',
+                'response_checksum_validation' => 'when_required',
+            ];
             $endpoint = (string) env('PRIVATE_STORAGE_S3_ENDPOINT', '');
             if ($endpoint !== '') {
                 $host = parse_url($endpoint, PHP_URL_HOST);

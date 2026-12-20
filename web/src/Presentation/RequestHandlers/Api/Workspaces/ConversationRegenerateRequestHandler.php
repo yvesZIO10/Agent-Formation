@@ -67,17 +67,24 @@ class ConversationRegenerateRequestHandler extends ConversationApi implements Re
         if (!$this->turns->claim($conversation)) {
             throw $this->busy();
         }
-        if ($model !== null) {
-            $conversation->useModel($model);
-            $conversation->useEffort($effort);
-        }
-        if (!$this->turns->forgetLastAnswer($conversation)) {
+        try {
+            if ($model !== null) {
+                $conversation->useModel($model);
+                $conversation->useEffort($effort);
+            }
+            if (!$this->turns->forgetLastAnswer($conversation)) {
+                $this->turns->release($conversation);
+                throw new HttpException(
+                    message: 'There is nothing to answer again.',
+                    statusCode: StatusCode::CONFLICT,
+                    errorCode: 'nothing_to_regenerate',
+                );
+            }
+        } catch (HttpException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
             $this->turns->release($conversation);
-            throw new HttpException(
-                message: 'There is nothing to answer again.',
-                statusCode: StatusCode::CONFLICT,
-                errorCode: 'nothing_to_regenerate',
-            );
+            throw $e;
         }
         $this->after->later($this->turns->later($conversation, $user));
 

@@ -333,9 +333,19 @@ class LiveSessions
         return ['provider' => 'google', 'token' => $answer['name'], 'model' => $this->googleModel(), 'socket' => self::GOOGLE_SOCKET, 'session_id' => ''];
     }
 
+    public static function resolveLiveModel(?string $configured): string
+    {
+        $candidate = trim((string) $configured);
+        if ($candidate !== '' && preg_match('/\Agpt-live-[a-z0-9._-]+\z/i', $candidate) === 1) {
+            return $candidate;
+        }
+
+        return self::DEFAULT_MODEL;
+    }
+
     public function model(): string
     {
-        return trim((string) $this->model) ?: self::DEFAULT_MODEL;
+        return self::resolveLiveModel($this->model);
     }
 
     /** How GPT-Live talks to a learner beside their courses. */

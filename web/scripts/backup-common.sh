@@ -22,7 +22,10 @@ CONF
     log "$BACKUP_ENV_FILE créé : remplissez l'adresse du compartiment et sa clé."
 fi
 set -a
-. "./$BACKUP_ENV_FILE"
+case "$BACKUP_ENV_FILE" in
+    /*) . "$BACKUP_ENV_FILE" ;;
+    *) . "./$BACKUP_ENV_FILE" ;;
+esac
 set +a
 for name in BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY BACKUP_PASSPHRASE; do
     if [ -z "${!name:-}" ]; then
@@ -46,6 +49,11 @@ object() {
 # A signed request: R2 reads the region « us-east-1 » as its own. The key goes
 # through stdin, never on the command line that ps shows.
 s3() {
-    printf 'user = "%s:%s"\n' "$BACKUP_S3_ACCESS_KEY" "$BACKUP_S3_SECRET_KEY" \
+    local ak sk
+    ak="${BACKUP_S3_ACCESS_KEY//\\/\\\\}"
+    ak="${ak//\"/\\\"}"
+    sk="${BACKUP_S3_SECRET_KEY//\\/\\\\}"
+    sk="${sk//\"/\\\"}"
+    printf 'user = "%s:%s"\n' "$ak" "$sk" \
         | curl -fsS --retry 3 --aws-sigv4 "aws:amz:us-east-1:s3" --config - "$@"
 }

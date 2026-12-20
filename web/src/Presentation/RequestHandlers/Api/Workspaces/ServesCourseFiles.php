@@ -10,6 +10,7 @@ use Laminas\Diactoros\Stream;
 use Learning\Domain\Entities\CourseFileEntity;
 use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
+use Presentation\Http\Message\CallbackStream;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -66,6 +67,9 @@ trait ServesCourseFiles
         $range = preg_match('/^bytes=\d*-\d*$/', $range) === 1 && $range !== 'bytes=-' ? $range : null;
         $object = $this->files->read($file, $range);
         if ($object === null) {
+            if ($range === null) {
+                throw new NotFoundException(param: 'zid');
+            }
             throw new HttpException(message: 'No such range.', statusCode: StatusCode::from(416));
         }
 
@@ -84,7 +88,27 @@ trait ServesCourseFiles
         if ($object['range'] !== null) {
             $headers['Content-Range'] = $object['range'];
         }
+        $body = $object['body'];
+        if ($object['length'] > 16 * 1024 * 1024) {
+            $headers['X-Accel-Buffering'] = 'no';
+            $body = new CallbackStream(static function () use ($body): string {
+                try {
+                    while (!$body->eof() && !connection_aborted()) {
+                        $chunk = $body->read(262144);
+                        if ($chunk === '') {
+                            break;
+                        }
+                        echo $chunk;
+                        flush();
+                    }
+                } finally {
+                    $body->close();
+                }
 
-        return new Response($object['body'], $object['range'] !== null ? 206 : 200, $headers);
+                return '';
+            });
+        }
+
+        return new Response($body, $object['range'] !== null ? 206 : 200, $headers);
     }
 }

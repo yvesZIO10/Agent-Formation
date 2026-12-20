@@ -77,6 +77,18 @@ final class WorkspaceQdrant
         }
     }
 
+    /** Drops and recreates the `workspace_knowledge` collection (used during disaster recovery rebuild). */
+    public function recreate(): void
+    {
+        try {
+            $this->call('DELETE', "/collections/{$this->collection}");
+        } catch (Throwable) {
+            // Collection may not exist yet on a fresh Qdrant volume.
+        }
+        $this->ensured = false;
+        $this->ensure();
+    }
+
     /**
      * @param list<array{id: string, workspace: string, item: string, kind: string, meaning: list<float>|null, words: array{indices: list<int>, values: list<float>}}> $points
      */
