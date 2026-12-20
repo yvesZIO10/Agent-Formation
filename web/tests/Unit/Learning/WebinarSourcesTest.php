@@ -51,4 +51,21 @@ final class WebinarSourcesTest extends TestCase
         $notes = WebinarSources::deck(['webinar_config_json' => ['deck_pages' => [['page' => 3, 'speaker_script' => 'Porter au poste B']]]], 'poste');
         self::assertSame('Déposez au poste B.', WebinarSources::citedAnswer(json_encode($answer), $notes, 'fr'));
     }
+
+    public function testFallbackToIndexedDeckChunksWhenDeckPagesAreEmpty(): void
+    {
+        $chunks = [
+            ['page' => 1, 'position' => 0, 'label' => 'Tarifs', 'body' => 'Plan Solaris-42 : 350 euros par mois.'],
+            ['page' => 2, 'position' => 1, 'label' => 'Support', 'body' => 'Responsable support : Sophie Laurent, delai 15 minutes.'],
+        ];
+
+        $voice = WebinarSources::spokenDeck(['webinar_config_json' => null], $chunks);
+        self::assertStringContainsString('Page 1 — Plan Solaris-42 : 350 euros par mois.', $voice);
+        self::assertStringContainsString('Page 2 — Responsable support : Sophie Laurent, delai 15 minutes.', $voice);
+
+        $hits = WebinarSources::deckChunks($chunks, 'Qui est responsable du support ?');
+        self::assertNotEmpty($hits);
+        self::assertSame(2, $hits[0]['page']);
+        self::assertStringContainsString('Sophie Laurent', $hits[0]['excerpt']);
+    }
 }
