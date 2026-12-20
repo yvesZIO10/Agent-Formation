@@ -225,16 +225,31 @@ final class ScimService
         }
         $active = !array_key_exists('active', $payload) || self::parseScimBool($payload['active'], true);
 
-        $isNewUser = false;
-        $normalizedEmail = strtolower($emailStr);
-        $emailDomain = str_contains($normalizedEmail, '@') ? substr($normalizedEmail, strpos($normalizedEmail, '@') + 1) : '';
-        $ssoConfig = $this->em->getRepository(WorkspaceSsoConfigEntity::class)->findOneBy(['workspace' => $workspace]);
-        $allowedDomains = $ssoConfig?->getAllowedDomains() ?? [];
-        if ($allowedDomains !== [] && ($emailDomain === '' || !in_array($emailDomain, $allowedDomains, true))) {
-            throw new InvalidArgumentException("Le domaine « {$emailDomain} » n’est pas autorisé dans les domaines SSO/SCIM de cette organisation.");
+        // Only an address of a domain the company proved (SSO settings): an outside account is never
+        // attached, nor its name read back, nor an account made for a stranger's address.
+        $config = $this->em->getRepository(WorkspaceSsoConfigEntity::class)->findOneBy(['workspace' => $workspace]);
+        $domain = substr((string) strrchr(strtolower($emailStr), '@'), 1);
+        if ($config === null || !in_array($domain, $config->provenDomains(), true)) {
+            throw new InvalidArgumentException('Cette adresse n’est pas dans un domaine vérifié de l’espace de travail : ajoutez son domaine dans les réglages SSO.');
         }
 
+        $isNewUser = false;
+        $normalizedEmail = strtolower($emailStr);
+        $allowedDomains = $config->getAllowedDomains();
         $user = $this->em->getRepository(UserEntity::class)->findOneBy(['email.value' => $normalizedEmail]);
+        if ($user !== null && !$user->hasVerifiedContactEmail()) {
+            // Whoever opened it never proved the mailbox: attached, it would let them in.
+            throw new InvalidArgumentException('Un compte existe déjà avec cette adresse, non confirmée : la personne doit d’abord confirmer son adresse e-mail.');
+        }
+        $membership = $user === null ? null : $this->em->getRepository(WorkspaceMembershipEntity::class)->findOneBy([
+            'workspace' => $workspace,
+            'user' => $user,
+        ]);
+        // The owner already holds a seat; anyone else joining or coming back takes one.
+        $isOwner = $user !== null && $workspace->getOwner()->getId()->equals($user->getId());
+        if ($active && !$isOwner && $membership?->isActive() !== true) {
+            $this->assertSeatFor($workspace, $membership?->getRole() ?? WorkspaceMembershipRole::LEARNER);
+        }
         if ($user === null) {
             if ($active && !$workspace->canProvisionSeat(WorkspaceMembershipRole::LEARNER)) {
                 throw new InvalidArgumentException('Aucun siège apprenant disponible pour provisionner cet utilisateur.');
@@ -253,11 +268,6 @@ final class ScimService
 
             return $this->scimOwnerResource($user);
         }
-
-        $membership = $this->em->getRepository(WorkspaceMembershipEntity::class)->findOneBy([
-            'workspace' => $workspace,
-            'user' => $user,
-        ]);
 
         if ($membership === null) {
             // Cross-tenant protection: refuse silent attachment of platform admins or users belonging to another company unless domain is explicitly owned via SSO config.
@@ -392,8 +402,8 @@ final class ScimService
             $membership->suspend();
             $this->revokeUserCredentials($workspace, $user);
         } elseif ($active === true) {
-            if (!$membership->isActive() && !$workspace->canProvisionSeat($membership->getRole())) {
-                throw new InvalidArgumentException('Aucun siège disponible pour réactiver cet utilisateur.');
+            if (!$membership->isActive()) {
+                $this->assertSeatFor($workspace, $membership->getRole());
             }
             $membership->synchronizeRole($membership->getRole());
         }
@@ -704,6 +714,14 @@ final class ScimService
         }
 
         return '';
+    }
+
+    /** The seats bought hold for SCIM as for an invitation: none free, nobody joins or comes back. */
+    private function assertSeatFor(WorkspaceEntity $workspace, WorkspaceMembershipRole $role): void
+    {
+        if (!$workspace->hasRoomForMember($role)) {
+            throw new InvalidArgumentException('Plus aucune place libre pour ce rôle dans l’abonnement de l’espace de travail : ajoutez des places pour ce membre.');
+        }
     }
 
     private static function parseScimBool(mixed $value, bool $default = true): bool

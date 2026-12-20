@@ -29,8 +29,6 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/[uuid:id]/dictation/session', method: RequestMethod::POST)]
 class DictationSessionRequestHandler extends WorkspaceApi implements RequestHandlerInterface
 {
-    private const MAX_SESSIONS_PER_HOUR = 30;
-
     public function __construct(
         private WorkspaceAccessControl $ac,
         private Validator $validator,
@@ -55,19 +53,19 @@ class DictationSessionRequestHandler extends WorkspaceApi implements RequestHand
                 errorCode: 'subscription_required',
             );
         }
-        $decision = $this->limiter->consume('dictation-session-user', (string) $user->getId(), self::MAX_SESSIONS_PER_HOUR, 3600);
-        if (!$decision->allowed) {
-            return new JsonResponse(
-                ['code' => 'too_many_requests', 'message' => 'Too many dictation sessions started. Try again later.'],
-                StatusCode::TOO_MANY_REQUESTS,
-                ['Retry-After' => (string) max(1, $decision->retryAfter)],
-            );
-        }
 
         $this->validator->validateRequest($request, ['sdp' => 'required|string|max:65536']);
         $body = (array) $request->getParsedBody();
         $sdp = (string) ($body['sdp'] ?? '');
         $language = is_string($body['language'] ?? null) ? $body['language'] : 'fr';
+        // Audit sécurité du 11/12: a buyer of the market spends the seller's credit; a mic pressed now and then, not a script.
+        if (!$this->limiter->consume('live-voice-open', $user->getId()->getValue()->toString(), LiveVoices::OPENS_LIMIT, LiveVoices::OPENS_WINDOW)->allowed) {
+            throw new HttpException(
+                message: 'Trop de sessions vocales ouvertes en peu de temps : réessayez dans quelques minutes.',
+                statusCode: StatusCode::TOO_MANY_REQUESTS,
+                errorCode: 'too_many_voice_sessions',
+            );
+        }
 
         try {
             $session = $this->sessions->openDictation($sdp, $language);
@@ -78,7 +76,9 @@ class DictationSessionRequestHandler extends WorkspaceApi implements RequestHand
                 errorCode: 'dictation_realtime_unavailable',
             );
         }
-        $session['voice_id'] = $this->voices->open($workspace, $user, $session['model']);
+        $session['voice_id'] = $this->voices->open($workspace, $user, $session['model'], call: $session['call']);
+        // The call is the server's handle to hang up, never the screen's.
+        unset($session['call']);
 
         return new JsonResponse($session);
     }

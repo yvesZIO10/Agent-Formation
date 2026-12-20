@@ -9,10 +9,13 @@ use Billing\Domain\Entities\CouponEntity;
 use Billing\Domain\Entities\OrderEntity;
 use Billing\Domain\Entities\PlanEntity;
 use Billing\Domain\Events\OrderCreatedEvent;
+use Billing\Domain\Exceptions\CouponVoidType;
+use Billing\Domain\Exceptions\InvalidCouponException;
 use Billing\Domain\Exceptions\PlanNotFoundException;
 use Billing\Domain\Repositories\CouponRepositoryInterface;
 use Billing\Domain\Repositories\OrderRepositoryInterface;
 use Billing\Domain\Repositories\PlanRepositoryInterface;
+use Billing\Domain\ValueObjects\OrderStatus;
 use Billing\Domain\ValueObjects\TrialPeriodDays;
 use Billing\Infrastructure\Tax\NullTaxEngine;
 use Billing\Infrastructure\Tax\TaxEngineInterface;
@@ -50,6 +53,7 @@ class CreateOrderCommandHandler
      * @return OrderEntity
      * @throws WorkspaceNotFoundException
      * @throws PlanNotFoundException
+     * @throws InvalidCouponException
      */
     public function handle(CreateOrderCommand $cmd): OrderEntity
     {
@@ -73,6 +77,13 @@ class CreateOrderCommandHandler
             $coupon = $cmd->coupon instanceof CouponEntity
                 ? $cmd->coupon
                 : $this->crepo->ofUniqueKey($cmd->coupon);
+
+            // Once per workspace, not on every early renewal: its renewals keep its cycle count.
+            $used = $this->orepo->filterByWorkspace($ws)->filterByCoupon($coupon)
+                ->filterByStatus(OrderStatus::COMPLETED)->count();
+            if ($used > 0) {
+                throw new InvalidCouponException($coupon, CouponVoidType::REDEMPTION_LIMIT);
+            }
         }
 
         // As Claude Team: never fewer seats than the company uses, never more than the plan allows.

@@ -120,7 +120,10 @@ final class DeleteAccountCommandHandlerTest extends TestCase
             \Presentation\RequestHandlers\Api\Account\DeleteAccountRequestHandler::class,
             '__construct'
         );
-        $parameter = $method->getParameters()[3];
+        [$parameter] = array_values(array_filter(
+            $method->getParameters(),
+            static fn(\ReflectionParameter $parameter): bool => $parameter->getName() === 'allowAccountDeletion',
+        ));
 
         self::assertTrue($parameter->isDefaultValueAvailable());
         self::assertFalse($parameter->getDefaultValue());

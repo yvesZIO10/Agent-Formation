@@ -11,7 +11,6 @@ use Learning\Application\OnboardingRules;
 use Shared\Infrastructure\Tenancy\WorkspaceScope;
 use User\Domain\Entities\FederatedIdentityEntity;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Entities\WorkspaceMembershipEntity;
 use Workspace\Domain\Entities\WorkspaceSsoConfigEntity;
@@ -116,15 +115,19 @@ final class WorkspaceSsoService
 
     /**
      * Checks whether password login must be rejected for `$user` because a workspace they actively belong to
-     * enforces SSO (`enforce_sso = true`).
+     * (or whose proven `allowed_domains` match their email) enforces SSO (`enforce_sso = true`).
      * Platform admins and workspace owners retain break-glass password access to prevent cross-tenant or accidental lockout.
      */
     public function isPasswordLoginBlocked(UserEntity $user): ?string
     {
-        if ($user->getRole() === Role::ADMIN) {
+        // A platform super-admin keeps the password: no company locks them out.
+        if ($user->isAdmin()) {
             return null;
         }
-        return $this->scope->global(function () use ($user): ?string {
+        $email = strtolower(trim($user->getEmail()->value));
+        $domain = str_contains($email, '@') ? substr($email, strpos($email, '@') + 1) : '';
+
+        return $this->scope->global(function () use ($user, $domain): ?string {
             /** @var list<WorkspaceSsoConfigEntity> $configs */
             $configs = $this->em->getRepository(WorkspaceSsoConfigEntity::class)->findBy([
                 'enabled' => true,
@@ -141,13 +144,20 @@ final class WorkspaceSsoService
                     continue;
                 }
 
-                // Require active membership in this workspace (prevent unverified domain-only cross-tenant DoS).
-                $m = $this->em->getRepository(WorkspaceMembershipEntity::class)->findOneBy([
-                    'workspace' => $ws,
-                    'user' => $user,
-                    'status' => WorkspaceMembershipStatus::ACTIVE,
-                ]);
-                if ($m === null) {
+                // Match either a proven domain owned by this workspace or an active membership (prevents unverified cross-tenant DoS).
+                $domainMatches = $domain !== ''
+                    && in_array($domain, $config->getAllowedDomains(), true)
+                    && in_array($domain, $config->provenDomains(), true);
+                $isMember = false;
+                if (!$domainMatches) {
+                    $m = $this->em->getRepository(WorkspaceMembershipEntity::class)->findOneBy([
+                        'workspace' => $ws,
+                        'user' => $user,
+                        'status' => WorkspaceMembershipStatus::ACTIVE,
+                    ]);
+                    $isMember = $m !== null;
+                }
+                if (!$domainMatches && !$isMember) {
                     continue;
                 }
                 $providerName = $config->getProvider() === WorkspaceSsoConfigEntity::PROVIDER_GOOGLE
@@ -162,15 +172,17 @@ final class WorkspaceSsoService
     }
 
     /**
-     * Auto-provisions `$user` into any SSO-enabled workspace matching `$provider`, `allowed_domains`
-     * (and Entra `tenant_id` when configured), assigns `default_role`, and triggers C3 onboarding rules.
+     * Auto-provisions `$user` into any SSO-enabled workspace matching `$provider`, a proven `allowed_domains`
+     * entry (and, for Entra, the configured `tenant_id`), assigns `default_role` while a seat is free, and
+     * triggers C3 onboarding rules.
      *
      * @return int Number of workspaces joined or updated
      */
     public function applyOnFederatedLogin(UserEntity $user, string $provider, ?string $tenantId = null): int
     {
         $prov = strtolower(trim($provider));
-        if (!in_array($prov, WorkspaceSsoConfigEntity::PROVIDERS, true)) {
+        // An address nobody confirmed proves no domain: it joins nothing.
+        if (!in_array($prov, WorkspaceSsoConfigEntity::PROVIDERS, true) || !$user->hasVerifiedContactEmail()) {
             return 0;
         }
         $email = strtolower(trim($user->getEmail()->value));
@@ -203,13 +215,16 @@ final class WorkspaceSsoService
                 if (!$this->entitlements->enabled($ws, PlanEntitlements::FEATURE_SSO)) {
                     continue;
                 }
-                if (!in_array($domain, $config->getAllowedDomains(), true)) {
+                if (
+                    !in_array($domain, $config->getAllowedDomains(), true)
+                    || !in_array($domain, $config->provenDomains(), true)
+                ) {
                     continue;
                 }
+                // Entra: only an identity of the configured tenant joins; with no tenant set, nobody joins by itself.
                 if (
                     $prov === WorkspaceSsoConfigEntity::PROVIDER_MICROSOFT
-                    && $config->getTenantId() !== null
-                    && ($resolvedTid === null || !hash_equals($config->getTenantId(), $resolvedTid))
+                    && ($config->getTenantId() === null || $resolvedTid === null || !hash_equals($config->getTenantId(), $resolvedTid))
                 ) {
                     continue;
                 }
@@ -225,7 +240,8 @@ final class WorkspaceSsoService
                     $role = $config->getDefaultRole() === 'creator'
                         ? WorkspaceMembershipRole::CREATOR
                         : WorkspaceMembershipRole::LEARNER;
-                    if (!$ws->canProvisionSeat($role)) {
+                    // A join takes a seat, as an invitation does: none free, no join.
+                    if (!$ws->hasRoomForMember($role)) {
                         continue;
                     }
                     $origin = $prov === WorkspaceSsoConfigEntity::PROVIDER_MICROSOFT

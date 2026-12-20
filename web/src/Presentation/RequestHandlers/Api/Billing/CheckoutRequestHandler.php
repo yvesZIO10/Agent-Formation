@@ -7,6 +7,8 @@ namespace Presentation\RequestHandlers\Api\Billing;
 use Billing\Application\Commands\CreateOrderCommand;
 use Billing\Application\Services\OrderPaymentService;
 use Billing\Domain\Entities\OrderEntity;
+use Billing\Domain\Exceptions\CouponNotFoundException;
+use Billing\Domain\Exceptions\InvalidCouponException;
 use Billing\Infrastructure\Payments\Exceptions\GatewayNotFoundException;
 use Billing\Infrastructure\Payments\Exceptions\PaymentException;
 use Billing\Infrastructure\Payments\PurchaseToken;
@@ -68,6 +70,8 @@ class CheckoutRequestHandler extends BillingApi implements
                 previous: $th,
                 errorCode: 'seats_invalid',
             );
+        } catch (InvalidCouponException | CouponNotFoundException $th) {
+            throw $this->couponRefused($th);
         }
 
         if ($order->getTotalPrice()->value > 0 && !$order->isPaid()) {
@@ -117,9 +121,25 @@ class CheckoutRequestHandler extends BillingApi implements
             }
         }
 
-        $order = $this->payments->completePaidCheckout($order);
+        try {
+            $order = $this->payments->completePaidCheckout($order);
+        } catch (InvalidCouponException $th) {
+            // Its last use taken meanwhile, or used already by this company: nothing was charged.
+            throw $this->couponRefused($th);
+        }
 
         return new JsonResponse(new OrderResource($order), StatusCode::CREATED);
+    }
+
+    private function couponRefused(\Throwable $th): HttpException
+    {
+        return new HttpException(
+            message: 'Ce code promo n’est pas valable pour cette commande.',
+            statusCode: StatusCode::UNPROCESSABLE_ENTITY,
+            param: 'coupon',
+            previous: $th,
+            errorCode: 'invalid_coupon',
+        );
     }
 
     private function validateRequest(ServerRequestInterface $req): void

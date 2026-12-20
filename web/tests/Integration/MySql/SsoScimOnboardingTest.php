@@ -62,18 +62,27 @@ final class SsoScimOnboardingTest extends HttpTestCase
         self::assertSame(403, $stdScim['status']);
         self::assertSame('feature_not_included', $stdScim['body']['code'] ?? null);
 
-        // Pro allows SSO (200) but blocks SCIM (403).
+        // Pro allows SSO (200) but blocks SCIM (403). A domain counts only as the verified address of the
+        // owner or of an admin, never a public mailbox: anyone else's is refused (422).
+        foreach (['pro-corp.com', 'gmail.com'] as $unproven) {
+            $refused = $this->api('PUT', "/api/workspaces/{$this->proCompany->id()}/sso", $this->proCompany->owner, [
+                'provider' => 'microsoft',
+                'enabled' => true,
+                'allowed_domains' => [$unproven],
+            ]);
+            self::assertSame(422, $refused['status'], json_encode($refused));
+        }
         $proSso = $this->api('PUT', "/api/workspaces/{$this->proCompany->id()}/sso", $this->proCompany->owner, [
             'provider' => 'microsoft',
             'enabled' => true,
             'tenant_id' => '11111111-2222-3333-4444-555555555555',
-            'allowed_domains' => ['pro-corp.com'],
+            'allowed_domains' => ['scim-pro-co.test'],
             'enforce_sso' => true,
             'default_role' => 'learner',
         ]);
         self::assertSame(200, $proSso['status'], json_encode($proSso));
         self::assertTrue($proSso['body']['data']['enabled']);
-        self::assertSame(['pro-corp.com'], $proSso['body']['data']['allowed_domains']);
+        self::assertSame(['scim-pro-co.test'], $proSso['body']['data']['allowed_domains']);
 
         $proScim = $this->api('POST', "/api/workspaces/{$this->proCompany->id()}/scim/tokens", $this->proCompany->owner, [
             'label' => 'Entra Pro',
@@ -122,10 +131,26 @@ final class SsoScimOnboardingTest extends HttpTestCase
         ]);
         self::assertSame(201, $ruleRes['status'], json_encode($ruleRes));
 
-        // 4. Provision new user via SCIM POST /scim/v2/Users.
+        // 4. SCIM provisions only the addresses of a domain the company proved, listed in its SSO settings:
+        //    another company's account is neither attached nor named (400), whatever exists.
+        $domains = $this->api('PUT', "/api/workspaces/{$this->entCompany->id()}/sso", $this->entCompany->owner, [
+            'provider' => 'microsoft',
+            'enabled' => false,
+            'allowed_domains' => ['scim-ent-co.test'],
+        ]);
+        self::assertSame(200, $domains['status'], json_encode($domains));
+        $outside = $this->scim('POST', '/scim/v2/Users', $rawToken, [
+            'schemas' => ['urn:ietf:params:scim:schemas:core:2.0:User'],
+            'userName' => 'learner@scim-other-co.test',
+            'active' => true,
+        ]);
+        self::assertSame(400, $outside['status'], json_encode($outside));
+        self::assertStringNotContainsString('Person', json_encode($outside['body']) ?: '');
+
+        // Provision new user via SCIM POST /scim/v2/Users.
         $userRes = $this->scim('POST', '/scim/v2/Users', $rawToken, [
             'schemas' => ['urn:ietf:params:scim:schemas:core:2.0:User'],
-            'userName' => 'awa.scim@entreprise-ent.test',
+            'userName' => 'awa.scim@scim-ent-co.test',
             'name' => ['givenName' => 'Awa', 'familyName' => 'Diallo'],
             'active' => true,
         ]);
@@ -163,7 +188,7 @@ final class SsoScimOnboardingTest extends HttpTestCase
         self::assertCount(1, $assignments2, 'C3 onboarding rule must be strictly idempotent');
 
         // 6. Filter /scim/v2/Users by userName eq "..." returns only Awa.
-        $filtered = $this->scim('GET', '/scim/v2/Users?filter=' . rawurlencode('userName eq "awa.scim@entreprise-ent.test"'), $rawToken);
+        $filtered = $this->scim('GET', '/scim/v2/Users?filter=' . rawurlencode('userName eq "awa.scim@scim-ent-co.test"'), $rawToken);
         self::assertSame(200, $filtered['status']);
         self::assertSame(1, $filtered['body']['totalResults']);
 
@@ -235,7 +260,7 @@ final class SsoScimOnboardingTest extends HttpTestCase
             'provider' => 'microsoft',
             'enabled' => true,
             'tenant_id' => 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
-            'allowed_domains' => ['sso-ent.test'],
+            'allowed_domains' => ['scim-ent-co.test'],
             'enforce_sso' => true,
             'default_role' => 'creator',
         ]);
@@ -250,7 +275,7 @@ final class SsoScimOnboardingTest extends HttpTestCase
         self::assertNull($ssoSvc->isPasswordLoginBlocked($entOwner), 'Workspace owner retains break-glass password access');
 
         // Federated login auto-provisions domain user with default_role='creator' when tenant_id matches.
-        $fedUser = $this->user('koffi@sso-ent.test');
+        $fedUser = $this->user('koffi@scim-ent-co.test');
         $this->em()->flush();
         self::assertSame(0, $ssoSvc->applyOnFederatedLogin($fedUser, 'microsoft', '99999999-0000-0000-0000-000000000000'), 'Wrong tenant_id must not join');
         self::assertSame(1, $ssoSvc->applyOnFederatedLogin($fedUser, 'microsoft', 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'), 'Matching domain+tenant must join');

@@ -28,6 +28,10 @@ use User\Domain\ValueObjects\Password;
  * - 8 single-use recovery codes are stored only as HMAC-SHA256 hashes.
  * - Short-lived (5 min) login challenge tokens carry `purpose = 'totp_challenge'` so
  *   `UserJwt::createFromJwtString()` can never accept them as session cookies.
+ * - Every code check counts the wrong ones per account; past the hourly cap
+ *   even the right code is refused until the window passes.
+ * - An active secret is never replaced by a session alone: turning 2FA off
+ *   (password + code) comes first.
  */
 final class TwoFactorService
 {
@@ -35,9 +39,12 @@ final class TwoFactorService
     public const CHALLENGE_TTL = 300;
     public const RECOVERY_CODE_COUNT = 8;
 
+    private const ALREADY_ENABLED = 'La double authentification est déjà activée : désactivez-la avant d’en configurer une nouvelle.';
+
     public function __construct(
         private EntityManagerInterface $em,
         private EncrypterInterface $encrypter,
+        private AuthenticationRateLimiter $rateLimiter,
         private ?SecurityAuditTrail $audit = null,
     ) {
     }
@@ -82,8 +89,9 @@ final class TwoFactorService
     }
 
     /**
-     * Starts (or restarts) TOTP enrollment without affecting an already-active secret
-     * until the user confirms possession with a valid 6-digit code.
+     * Starts (or restarts) TOTP enrollment, which takes effect once the user confirms
+     * possession with a valid 6-digit code. Refused while 2FA is on: a session alone
+     * must not swap the active secret, disabling it (password + code) comes first.
      *
      * @return array{secret:string,otpauth_uri:string}
      */
@@ -91,6 +99,9 @@ final class TwoFactorService
     {
         if (!$this->encrypter->isAvailable()) {
             throw new RuntimeException('Le chiffrement de la plateforme n’est pas configuré.');
+        }
+        if ($this->isEnabled($user)) {
+            throw new InvalidArgumentException(self::ALREADY_ENABLED);
         }
 
         $secret = TotpCodec::generateSecret();
@@ -124,10 +135,13 @@ final class TwoFactorService
 
         $codes = $db->transactional(function () use ($db, $bytes, $user, $code, $timestamp): array {
             $row = $db->fetchAssociative(
-                'SELECT pending_secret_enc FROM user_totp WHERE user_id = ? FOR UPDATE',
+                'SELECT pending_secret_enc, enabled FROM user_totp WHERE user_id = ? FOR UPDATE',
                 [$bytes],
                 [ParameterType::BINARY],
             );
+            if ($row !== false && (bool) $row['enabled']) {
+                throw new InvalidArgumentException(self::ALREADY_ENABLED);
+            }
             if ($row === false || !is_string($row['pending_secret_enc'] ?? null) || $row['pending_secret_enc'] === '') {
                 throw new InvalidArgumentException('Aucune configuration 2FA en attente. Relancez l’activation.');
             }
@@ -158,9 +172,31 @@ final class TwoFactorService
 
     /**
      * Verifies a 6-digit TOTP code (with replay protection) OR a single-use recovery code.
-     * Returns `'totp'`, `'recovery_code'`, or `null` when invalid.
+     * Returns `'totp'`, `'recovery_code'`, or `null` when invalid or while the
+     * account is locked after too many wrong codes ({@see lockedFor()}).
      */
     public function verifyForLogin(UserEntity $user, string $code, ?int $timestamp = null): ?string
+    {
+        $userId = (string) $user->getId()->getValue();
+        if ($this->rateLimiter->twoFactorLockedFor($userId) > 0) {
+            return null;
+        }
+
+        $method = $this->verifyCode($user, $code, $timestamp);
+        if ($method === null) {
+            $this->rateLimiter->recordTwoFactorFailure($userId);
+        }
+
+        return $method;
+    }
+
+    /** Seconds before this account may try a 2FA code again, 0 when it may. */
+    public function lockedFor(UserEntity $user): int
+    {
+        return $this->rateLimiter->twoFactorLockedFor((string) $user->getId()->getValue());
+    }
+
+    private function verifyCode(UserEntity $user, string $code, ?int $timestamp): ?string
     {
         $bytes = $this->userBytes($user);
         $db = $this->db();
@@ -198,40 +234,22 @@ final class TwoFactorService
     }
 
     /**
-     * Regenerates 8 fresh recovery codes after verifying a current TOTP code.
+     * Regenerates 8 fresh recovery codes after verifying the user's password (when set)
+     * AND a valid TOTP or recovery code, as turning 2FA off does.
      *
      * @return list<string>
      */
-    public function regenerateRecoveryCodes(UserEntity $user, string $code, ?int $timestamp = null): array
+    public function regenerateRecoveryCodes(UserEntity $user, ?string $password, string $code, ?int $timestamp = null): array
     {
+        $this->assertCurrentPassword($user, $password);
+        if ($this->verifyForLogin($user, $code, $timestamp) === null) {
+            throw new InvalidArgumentException('Code de vérification ou code de secours invalide.');
+        }
+
         $bytes = $this->userBytes($user);
         $db = $this->db();
-
-        $codes = $db->transactional(function () use ($db, $bytes, $user, $code, $timestamp): array {
-            $row = $db->fetchAssociative(
-                'SELECT secret_enc, enabled, last_used_step FROM user_totp WHERE user_id = ? FOR UPDATE',
-                [$bytes],
-                [ParameterType::BINARY],
-            );
-            if ($row === false || !(bool) $row['enabled'] || !is_string($row['secret_enc'] ?? null)) {
-                throw new InvalidArgumentException('La double authentification n’est pas activée.');
-            }
-            $secret = $this->encrypter->decrypt($row['secret_enc'], $this->aad($user));
-            $lastStep = $row['last_used_step'] === null ? null : (int) $row['last_used_step'];
-            $step = TotpCodec::verify($secret, $code, $timestamp, TotpCodec::WINDOW, $lastStep);
-            if ($step === null) {
-                throw new InvalidArgumentException('Code de vérification invalide ou expiré.');
-            }
-
-            $now = (new DateTimeImmutable())->format('Y-m-d H:i:s');
-            $db->executeStatement(
-                'UPDATE user_totp SET last_used_step = ?, updated_at = ? WHERE user_id = ?',
-                [$step, $now, $bytes],
-                [ParameterType::INTEGER, ParameterType::STRING, ParameterType::BINARY],
-            );
-
-            return $this->replaceRecoveryCodes($db, $bytes, $now);
-        });
+        $now = (new DateTimeImmutable())->format('Y-m-d H:i:s');
+        $codes = $db->transactional(fn (): array => $this->replaceRecoveryCodes($db, $bytes, $now));
 
         $this->audit($user, 'account.totp.recovery_regenerated', 'success');
 
@@ -241,16 +259,7 @@ final class TwoFactorService
     /** Disables 2FA after verifying the user's password (when set) AND a valid TOTP or recovery code. */
     public function disable(UserEntity $user, ?string $password, string $code, ?int $timestamp = null): void
     {
-        if ($user->hasPassword()) {
-            if (!is_string($password) || $password === '') {
-                throw new InvalidArgumentException('Mot de passe actuel incorrect.');
-            }
-            try {
-                $user->verifyPassword(new Password($password));
-            } catch (InvalidPasswordException $e) {
-                throw new InvalidArgumentException('Mot de passe actuel incorrect.', previous: $e);
-            }
-        }
+        $this->assertCurrentPassword($user, $password);
 
         $method = $this->verifyForLogin($user, $code, $timestamp);
         if ($method === null) {
@@ -323,6 +332,22 @@ final class TwoFactorService
             'primary_method' => is_string($payload->pm ?? null) ? $payload->pm : 'password',
             'jti' => $payload->jti,
         ];
+    }
+
+    /** @throws InvalidArgumentException when the account has a password and this is not it */
+    private function assertCurrentPassword(UserEntity $user, ?string $password): void
+    {
+        if (!$user->hasPassword()) {
+            return;
+        }
+        if (!is_string($password) || $password === '') {
+            throw new InvalidArgumentException('Mot de passe actuel incorrect.');
+        }
+        try {
+            $user->verifyPassword(new Password($password));
+        } catch (InvalidPasswordException $e) {
+            throw new InvalidArgumentException('Mot de passe actuel incorrect.', previous: $e);
+        }
     }
 
     /** @return list<string> */

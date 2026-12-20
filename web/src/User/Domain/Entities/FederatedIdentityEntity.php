@@ -76,7 +76,10 @@ final class FederatedIdentityEntity
 
     public function touch(string $email): void
     {
-        $this->emailAtLink = $email;
+        // A token without the claim keeps the address last seen.
+        if ($email !== '') {
+            $this->emailAtLink = $email;
+        }
         $this->updatedAt = new DateTimeImmutable();
     }
 }

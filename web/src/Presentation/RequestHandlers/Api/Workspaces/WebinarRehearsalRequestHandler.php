@@ -151,7 +151,7 @@ class WebinarRehearsalRequestHandler extends WorkspaceApi implements RequestHand
                 }
                 $session = $this->live->openFor($ctx, $rawSdp);
                 // Crédit unifié: the company of the Agent Live pays its minutes.
-                $session['voice_id'] = $this->voices->open($ctx['workspace'], $user, LiveSessions::meteredModel($session));
+                $session['voice_id'] = $this->voices->open($ctx['workspace'], $user, LiveSessions::meteredModel($session), call: $session['call'] ?? null);
 
                 return new JsonResponse(LiveSessions::toClientPayload($session), headers: ['Cache-Control' => 'no-store']);
             }

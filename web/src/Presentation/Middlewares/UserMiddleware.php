@@ -44,8 +44,6 @@ class UserMiddleware implements MiddlewareInterface
         private WorkspaceScope $scope,
         #[Inject('option.features.api.is_enabled')]
         private ?bool $isApiEnabled = null,
-        #[Inject('option.features.admin_api.is_enabled')]
-        private ?bool $isAdminApiEnabled = null,
         private ?UserPresenceRecorder $presenceRecorder = null,
     ) {
     }
@@ -67,20 +65,12 @@ class UserMiddleware implements MiddlewareInterface
 
         $path = $request->getUri()->getPath();
 
-        if ($apiUser) {
-            if (str_starts_with($path, '/admin/api/')) {
-                if ($this->isAdminApiEnabled) {
-                    $user = $apiUser;
-                    $session = null;
-                    $sessionMethod = AuthenticationContext::API_KEY;
-                }
-            } elseif (str_starts_with($path, '/api/')) {
-                if ($this->isApiEnabled) {
-                    $user = $apiUser;
-                    $session = null;
-                    $sessionMethod = AuthenticationContext::API_KEY;
-                }
-            }
+        // An API key never opens the administration (/admin/api): a key skips
+        // the second factor and outlives the session that made it.
+        if ($apiUser && $this->isApiEnabled && str_starts_with($path, '/api/')) {
+            $user = $apiUser;
+            $session = null;
+            $sessionMethod = AuthenticationContext::API_KEY;
         }
 
         if ($user) {

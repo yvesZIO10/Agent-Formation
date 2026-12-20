@@ -115,6 +115,18 @@ class VerifyTwoFactorRequestHandler extends AuthApi implements RequestHandlerInt
         }
 
         $verifiedMethod = $this->twoFactor->verifyForLogin($user, $code);
+        // Past ten wrong codes in the hour for this account, whatever the
+        // challenge or the address, every code waits for the window to pass.
+        $lockedFor = $verifiedMethod === null ? $this->twoFactor->lockedFor($user) : 0;
+        if ($lockedFor > 0) {
+            $this->recordLogin($user, 'throttled', 'totp_locked', $claims['primary_method']);
+
+            return new JsonResponse(
+                ['message' => 'Trop de codes erronés pour ce compte. Réessayez plus tard.'],
+                StatusCode::TOO_MANY_REQUESTS,
+                ['Retry-After' => (string) $lockedFor, 'Cache-Control' => 'no-store'],
+            );
+        }
         if ($verifiedMethod === null) {
             $this->recordLogin($user, 'failed', 'invalid_totp_code', $claims['primary_method']);
 

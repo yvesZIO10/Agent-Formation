@@ -13,6 +13,7 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Exception;
 use Ramsey\Uuid\Uuid;
+use Shared\Domain\Exceptions\InvalidValueException;
 use Shared\Domain\ValueObjects\CityName;
 use Shared\Domain\ValueObjects\CountryCode;
 use Shared\Domain\ValueObjects\Id;
@@ -489,6 +490,25 @@ class UserEntity
         return true;
     }
 
+    /**
+     * Trades the token of an e-mailed recovery link for a fresh one with the
+     * same deadline, so the link works once: a copy of the URL left in a log
+     * or a browser history is dead after the first visit.
+     *
+     * @throws InvalidTokenException
+     */
+    public function exchangeRecoveryToken(
+        RecoveryToken $token,
+        ?DateTimeImmutable $now = null
+    ): RecoveryToken {
+        $this->validateRecoveryToken($token, $now);
+        $expiresAt = $this->recoveryTokenExpiresAt;
+        $fresh = $this->generateRecoveryToken($now);
+        $this->recoveryTokenExpiresAt = $expiresAt;
+
+        return $fresh;
+    }
+
     public function getRecoveryTokenExpiresAt(): ?DateTimeImmutable
     {
         return $this->recoveryTokenExpiresAt;
@@ -509,10 +529,15 @@ class UserEntity
         return $this->erasedAt;
     }
 
-    /** Invalidates every browser session issued before this change. */
+    /**
+     * Invalidates every browser session issued before this change, and the API
+     * key: a key made with a stolen session must not outlive a logout, a new
+     * password or a reset.
+     */
     public function revokeSessions(): self
     {
         $this->sessionVersion++;
+        $this->revokeApiKey();
         return $this;
     }
 
@@ -572,6 +597,8 @@ class UserEntity
         $this->emailVerificationToken = new EmailVerificationToken(
             Uuid::uuid4()->toString()
         );
+        // A recovery link sent to the previous address must not outlive it.
+        $this->dropRecoveryToken();
 
         return $this;
     }
@@ -600,6 +627,7 @@ class UserEntity
 
         $this->setPassword($password);
         $this->revokeSessions();
+        $this->dropRecoveryToken();
         return $this;
     }
 
@@ -613,12 +641,15 @@ class UserEntity
         // Set the new password
         $this->setPassword($password);
         $this->revokeSessions();
-
-        // Reset the recovery token
-        $this->recoveryToken = new RecoveryToken();
-        $this->recoveryTokenExpiresAt = null;
+        $this->dropRecoveryToken();
 
         return $this;
+    }
+
+    private function dropRecoveryToken(): void
+    {
+        $this->recoveryToken = new RecoveryToken();
+        $this->recoveryTokenExpiresAt = null;
     }
 
     /**
@@ -649,6 +680,14 @@ class UserEntity
             );
         }
 
+        // A hash made with an older cost or algorithm is upgraded while the
+        // clear password is at hand.
+        if (password_needs_rehash($this->passwordHash->value, PASSWORD_DEFAULT)) {
+            $this->passwordHash = new PasswordHash(
+                password_hash((string) $password->value, PASSWORD_DEFAULT)
+            );
+        }
+
         return true;
     }
 
@@ -666,8 +705,18 @@ class UserEntity
         return !is_null($this->passwordHash->value);
     }
 
+    /**
+     * @throws InvalidValueException when the password is longer than what the
+     *         hash reads: bcrypt ignores every byte past the 72nd.
+     */
     public function setPassword(Password $password): void
     {
+        if ($password->value !== null && strlen($password->value) > Password::HASHED_BYTES) {
+            throw new InvalidValueException(
+                'Le mot de passe est trop long : 72 caractères au maximum (un caractère accentué en compte deux).'
+            );
+        }
+
         $this->passwordHash = new PasswordHash(
             $password->value ?
                 password_hash($password->value, PASSWORD_DEFAULT)

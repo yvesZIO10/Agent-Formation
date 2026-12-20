@@ -123,4 +123,36 @@ final class ProductionConfigurationGuardTest extends TestCase
             2,
         );
     }
+
+    public function testProductionRejectsASideServiceSecretReusingTheSessionKey(): void
+    {
+        $jwt = str_repeat('j', 64);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('DEMO_BROWSER_SECRET');
+
+        ProductionConfigurationGuard::assertSideServiceSecrets('prod', $jwt, ['DEMO_BROWSER_SECRET' => $jwt]);
+    }
+
+    public function testProductionRejectsAMissingSideServiceSecret(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('WEBINAR_RELAY_SECRET');
+
+        ProductionConfigurationGuard::assertSideServiceSecrets('prod', str_repeat('j', 64), [
+            'DEMO_BROWSER_SECRET' => str_repeat('d', 64),
+            'WEBINAR_RELAY_SECRET' => '',
+        ]);
+    }
+
+    public function testSideServiceSecretsOfTheirOwnPass(): void
+    {
+        ProductionConfigurationGuard::assertSideServiceSecrets('prod', str_repeat('j', 64), [
+            'DEMO_BROWSER_SECRET' => str_repeat('d', 64),
+            'WEBINAR_RELAY_SECRET' => str_repeat('w', 64),
+        ]);
+        ProductionConfigurationGuard::assertSideServiceSecrets('dev', 'x', ['DEMO_BROWSER_SECRET' => '']);
+
+        $this->addToAssertionCount(1);
+    }
 }

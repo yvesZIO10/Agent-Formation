@@ -72,6 +72,12 @@ final class TrackingTest extends AgentTestCase
         self::assertSame(409, $this->request('POST', "$quizPath/attempts", $this->c->learner)->getStatusCode(), 'blocked');
 
         self::assertSame(403, $this->request('POST', "$this->base/tracking/quiz-grants", $this->c->learner, $grant)->getStatusCode());
+        // Marked lead of their team, the learner still grants no attempt to themself.
+        $leadMark = "$this->base/teams/{$this->c->team->getId()}/members/{$this->c->learner->getId()}/lead";
+        $this->request('PUT', $leadMark, $this->c->admin, ['lead' => true]);
+        $self = $this->request('POST', "$this->base/tracking/quiz-grants", $this->c->learner, $grant);
+        self::assertSame([403, 'self_grant'], [$self->getStatusCode(), $this->json($self)['code'] ?? null]);
+        $this->request('PUT', $leadMark, $this->c->admin, ['lead' => false]);
         $granted = $this->request('POST', "$this->base/tracking/quiz-grants", $this->c->creator, $grant);
         self::assertSame([201, 1], [$granted->getStatusCode(), $this->json($granted)['data']], (string) $granted->getBody());
         self::assertSame(1, (int) $this->connection()->fetchOne('SELECT COUNT(*) FROM quiz_attempt_grant WHERE granted_by_id = ?', [$this->c->creator->getId()->getValue()->getBytes()]));

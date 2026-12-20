@@ -26,7 +26,8 @@ use Workspace\Domain\ValueObjects\Name;
  */
 final class AcrossWorkspacesTest extends TestCase
 {
-    public function testACouponCountsTheOrdersOfEveryWorkspace(): void
+    /** A use counts once its order is paid (CouponRepository::redeem, for every workspace): never for a cart. */
+    public function testUnpaidOrdersOfEveryWorkspaceCountNoUse(): void
     {
         $coupon = new CouponEntity(
             new Title('Lancement'),
@@ -40,7 +41,7 @@ final class AcrossWorkspacesTest extends TestCase
         new OrderEntity(Fixtures::userAndWorkspace()[1], $plan, CurrencyCode::XOF, coupon: $coupon);
         new OrderEntity(Fixtures::userAndWorkspace()[1], $plan, CurrencyCode::XOF, coupon: $coupon);
 
-        self::assertSame(2, $coupon->getRedemptionCount());
+        self::assertSame(0, $coupon->getRedemptionCount());
     }
 
     public function testTheFreePlanStaysOnePerOwner(): void

@@ -180,7 +180,6 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
                     'data' => $this->broadcast->submitQuestion($ctx, $q),
                     ], StatusCode::CREATED, ['Cache-Control' => 'no-store']);
                 }
-
                 if ($method === RequestMethod::POST->value && str_ends_with($path, '/live/session')) {
                     // Crédit unifié: fail fast with 402 before probing/opening any upstream voice session or burning rate limits.
                     $this->voices->assertCanOpen($ctx['workspace'], null);
@@ -202,7 +201,7 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
                     }
                     $session = $this->live->openFor($ctx, $rawSdp);
                     // Crédit unifié: the company of the Agent Live pays its minutes.
-                    $session['voice_id'] = $this->voices->open($ctx['workspace'], null, LiveSessions::meteredModel($session));
+                    $session['voice_id'] = $this->voices->open($ctx['workspace'], null, LiveSessions::meteredModel($session), call: $session['call'] ?? null);
 
                     return new JsonResponse(LiveSessions::toClientPayload($session), headers: ['Cache-Control' => 'no-store']);
                 }
@@ -226,7 +225,6 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
                     'output' => json_encode($res['output'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
                     ], headers: ['Cache-Control' => 'no-store']);
                 }
-
                 if ($method === RequestMethod::POST->value && str_ends_with($path, '/live/turns')) {
                     if (!$this->limiter->consume('webinar-live-events', $clientIp, self::EVENTS_PER_10MIN_IP, 600)->allowed) {
                         throw new HttpException(
@@ -236,6 +234,10 @@ class PublicWebinarLiveRequestHandler extends AbstractRequestHandler implements 
                         );
                     }
                     $kind = is_string($body['kind'] ?? null) ? $body['kind'] : 'participant_q';
+                    // The room writes what is said; the other kinds (the conclusion among them) are the agent tools' own record.
+                    if (!in_array($kind, ['participant_q', 'presenter_a'], true)) {
+                        throw new InvalidArgumentException('Type de tour live invalide.');
+                    }
                     $content = is_string($body['content'] ?? null) ? $body['content'] : '';
                     $pos = isset($body['slide_position']) && is_numeric($body['slide_position']) ? (int) $body['slide_position'] : null;
                     $turn = $this->live->recordTurn($ctx, $kind, $content, $pos);

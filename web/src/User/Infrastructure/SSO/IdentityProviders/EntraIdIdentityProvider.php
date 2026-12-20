@@ -134,12 +134,9 @@ class EntraIdIdentityProvider implements IdentityProviderInterface
         $tid = isset($raw->tid) && is_string($raw->tid) && trim($raw->tid) !== '' ? trim($raw->tid) : null;
         $subject = ($oid !== null && $tid !== null) ? "{$tid}:{$oid}" : $verified->subject;
 
-        $email = '';
-        if (isset($raw->email) && is_string($raw->email) && trim($raw->email) !== '') {
-            $email = trim($raw->email);
-        } elseif (isset($raw->preferred_username) && is_string($raw->preferred_username) && str_contains($raw->preferred_username, '@')) {
-            $email = trim($raw->preferred_username);
-        }
+        // Only the `email` claim: `preferred_username` is a sign-in name any
+        // tenant chooses, never an address anyone verified.
+        $email = isset($raw->email) && is_string($raw->email) ? trim($raw->email) : '';
 
         $given = isset($raw->given_name) && is_string($raw->given_name) ? trim($raw->given_name) : '';
         $family = isset($raw->family_name) && is_string($raw->family_name) ? trim($raw->family_name) : '';

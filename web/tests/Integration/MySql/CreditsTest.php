@@ -12,13 +12,12 @@ use Billing\Domain\ValueObjects\Price;
 use Billing\Domain\ValueObjects\Status;
 use Billing\Domain\ValueObjects\Title;
 use Doctrine\DBAL\ParameterType;
-use Doctrine\ORM\EntityManagerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
  * The unified credit of a company, as in Avatawork (décision du 06/12): the plan's credits of the 30 days first, then
- * the added credits; reserved then settled; refused before the action; negative balance in option; journaled.
+ * the added credits; reserved then settled; refused before the action; an overspend is a debt; journaled.
  */
 final class CreditsTest extends PaystackTestCase
 {
@@ -94,22 +93,22 @@ final class CreditsTest extends PaystackTestCase
         self::assertSame(50.0, $this->balance()['available']);
     }
 
-    public function testWithoutTheOptionTheBalanceStopsAtZero(): void
+    public function testAnOverspendIsADebtNeverWrittenOffThatBlocksUntilPaidOnce(): void
     {
+        // Audit sécurité du 11/12: written off, answers started at once on a last cent were free.
         $this->credits()->consume($this->workspace(), $this->c->creator, 'film', 130);
+        self::assertSame(-30.0, $this->balance()['available']);
+        $this->expectRefusal(fn() => $this->credits()->assertCanConsume($this->workspace()));
 
-        self::assertSame(0.0, $this->balance()['added']);
-    }
+        $this->credits()->grant($this->workspace(), 10, 'purchase');
+        self::assertSame(-20.0, $this->balance()['available'], 'a recharge pays the debt first');
 
-    public function testANegativeBalanceIsADebtThatBlocksUntilPaid(): void
-    {
-        $negative = new Credits($this->service(EntityManagerInterface::class), true);
-        $negative->consume($this->workspace(), $this->c->creator, 'film', 130);
-        self::assertSame(-30.0, $negative->balance($this->workspace())['available']);
-        $this->expectRefusal(fn() => $negative->assertCanConsume($this->workspace()));
-
-        $negative->grant($this->workspace(), 40, 'purchase');
-        self::assertSame(10.0, $negative->balance($this->workspace())['available']);
+        // The next 30 days pay the rest with their credits, once: the window after is whole again.
+        $this->connection()->executeStatement("UPDATE workspace_credit SET window_end = '2020-01-01 00:00:00'");
+        $this->credits()->grant($this->workspace(), 5, 'purchase');
+        self::assertSame(85.0, $this->balance()['available']);
+        $this->connection()->executeStatement("UPDATE workspace_credit SET window_end = '2020-01-01 00:00:00'");
+        self::assertSame(105.0, $this->balance()['available']);
     }
 
     public function testAddedCreditsAreLockedWithoutASubscription(): void

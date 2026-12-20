@@ -37,7 +37,11 @@ use Workspace\Application\McpOAuthService;
 #[Route(path: '/oauth/mcp/token', method: RequestMethod::POST)]
 class McpOAuthRequestHandler implements RequestHandlerInterface
 {
-    private const REGISTRATIONS_PER_HOUR_IP = 15;
+    /**
+     * Anyone may register a client and each one is a row: capped per network
+     * address, high enough for a team adding the connector behind one NAT.
+     */
+    public const REGISTRATIONS_PER_HOUR_IP = 15;
     private const TOKENS_PER_5MIN_IP = 60;
 
     public function __construct(
