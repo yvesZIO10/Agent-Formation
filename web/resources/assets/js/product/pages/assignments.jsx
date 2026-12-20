@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarClock, Pencil, Trash2 } from 'lucide-react';
+import { IconCalendarTime as CalendarClock, IconPencil as Pencil, IconTrash as Trash2 } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, DateField, EmptyState, Forbidden, FormError, LoadError, Loading, PageHeader, useListTools } from '../common';

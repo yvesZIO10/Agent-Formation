@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, Check, Copy, Eye, Pencil, RefreshCw, ScrollText, X } from 'lucide-react';
+import { IconAlertTriangle as AlertTriangle, IconArrowLeft as ArrowLeft, IconCheck as Check, IconCopy as Copy, IconEye as Eye, IconPencil as Pencil, IconRefresh as RefreshCw, IconFileDescription as ScrollText, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, DateField, EmptyState, Field, FormError, LoadError, Loading, PageHeader } from '../common';
@@ -112,8 +112,11 @@ const Actions = ({ cancel, busy, label }) => (
 
 /** The last three orders of a company, a plan copy or a coupon, and the way to all of them. */
 function LatestOrders({ query, title = __('Latest orders') }) {
-    const { data } = useResource(() => adminApi('GET', `/orders?${query}&sort=created_at:desc&limit=3`), query);
-    if (!data || data.data.length === 0) {
+    const { data } = useResource(
+        () => (query ? adminApi('GET', `/orders?${query}&sort=created_at:desc&limit=3`) : Promise.resolve(null)),
+        query || 'latest-orders-skip',
+    );
+    if (!data || !Array.isArray(data.data) || data.data.length === 0) {
         return null;
     }
     return (
@@ -121,9 +124,9 @@ function LatestOrders({ query, title = __('Latest orders') }) {
             <ul className="-mx-5 divide-y divide-border sm:-mx-6">
                 {data.data.map((order) => (
                     <li key={order.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-sm sm:flex-nowrap sm:px-6">
-                        <Link to={`/admin/orders/${order.id}`} className="min-w-0 flex-1 truncate hover:underline">{order.workspace?.name || order.plan.title}</Link>
+                        <Link to={`/admin/orders/${order.id}`} className="min-w-0 flex-1 truncate hover:underline">{order.workspace?.name || order.plan?.title || '—'}</Link>
                         <span className="hidden text-muted-foreground sm:inline">{dateOf(order.created_at)}</span>
-                        <span className="shrink-0 tabular-nums">{price(order.total, order.currency.code)}</span>
+                        <span className="shrink-0 tabular-nums">{price(order.total, order.currency?.code || currencyCode())}</span>
                         <Status status={order.status} labels={orderStatusLabels()} />
                     </li>
                 ))}
@@ -434,10 +437,10 @@ function SubscriptionSummary({ subscription }) {
         <Facts
             items={[
                 [__('Status'), <Status key="s" status={subscription.status} labels={subscriptionStatusLabels()} />],
-                [__('Plan'), <Link key="p" to={`/admin/plan-snapshots/${plan.id}`} className={badgeLink}>{plan.title}</Link>],
-                [__('Billing cycle'), billingCycleLabels()[plan.billing_cycle] || plan.billing_cycle],
+                plan && [__('Plan'), <Link key="p" to={`/admin/plan-snapshots/${plan.id}`} className={badgeLink}>{plan.title}</Link>],
+                plan?.billing_cycle && [__('Billing cycle'), billingCycleLabels()[plan.billing_cycle] || plan.billing_cycle],
                 subscription.creator_seats !== null && subscription.creator_seats !== undefined && [__('Seats'), __(':creators creator, :learners learner', { creators: subscription.creator_seats, learners: subscription.learner_seats ?? 0 })],
-                [__('Price'), subscription.order ? price(subscription.order.total, subscription.order.currency.code) : __('Given without any charge')],
+                [__('Price'), subscription.order ? price(subscription.order.total, subscription.order.currency?.code || currencyCode()) : __('Given without any charge')],
                 subscription.cancel_at ? [__('Ends on'), dateOf(subscription.cancel_at)] : subscription.renew_at && [__('Renews on'), dateOf(subscription.renew_at)],
             ]}
         />
@@ -1158,15 +1161,16 @@ export function SubscriptionScreen() {
             <Back {...back} />
             <Record path={`/subscriptions/${id}`} back={back}>
                 {(sub, reload) => {
+                    if (!sub) return null;
                     const plan = sub.plan;
                     const cancellable = ['active', 'trialing'].includes(sub.status) && sub.renew_at;
                     return (
                         <>
-                            <PageHeader title={sub.workspace?.name || plan.title} description={<Id id={sub.id} />}>
+                            <PageHeader title={sub.workspace?.name || plan?.title || __('Subscription')} description={<Id id={sub.id} />}>
                                 {cancellable && (
                                     <ConfirmDialog
                                         trigger={<Button variant="outline">{__('Cancel the subscription')}</Button>}
-                                        title={__('Cancel the subscription to :plan for :company?', { plan: plan.title, company: sub.workspace?.name || '' })}
+                                        title={__('Cancel the subscription to :plan for :company?', { plan: plan?.title || '', company: sub.workspace?.name || '' })}
                                         description={__('It will not renew; access ends with the current period.')}
                                         confirm={__('Cancel the subscription')}
                                         onConfirm={async () => {
@@ -1183,8 +1187,8 @@ export function SubscriptionScreen() {
                                         items={[
                                             [__('Status'), <Status key="s" status={sub.status} labels={subscriptionStatusLabels()} />],
                                             sub.workspace && [__('Company'), <Link key="w" to={`/admin/workspaces/${sub.workspace.id}`} className={badgeLink}>{sub.workspace.name}</Link>],
-                                            [__('Plan'), <Link key="p" to={`/admin/plan-snapshots/${plan.id}`} className={badgeLink}>{plan.title}</Link>],
-                                            [__('Billing cycle'), billingCycleLabels()[plan.billing_cycle] || plan.billing_cycle],
+                                            plan && [__('Plan'), <Link key="p" to={`/admin/plan-snapshots/${plan.id}`} className={badgeLink}>{plan.title}</Link>],
+                                            plan?.billing_cycle && [__('Billing cycle'), billingCycleLabels()[plan.billing_cycle] || plan.billing_cycle],
                                             [__('Started on'), dateOf(sub.created_at)],
                                             sub.trial_period_days > 0 && [__('Trial'), __(':count days', { count: sub.trial_period_days })],
                                             ['active', 'trialing'].includes(sub.status) && sub.renew_at && [__('Renews on'), dateOf(sub.renew_at)],
@@ -1204,7 +1208,7 @@ export function SubscriptionScreen() {
                                                 items={[
                                                     [__('Order'), <Link key="o" to={`/admin/orders/${sub.order.id}`} className={badgeLink}>{dateOf(sub.order.created_at)}</Link>],
                                                     [__('Status'), <Status key="s" status={sub.order.status} labels={orderStatusLabels()} />],
-                                                    [__('Total'), price(sub.order.total, sub.order.currency.code)],
+                                                    [__('Total'), price(sub.order.total, sub.order.currency?.code || currencyCode())],
                                                 ]}
                                             />
                                         )
@@ -1229,10 +1233,11 @@ export function OrderScreen() {
             <Back {...back} />
             <Record path={`/orders/${id}`} back={back}>
                 {(order, reload) => {
-                    const code = order.currency.code;
+                    if (!order) return null;
+                    const code = order.currency?.code || currencyCode();
                     return (
                         <>
-                            <PageHeader title={order.workspace?.name || order.plan.title} description={<Id id={order.id} />}>
+                            <PageHeader title={order.workspace?.name || order.plan?.title || __('Order')} description={<Id id={order.id} />}>
                                 {order.status === 'pending' && (
                                     <ConfirmDialog
                                         trigger={<Button variant="outline">{__('Reject the order')}</Button>}
@@ -1253,8 +1258,8 @@ export function OrderScreen() {
                                         items={[
                                             [__('Status'), <Status key="s" status={order.status} labels={orderStatusLabels()} />],
                                             order.workspace && [__('Company'), <Link key="w" to={`/admin/workspaces/${order.workspace.id}`} className={badgeLink}>{order.workspace.name}</Link>],
-                                            [__('Plan'), <Link key="p" to={`/admin/plan-snapshots/${order.plan.id}`} className={badgeLink}>{order.plan.title}</Link>],
-                                            [__('Billing cycle'), billingCycleLabels()[order.plan.billing_cycle] || order.plan.billing_cycle],
+                                            order.plan && [__('Plan'), <Link key="p" to={`/admin/plan-snapshots/${order.plan.id}`} className={badgeLink}>{order.plan.title}</Link>],
+                                            order.plan?.billing_cycle && [__('Billing cycle'), billingCycleLabels()[order.plan.billing_cycle] || order.plan.billing_cycle],
                                             [__('Created on'), dateOf(order.created_at)],
                                             order.payment_gateway && [__('Payment'), order.payment_gateway],
                                             order.external_id && [__('Reference'), order.external_id],
@@ -1427,7 +1432,7 @@ function CouponForm({ coupon }) {
                     />
                 </div>
             </Section>
-            {coupon && <LatestOrders query={`coupon=${coupon.id}`} title={__('Latest uses')} />}
+            {coupon?.id && coupon?.code && <LatestOrders query={`coupon=${encodeURIComponent(coupon.id)}`} title={__('Latest uses')} />}
             <FormError submission={submission} fields={['title', 'starts_at', 'expires_at', 'cycle_count', 'redemption_limit']} />
             <Actions cancel="/admin/coupons" busy={submission.busy} label={coupon ? __('Save changes') : __('Create the coupon')} />
         </form>

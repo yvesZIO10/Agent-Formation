@@ -1,4 +1,4 @@
-import { Check, Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
+import { IconCheck as Check, IconArrowsMaximize as Maximize2, IconZoomIn as ZoomIn, IconZoomOut as ZoomOut } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
 import {
@@ -37,7 +37,7 @@ export function CanvasZoomControl({
     return (
         <div
             className={cn(
-                'pointer-events-auto inline-flex h-8 items-center gap-0.5 rounded-xl border border-stroke/80 bg-surface/95 p-0.5 shadow-sm backdrop-blur-md',
+                'pointer-events-auto inline-flex h-8 items-center gap-0.5 rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] p-0.5 shadow-[var(--ds-shadow-popover)]',
                 className,
             )}
             role="group"

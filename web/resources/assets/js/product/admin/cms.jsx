@@ -1,38 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import {
-    ArrowDown,
-    ArrowLeft,
-    ArrowUp,
-    ArrowUpRight,
-    BookOpen,
-    Check,
-    CheckCircle2,
-    ChevronDown,
-    Clock,
-    Code2,
-    Copy,
-    Eye,
-    EyeOff,
-    FileText,
-    Globe,
-    Image as ImageIcon,
-    LifeBuoy,
-    Loader2,
-    PanelRight,
-    Pencil,
-    PlaySquare,
-    Plus,
-    RotateCcw,
-    Rss,
-    Save,
-    SlidersHorizontal,
-    Sparkles,
-    Star,
-    Trash2,
-    Upload,
-    X,
-} from 'lucide-react';
+import { IconArrowDown as ArrowDown, IconArrowLeft as ArrowLeft, IconArrowUp as ArrowUp, IconArrowUpRight as ArrowUpRight, IconBook as BookOpen, IconCheck as Check, IconCircleCheck as CheckCircle2, IconChevronDown as ChevronDown, IconClock as Clock, IconCode as Code2, IconCopy as Copy, IconEye as Eye, IconEyeOff as EyeOff, IconFileText as FileText, IconWorld as Globe, IconPhoto as ImageIcon, IconLifebuoy as LifeBuoy, IconLoader2 as Loader2, IconLayoutSidebarRight as PanelRight, IconPencil as Pencil, IconVideo as PlaySquare, IconPlus as Plus, IconRotate as RotateCcw, IconRss as Rss, IconDeviceFloppy as Save, IconAdjustmentsHorizontal as SlidersHorizontal, IconSparkles as Sparkles, IconStar as Star, IconTrash as Trash2, IconUpload as Upload, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { parseVideoEmbed } from '../../base/markdown';
 import { ConfirmDialog, EmptyState, FormError, LoadError, Loading, PageHeader } from '../common';
@@ -271,7 +239,7 @@ function InsertVideoDialog({ open, onOpenChange, onInsert }) {
                     </div>
 
                     {parsed && (
-                        <div className="overflow-hidden rounded-xl border border-hairline bg-black">
+                        <div className="overflow-hidden rounded-xl border border-hairline bg-[var(--ds-surface-0)]">
                             <div className="relative aspect-video w-full">
                                 {parsed.type === 'video' ? (
                                     <video src={parsed.src} controls className="absolute inset-0 size-full" />
@@ -498,7 +466,7 @@ export function CmsList() {
             />
 
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Sections du CMS">
+                <div className="no-scrollbar flex flex-wrap items-center gap-0.5" role="tablist" aria-label="Sections du CMS">
                     {SECTIONS.map(({ key, label, icon: Icon }) => {
                         const active = section === key;
                         return (
@@ -509,15 +477,15 @@ export function CmsList() {
                                 aria-selected={active}
                                 onClick={() => setSection(key)}
                                 className={cn(
-                                    'inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors',
+                                    'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[13.5px] transition-colors duration-[var(--ds-dur-hover)]',
                                     active
-                                        ? 'border-primary bg-primary/10 text-label-1'
-                                        : 'border-hairline bg-surface text-label-2 hover:text-label-1',
+                                        ? 'bg-[var(--ds-fill-ghost-selected)] font-medium text-[var(--ds-text-primary)]'
+                                        : 'font-normal text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
                                 )}
                             >
-                                <Icon className="size-4" aria-hidden />
-                                {label}
-                                <span className="rounded-full bg-fill-2 px-1.5 py-0.5 text-xs tabular-nums text-label-2">{counts[key] ?? 0}</span>
+                                <Icon className="size-3.5 shrink-0" stroke={1.5} aria-hidden />
+                                <span>{label}</span>
+                                <span className="text-xs tabular-nums text-[var(--ds-text-muted)]">{counts[key] ?? 0}</span>
                             </button>
                         );
                     })}
@@ -551,7 +519,7 @@ export function CmsList() {
                 <EmptyState
                     icon={FileText}
                     title="Aucun article trouvé"
-                    action={<Button onClick={() => setCreateOpen(true)}><Plus aria-hidden />Créer un article</Button>}
+                    action={<Button variant="outline" onClick={() => setCreateOpen(true)}><Plus aria-hidden />Créer un article</Button>}
                 >
                     Créez un premier guide ou article d’aide pour alimenter votre site vitrine.
                 </EmptyState>
@@ -965,10 +933,11 @@ export function CmsEditor() {
     if (!form) return null;
 
     const published = form.status === 'published';
-    const sectionMeta = SECTION_META[form.section] || SECTION_META.aide;
-    const previewPath = form.section === 'nouveautes'
-        ? `/nouveautes#${form.slug}`
-        : `/${form.section}/${form.slug}`;
+    const safeSection = form.section || 'aide';
+    const sectionMeta = SECTION_META[safeSection] || SECTION_META.aide;
+    const previewPath = safeSection === 'nouveautes'
+        ? `/nouveautes#${form.slug || ''}`
+        : `/${safeSection}/${form.slug || ''}`;
     const saveLabel = saveSubmission.busy
         ? 'Enregistrement…'
         : dirty
@@ -1260,7 +1229,7 @@ export function CmsEditor() {
 
                     <DropdownMenu modal={false}>
                         <DropdownMenuTrigger
-                            className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-stroke/80 bg-surface px-2.5 text-xs font-medium text-label-1 shadow-2xs transition-colors hover:bg-fill-1 data-[state=open]:bg-fill-1"
+                            className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--ds-border)] bg-[var(--ds-surface-2)] px-2.5 text-xs font-medium text-label-1 transition-colors hover:bg-fill-1 data-[state=open]:bg-fill-1"
                             data-testid="cms-mode-dropdown"
                         >
                             <ModeIcon className="size-3.5 text-label-2" aria-hidden />
@@ -1653,7 +1622,7 @@ export function CmsEditor() {
                                     <span className="text-[11px] text-label-3">{editorialCfg.featuredDesc}</span>
                                 </span>
                             </span>
-                            <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold', form.featured ? 'bg-primary text-white' : 'bg-fill-2 text-label-3')}>
+                            <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold', form.featured ? 'bg-[var(--ds-brand)] text-[var(--ds-on-brand)]' : 'bg-fill-2 text-label-3')}>
                                 {form.featured ? 'Actif' : 'Non'}
                             </span>
                         </button>

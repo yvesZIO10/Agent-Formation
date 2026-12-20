@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Clock, GitBranch, History, RefreshCw } from 'lucide-react';
+import { IconAlertTriangle as AlertTriangle, IconCircleCheck as CheckCircle2, IconClock as Clock, IconGitBranch as GitBranch, IconHistory as History, IconRefresh as RefreshCw } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { Loading } from '../common';

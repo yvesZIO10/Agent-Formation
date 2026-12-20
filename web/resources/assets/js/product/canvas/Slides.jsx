@@ -1,53 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import {
-    ArrowDown,
-    ArrowRight,
-    ArrowUp,
-    Check,
-    ChevronDown,
-    ChevronLeft,
-    ChevronRight,
-    Circle,
-    Copy,
-    Diamond,
-    FileDown,
-    Grid2x2,
-    Highlighter,
-    Image as ImageIcon,
-    ImagePlus,
-    LayoutGrid,
-    Link2,
-    Maximize2,
-    MessageSquare,
-    Minus,
-    Monitor,
-    MoreHorizontal,
-    Palette,
-    PenTool,
-    Play,
-    Plus,
-    RectangleHorizontal,
-    Redo2,
-    Repeat,
-    RotateCcw,
-    Rows3,
-    Share,
-    SlidersHorizontal,
-    Sparkles,
-    Square,
-    StickyNote,
-    Table as TableIcon,
-    Trash2,
-    Type,
-    Undo2,
-    Upload,
-    Wand2,
-    X,
-    Zap,
-    ZoomIn,
-    ZoomOut,
-} from 'lucide-react';
+import { IconArrowDown as ArrowDown, IconArrowRight as ArrowRight, IconArrowUp as ArrowUp, IconCheck as Check, IconChevronDown as ChevronDown, IconChevronLeft as ChevronLeft, IconChevronRight as ChevronRight, IconCircle as Circle, IconCopy as Copy, IconDiamond as Diamond, IconFileDownload as FileDown, IconLayoutGrid as Grid2x2, IconHighlight as Highlighter, IconPhoto as ImageIcon, IconPhotoPlus as ImagePlus, IconLayoutGrid as LayoutGrid, IconLink as Link2, IconArrowsMaximize as Maximize2, IconMessage as MessageSquare, IconMinus as Minus, IconDeviceDesktop as Monitor, IconDots as MoreHorizontal, IconPalette as Palette, IconPencil as PenTool, IconPlayerPlay as Play, IconPlus as Plus, IconRectangle as RectangleHorizontal, IconArrowForwardUp as Redo2, IconRepeat as Repeat, IconRotate as RotateCcw, IconLayoutRows as Rows3, IconShare as Share, IconAdjustmentsHorizontal as SlidersHorizontal, IconSparkles as Sparkles, IconSquare as Square, IconNote as StickyNote, IconTable as TableIcon, IconTrash as Trash2, IconTypography as Type, IconArrowBackUp as Undo2, IconUpload as Upload, IconWand as Wand2, IconX as X, IconBolt as Zap, IconZoomIn as ZoomIn, IconZoomOut as ZoomOut } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
@@ -117,42 +70,42 @@ const LAYOUT_LABELS = () => ({
 function LayoutPreviewCard({ layout, large = false }) {
     return (
         <div className={cn(
-            'relative aspect-video w-full overflow-hidden rounded-[6px] bg-white text-[#18181b] dark:bg-[#232327] dark:text-[#f4f4f2]',
+            'relative aspect-video w-full overflow-hidden rounded-[6px] bg-[var(--ds-surface-2)] text-[var(--ds-text-primary)]',
             large ? 'p-3.5' : 'p-1.5',
         )}>
             {layout === 'title' && (
                 <div className="flex h-full flex-col justify-center">
-                    <div className={cn('font-bold leading-tight text-[#18181b] dark:text-[#f4f4f2]', large ? 'text-[11px]' : 'text-[5.5px]')}>
+                    <div className={cn('font-bold leading-tight text-[var(--ds-text-primary)]', large ? 'text-[11px]' : 'text-[5.5px]')}>
                         {large ? __('Presentation title') : __('Title')}
                     </div>
-                    <div className={cn('mt-0.5 text-[#71717a] dark:text-[#a1a1aa]', large ? 'text-[6.5px]' : 'text-[3.5px]')}>
+                    <div className={cn('mt-0.5 text-[var(--ds-text-muted)]', large ? 'text-[6.5px]' : 'text-[3.5px]')}>
                         {large ? __('A one-line subtitle for the presentation.') : __('Subtitle text here')}
                     </div>
                 </div>
             )}
             {layout === 'title-body' && (
                 <div className="flex h-full flex-col gap-1">
-                    <div className={cn('font-bold text-[#18181b] dark:text-[#f4f4f2]', large ? 'text-[9px]' : 'text-[4.5px]')}>{__('Heading')}</div>
+                    <div className={cn('font-bold text-[var(--ds-text-primary)]', large ? 'text-[9px]' : 'text-[4.5px]')}>{__('Heading')}</div>
                     <div className="grid gap-[2px] pt-0.5">
-                        <span className="h-[2.5px] w-11/12 rounded-full bg-[#d4d4d8] dark:bg-white/25" />
-                        <span className="h-[2.5px] w-9/12 rounded-full bg-[#e4e4e7] dark:bg-white/15" />
-                        <span className="h-[2.5px] w-10/12 rounded-full bg-[#e4e4e7] dark:bg-white/15" />
+                        <span className="h-[2.5px] w-11/12 rounded-full bg-[var(--ds-border-strong)]" />
+                        <span className="h-[2.5px] w-9/12 rounded-full bg-[var(--ds-fill-ghost-selected)]" />
+                        <span className="h-[2.5px] w-10/12 rounded-full bg-[var(--ds-fill-ghost-selected)]" />
                     </div>
                 </div>
             )}
             {layout === 'bullets' && (
                 <div className="flex h-full flex-col">
-                    <div className={cn('font-bold text-[#18181b] dark:text-[#f4f4f2]', large ? 'text-[9.5px]' : 'text-[4.5px]')}>
+                    <div className={cn('font-bold text-[var(--ds-text-primary)]', large ? 'text-[9.5px]' : 'text-[4.5px]')}>
                         {__('Key points')}
                     </div>
                     <div className={cn('mt-1.5 grid', large ? 'gap-1' : 'gap-[2px]')}>
                         {[__('First point'), __('Second point'), __('Third point')].map((txt, idx) => (
                             <div key={idx} className="flex items-center gap-1">
-                                <span className={cn('shrink-0 rounded-full bg-[#52525b] dark:bg-white/45', large ? 'size-[3px]' : 'size-[2px]')} />
+                                <span className={cn('shrink-0 rounded-full bg-[var(--ds-text-secondary)]', large ? 'size-[3px]' : 'size-[2px]')} />
                                 {large ? (
-                                    <span className="truncate text-[6px] text-[#52525b] dark:text-[#a1a1aa]">{txt}</span>
+                                    <span className="truncate text-[6px] text-[var(--ds-text-secondary)]">{txt}</span>
                                 ) : (
-                                    <span className="h-[2px] w-8/12 rounded-full bg-[#d4d4d8] dark:bg-white/25" />
+                                    <span className="h-[2px] w-8/12 rounded-full bg-[var(--ds-border-strong)]" />
                                 )}
                             </div>
                         ))}
@@ -161,25 +114,25 @@ function LayoutPreviewCard({ layout, large = false }) {
             )}
             {layout === 'two-columns' && (
                 <div className="flex h-full flex-col gap-1">
-                    <div className={cn('font-bold text-[#18181b] dark:text-[#f4f4f2]', large ? 'text-[9px]' : 'text-[4.5px]')}>{__('Heading')}</div>
+                    <div className={cn('font-bold text-[var(--ds-text-primary)]', large ? 'text-[9px]' : 'text-[4.5px]')}>{__('Heading')}</div>
                     <div className="grid flex-1 grid-cols-2 gap-1.5 pt-0.5">
                         <div className="grid content-start gap-[2px]">
-                            <span className="h-[2px] w-full rounded-full bg-[#d4d4d8] dark:bg-white/25" />
-                            <span className="h-[2px] w-4/5 rounded-full bg-[#e4e4e7] dark:bg-white/15" />
-                            <span className="h-[2px] w-11/12 rounded-full bg-[#e4e4e7] dark:bg-white/15" />
+                            <span className="h-[2px] w-full rounded-full bg-[var(--ds-border-strong)]" />
+                            <span className="h-[2px] w-4/5 rounded-full bg-[var(--ds-fill-ghost-selected)]" />
+                            <span className="h-[2px] w-11/12 rounded-full bg-[var(--ds-fill-ghost-selected)]" />
                         </div>
                         <div className="grid content-start gap-[2px]">
-                            <span className="h-[2px] w-full rounded-full bg-[#d4d4d8] dark:bg-white/25" />
-                            <span className="h-[2px] w-3/4 rounded-full bg-[#e4e4e7] dark:bg-white/15" />
-                            <span className="h-[2px] w-10/12 rounded-full bg-[#e4e4e7] dark:bg-white/15" />
+                            <span className="h-[2px] w-full rounded-full bg-[var(--ds-border-strong)]" />
+                            <span className="h-[2px] w-3/4 rounded-full bg-[var(--ds-fill-ghost-selected)]" />
+                            <span className="h-[2px] w-10/12 rounded-full bg-[var(--ds-fill-ghost-selected)]" />
                         </div>
                     </div>
                 </div>
             )}
             {layout === 'image-caption' && (
                 <div className="flex h-full flex-col items-center justify-center gap-1">
-                    <div className={cn('w-7/12 flex-1 rounded-[3px] bg-[#e4e4e7] dark:bg-white/15', large ? 'my-0.5' : '')} />
-                    <div className={cn('text-center text-[#71717a] dark:text-[#a1a1aa]', large ? 'text-[5.5px]' : 'text-[3px]')}>
+                    <div className={cn('w-7/12 flex-1 rounded-[3px] bg-[var(--ds-fill-ghost-selected)]', large ? 'my-0.5' : '')} />
+                    <div className={cn('text-center text-[var(--ds-text-muted)]', large ? 'text-[5.5px]' : 'text-[3px]')}>
                         {large ? __('Caption for the image') : __('Caption')}
                     </div>
                 </div>
@@ -256,7 +209,8 @@ export function Presenter({ content, slides: legacySlides, start = 0, fullscreen
     return createPortal(
         <div
             ref={ref}
-            className="fixed inset-0 z-[70] flex flex-col items-center justify-center bg-[#0a0a0c]"
+            data-theme="dark"
+            className="fixed inset-0 z-[70] flex flex-col items-center justify-center bg-[var(--ds-surface-0)] text-[var(--ds-text-primary)]"
             data-testid="slides-presenter"
             onClick={(e) => {
                 if (e.target === e.currentTarget || e.target.closest('[data-presenter-stage]')) {
@@ -264,7 +218,7 @@ export function Presenter({ content, slides: legacySlides, start = 0, fullscreen
                 }
             }}
         >
-            <div data-presenter-stage className="w-[min(100vw,177.78vh)] shadow-2xl">
+            <div data-presenter-stage className="w-[min(100vw,177.78vh)] shadow-[var(--ds-shadow-popover)]">
                 {current ? (
                     <SlideCanvas slide={current} themeId={deck.theme} readOnly />
                 ) : (
@@ -275,20 +229,20 @@ export function Presenter({ content, slides: legacySlides, start = 0, fullscreen
             </div>
 
             {showNotes && current?.notes && (
-                <div className="absolute inset-x-6 bottom-16 mx-auto max-w-2xl rounded-xl border border-white/15 bg-black/80 px-4 py-3 text-sm text-white/90 backdrop-blur-md">
-                    <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-white/50">{__('Speaker notes')}</p>
+                <div className="absolute inset-x-6 bottom-16 mx-auto max-w-2xl rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] px-4 py-3 text-sm text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-popover)]">
+                    <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-text-muted)]">{__('Speaker notes')}</p>
                     <p className="whitespace-pre-wrap leading-relaxed">{current.notes}</p>
                 </div>
             )}
 
             <div className="group absolute inset-x-0 bottom-0 flex justify-center p-4" onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-black/70 p-1 text-white opacity-0 shadow-lg backdrop-blur-md transition-opacity duration-200 group-hover:opacity-100 focus-within:opacity-100">
+                <div className="flex items-center gap-1 rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] p-1 text-[var(--ds-text-primary)] opacity-0 shadow-[var(--ds-shadow-popover)] transition-opacity duration-200 group-hover:opacity-100 focus-within:opacity-100">
                     <button
                         type="button"
                         aria-label={__('Previous slide')}
                         disabled={index === 0}
                         onClick={() => setIndex((i) => Math.max(0, i - 1))}
-                        className="grid size-8 place-items-center rounded-lg hover:bg-white/15 disabled:opacity-40"
+                        className="grid size-8 place-items-center rounded-lg hover:bg-[var(--ds-fill-ghost-hover)] disabled:opacity-40"
                     >
                         <ChevronLeft className="size-4" />
                     </button>
@@ -298,7 +252,7 @@ export function Presenter({ content, slides: legacySlides, start = 0, fullscreen
                         aria-label={__('Next slide')}
                         disabled={index >= last}
                         onClick={() => setIndex((i) => Math.min(last, i + 1))}
-                        className="grid size-8 place-items-center rounded-lg hover:bg-white/15 disabled:opacity-40"
+                        className="grid size-8 place-items-center rounded-lg hover:bg-[var(--ds-fill-ghost-hover)] disabled:opacity-40"
                     >
                         <ChevronRight className="size-4" />
                     </button>
@@ -307,7 +261,7 @@ export function Presenter({ content, slides: legacySlides, start = 0, fullscreen
                             type="button"
                             aria-label={__('Speaker notes')}
                             onClick={() => setShowNotes((v) => !v)}
-                            className={cn('grid size-8 place-items-center rounded-lg hover:bg-white/15', showNotes && 'bg-white/20')}
+                            className={cn('grid size-8 place-items-center rounded-lg hover:bg-[var(--ds-fill-ghost-hover)]', showNotes && 'bg-[var(--ds-fill-ghost-selected)]')}
                         >
                             <StickyNote className="size-4" />
                         </button>
@@ -316,7 +270,7 @@ export function Presenter({ content, slides: legacySlides, start = 0, fullscreen
                         type="button"
                         aria-label={__('Close')}
                         onClick={onClose}
-                        className="grid size-8 place-items-center rounded-lg hover:bg-white/15"
+                        className="grid size-8 place-items-center rounded-lg hover:bg-[var(--ds-fill-ghost-hover)]"
                     >
                         <X className="size-4" />
                     </button>
@@ -370,13 +324,13 @@ export function SlidesView({ content, onPresentSlide = null }) {
             {deck.slides.map((slide, i) => (
                 <div key={slide.id || i} className="group flex items-start gap-3">
                     <span className="w-6 shrink-0 pt-1.5 text-right text-xs tabular-nums text-label-3">{i + 1}</span>
-                    <div className="relative flex-1 overflow-hidden rounded-xl border border-hairline shadow-[0_4px_20px_-6px_rgba(17,17,19,0.12)]">
+                    <div className="relative flex-1 overflow-hidden rounded-[var(--ds-radius-card)] border border-[var(--ds-border-tile)] shadow-[var(--ds-shadow-tile)]">
                         <SlideCanvas slide={slide} themeId={deck.theme} readOnly />
                         {onPresentSlide && (
                             <button
                                 type="button"
                                 onClick={() => onPresentSlide(i)}
-                                className="absolute right-3 top-3 inline-flex h-7 items-center gap-1 rounded-lg bg-black/65 px-2.5 text-xs font-medium text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100"
+                                className="absolute right-3 top-3 inline-flex h-7 items-center gap-1 rounded-[var(--ds-radius-base)] bg-[var(--ds-surface-popover)] px-2.5 text-xs font-medium text-[var(--ds-text-primary)] opacity-0 shadow-[var(--ds-shadow-tile-more)] transition-opacity group-hover:opacity-100"
                             >
                                 <Play className="size-3" />{__('Present')}
                             </button>
@@ -1500,7 +1454,7 @@ export function SlidesEditor({
                                     data-testid="slides-view-menu"
                                     className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 data-[state=open]:text-label-1"
                                 >
-                                    <span>{__('View')}</span>
+                                    <span>{__('Display')}</span>
                                     <ChevronDown className="size-3.5 text-label-3" />
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="start" className="w-auto min-w-[235px]">
@@ -1528,9 +1482,9 @@ export function SlidesEditor({
                                     type="button"
                                     onClick={() => addSlideWithLayout(layoutKey, 0)}
                                     data-testid={`slides-starter-${layoutKey}`}
-                                    className="group flex flex-col items-center gap-2.5 text-center focus-visible:outline-none"
+                                    className="group -m-1.5 flex flex-col items-center gap-2.5 rounded-[var(--ds-radius-tile-halo)] p-1.5 text-center transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-tile-halo-hover)] focus-visible:outline-none"
                                 >
-                                    <div className="w-full rounded-xl border border-stroke bg-surface p-1 shadow-xs transition-all duration-150 group-hover:-translate-y-0.5 group-hover:border-primary/70 group-hover:shadow-md group-focus-visible:ring-2 group-focus-visible:ring-primary">
+                                    <div className="w-full rounded-[var(--ds-radius-tile)] border border-[var(--ds-border-tile)] bg-[var(--ds-surface-2)] p-1 shadow-[var(--ds-shadow-card-flat)] transition-colors duration-[var(--ds-dur-hover)] group-hover:border-[var(--ds-border-strong)] group-focus-visible:ring-2 group-focus-visible:ring-primary">
                                         <LayoutPreviewCard layout={layoutKey} large />
                                     </div>
                                     <span className="text-xs font-medium text-label-2 transition-colors group-hover:text-label-1">
@@ -1548,9 +1502,9 @@ export function SlidesEditor({
                                 onClick={onToggleAi}
                                 data-testid="slides-empty-ask-ai"
                                 className={cn(
-                                    'inline-flex h-9 items-center gap-2 rounded-xl border px-4 text-xs font-medium shadow-xs transition-colors',
+                                    'inline-flex h-9 items-center gap-2 rounded-xl border px-4 text-xs font-medium transition-colors',
                                     aiOpen
-                                        ? 'border-primary bg-primary text-white hover:bg-primary/90'
+                                        ? 'border-primary bg-primary text-[var(--ds-on-brand)] hover:bg-brand-emphasized'
                                         : 'border-stroke bg-surface text-label-1 hover:bg-fill-1',
                                 )}
                             >
@@ -1578,7 +1532,7 @@ export function SlidesEditor({
                             data-testid="slides-view-menu"
                             className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 data-[state=open]:text-label-1"
                         >
-                            <span>{__('View')}</span>
+                            <span>{__('Display')}</span>
                             <ChevronDown className="size-3.5 text-label-3" />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="start" className="w-auto min-w-[235px]">
@@ -1675,7 +1629,7 @@ export function SlidesEditor({
                                         className={cn(
                                             'inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-medium transition-all',
                                             layoutMenuMode === 'add'
-                                                ? 'bg-surface text-label-1 shadow-2xs ring-1 ring-black/[0.06] dark:ring-white/[0.08]'
+                                                ? 'bg-surface-2 text-label-1 shadow-[var(--ds-shadow-tile)]'
                                                 : 'text-label-3 hover:text-label-1',
                                         )}
                                     >
@@ -1692,7 +1646,7 @@ export function SlidesEditor({
                                         className={cn(
                                             'inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-medium transition-all disabled:opacity-40',
                                             layoutMenuMode === 'transform'
-                                                ? 'bg-surface text-label-1 shadow-2xs ring-1 ring-black/[0.06] dark:ring-white/[0.08]'
+                                                ? 'bg-surface-2 text-label-1 shadow-[var(--ds-shadow-tile)]'
                                                 : 'text-label-3 hover:text-label-1',
                                         )}
                                     >
@@ -1743,27 +1697,27 @@ export function SlidesEditor({
                                                 className="group flex flex-col items-center gap-1.5 text-center focus-visible:outline-none"
                                             >
                                                 <div className={cn(
-                                                    'relative w-full rounded-lg border p-0.5 transition-all',
+                                                    'relative w-full rounded-lg border p-0.5 transition-colors',
                                                     isCurrent
-                                                        ? 'border-primary ring-2 ring-primary/35 shadow-xs'
-                                                        : 'border-stroke/85 group-hover:border-primary/70 group-hover:shadow-xs group-focus-visible:ring-2 group-focus-visible:ring-primary',
+                                                        ? 'border-primary ring-2 ring-primary/35'
+                                                        : 'border-[var(--ds-border-tile)] group-hover:border-[var(--ds-border-strong)] group-focus-visible:ring-2 group-focus-visible:ring-primary',
                                                 )}>
                                                     <LayoutPreviewCard layout={layoutKey} />
                                                     {isTransform ? (
                                                         isCurrent ? (
                                                             <span
                                                                 aria-label={__('Current')}
-                                                                className="pointer-events-none absolute right-1 top-1 grid size-4 place-items-center rounded-full bg-primary text-white shadow-2xs"
+                                                                className="pointer-events-none absolute right-1 top-1 grid size-4 place-items-center rounded-full bg-primary text-[var(--ds-on-brand)]"
                                                             >
                                                                 <Check className="size-2.5 stroke-[3]" />
                                                             </span>
                                                         ) : (
-                                                            <span className="pointer-events-none absolute right-1 top-1 grid size-4 place-items-center rounded-full bg-label-1/85 text-surface opacity-0 shadow-2xs transition-opacity group-hover:opacity-100">
+                                                            <span className="pointer-events-none absolute right-1 top-1 grid size-4 place-items-center rounded-full bg-label-1/85 text-surface opacity-0 transition-opacity group-hover:opacity-100">
                                                                 <Repeat className="size-2.5" />
                                                             </span>
                                                         )
                                                     ) : (
-                                                        <span className="pointer-events-none absolute right-1 top-1 grid size-4 place-items-center rounded-full bg-primary text-white opacity-0 shadow-2xs transition-opacity group-hover:opacity-100">
+                                                        <span className="pointer-events-none absolute right-1 top-1 grid size-4 place-items-center rounded-full bg-primary text-[var(--ds-on-brand)] opacity-0 transition-opacity group-hover:opacity-100">
                                                             <Plus className="size-2.5 stroke-[3]" />
                                                         </span>
                                                     )}
@@ -1806,7 +1760,7 @@ export function SlidesEditor({
                                     setDropSlideIdx(null);
                                 }}
                                 className={cn(
-                                    'group relative flex flex-col gap-1.5 rounded-xl p-1.5 transition-all',
+                                    'group relative flex flex-col gap-1.5 rounded-[var(--ds-radius-tile-halo)] p-1.5 transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-tile-halo-hover)]',
                                     dropSlideIdx === idx && 'ring-2 ring-primary/60',
                                 )}
                             >
@@ -1814,7 +1768,7 @@ export function SlidesEditor({
                                     type="button"
                                     onClick={() => { selectSlide(idx); setViewMode('filmstrip'); }}
                                     className={cn(
-                                        'overflow-hidden rounded-lg border border-hairline shadow-xs transition-all hover:shadow-md',
+                                        'overflow-hidden rounded-[var(--ds-radius-tile)] border border-[var(--ds-border-tile)] shadow-[var(--ds-shadow-card-flat)] transition-colors hover:border-[var(--ds-border-strong)]',
                                         idx === activeIndex && 'ring-2 ring-primary',
                                     )}
                                 >
@@ -1864,7 +1818,7 @@ export function SlidesEditor({
                                     setDropSlideIdx(null);
                                 }}
                                 className={cn(
-                                    'group relative flex items-start gap-1.5 rounded-lg p-0.5 transition-colors',
+                                    'group relative flex items-start gap-1.5 rounded-lg p-0.5 transition-colors hover:bg-[var(--ds-tile-halo-hover)]',
                                     dropSlideIdx === idx && 'bg-primary/10',
                                 )}
                             >
@@ -1880,10 +1834,10 @@ export function SlidesEditor({
                                     aria-current={idx === activeIndex}
                                     aria-label={__('Slide :n', { n: idx + 1 })}
                                     className={cn(
-                                        'flex-1 overflow-hidden rounded-md border bg-white shadow-2xs transition-all',
+                                        'flex-1 overflow-hidden rounded-md border bg-[var(--ds-surface-2)] shadow-[var(--ds-shadow-card-flat)] transition-colors',
                                         idx === activeIndex
                                             ? 'border-primary ring-2 ring-primary/80'
-                                            : 'border-hairline hover:border-stroke',
+                                            : 'border-[var(--ds-border-tile)] hover:border-[var(--ds-border-strong)]',
                                     )}
                                 >
                                     <div className="pointer-events-none">
@@ -1899,7 +1853,7 @@ export function SlidesEditor({
                                 >
                                     <DropdownMenuTrigger
                                         aria-label={__('Slide actions')}
-                                        className="absolute right-1.5 top-1.5 grid size-5 place-items-center rounded bg-black/60 text-white opacity-0 transition-opacity hover:bg-black/80 group-hover:opacity-100 data-[state=open]:opacity-100"
+                                        className="absolute right-1.5 top-1.5 grid size-5 place-items-center rounded-[var(--ds-radius-xs)] bg-[var(--ds-surface-popover)] text-[var(--ds-text-primary)] opacity-0 shadow-[var(--ds-shadow-tile-more)] transition-opacity group-hover:opacity-100 data-[state=open]:opacity-100"
                                     >
                                         <MoreHorizontal className="size-3" />
                                     </DropdownMenuTrigger>
@@ -1997,7 +1951,7 @@ export function SlidesEditor({
                                             width: Math.round(stageSize.w * effectiveZoom),
                                             height: Math.round(stageSize.h * effectiveZoom),
                                         }}
-                                        className="overflow-hidden rounded-xl shadow-[0_2px_10px_-2px_rgba(0,0,0,0.06)] ring-1 ring-black/[0.07] transition-[width,height] duration-75 ease-out dark:ring-white/[0.12]"
+                                        className="overflow-hidden rounded-[var(--ds-radius-card)] border border-[var(--ds-border-tile)] shadow-[var(--ds-shadow-tile)] transition-[width,height] duration-75 ease-out"
                                     >
                                         <SlideCanvas
                                             slide={activeSlide}
@@ -2049,7 +2003,7 @@ export function SlidesEditor({
                         {/* FLOATING BOTTOM INSERT DOCK (floats cleanly over the canvas — zero footer band!) */}
                         <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-4">
                             <div
-                                className="pointer-events-auto inline-flex items-center gap-0.5 rounded-xl border border-stroke bg-surface/95 p-1 shadow-float backdrop-blur-md"
+                                className="pointer-events-auto inline-flex items-center gap-0.5 rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] p-1 shadow-[var(--ds-shadow-popover)]"
                                 role="toolbar"
                                 aria-label={__('Insert into slide')}
                                 data-testid="slides-insert-dock"
@@ -2201,7 +2155,7 @@ export function SlidesEditor({
                                             aria-label={__('Generate visual diagram')}
                                             data-testid="slides-insert-visual"
                                             onClick={() => openVisualStudioForSlide({ autoGenerate: false })}
-                                            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-blue-600 transition-colors hover:bg-blue-500/10 dark:text-blue-400"
+                                            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-[var(--ds-brand)] transition-colors hover:bg-[var(--ds-tint-orange-bg)]"
                                         >
                                             <Zap className="size-3.5 fill-current" />
                                             <span className="hidden sm:inline">{__('Visual')}</span>
@@ -2220,8 +2174,8 @@ export function SlidesEditor({
                                             className={cn(
                                                 'inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-medium transition-colors',
                                                 aiOpen
-                                                    ? 'bg-primary text-white hover:bg-primary/90'
-                                                    : 'bg-fill-2 text-label-1 hover:bg-fill-3',
+                                                    ? 'bg-primary text-[var(--ds-on-brand)] hover:bg-brand-emphasized'
+                                                    : 'bg-fill-2 text-label-1 hover:bg-fill-2-hover',
                                             )}
                                         >
                                             <Sparkles className="size-3.5" />

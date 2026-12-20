@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, CircleCheck, Pencil, Send, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { IconArrowLeft as ArrowLeft, IconArrowRight as ArrowRight, IconCheck as Check, IconCircleCheck as CircleCheck, IconPencil as Pencil, IconSend as Send, IconAdjustmentsHorizontal as SlidersHorizontal, IconSparkles as Sparkles } from '@tabler/icons-react';
 import { cn } from '../lib';
 import { Button } from '../ui/button';
 import { Tooltip } from '../ui/tooltip';

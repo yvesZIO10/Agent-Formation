@@ -1,27 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import {
-    Brain,
-    Check,
-    ChevronDown,
-    FileText,
-    Files,
-    Folder,
-    FolderPlus,
-    Lock,
-    MoreHorizontal,
-    Pencil,
-    Pin,
-    PinOff,
-    Search,
-    Trash2,
-} from 'lucide-react';
+import { IconBrain as Brain, IconCheck as Check, IconChevronDown as ChevronDown, IconFileText as FileText, IconFiles as Files, IconFolder as Folder, IconFolderPlus as FolderPlus, IconLock as Lock, IconDots as MoreHorizontal, IconPencil as Pencil, IconPin as Pin, IconPinnedOff as PinOff, IconSearch as Search, IconTrash as Trash2 } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { Forbidden, Loading, PageHeader } from '../common';
 import { api, canSeeTeams, cn, humanError, upload, useResource } from '../lib';
 import { THREAD_DRAG_MIME, ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
 import { Button } from '../ui/button';
+import { ChatHeader } from '../ui/chat-primitives';
 import { Dialog, DialogContent } from '../ui/dialog';
 import {
     DropdownMenu,
@@ -558,57 +544,60 @@ function FolderPageInner() {
             }}
             onDrop={handleThreadDrop}
         >
-            {/* Minimal top breadcrumb bar matching Claude Projects */}
-            <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-hairline px-3 sm:px-5">
-                <div className="flex min-w-0 items-center gap-1.5 text-sm">
-                    <UnfoldSidebar />
-                    <span className="text-label-3">{__('Folders')}</span>
-                    <span className="text-label-4">/</span>
-                    <DropdownMenu>
-                        <DropdownMenuTrigger
-                            className="inline-flex h-8 max-w-[260px] items-center gap-1 rounded-lg px-2 font-medium text-label-1 transition-colors hover:bg-fill-1"
-                            data-testid="folder-switcher"
-                        >
-                            <span className="truncate">{folder.name}</span>
-                            <ChevronDown className="size-3.5 shrink-0 text-label-3" />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start" className="w-60">
-                            <DropdownMenuLabel>{__('Folders')}</DropdownMenuLabel>
-                            {folders.map((f) => (
-                                <DropdownMenuItem key={f.id} onSelect={() => navigate(`/app/chat/folders/${f.id}`)}>
-                                    <Folder className="size-4 text-label-3" />
-                                    <span className="truncate">{f.name}</span>
-                                    {f.id === folder.id && <Check className="ml-auto size-3.5 text-primary" />}
+            {/* Floating 48px breadcrumb header with 76px progressive feather (zero hard border-b) */}
+            <ChatHeader
+                left={(
+                    <div className="flex min-w-0 items-center gap-1.5 text-sm">
+                        <UnfoldSidebar />
+                        <span className="text-label-3">{__('Folders')}</span>
+                        <span className="text-label-4">/</span>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger
+                                className="inline-flex h-8 max-w-[260px] items-center gap-1 rounded-lg px-2 font-medium text-label-1 transition-colors hover:bg-fill-1"
+                                data-testid="folder-switcher"
+                            >
+                                <span className="truncate">{folder.name}</span>
+                                <ChevronDown className="size-3.5 shrink-0 text-label-3" stroke={1.5} />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start" className="w-60">
+                                <DropdownMenuLabel>{__('Folders')}</DropdownMenuLabel>
+                                {folders.map((f) => (
+                                    <DropdownMenuItem key={f.id} onSelect={() => navigate(`/app/chat/folders/${f.id}`)}>
+                                        <Folder className="size-4 text-label-3" stroke={1.5} />
+                                        <span className="truncate">{f.name}</span>
+                                        {f.id === folder.id && <Check className="ml-auto size-3.5 text-primary" stroke={1.5} />}
+                                    </DropdownMenuItem>
+                                ))}
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onSelect={() => { setNewFolderName(''); setCreatingFolder(true); }}>
+                                    <FolderPlus stroke={1.5} />{__('New folder')}
                                 </DropdownMenuItem>
-                            ))}
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem onSelect={() => { setNewFolderName(''); setCreatingFolder(true); }}>
-                                <FolderPlus />{__('New folder')}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => { setRenameValue(folder.name); setRenaming(true); }}>
-                                <Pencil />{__('Rename')}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem destructive onSelect={() => setDeleting(true)}>
-                                <Trash2 />{__('Delete the folder')}
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </div>
-
-                <div className="flex items-center gap-1">
-                    <IconButton size="sm" label={__('Search')} onClick={openSearch}>
-                        <Search />
-                    </IconButton>
-                    <IconButton
-                        size="sm"
-                        label={folder.pinned ? __('Unpin') : __('Pin to the top')}
-                        onClick={togglePin}
-                        data-testid="folder-pin-btn"
-                    >
-                        {folder.pinned ? <PinOff className="text-primary" /> : <Pin />}
-                    </IconButton>
-                </div>
-            </header>
+                                <DropdownMenuItem onSelect={() => { setRenameValue(folder.name); setRenaming(true); }}>
+                                    <Pencil stroke={1.5} />{__('Rename')}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem destructive onSelect={() => setDeleting(true)}>
+                                    <Trash2 stroke={1.5} />{__('Delete the folder')}
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
+                )}
+                right={(
+                    <>
+                        <IconButton size="sm" label={__('Search')} onClick={openSearch}>
+                            <Search stroke={1.5} />
+                        </IconButton>
+                        <IconButton
+                            size="sm"
+                            label={folder.pinned ? __('Unpin') : __('Pin to the top')}
+                            onClick={togglePin}
+                            data-testid="folder-pin-btn"
+                        >
+                            {folder.pinned ? <PinOff className="text-primary" stroke={1.5} /> : <Pin stroke={1.5} />}
+                        </IconButton>
+                    </>
+                )}
+            />
 
             {/* 2-column Claude-inspired Folder Workspace with FULL Creator Composer */}
             <div className="chat-scroll min-h-0 flex-1 overflow-y-auto">
@@ -728,12 +717,12 @@ function FolderPageInner() {
 
                     {/* Right rail: Orchestrator card + Instructions / Context / Memory */}
                     <aside className="flex flex-col gap-6 lg:pt-14">
-                        <div className="rounded-2xl border border-hairline bg-fill-1/70 p-5">
+                        <div className="rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-0)] p-5 shadow-[var(--ds-shadow-card-flat)]">
                             <div className="flex flex-wrap items-center gap-2">
                                 <h2 className="text-[14.5px] font-semibold leading-snug text-label-1">
                                     {__('Orchestrate this folder')}
                                 </h2>
-                                <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] font-medium text-sky-700 dark:text-sky-300">
+                                <span className="rounded-full bg-[var(--ds-tint-blue-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--ds-tint-blue-fg)]">
                                     {__('New')}
                                 </span>
                             </div>
@@ -817,7 +806,7 @@ function FolderPageInner() {
                                     data-testid="folder-memory-btn"
                                     className="rounded-md px-2 py-1 text-xs font-medium text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
                                 >
-                                    {__('View')}
+                                    {__('See')}
                                 </button>
                             </div>
                         </div>
@@ -833,11 +822,11 @@ function FolderPageInner() {
             {zoomFile && (
                 <button
                     type="button"
-                    className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-6"
+                    className="fixed inset-0 z-50 grid place-items-center bg-[var(--ds-scrim)] p-6"
                     onClick={() => setZoomFile(null)}
                     aria-label={__('Close')}
                 >
-                    <img src={zoomFile.preview || zoomFile.url} alt={zoomFile.name} className="max-h-full max-w-full rounded-lg" />
+                    <img src={zoomFile.preview || zoomFile.url} alt={zoomFile.name} className="max-h-full max-w-full rounded-[var(--ds-radius-card)] shadow-[var(--ds-shadow-popover)]" />
                 </button>
             )}
 

@@ -1,10 +1,11 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, Award, BookOpen, Calendar, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, Clock, Download, ExternalLink, Eye, File, FileText, FileVideo, GraduationCap, Headphones, Link2, ListChecks, ListOrdered, ListVideo, Lock, Maximize2, MessageSquare, Mic, Minimize2, MousePointerClick, Paperclip, Radio, Sparkles, StickyNote, X } from 'lucide-react';
+import { IconAlertTriangle as AlertTriangle, IconArrowLeft as ArrowLeft, IconAward as Award, IconBook as BookOpen, IconCalendar as Calendar, IconCheck as Check, IconCircleCheck as CheckCircle2, IconChevronLeft as ChevronLeft, IconChevronRight as ChevronRight, IconMovie as Clapperboard, IconClock as Clock, IconDownload as Download, IconExternalLink as ExternalLink, IconEye as Eye, IconFile as File, IconFileText as FileText, IconVideo as FileVideo, IconSchool as GraduationCap, IconHeadphones as Headphones, IconLink as Link2, IconChecklist as ListChecks, IconListNumbers as ListOrdered, IconPlaylist as ListVideo, IconLock as Lock, IconArrowsMaximize as Maximize2, IconMessage as MessageSquare, IconMicrophone as Mic, IconArrowsMinimize as Minimize2, IconClick as MousePointerClick, IconPaperclip as Paperclip, IconRadio as Radio, IconSparkles as Sparkles, IconNote as StickyNote, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
 import { Forbidden, LoadError, Loading } from '../common';
+import { FadeScrollView } from '../components/ui/Surfaces';
 import { api, canSeeTeams, cn, humanError, instantOf, useResource } from '../lib';
 import { UnfoldSidebar, useSession } from '../shell';
 import { Button } from '../ui/button';
@@ -112,27 +113,27 @@ function Programme({ course, lessons, current, onOpen, progress, embedded = fals
     if (embedded) {
         return (
             <nav aria-label={__('Programme')} className="flex min-h-0 flex-1 flex-col">
-                <div className="border-b border-hairline px-4 py-3">
+                <div className="px-4 pt-3 pb-2">
                     <h2 className="font-sans text-sm font-semibold">{__('Course content')}</h2>
                     <p className="text-xs text-label-3">{sectionLine(lessons)}</p>
                     {progress && <Done lessons={lessons} progress={progress} />}
                 </div>
-                <div ref={list} className="chat-scroll min-h-0 flex-1 overflow-y-auto">
+                <FadeScrollView ref={list} surfaceColor="var(--ds-surface-1)" containerClassName="min-h-0 flex-1">
                     <Sections course={course} lessons={lessons} current={current} onOpen={onOpen} progress={progress} />
-                </div>
+                </FadeScrollView>
             </nav>
         );
     }
     return (
-        <nav aria-label={__('Programme')} className="self-start overflow-hidden rounded-xl border border-stroke bg-surface lg:sticky lg:top-20">
-            <div className="border-b border-hairline px-4 py-3">
+        <nav aria-label={__('Programme')} className="self-start overflow-hidden rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] shadow-[var(--ds-shadow-card-flat)] lg:sticky lg:top-20">
+            <div className="px-4 pt-3.5 pb-2">
                 <h2 className="font-sans text-sm font-semibold">{__('Course content')}</h2>
                 <p className="text-xs text-label-3">{sectionLine(lessons)}</p>
                 {progress && <Done lessons={lessons} progress={progress} />}
             </div>
-            <div ref={list} className="chat-scroll max-h-[calc(100dvh-11rem)] overflow-y-auto">
+            <FadeScrollView ref={list} surfaceColor="var(--ds-surface-1)" className="max-h-[calc(100dvh-11rem)]">
                 <Sections course={course} lessons={lessons} current={current} onOpen={onOpen} progress={progress} />
-            </div>
+            </FadeScrollView>
         </nav>
     );
 }
@@ -421,7 +422,7 @@ function ChapteredVideoEmbed({ lesson }) {
                 title={lesson.title}
                 allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
                 allowFullScreen
-                className="aspect-video w-full rounded-xl border-0 bg-black shadow-xs"
+                className="aspect-video w-full rounded-[var(--ds-radius-card)] border-0 bg-[var(--ds-surface-0)] shadow-[var(--ds-shadow-card-flat)]"
             />
             {chapters.length > 0 && (
                 <div className="grid gap-2 rounded-xl border border-hairline bg-surface p-3.5" data-testid="embed-chapter-list">
@@ -523,7 +524,7 @@ function LessonContent({ lesson, courseId, workspace, base, startAt = 0, onTime,
                         title={lesson.title}
                         sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
                         referrerPolicy="no-referrer"
-                        className="h-[70dvh] w-full rounded-md border border-separator bg-white"
+                        className="h-[70dvh] w-full rounded-[var(--ds-radius-base)] border border-[var(--ds-border)] bg-[var(--ds-surface-2)]"
                     />
                     <a href={lesson.url} target="_blank" rel="noopener noreferrer" className={cn(badgeLink, 'justify-self-start')}>
                         <ExternalLink className="size-3" />{__('If the page stays blank, open it in a new tab')}
@@ -540,12 +541,12 @@ function LessonContent({ lesson, courseId, workspace, base, startAt = 0, onTime,
             return <WebinarLessonView lesson={lesson} courseId={courseId} base={base} onCourseUpdated={onCourseUpdated} preview={preview} onSale={onSale} />;
         case 'planned':
             return (
-                <div className="grid gap-2 rounded-xl border border-warning/30 bg-warning/10 p-6 text-sm">
-                    <p className="flex items-center gap-2 font-medium text-label-1">
-                        <Clock className="size-4 text-warning" aria-hidden />
+                <div className="grid gap-2 rounded-[var(--ds-radius-card)] border border-[color-mix(in_srgb,var(--ds-yellow)_35%,transparent)] bg-[var(--ds-yellow-bg)] p-6 text-sm">
+                    <p className="flex items-center gap-2 font-medium text-[var(--ds-text-primary)]">
+                        <Clock className="size-4 text-[var(--ds-yellow)]" stroke={1.5} aria-hidden />
                         {__('Leçon à produire')}
                     </p>
-                    <p className="text-label-2">{lesson.brief || __('Cette leçon fait partie du programme et reste à produire avant la publication.')}</p>
+                    <p className="text-[var(--ds-text-secondary)]">{lesson.brief || __('Cette leçon fait partie du programme et reste à produire avant la publication.')}</p>
                 </div>
             );
         default:
@@ -761,8 +762,8 @@ function RailResizeHandle({ resizing, onPointerDown, onDoubleClick, onStep }) {
                 />
                 <span
                     className={cn(
-                        'pointer-events-none absolute top-1/2 flex h-10 w-1.5 -translate-y-1/2 flex-col items-center justify-center gap-1 rounded-full border border-stroke bg-surface shadow-xs transition-opacity duration-150',
-                        resizing ? 'opacity-100 border-primary/50' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100',
+                        'pointer-events-none absolute top-1/2 flex h-10 w-1.5 -translate-y-1/2 flex-col items-center justify-center gap-1 rounded-full bg-[var(--ds-surface-popover)] shadow-[var(--ds-shadow-panel-sm)] transition-opacity duration-150',
+                        resizing ? 'opacity-100 ring-1 ring-[var(--ds-brand)]' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100',
                     )}
                     aria-hidden
                 >
@@ -1094,19 +1095,19 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
     });
 
     const railTabs = (
-        <div role="tablist" aria-label={__('Side panel')} className="inline-flex items-center gap-0.5 rounded-lg bg-fill-1 p-0.5">
+        <div role="tablist" aria-label={__('Side panel')} className="inline-flex items-center gap-0.5 rounded-[var(--ds-radius-base)] bg-[var(--ds-fill-secondary)] p-0.5">
             <button
                 type="button"
                 role="tab"
                 aria-selected={railTab === 'assistant'}
                 onClick={() => setRailTab('assistant')}
                 className={cn(
-                    'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors',
-                    railTab === 'assistant' ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.06)]' : 'text-label-2 hover:text-label-1',
+                    'inline-flex h-7 items-center gap-1.5 rounded-[var(--ds-radius-xs)] px-2.5 text-xs font-medium transition-colors',
+                    railTab === 'assistant' ? 'bg-[var(--ds-surface-2)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)]' : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                 )}
                 data-testid="rail-tab-assistant"
             >
-                <Sparkles className="size-3.5 text-primary" aria-hidden />
+                <Sparkles className="size-3.5 text-primary" stroke={1.5} aria-hidden />
                 {__('Assistant')}
             </button>
             <button
@@ -1115,12 +1116,12 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                 aria-selected={railTab === 'programme'}
                 onClick={() => setRailTab('programme')}
                 className={cn(
-                    'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors',
-                    railTab === 'programme' ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.06)]' : 'text-label-2 hover:text-label-1',
+                    'inline-flex h-7 items-center gap-1.5 rounded-[var(--ds-radius-xs)] px-2.5 text-xs font-medium transition-colors',
+                    railTab === 'programme' ? 'bg-[var(--ds-surface-2)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)]' : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                 )}
                 data-testid="rail-tab-programme"
             >
-                <ListOrdered className="size-3.5" aria-hidden />
+                <ListOrdered className="size-3.5" stroke={1.5} aria-hidden />
                 {__('Programme')}
             </button>
         </div>
@@ -1363,7 +1364,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                     />
                 </div>
                 <div className={cn('flex min-h-0 flex-1 flex-col', railTab !== 'programme' && 'hidden')}>
-                    <ChatHeader left={railTabs} right={railHeaderActions} bordered compact />
+                    <ChatHeader left={railTabs} right={railHeaderActions} compact />
                     <div className="chat-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
                         <Programme course={course} lessons={lessons} current={lesson.id} onOpen={openLesson} progress={progress} embedded />
                         {onRecord && community && (

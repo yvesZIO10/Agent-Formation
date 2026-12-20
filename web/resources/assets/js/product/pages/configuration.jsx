@@ -1,5 +1,5 @@
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Lock } from 'lucide-react';
+import { IconLock as Lock } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { canFollow, canManage, canSeeTeams } from '../lib';
 import { useSession } from '../shell';
@@ -41,7 +41,7 @@ export function ConfigurationLayout() {
     };
     return (
         <>
-            <div className="mb-6 grid gap-3">
+            <div className="mb-6 grid min-w-0 grid-cols-1 gap-3">
                 <p className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1" style={{ fontFamily: 'var(--font-editorial)' }}>Configuration</p>
                 <ArtifactSubToolbar
                     tabs={tabs.map((t) => {

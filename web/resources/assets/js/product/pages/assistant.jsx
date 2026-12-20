@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import {
-    AlignLeft, AudioLines, BookOpen, Check, ChevronDown, Clapperboard, ClipboardList, Download, FileText, HelpCircle, History, ListChecks, PlayCircle, Plus, Sparkles,
-} from 'lucide-react';
+import { IconAlignLeft as AlignLeft, IconWaveSine as AudioLines, IconBook as BookOpen, IconCheck as Check, IconChevronDown as ChevronDown, IconMovie as Clapperboard, IconClipboardList as ClipboardList, IconDownload as Download, IconFileText as FileText, IconHelpCircle as HelpCircle, IconHistory as History, IconChecklist as ListChecks, IconPlayerPlay as PlayCircle, IconPlus as Plus, IconSparkles as Sparkles } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { getCsrfToken } from '../../helpers';
 import { LoadError, Loading } from '../common';
@@ -125,15 +123,23 @@ function SourceCard({ n, source, here, linkOf }) {
         : <Link to={linkOf(source)} className={style}>{body}</Link>;
 }
 
+/** Keep French guillemets attached to their adjacent word so `»` never wraps orphaned onto a new line. */
+const fixGuillemets = (text) => String(text ?? '').replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»');
+
 /** Generates contextual YouTube-Gemini-style starter prompts tailored to the open lesson, course, or catalogue. */
 function buildStarters({ course, lesson, courses }) {
+    const normalize = (items) => items.map((item) => ({
+        ...item,
+        label: fixGuillemets(item.label),
+        prompt: fixGuillemets(item.prompt),
+    }));
     if (lesson && course) {
-        return [
+        return normalize([
             { key: 'summarize-lesson', icon: AlignLeft, label: __('Summarize this lesson'), prompt: __('Summarize the key takeaways of the lesson “:lesson”.', { lesson: lesson.title }) },
             { key: 'key-steps', icon: ListChecks, label: __('What are the key steps?'), prompt: __('What are the main steps explained in “:lesson”?', { lesson: lesson.title }) },
             { key: 'explain-lesson', icon: HelpCircle, label: __('Explain “:lesson” simply', { lesson: lesson.title }), prompt: __('Explain “:lesson” simply with concrete steps.', { lesson: lesson.title }) },
             { key: 'course-takeaways', icon: BookOpen, label: __('Key takeaways from this course'), prompt: __('What are the key points to remember from “:course”?', { course: course.title }) },
-        ];
+        ]);
     }
     if (course) {
         const lessons = (course.sections || []).flatMap((s) => s.lessons || []).filter((l) => l.type !== 'quiz');
@@ -147,21 +153,21 @@ function buildStarters({ course, lesson, courses }) {
         if (lessons[0]) {
             items.push({ key: 'lesson-0', icon: HelpCircle, label: __('Explain “:lesson”', { lesson: lessons[0].title }), prompt: __('What does the lesson “:lesson” cover?', { lesson: lessons[0].title }) });
         }
-        return items.slice(0, 4);
+        return normalize(items.slice(0, 4));
     }
     const list = Array.isArray(courses) ? courses : [];
     if (list.length > 0) {
-        return list.slice(0, 4).map((c, idx) => ({
+        return normalize(list.slice(0, 4).map((c, idx) => ({
             key: `course-${c.id}`,
             icon: idx === 0 ? AlignLeft : idx === 1 ? ListChecks : idx === 2 ? PlayCircle : HelpCircle,
             label: __('Summarize “:course”', { course: c.title }),
             prompt: __('Summarize the key steps and takeaways from “:course”.', { course: c.title }),
-        }));
+        })));
     }
-    return [
+    return normalize([
         { key: 'invoice', icon: HelpCircle, label: __('How do I cancel an invoice already validated?'), prompt: __('How do I cancel an invoice already validated?') },
         { key: 'procedures', icon: ListChecks, label: __('What are the key procedures in our courses?'), prompt: __('What are the key procedures covered in our company courses?') },
-    ];
+    ]);
 }
 
 /** Contextual follow-ups shown below the latest answered message (same Perplexity-style primitive as Creator Chat). */

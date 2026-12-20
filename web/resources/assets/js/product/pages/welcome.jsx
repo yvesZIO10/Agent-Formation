@@ -15,7 +15,7 @@ import { LandingFooter } from './welcome/LandingFooter';
 import { ConverseComparison } from './welcome/ConverseComparison';
 import { HatchDivider } from './welcome/ConversePrimitives';
 import { ConverseFinalCta } from './welcome/ConverseFinalCta';
-import { Award, BookOpen, FileText, Film, GraduationCap, LifeBuoy, Radio, RefreshCw, Smartphone, Sparkles, Users, Waypoints } from 'lucide-react';
+import { IconAward as Award, IconBook as BookOpen, IconFileText as FileText, IconMovie as Film, IconSchool as GraduationCap, IconLifebuoy as LifeBuoy, IconRadio as Radio, IconRefresh as RefreshCw, IconDeviceMobile as Smartphone, IconSparkles as Sparkles, IconUsers as Users, IconRoute as Waypoints } from '@tabler/icons-react';
 import { modulePages, modulePath } from './modules/content';
 import { solutionPages, solutionPath } from './solutions/content';
 

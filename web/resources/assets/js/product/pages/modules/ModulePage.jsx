@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { ArrowRight, Check, X } from 'lucide-react';
+import { IconArrowRight as ArrowRight, IconCheck as Check, IconX as X } from '@tabler/icons-react';
 import { __ } from '../../../base/translate';
 import { cn } from '../../lib';
 import { PublicFrame } from '../../ui/public-frame';
@@ -45,7 +45,7 @@ export function EpisodeStage({ page }) {
                 <ol aria-hidden="true" className="flex flex-1 flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2.5 font-mono text-[10px] uppercase tracking-[0.1em]">
                     {beats.map((b, i) => (
                         <li key={b} className={cn('inline-flex items-center gap-2 transition-colors duration-300', i === beat ? 'text-label-1' : 'text-label-3')}>
-                            <span className={i <= beat ? 'text-[#FA5D19]' : undefined}>0{i + 1}</span>
+                            <span className={i <= beat ? 'text-[var(--ds-brand)]' : undefined}>0{i + 1}</span>
                             {b}
                         </li>
                     ))}
@@ -97,7 +97,7 @@ export function ModulePage({ notFound }) {
                         <BracketBadge>{page.name}</BracketBadge>
                         <h1 className="font-editorial text-4xl font-normal leading-[1.06] tracking-[-0.015em] sm:text-5xl lg:text-[56px]">
                             {page.title[0]}{' '}
-                            <span className="italic text-[#FA5D19]">{page.title[1]}</span>
+                            <span className="italic text-[var(--ds-brand)]">{page.title[1]}</span>
                         </h1>
                         <p className="text-base leading-7 text-label-2">{page.sub}</p>
                         {cta && <div><CtaButton cta={cta} /></div>}
@@ -129,7 +129,7 @@ export function ModulePage({ notFound }) {
                         <ol className="grid gap-3">
                             {page.steps.map(({ title, text }, i) => (
                                 <li key={title} className="flex gap-4 rounded-2xl border border-hairline bg-surface p-5 dark:border-white/[0.1]">
-                                    <span className="font-mono text-sm text-[#FA5D19]">0{i + 1}</span>
+                                    <span className="font-mono text-sm text-[var(--ds-brand)]">0{i + 1}</span>
                                     <div className="grid gap-1">
                                         <h3 className="text-base font-semibold tracking-tight">{title}</h3>
                                         <p className="text-sm leading-6 text-label-2">{text}</p>
@@ -151,7 +151,7 @@ export function ModulePage({ notFound }) {
                         <ul className="flex flex-wrap gap-2">
                             {page.gives.map((give) => (
                                 <li key={give} className="inline-flex items-center gap-2 rounded-full border border-hairline bg-ground px-3.5 py-1.5 text-sm text-label-1 dark:border-white/[0.1]">
-                                    <Check className="size-3.5 text-[#FA5D19]" aria-hidden />{give}
+                                    <Check className="size-3.5 text-[var(--ds-brand)]" aria-hidden />{give}
                                 </li>
                             ))}
                         </ul>
@@ -165,7 +165,7 @@ export function ModulePage({ notFound }) {
                                         key={title}
                                         className={cn(
                                             'flex flex-col gap-2 rounded-2xl border p-5',
-                                            lead ? 'border-[#FA5D19]/40 bg-[#FA5D19]/[0.05] sm:col-span-2' : 'border-hairline bg-surface dark:border-white/[0.1]',
+                                            lead ? 'border-[var(--ds-brand)]/40 bg-[var(--ds-brand)]/[0.05] sm:col-span-2' : 'border-hairline bg-surface dark:border-white/[0.1]',
                                         )}
                                     >
                                         <h3 className="text-base font-semibold tracking-tight">{title}</h3>
@@ -185,13 +185,13 @@ export function ModulePage({ notFound }) {
                 <div className={cn(wrap, 'flex flex-col gap-5')}>
                     <BracketBadge>{__('And also')}</BracketBadge>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        <a href="/" className="group flex flex-col gap-1 rounded-2xl border border-hairline p-5 transition-colors hover:border-[#FA5D19]/50 dark:border-white/[0.1]">
-                            <span className="inline-flex items-center gap-2 font-semibold">{__('Filmed tutorials')}<ArrowRight className="size-4 text-[#FA5D19] transition-transform group-hover:translate-x-0.5" aria-hidden /></span>
+                        <a href="/" className="group flex flex-col gap-1 rounded-2xl border border-hairline p-5 transition-colors hover:border-[var(--ds-brand)]/50 dark:border-white/[0.1]">
+                            <span className="inline-flex items-center gap-2 font-semibold">{__('Filmed tutorials')}<ArrowRight className="size-4 text-[var(--ds-brand)] transition-transform group-hover:translate-x-0.5" aria-hidden /></span>
                             <span className="text-sm leading-6 text-label-2">{__('The agent opens your software, performs the task and films it.')}</span>
                         </a>
                         {others.map((p) => (
-                            <a key={p.slug} href={modulePath(p.slug)} className="group flex flex-col gap-1 rounded-2xl border border-hairline p-5 transition-colors hover:border-[#FA5D19]/50 dark:border-white/[0.1]">
-                                <span className="inline-flex items-center gap-2 font-semibold">{p.name}<ArrowRight className="size-4 text-[#FA5D19] transition-transform group-hover:translate-x-0.5" aria-hidden /></span>
+                            <a key={p.slug} href={modulePath(p.slug)} className="group flex flex-col gap-1 rounded-2xl border border-hairline p-5 transition-colors hover:border-[var(--ds-brand)]/50 dark:border-white/[0.1]">
+                                <span className="inline-flex items-center gap-2 font-semibold">{p.name}<ArrowRight className="size-4 text-[var(--ds-brand)] transition-transform group-hover:translate-x-0.5" aria-hidden /></span>
                                 <span className="text-sm leading-6 text-label-2">{p.menu}</span>
                             </a>
                         ))}

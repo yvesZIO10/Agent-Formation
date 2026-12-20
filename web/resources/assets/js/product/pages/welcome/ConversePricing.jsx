@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Check } from 'lucide-react';
+import { IconArrowUpRight as ArrowUpRight, IconCheck as Check } from '@tabler/icons-react';
 import { __ } from '../../../base/translate';
 import { boot, cn } from '../../lib';
 import { price } from '../../admin/lib';
@@ -73,7 +73,7 @@ export function ConversePricing({ primaryCta, detailed = false }) {
     const total = calcPlan ? items.reduce((sum, { key }) => sum + number(key) * (calcPlan[key] || 0), 0) : 0;
     const per = isYearly ? __('per seat, per year') : __('per seat, per month');
     const shortCycle = isYearly ? '/ an' : '/ mois';
-    const cta = 'inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#FA5D19] px-6 text-sm font-medium text-white transition-colors hover:bg-[#E54E0D]';
+    const cta = 'inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--ds-brand)] px-6 text-sm font-medium text-white transition-colors hover:bg-[var(--ds-brand-emphasized)]';
     const ctaOutline = 'inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-stroke bg-surface px-6 text-sm font-medium text-label-1 transition-colors hover:bg-surface-2';
     const label = <><span>{primaryCta.label}</span><ArrowUpRight className="size-4" aria-hidden /></>;
     const signupHref = boot.signed_in ? '/app/billing/plans' : (boot.signup ? '/signup' : primaryCta.href);
@@ -123,7 +123,7 @@ export function ConversePricing({ primaryCta, detailed = false }) {
                                     className="flex min-w-0"
                                     innerClassName={cn(
                                         'flex min-w-0 flex-1 flex-col gap-5 p-6 sm:p-7',
-                                        p.is_featured && 'border-[#FA5D19]/60 ring-1 ring-[#FA5D19]/20',
+                                        p.is_featured && 'border-[var(--ds-brand)]/60 ring-1 ring-[var(--ds-brand)]/20',
                                     )}
                                 >
                                     <div className="flex items-start justify-between gap-3">
@@ -132,7 +132,7 @@ export function ConversePricing({ primaryCta, detailed = false }) {
                                             {p.description && <p className="text-sm leading-6 text-label-2">{p.description}</p>}
                                         </div>
                                         {p.is_featured && (
-                                            <span className="shrink-0 rounded-full bg-[#FA5D19]/10 px-2.5 py-0.5 text-xs font-medium text-[#FA5D19]">
+                                            <span className="shrink-0 rounded-full bg-[var(--ds-brand)]/10 px-2.5 py-0.5 text-xs font-medium text-[var(--ds-brand)]">
                                                 Populaire
                                             </span>
                                         )}

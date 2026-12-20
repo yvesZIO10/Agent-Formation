@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDown, ArrowRight, ArrowUp, AudioLines, Building2, CircleCheck, Clapperboard, CreditCard, Package, Plug, Receipt, Repeat, Route, Search, Sparkles, Users } from 'lucide-react';
+import { IconArrowDown as ArrowDown, IconArrowRight as ArrowRight, IconArrowUp as ArrowUp, IconWaveSine as AudioLines, IconBuilding as Building2, IconCircleCheck as CircleCheck, IconMovie as Clapperboard, IconCreditCard as CreditCard, IconPackage as Package, IconPlug as Plug, IconReceipt as Receipt, IconRepeat as Repeat, IconRoute as Route, IconSearch as Search, IconSparkles as Sparkles, IconUsers as Users } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { PageHeader } from '../common';
 import { cn, dateOf, useResource } from '../lib';
@@ -51,12 +51,14 @@ function Setup() {
     );
 }
 
+const formatCount = (value) => Number(value || 0).toLocaleString('fr-FR');
+
 function Stat({ icon: Icon, label, path, to }) {
     const { data } = useResource(() => adminApi('GET', path));
     return (
-        <Link to={to} className="rounded-lg border border-stroke bg-surface p-4 transition-shadow duration-150 hover:shadow-float">
+        <Link to={to} className="rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-2)] p-4 transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)]" style={{ boxShadow: 'var(--ds-shadow-card-flat)' }}>
             <span className="flex items-center gap-2 text-sm text-muted-foreground [&_svg]:size-4"><Icon aria-hidden />{label}</span>
-            {data ? <span className="mt-2 block font-serif text-3xl font-semibold tabular-nums">{data.count}</span> : <Skeleton className="mt-2 h-9 w-16" />}
+            {data ? <span className="mt-2 block font-sans text-2xl font-semibold tracking-[-0.015em] text-[var(--ds-text-primary)] tabular-nums">{formatCount(data.count)}</span> : <Skeleton className="mt-2 h-8 w-16" />}
         </Link>
     );
 }
@@ -86,7 +88,7 @@ function Figure({ label, value, hint }) {
     return (
         <Card className="grid min-w-0 content-start gap-1 p-4">
             <span className="text-sm text-muted-foreground">{label}</span>
-            <span className="break-words font-serif text-xl font-semibold tabular-nums sm:text-2xl">{value}</span>
+            <span className="break-words font-sans text-2xl font-semibold tracking-[-0.015em] text-[var(--ds-text-primary)] tabular-nums">{value}</span>
             {hint && <span className="text-xs text-label-3">{hint}</span>}
         </Card>
     );
@@ -125,10 +127,10 @@ function Learning() {
         <section className="mb-6 grid min-w-0 gap-3" data-testid="platform-figures">
             <h2 className="font-semibold">{__('Learning and market place')}</h2>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <Figure label={__('Companies that train')} value={p.teaching} hint={p.courses === 1 ? __('1 published course') : __(':n published courses', { n: p.courses })} />
-                <Figure label={__('Active learners')} value={p.active} hint={__('Over the last :days days', { days })} />
-                <Figure label={__('Courses finished')} value={p.completed} hint={__(':n over the last :days days', { n: p.completed_recent, days })} />
-                <Figure label={__('Courses on sale')} value={p.on_sale} hint={p.sales === 1 ? __('1 sale') : __(':n sales', { n: p.sales })} />
+                <Figure label={__('Companies that train')} value={formatCount(p.teaching)} hint={p.courses === 1 ? __('1 published course') : __(':n published courses', { n: formatCount(p.courses) })} />
+                <Figure label={__('Active learners')} value={formatCount(p.active)} hint={__('Over the last :days days', { days })} />
+                <Figure label={__('Courses finished')} value={formatCount(p.completed)} hint={__(':n over the last :days days', { n: formatCount(p.completed_recent), days })} />
+                <Figure label={__('Courses on sale')} value={formatCount(p.on_sale)} hint={p.sales === 1 ? __('1 sale') : __(':n sales', { n: formatCount(p.sales) })} />
                 <Figure label={__('Sold on the market place')} value={price(p.sold, 'XOF')} hint={__('Refunds deducted')} />
                 <Figure label={__('Commission kept')} value={price(p.commission, 'XOF')} />
                 <Figure label={__('To be paid to the companies')} value={price(p.due, 'XOF')} hint={__('Past the refund delay')} />
@@ -159,11 +161,11 @@ function Learning() {
                             {companies.map((c) => (
                                 <tr key={c.id}>
                                     <td className="px-3 py-2"><Link to={`/admin/workspaces/${c.id}`} className="block max-w-56 truncate font-medium hover:underline">{c.name}</Link></td>
-                                    <td className="px-3 py-2 text-right tabular-nums">{c.members}</td>
-                                    <td className="px-3 py-2 text-right tabular-nums">{c.courses}</td>
-                                    <td className="px-3 py-2 text-right tabular-nums">{c.active}</td>
-                                    <td className="px-3 py-2 text-right tabular-nums">{c.completed}</td>
-                                    <td className="px-3 py-2 text-right tabular-nums">{c.on_sale}</td>
+                                    <td className="px-3 py-2 text-right tabular-nums">{formatCount(c.members)}</td>
+                                    <td className="px-3 py-2 text-right tabular-nums">{formatCount(c.courses)}</td>
+                                    <td className="px-3 py-2 text-right tabular-nums">{formatCount(c.active)}</td>
+                                    <td className="px-3 py-2 text-right tabular-nums">{formatCount(c.completed)}</td>
+                                    <td className="px-3 py-2 text-right tabular-nums">{formatCount(c.on_sale)}</td>
                                     <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{price(c.sold, 'XOF')}</td>
                                     <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{price(c.commission, 'XOF')}</td>
                                 </tr>
@@ -219,8 +221,8 @@ export function Dashboard() {
                     to="/admin/orders"
                     row={(o) => (
                         <>
-                            <Link to={`/admin/orders/${o.id}`} className="min-w-0 flex-1 truncate hover:underline">{o.workspace?.name || o.plan.title}</Link>
-                            <span className="shrink-0 tabular-nums">{price(o.total, o.currency.code)}</span>
+                            <Link to={`/admin/orders/${o.id}`} className="min-w-0 flex-1 truncate hover:underline">{o.workspace?.name || o.plan?.title || '—'}</Link>
+                            <span className="shrink-0 tabular-nums">{price(o.total, o.currency?.code)}</span>
                             <Badge variant={statusVariant(o.status)} className="shrink-0">{orderStatusLabels()[o.status] || o.status}</Badge>
                         </>
                     )}

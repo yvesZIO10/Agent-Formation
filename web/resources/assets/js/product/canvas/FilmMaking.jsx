@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BookOpen, Check, Clapperboard, Hourglass, Pencil, Save, ScrollText, X } from 'lucide-react';
+import { IconBook as BookOpen, IconCheck as Check, IconMovie as Clapperboard, IconHourglass as Hourglass, IconPencil as Pencil, IconDeviceFloppy as Save, IconFileDescription as ScrollText, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { markdownToHtml } from '../../base/markdown';
 import { __ } from '../../base/translate';

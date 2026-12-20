@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarClock, ChartNoAxesColumn, Compass, Download, Flag, MessageCircleQuestion, Mic, ShieldCheck, TrendingUp } from 'lucide-react';
+import { IconCalendarTime as CalendarClock, IconChartBar as ChartNoAxesColumn, IconCompass as Compass, IconDownload as Download, IconFlag as Flag, IconMessageQuestion as MessageCircleQuestion, IconMicrophone as Mic, IconShieldCheck as ShieldCheck, IconTrendingUp as TrendingUp } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { Forbidden, PageHeader, SideSubMenuLayout } from '../common';
 import { api, canFollow, canManage, canSeeTeams, useResource } from '../lib';

@@ -57,7 +57,7 @@ export function SoftwareMarquee() {
                                 aria-hidden={n >= row.length}
                                 className="inline-flex items-center gap-2.5 whitespace-nowrap border border-hairline bg-surface px-4 py-2.5 text-sm font-medium text-label-1 dark:border-white/[0.1] dark:bg-surface dark:text-label-1"
                             >
-                                <span className="size-1.5 bg-[#FA5D19]" aria-hidden="true" />
+                                <span className="size-1.5 bg-[var(--ds-brand)]" aria-hidden="true" />
                                 {kind}
                             </li>
                         ))}

@@ -60,7 +60,7 @@ export function ConverseComparison() {
                     <BracketBadge>{__('Today')}</BracketBadge>
                     <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
                         {__('What you do today,')}{' '}
-                        <span className="text-[#FA5D19]">{__('and what it costs.')}</span>
+                        <span className="text-[var(--ds-brand)]">{__('and what it costs.')}</span>
                     </h2>
                 </div>
                 <DottedFrameCard padding="sm" innerClassName="overflow-hidden">

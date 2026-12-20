@@ -1,7 +1,5 @@
 import { useState } from 'react';
-import {
-    Check, CheckCircle2, ChevronDown, ChevronRight, Flame, GraduationCap, Hand, ListChecks, Minus, Plus, Save, ShieldCheck, SlidersHorizontal, Target, Trash2,
-} from 'lucide-react';
+import { IconCheck as Check, IconCircleCheck as CheckCircle2, IconChevronDown as ChevronDown, IconChevronRight as ChevronRight, IconFlame as Flame, IconSchool as GraduationCap, IconHandStop as Hand, IconChecklist as ListChecks, IconMinus as Minus, IconPlus as Plus, IconDeviceFloppy as Save, IconShieldCheck as ShieldCheck, IconAdjustmentsHorizontal as SlidersHorizontal, IconTarget as Target, IconTrash as Trash2 } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
 import { Button } from '../ui/button';
@@ -158,7 +156,7 @@ function HotLeadThresholdGauge({ value, onChange, isOnboarding = false }) {
 
     return (
         <div
-            className="grid gap-4 rounded-2xl border border-hairline bg-surface p-4 shadow-xs sm:p-5"
+            className="grid gap-4 rounded-[var(--ds-radius-card)] bg-surface p-4 shadow-[var(--ds-shadow-card-flat)] sm:p-5"
             data-testid="hot-lead-threshold-gauge"
         >
             {/* Header + precision stepper */}
@@ -181,7 +179,7 @@ function HotLeadThresholdGauge({ value, onChange, isOnboarding = false }) {
                         disabled={threshold <= THRESHOLD_MIN}
                         aria-label={__('Decrease threshold by 5 points')}
                         data-testid="threshold-dec-btn"
-                        className="grid size-7 place-items-center rounded-lg text-label-2 transition-all hover:bg-surface hover:text-label-1 hover:shadow-xs disabled:pointer-events-none disabled:opacity-35"
+                        className="grid size-7 place-items-center rounded-lg text-label-2 transition-all hover:bg-surface-2 hover:text-label-1 hover:shadow-[var(--ds-shadow-tile)] disabled:pointer-events-none disabled:opacity-35"
                     >
                         <Minus className="size-3.5" />
                     </button>
@@ -198,7 +196,7 @@ function HotLeadThresholdGauge({ value, onChange, isOnboarding = false }) {
                         disabled={threshold >= THRESHOLD_MAX}
                         aria-label={__('Increase threshold by 5 points')}
                         data-testid="threshold-inc-btn"
-                        className="grid size-7 place-items-center rounded-lg text-label-2 transition-all hover:bg-surface hover:text-label-1 hover:shadow-xs disabled:pointer-events-none disabled:opacity-35"
+                        className="grid size-7 place-items-center rounded-lg text-label-2 transition-all hover:bg-surface-2 hover:text-label-1 hover:shadow-[var(--ds-shadow-tile)] disabled:pointer-events-none disabled:opacity-35"
                     >
                         <Plus className="size-3.5" />
                     </button>
@@ -214,7 +212,7 @@ function HotLeadThresholdGauge({ value, onChange, isOnboarding = false }) {
                         style={{ left: `${threshold}%` }}
                         className="pointer-events-none absolute -top-8 z-10 flex -translate-x-1/2 flex-col items-center transition-[left] duration-150 ease-out"
                     >
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-primary-foreground shadow-sm">
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-primary-foreground shadow-[var(--ds-shadow-panel-sm)]">
                             <Flame className="size-3" />≥ {threshold}
                         </span>
                         <span className="-mt-1 size-2 rotate-45 bg-primary" />
@@ -231,14 +229,14 @@ function HotLeadThresholdGauge({ value, onChange, isOnboarding = false }) {
                         {warmPct > 0 && (
                             <div
                                 style={{ width: `${warmPct}%` }}
-                                className="rounded-sm bg-gradient-to-r from-amber-300 to-amber-400 transition-[width] duration-150 ease-out"
+                                className="rounded-sm bg-[var(--ds-yellow)] transition-[width] duration-150 ease-out"
                             />
                         )}
                         {hotPct > 0 && (
                             <div
                                 style={{ width: `${hotPct}%` }}
                                 className={cn(
-                                    'rounded-r-full bg-gradient-to-r from-primary to-[#d9460b] transition-[width] duration-150 ease-out',
+                                    'rounded-r-full bg-gradient-to-r from-[var(--ds-brand)] to-[var(--ds-brand-emphasized)] transition-[width] duration-150 ease-out',
                                     coldPct === 0 && warmPct === 0 ? 'rounded-l-full' : 'rounded-l-sm',
                                 )}
                             />
@@ -261,7 +259,7 @@ function HotLeadThresholdGauge({ value, onChange, isOnboarding = false }) {
                     <span
                         aria-hidden
                         style={{ left: `${threshold}%` }}
-                        className="pointer-events-none absolute top-1/2 z-10 grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-primary bg-surface shadow-md transition-[left,transform] duration-150 ease-out group-hover:scale-110 peer-active:scale-95 peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2"
+                        className="pointer-events-none absolute top-1/2 z-10 grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-primary bg-surface-2 shadow-[var(--ds-shadow-panel-sm)] transition-[left,transform] duration-150 ease-out group-hover:scale-110 peer-active:scale-95 peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2"
                     >
                         <span className="flex items-center gap-0.5">
                             <span className="h-2.5 w-0.5 rounded-full bg-primary/75" />
@@ -308,13 +306,13 @@ function HotLeadThresholdGauge({ value, onChange, isOnboarding = false }) {
                 </div>
 
                 {warmPct > 0 && (
-                    <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2.5">
+                    <div className="rounded-xl border border-[color-mix(in_srgb,var(--ds-yellow)_25%,transparent)] bg-[var(--ds-yellow-bg)] px-3 py-2.5">
                         <div className="flex items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-label-1">
-                                <span className="size-2 rounded-full bg-amber-400" aria-hidden />
+                                <span className="size-2 rounded-full bg-[var(--ds-yellow)]" aria-hidden />
                                 {isOnboarding ? __('In progress') : __('Warm lead')}
                             </span>
-                            <span className="text-xs font-semibold tabular-nums text-amber-700">
+                            <span className="text-xs font-semibold tabular-nums text-[var(--ds-yellow)]">
                                 {coldPct}–{threshold - 1}
                             </span>
                         </div>
@@ -581,10 +579,10 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
 
                 <div
                     className={cn(
-                        'flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 transition-shadow',
+                        'flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-shadow',
                         dirty
-                            ? 'sticky bottom-3 z-20 border-stroke bg-surface/95 shadow-float backdrop-blur-sm'
-                            : 'border-hairline bg-fill-1/40',
+                            ? 'sticky bottom-3 z-20 rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] shadow-[var(--ds-shadow-composer)]'
+                            : 'rounded-lg border border-hairline bg-fill-1/40',
                     )}
                 >
                     <div className="flex items-center gap-2 text-xs text-label-2">

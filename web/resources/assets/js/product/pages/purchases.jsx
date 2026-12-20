@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Award, CheckCircle2, Clock, Download, GraduationCap, RotateCcw, ShoppingBag, XCircle } from 'lucide-react';
+import { IconAward as Award, IconCircleCheck as CheckCircle2, IconClock as Clock, IconDownload as Download, IconSchool as GraduationCap, IconRotate as RotateCcw, IconShoppingBag as ShoppingBag, IconCircleX as XCircle } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { EmptyState, ErrorAlert, Field, FormError, LoadError, Loading, useListTools } from '../common';
 import { api, boot, dateOf, humanError, useResource, useSubmit } from '../lib';

@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { Lock, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import { IconLock as Lock, IconPencil as Pencil, IconPlus as Plus, IconSearch as Search, IconTrash as Trash2, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -190,7 +190,7 @@ export function LessonNotes({ path, lesson, lessons, playing, now, onJump, bare 
         <section className={cn('grid gap-3', !bare && 'rounded-xl border border-stroke p-4')} data-testid="lesson-notes">
             {!bare && <h2 className="font-sans text-sm font-semibold">{__('My notes')}</h2>}
             <div className="flex flex-wrap items-center gap-2">
-                <div className="flex rounded-lg bg-fill-1 p-0.5 text-xs" role="tablist" aria-label={__('My notes')}>
+                <div className="flex rounded-[var(--ds-radius-base)] bg-[var(--ds-fill-secondary)] p-0.5 text-xs" role="tablist" aria-label={__('My notes')}>
                     {[[false, __('This lesson'), lessonCount], [true, __('Whole course'), notes.length]].map(([value, label, count]) => (
                         <button
                             key={label}
@@ -198,10 +198,15 @@ export function LessonNotes({ path, lesson, lessons, playing, now, onJump, bare 
                             role="tab"
                             aria-selected={all === value}
                             onClick={() => setAll(value)}
-                            className={cn('inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition-colors duration-150', all === value ? 'bg-surface font-medium text-label-1 shadow-sm' : 'text-label-2 hover:text-label-1')}
+                            className={cn(
+                                'inline-flex items-center gap-1.5 rounded-[var(--ds-radius-xs)] px-2.5 py-1 transition-colors duration-150',
+                                all === value
+                                    ? 'bg-[var(--ds-surface-2)] font-medium text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)]'
+                                    : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
+                            )}
                         >
                             {label}
-                            {count > 0 && <span className="tabular-nums text-label-3">{count}</span>}
+                            {count > 0 && <span className="tabular-nums text-[var(--ds-text-muted)]">{count}</span>}
                         </button>
                     ))}
                 </div>

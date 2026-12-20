@@ -1,4 +1,4 @@
-import { Ban, HardDrive, Lock, MousePointerClick } from 'lucide-react';
+import { IconBan as Ban, IconServer as HardDrive, IconLock as Lock, IconClick as MousePointerClick } from '@tabler/icons-react';
 import { __ } from '../../../base/translate';
 import { BracketBadge, BracketIcon } from './ConversePrimitives';
 
@@ -39,7 +39,7 @@ export function ConverseSecurity() {
                         <BracketBadge>{__('Security')}</BracketBadge>
                         <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
                             {__('An agent that drives your software,')}{' '}
-                            <span className="text-[#FA5D19]">{__('under control.')}</span>
+                            <span className="text-[var(--ds-brand)]">{__('under control.')}</span>
                         </h2>
                     </div>
                     <div className="lg:col-span-5 lg:text-right">
@@ -61,7 +61,7 @@ export function ConverseSecurity() {
                             </div>
                             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg border border-hairline bg-ground px-3 py-2 font-mono text-[11px] dark:border-white/[0.08] dark:bg-black/20">
                                 <span className="text-label-1 dark:text-white">{proof[0]}</span>
-                                <span className="shrink-0 text-[#FA5D19]">{proof[1]}</span>
+                                <span className="shrink-0 text-[var(--ds-brand)]">{proof[1]}</span>
                             </div>
                         </article>
                     ))}

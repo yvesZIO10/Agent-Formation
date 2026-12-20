@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-    Bell, BookOpen, Calendar, Check, ChevronDown, ChevronRight, Copy, ExternalLink, Flame, Globe, GraduationCap, Plug, Plus, Radio, RefreshCw, Save, Send, SlidersHorizontal, Trash2,
-} from 'lucide-react';
+import { IconBell as Bell, IconBook as BookOpen, IconCalendar as Calendar, IconCheck as Check, IconChevronDown as ChevronDown, IconChevronRight as ChevronRight, IconCopy as Copy, IconExternalLink as ExternalLink, IconFlame as Flame, IconWorld as Globe, IconSchool as GraduationCap, IconPlug as Plug, IconPlus as Plus, IconRadio as Radio, IconRefresh as RefreshCw, IconDeviceFloppy as Save, IconSend as Send, IconAdjustmentsHorizontal as SlidersHorizontal, IconTrash as Trash2 } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { api, cn, humanError } from '../lib';
@@ -229,7 +227,7 @@ export function DemoEmbedCrmPanel({
     const agentMode = webinar?.agent_mode || meta?.agent_mode || 'sales';
     const isOnboarding = agentMode === 'onboarding';
     const isWebinar = agentMode === 'webinar';
-    const isActive = webinar && (webinar.status === 'live' || webinar.status === 'scheduled');
+    const isActive = webinar && (webinar.status === 'live' || webinar.status === 'scheduled' || webinar.status === 'published');
     const hotThreshold = Number(meta.hot_score_threshold ?? webinar?.hot_score_threshold ?? 70);
     const isFloating = meta.embed_config?.floating !== false;
     const visibility = meta.visibility || webinar?.visibility || (isOnboarding ? 'workspace' : 'public');
@@ -573,7 +571,7 @@ export function DemoEmbedCrmPanel({
                                     className={cn(
                                         'rounded-lg px-2.5 py-1 text-xs font-medium transition-all',
                                         webinarScheduleKind === id
-                                            ? 'bg-surface text-label-1 shadow-xs'
+                                            ? 'bg-surface-2 text-label-1 shadow-[var(--ds-shadow-tile)]'
                                             : 'text-label-2 hover:text-label-1',
                                     )}
                                 >
@@ -815,7 +813,7 @@ export function DemoEmbedCrmPanel({
                                         data-testid="embed-mode-floating"
                                         className={cn(
                                             'rounded-md px-2.5 py-1 font-medium transition-colors',
-                                            isFloating ? 'bg-surface text-label-1 shadow-xs' : 'text-label-2 hover:text-label-1',
+                                            isFloating ? 'bg-surface-2 text-label-1 shadow-[var(--ds-shadow-tile)]' : 'text-label-2 hover:text-label-1',
                                         )}
                                     >
                                         {__('Floating button')}
@@ -828,7 +826,7 @@ export function DemoEmbedCrmPanel({
                                         data-testid="embed-mode-existing"
                                         className={cn(
                                             'rounded-md px-2.5 py-1 font-medium transition-colors',
-                                            !isFloating ? 'bg-surface text-label-1 shadow-xs' : 'text-label-2 hover:text-label-1',
+                                            !isFloating ? 'bg-surface-2 text-label-1 shadow-[var(--ds-shadow-tile)]' : 'text-label-2 hover:text-label-1',
                                         )}
                                     >
                                         {__('My existing buttons')}
@@ -866,7 +864,7 @@ export function DemoEmbedCrmPanel({
                                     </div>
                                     <div className="grid gap-1.5">
                                         <span className="text-[11px] text-label-3">{__('Live preview')}</span>
-                                        <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-medium text-primary-foreground shadow-sm">
+                                        <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-medium text-primary-foreground shadow-[var(--ds-shadow-panel-sm)]">
                                             <Radio className="size-3.5" aria-hidden />
                                             {meta.embed_config?.button_label?.trim() || __('Book a live demo')}
                                         </span>
@@ -1354,10 +1352,10 @@ export function DemoEmbedCrmPanel({
             {/* SINGLE UNIFIED SAVE BAR FOR STEP 4 */}
             <div
                 className={cn(
-                    'flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-shadow',
+                    'flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-shadow',
                     anyDirty
-                        ? 'sticky bottom-3 z-20 border-stroke bg-surface/95 shadow-float backdrop-blur-sm'
-                        : 'border-hairline bg-fill-1/40',
+                        ? 'sticky bottom-3 z-20 rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] shadow-[var(--ds-shadow-composer)]'
+                        : 'rounded-xl border border-hairline bg-fill-1/40',
                 )}
                 data-testid="step4-save-bar"
             >

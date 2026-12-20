@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Award, BellRing, Inbox, LayoutGrid, MessagesSquare, Smartphone, Sparkles, Users } from 'lucide-react';
+import { IconAward as Award, IconBellRinging as BellRing, IconInbox as Inbox, IconLayoutGrid as LayoutGrid, IconMessages as MessagesSquare, IconDeviceMobile as Smartphone, IconSparkles as Sparkles, IconUsers as Users } from '@tabler/icons-react';
 import { __ } from '../../../base/translate';
 import { PublicFrame } from '../../ui/public-frame';
 import { landingFrame } from '../welcome';

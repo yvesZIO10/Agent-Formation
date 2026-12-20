@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Megaphone, Pencil, Plus, Trash2 } from 'lucide-react';
+import { IconSpeakerphone as Megaphone, IconPencil as Pencil, IconPlus as Plus, IconTrash as Trash2 } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';

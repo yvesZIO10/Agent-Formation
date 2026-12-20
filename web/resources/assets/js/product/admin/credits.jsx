@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, Lock, Pencil } from 'lucide-react';
+import { IconAlertTriangle as AlertTriangle, IconLock as Lock, IconPencil as Pencil } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';

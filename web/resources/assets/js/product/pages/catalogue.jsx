@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { GraduationCap, Lock, Play, RotateCcw } from 'lucide-react';
+import { IconSchool as GraduationCap, IconLock as Lock, IconPlayerPlay as Play, IconRotate as RotateCcw } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, LoadError, Loading } from '../common';
@@ -90,7 +90,10 @@ export function CourseCard({ course, to = `/app/learn/${course.id}` }) {
             fallbackSubtitle={course.subtitle}
             bottomRightPill={pill || null}
             topLeftBadge={locked ? (
-                <span className="inline-flex items-center gap-1 rounded-md bg-surface/90 px-2 py-0.5 text-[11px] font-medium text-label-2 shadow-xs backdrop-blur-sm">
+                <span
+                    className="inline-flex items-center gap-1 rounded-[var(--ds-radius-xs)] bg-[var(--ds-surface-glass)] px-2 py-0.5 text-[11px] font-medium text-[var(--ds-text-secondary)] backdrop-blur-sm"
+                    style={{ boxShadow: 'var(--ds-shadow-card-flat)' }}
+                >
                     <Lock className="size-3" aria-hidden />{__('Locked')}
                 </span>
             ) : null}
@@ -170,7 +173,7 @@ export function Catalogue() {
     const paths = listed.data?.data ?? [];
 
     return (
-        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 gap-8 pb-10">
+        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 grid-cols-1 gap-8 pb-10">
             <h1
                 style={{ fontFamily: 'var(--font-editorial)' }}
                 className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
@@ -196,17 +199,17 @@ export function Catalogue() {
             {all.length > 0 && (
                 <section className="grid gap-4">
                     <div className="flex flex-wrap items-center gap-2">
-                        <div className="relative min-w-56 flex-1">
+                        <div className="relative min-w-48 flex-1">
                             <SearchField value={query} onChange={(e) => setParam('q', e.target.value)} placeholder={__('Search a course')} aria-label={__('Search a course')} />
                         </div>
                         {software.length > 0 && (
                             <Select className="w-full sm:w-44" aria-label={__('Software')} value={filters.software} onValueChange={set('software')} options={[{ value: ALL, label: __('All software') }, ...software]} />
                         )}
                         {categories.length > 0 && (
-                            <Select className="w-full sm:w-44" aria-label={__('Category')} value={filters.category} onValueChange={set('category')} options={[{ value: ALL, label: __('All categories') }, ...categories]} />
+                            <Select className="w-full sm:w-52" aria-label={__('Category')} value={filters.category} onValueChange={set('category')} options={[{ value: ALL, label: __('All categories') }, ...categories]} />
                         )}
-                        <Select className="w-full sm:w-44" aria-label={__('Level')} value={filters.level} onValueChange={set('level')} options={Object.entries(levelLabels()).map(([value, label]) => ({ value, label }))} />
-                        <Select className="w-full sm:w-44" aria-label={__('Duration')} value={filters.length} onValueChange={set('length')} options={[{ value: ALL, label: __('Any duration') }, ...lengths()]} />
+                        <Select className="w-full sm:w-40" aria-label={__('Level')} value={filters.level} onValueChange={set('level')} options={Object.entries(levelLabels()).map(([value, label]) => ({ value, label }))} />
+                        <Select className="w-full sm:w-40" aria-label={__('Duration')} value={filters.length} onValueChange={set('length')} options={[{ value: ALL, label: __('Any duration') }, ...lengths()]} />
                         {isFiltered && (
                             <Button type="button" variant="ghost" size="sm" onClick={resetFilters} data-testid="catalogue-reset-filters">
                                 <RotateCcw className="size-3.5" />{__('Reset filters')}
@@ -226,7 +229,7 @@ export function Catalogue() {
                         )
                         : (
                             <ul className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3" data-testid="catalogue">
-                                {courses.map((course) => <li key={course.id}><CourseCard course={course} /></li>)}
+                                {courses.map((course) => <li key={course.id} className="min-w-0"><CourseCard course={course} /></li>)}
                             </ul>
                         )}
                 </section>

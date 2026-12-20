@@ -1,21 +1,13 @@
 /**
  * Shared viewport-adaptive positioning helper for custom floating popdowns
- * (TipTap SlashCommand, BubbleBar menus, ChatComposerPanel, etc.).
+ * (TipTap SlashCommand, BubbleBar menus, ChatComposerPanel, SearchWithSuggestions).
  *
- * Automatically flips below <-> above whenever the preferred side does not have
- * enough room and the opposite side has more, clamps horizontally inside the
- * viewport, and caps maxHeight so a menu is never cut off by screen edges.
+ * Automatically flips below <-> above and clamps horizontally with >= 12 px margin,
+ * respecting `[data-popover-boundary="true"]` containers (e.g. mobile previews).
  */
 export const POPDOWN_GAP = 6;
-export const POPDOWN_MARGIN = 10;
+export const POPDOWN_MARGIN = 12;
 
-/**
- * Computes fixed viewport coordinates and maxHeight for a popdown anchored to `anchorRect`.
- *
- * @param {DOMRect} anchorRect Bounding box of the caret, trigger, or composer.
- * @param {{ width: number, height: number, maxHeight?: number, preferredSide?: 'bottom' | 'top', gap?: number, margin?: number }} opts
- * @returns {{ top: number, left: number, maxHeight: number, side: 'bottom' | 'top', origin: string }}
- */
 export function computePopdownPlacement(anchorRect, {
     width = 240,
     height = 280,
@@ -23,12 +15,22 @@ export function computePopdownPlacement(anchorRect, {
     preferredSide = 'bottom',
     gap = POPDOWN_GAP,
     margin = POPDOWN_MARGIN,
+    boundaryRect = null,
 } = {}) {
-    const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
-    const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+    const bounds = boundaryRect || {
+        left: 0,
+        top: 0,
+        right: typeof window !== 'undefined' ? window.innerWidth : 1280,
+        bottom: typeof window !== 'undefined' ? window.innerHeight : 800,
+    };
 
-    const spaceBelow = Math.max(0, vh - anchorRect.bottom - gap - margin);
-    const spaceAbove = Math.max(0, anchorRect.top - gap - margin);
+    const minX = bounds.left + margin;
+    const maxX = bounds.right - margin;
+    const minY = bounds.top + margin;
+    const maxY = bounds.bottom - margin;
+
+    const spaceBelow = Math.max(0, maxY - anchorRect.bottom - gap);
+    const spaceAbove = Math.max(0, anchorRect.top - minY - gap);
     const desired = Math.min(maxHeight, Math.max(height, 120));
 
     let side = preferredSide;
@@ -47,8 +49,8 @@ export function computePopdownPlacement(anchorRect, {
     const rawTop = side === 'bottom'
         ? anchorRect.bottom + gap
         : anchorRect.top - gap - actualHeight;
-    const top = Math.max(margin, Math.min(rawTop, vh - actualHeight - margin));
-    const left = Math.max(margin, Math.min(anchorRect.left, vw - width - margin));
+    const top = Math.max(minY, Math.min(rawTop, Math.max(minY, maxY - actualHeight)));
+    const left = Math.max(minX, Math.min(anchorRect.left, Math.max(minX, maxX - width)));
 
     return {
         top: Math.round(top),

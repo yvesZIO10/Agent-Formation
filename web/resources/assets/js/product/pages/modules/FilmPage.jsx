@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pause, Play, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
+import { IconPlayerPause as Pause, IconPlayerPlay as Play, IconRotate as RotateCcw, IconVolume as Volume2, IconVolumeOff as VolumeX, IconX as X } from '@tabler/icons-react';
 import { __ } from '../../../base/translate';
 import { cn } from '../../lib';
 import { Button } from '../../ui/button';
@@ -49,7 +49,7 @@ export function Reveal({ children, delay = 0, immediate = false, className }) {
 export function SeeInFilm({ at, onSeek, label }) {
     return (
         <Button variant="ghost" size="sm" onClick={() => onSeek(at)} className="-ml-3 self-start">
-            <Play className="fill-current text-[#FA5D19]" aria-hidden />{label ?? __('See this moment in the film')}
+            <Play className="fill-current text-[var(--ds-brand)]" aria-hidden />{label ?? __('See this moment in the film')}
         </Button>
     );
 }
@@ -57,8 +57,8 @@ export function SeeInFilm({ at, onSeek, label }) {
 /** the agent: an orange orb that breathes while it speaks */
 export function Orb({ size = 64, speaking = true, dim = false }) {
     return (
-        <span className={cn('relative inline-flex shrink-0 items-center justify-center rounded-full bg-[#FA5D19] transition-opacity duration-500', dim && 'opacity-40')} style={{ width: size, height: size }}>
-            {speaking && <span className="absolute inset-0 animate-ping rounded-full bg-[#FA5D19]/30 motion-reduce:hidden" aria-hidden />}
+        <span className={cn('relative inline-flex shrink-0 items-center justify-center rounded-full bg-[var(--ds-brand)] transition-opacity duration-500', dim && 'opacity-40')} style={{ width: size, height: size }}>
+            {speaking && <span className="absolute inset-0 animate-ping rounded-full bg-[var(--ds-brand)]/30 motion-reduce:hidden" aria-hidden />}
             <span className="flex items-end gap-[3px]" aria-hidden>
                 {[0, 1, 2, 3, 4].map((i) => (
                     <span key={i} className={cn('w-[3px] rounded-full bg-white', speaking && 'al-bar')} style={{ height: speaking ? size * (0.14 + (i % 3) * 0.08) : 3, animationDelay: `${i * 0.11}s` }} />
@@ -174,7 +174,7 @@ export function FilmStage({ page, cta, api, media, chapters }) {
                     <div className={cn('z-10 flex w-full flex-col items-center justify-center gap-4 px-4 py-8 text-center sm:absolute sm:inset-0 sm:gap-5 sm:px-6 sm:py-0', fold, open ? 'pointer-events-none absolute inset-0 -translate-y-8 opacity-0 blur-sm' : 'relative translate-y-0 opacity-100 blur-0')}>
                         <BracketBadge>{page.name}</BracketBadge>
                         <h1 className="max-w-4xl text-balance font-editorial text-[28px] font-normal leading-[1.08] tracking-[-0.02em] sm:text-5xl sm:leading-[1.04] lg:text-[64px]">
-                            {page.title[0]}<br className="hidden sm:inline" />{' '}<span className="italic text-[#FA5D19]">{page.title[1]}</span>
+                            {page.title[0]}<br className="hidden sm:inline" />{' '}<span className="italic text-[var(--ds-brand)]">{page.title[1]}</span>
                         </h1>
                         <p className="max-w-2xl text-sm leading-6 text-label-2 sm:text-base sm:leading-7">{page.sub}</p>
                         <div className="mt-1 flex flex-wrap items-center justify-center gap-2.5 sm:mt-2 sm:gap-3">
@@ -202,7 +202,7 @@ export function FilmStage({ page, cta, api, media, chapters }) {
                                 </Button>
                             </div>
                             <div className="absolute inset-x-0 bottom-0 h-1 bg-label-1/10">
-                                <div className="h-full bg-[#FA5D19]" style={{ width: `${(time / length) * 100}%` }} />
+                                <div className="h-full bg-[var(--ds-brand)]" style={{ width: `${(time / length) * 100}%` }} />
                             </div>
                         </>
                     )}
@@ -227,7 +227,7 @@ export function FilmStage({ page, cta, api, media, chapters }) {
                         <ol className="mx-auto flex w-max gap-1 px-4 lg:px-0">
                             {list.map((c, i) => (
                                 <li key={c.t} className="snap-start">
-                                    <Button variant={open && i === current ? 'secondary' : 'ghost'} size="xs" onClick={() => play(c.t)} className={cn('whitespace-nowrap font-mono uppercase tracking-[0.06em]', open && i === current && 'text-[#FA5D19]')}>
+                                    <Button variant={open && i === current ? 'secondary' : 'ghost'} size="xs" onClick={() => play(c.t)} className={cn('whitespace-nowrap font-mono uppercase tracking-[0.06em]', open && i === current && 'text-[var(--ds-brand)]')}>
                                         <span className="opacity-50">0{i + 1}</span>{c.label}
                                     </Button>
                                 </li>
@@ -274,8 +274,8 @@ export function ScrollStory({ badge, title, lead, steps, onSeek }) {
                     <ol className="flex flex-col">
                         {steps.map(({ at, title: name, text, Scene }, i) => (
                             <li key={name} ref={(el) => { refs.current[i] = el; }} data-step={i} className="flex flex-col gap-4 py-8 lg:min-h-[62vh] lg:justify-center lg:py-0">
-                                <div className={cn('flex flex-col gap-3 transition-opacity duration-500 lg:border-l-2 lg:pl-6', active === i ? 'lg:border-[#FA5D19] lg:opacity-100' : 'lg:border-hairline lg:opacity-40')}>
-                                    <span className="font-mono text-sm text-[#FA5D19]">0{i + 1}</span>
+                                <div className={cn('flex flex-col gap-3 transition-opacity duration-500 lg:border-l-2 lg:pl-6', active === i ? 'lg:border-[var(--ds-brand)] lg:opacity-100' : 'lg:border-hairline lg:opacity-40')}>
+                                    <span className="font-mono text-sm text-[var(--ds-brand)]">0{i + 1}</span>
                                     <h3 className="font-editorial text-2xl sm:text-3xl">{name}</h3>
                                     <p className="max-w-md text-sm leading-7 text-label-2 sm:text-base">{text}</p>
                                     {onSeek && <SeeInFilm at={at} onSeek={onSeek} />}

@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import {
-    ArrowLeft, Award, AudioLines, Building2, ChevronRight, Code, Copy, CreditCard, Database, Eye, EyeOff, FileText, Film, Fingerprint, Image,
-    Languages, Loader2, Mail, MonitorSmartphone, Palette, Play, Plug, Radio, Receipt, RefreshCw, Route, Server, Settings, ShieldCheck, Smartphone, Sparkles, Users,
-} from 'lucide-react';
+import { IconArrowLeft as ArrowLeft, IconAward as Award, IconWaveSine as AudioLines, IconBuilding as Building2, IconChevronRight as ChevronRight, IconCode as Code, IconCopy as Copy, IconCreditCard as CreditCard, IconDatabase as Database, IconEye as Eye, IconEyeOff as EyeOff, IconFileText as FileText, IconMovie as Film, IconFingerprint as Fingerprint, IconPhoto as Image, IconLanguage as Languages, IconLoader2 as Loader2, IconMail as Mail, IconDevices as MonitorSmartphone, IconPalette as Palette, IconPlayerPlay as Play, IconPlug as Plug, IconRadio as Radio, IconReceipt as Receipt, IconRefresh as RefreshCw, IconRoute as Route, IconServer as Server, IconSettings as Settings, IconShieldCheck as ShieldCheck, IconDeviceMobile as Smartphone, IconSparkles as Sparkles, IconUsers as Users } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, FormError, LoadError, Loading, PageHeader } from '../common';
@@ -579,7 +576,7 @@ const PAGES = () => ({
                     sw('site.is_landing_page_enabled', __('Landing page'), __('Off, visitors go straight to the sign-in page.'), { default: true }),
                     sw('site.search_engines', __('Search engines'), __('On, Google and the others may index the landing page and the product pages. Leave off until the site is live.')),
                     txt('site.landing_demo_url', __('Live demo on the landing page'), { placeholder: '/w/demo-demobox', hint: __('The public page of a live demo: the main button of the public site opens it over the page. Empty, the button offers to register the company.') }),
-                    txt('site.contact_email', __('Contact e-mail'), { input: 'email', placeholder: 'contact@example.com', hint: __('Receives the messages of the contact page, and is shown on it. Empty: the messages go to ADMIN_EMAIL and the address is not shown.') }),
+                    txt('site.contact_email', __('Contact e-mail'), { input: 'email', placeholder: 'contact@example.com', hint: __('Receives the messages of the contact page, and is shown on it. Empty: the messages go to the administrator address configured on the server and no address is shown.') }),
                     txt('site.contact_whatsapp', __('WhatsApp number'), { placeholder: '+221 77 000 00 00', hint: __('Shown on the contact page, which opens a WhatsApp conversation. Empty: not shown.') }),
                     txt('site.booking_url', __('Appointment booking link'), { input: 'url', placeholder: 'https://calendly.com/…', hint: __('Your Calendly page or the like, on the contact page. Empty: not shown.') }),
                     txt('site.status_url', __('Service status page'), { input: 'url', placeholder: 'https://status.example.com', hint: __('Your Better Stack page or the like, linked in the footer of the public site. Empty: not shown.') }),
@@ -1965,7 +1962,7 @@ export function StatusScreen() {
                             <Check label={__('Environment')} ok={data.environment === 'prod'} text={data.environment} />
                             <Check label={__('Debug mode')} ok={!data.debug} text={yes(data.debug)} hint={__('Off in production.')} />
                             <Check label={__('Cache')} ok={data.cache} text={yes(data.cache)} hint={__('On in production.')} />
-                            <Check label={__('Database')} ok={data.database} text={data.database ? __('Connected') : __('Unreachable')} />
+                            <Check label={__('Database')} ok={data.database} text={data.database ? 'Connectée' : __('Unreachable')} />
                             <Check
                                 label={__('Scheduled tasks')}
                                 ok={data.cron.health === 'healthy'}

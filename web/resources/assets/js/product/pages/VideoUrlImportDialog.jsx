@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Cloud, Film, Globe, Link2, ListVideo, Sparkles } from 'lucide-react';
+import { IconCheck as Check, IconCloud as Cloud, IconMovie as Film, IconWorld as Globe, IconLink as Link2, IconPlaylist as ListVideo, IconSparkles as Sparkles } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { api, cn, humanError } from '../lib';

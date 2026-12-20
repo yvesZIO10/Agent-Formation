@@ -1,22 +1,21 @@
 import { createContext, Suspense, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import {
-    Award, Banknote, Bell, BookMarked, BookOpen, BookOpenText, Building2, ChartNoAxesColumn, Check, ChevronRight, ChevronsUpDown, ClipboardList, CreditCard, Equal, Folder, FolderPlus, Gauge, GraduationCap, House, LibraryBig, Lightbulb, Lock, LogOut, Mail, MonitorSmartphone, MoreHorizontal, Palette, PanelLeft, Pencil, Pin, PinOff, Plus, Radio, Route as RouteIcon, Search, Settings, ShieldCheck, ShoppingBag, Sparkles, Trash2, UserRound, Users, UsersRound, X,
-} from 'lucide-react';
+import { IconAward as Award, IconCash as Banknote, IconBell as Bell, IconBookmark as BookMarked, IconBook as BookOpen, IconBook2 as BookOpenText, IconBuilding as Building2, IconChartBar as ChartNoAxesColumn, IconCheck as Check, IconChevronRight as ChevronRight, IconSelector as ChevronsUpDown, IconClipboardList as ClipboardList, IconCreditCard as CreditCard, IconMenu2 as Equal, IconFolder as Folder, IconFolderPlus as FolderPlus, IconGauge as Gauge, IconSchool as GraduationCap, IconHome as House, IconBooks as LibraryBig, IconBulb as Lightbulb, IconLock as Lock, IconLogout as LogOut, IconMail as Mail, IconDevices as MonitorSmartphone, IconDots as MoreHorizontal, IconPalette as Palette, IconLayoutSidebar as PanelLeft, IconPencil as Pencil, IconPin as Pin, IconPinnedOff as PinOff, IconPlus as Plus, IconRadio as Radio, IconRoute as RouteIcon, IconSearch as Search, IconSettings as Settings, IconShieldCheck as ShieldCheck, IconShoppingBag as ShoppingBag, IconSparkles as Sparkles, IconTrash as Trash2, IconUser as UserRound, IconUsers as Users, IconUsersGroup as UsersRound, IconX as X } from '@tabler/icons-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
 import { CREDITS_EXHAUSTED, CREDITS_UPDATED, CREDITS_UPDATED_STORAGE_KEY, VIEW_KEY, api, boot, canFollow, canManage, canSeeTeams, clearActiveView, cn, fetchAccount, getActiveView, humanError, roleLabels, setActiveView, useResource } from './lib';
 import { MemoryDialog, SearchPalette } from './pages/ChatModals';
 import { configurationTabs } from './pages/configuration';
 import { VoiceProvider } from './pages/VoiceMode.jsx';
-import { Dialog, DialogContent, SheetContent } from './ui/dialog';
+import { Dialog, DialogContent } from './ui/dialog';
 import { Button } from './ui/button';
 import { CreditsExhaustedDialog } from './ui/credits-exhausted';
 import { Input } from './ui/input';
 import {
-    DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+    AdaptiveContextMenu, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, MenuPanel, MenuRowItem, createContextAnchor,
 } from './ui/dropdown-menu';
+import { FadeScrollView } from './components/ui/Surfaces';
 import { IconButton } from './ui/icon-button';
 import { Tooltip } from './ui/tooltip';
 import { Alert, badgeLink } from './ui/misc';
@@ -74,10 +73,10 @@ export function accentStyle(hex) {
         return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
     // Black and white contrast as much at a luminance of 0.179.
-    const on = (c) => (luminance(c) > 0.179 ? '#111111' : '#ffffff');
+    const on = (c) => (luminance(c) > 0.179 ? '#0b0b0b' : '#ffffff');
     const dark = luminance(rgb) < 0.25 ? rgb.map((v) => Math.round(v + (255 - v) * 0.45)) : rgb;
     const css = (c) => `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
-    return `:root{--accent:${css(rgb)};--on-accent:${on(rgb)}}[data-mode="dark"]{--accent:${css(dark)};--on-accent:${on(dark)}}`;
+    return `:root{--ds-brand:${css(rgb)};--ds-on-brand:${on(rgb)};--accent:${css(rgb)};--on-accent:${on(rgb)}}[data-theme="dark"],[data-mode="dark"]{--ds-brand:${css(dark)};--ds-on-brand:${on(dark)};--accent:${css(dark)};--on-accent:${on(dark)}}`;
 }
 
 /** At the top of the menu: the logo of the company for its members (lot 6, palier 7, PR 5), or the platform's. */
@@ -265,10 +264,10 @@ export function ViewSwitcher({ user, role, leads, view, choose, onNavigate }) {
     );
 }
 
-/** An entry of the sidebar: 32 px (Claude compact rhythm), fill-1 on hover, fill-2 when active. */
+/** An entry of the sidebar: 32 px (Suite DS rhythm), 5% hover, 7%/10% active. */
 export const entry = (active) => cn(
-    'flex h-8 min-w-0 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] text-label-1 transition-colors duration-150 [&_svg]:size-[17px] [&_svg]:shrink-0 [&_svg]:text-label-2',
-    active ? 'bg-fill-2 font-medium [&_svg]:text-label-1' : 'hover:bg-fill-1',
+    'flex h-8 min-w-0 items-center gap-2.5 rounded-[var(--ds-radius-base)] px-2.5 text-[14px] text-[var(--ds-text-primary)] transition-colors duration-[var(--ds-dur-hover)] [&_svg]:size-[17px] [&_svg]:shrink-0 [&_svg]:text-[var(--ds-text-secondary)]',
+    active ? 'bg-[var(--ds-fill-nav-active)] font-medium [&_svg]:text-[var(--ds-text-primary)]' : 'hover:bg-[var(--ds-fill-ghost-hover)]',
 );
 
 function Navigation({ role, leads, view, isPersonal, hasFeature, onNavigate }) {
@@ -319,11 +318,11 @@ function NewConversation({ onNavigate }) {
                     onNavigate?.();
                 }}
                 disabled={creating}
-                className="flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] font-medium text-label-1 transition-colors duration-150 hover:bg-fill-1 disabled:opacity-60 [&_svg]:size-[17px] [&_svg]:text-label-2"
+                className="flex h-8 w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-lg px-2.5 text-[13.5px] font-medium text-label-1 transition-colors duration-150 hover:bg-fill-1 disabled:opacity-60 [&_svg]:size-[17px] [&_svg]:shrink-0 [&_svg]:text-label-2"
             >
                 <Plus aria-hidden />
-                <span className="truncate whitespace-nowrap">{__('New chat')}</span>
-                <span className="ml-auto flex shrink-0 gap-1 text-[11px] text-label-3" aria-hidden>
+                <span className="min-w-0 truncate whitespace-nowrap">{__('New chat')}</span>
+                <span className="ml-auto hidden shrink-0 gap-1 text-[11px] text-label-3 lg:flex" aria-hidden>
                     <kbd className="rounded bg-fill-1 px-1 font-sans">{isMac ? '⇧⌘O' : 'Ctrl+Maj+O'}</kbd>
                 </span>
             </button>
@@ -333,12 +332,12 @@ function NewConversation({ onNavigate }) {
                     openSearch();
                     onNavigate?.();
                 }}
-                className="flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] text-label-1 transition-colors duration-150 hover:bg-fill-1 [&_svg]:size-[17px] [&_svg]:text-label-2"
+                className="flex h-8 w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-lg px-2.5 text-[13.5px] text-label-1 transition-colors duration-150 hover:bg-fill-1 [&_svg]:size-[17px] [&_svg]:shrink-0 [&_svg]:text-label-2"
                 data-testid="open-search"
             >
                 <Search aria-hidden />
-                <span className="truncate">Rechercher</span>
-                <span className="ml-auto flex shrink-0 gap-0.5 text-[11px] text-label-3" aria-hidden>
+                <span className="min-w-0 truncate">Rechercher</span>
+                <span className="ml-auto hidden shrink-0 gap-0.5 text-[11px] text-label-3 lg:flex" aria-hidden>
                     <kbd className="rounded bg-fill-1 px-1 font-sans">{isMac ? '⌘' : 'Ctrl'}</kbd>
                     <kbd className="rounded bg-fill-1 px-1 font-sans">K</kbd>
                 </span>
@@ -422,8 +421,8 @@ function FolderActions({ folder, onRename }) {
     );
 }
 
-/** Pin, rename, delete: the menu of a thread, in the sidebar and on its title. */
-export function ThreadMenu({ thread, trigger, align = 'start' }) {
+/** Pin, rename, delete: the menu of a thread, in the sidebar (click & right-click) and on its title. */
+export function ThreadMenu({ thread, trigger, align = 'start', ctxAnchor = null, onCloseCtx = null }) {
     const { workspace } = useSession();
     const { reload } = useConversations();
     const navigate = useNavigate();
@@ -472,6 +471,28 @@ export function ThreadMenu({ thread, trigger, align = 'start' }) {
                     <DropdownMenuItem destructive onSelect={() => setDeleting(true)}><Trash2 />{__('Delete')}</DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
+            {onCloseCtx && (
+                <AdaptiveContextMenu anchor={ctxAnchor} onClose={onCloseCtx}>
+                    <MenuPanel>
+                        <MenuRowItem
+                            icon={thread.pinned ? PinOff : Pin}
+                            label={thread.pinned ? __('Unpin') : __('Pin to the top')}
+                            onPress={() => { onCloseCtx(); patch({ pinned: !thread.pinned }); }}
+                        />
+                        <MenuRowItem
+                            icon={Pencil}
+                            label={__('Rename')}
+                            onPress={() => { onCloseCtx(); setTitle(thread.title || ''); setRenaming(true); }}
+                        />
+                        <MenuRowItem
+                            icon={Trash2}
+                            label={__('Delete')}
+                            danger
+                            onPress={() => { onCloseCtx(); setDeleting(true); }}
+                        />
+                    </MenuPanel>
+                </AdaptiveContextMenu>
+            )}
             <Dialog open={renaming} onOpenChange={setRenaming}>
                 <DialogContent title={__('Rename the conversation')}>
                     <form className="grid gap-4" onSubmit={async (e) => { e.preventDefault(); await patch({ title }); setRenaming(false); }}>
@@ -497,6 +518,7 @@ export const THREAD_DRAG_MIME = 'application/x-demobox-thread-id';
 
 function ThreadLink({ thread, onNavigate, inset }) {
     const [dragging, setDragging] = useState(false);
+    const [ctxAnchor, setCtxAnchor] = useState(null);
     return (
         <div
             draggable
@@ -507,19 +529,22 @@ function ThreadLink({ thread, onNavigate, inset }) {
                 setDragging(true);
             }}
             onDragEnd={() => setDragging(false)}
+            onContextMenu={(e) => setCtxAnchor(createContextAnchor(e))}
             data-testid={`sidebar-thread-${thread.id}`}
             className={cn('group/thread relative min-w-0', dragging && 'opacity-45')}
         >
-            <NavLink to={`/app/chat/${thread.id}`} onClick={onNavigate} className={({ isActive }) => cn(entry(isActive), 'rounded-lg pr-8', inset && 'pl-8')}>
+            <NavLink to={`/app/chat/${thread.id}`} onClick={onNavigate} className={({ isActive }) => cn(entry(isActive), 'pr-8', inset && 'pl-8')}>
                 {thread.pinned && <Pin aria-hidden className="!size-3.5 text-label-3" />}
                 <span className="truncate">{thread.title || __('New conversation')}</span>
             </NavLink>
             <ThreadMenu
                 thread={thread}
+                ctxAnchor={ctxAnchor}
+                onCloseCtx={() => setCtxAnchor(null)}
                 trigger={(
                     <DropdownMenuTrigger
                         aria-label={__('Conversation actions')}
-                        className="absolute top-1/2 right-1 grid size-7 -translate-y-1/2 place-items-center rounded-md text-label-3 opacity-0 transition-opacity duration-150 group-hover/thread:opacity-100 hover:bg-fill-1 data-[state=open]:opacity-100 [&_svg]:size-4"
+                        className="absolute top-1/2 right-1 grid size-7 -translate-y-1/2 place-items-center rounded-[var(--ds-radius-base)] text-[var(--ds-text-muted)] opacity-0 transition-opacity duration-[var(--ds-dur-hover)] group-hover/thread:opacity-100 hover:bg-[var(--ds-fill-ghost-hover)] data-[state=open]:opacity-100 [&_svg]:size-4"
                     >
                         <MoreHorizontal />
                     </DropdownMenuTrigger>
@@ -783,48 +808,60 @@ export function UserMenu({ user, role }) {
 
 /** What a line of the bell says, in the language of whoever reads it. */
 function noticeOf(n) {
+    const prefixed = (key, rawTitle) => {
+        const cleanTitle = String(rawTitle || '').trim();
+        const prefix = __(key, { title: '' }).replace(/[:：\s]+$/, '').trim();
+        if (prefix && cleanTitle.toLowerCase().startsWith(prefix.toLowerCase())) {
+            return cleanTitle;
+        }
+        return __(key, { title: cleanTitle });
+    };
+    const day = (d) => {
+        if (!d) return '';
+        const parsed = new Date(`${d}T12:00:00`);
+        return Number.isNaN(parsed.getTime()) ? String(d) : parsed.toLocaleDateString(document.documentElement.lang, { dateStyle: 'long' });
+    };
     if (n.kind === 'quiz_grant') {
-        return [__('One attempt more: :title', { title: n.title }), __('The quiz is open to you again.')];
+        return [prefixed('One attempt more: :title', n.title), __('The quiz is open to you again.')];
     }
-    const day = (d) => new Date(`${d}T12:00:00`).toLocaleDateString(document.documentElement.lang, { dateStyle: 'long' });
     if (n.kind === 'due_soon') {
-        return [__('Due soon: :title', { title: n.title }), __('By :date', { date: day(n.body) })];
+        return [prefixed('Due soon: :title', n.title), n.body ? __('By :date', { date: day(n.body) }) : null];
     }
     if (n.kind === 'overdue') {
-        return [__('Late: :title', { title: n.title }), __('It was due on :date', { date: day(n.body) })];
+        return [prefixed('Late: :title', n.title), n.body ? __('It was due on :date', { date: day(n.body) }) : null];
     }
     if (n.kind === 'review_reply') {
-        return [__('Answer to your review: :title', { title: n.title }), n.body ? __('By :name', { name: n.body }) : null];
+        return [prefixed('Answer to your review: :title', n.title), n.body ? __('By :name', { name: n.body }) : null];
     }
     if (n.kind === 'listing_live') {
-        return [__('On sale: :title', { title: n.title }), __('The platform put it in the shop window.')];
+        return [prefixed('On sale: :title', n.title), __('The platform put it in the shop window.')];
     }
     if (n.kind === 'listing_rejected' || n.kind === 'listing_withdrawn') {
-        return [n.kind === 'listing_rejected' ? __('Sale refused: :title', { title: n.title }) : __('Withdrawn from the sale: :title', { title: n.title }), n.body];
+        return [n.kind === 'listing_rejected' ? prefixed('Sale refused: :title', n.title) : prefixed('Withdrawn from the sale: :title', n.title), n.body];
     }
     if (n.kind === 'report') {
-        return [__('A message is reported: :title', { title: n.title }), __('It waits in To moderate.')];
+        return [prefixed('A message is reported: :title', n.title), __('It waits in To moderate.')];
     }
     if (n.kind === 'question') {
-        return [__('New question: :title', { title: n.title }), n.body ? __('In « :course »', { course: n.body }) : null];
+        return [prefixed('New question: :title', n.title), n.body ? __('In « :course »', { course: n.body }) : null];
     }
     if (n.kind === 'question_answer') {
-        return [__('Answer to your question: :title', { title: n.title }), n.body ? __('By :name', { name: n.body }) : null];
+        return [prefixed('Answer to your question: :title', n.title), n.body ? __('By :name', { name: n.body }) : null];
     }
     if (n.kind === 'question_solved') {
-        return [__('Your question has its answer: :title', { title: n.title }), n.body ? __('Kept by :name', { name: n.body }) : null];
+        return [prefixed('Your question has its answer: :title', n.title), n.body ? __('Kept by :name', { name: n.body }) : null];
     }
     if (n.kind === 'answer_accepted') {
-        return [__('Your answer was kept: :title', { title: n.title }), n.body ? __('In « :course »', { course: n.body }) : null];
+        return [prefixed('Your answer was kept: :title', n.title), n.body ? __('In « :course »', { course: n.body }) : null];
     }
     if (n.kind === 'announcement') {
-        return [__('Announcement: :title', { title: n.title }), n.body ? __('In « :course »', { course: n.body }) : null];
+        return [prefixed('Announcement: :title', n.title), n.body ? __('In « :course »', { course: n.body }) : null];
     }
     if (n.kind === 'certificate') {
-        return [__('Certificate obtained: :title', { title: n.title }), __('It is in My certificates.')];
+        return [prefixed('Certificate obtained: :title', n.title), __('It is in My certificates.')];
     }
     if (n.kind === 'assignment') {
-        return [__('To follow: :title', { title: n.title }), n.body ? __('By :date', { date: new Date(`${n.body}T12:00:00`).toLocaleDateString(document.documentElement.lang, { dateStyle: 'long' }) }) : null];
+        return [prefixed('To follow: :title', n.title), n.body ? __('By :date', { date: day(n.body) }) : null];
     }
     if (n.kind === 'credits_low') {
         return [__('Low credits: :count left', { count: n.title }), n.body ? __('Next renewal: :date.', { date: day(n.body) }) : __('Recharge from Subscription.')];
@@ -894,7 +931,7 @@ function Notifications({ workspace, onNavigate }) {
             >
                 <Bell aria-hidden />
                 {unread > 0 && (
-                    <span className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-4 text-white tabular-nums">{unread > 9 ? '9+' : unread}</span>
+                    <span className="absolute right-0.5 top-0.5 grid min-w-4 place-items-center rounded-full bg-[var(--ds-blue-dot)] px-1 text-[10px] font-semibold leading-4 text-[var(--ds-on-brand)] tabular-nums">{unread > 9 ? '9+' : unread}</span>
                 )}
             </DropdownMenuTrigger>
             <DropdownMenuContent
@@ -902,7 +939,7 @@ function Notifications({ workspace, onNavigate }) {
                 // Beside its icon, on the page; on a phone there is no room beside it: above.
                 side={wide ? 'right' : 'top'}
                 sideOffset={12}
-                className="max-h-[min(70vh,34rem)] min-h-80 w-72 max-w-[calc(100vw-1rem)]"
+                className="max-h-[min(70vh,34rem)] w-72 max-w-[calc(100vw-1rem)]"
             >
                 <div className="flex items-center justify-between gap-2 pr-1">
                     <DropdownMenuLabel>{__('Notifications')}</DropdownMenuLabel>
@@ -955,11 +992,11 @@ function SidebarContent({ session, onNavigate, onCollapse }) {
             </div>
             <ViewSwitcher user={user} role={realRole ?? role} leads={leads} view={view} choose={choose} onNavigate={onNavigate} />
             {company && canSeeTeams(role) && <NewConversation onNavigate={onNavigate} />}
-            <div className="chat-scroll -mx-2 grid min-h-0 flex-1 grid-cols-1 content-start gap-4 overflow-x-hidden overflow-y-auto px-2">
+            <FadeScrollView surfaceColor="var(--ds-surface-sidebar)" fadeTop fadeBottom containerClassName="-mx-2 min-h-0 flex-1" className="grid grid-cols-1 content-start gap-4 px-2 py-2">
                 <Navigation role={role} leads={leads} view={view} isPersonal={Boolean(session.workspace?.is_personal)} hasFeature={session.hasFeature} onNavigate={onNavigate} />
                 {/* The conversations and their folders, for whoever may hold one: not a learner. */}
                 {company && canSeeTeams(role) && <Threads onNavigate={onNavigate} />}
-            </div>
+            </FadeScrollView>
             {/* The bottom of the sidebar keeps to its width: the name is cut short, the buttons stay in sight. */}
             <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
                 <CompanySwitcher user={user} reload={reload} />
@@ -1086,9 +1123,9 @@ function useThreads(session) {
     };
 }
 
-const SIDEBAR_DEFAULT_WIDTH = 240;
-const SIDEBAR_MIN_WIDTH = 228;
-const SIDEBAR_MAX_HARD = 340;
+const SIDEBAR_DEFAULT_WIDTH = 248;
+const SIDEBAR_MIN_WIDTH = 232;
+const SIDEBAR_MAX_HARD = 320;
 const maxSidebarWidth = () => {
     const vw = typeof window !== 'undefined' ? window.innerWidth : 1440;
     // Never let the sidebar take more than 28% of the viewport or leave less than 720px for content.
@@ -1259,14 +1296,41 @@ export function Frame({ sidebar, home, other, bare, wide, autoCollapse = false, 
         return () => window.removeEventListener('keydown', onKey);
     });
 
+    // Close mobile drawer on Escape or route change.
+    useEffect(() => {
+        setMenu(false);
+    }, [pathname]);
+
+    useEffect(() => {
+        if (!menu) return undefined;
+        const onEsc = (e) => {
+            if (e.key === 'Escape') setMenu(false);
+        };
+        window.addEventListener('keydown', onEsc);
+        return () => window.removeEventListener('keydown', onEsc);
+    }, [menu]);
+
     return (
         <Sidebar.Provider value={{ collapsed, toggle }}>
-            <div className="relative flex h-dvh overflow-hidden bg-ground">
+            <div className="relative flex h-dvh overflow-hidden bg-[var(--ds-surface-sidebar)]">
+                {/* Mobile drawer positioned BEHIND the sliding main stage (DESIGN.md Section 4.4) */}
+                <div
+                    className={cn(
+                        'fixed inset-y-0 left-0 z-10 w-[280px] max-w-[82vw] bg-[var(--ds-surface-sidebar)] transition-opacity duration-[var(--ds-dur-drawer)] lg:hidden',
+                        menu ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0',
+                    )}
+                    aria-hidden={!menu}
+                >
+                    {sidebar({ onNavigate: () => setMenu(false) })}
+                </div>
+
+                {/* Desktop sidebar */}
                 <aside
                     style={{ width: collapsed ? '0px' : `${sidebarWidth}px` }}
                     className={cn(
-                        'hidden shrink-0 overflow-hidden lg:block',
-                        !resizing && 'transition-[width] duration-300 ease-in-out',
+                        'hidden shrink-0 overflow-hidden bg-[var(--ds-surface-sidebar)] lg:block',
+                        !collapsed && 'lg:border-r lg:border-[var(--ds-border-divider)]',
+                        !resizing && 'transition-[width] duration-[var(--ds-dur-drawer)] [transition-timing-function:var(--ds-ease-drawer)]',
                     )}
                     aria-hidden={collapsed}
                 >
@@ -1291,32 +1355,58 @@ export function Frame({ sidebar, home, other, bare, wide, autoCollapse = false, 
                             className={cn(
                                 'h-full w-0.5 rounded-full transition-colors duration-150',
                                 resizing
-                                    ? 'bg-primary/60'
-                                    : 'bg-transparent group-hover:bg-stroke group-focus-visible:bg-primary/60',
+                                    ? 'bg-[var(--ds-brand)]/60'
+                                    : 'bg-transparent group-hover:bg-[var(--ds-border-strong)] group-focus-visible:bg-[var(--ds-brand)]/60',
                             )}
                         />
                     </div>
                 )}
-                <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:py-1.5 lg:pr-1.5', collapsed && 'lg:pl-1.5')}>
-                    <div className="flex h-14 shrink-0 items-center gap-2 border-b border-hairline bg-ground/95 px-2 backdrop-blur-sm lg:hidden">
-                        <Dialog open={menu} onOpenChange={setMenu}>
-                            <IconButton label={__('Open the menu')} onClick={() => setMenu(true)}><Equal /></IconButton>
-                            <SheetContent title={__('Main menu')} className="w-72 max-w-[85vw] bg-ground">
-                                {sidebar({ onNavigate: () => setMenu(false) })}
-                            </SheetContent>
-                        </Dialog>
-                        <Link to={home} className="min-w-0 truncate">{brand ?? <Logo className="text-base" />}</Link>
+                {/* Main stage: edge-to-edge on desktop (matches Suite DS), slides & scales on mobile when drawer is open */}
+                <div
+                    data-mobile-stage="true"
+                    className={cn(
+                        'relative z-20 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[var(--ds-surface-1)]',
+                        'transition-[transform,border-radius,box-shadow] duration-[var(--ds-dur-drawer)] [transition-timing-function:var(--ds-ease-drawer)] lg:transform-none lg:rounded-none lg:shadow-none',
+                        menu && 'translate-x-[min(280px,80vw)] scale-[0.93] rounded-[var(--ds-radius-mobile-stage)] shadow-[var(--ds-shadow-popover)]',
+                    )}
+                >
+                    {menu && (
+                        <button
+                            type="button"
+                            aria-label={__('Close')}
+                            onClick={() => setMenu(false)}
+                            className="absolute inset-0 z-40 bg-transparent lg:hidden"
+                        />
+                    )}
+                    {/* Mobile floating header with progressive feather (zero hard border-b) */}
+                    <div className="pointer-events-none absolute inset-x-0 top-0 z-30 lg:hidden">
+                        <div
+                            aria-hidden="true"
+                            className="ds-header-feather pointer-events-none absolute inset-x-0 top-0"
+                            style={{ height: 'var(--ds-header-feather-h)' }}
+                        />
+                        <div className="pointer-events-auto relative flex h-14 items-center gap-2.5 px-3">
+                            <button
+                                type="button"
+                                aria-label={__('Open the menu')}
+                                onClick={() => setMenu((v) => !v)}
+                                className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--ds-surface-2)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-panel-sm)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)]"
+                            >
+                                <Equal size={18} stroke={1.5} aria-hidden="true" />
+                            </button>
+                            <Link to={home} className="min-w-0 truncate">{brand ?? <Logo className="text-base" />}</Link>
+                        </div>
                     </div>
-                    {/* The sheet of content: white, 12 px corners, a hairline. */}
+                    {/* Main content stage: full-bleed surface-1 (#fcfcfc / #151515) */}
                     <main
                         id="content"
                         className={cn(
-                            'flex min-h-0 flex-1 flex-col bg-surface lg:scroll-rounded lg:rounded-lg lg:ring-1 lg:ring-hairline lg:[--scroll-corner:0.5rem]',
-                            bare ? 'overflow-hidden' : 'overflow-y-auto overscroll-contain',
+                            'flex min-h-0 flex-1 flex-col bg-[var(--ds-surface-1)]',
+                            bare ? 'overflow-hidden pt-14 lg:pt-0' : 'overflow-y-auto overscroll-contain pt-14 lg:pt-0',
                         )}
                     >
                         {bare ? children : (
-                            <div className={cn('mx-auto w-full min-w-0 px-4 py-6 sm:px-6 lg:py-8', wide === 'full' ? 'max-w-[1440px]' : wide ? 'max-w-6xl' : 'max-w-4xl')}>
+                            <div className={cn('mx-auto w-full min-w-0 px-4 py-6 sm:px-[26px] lg:py-8', wide === 'full' ? 'max-w-[1440px]' : wide ? 'max-w-6xl' : 'max-w-4xl')}>
                                 <UnfoldSidebar className="-mt-4 mb-4" />
                                 {children}
                             </div>
@@ -1519,6 +1609,7 @@ export function AppShell() {
             ? (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
             : accountTheme;
         if (resolved === 'light' || resolved === 'dark') {
+            document.documentElement.dataset.theme = resolved;
             document.documentElement.dataset.mode = resolved;
         }
     }, [accountTheme]);

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Check, Copy, EyeOff, KeyRound, Lock, Plus, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
+import { IconCheck as Check, IconCopy as Copy, IconEyeOff as EyeOff, IconKey as KeyRound, IconLock as Lock, IconPlus as Plus, IconShieldCheck as ShieldCheck, IconTrash as Trash2, IconUserPlus as UserPlus } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';
@@ -59,21 +59,26 @@ export function IdentityProvisioningSection({ base }) {
                 api('GET', `${base}/assignments/choices`).catch(() => ({ data: { items: [], teams: [] } })),
                 api('GET', `${base}/privacy`),
             ]);
-            const s = ssoRes.data;
+            const s = ssoRes?.data ?? {};
+            const allowedDomains = Array.isArray(s.allowed_domains) ? s.allowed_domains : [];
             setSso(s);
             setProvider(s.provider || 'microsoft');
             setSsoEnabled(Boolean(s.enabled));
             setTenantId(s.tenant_id || '');
-            setDomainsText((s.allowed_domains || []).join(', '));
+            setDomainsText(allowedDomains.join(', '));
             setEnforceSso(Boolean(s.enforce_sso));
             setDefaultRole(s.default_role || 'learner');
 
-            setScim(scimRes.data);
-            setRules(rulesRes.data || []);
-            setPrivacy(privacyRes.data);
-            const ch = choicesRes.data || { items: [], teams: [] };
+            setScim(scimRes?.data ?? {});
+            setRules(Array.isArray(rulesRes?.data) ? rulesRes.data : []);
+            setPrivacy(privacyRes?.data ?? {});
+            const rawCh = choicesRes?.data ?? {};
+            const ch = {
+                items: Array.isArray(rawCh.items) ? rawCh.items : [],
+                teams: Array.isArray(rawCh.teams) ? rawCh.teams : [],
+            };
             setChoices(ch);
-            if (!ruleItem && ch.items?.length > 0) {
+            if (!ruleItem && ch.items.length > 0) {
                 setRuleItem(`${ch.items[0].kind}:${ch.items[0].id}`);
             }
         } catch (e) {
@@ -103,7 +108,7 @@ export function IdentityProvisioningSection({ base }) {
                 enforce_sso: enforceSso,
                 default_role: defaultRole,
             });
-            setSso(res.data);
+            setSso(res?.data ?? sso);
             toast.success(__('SSO settings saved.'));
         } catch (err) {
             toast.error(humanError(err));
@@ -121,8 +126,8 @@ export function IdentityProvisioningSection({ base }) {
         setCreatingToken(true);
         try {
             const res = await api('POST', `${base}/scim/tokens`, { label: tokenLabel.trim() });
-            setFreshToken(res.data.token);
-            setFreshTokenId(res.data.id);
+            setFreshToken(res?.data?.token ?? null);
+            setFreshTokenId(res?.data?.id ?? null);
             setTokenLabel('');
             toast.success(__('SCIM token created. Copy it now — it will not be shown again.'));
             await loadAll();
@@ -206,7 +211,7 @@ export function IdentityProvisioningSection({ base }) {
         setSavingPrivacy(true);
         try {
             const res = await api('PUT', `${base}/privacy`, { auto_pii_blur: Boolean(checked) });
-            setPrivacy(res.data);
+            setPrivacy(res?.data ?? privacy);
             toast.success(checked ? __('Automatic PII blur enabled.') : __('Automatic PII blur disabled.'));
         } catch (err) {
             toast.error(humanError(err));
@@ -379,9 +384,9 @@ export function IdentityProvisioningSection({ base }) {
                             </Button>
                         </form>
 
-                        {(scim.tokens || []).length > 0 && (
+                        {(Array.isArray(scim?.tokens) ? scim.tokens : []).length > 0 && (
                             <ul className="grid min-w-0 gap-2" data-testid="scim-token-list">
-                                {scim.tokens.map((t) => (
+                                {(Array.isArray(scim?.tokens) ? scim.tokens : []).map((t) => (
                                     <li key={t.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-stroke px-3.5 py-2.5 text-sm">
                                         <div className="min-w-0 flex-1">
                                             <p className="truncate font-medium text-label-1">{t.label}</p>
@@ -453,7 +458,7 @@ export function IdentityProvisioningSection({ base }) {
                         />
                     </div>
                     <div className="sm:col-span-3">
-                        <Button type="submit" size="sm" busy={creatingRule} disabled={choices.items.length === 0} data-testid="add-onboarding-rule-btn">
+                        <Button type="submit" size="sm" busy={creatingRule} disabled={(choices?.items ?? []).length === 0} data-testid="add-onboarding-rule-btn">
                             <Plus className="size-3.5" aria-hidden />
                             {__('Add onboarding rule')}
                         </Button>

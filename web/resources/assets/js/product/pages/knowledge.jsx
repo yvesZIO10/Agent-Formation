@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-    ArrowUpDown, BookOpenText, Check, ChevronDown, ChevronRight, ClipboardList, Presentation, Database, Download, ExternalLink, Eye, EyeOff, FileText, FileUp, Film, Folder, FolderOpen, FolderPlus, Globe, Image as ImageIcon, LayoutGrid, LayoutTemplate, List, Loader2, MoreHorizontal, Music, Pencil, Pin, Plus, RefreshCw, Search, SlidersHorizontal, Sparkles, Tag, Trash2, Type, Upload, UserRound, Users, X,
-} from 'lucide-react';
+import { IconArrowsUpDown as ArrowUpDown, IconBook2 as BookOpenText, IconCheck as Check, IconChevronDown as ChevronDown, IconChevronRight as ChevronRight, IconClipboardList as ClipboardList, IconPresentation as Presentation, IconDatabase as Database, IconDownload as Download, IconExternalLink as ExternalLink, IconEye as Eye, IconEyeOff as EyeOff, IconFileText as FileText, IconFileUpload as FileUp, IconMovie as Film, IconFolder as Folder, IconFolderOpen as FolderOpen, IconFolderPlus as FolderPlus, IconWorld as Globe, IconPhoto as ImageIcon, IconLayoutGrid as LayoutGrid, IconLayout as LayoutTemplate, IconList as List, IconLoader2 as Loader2, IconDots as MoreHorizontal, IconMusic as Music, IconPencil as Pencil, IconPin as Pin, IconPlus as Plus, IconRefresh as RefreshCw, IconSearch as Search, IconAdjustmentsHorizontal as SlidersHorizontal, IconSparkles as Sparkles, IconTag as Tag, IconTrash as Trash2, IconTypography as Type, IconUpload as Upload, IconUser as UserRound, IconUsers as Users, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, LoadError, Loading } from '../common';
@@ -11,7 +9,7 @@ import { useConversations, useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, SheetContent } from '../ui/dialog';
 import {
-    DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
+    AdaptiveContextMenu, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger, MenuDivider, MenuPanel, MenuRowItem, createContextAnchor,
 } from '../ui/dropdown-menu';
 import { IconButton } from '../ui/icon-button';
 import { Input, Label, SearchField, Textarea } from '../ui/input';
@@ -37,21 +35,21 @@ function formatDate(sqlDate) {
 }
 
 const KIND_META = {
-    sop: { label: 'Process SOP', icon: ClipboardList, tone: 'bg-[#FA5D19]/12 text-[#FA5D19]' },
-    presentation: { label: 'Présentation', icon: Presentation, tone: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400' },
-    document: { label: 'Document', icon: FileText, tone: 'bg-blue-500/10 text-blue-600 dark:text-blue-400' },
-    text: { label: 'Texte', icon: Type, tone: 'bg-primary/12 text-primary' },
-    url: { label: 'URL', icon: Globe, tone: 'bg-violet-500/10 text-violet-600 dark:text-violet-400' },
-    image: { label: 'Visuel', icon: ImageIcon, tone: 'bg-amber-500/12 text-amber-700 dark:text-amber-400' },
-    audio: { label: 'Audio', icon: Music, tone: 'bg-pink-500/10 text-pink-600 dark:text-pink-400' },
-    video: { label: 'Vidéo', icon: Film, tone: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400' },
+    sop: { label: 'Process SOP', icon: ClipboardList, tone: 'bg-[var(--ds-tint-orange-bg)] text-[var(--ds-tint-orange-fg)]' },
+    presentation: { label: 'Présentation', icon: Presentation, tone: 'bg-[var(--ds-tint-violet-bg)] text-[var(--ds-tint-violet-fg)]' },
+    document: { label: 'Document', icon: FileText, tone: 'bg-[var(--ds-tint-blue-bg)] text-[var(--ds-tint-blue-fg)]' },
+    text: { label: 'Texte', icon: Type, tone: 'bg-[var(--ds-tint-orange-bg)] text-[var(--ds-tint-orange-fg)]' },
+    url: { label: 'URL', icon: Globe, tone: 'bg-[var(--ds-tint-aqua-bg)] text-[var(--ds-tint-aqua-fg)]' },
+    image: { label: 'Visuel', icon: ImageIcon, tone: 'bg-[var(--ds-tint-yellow-bg)] text-[var(--ds-tint-yellow-fg)]' },
+    audio: { label: 'Audio', icon: Music, tone: 'bg-[var(--ds-tint-violet-bg)] text-[var(--ds-tint-violet-fg)]' },
+    video: { label: 'Vidéo', icon: Film, tone: 'bg-[var(--ds-tint-aqua-bg)] text-[var(--ds-tint-aqua-fg)]' },
 };
 
 const STATUS_BADGE = {
-    indexed: { label: 'Indexé RAG', variant: 'success', dot: 'bg-emerald-500' },
-    ready: { label: 'Prêt', variant: 'default', dot: 'bg-label-3' },
-    pending: { label: 'En attente', variant: 'warning', dot: 'bg-amber-500' },
-    failed: { label: 'Erreur', variant: 'destructive', dot: 'bg-destructive' },
+    indexed: { label: 'Indexé RAG', variant: 'success', dot: 'bg-[var(--ds-green)]' },
+    ready: { label: 'Prêt', variant: 'default', dot: 'bg-[var(--ds-text-muted)]' },
+    pending: { label: 'En attente', variant: 'warning', dot: 'bg-[var(--ds-yellow)]' },
+    failed: { label: 'Erreur', variant: 'destructive', dot: 'bg-[var(--ds-danger)]' },
 };
 
 const ACCEPT_FILES = '.pdf,.docx,.txt,.md,.markdown,.csv,.json,.html,.xml,.png,.jpg,.jpeg,.webp,.gif,.svg,.mp3,.wav,.m4a,.ogg,.mp4,.webm,.mov';
@@ -73,18 +71,18 @@ function kindKey(item) {
 }
 
 function kbCoverWash(item) {
-    if (kindKey(item) === 'presentation') return 'bg-indigo-100/65 dark:bg-indigo-950/30';
+    if (kindKey(item) === 'presentation') return 'bg-[var(--ds-tint-violet-tile)]';
     if (item.kind === 'sop') {
         return item.published_version > 0
-            ? 'bg-sky-100/75 dark:bg-sky-950/35'
-            : 'bg-orange-100/60 dark:bg-orange-950/25';
+            ? 'bg-[var(--ds-tint-blue-tile)]'
+            : 'bg-[var(--ds-tint-orange-tile)]';
     }
-    if (item.kind === 'document') return 'bg-sky-100/65 dark:bg-sky-950/30';
-    if (item.kind === 'url') return 'bg-emerald-100/60 dark:bg-emerald-950/25';
-    if (item.kind === 'text') return 'bg-violet-100/60 dark:bg-violet-950/25';
-    if (item.kind === 'audio') return 'bg-rose-100/60 dark:bg-rose-950/25';
-    if (item.kind === 'video') return 'bg-teal-100/60 dark:bg-teal-950/25';
-    return 'bg-fill-1/90 dark:bg-fill-2/45';
+    if (item.kind === 'document') return 'bg-[var(--ds-tint-blue-tile)]';
+    if (item.kind === 'url') return 'bg-[var(--ds-tint-aqua-tile)]';
+    if (item.kind === 'text') return 'bg-[var(--ds-tint-violet-tile)]';
+    if (item.kind === 'audio') return 'bg-[var(--ds-tint-yellow-tile)]';
+    if (item.kind === 'video') return 'bg-[var(--ds-tint-aqua-tile)]';
+    return 'bg-[var(--ds-surface-0)]';
 }
 
 function urlDomain(sourceUrl) {
@@ -108,10 +106,10 @@ function KbPaperMiniature({ item }) {
             {/* Back tilted ghost sheet for subtle depth */}
             <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-7 top-4 bottom-[-14px] origin-bottom-left rotate-[-2deg] rounded-t-xl border border-black/[0.05] bg-surface/65 shadow-2xs dark:border-white/[0.06] dark:bg-surface/40"
+                className="pointer-events-none absolute inset-x-7 top-4 bottom-[-14px] origin-bottom-left rotate-[-2deg] rounded-t-[var(--ds-radius-tile)] border border-[var(--ds-border-tile)] bg-[var(--ds-surface-2)]/70"
             />
-            {/* Front live document miniature sheet */}
-            <div className="relative mx-5 mt-4 flex h-[calc(100%-8px)] flex-col overflow-hidden rounded-t-xl border border-black/[0.07] bg-surface px-4 pt-3.5 pb-4 shadow-[0_6px_20px_-10px_rgba(15,23,42,0.18)] transition-transform duration-200 group-hover:-translate-y-0.5 dark:border-white/[0.08]">
+            {/* Front live document miniature sheet (pure paper, zero vertical bounce, 36px bottom fade) */}
+            <div className="relative mx-5 mt-4 flex h-[calc(100%-8px)] flex-col overflow-hidden rounded-t-[var(--ds-radius-tile)] border border-[var(--ds-border-tile)] bg-[var(--ds-surface-2)] px-4 pb-4 pt-3.5 shadow-[var(--ds-shadow-tile)]">
                 <p
                     style={{ fontFamily: 'var(--font-editorial)' }}
                     className="mb-1.5 line-clamp-1 text-[12.5px] font-semibold leading-snug text-label-1"
@@ -151,10 +149,10 @@ function KbPaperMiniature({ item }) {
                     </div>
                 )}
 
-                {/* Soft bottom paper fade */}
+                {/* Soft bottom paper fade (36 px, DESIGN.md Section 4.3) */}
                 <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-surface via-surface/85 to-transparent"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-9 bg-gradient-to-t from-[var(--ds-surface-2)] via-[var(--ds-surface-2)]/85 to-transparent"
                 />
             </div>
         </div>
@@ -920,7 +918,7 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat,
                             </div>
                         )}
                         {item.kind === 'video' && item.file_url && (
-                            <div className="overflow-hidden rounded-xl border border-stroke bg-black">
+                            <div className="overflow-hidden rounded-xl border border-stroke bg-[var(--ds-surface-0)]">
                                 <video controls src={item.file_url} className="max-h-64 w-full" />
                             </div>
                         )}
@@ -1319,12 +1317,14 @@ export function KnowledgeBase() {
         video: __('Video'),
     };
 
+    const [ctxMenu, setCtxMenu] = useState(null);
+
     const creationTiles = [
         {
             id: 'files',
             label: __('Add Files'),
             icon: FileUp,
-            tileBg: 'bg-sky-100/90 text-sky-700 hover:bg-sky-100 dark:bg-sky-500/15 dark:text-sky-300 dark:hover:bg-sky-500/20',
+            tileBg: 'bg-[var(--ds-tint-blue-bg)] text-[var(--ds-tint-blue-fg)] hover:bg-[var(--ds-tint-blue-tile)]',
             onClick: () => setFilesOpen(true),
             busy: false,
             testId: 'kb-tile-files',
@@ -1333,7 +1333,7 @@ export function KnowledgeBase() {
             id: 'sop',
             label: __('Process SOP'),
             icon: ClipboardList,
-            tileBg: 'bg-orange-100/85 text-orange-700 hover:bg-orange-100 dark:bg-orange-500/15 dark:text-orange-300 dark:hover:bg-orange-500/20',
+            tileBg: 'bg-[var(--ds-tint-orange-bg)] text-[var(--ds-tint-orange-fg)] hover:bg-[var(--ds-tint-orange-tile)]',
             onClick: handleCreateSop,
             busy: creatingSop,
             testId: 'kb-tile-sop',
@@ -1342,7 +1342,7 @@ export function KnowledgeBase() {
             id: 'presentation',
             label: __('Create a presentation'),
             icon: Presentation,
-            tileBg: 'bg-indigo-100/80 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/20',
+            tileBg: 'bg-[var(--ds-tint-violet-bg)] text-[var(--ds-tint-violet-fg)] hover:bg-[var(--ds-tint-violet-tile)]',
             onClick: handleCreatePresentation,
             busy: creatingSop,
             testId: 'kb-tile-presentation',
@@ -1351,7 +1351,7 @@ export function KnowledgeBase() {
             id: 'url',
             label: __('Add URL'),
             icon: Globe,
-            tileBg: 'bg-emerald-100/80 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/20',
+            tileBg: 'bg-[var(--ds-tint-aqua-bg)] text-[var(--ds-tint-aqua-fg)] hover:bg-[var(--ds-tint-aqua-tile)]',
             onClick: () => setUrlOpen(true),
             busy: false,
             testId: 'kb-tile-url',
@@ -1360,7 +1360,7 @@ export function KnowledgeBase() {
             id: 'text',
             label: __('Create Text'),
             icon: Type,
-            tileBg: 'bg-violet-100/80 text-violet-700 hover:bg-violet-100 dark:bg-violet-500/15 dark:text-violet-300 dark:hover:bg-violet-500/20',
+            tileBg: 'bg-[var(--ds-tint-yellow-bg)] text-[var(--ds-tint-yellow-fg)] hover:bg-[var(--ds-tint-yellow-tile)]',
             onClick: () => setTextOpen(true),
             busy: false,
             testId: 'kb-tile-text',
@@ -1369,12 +1369,137 @@ export function KnowledgeBase() {
             id: 'folder',
             label: __('Create Folder'),
             icon: FolderPlus,
-            tileBg: 'bg-rose-100/80 text-rose-700 hover:bg-rose-100 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/20',
+            tileBg: 'bg-[var(--ds-orange-bg)] text-[var(--ds-orange)] hover:bg-[var(--ds-tint-orange-tile)]',
             onClick: () => setFolderDialog({ editing: null }),
             busy: false,
             testId: 'kb-tile-folder',
         },
     ];
+
+    const triggerDownload = (href, filename) => {
+        const a = document.createElement('a');
+        a.href = href;
+        if (filename) a.download = filename;
+        else a.setAttribute('download', '');
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+    };
+
+    const renderContextMenuPanel = (ctx, close) => {
+        if (!ctx) return null;
+        if (ctx.type === 'folder' && ctx.folder) {
+            return (
+                <MenuPanel minWidth={184}>
+                    <MenuRowItem
+                        icon={Pencil}
+                        label={__('Rename')}
+                        onClick={() => {
+                            close();
+                            setFolderDialog({ editing: ctx.folder });
+                        }}
+                    />
+                    <MenuDivider />
+                    <MenuRowItem
+                        icon={Trash2}
+                        danger
+                        label={__('Delete')}
+                        onClick={() => {
+                            close();
+                            deleteFolderQuick(ctx.folder);
+                        }}
+                    />
+                </MenuPanel>
+            );
+        }
+        const item = ctx.item;
+        if (!item) return null;
+        return (
+            <MenuPanel minWidth={220}>
+                {isCreator ? (
+                    <>
+                        <MenuRowItem
+                            icon={Pencil}
+                            label={__('Inspect & edit')}
+                            onClick={() => { close(); openItem(item); }}
+                        />
+                        <MenuRowItem
+                            icon={Sparkles}
+                            label={__('Use in a creation')}
+                            onClick={() => { close(); useInChat(item); }}
+                        />
+                        <MenuRowItem
+                            icon={item.active ? EyeOff : Eye}
+                            label={item.active ? __('Exclude from AI') : __('Activate for AI')}
+                            onClick={() => { close(); toggleItemFlag(item, 'active'); }}
+                        />
+                        <MenuRowItem
+                            icon={Pin}
+                            label={item.pinned ? __('Unpin') : __('Pin')}
+                            onClick={() => { close(); toggleItemFlag(item, 'pinned'); }}
+                        />
+                        {item.kind !== 'sop' && (
+                            <MenuRowItem
+                                icon={Users}
+                                label={item.learner_visible ? __('Hide from collaborators') : __('Share with collaborators')}
+                                onClick={() => { close(); toggleItemFlag(item, 'learner_visible'); }}
+                            />
+                        )}
+                        {item.kind === 'sop' && kindKey(item) !== 'presentation' && (
+                            <MenuRowItem
+                                icon={Download}
+                                label={__('Export SOP as PDF')}
+                                onClick={() => { close(); window.location.assign(`${base}/sop/${item.id}/pdf`); }}
+                            />
+                        )}
+                        {item.has_file && item.file_url && (
+                            <MenuRowItem
+                                icon={Download}
+                                label={__('Download')}
+                                onClick={() => { close(); triggerDownload(`${item.file_url}?download=1`, item.original_name); }}
+                            />
+                        )}
+                        <MenuDivider />
+                        <MenuRowItem
+                            icon={Trash2}
+                            danger
+                            label={__('Delete')}
+                            onClick={() => { close(); deleteItemQuick(item); }}
+                        />
+                    </>
+                ) : (
+                    <>
+                        <MenuRowItem
+                            icon={item.kind === 'sop' && item.my_access === 'edit' ? Pencil : Eye}
+                            label={item.kind === 'sop' && item.my_access === 'edit' ? __('Open to edit') : __('Open')}
+                            onClick={() => { close(); openItem(item); }}
+                        />
+                        {item.kind === 'sop' && kindKey(item) !== 'presentation' && (
+                            <MenuRowItem
+                                icon={Download}
+                                label={__('Export SOP as PDF')}
+                                onClick={() => { close(); window.location.assign(`${base}/sop/${item.id}/pdf`); }}
+                            />
+                        )}
+                        {item.has_file && item.file_url && (
+                            <MenuRowItem
+                                icon={Download}
+                                label={__('Download')}
+                                onClick={() => { close(); triggerDownload(`${item.file_url}?download=1`, item.original_name); }}
+                            />
+                        )}
+                        {item.source_url && (
+                            <MenuRowItem
+                                icon={ExternalLink}
+                                label={__('Open link')}
+                                onClick={() => { close(); window.open(item.source_url, '_blank', 'noopener,noreferrer'); }}
+                            />
+                        )}
+                    </>
+                )}
+            </MenuPanel>
+        );
+    };
 
     const renderItemMenu = (item, triggerClassName = '') => (
         <DropdownMenu>
@@ -1426,7 +1551,8 @@ export function KnowledgeBase() {
                         )}
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
-                            className="whitespace-nowrap text-destructive focus:text-destructive"
+                            destructive
+                            className="whitespace-nowrap"
                             onSelect={() => deleteItemQuick(item)}
                             data-testid={`kb-item-delete-${item.id}`}
                         >
@@ -1473,7 +1599,7 @@ export function KnowledgeBase() {
 
     return (
         <div
-            className="relative mx-auto grid w-full max-w-[1000px] min-w-0 gap-6 pb-10"
+            className="relative mx-auto grid w-full max-w-[1000px] min-w-0 grid-cols-1 gap-6 pb-10"
             onDragOver={isCreator ? (e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); setPageDrag(true); } } : undefined}
             onDragLeave={isCreator ? (e) => { if (e.currentTarget === e.target) setPageDrag(false); } : undefined}
             onDrop={isCreator ? handleDirectDrop : undefined}
@@ -1496,40 +1622,45 @@ export function KnowledgeBase() {
                 </div>
             )}
 
-            {/* Header + Claude Artifacts sticky sub-toolbar */}
-            <div className="grid gap-3">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h1
-                        style={{ fontFamily: 'var(--font-editorial)' }}
-                        className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
+            {/* Header */}
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h1
+                    style={{ fontFamily: 'var(--font-editorial)' }}
+                    className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
+                >
+                    {__('Knowledge Base')}
+                </h1>
+                {isCreator && (
+                    <Tooltip
+                        label={`${stats.indexed_chunks} fragment(s) vectorisés · ${stats.assets_count} asset(s) médias · ${usedPct}% du quota`}
+                        side="bottom"
                     >
-                        {__('Knowledge Base')}
-                    </h1>
-                    {isCreator && (
-                        <Tooltip
-                            label={`${stats.indexed_chunks} fragment(s) vectorisés · ${stats.assets_count} asset(s) médias · ${usedPct}% du quota`}
-                            side="bottom"
+                        <div
+                            className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs text-label-3"
+                            data-testid="kb-rag-storage"
                         >
-                            <div
-                                className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs text-label-3"
-                                data-testid="kb-rag-storage"
-                            >
-                                <span
-                                    className={cn(
-                                        'size-1.5 shrink-0 rounded-full',
-                                        stats.vector_reachable ? 'bg-success' : 'bg-warning',
-                                    )}
-                                    aria-hidden
-                                />
-                                <span className="font-medium tabular-nums text-label-2">{formatBytes(stats.used_bytes)}</span>
-                                <span className="tabular-nums text-label-3">/ {formatBytes(stats.quota_bytes)}</span>
-                            </div>
-                        </Tooltip>
-                    )}
-                </div>
+                            <span
+                                className={cn(
+                                    'size-1.5 shrink-0 rounded-full',
+                                    stats.vector_reachable ? 'bg-success' : 'bg-warning',
+                                )}
+                                aria-hidden
+                            />
+                            <span className="font-medium tabular-nums text-label-2">{formatBytes(stats.used_bytes)}</span>
+                            <span className="tabular-nums text-label-3">/ {formatBytes(stats.quota_bytes)}</span>
+                        </div>
+                    </Tooltip>
+                )}
+            </div>
 
-                {/* Sticky compact tab + utility icon bar */}
-                <div className="sticky top-0 z-10 -mx-1 flex h-11 items-center justify-between gap-2 border-b border-hairline bg-surface/95 px-1 backdrop-blur-sm">
+            {/* Sticky compact tab + utility icon bar with progressive ds-header-feather (zero hard border-b) */}
+            <div className="sticky top-0 z-20 -mx-1 -mt-3">
+                <div
+                    aria-hidden="true"
+                    className="ds-header-feather pointer-events-none absolute inset-x-0 top-0"
+                    style={{ height: 'var(--ds-header-feather-h)' }}
+                />
+                <div className="relative flex h-12 items-center justify-between gap-2 px-1">
                     <div className="flex items-center gap-1 overflow-x-auto no-scrollbar" role="tablist" aria-label={__('Knowledge Base')}>
                         {[
                             { id: '', label: __('All') },
@@ -1824,7 +1955,7 @@ export function KnowledgeBase() {
                                     />
                                     {t.busy
                                         ? <Loader2 className="relative size-6 animate-spin" />
-                                        : <Icon className="relative size-6 stroke-[1.75]" aria-hidden />}
+                                        : <Icon className="relative size-6 " aria-hidden />}
                                 </span>
                                 <span className="flex items-center justify-between gap-1 px-0.5 text-[13px] font-medium leading-snug text-label-1">
                                     <span className="truncate">{t.label}</span>
@@ -1926,6 +2057,7 @@ export function KnowledgeBase() {
                     {visibleFolders.map((folder) => (
                         <div
                             key={folder.id}
+                            onContextMenu={isCreator ? (e) => setCtxMenu({ type: 'folder', folder, anchor: createContextAnchor(e) }) : undefined}
                             className="group flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border border-hairline bg-surface px-3.5 py-2.5 transition-colors hover:border-stroke hover:bg-fill-1/50"
                         >
                             <button
@@ -2015,7 +2147,11 @@ export function KnowledgeBase() {
                         return (
                             <article
                                 key={item.id}
-                                className={cn('group flex min-w-0 flex-col gap-2.5', isCreator && !item.active && 'opacity-65')}
+                                onContextMenu={(e) => setCtxMenu({ type: 'item', item, anchor: createContextAnchor(e) })}
+                                className={cn(
+                                    'group -m-1.5 flex min-w-0 flex-col gap-2.5 rounded-[var(--ds-radius-tile-halo)] p-1.5 transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-tile-halo-hover)]',
+                                    isCreator && !item.active && 'opacity-65',
+                                )}
                                 data-testid={`kb-card-${item.id}`}
                             >
                                 {/* Soft pastel cover frame with two-sheet miniature (or image) + hover-only ⋯ */}
@@ -2024,7 +2160,7 @@ export function KnowledgeBase() {
                                         type="button"
                                         onClick={() => openItem(item)}
                                         className={cn(
-                                            'block aspect-[16/10] w-full overflow-hidden rounded-2xl border border-black/[0.04] text-left transition-all duration-200 hover:shadow-[0_10px_28px_-14px_rgba(15,23,42,0.22)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:border-white/[0.06]',
+                                            'block aspect-[16/10] w-full overflow-hidden rounded-[var(--ds-radius-tile)] border border-[var(--ds-border-tile)] text-left shadow-[var(--ds-shadow-tile)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                                             kbCoverWash(item),
                                         )}
                                         style={item.kind === 'image' ? {
@@ -2038,7 +2174,7 @@ export function KnowledgeBase() {
                                                     src={item.file_url}
                                                     alt={item.title}
                                                     loading="lazy"
-                                                    className="max-h-full max-w-full rounded-lg object-contain shadow-xs transition-transform duration-300 group-hover:scale-[1.03]"
+                                                    className="max-h-full max-w-full rounded-lg object-contain shadow-[var(--ds-shadow-tile)]"
                                                 />
                                             </span>
                                         ) : (
@@ -2049,35 +2185,35 @@ export function KnowledgeBase() {
                                     {isCreator && item.pinned && (
                                         <span
                                             aria-label={__('Pinned')}
-                                            className="pointer-events-none absolute left-2.5 top-2.5 grid size-6 place-items-center rounded-lg bg-surface/90 text-primary shadow-xs backdrop-blur-sm"
+                                            className="pointer-events-none absolute left-2 top-2 grid size-6 place-items-center rounded-[var(--ds-radius-xs)] bg-[var(--ds-surface-glass)] text-primary shadow-[var(--ds-shadow-card-flat)] backdrop-blur-sm"
                                         >
                                             <Pin className="size-3" />
                                         </span>
                                     )}
 
                                     {canCollaborateEdit && (
-                                        <span className="pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-surface/95 px-2 py-0.5 text-[11px] font-medium text-primary shadow-xs backdrop-blur-sm">
+                                        <span className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1 rounded-[var(--ds-radius-xs)] bg-[var(--ds-surface-glass)] px-2 py-0.5 text-[11px] font-medium text-primary shadow-[var(--ds-shadow-card-flat)] backdrop-blur-sm">
                                             <Pencil className="size-2.5" aria-hidden />
                                             {__('Can edit')}
                                         </span>
                                     )}
 
-                                    <div className="absolute right-2.5 top-2.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 [&:has([data-state=open])]:opacity-100">
-                                        {renderItemMenu(item, 'bg-surface/90 shadow-xs backdrop-blur-sm hover:bg-surface')}
+                                    <div className="absolute right-2 top-2 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 [&:has([data-state=open])]:opacity-100">
+                                        {renderItemMenu(item, 'bg-[var(--ds-surface-popover)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-tile-more)] hover:bg-[var(--ds-surface-popover)]')}
                                     </div>
                                 </div>
 
                                 {/* Crisp 2-line footer */}
-                                <div className="flex min-w-0 items-start justify-between gap-2 px-0.5">
+                                <div className="flex min-w-0 items-start justify-between gap-2 px-1">
                                     <button
                                         type="button"
                                         onClick={() => openItem(item)}
                                         className="grid min-w-0 flex-1 gap-0.5 text-left focus-visible:outline-none"
                                     >
-                                        <span className="truncate text-[14px] font-medium leading-snug text-label-1 transition-colors group-hover:text-primary">
+                                        <span className="ds-fade-right block w-0 min-w-full overflow-hidden whitespace-nowrap text-[14px] font-normal leading-5 text-label-1">
                                             {decodeHtmlEntities(item.title)}
                                         </span>
-                                        <span className="flex items-center gap-1.5 truncate text-[12px] text-label-3">
+                                        <span className="flex items-center gap-1.5 truncate text-[13px] text-label-2">
                                             {isCreator && item.active && item.rag_status === 'indexed' && (
                                                 <span className="size-1.5 shrink-0 rounded-full bg-success" aria-hidden />
                                             )}
@@ -2108,6 +2244,7 @@ export function KnowledgeBase() {
                             return (
                                 <li
                                     key={item.id}
+                                    onContextMenu={(e) => setCtxMenu({ type: 'item', item, anchor: createContextAnchor(e) })}
                                     className={cn(
                                         'group flex min-h-[54px] min-w-0 items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-fill-1/60',
                                         isCreator && !item.active && 'opacity-60',
@@ -2177,6 +2314,10 @@ export function KnowledgeBase() {
                     </ul>
                 </div>
             )}
+
+            <AdaptiveContextMenu anchor={ctxMenu?.anchor || null} onClose={() => setCtxMenu(null)}>
+                {renderContextMenuPanel(ctxMenu, () => setCtxMenu(null))}
+            </AdaptiveContextMenu>
 
             {/* Modals (creators only) & Right Inspector */}
             {isCreator && (

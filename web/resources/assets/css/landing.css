@@ -1,14 +1,11 @@
-/* The landing page (pages/welcome): the motion of its illustrations and bands. Colours come from the tokens of product.css. */
+/* The landing page (pages/welcome): motions and architectural patterns backed by --ds-* tokens. */
 
-/* A piece enters once; its resting state is the visible one, so reduced motion shows the finished drawing. */
 @keyframes mini-in { from { opacity: 0; transform: translateY(8px); } }
-.mini-in { animation: mini-in 480ms cubic-bezier(0, 0, 0.2, 1) both; }
+.mini-in { animation: mini-in 480ms var(--ds-ease-rise) both; }
 
-/* One of three pieces lit in turn. */
 @keyframes mini-turn3 { 0%, 30% { opacity: 1; } 33.3%, 100% { opacity: 0; } }
 .mini-turn3 { opacity: 0; animation: mini-turn3 6s linear infinite; }
 
-/* The agent's pointer: to the field, a click, to the button, a click. */
 @keyframes mini-cursor {
   0%, 8% { transform: translate(190px, 118px); }
   30%, 46% { transform: translate(128px, 62px); }
@@ -36,29 +33,23 @@
 .mini-pulse { animation: mini-pulse 1.6s ease-in-out infinite; }
 .mini-ring { animation: mini-ring 2.4s cubic-bezier(0, 0, 0.2, 1) infinite; }
 
-/* The update by chapter: a line scans the chapters, and each verdict shows once the line has passed. */
 @keyframes mini-scan { 0% { top: 0; opacity: 1; } 50% { top: 100%; opacity: 1; } 56%, 100% { top: 100%; opacity: 0; } }
 @keyframes mini-late { 0% { opacity: 0; } 4%, 92% { opacity: 1; } 100% { opacity: 0; } }
 .mini-scan { top: 0; animation: mini-scan 8s linear infinite; }
 .mini-late { animation: mini-late 8s linear infinite backwards; }
 
-/* Before the thread reaches a step, the pieces of its drawing wait at their start. */
 .mini-wait .mini-in { animation-play-state: paused; }
-
-/* Off screen, nothing runs. */
 .mini-paused, .mini-paused * { animation-play-state: paused !important; }
 
-/* The time left before the next production shows by itself. */
-/* the tab's timer fills along its edge: the bottom of a tab in a row, its left side once the tabs stand in a column (lg) */
-/* --p (0 → 1) is the episode's progress, set by useEpisode as it plays (voice included) */
-/* « Turn on sound »: the sound button calls for attention until the visitor's first gesture lets the voice speak */
-@keyframes sound-call { 0%, 100% { box-shadow: 0 0 0 0 rgba(250, 93, 25, 0.45); opacity: 1; } 50% { box-shadow: 0 0 0 9px rgba(250, 93, 25, 0); opacity: 0.72; } }
+@keyframes sound-call {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ds-brand) 45%, transparent); opacity: 1; }
+  50% { box-shadow: 0 0 0 9px transparent; opacity: 0.72; }
+}
 .sound-call { animation: sound-call 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .sound-call { animation: none; } }
 .landing-tab-timer { transform: scaleX(var(--p, 0)); transform-origin: left; }
 @media (min-width: 1024px) { .landing-tab-timer { transform: scaleY(var(--p, 0)); transform-origin: top; } }
 
-/* A 1px ring that follows the pointer around the stage. */
 .landing-spot { position: relative; }
 .landing-spot::before {
   content: "";
@@ -67,7 +58,7 @@
   border-radius: inherit;
   padding: 1px;
   pointer-events: none;
-  background: radial-gradient(260px circle at var(--spot-x, 50%) var(--spot-y, -40%), var(--accent), transparent 70%);
+  background: radial-gradient(260px circle at var(--spot-x, 50%) var(--spot-y, -40%), var(--ds-brand), transparent 70%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
@@ -77,26 +68,23 @@
 }
 .landing-spot:hover::before { opacity: 1; }
 
-/* The stage of the illustrations: a faint grid of points. */
-.landing-dots { background-image: radial-gradient(rgb(17 17 17 / 0.09) 1px, transparent 1px); background-size: 18px 18px; }
-[data-mode="dark"] .landing-dots { background-image: radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px); }
+.landing-dots {
+  background-image: radial-gradient(color-mix(in srgb, var(--ds-text-primary) 9%, transparent) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
 
-/* The two rows of the software band drift with the scroll, in opposite directions. */
 .landing-marquee-row { transform: translate3d(var(--shift, 0px), 0, 0); will-change: transform; }
 
-/* The sections the footer points to stop under the sticky header, and the page glides to them. */
 #productions, #comment-ca-marche, #securite, #tarifs, #questions { scroll-margin-top: 72px; }
 html:has([data-testid="landing-footer"]) { scroll-behavior: smooth; }
 
-/* The band of points at the top of the footer, drifting slowly. */
 @keyframes landing-dotband { to { background-position: 36px 0; } }
 .landing-dotband {
-  background-image: radial-gradient(rgb(17 17 17 / 0.28) 1px, transparent 1.5px);
+  background-image: radial-gradient(color-mix(in srgb, var(--ds-text-primary) 28%, transparent) 1px, transparent 1.5px);
   background-size: 12px 12px;
   background-position: 0 0;
   animation: landing-dotband 6s linear infinite;
 }
-[data-mode="dark"] .landing-dotband { background-image: radial-gradient(rgb(255 255 255 / 0.3) 1px, transparent 1.5px); }
 
 @media (prefers-reduced-motion: reduce) {
   html:has([data-testid="landing-footer"]) { scroll-behavior: auto; }

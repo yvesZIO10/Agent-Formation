@@ -1,20 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-    Check,
-    CheckCircle2,
-    Copy,
-    Download,
-    ExternalLink,
-    Globe,
-    KeyRound,
-    Layers,
-    Loader2,
-    MessageSquare,
-    Monitor,
-    Plus,
-    X,
-} from 'lucide-react';
+import { IconCheck as Check, IconCircleCheck as CheckCircle2, IconCopy as Copy, IconDownload as Download, IconExternalLink as ExternalLink, IconWorld as Globe, IconKey as KeyRound, IconStack2 as Layers, IconLoader2 as Loader2, IconMessage as MessageSquare, IconDeviceDesktop as Monitor, IconPlus as Plus, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { api, boot, cn, humanError } from '../lib';
@@ -136,8 +122,8 @@ export function ChromeAgentSetupDialog({
             >
                 {connected ? (
                     <div className="grid gap-4" data-testid="chrome-setup-connected">
-                        <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/8 px-3.5 py-2.5">
-                            <div className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-300">
+                        <div className="flex items-center justify-between gap-3 rounded-lg border border-[color-mix(in_srgb,var(--ds-green)_30%,transparent)] bg-[var(--ds-green-bg)] px-3.5 py-2.5">
+                            <div className="flex items-center gap-2 text-sm font-medium text-[var(--ds-green)]">
                                 <CheckCircle2 className="size-4 shrink-0" aria-hidden />
                                 <span>
                                     {tabs.length > 0
@@ -308,7 +294,7 @@ export function ChromeAgentSetupDialog({
                                                         onClick={() => copyText('ext-url', 'chrome://extensions')}
                                                         className="inline-flex items-center gap-1 rounded border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[11px] text-label-1 hover:bg-fill-1"
                                                     >
-                                                        {copiedField === 'ext-url' ? <Check className="size-3 text-emerald-600" aria-hidden /> : <Copy className="size-3" aria-hidden />}
+                                                        {copiedField === 'ext-url' ? <Check className="size-3 text-[var(--ds-green)]" aria-hidden /> : <Copy className="size-3" aria-hidden />}
                                                         chrome://extensions
                                                     </button>
                                                 </span>
@@ -364,7 +350,7 @@ export function ChromeAgentSetupDialog({
                                                         size="xs"
                                                         onClick={() => copyText('origin', serverOrigin)}
                                                     >
-                                                        {copiedField === 'origin' ? <Check className="size-3.5 text-emerald-600" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+                                                        {copiedField === 'origin' ? <Check className="size-3.5 text-[var(--ds-green)]" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
                                                         {copiedField === 'origin' ? __('Copied') : __('Copy')}
                                                     </Button>
                                                 </div>

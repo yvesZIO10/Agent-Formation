@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { Placeholder } from '@tiptap/extensions';
-import { BookOpen, Check, ChevronDown, Copy, Download, FileText, Film, GraduationCap, History, Image as ImageIcon, ListChecks, ListVideo, Loader2, Maximize2, MessageSquare, Minimize2, Minus, MoreHorizontal, Pencil, Play, Redo2, Sparkles, Table as TableIcon, Trash2, Type, Undo2, X, Zap } from 'lucide-react';
+import { IconBook as BookOpen, IconCheck as Check, IconChevronDown as ChevronDown, IconCopy as Copy, IconDownload as Download, IconFileText as FileText, IconMovie as Film, IconSchool as GraduationCap, IconHistory as History, IconPhoto as ImageIcon, IconChecklist as ListChecks, IconPlaylist as ListVideo, IconLoader2 as Loader2, IconArrowsMaximize as Maximize2, IconMessage as MessageSquare, IconArrowsMinimize as Minimize2, IconMinus as Minus, IconDots as MoreHorizontal, IconPencil as Pencil, IconPlayerPlay as Play, IconArrowForwardUp as Redo2, IconSparkles as Sparkles, IconTable as TableIcon, IconTrash as Trash2, IconTypography as Type, IconArrowBackUp as Undo2, IconX as X, IconBolt as Zap } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { getCsrfToken } from '../../helpers';
@@ -56,7 +56,7 @@ function VersionPicker({ versions, shown, onShow }) {
     return (
         <DropdownMenu modal={false}>
             <DropdownMenuTrigger
-                className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium text-label-1 shadow-[0_1px_1px_rgba(17,17,19,0.03)] transition-colors duration-150 hover:border-stroke hover:bg-fill-1 data-[state=open]:bg-fill-1"
+                className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-hairline bg-surface-2 px-2.5 text-xs font-medium text-label-1 transition-colors duration-150 hover:border-stroke hover:bg-fill-1 data-[state=open]:bg-fill-1"
                 data-testid="canvas-version"
                 aria-label={__('Version')}
             >
@@ -379,7 +379,7 @@ export function DocumentEditor({
                         data-sop-dock
                     >
                         <div
-                            className="no-scrollbar pointer-events-auto inline-flex max-w-[calc(100vw-1rem)] items-center gap-0.5 overflow-x-auto rounded-xl border border-stroke bg-surface/95 p-1 shadow-float backdrop-blur-md"
+                            className="no-scrollbar pointer-events-auto inline-flex max-w-[calc(100vw-1rem)] items-center gap-0.5 overflow-x-auto rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] p-1 shadow-[var(--ds-shadow-popover)]"
                             role="toolbar"
                             aria-label={__('Document tools')}
                             data-testid="sop-bottom-dock"
@@ -471,7 +471,7 @@ export function DocumentEditor({
                                             insertPos,
                                         });
                                     }}
-                                    className="grid size-8 place-items-center rounded-lg text-blue-600 transition-colors hover:bg-blue-500/10 dark:text-blue-400"
+                                    className="grid size-8 place-items-center rounded-lg text-[var(--ds-brand)] transition-colors hover:bg-[var(--ds-tint-orange-bg)]"
                                 >
                                     <Zap className="size-4 fill-current" />
                                 </button>
@@ -548,8 +548,8 @@ export function DocumentEditor({
                                     className={cn(
                                         'ml-0.5 inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-medium transition-colors',
                                         dock.aiOpen
-                                            ? 'bg-primary text-white hover:bg-primary/90'
-                                            : 'bg-fill-2 text-label-1 hover:bg-fill-3',
+                                            ? 'bg-primary text-[var(--ds-on-brand)] hover:bg-brand-emphasized'
+                                            : 'bg-fill-2 text-label-1 hover:bg-fill-2-hover',
                                     )}
                                 >
                                     <span>{__('Ask the AI')}</span>
@@ -1086,7 +1086,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                                             data-testid={`canvas-pane-${key}`}
                                             className={cn(
                                                 'inline-flex h-6 items-center gap-1.5 rounded-md px-2.5 transition-colors duration-150 [&_svg]:size-3.5',
-                                                pane === key ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(17,17,19,0.06)] ring-1 ring-hairline/70' : 'text-label-2 hover:text-label-1',
+                                                pane === key ? 'bg-surface-2 text-label-1 shadow-[var(--ds-shadow-tile)]' : 'text-label-2 hover:text-label-1',
                                             )}
                                         >
                                             <Icon />{label}
@@ -1108,7 +1108,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                                                 data-testid={key === 'edit' ? 'canvas-edit' : 'canvas-read'}
                                                 className={cn(
                                                     'inline-flex h-6 items-center gap-1.5 rounded-md px-2.5 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-3.5',
-                                                    mode === key ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(17,17,19,0.06)] ring-1 ring-hairline/70' : 'text-label-2 enabled:hover:text-label-1',
+                                                    mode === key ? 'bg-surface-2 text-label-1 shadow-[var(--ds-shadow-tile)]' : 'text-label-2 enabled:hover:text-label-1',
                                                 )}
                                             >
                                                 <Icon />{label}
@@ -1184,7 +1184,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
             )}
 
             {zoom && (
-                <button type="button" className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-6" onClick={() => setZoom(null)} aria-label={__('Close')}>
+                <button type="button" className="fixed inset-0 z-50 grid place-items-center bg-[var(--ds-scrim)] p-6" onClick={() => setZoom(null)} aria-label={__('Close')}>
                     <img src={zoom} alt="" className="max-h-full max-w-full rounded-lg" />
                 </button>
             )}

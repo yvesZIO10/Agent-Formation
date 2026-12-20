@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, FileText, Film, Radio } from 'lucide-react';
+import { IconArrowRight as ArrowRight, IconFileText as FileText, IconMovie as Film, IconRadio as Radio } from '@tabler/icons-react';
 import { __ } from '../../../base/translate';
 import { cn } from '../../lib';
 import { BracketBadge } from './ConversePrimitives';
@@ -116,7 +116,7 @@ export function ConverseProductions() {
                         <BracketBadge>{__('And also')}</BracketBadge>
                         <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
                             {__('And also,')}{' '}
-                            <span className="text-[#FA5D19]">{__('from the same chat.')}</span>
+                            <span className="text-[var(--ds-brand)]">{__('from the same chat.')}</span>
                         </h2>
                     </div>
                     <div className="lg:col-span-5 lg:text-right">
@@ -150,12 +150,12 @@ export function ConverseProductions() {
                                 )}
                             >
                                 <span className={cn('inline-flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.08em]', selected ? 'text-label-1 dark:text-white' : 'text-label-2 dark:text-label-2')}>
-                                    <Icon className={cn('size-4', selected && 'text-[#FA5D19]')} aria-hidden />
+                                    <Icon className={cn('size-4', selected && 'text-[var(--ds-brand)]')} aria-hidden />
                                     {label}
                                 </span>
                                 <span className="hidden text-sm leading-6 text-label-2 sm:block dark:text-label-2">{text}</span>
                                 <span className="absolute inset-x-0 bottom-0 h-0.5 lg:inset-x-auto lg:inset-y-0 lg:left-0 lg:h-auto lg:w-0.5" aria-hidden="true">
-                                    {selected && <span ref={timer} className={cn('block size-full bg-[#FA5D19]', auto && seen && 'landing-tab-timer')} />}
+                                    {selected && <span ref={timer} className={cn('block size-full bg-[var(--ds-brand)]', auto && seen && 'landing-tab-timer')} />}
                                 </span>
                             </button>
                         );
@@ -176,7 +176,7 @@ export function ConverseProductions() {
                         <ol aria-hidden="true" className="flex flex-1 flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2.5 font-mono text-[10px] uppercase tracking-[0.1em]">
                             {beats.map((b, i) => (
                                 <li key={b} className={cn('inline-flex items-center gap-2 transition-colors duration-300', i === beat ? 'text-label-1' : 'text-label-3')}>
-                                    <span className={i <= beat ? 'text-[#FA5D19]' : undefined}>0{i + 1}</span>
+                                    <span className={i <= beat ? 'text-[var(--ds-brand)]' : undefined}>0{i + 1}</span>
                                     {b}
                                 </li>
                             ))}
@@ -190,12 +190,12 @@ export function ConverseProductions() {
                         <li className="font-mono text-[10px] uppercase tracking-[0.1em] text-label-2 dark:text-label-2">{__('You get')}</li>
                         {current.gives.map((give) => (
                             <li key={give} className="inline-flex items-center gap-1.5 border border-hairline bg-ground px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] text-label-1 dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-white/90">
-                                <span className="size-1.5 bg-[#FA5D19]" aria-hidden="true" />
+                                <span className="size-1.5 bg-[var(--ds-brand)]" aria-hidden="true" />
                                 {give}
                             </li>
                         ))}
                         <li className="ml-auto">
-                            <a href={modulePath(current.page)} className="inline-flex items-center gap-1.5 text-xs font-medium text-label-1 underline-offset-4 hover:text-[#FA5D19] hover:underline">
+                            <a href={modulePath(current.page)} className="inline-flex items-center gap-1.5 text-xs font-medium text-label-1 underline-offset-4 hover:text-[var(--ds-brand)] hover:underline">
                                 {__('Find out more')}<ArrowRight className="size-3.5" aria-hidden />
                             </a>
                         </li>

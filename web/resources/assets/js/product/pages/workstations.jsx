@@ -1,31 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import {
-    AlertTriangle,
-    ArrowUpRight,
-    CheckCircle2,
-    ChevronDown,
-    ChevronRight,
-    Cloud,
-    Cpu,
-    Download,
-    ExternalLink,
-    Globe,
-    HardDrive,
-    KeyRound,
-    Layers,
-    Lock,
-    Monitor,
-    MonitorSmartphone,
-    PauseCircle,
-    RefreshCw,
-    Shield,
-    Sparkles,
-    Trash2,
-    Wifi,
-    WifiOff,
-    X,
-} from 'lucide-react';
+import { IconAlertTriangle as AlertTriangle, IconArrowUpRight as ArrowUpRight, IconCircleCheck as CheckCircle2, IconChevronDown as ChevronDown, IconChevronRight as ChevronRight, IconCloud as Cloud, IconCpu as Cpu, IconDownload as Download, IconExternalLink as ExternalLink, IconWorld as Globe, IconServer as HardDrive, IconKey as KeyRound, IconStack2 as Layers, IconLock as Lock, IconDeviceDesktop as Monitor, IconDevices as MonitorSmartphone, IconPlayerPause as PauseCircle, IconRefresh as RefreshCw, IconShield as Shield, IconSparkles as Sparkles, IconTrash as Trash2, IconWifi as Wifi, IconWifiOff as WifiOff, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ActionMenuButton, ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
@@ -43,15 +18,15 @@ import { formatSafeDate, LiveLoginDialog, statusMeta } from './CloudBrowserSessi
 const liveMeta = (liveStatus) => {
     switch (liveStatus) {
         case 'online':
-            return { label: __('Online'), className: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300', icon: Wifi };
+            return { label: __('Online'), className: 'border-[color-mix(in_srgb,var(--ds-green)_32%,transparent)] bg-[var(--ds-green-bg)] text-[var(--ds-green)]', icon: Wifi };
         case 'busy':
-            return { label: __('Working'), className: 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300', icon: Cpu };
+            return { label: __('Working'), className: 'border-[color-mix(in_srgb,var(--ds-tint-blue-fg)_32%,transparent)] bg-[var(--ds-tint-blue-bg)] text-[var(--ds-tint-blue-fg)]', icon: Cpu };
         case 'outdated':
-            return { label: __('Update required'), className: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300', icon: AlertTriangle };
+            return { label: __('Update required'), className: 'border-[color-mix(in_srgb,var(--ds-yellow)_32%,transparent)] bg-[var(--ds-yellow-bg)] text-[var(--ds-yellow)]', icon: AlertTriangle };
         case 'error':
-            return { label: __('Error'), className: 'border-destructive/40 bg-destructive/10 text-destructive', icon: AlertTriangle };
+            return { label: __('Error'), className: 'border-[color-mix(in_srgb,var(--ds-danger)_32%,transparent)] bg-[var(--ds-danger-bg)] text-[var(--ds-danger)]', icon: AlertTriangle };
         case 'revoked':
-            return { label: __('Revoked'), className: 'border-border text-label-3', icon: WifiOff };
+            return { label: document.documentElement.lang?.startsWith('en') ? 'Revoked' : 'Révoqué', className: 'border-border text-label-3', icon: WifiOff };
         default:
             return { label: __('Offline'), className: 'border-border bg-fill-1 text-label-2', icon: WifiOff };
     }
@@ -288,7 +263,11 @@ function SupervisionStrip({ summary }) {
         {
             label: __('7-day reliability'),
             value: summary.success_rate_7d === null ? '—' : `${summary.success_rate_7d}%`,
-            sub: summary.runs_7d > 0 ? __(':n run(s)', { n: summary.runs_7d }) : null,
+            sub: summary.runs_7d > 0
+                ? `${summary.runs_7d} ${document.documentElement.lang?.startsWith('en')
+                    ? (summary.runs_7d === 1 ? 'run' : 'runs')
+                    : (summary.runs_7d === 1 ? 'exécution' : 'exécutions')}`
+                : null,
         },
     ];
     return (
@@ -507,6 +486,7 @@ export function Workstations() {
                     </Button>
                     <ActionMenuButton
                         label={__('Add')}
+                        variant="outline"
                         testId="workstations-add-menu"
                         menuClassName="w-72"
                         items={addMenuItems}
@@ -540,10 +520,12 @@ export function Workstations() {
                                         <div className="min-w-0">
                                             <div className="flex flex-wrap items-center gap-2">
                                                 <p className="text-sm font-medium text-label-1">{__('Your Chrome browser')}</p>
-                                                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                                                    <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden />
+                                                <span className="inline-flex items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--ds-green)_30%,transparent)] bg-[var(--ds-green-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--ds-green)]">
+                                                    <span className="size-1.5 rounded-full bg-[var(--ds-green)]" aria-hidden />
                                                     {chromeTabs.length > 0
-                                                        ? __('Connected · :count tab(s)', { count: chromeTabs.length })
+                                                        ? `${__('Connected')} · ${chromeTabs.length} ${document.documentElement.lang?.startsWith('en')
+                                                            ? (chromeTabs.length === 1 ? 'tab' : 'tabs')
+                                                            : (chromeTabs.length === 1 ? 'onglet' : 'onglets')}`
                                                         : __('Connected')}
                                                 </span>
                                             </div>
@@ -676,7 +658,7 @@ export function Workstations() {
                                                 </span>
                                                 {item.agent_version && <Badge variant="outline">v{item.agent_version}</Badge>}
                                                 {item.outdated && (
-                                                    <Badge variant="outline" className="border-amber-500/40 text-amber-700 dark:text-amber-300">
+                                                    <Badge variant="outline" className="border-[color-mix(in_srgb,var(--ds-yellow)_35%,transparent)] bg-[var(--ds-yellow-bg)] text-[var(--ds-yellow)]">
                                                         {__('Update agent')}
                                                     </Badge>
                                                 )}
@@ -695,7 +677,7 @@ export function Workstations() {
                                     <div className="flex flex-wrap items-center gap-2">
                                         {item.runs_7d > 0 && (
                                             <Badge variant="outline" className="gap-1">
-                                                <CheckCircle2 className="size-3 text-emerald-600" aria-hidden />
+                                                <CheckCircle2 className="size-3 text-[var(--ds-green)]" aria-hidden />
                                                 {item.success_rate_7d}% ({item.runs_7d})
                                             </Badge>
                                         )}
@@ -799,7 +781,7 @@ export function Workstations() {
                                     onClick={() => startChatWithPrompt(prompt)}
                                     className="inline-flex items-center gap-1 rounded-full border border-hairline bg-fill-1/60 px-3 py-1 text-xs text-label-2 transition-colors hover:border-stroke hover:bg-fill-1 hover:text-label-1 disabled:opacity-50"
                                 >
-                                    <span>« {prompt} »</span>
+                                    <span>{`«\u00a0${prompt}\u00a0»`}</span>
                                     <ArrowUpRight className="size-3 shrink-0 text-label-3" aria-hidden />
                                 </button>
                             ))}

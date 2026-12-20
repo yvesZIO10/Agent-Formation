@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, GraduationCap, Star } from 'lucide-react';
+import { IconArrowUpRight, IconSchool, IconStar } from '@tabler/icons-react';
 import { cn } from '../lib';
 import { Tooltip } from './tooltip';
 
@@ -9,20 +9,16 @@ const formatRating = (n) => new Intl.NumberFormat(
 ).format(n);
 
 /**
- * Unified architectural card primitive for courses, paths, assignments, and marketplace listings.
- * Aligned to the Firecrawl / Hyper / Converse visual DNA:
- *  - Crisp 1px hairline border (`rounded-2xl border-stroke bg-surface`) with surgical Flame Orange
- *    corner brackets revealing on hover.
- *  - Full-bleed 16:9 cover separated by a clean 1px horizontal rail (no double-nested boxes).
- *  - Monospace uppercase telemetry tags (`CourseCardPill`) and hairline-divided metadata strip.
- *  - Edge-to-edge architectural footer bar with tabular price & crisp Flame Orange hover CTA.
+ * Carte canonique de formation/catalogue (Marketplace & parcours détaillés) :
+ * alignée sur la règle de la suite : filet plat --ds-shadow-card-flat sans ombre portée
+ * dans le flux, aucun rebond vertical ni voile sur la vignette.
  */
 export function CourseCardShell({
     to,
     title,
     subtitle = null,
     posterUrl = null,
-    fallbackIcon: FallbackIcon = GraduationCap,
+    fallbackIcon: FallbackIcon = IconSchool,
     rating = null,
     topLeft = null,
     topRight = null,
@@ -31,7 +27,7 @@ export function CourseCardShell({
     stats = [],
     ctaLabel,
     ctaMeta = null,
-    ctaIcon: CtaIcon = ArrowUpRight,
+    ctaIcon: CtaIcon = IconArrowUpRight,
     actions = null,
     muted = false,
     className,
@@ -45,56 +41,55 @@ export function CourseCardShell({
     return (
         <div
             className={cn(
-                'course-card group/card relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-hairline bg-surface text-left shadow-[0_1px_3px_rgba(17,17,19,0.03)]',
-                'transition-[transform,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]',
-                'hover:-translate-y-0.5 hover:border-stroke hover:shadow-[0_12px_30px_-16px_rgba(17,17,19,0.14)]',
-                'focus-within:outline-none focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 focus-within:ring-offset-background',
-                muted && 'opacity-90',
+                'course-card group/card relative flex h-full min-w-0 flex-col overflow-hidden rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] text-left transition-colors duration-[var(--ds-dur-hover)]',
+                'hover:bg-[var(--ds-surface-2)]',
+                'focus-within:outline-none focus-within:ring-2 focus-within:ring-[var(--ds-border-strong)]',
+                muted && 'opacity-85',
                 className,
             )}
+            style={{ boxShadow: 'var(--ds-shadow-card-flat)' }}
             {...props}
         >
-            {/* Full-bleed 16:9 cover separated by a crisp 1px rail */}
-            <div className="relative aspect-video w-full overflow-hidden border-b border-hairline bg-surface-2/60">
+            <div className="relative aspect-video w-full overflow-hidden border-b border-[var(--ds-border-divider)] bg-[var(--ds-surface-0)]">
                 {posterUrl ? (
                     <img
                         src={posterUrl}
                         alt=""
                         loading="lazy"
-                        className="size-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:scale-[1.03]"
+                        className="size-full object-cover"
                     />
                 ) : (
-                    <div className="grid size-full place-items-center bg-surface-2/60">
-                        <span className="grid size-12 place-items-center rounded-xl border border-hairline bg-surface text-label-2 shadow-2xs transition-transform duration-300 group-hover/card:scale-105">
-                            <FallbackIcon className="size-5" aria-hidden />
+                    <div className="grid size-full place-items-center bg-[var(--ds-surface-0)]">
+                        <span
+                            className="grid size-11 place-items-center rounded-[var(--ds-radius-tile)] bg-[var(--ds-surface-2)] text-[var(--ds-text-secondary)]"
+                            style={{ boxShadow: 'var(--ds-shadow-tile)' }}
+                        >
+                            <FallbackIcon size={20} stroke={1.5} aria-hidden="true" />
                         </span>
                     </div>
                 )}
 
-                {/* Subtle contrast hairline polish over bottom edge of cover */}
-                <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/[0.04] to-transparent dark:from-black/15"
-                />
-
-                {/* Top-left pills */}
                 {(rating || topLeft) && (
                     <div className="pointer-events-none absolute left-3 top-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-1.5">
                         {rating && (
                             <span
                                 data-testid="rating"
-                                className="inline-flex items-center gap-1 rounded-full border border-hairline bg-surface/95 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-label-1 shadow-2xs backdrop-blur-md"
+                                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--ds-text-primary)]"
+                                style={{
+                                    backgroundColor: 'var(--ds-surface-glass)',
+                                    backdropFilter: 'blur(8px)',
+                                    boxShadow: 'var(--ds-shadow-card-flat)',
+                                }}
                             >
-                                <Star className="size-3 fill-primary text-primary" aria-hidden />
+                                <IconStar size={12} stroke={1.5} className="fill-[var(--ds-brand)] text-[var(--ds-brand)]" aria-hidden="true" />
                                 <span>{formatRating(rating.average)}</span>
-                                {rating.count > 0 && <span className="font-normal text-label-3">({rating.count})</span>}
+                                {rating.count > 0 && <span className="font-normal text-[var(--ds-text-muted)]">({rating.count})</span>}
                             </span>
                         )}
                         {topLeft}
                     </div>
                 )}
 
-                {/* Top-right pill */}
                 {topRight && (
                     <div className="pointer-events-none absolute right-3 top-3 flex items-center gap-1.5">
                         {topRight}
@@ -102,17 +97,16 @@ export function CourseCardShell({
                 )}
             </div>
 
-            {/* Card body */}
-            <div className="flex min-w-0 flex-1 flex-col gap-2.5 p-5">
-                <div className="min-w-0 space-y-1.5">
-                    <h3 className="line-clamp-2 break-words font-sans text-[15px] font-semibold leading-snug tracking-[-0.01em] text-label-1 transition-colors duration-150 group-hover/card:text-primary">
+            <div className="flex min-w-0 flex-1 flex-col gap-2.5 p-4">
+                <div className="min-w-0 space-y-1">
+                    <h3 className="line-clamp-2 break-words font-sans text-[15px] font-semibold leading-snug text-[var(--ds-text-primary)]">
                         <Link to={to} className="after:absolute after:inset-0 focus-visible:outline-none">
                             {title}
                         </Link>
                     </h3>
 
                     {subtitle && (
-                        <p className="line-clamp-2 break-words text-xs leading-5 text-label-2">
+                        <p className="line-clamp-2 break-words text-[13px] leading-[18px] text-[var(--ds-text-secondary)]">
                             {subtitle}
                         </p>
                     )}
@@ -126,23 +120,22 @@ export function CourseCardShell({
 
                 {progress && (
                     <div className="grid gap-1.5 pt-1">
-                        <div className="h-1 overflow-hidden rounded-full bg-fill-2">
+                        <div className="h-1 overflow-hidden rounded-full bg-[var(--ds-fill-secondary)]">
                             <span
-                                className="block h-full rounded-full bg-primary transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                                className="block h-full rounded-full bg-[var(--ds-brand)] transition-all duration-300"
                                 style={{ width: `${pct}%` }}
                             />
                         </div>
-                        <div className="flex items-center justify-between gap-2 text-xs text-label-3">
+                        <div className="flex items-center justify-between gap-2 text-xs text-[var(--ds-text-muted)]">
                             <span className="truncate">{progress.label}</span>
-                            <span className="shrink-0 font-medium tabular-nums text-label-1">{pct}%</span>
+                            <span className="shrink-0 font-medium tabular-nums text-[var(--ds-text-primary)]">{pct}%</span>
                         </div>
                     </div>
                 )}
 
-                {/* Clean hairline-divided metadata strip */}
                 {visibleStats.length > 0 && (
                     <div className="mt-auto pt-3">
-                        <div className="flex items-center divide-x divide-hairline border-t border-hairline pt-3 text-xs text-label-2">
+                        <div className="flex items-center divide-x divide-[var(--ds-border-divider)] border-t border-[var(--ds-border-divider)] pt-3 text-xs text-[var(--ds-text-secondary)]">
                             {visibleStats.map((stat, idx) => {
                                 const Icon = stat.icon;
                                 const cell = (
@@ -153,23 +146,14 @@ export function CourseCardShell({
                                             stat.grow && 'flex-1',
                                         )}
                                     >
-                                        {Icon && (
-                                            <Icon
-                                                className="size-3.5 shrink-0 text-label-3 transition-colors duration-150 group-hover/card:text-primary"
-                                                aria-hidden
-                                            />
-                                        )}
+                                        {Icon && <Icon size={14} stroke={1.5} className="shrink-0 text-[var(--ds-text-muted)]" aria-hidden="true" />}
                                         <span className="truncate tabular-nums">{stat.label}</span>
                                     </span>
                                 );
                                 return stat.tooltip ? (
-                                    <Tooltip key={stat.key || idx} label={stat.tooltip} side="top">
-                                        {cell}
-                                    </Tooltip>
+                                    <Tooltip key={stat.key || idx} label={stat.tooltip} side="top">{cell}</Tooltip>
                                 ) : (
-                                    <span key={stat.key || idx} className="contents">
-                                        {cell}
-                                    </span>
+                                    <span key={stat.key || idx} className="contents">{cell}</span>
                                 );
                             })}
                         </div>
@@ -177,35 +161,24 @@ export function CourseCardShell({
                 )}
             </div>
 
-            {/* Clean Claude footer bar */}
-            <div className="flex items-center justify-between gap-3 border-t border-hairline bg-surface-2/40 px-5 py-3.5 transition-colors duration-200 group-hover/card:bg-surface-2/70">
+            <div className="flex items-center justify-between gap-3 border-t border-[var(--ds-border-divider)] bg-[var(--ds-surface-0)] px-4 py-3">
                 <div className="min-w-0">
                     {ctaMeta ? (
-                        <span className="block truncate text-sm font-semibold tabular-nums tracking-normal text-label-1">
+                        <span className="block truncate text-sm font-semibold tabular-nums text-[var(--ds-text-primary)]">
                             {ctaMeta}
                         </span>
                     ) : (
-                        <span className="block truncate text-xs font-medium text-label-2">
+                        <span className="block truncate text-xs font-medium text-[var(--ds-text-secondary)]">
                             {ctaLabel}
                         </span>
                     )}
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1.5">
-                    {actions && (
-                        <div className="relative z-10 flex items-center">
-                            {actions}
-                        </div>
-                    )}
-                    <span
-                        className={cn(
-                            'inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-label-1 shadow-[0_1px_1px_rgba(17,17,19,0.03)]',
-                            'transition-colors duration-200',
-                            'group-hover/card:border-stroke group-hover/card:bg-surface-2',
-                        )}
-                    >
+                    {actions && <div className="relative z-10 flex items-center">{actions}</div>}
+                    <span className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[var(--ds-radius-base)] border border-[var(--ds-border)] bg-[var(--ds-surface-2)] px-2.5 text-xs font-medium text-[var(--ds-text-primary)] transition-colors duration-[var(--ds-dur-hover)] group-hover/card:bg-[var(--ds-fill-ghost-hover)]">
                         {ctaMeta && <span>{ctaLabel}</span>}
-                        <CtaIcon className="size-3.5 text-label-3 transition-transform duration-200 group-hover/card:-translate-y-0.5 group-hover/card:translate-x-0.5 group-hover/card:text-label-1" aria-hidden />
+                        <CtaIcon size={14} stroke={1.5} className="text-[var(--ds-text-secondary)] group-hover/card:text-[var(--ds-text-primary)]" aria-hidden="true" />
                     </span>
                 </div>
             </div>
@@ -213,28 +186,30 @@ export function CourseCardShell({
     );
 }
 
-/**
- * Clean Claude-style rounded pill for the top corners of CourseCardShell covers.
- */
 export function CourseCardPill({ tone = 'neutral', icon: Icon = null, children, className }) {
     const tones = {
-        neutral: 'border-hairline bg-surface/95 text-label-1 shadow-2xs',
-        primary: 'border-primary/25 bg-surface/95 text-primary shadow-2xs',
-        success: 'border-success/30 bg-surface/95 text-success shadow-2xs',
-        warning: 'border-warning/30 bg-surface/95 text-warning shadow-2xs',
-        destructive: 'border-destructive/30 bg-surface/95 text-destructive shadow-2xs',
-        muted: 'border-hairline bg-surface/90 text-label-2 shadow-2xs',
+        neutral: 'text-[var(--ds-text-primary)]',
+        primary: 'text-[var(--ds-brand)]',
+        success: 'text-[var(--ds-green)]',
+        warning: 'text-[var(--ds-yellow)]',
+        destructive: 'text-[var(--ds-danger)]',
+        muted: 'text-[var(--ds-text-secondary)]',
     };
 
     return (
         <span
             className={cn(
-                'inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium backdrop-blur-md',
+                'inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium',
                 tones[tone] || tones.neutral,
                 className,
             )}
+            style={{
+                backgroundColor: 'var(--ds-surface-glass)',
+                backdropFilter: 'blur(8px)',
+                boxShadow: 'var(--ds-shadow-card-flat)',
+            }}
         >
-            {Icon && <Icon className="size-3 shrink-0" aria-hidden />}
+            {Icon && <Icon size={12} stroke={1.5} className="shrink-0" aria-hidden="true" />}
             <span className="truncate">{children}</span>
         </span>
     );

@@ -1,14 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-    ExternalLink,
-    Globe,
-    KeyRound,
-    Layers,
-    Monitor,
-    Plus,
-    X,
-} from 'lucide-react';
+import { IconExternalLink as ExternalLink, IconWorld as Globe, IconKey as KeyRound, IconStack2 as Layers, IconDeviceDesktop as Monitor, IconPlus as Plus, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { api, cn, humanError, useResource } from '../lib';
@@ -83,10 +75,10 @@ export function ChromeAgentSection({ workspace, onOpenChromeCapture }) {
                         <h2 className="min-w-0 truncate text-lg font-semibold">{__('Agent in your Chrome')}</h2>
                         {connected ? (
                             <span
-                                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300"
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--ds-green)_30%,transparent)] bg-[var(--ds-green-bg)] px-2.5 py-0.5 text-xs font-medium text-[var(--ds-green)]"
                                 data-testid="chrome-agent-status-online"
                             >
-                                <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden />
+                                <span className="size-1.5 rounded-full bg-[var(--ds-green)]" aria-hidden />
                                 {tabs.length > 0
                                     ? __('Connected · :count tab(s)', { count: tabs.length })
                                     : __('Connected')}

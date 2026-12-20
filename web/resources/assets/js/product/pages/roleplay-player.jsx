@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, Clock, Loader2, Lock, MessageSquare, Mic, MicOff, ShieldCheck, Square, Volume2 } from 'lucide-react';
+import { IconAlertCircle as AlertCircle, IconCircleCheck as CheckCircle2, IconClock as Clock, IconLoader2 as Loader2, IconLock as Lock, IconMessage as MessageSquare, IconMicrophone as Mic, IconMicrophoneOff as MicOff, IconShieldCheck as ShieldCheck, IconSquare as Square, IconVolume as Volume2 } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';

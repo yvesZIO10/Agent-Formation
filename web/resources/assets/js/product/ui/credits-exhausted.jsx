@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Gauge } from 'lucide-react';
+import { IconGauge as Gauge } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { CREDITS_EXHAUSTED, api, humanError, isMemberCapCode } from '../lib';

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Banknote, Check, Eye, FolderTree, Pencil, Play, Plus, RotateCcw, Store, Trash2, X } from 'lucide-react';
+import { IconCash as Banknote, IconCheck as Check, IconEye as Eye, IconFolders as FolderTree, IconPencil as Pencil, IconPlayerPlay as Play, IconPlus as Plus, IconRotate as RotateCcw, IconBuildingStore as Store, IconTrash as Trash2, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -121,7 +121,7 @@ function Categories() {
         }
     };
     return (
-        <div className="grid max-w-2xl gap-4">
+        <div className="grid w-full min-w-0 gap-4">
             <Card className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,14rem)_auto] sm:items-end">
                 <div className="grid gap-2">
                     <Label htmlFor="category-name">{__('New category')}</Label>
@@ -344,7 +344,7 @@ export function MarketAdmin() {
     return (
         <>
             <PageHeader title={__('Market place')} description={__('The courses the companies put on sale: checked here before they go online. The commission, refunds and payouts are under Settings, Billing.')} />
-            <div className="grid min-w-0 max-w-3xl gap-4">
+            <div className="grid w-full min-w-0 gap-4">
                 <div role="tablist" aria-label={__('Market place')} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-hairline">
                     {tabs.map(([key, label, n]) => (
                         <button

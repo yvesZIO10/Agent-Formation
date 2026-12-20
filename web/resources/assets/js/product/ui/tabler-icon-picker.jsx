@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Palette, Search, Sparkles, X } from 'lucide-react';
+import { IconCheck as Check, IconPalette as Palette, IconSearch as Search, IconSparkles as Sparkles, IconX as X } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
 import { Button } from './button';

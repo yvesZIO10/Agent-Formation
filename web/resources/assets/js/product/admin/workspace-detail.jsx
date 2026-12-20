@@ -1,8 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import {
-    Building2, Check, Copy, CreditCard, Eye, Gauge, HardDrive, Plus, ScrollText, Search, Users,
-} from 'lucide-react';
+import { IconBuilding as Building2, IconCheck as Check, IconCopy as Copy, IconCreditCard as CreditCard, IconEye as Eye, IconGauge as Gauge, IconServer as HardDrive, IconPlus as Plus, IconFileDescription as ScrollText, IconSearch as Search, IconUsers as Users } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { Field, FormError, PageHeader } from '../common';

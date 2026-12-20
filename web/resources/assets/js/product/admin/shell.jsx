@@ -1,12 +1,11 @@
 import { Suspense, useEffect } from 'react';
 import { Link, NavLink, Outlet, useLocation, useOutletContext } from 'react-router-dom';
-import {
-    Activity, BookOpen, Building2, Inbox, LayoutDashboard, MonitorSmartphone, Package, PanelLeft, Receipt, Repeat, ScrollText, Settings, ShieldCheck, Sparkles, Store, TicketPercent, Users,
-} from 'lucide-react';
+import { IconActivity as Activity, IconBook as BookOpen, IconBuilding as Building2, IconInbox as Inbox, IconLayoutDashboard as LayoutDashboard, IconDevices as MonitorSmartphone, IconPackage as Package, IconLayoutSidebar as PanelLeft, IconReceipt as Receipt, IconRepeat as Repeat, IconFileDescription as ScrollText, IconSettings as Settings, IconShieldCheck as ShieldCheck, IconSparkles as Sparkles, IconBuildingStore as Store, IconTicket as TicketPercent, IconUsers as Users } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';
 import { fetchAccount, useResource } from '../lib';
 import { Frame, Logo, ThemeToggle, UserMenu, ViewSwitcher, entry, useView } from '../shell';
+import { FadeScrollView } from '../components/ui/Surfaces';
 import { IconButton } from '../ui/icon-button';
 import { adminApi } from './lib';
 
@@ -73,24 +72,26 @@ function AdminSidebar({ user, onNavigate, onCollapse }) {
                 {onCollapse && <IconButton label={__('Fold the sidebar')} tooltip="right" shortcut={[isMac ? '⌘' : 'Ctrl', 'B']} onClick={onCollapse}><PanelLeft /></IconButton>}
             </div>
             <ViewSwitcher user={user} role={user.workspace_role} leads={user.team_leads ?? []} view="platform" choose={choose} onNavigate={onNavigate} />
-            <nav className="-mx-2 grid min-h-0 flex-1 grid-cols-1 content-start gap-4 overflow-y-auto px-2" aria-label={__('Administration menu')}>
-                {sections().map((section, index) => (
-                    <div key={index} className="grid grid-cols-1 gap-px">
-                        {section.label && <p className="flex h-9 items-center px-2 text-sm text-label-3">{section.label}</p>}
-                        {section.items.map(({ to, label, icon: Icon, end, badgeKey }) => (
-                            <NavLink key={to} to={to} end={end} onClick={onNavigate} className={({ isActive }) => entry(isActive)}>
-                                <Icon aria-hidden />
-                                <span className="min-w-0 flex-1 truncate">{label}</span>
-                                {badgeKey === 'contacts_new' && newContacts > 0 && (
-                                    <span className="rounded-full bg-primary px-1.5 py-0.5 text-[11px] font-medium leading-none tabular-nums text-white">
-                                        {newContacts}
-                                    </span>
-                                )}
-                            </NavLink>
-                        ))}
-                    </div>
-                ))}
-            </nav>
+            <FadeScrollView surfaceColor="var(--ds-surface-sidebar)" fadeTop fadeBottom containerClassName="-mx-2 min-h-0 flex-1" className="px-2">
+                <nav className="grid grid-cols-1 content-start gap-4 pt-2 pb-10" aria-label={__('Administration menu')}>
+                    {sections().map((section, index) => (
+                        <div key={index} className="grid grid-cols-1 gap-px">
+                            {section.label && <p className="flex h-8 items-center px-2 text-xs font-medium text-[var(--ds-text-muted)]">{section.label}</p>}
+                            {section.items.map(({ to, label, icon: Icon, end, badgeKey }) => (
+                                <NavLink key={to} to={to} end={end} onClick={onNavigate} className={({ isActive }) => entry(isActive)}>
+                                    <Icon aria-hidden />
+                                    <span className="min-w-0 flex-1 truncate">{label}</span>
+                                    {badgeKey === 'contacts_new' && newContacts > 0 && (
+                                        <span className="rounded-full bg-[var(--ds-blue-dot)] px-1.5 py-0.5 text-[11px] font-medium leading-none tabular-nums text-[var(--ds-on-brand)]">
+                                            {newContacts}
+                                        </span>
+                                    )}
+                                </NavLink>
+                            ))}
+                        </div>
+                    ))}
+                </nav>
+            </FadeScrollView>
             <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
                 <div className="flex min-w-0 items-center gap-1">
                     <UserMenu user={user} />

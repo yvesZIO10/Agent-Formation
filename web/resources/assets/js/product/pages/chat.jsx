@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowUpRight, AudioLines, BookOpen, Box, Brain, Building2, Captions, Check, Clapperboard, Clock, Cloud, Download, Film, GraduationCap, Layers, Link2, ListOrdered, MessageSquare, Monitor, Palette, PauseCircle, Play, RectangleHorizontal, RectangleVertical, Square, Upload, ChevronDown, CircleAlert, CircleCheck, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, MonitorSmartphone, PanelRight, Paperclip, Plus, Radio, RotateCcw, Sparkles, WifiOff, X } from 'lucide-react';
+import { IconArrowUpRight as ArrowUpRight, IconWaveSine as AudioLines, IconBook as BookOpen, IconBox as Box, IconBrain as Brain, IconBuilding as Building2, IconBadgeCc as Captions, IconCheck as Check, IconMovie as Clapperboard, IconClock as Clock, IconCloud as Cloud, IconDownload as Download, IconMovie as Film, IconSchool as GraduationCap, IconStack2 as Layers, IconLink as Link2, IconListNumbers as ListOrdered, IconMessage as MessageSquare, IconDeviceDesktop as Monitor, IconPalette as Palette, IconPlayerPause as PauseCircle, IconPlayerPlay as Play, IconRectangle as RectangleHorizontal, IconRectangleVertical as RectangleVertical, IconSquare as Square, IconUpload as Upload, IconChevronDown as ChevronDown, IconAlertCircle as CircleAlert, IconCircleCheck as CircleCheck, IconFile as File, IconFileMusic as FileAudio, IconPhoto as FileImage, IconFileText as FileText, IconVideo as FileVideo, IconFolder as Folder, IconBulb as Lightbulb, IconLoader2 as Loader2, IconDevices as MonitorSmartphone, IconLayoutSidebarRight as PanelRight, IconPaperclip as Paperclip, IconPlus as Plus, IconRadio as Radio, IconRotate as RotateCcw, IconSparkles as Sparkles, IconWifiOff as WifiOff, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
@@ -306,19 +306,19 @@ function fileDisplayStem(name) {
 function fileStageTone(kind) {
     switch (kind) {
         case 'pdf':
-            return { stage: 'bg-orange-100/55 dark:bg-orange-950/25', badge: 'bg-orange-500/12 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300' };
+            return { stage: 'bg-[var(--ds-tint-orange-tile)]', badge: 'bg-[var(--ds-tint-orange-bg)] text-[var(--ds-tint-orange-fg)]' };
         case 'office':
-            return { stage: 'bg-sky-100/60 dark:bg-sky-950/25', badge: 'bg-sky-500/12 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300' };
+            return { stage: 'bg-[var(--ds-tint-blue-tile)]', badge: 'bg-[var(--ds-tint-blue-bg)] text-[var(--ds-tint-blue-fg)]' };
         case 'audio':
-            return { stage: 'bg-rose-100/55 dark:bg-rose-950/25', badge: 'bg-rose-500/12 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300' };
+            return { stage: 'bg-[var(--ds-tint-violet-tile)]', badge: 'bg-[var(--ds-tint-violet-bg)] text-[var(--ds-tint-violet-fg)]' };
         case 'video':
-            return { stage: 'bg-teal-100/55 dark:bg-teal-950/25', badge: 'bg-teal-500/12 text-teal-700 dark:bg-teal-500/20 dark:text-teal-300' };
+            return { stage: 'bg-[var(--ds-tint-aqua-tile)]', badge: 'bg-[var(--ds-tint-aqua-bg)] text-[var(--ds-tint-aqua-fg)]' };
         case 'video_link':
-            return { stage: 'bg-rose-100/55 dark:bg-rose-950/25', badge: 'bg-rose-500/12 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300' };
+            return { stage: 'bg-[var(--ds-tint-orange-tile)]', badge: 'bg-[var(--ds-tint-orange-bg)] text-[var(--ds-tint-orange-fg)]' };
         case 'text':
-            return { stage: 'bg-fill-1/90 dark:bg-fill-2/45', badge: 'bg-fill-2/90 text-label-2' };
+            return { stage: 'bg-[var(--ds-surface-0)]', badge: 'bg-[var(--ds-fill-secondary)] text-[var(--ds-text-secondary)]' };
         default:
-            return { stage: 'bg-fill-1/85 dark:bg-fill-2/45', badge: 'bg-fill-2/90 text-label-2' };
+            return { stage: 'bg-[var(--ds-surface-0)]', badge: 'bg-[var(--ds-fill-secondary)] text-[var(--ds-text-secondary)]' };
     }
 }
 
@@ -344,7 +344,7 @@ function FileChip({ file, onRemove, onZoom }) {
 
     return (
         <div
-            className="group/file relative flex w-[138px] shrink-0 flex-col overflow-hidden rounded-xl border border-hairline bg-surface text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[border-color,box-shadow] duration-150 hover:border-stroke hover:shadow-xs"
+            className="group/file relative flex w-[138px] shrink-0 flex-col overflow-hidden rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-2)] text-left shadow-[var(--ds-shadow-card-flat)] transition-colors duration-[var(--ds-dur-hover)]"
             data-testid={thumb ? 'file-thumb' : 'file-artifact-card'}
         >
             {/* Top visual stage: identical height (66px) for images and paper-miniature documents */}
@@ -352,15 +352,15 @@ function FileChip({ file, onRemove, onZoom }) {
                 <button
                     type="button"
                     onClick={() => onZoom?.({ url: thumb, name: file.name })}
-                    className="relative block h-[66px] w-full overflow-hidden bg-fill-1/70 focus:outline-none"
+                    className="relative block h-[66px] w-full overflow-hidden bg-[var(--ds-surface-0)] focus:outline-none"
                     aria-label={file.name}
                 >
                     <img
                         src={thumb}
                         alt={file.name}
-                        className={cn('size-full object-cover transition-transform duration-200 group-hover/file:scale-[1.03]', file.uploading && 'opacity-60')}
+                        className={cn('size-full object-cover', file.uploading && 'opacity-60')}
                     />
-                    <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-black/55 px-1.5 py-[1px] text-[9px] font-semibold tracking-wide text-white uppercase backdrop-blur-xs">
+                    <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded-[var(--ds-radius-xs)] bg-[var(--ds-surface-glass)] px-1.5 py-[1px] text-[9px] font-semibold tracking-wide text-[var(--ds-text-primary)] uppercase shadow-[var(--ds-shadow-card-flat)] backdrop-blur-xs">
                         {ext}
                     </span>
                 </button>
@@ -369,10 +369,13 @@ function FileChip({ file, onRemove, onZoom }) {
                     {/* Back tilted ghost sheet for stacked-artifact depth */}
                     <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-x-3.5 top-2.5 bottom-[-10px] origin-bottom-left rotate-[-2.5deg] rounded-t-md border border-black/[0.05] bg-surface/70 shadow-2xs dark:border-white/[0.06] dark:bg-surface/45"
+                        className="pointer-events-none absolute inset-x-3.5 top-2.5 bottom-[-10px] origin-bottom-left rotate-[-2.5deg] rounded-t-md border border-[var(--ds-border-tile)] bg-[var(--ds-surface-2)] opacity-65"
                     />
                     {/* Front miniature paper sheet */}
-                    <div className="relative mx-2.5 mt-2 flex h-[calc(100%-6px)] flex-col overflow-hidden rounded-t-md border border-black/[0.07] bg-surface px-2 pt-1.5 shadow-[0_4px_12px_-6px_rgba(15,23,42,0.16)] transition-transform duration-200 group-hover/file:-translate-y-0.5 dark:border-white/[0.08]">
+                    <div
+                        className="relative mx-2.5 mt-2 flex h-[calc(100%-6px)] flex-col overflow-hidden rounded-t-md border border-[var(--ds-border-tile)] bg-[var(--ds-surface-2)] px-2 pt-1.5"
+                        style={{ boxShadow: 'var(--ds-shadow-tile)' }}
+                    >
                         <p
                             style={{ fontFamily: 'var(--font-editorial)' }}
                             className="mb-1 truncate text-[9.5px] font-semibold leading-tight text-label-1"
@@ -399,10 +402,10 @@ function FileChip({ file, onRemove, onZoom }) {
                         )}
                         <div
                             aria-hidden="true"
-                            className="pointer-events-none absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-surface via-surface/85 to-transparent"
+                            className="pointer-events-none absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-[var(--ds-surface-2)] via-[var(--ds-surface-2)]/85 to-transparent"
                         />
                     </div>
-                    <span className={cn('pointer-events-none absolute bottom-1.5 left-1.5 rounded px-1.5 py-[1px] text-[9px] font-semibold tracking-wide uppercase backdrop-blur-xs', tone.badge)}>
+                    <span className={cn('pointer-events-none absolute bottom-1.5 left-1.5 rounded-[var(--ds-radius-xs)] px-1.5 py-[1px] text-[9px] font-semibold tracking-wide uppercase backdrop-blur-xs', tone.badge)}>
                         {ext}
                     </span>
                 </div>
@@ -424,7 +427,7 @@ function FileChip({ file, onRemove, onZoom }) {
                     type="button"
                     onClick={onRemove}
                     aria-label={__('Remove the file')}
-                    className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full border border-hairline bg-surface/95 text-label-2 shadow-xs transition-colors hover:border-label-1 hover:bg-label-1 hover:text-surface"
+                    className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full bg-[var(--ds-surface-popover)] text-[var(--ds-text-secondary)] shadow-[var(--ds-shadow-tile-more)] transition-colors hover:bg-[var(--ds-fill-primary)] hover:text-[var(--ds-text-on-primary)]"
                 >
                     <X className="size-3" />
                 </button>
@@ -434,7 +437,7 @@ function FileChip({ file, onRemove, onZoom }) {
                     href={`${file.url}?download=1`}
                     download={file.name}
                     aria-label={`Télécharger ${file.name}`}
-                    className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full border border-hairline bg-surface/95 text-label-2 opacity-0 shadow-xs transition-all group-hover/file:opacity-100 focus-visible:opacity-100 hover:border-label-1 hover:bg-label-1 hover:text-surface [@media(hover:none)]:opacity-100"
+                    className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full bg-[var(--ds-surface-popover)] text-[var(--ds-text-secondary)] opacity-0 shadow-[var(--ds-shadow-tile-more)] transition-all group-hover/file:opacity-100 focus-visible:opacity-100 hover:bg-[var(--ds-fill-primary)] hover:text-[var(--ds-text-on-primary)] [@media(hover:none)]:opacity-100"
                 >
                     <Download className="size-3" />
                 </a>
@@ -838,7 +841,7 @@ function ConfirmationCard({ call, onDecide, onOpen, workspace, video }) {
     }
 
     return (
-        <div className="mt-3 grid gap-3 rounded-xl border border-primary/25 bg-surface p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] first:mt-0" data-testid="confirmation">
+        <div className="mt-3 grid gap-3 rounded-[var(--ds-radius-card)] border border-[color-mix(in_srgb,var(--ds-brand)_28%,transparent)] bg-[var(--ds-surface-2)] p-4 first:mt-0" data-testid="confirmation">
             <div className="flex flex-wrap items-center gap-2 text-sm">
                 <CircleAlert className="size-[18px] text-primary" />
                 <p className="font-semibold">{toolLabel(call.name)}</p>
@@ -979,21 +982,22 @@ function DocumentCard({ call, onOpen }) {
             type="button"
             onClick={open}
             disabled={!done}
-            className="group/artifact mt-3 flex w-full min-w-0 max-w-[500px] items-center gap-3.5 rounded-2xl border border-hairline bg-surface p-2.5 pr-3.5 text-left shadow-[0_1px_2px_rgba(17,17,19,0.04)] transition-[border-color,box-shadow,background-color] duration-150 hover:border-stroke hover:shadow-[0_4px_14px_-6px_rgba(17,17,19,0.10)] disabled:cursor-default first:mt-0"
+            className="group/artifact mt-3 flex w-full min-w-0 max-w-[500px] items-center gap-3.5 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] p-2.5 pr-3.5 text-left shadow-[var(--ds-shadow-card-flat)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)] disabled:cursor-default first:mt-0"
             data-testid="document-card"
         >
-            <span className="relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-hairline bg-surface-2/85 text-label-2">
+            <span className="relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-[var(--ds-radius-tile)] border border-[var(--ds-border-tile)] bg-[var(--ds-surface-0)] text-label-2">
                 {running ? (
                     <Loader2 className="size-4 animate-spin text-primary" />
                 ) : (
                     <>
                         <span
                             aria-hidden="true"
-                            className="pointer-events-none absolute inset-x-2 top-2.5 bottom-[-4px] origin-bottom-left rotate-[-3deg] rounded-t-sm border border-black/[0.06] bg-surface/75 dark:border-white/[0.07]"
+                            className="pointer-events-none absolute inset-x-2 top-2.5 bottom-[-4px] origin-bottom-left rotate-[-3deg] rounded-t-sm border border-[var(--ds-border-tile)] bg-[var(--ds-surface-2)] opacity-75"
                         />
                         <span
                             aria-hidden="true"
-                            className="relative mt-1.5 flex h-9 w-8 flex-col gap-1 rounded-t-sm border border-black/[0.08] bg-surface px-1.5 pt-1.5 shadow-2xs transition-transform duration-150 group-hover/artifact:-translate-y-0.5 dark:border-white/[0.09]"
+                            className="relative mt-1.5 flex h-9 w-8 flex-col gap-1 rounded-t-sm border border-[var(--ds-border-tile)] bg-[var(--ds-surface-2)] px-1.5 pt-1.5"
+                            style={{ boxShadow: 'var(--ds-shadow-tile)' }}
                         >
                             <span className="h-[2.5px] w-4 rounded-full bg-label-1/75" />
                             <span className="h-[2px] w-full rounded-full bg-fill-3" />
@@ -1010,7 +1014,7 @@ function DocumentCard({ call, onOpen }) {
                 </span>
             </span>
             {done && (
-                <span className="inline-flex h-8 shrink-0 items-center rounded-lg border border-hairline bg-surface px-3 text-[13px] font-medium text-label-1 shadow-[0_1px_1px_rgba(17,17,19,0.03)] transition-colors group-hover/artifact:border-stroke group-hover/artifact:bg-surface-2">
+                <span className="inline-flex h-8 shrink-0 items-center rounded-[var(--ds-radius-base)] bg-[var(--ds-surface-2)] px-3 text-[13px] font-medium text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)]">
                     Ouvrir
                 </span>
             )}
@@ -1050,16 +1054,16 @@ function VideoCard({ video, requestId, targetLesson, onOpen, onAddToCourse, onPl
             <button
                 type="button"
                 onClick={() => onOpen?.({ kind: 'video', mediaId: video.id })}
-                className="group/artifact flex w-full min-w-0 items-center gap-3.5 rounded-2xl border border-hairline bg-surface p-2.5 pr-3.5 text-left shadow-[0_1px_2px_rgba(17,17,19,0.04)] transition-[border-color,box-shadow,background-color] duration-150 hover:border-stroke hover:shadow-[0_4px_14px_-6px_rgba(17,17,19,0.10)]"
+                className="group/artifact flex w-full min-w-0 items-center gap-3.5 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] p-2.5 pr-3.5 text-left shadow-[var(--ds-shadow-card-flat)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)]"
                 data-testid="video-card"
             >
-                <span className="relative grid h-12 w-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-hairline bg-surface-2 text-label-2">
+                <span className="relative grid h-12 w-16 shrink-0 place-items-center overflow-hidden rounded-[var(--ds-radius-tile)] border border-[var(--ds-border-tile)] bg-[var(--ds-surface-0)] text-label-2">
                     {thumb ? (
                         <>
-                            <img src={thumb} alt="" className="size-full object-cover transition-transform duration-200 group-hover/artifact:scale-[1.04]" />
+                            <img src={thumb} alt="" className="size-full object-cover" />
                             {ready && (
-                                <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/15 transition-colors group-hover/artifact:bg-black/25">
-                                    <span className="grid size-6 place-items-center rounded-full bg-black/60 text-white backdrop-blur-xs">
+                                <span className="pointer-events-none absolute inset-0 grid place-items-center">
+                                    <span className="grid size-6 place-items-center rounded-full bg-[var(--ds-surface-glass)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-panel-sm)] backdrop-blur-xs">
                                         <Play className="ml-0.5 size-3 fill-current" />
                                     </span>
                                 </span>
@@ -1082,7 +1086,7 @@ function VideoCard({ video, requestId, targetLesson, onOpen, onAddToCourse, onPl
                         </span>
                     </span>
                 </span>
-                <span className="inline-flex h-8 shrink-0 items-center rounded-lg border border-hairline bg-surface px-3 text-[13px] font-medium text-label-1 shadow-[0_1px_1px_rgba(17,17,19,0.03)] transition-colors group-hover/artifact:border-stroke group-hover/artifact:bg-surface-2">
+                <span className="inline-flex h-8 shrink-0 items-center rounded-[var(--ds-radius-base)] bg-[var(--ds-surface-2)] px-3 text-[13px] font-medium text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)]">
                     {ready ? 'Ouvrir' : 'Aperçu'}
                 </span>
             </button>
@@ -1277,7 +1281,7 @@ function VideoQaNoteCard({ note }) {
 
     return (
         <section
-            className="overflow-hidden rounded-2xl border border-hairline bg-surface text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+            className="overflow-hidden rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] text-label-1 shadow-[var(--ds-shadow-card-flat)]"
             data-testid="video-qa-report-card"
         >
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline bg-fill-1/50 px-4 py-3.5">
@@ -1822,7 +1826,7 @@ function RequestProgress({ path, workspace, onChange, onRequest, tick }) {
         };
     }, [path, onChange, onRequest, tick]);
 
-    if (!request) {
+    if (!request || typeof request !== 'object' || Array.isArray(request) || !request.status) {
         return null;
     }
     const isPaused = request.status === 'needs_code' || request.status === 'needs_decision';
@@ -2122,14 +2126,15 @@ function BrandKitDotPicker({ workspace }) {
                     data-testid="composer-brand-kit"
                     className="grid size-8 shrink-0 place-items-center rounded-md transition-colors duration-150 hover:bg-fill-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-fill-2"
                 >
-                    <span
-                        className={cn(
-                            'size-5 rounded-full ring-1 ring-inset ring-black/15 transition-transform duration-150 dark:ring-white/20',
-                            !primaryHex && 'bg-label-1',
-                        )}
-                        style={primaryHex ? { backgroundColor: primaryHex } : undefined}
-                        aria-hidden
-                    />
+                    {primaryHex ? (
+                        <span
+                            className="size-4 rounded-full border border-[var(--ds-border-strong)] transition-transform duration-150"
+                            style={{ backgroundColor: primaryHex }}
+                            aria-hidden
+                        />
+                    ) : (
+                        <Palette className="size-4 text-label-2" aria-hidden />
+                    )}
                 </PopoverTrigger>
             </Tooltip>
             <PopoverContent align="start" side="top" className="w-72 p-4" data-testid="composer-brand-kit-popover">
@@ -2151,7 +2156,7 @@ function BrandKitDotPicker({ workspace }) {
                                         <span
                                             key={c.id || c.hex}
                                             aria-label={`${c.name || c.hex} (${c.hex})`}
-                                            className="size-6 rounded-sm ring-1 ring-inset ring-black/10"
+                                            className="size-6 rounded-sm border border-[var(--ds-border)]"
                                             style={{ backgroundColor: c.hex }}
                                         />
                                     ))}
@@ -2521,7 +2526,7 @@ function ArcadeChatHome({ user, workspace, currentThreadId, composer, onPickTemp
                 ) : (
                     <ul className="grid grid-cols-1 gap-x-5 gap-y-6 @[520px]:grid-cols-2 @[820px]:grid-cols-3" data-testid="chat-home-recents-grid">
                         {recentItems.map((item) => (
-                            <li key={item.key}>
+                            <li key={item.key} className="min-w-0">
                                 <ArtifactCard
                                     variant={item.isThread ? 'course' : 'media'}
                                     title={item.title}
@@ -2733,7 +2738,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                                     <img
                                         src={activeTemplate.thumbnail}
                                         alt=""
-                                        className="size-7 shrink-0 rounded-md object-cover ring-1 ring-inset ring-black/10"
+                                        className="size-7 shrink-0 rounded-md border border-[var(--ds-border-tile)] object-cover"
                                     />
                                 )}
                                 <span className="truncate">{activeTemplate.title || activeTemplate.label}</span>
@@ -3515,7 +3520,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
 
     const targetBanner = targetLesson ? (
         <div
-            className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-surface/95 px-3 py-2 text-xs shadow-xs backdrop-blur-sm"
+            className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-[var(--ds-radius-card)] border border-[color-mix(in_srgb,var(--ds-brand)_28%,transparent)] bg-[var(--ds-surface-2)] px-3 py-2 text-xs"
             data-testid="chat-target-lesson-banner"
         >
             <div className="flex min-w-0 items-center gap-2">
@@ -3663,30 +3668,30 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     return (
         <div className="flex min-h-0 flex-1 flex-col">
             {messages.length === 0 ? (
-                <header className="flex h-11 shrink-0 items-center justify-between px-3">
-                    <div className="flex items-center gap-1">
-                        <UnfoldSidebar />
-                    </div>
-                    <div className="flex items-center gap-0.5">
-                        <IconButton size="sm" label="Mémoire de l'entreprise" onClick={openMemory} data-testid="open-memory">
-                            <Brain />
-                        </IconButton>
-                        <div className="relative">
-                            <IconButton size="sm" label={canvas ? __('Close the canvas') : __('Open the canvas')} onClick={onCanvas} aria-pressed={canvas}>
-                                <PanelRight />
+                <ChatHeader
+                    compact
+                    left={<UnfoldSidebar />}
+                    right={(
+                        <div className="flex items-center gap-0.5">
+                            <IconButton size="sm" label="Mémoire de l'entreprise" onClick={openMemory} data-testid="open-memory">
+                                <Brain />
                             </IconButton>
-                            {docCount > 0 && !canvas && (
-                                <span className="pointer-events-none absolute top-0.5 right-0.5 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground tabular-nums">
-                                    {docCount}
-                                </span>
-                            )}
+                            <div className="relative">
+                                <IconButton size="sm" label={canvas ? __('Close the canvas') : __('Open the canvas')} onClick={onCanvas} aria-pressed={canvas}>
+                                    <PanelRight />
+                                </IconButton>
+                                {docCount > 0 && !canvas && (
+                                    <span className="pointer-events-none absolute top-0.5 right-0.5 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground tabular-nums">
+                                        {docCount}
+                                    </span>
+                                )}
+                            </div>
                         </div>
-                    </div>
-                </header>
+                    )}
+                />
             ) : (
                 <ChatHeader
                     compact
-                    bordered={Boolean(canvas)}
                     left={(
                         <>
                             <UnfoldSidebar />
@@ -3830,7 +3835,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 <div
                     role="dialog"
                     aria-modal="true"
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--ds-scrim)] p-4 backdrop-blur-xs"
                     onClick={() => setZoomFile(null)}
                 >
                     <div className="relative max-h-[90vh] max-w-5xl" onClick={(e) => e.stopPropagation()}>
@@ -3838,11 +3843,11 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                             type="button"
                             onClick={() => setZoomFile(null)}
                             aria-label="Fermer"
-                            className="absolute -top-10 right-0 grid size-8 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25"
+                            className="absolute -top-10 right-0 grid size-8 place-items-center rounded-full bg-[var(--ds-surface-popover)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-popover)] hover:bg-[var(--ds-surface-3)]"
                         >
                             <X className="size-4" />
                         </button>
-                        <img src={zoomFile.url} alt={zoomFile.name} className="max-h-[85vh] max-w-full rounded-xl object-contain shadow-2xl" />
+                        <img src={zoomFile.url} alt={zoomFile.name} className="max-h-[85vh] max-w-full rounded-[var(--ds-radius-menu)] object-contain shadow-[var(--ds-shadow-popover)]" />
                     </div>
                 </div>
             )}
