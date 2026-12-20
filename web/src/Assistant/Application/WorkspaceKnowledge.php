@@ -2114,9 +2114,6 @@ class WorkspaceKnowledge
         }
 
         if ($user !== null && $orgRoles !== null) {
-            if ($workspaceRole === null || trim($workspaceRole) === '') {
-                throw new RuntimeException('Process introuvable ou non partagé.');
-            }
             $acc = $orgRoles->resolveSopAccess(
                 $workspace,
                 $user,
