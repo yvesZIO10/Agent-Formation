@@ -1,38 +1,50 @@
 {
   "manifest_version": 3,
   "name": "DemoBox Copilote",
-  "version": "1.0.0",
-  "description": "Aide pas à pas directement sur les outils autorisés par votre entreprise, sans capture d'écran.",
+  "version": "1.2.0",
+  "description": "Aide contextuelle pas à pas sur les outils autorisés par votre entreprise, capture d'onglet créateur et pilotage d'onglets groupés DemoBox.",
   "permissions": [
     "storage",
     "activeTab",
-    "sidePanel"
+    "sidePanel",
+    "tabs",
+    "scripting"
   ],
-  "host_permissions": [
+  "optional_permissions": [
+    "cookies",
+    "tabGroups",
+    "debugger"
+  ],
+  "optional_host_permissions": [
     "https://*/*",
-    "http://127.0.0.1/*",
-    "http://localhost/*"
+    "http://*/*"
   ],
-  "action": {
-    "default_title": "Ouvrir DemoBox Copilote"
-  },
-  "side_panel": {
-    "default_path": "src/sidepanel.html"
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
   },
   "background": {
     "service_worker": "src/background.js",
     "type": "module"
   },
+  "action": {
+    "default_title": "Ouvrir DemoBox Copilote",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "src/sidepanel.html"
+  },
   "content_scripts": [
     {
-      "matches": [
-        "https://*/*",
-        "http://127.0.0.1/*",
-        "http://localhost/*"
-      ],
-      "js": [
-        "src/content.js"
-      ],
+      "matches": ["https://*/*", "http://*/*"],
+      "js": ["src/content.js"],
       "run_at": "document_idle"
     }
   ]

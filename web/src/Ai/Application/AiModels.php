@@ -22,6 +22,8 @@ class AiModels
         ['claude-haiku-5-5', 'Claude Haiku 5.5', 10],
         ['claude-sonnet-5-5', 'Claude Sonnet 5.5', 20],
         ['claude-opus-5-5', 'Claude Opus 5.5', 30],
+        // Thinking always on: never the fast role, whose helpers turn thinking off.
+        ['claude-fable-5-2', 'Claude Fable 5.2', 40],
     ];
 
     public function __construct(
@@ -53,20 +55,25 @@ class AiModels
      */
     public function offeredTo(WorkspaceEntity $workspace, ?string $type = null): array
     {
-        $plan = $workspace->getEntitledSubscription()?->getPlan()->getPlan();
+        $snapshot = $workspace->getEntitledSubscription()?->getPlan();
+        $plan = $snapshot?->getPlan();
         $planId = $plan === null ? null : (string) $plan->getId();
+        $planConfig = $snapshot?->getResolvedConfig();
 
         return array_values(array_filter(
             $this->all(),
-            static fn(AiModelEntity $m): bool => $m->isOfferedTo($planId) && ($type === null || $m->getType() === $type),
+            static fn(AiModelEntity $m): bool => $m->isOfferedTo($planId)
+                && ($planConfig === null || $planConfig->allowsModel($m->getModelKey()))
+                && ($type === null || $m->getType() === $type),
         ));
     }
 
-    /** Public neutral keys and labels exposed to non-admin clients (never expose supplier/model brands). */
+    /** Public keys and labels shown to clients: the model's own name, never its supplier (the founder, 11/12). */
     private const PUBLIC_ALIASES = [
-        'claude-haiku-5-5' => ['demobox-fast', 'DemoBox Rapide'],
-        'claude-sonnet-5-5' => ['demobox-standard', 'DemoBox Standard'],
-        'claude-opus-5-5' => ['demobox-deep', 'DemoBox Approfondi'],
+        'claude-haiku-5-5' => ['demobox-fast', 'Haiku 5.5'],
+        'claude-sonnet-5-5' => ['demobox-standard', 'Sonnet 5.5'],
+        'claude-opus-5-5' => ['demobox-deep', 'Opus 5.5'],
+        'claude-fable-5-2' => ['demobox-fable', 'Fable 5.2'],
     ];
 
     public static function publicKey(AiModelEntity $model): string
@@ -86,17 +93,32 @@ class AiModels
             return self::PUBLIC_ALIASES[$key][1];
         }
 
-        $raw = $model->getLabel();
-        if (ProviderNames::named($raw)) {
-            return sprintf('DemoBox Modèle #%d', $fallbackIndex);
-        }
+        // The model's own name may be shown, its supplier never (the founder, 11/12): « OpenAI: GPT-6.3 Astra »
+        // from the catalog reads « GPT-6.3 Astra ».
+        $name = trim((string) preg_replace('/\A[^:]{1,40}:\s*/u', '', $model->getLabel()));
 
-        $hidden = trim(ProviderNames::hide($raw));
-        if ($hidden === '' || $hidden === ProviderNames::NEUTRAL) {
-            return sprintf('DemoBox Modèle #%d', $fallbackIndex);
-        }
+        return $name !== '' ? $name : sprintf('DemoBox Modèle #%d', $fallbackIndex);
+    }
 
-        return $hidden;
+    /** What the picker says of a model: nothing rather than a text that names its supplier. */
+    public static function publicDescription(AiModelEntity $model): ?string
+    {
+        $description = trim((string) $model->getDescription());
+
+        return $description === '' || ProviderNames::named($description) ? null : $description;
+    }
+
+    /**
+     * The models that can watch a video, enabled: those the catalog says read it (OpenRouter's `input_modalities`).
+     *
+     * @return list<AiModelEntity>
+     */
+    public function videoReaders(): array
+    {
+        return array_values(array_filter(
+            $this->all(),
+            static fn(AiModelEntity $m): bool => $m->isEnabled() && in_array('video', (array) ($m->getFacts()['input'] ?? []), true),
+        ));
     }
 
     /** A model a company may use in its conversation, by its public or internal key: offered, and able to converse. */

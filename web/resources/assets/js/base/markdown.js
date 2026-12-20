@@ -393,6 +393,8 @@ function buildVideoFigure(embed, caption = '') {
 export function markdownToHtml(text, animate = false, scope = '', options = {}) {
     const nativeCode = Boolean(options?.nativeCode);
     const localImages = Boolean(options?.localImages);
+    // Strip embedded slide-deck JSON metadata if a presentation is rendered as Markdown prose.
+    text = String(text || '').replace(/\n?<!--\s*slides-deck:v1\s*\n[\s\S]*?\n-->\s*/g, '');
     // Preprocess the text to handle KaTeX blocks
     text = preprocessKaTeX(text);
 
@@ -483,6 +485,13 @@ export function markdownToHtml(text, animate = false, scope = '', options = {}) 
         table.parentNode.insertBefore(wrapper, table);
         wrapper.appendChild(table);
     });
+    // A short cell of one word (a time range, a number, a date) stays on one line: « 0:00–0:08 », not cut at its dash.
+    elem.querySelectorAll('td').forEach((cell) => {
+        const text = cell.textContent.trim();
+        if (text.length <= 24 && !/\s/.test(text)) {
+            cell.classList.add('cell-tight');
+        }
+    });
 
     elem.querySelectorAll('pre code').forEach((el) => {
         const pre = el.closest('pre');
@@ -499,6 +508,53 @@ export function markdownToHtml(text, animate = false, scope = '', options = {}) 
                     pre.replaceWith(buildVideoFigure(embed, caption));
                     return;
                 }
+            }
+
+            if (lang.toLowerCase() === 'visual') {
+                const box = document.createElement('div');
+                box.className = 'visual-block mermaid-block';
+                box.setAttribute('data-visual', encodeURIComponent(rawText));
+
+                const head = document.createElement('div');
+                head.className = 'code-header';
+
+                const label = document.createElement('span');
+                label.className = 'code-lang';
+                label.textContent = __('Visual diagram');
+
+                const actions = document.createElement('span');
+                actions.className = 'inline-flex items-center gap-1.5';
+
+                const copyBtn = document.createElement('button');
+                copyBtn.type = 'button';
+                copyBtn.className = 'code-copy visual-copy-canvas';
+                copyBtn.setAttribute('data-visual', encodeURIComponent(rawText));
+                copyBtn.textContent = __('Copy');
+
+                const svgBtn = document.createElement('button');
+                svgBtn.type = 'button';
+                svgBtn.className = 'code-copy visual-export-svg';
+                svgBtn.setAttribute('data-visual', encodeURIComponent(rawText));
+                svgBtn.textContent = 'SVG';
+
+                const pngBtn = document.createElement('button');
+                pngBtn.type = 'button';
+                pngBtn.className = 'code-copy visual-export-png';
+                pngBtn.setAttribute('data-visual', encodeURIComponent(rawText));
+                pngBtn.textContent = 'PNG';
+
+                actions.appendChild(copyBtn);
+                actions.appendChild(svgBtn);
+                actions.appendChild(pngBtn);
+                head.appendChild(label);
+                head.appendChild(actions);
+
+                const canvas = document.createElement('div');
+                canvas.className = 'visual-canvas p-2';
+                box.appendChild(head);
+                box.appendChild(canvas);
+                pre.replaceWith(box);
+                return;
             }
 
             if (lang.toLowerCase() === 'mermaid') {

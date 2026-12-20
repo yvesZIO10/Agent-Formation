@@ -55,6 +55,13 @@ class CloudBrowserSessionRunRequestHandler extends WorkspaceApi implements Reque
         if (!$session instanceof CloudBrowserSessionEntity || !$session->getWorkspace()->getId()->equals($workspace->getId())) {
             throw new NotFoundException(param: 'csid');
         }
+        $creator = $session->getCreatedBy();
+        if ($creator !== null && !$creator->getId()->equals($user->getId()) && !$this->ac->canManageWorkspace($user, $workspace)) {
+            throw new HttpException(
+                message: 'Cette session cloud appartient à un autre créateur.',
+                statusCode: StatusCode::FORBIDDEN,
+            );
+        }
 
         $body = $request->getParsedBody();
         $mode = is_object($body) && is_string($body->mode ?? null) ? trim($body->mode) : '';
@@ -117,7 +124,7 @@ class CloudBrowserSessionRunRequestHandler extends WorkspaceApi implements Reque
             throw new HttpException(
                 message: $e->getMessage(),
                 statusCode: StatusCode::PAYMENT_REQUIRED,
-                errorCode: $e->member ? 'member_credit_cap' : 'credits_exhausted',
+                errorCode: $e->member ? 'member_credits_exhausted' : 'credits_exhausted',
                 previous: $e,
             );
         } catch (InvalidArgumentException $e) {

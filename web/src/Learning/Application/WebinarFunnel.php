@@ -15,6 +15,7 @@ use Ramsey\Uuid\Uuid;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\Email\Attachment;
 use Shared\Infrastructure\Email\EmailService;
+use Shared\Infrastructure\Tenancy\WorkspaceScope;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Repositories\WorkspaceRepositoryInterface;
@@ -42,6 +43,7 @@ final class WebinarFunnel
         private CanonicalPublicUrl $urls,
         private EmailService $emails,
         private ComposioConnector $composio,
+        private WorkspaceScope $scope,
     ) {
     }
 
@@ -358,20 +360,22 @@ final class WebinarFunnel
             $wsId = Uuid::fromBytes($row['workspace_id'])->toString();
             $workspace = $this->workspaces->ofId(new Id($wsId));
             $mcpPolicy = is_string($row['mcp_policy_json']) ? json_decode($row['mcp_policy_json'], true) : [];
-            $this->composio->runFunnelActions(
-                $workspace,
-                Uuid::fromBytes($row['id'])->toString(),
-                is_array($mcpPolicy) ? $mcpPolicy : [],
-                'funnel_register',
-                [
-                    'email' => $email,
-                    'first_name' => $firstName,
-                    'last_name' => $lastName,
-                    'company' => (string) ($companyName ?? ''),
-                    'webinar_title' => (string) $row['title'],
-                    'public_url' => $this->urls->forPath("/w/{$slugClean}"),
-                ],
-            );
+            $this->scope->within($workspace, function () use ($workspace, $row, $mcpPolicy, $email, $firstName, $lastName, $companyName, $slugClean): void {
+                $this->composio->runFunnelActions(
+                    $workspace,
+                    Uuid::fromBytes($row['id'])->toString(),
+                    is_array($mcpPolicy) ? $mcpPolicy : [],
+                    'funnel_register',
+                    [
+                        'email' => $email,
+                        'first_name' => $firstName,
+                        'last_name' => $lastName,
+                        'company' => (string) ($companyName ?? ''),
+                        'webinar_title' => (string) $row['title'],
+                        'public_url' => $this->urls->forPath("/w/{$slugClean}"),
+                    ],
+                );
+            });
         }
 
         $nextStartsAt = WebinarSchedule::effectiveStartsAt($row);
@@ -431,20 +435,22 @@ final class WebinarFunnel
             );
             $workspace = $this->workspaces->ofId(new Id(Uuid::fromBytes($row['workspace_id'])->toString()));
             $mcpPolicy = is_string($row['mcp_policy_json']) ? json_decode($row['mcp_policy_json'], true) : [];
-            $this->composio->runFunnelActions(
-                $workspace,
-                Uuid::fromBytes($row['id'])->toString(),
-                is_array($mcpPolicy) ? $mcpPolicy : [],
-                'funnel_cta',
-                [
-                    'email' => (string) $reg['email'],
-                    'first_name' => (string) $reg['first_name'],
-                    'last_name' => (string) $reg['last_name'],
-                    'company' => (string) ($reg['company_name'] ?? ''),
-                    'webinar_title' => (string) $row['title'],
-                    'public_url' => $this->urls->forPath('/w/' . (string) $row['slug']),
-                ],
-            );
+            $this->scope->within($workspace, function () use ($workspace, $row, $mcpPolicy, $reg): void {
+                $this->composio->runFunnelActions(
+                    $workspace,
+                    Uuid::fromBytes($row['id'])->toString(),
+                    is_array($mcpPolicy) ? $mcpPolicy : [],
+                    'funnel_cta',
+                    [
+                        'email' => (string) $reg['email'],
+                        'first_name' => (string) $reg['first_name'],
+                        'last_name' => (string) $reg['last_name'],
+                        'company' => (string) ($reg['company_name'] ?? ''),
+                        'webinar_title' => (string) $row['title'],
+                        'public_url' => $this->urls->forPath('/w/' . (string) $row['slug']),
+                    ],
+                );
+            });
         }
 
         return true;

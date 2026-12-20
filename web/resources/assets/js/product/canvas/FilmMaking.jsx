@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BookOpen, Check, Clapperboard, Hourglass, Pencil, Save, ScrollText, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { markdownToHtml } from '../../base/markdown';
@@ -34,7 +35,7 @@ function since(startedAt, now) {
  * read, and the two decisions of its creator. Validating starts hours of work and real money: a button, with what it
  * commits written above it. Cancelling loses what was made: two clicks.
  */
-export function FilmMaking({ film, workspace, mediaId, onChanged }) {
+export function FilmMaking({ film, workspace, mediaId, onChanged, footer = null }) {
     const [busy, setBusy] = useState(null);
     const [sure, setSure] = useState(false);
     const [editing, setEditing] = useState(false);
@@ -42,6 +43,7 @@ export function FilmMaking({ film, workspace, mediaId, onChanged }) {
     const [draft, setDraft] = useState(null);
     const [now, setNow] = useState(() => Date.now());
     const top = useRef(null);
+    const links = useRef(new Map());
     useEffect(() => {
         const timer = setInterval(() => setNow(Date.now()), 30000);
         return () => clearInterval(timer);
@@ -89,7 +91,7 @@ export function FilmMaking({ film, workspace, mediaId, onChanged }) {
     const waiting = !review && !film.working;
     const Icon = review ? ScrollText : waiting ? Hourglass : Clapperboard;
     const title = review
-        ? (style ? `Le style « ${style} » est prêt à être vu : regardez-le avant de lancer son film de démonstration.` : 'Le scénario est prêt : relisez-le avant de lancer la fabrication.')
+        ? (style ? `Style « ${style} » prêt à être vu.` : 'Scénario prêt à relire.')
         : waiting && film.ahead > 0
             ? `En file d'attente : ${film.ahead} ${film.ahead > 1 ? 'demandes passent' : 'demande passe'} avant la vôtre.`
             : waiting
@@ -98,36 +100,49 @@ export function FilmMaking({ film, workspace, mediaId, onChanged }) {
                     ? (style ? `L'atelier dessine le style « ${style} ».` : "L'atelier écrit le scénario du film.")
                     : (style ? `L'atelier fabrique le film de démonstration du style « ${style} ».` : "L'atelier fabrique le film.");
     const hint = review
-        ? 'Pour le corriger, modifiez-le ici vous-même, ou dites dans le fil ce qu’il faut changer : l’atelier le récrit.'
+        ? 'Modifiez-le ici, ou demandez un changement dans le fil.'
         : scenario
-            ? 'Quelques minutes en général. Vous pourrez le relire et le faire corriger avant que rien ne soit fabriqué.'
-            : 'De une à plusieurs heures selon la durée et le style. Vous pouvez fermer cette page : un message vous préviendra dans le fil.';
+            ? 'Quelques minutes. Vous le relirez avant toute fabrication.'
+            : 'De une à plusieurs heures. Vous pouvez fermer cette page : le fil vous préviendra.';
     const current = film.progress?.step;
     const steps = (film.steps || []).filter((s) => (scenario ? s === 'plan' || s === 'dessin' || s === 'controle' : s !== 'plan'));
 
     return (
-        <div ref={top} className="grid gap-4" data-testid="canvas-film-making">
-            <div className="grid gap-3 rounded-2xl border border-hairline bg-surface-2/45 p-5" role="status" aria-live="polite">
-                <div className="flex items-start gap-3">
-                    <span className="relative grid size-10 shrink-0 place-items-center rounded-full bg-surface text-primary shadow-xs ring-1 ring-hairline">
+        <div ref={top} className="grid gap-3" data-testid="canvas-film-making">
+            {/* One discreet line, as the status of an artifact: the scenario below is what is read. */}
+            <div className="grid gap-2 rounded-xl border border-hairline bg-surface-2/45 py-1.5 pl-2.5 pr-1.5" role="status" aria-live="polite">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                    <span className="relative grid size-7 shrink-0 place-items-center rounded-full bg-surface text-primary ring-1 ring-hairline">
                         {film.working && <span className="absolute inset-0 animate-ping rounded-full bg-primary/15 motion-reduce:hidden" aria-hidden />}
-                        <Icon className="relative size-5" />
+                        <Icon className="relative size-3.5" />
                     </span>
-                    <div className="grid min-w-0 gap-1">
-                        <p className="text-[15px] font-medium text-label-1" data-testid="film-state">{title}</p>
-                        <p className="text-xs text-label-3">{hint}</p>
-                    </div>
+                    <p className="min-w-0 flex-1 text-sm leading-snug">
+                        <span className="font-medium text-label-1" data-testid="film-state">{title}</span>{' '}
+                        <span className="text-xs text-label-3">{sure ? 'Ce qui a été fabriqué sera perdu.' : hint}</span>
+                    </p>
+                    {sure ? (
+                        <>
+                            <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => setSure(false)}>Garder le film</Button>
+                            <Button variant="outline" size="sm" busy={busy === 'cancel'} disabled={busy !== null} onClick={() => decide('cancel')} data-testid="film-cancel-confirm">
+                                <X />Confirmer l&apos;annulation
+                            </Button>
+                        </>
+                    ) : (
+                        <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => setSure(true)} data-testid="film-cancel">
+                            <X />Annuler ce film
+                        </Button>
+                    )}
                 </div>
 
                 {film.working && (
-                    <div className="grid gap-2" data-testid="film-progress">
-                        <ul className="flex flex-wrap gap-1.5">
+                    <div className="grid gap-1.5 pb-1 pl-[38px] pr-1" data-testid="film-progress">
+                        <ul className="flex flex-wrap gap-1">
                             {steps.map((step) => (
                                 <li
                                     key={step}
                                     aria-current={step === current ? 'step' : undefined}
                                     className={cn(
-                                        'rounded-lg px-2.5 py-1 text-xs transition-colors duration-300',
+                                        'rounded-md px-2 py-0.5 text-xs transition-colors duration-300',
                                         step === current ? 'bg-surface font-medium text-label-1 shadow-2xs ring-1 ring-hairline' : 'text-label-3',
                                     )}
                                 >
@@ -135,28 +150,12 @@ export function FilmMaking({ film, workspace, mediaId, onChanged }) {
                                 </li>
                             ))}
                         </ul>
-                        <p className="text-sm text-label-2">
+                        <p className="text-xs text-label-2">
                             {film.progress?.detail || "L'atelier n'a pas encore dit où il en est."}
                             {film.started_at && <span className="text-label-3"> · En cours {since(film.started_at, now)}</span>}
                         </p>
                     </div>
                 )}
-
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                    {sure ? (
-                        <>
-                            <span className="mr-auto text-xs text-label-2">Ce qui a été fabriqué sera perdu.</span>
-                            <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => setSure(false)}>Garder le film</Button>
-                            <Button variant="outline" size="sm" busy={busy === 'cancel'} disabled={busy !== null} onClick={() => decide('cancel')} data-testid="film-cancel-confirm">
-                                <X />Confirmer l&apos;annulation
-                            </Button>
-                        </>
-                    ) : (
-                        <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => setSure(true)} data-testid="film-cancel">
-                            <X />Annuler ce film
-                        </Button>
-                    )}
-                </div>
             </div>
 
             {film.plan && (
@@ -196,9 +195,12 @@ export function FilmMaking({ film, workspace, mediaId, onChanged }) {
                     </div>
                     {film.plan.images.length > 0 && (
                         <div className={cn('grid gap-2', film.plan.images.length > 1 ? 'sm:grid-cols-2' : '')}>
-                            {film.plan.images.map((url, i) => (
-                                <img key={url} src={url} alt={`Image du style ${i + 1}`} className="w-full rounded-xl border border-hairline bg-fill-1 object-contain" />
-                            ))}
+                            {film.plan.images.map((url, i) => {
+                                // Each refresh signs the same picture anew: keep the first link, or the picture reloads.
+                                const path = url.split('?')[0];
+                                const src = links.current.get(path) || links.current.set(path, url).get(path);
+                                return <img key={path} src={src} alt={`Image du style ${i + 1}`} className="w-full rounded-xl border border-hairline bg-fill-1 object-contain" />;
+                            })}
                         </div>
                     )}
                     {review && editing ? (
@@ -215,22 +217,20 @@ export function FilmMaking({ film, workspace, mediaId, onChanged }) {
                             dangerouslySetInnerHTML={{ __html: markdownToHtml(film.plan.text, false, '', { localImages: true }) }}
                         />
                     )}
-                    {review && !editing && (
-                        // Stays in view while the scenario is read: the decision is never a scroll away.
-                        <div className="sticky bottom-0 -mx-5 -mb-5 grid gap-2 rounded-b-2xl border-t border-hairline bg-surface px-5 py-3">
-                            <p className="rounded-lg bg-fill-1 px-3 py-2 text-sm text-label-1" data-testid="film-validate-warning">
-                                {style
-                                    ? 'En validant, vous lancez un court film de démonstration dans ce style. Une fois le film vu, vous déciderez de garder le style pour votre entreprise.'
-                                    : 'En validant, vous lancez la fabrication du film tel qu’il est écrit ici : elle dure de une à plusieurs heures (les styles 3D sont les plus longs). Vous pourrez encore l’annuler, mais ce qui aura été fabriqué sera perdu.'}
-                            </p>
-                            <div className="flex justify-end">
-                                <Button size="sm" busy={busy === 'validate'} disabled={busy !== null} onClick={() => decide('validate')} data-testid="film-validate">
-                                    <Check />{style ? 'Valider et lancer le film de démonstration' : 'Valider et lancer la fabrication'}
-                                </Button>
-                            </div>
-                        </div>
-                    )}
                 </section>
+            )}
+            {/* The decision is the foot of the canvas: always in view, never over the text being read. */}
+            {film.plan && review && !editing && footer && createPortal(
+                <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5 border-t border-hairline bg-surface px-5 py-2">
+                    {/* What the click commits, in a few words beside it: hours of work, and it can still be cancelled. */}
+                    <p className="mr-auto text-xs text-label-3" data-testid="film-validate-warning">
+                        {style ? 'Lance un court film de démonstration dans ce style.' : 'Fabrication de une à plusieurs heures, annulable.'}
+                    </p>
+                    <Button size="sm" busy={busy === 'validate'} disabled={busy !== null} onClick={() => decide('validate')} data-testid="film-validate">
+                        <Check />{style ? 'Valider et lancer le film de démonstration' : 'Valider et lancer la fabrication'}
+                    </Button>
+                </div>,
+                footer,
             )}
         </div>
     );

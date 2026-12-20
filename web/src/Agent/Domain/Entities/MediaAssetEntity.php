@@ -195,10 +195,17 @@ class MediaAssetEntity implements WorkspaceScoped
         int $durationMs,
         array $chapters,
         array $output,
+        ?string $sha256 = null,
+        bool $needsProcessing = false,
     ): self {
-        $asset = new self(null, max(0, $size), str_repeat('0', 64), max(1, $durationMs), $chapters, $request);
+        $validSha = is_string($sha256) && preg_match('/^[0-9a-f]{64}$/i', $sha256) === 1
+            ? strtolower($sha256)
+            : str_repeat('0', 64);
+        $asset = new self(null, max(0, $size), $validSha, max(1, $durationMs), $chapters, $request);
         $asset->uploaded();
-        $asset->ready($output, '', max(1, $durationMs));
+        if (!$needsProcessing) {
+            $asset->ready($output, '', max(1, $durationMs));
+        }
 
         return $asset;
     }
@@ -207,6 +214,11 @@ class MediaAssetEntity implements WorkspaceScoped
     {
         return is_array($this->narration['composition'] ?? null)
             || $this->trainingRequest->getSoftware() === TrainingSoftware::ANIMATION_2D;
+    }
+
+    public function isIngested(): bool
+    {
+        return $this->trainingRequest->getSoftware() === TrainingSoftware::INGESTED_VIDEO;
     }
 
     /**
@@ -566,6 +578,24 @@ class MediaAssetEntity implements WorkspaceScoped
     public function sourceKey(): string
     {
         return $this->prefix() . 'source.mp4';
+    }
+
+    /** Optional OpenScreen v2 cursor telemetry sidecar (`source.mp4.cursor.json`) for server-side OpenScreen rendering. */
+    public function cursorKey(): string
+    {
+        return $this->prefix() . 'source.mp4.cursor.json';
+    }
+
+    /** Updates the source master's size and SHA-256 after server-side OpenScreen compositing replaces `source.mp4`. */
+    public function replaceSource(int $size, string $sha256): void
+    {
+        if ($size > 0) {
+            $this->size = (string) $size;
+        }
+        if (preg_match('/\A[0-9a-f]{64}\z/i', $sha256) === 1) {
+            $this->sha256 = strtolower($sha256);
+        }
+        $this->touch();
     }
 
     public function startUpload(string $uploadId): void

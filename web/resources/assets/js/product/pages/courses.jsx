@@ -55,7 +55,7 @@ export function Courses() {
     const list = useListTools({ placeholder: 'Rechercher une formation', testId: 'courses-tools' });
     const allowed = canSeeTeams(role);
     const base = `/api/workspaces/${workspace.id}`;
-    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/courses`) : null), workspace.id);
+    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/courses`) : null), `${workspace.id}:${allowed ? '1' : '0'}`);
 
     const handleDeleteCourse = async () => {
         if (!deleteTarget || deleting) return;

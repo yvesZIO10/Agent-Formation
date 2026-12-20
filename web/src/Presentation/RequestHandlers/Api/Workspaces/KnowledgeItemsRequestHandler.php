@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Assistant\Application\OrganizationRoles;
 use Assistant\Application\WorkspaceKnowledge;
+use Billing\Application\Services\PlanEntitlements;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
+use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Exceptions\HttpException;
 use Presentation\Response\EmptyResponse;
@@ -36,16 +39,43 @@ class KnowledgeItemsRequestHandler extends ConversationApi implements RequestHan
     public function __construct(
         private WorkspaceAccessControl $ac,
         private WorkspaceKnowledge $knowledge,
+        private OrganizationRoles $orgRoles,
+        private ?PlanEntitlements $entitlements = null,
     ) {
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $workspace = $this->workspace($this->ac, $request);
         $user = $this->user($request);
         $method = $request->getMethod();
         $path = $request->getUri()->getPath();
         $kid = $request->getAttribute('kid');
+
+        if ($method === RequestMethod::GET->value) {
+            $wsId = (string) $request->getAttribute('id');
+            $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $wsId);
+            $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_KNOWLEDGE_BASE);
+            $wsRole = $this->ac->roleOf($user, $workspace)?->value ?? 'learner';
+            $isCreator = in_array($wsRole, ['owner', 'admin', 'creator'], true);
+            try {
+                return new JsonResponse([
+                    'data' => $this->knowledge->getItem($workspace, (string) $kid, $isCreator ? null : $user, $this->orgRoles),
+                ]);
+            } catch (RuntimeException $e) {
+                throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::FORBIDDEN);
+            }
+        }
+
+        $workspace = $this->workspace($this->ac, $request);
+        $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_KNOWLEDGE_BASE);
+        if ($method === RequestMethod::POST->value) {
+            $this->entitlements?->assertWithinQuota(
+                $workspace,
+                PlanEntitlements::QUOTA_KNOWLEDGE_DOCS_CAP,
+                $this->knowledge->countItems($workspace),
+                'documents dans la Base de connaissances',
+            );
+        }
 
         try {
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/knowledge/text')) {
@@ -113,10 +143,6 @@ class KnowledgeItemsRequestHandler extends ConversationApi implements RequestHan
                 }
 
                 return new JsonResponse(['data' => $created], StatusCode::CREATED);
-            }
-
-            if ($method === RequestMethod::GET->value) {
-                return new JsonResponse(['data' => $this->knowledge->getItem($workspace, (string) $kid)]);
             }
 
             if ($method === RequestMethod::PATCH->value) {

@@ -1,16 +1,19 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowUpRight, AudioLines, BookOpen, Box, Brain, Building2, Captions, Check, Clapperboard, Clock, Cloud, Download, Film, GraduationCap, Layers, ListOrdered, MessageSquare, Monitor, Palette, PauseCircle, Play, RectangleHorizontal, RectangleVertical, Square, Upload, ChevronDown, CircleAlert, CircleCheck, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, MonitorSmartphone, PanelRight, Paperclip, Plus, Radio, RotateCcw, Sparkles, WifiOff, X } from 'lucide-react';
+import { ArrowUpRight, AudioLines, BookOpen, Box, Brain, Building2, Captions, Check, Clapperboard, Clock, Cloud, Download, Film, GraduationCap, Layers, Link2, ListOrdered, MessageSquare, Monitor, Palette, PauseCircle, Play, RectangleHorizontal, RectangleVertical, Square, Upload, ChevronDown, CircleAlert, CircleCheck, File, FileAudio, FileImage, FileText, FileVideo, Folder, Lightbulb, Loader2, MonitorSmartphone, PanelRight, Paperclip, Plus, Radio, RotateCcw, Sparkles, WifiOff, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
 import { ActivityProgress, CitationsBar, CompactionDivider, GeneratedMediaGallery, GeneratedSandboxFiles } from './ChatActivity';
 import { AddToCourseDialog } from './AddToCourseDialog';
+import { ChromeTabCaptureDialog } from './ChromeTabCaptureDialog';
+import { VideoUrlImportDialog } from './VideoUrlImportDialog';
 import { QuestionCard } from './QuestionCard';
 import { EmptyState, Forbidden, LoadError, Loading } from '../common';
-import { announceCreditsExhausted, api, cn, humanError, upload, useResource } from '../lib';
+import { announceCreditsExhausted, api, canSeeTeams, cn, humanError, isCreditsExhaustedCode, requestHeaders, upload, useResource } from '../lib';
 import { ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
 import { ArtifactCard } from '../ui/artifact-card';
+import { BoxLoader } from '../ui/brand';
 import { Button, buttonVariants } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Input } from '../ui/input';
@@ -68,6 +71,8 @@ const toolLabels = () => ({
     post_announcement: __('Publish the announcement'),
     open_questions: __('Questions waiting'),
     inspect_recorded_video: 'Vidéo enregistrée inspectée',
+    watch_video: 'Visionnage vidéo IA',
+    import_video_url: 'Import de vidéo par lien',
     edit_video: __('Video retouched'),
     mount_video: __('Mount the video'),
     retouch_in_openscreen: __('Retouch in OpenScreen'),
@@ -239,7 +244,7 @@ function FolderPicker({ workspace, thread }) {
 
 /** The composer with its tray below, slightly narrower, as in the reference design. */
 
-const fileIcons = { image: FileImage, pdf: FileText, text: FileText, office: FileText, audio: FileAudio, video: FileVideo, other: File };
+const fileIcons = { image: FileImage, pdf: FileText, text: FileText, office: FileText, audio: FileAudio, video: FileVideo, video_link: Link2, other: File };
 
 const TEXT_PREVIEW_EXTS = new Set(['md', 'markdown', 'txt', 'csv', 'tsv', 'json', 'yml', 'yaml', 'xml', 'html', 'htm', 'css', 'js', 'jsx', 'ts', 'tsx', 'py', 'php', 'sql', 'log', 'ini', 'env']);
 
@@ -282,9 +287,13 @@ function fileExtensionRaw(name) {
 }
 
 function fileExtensionLabel(file) {
+    if (file?.kind === 'video_link') {
+        const src = (file?.source || '').toUpperCase();
+        return src || 'LIEN VIDÉO';
+    }
     const ext = fileExtensionRaw(file?.name);
     if (ext) return ext.toUpperCase();
-    return { image: 'IMG', pdf: 'PDF', office: 'DOC', text: 'TXT', audio: 'AUDIO', video: 'VIDÉO', other: 'FICHIER' }[file?.kind] || 'FICHIER';
+    return { image: 'IMG', pdf: 'PDF', office: 'DOC', text: 'TXT', audio: 'AUDIO', video: 'VIDÉO', video_link: 'LIEN VIDÉO', other: 'FICHIER' }[file?.kind] || 'FICHIER';
 }
 
 function fileDisplayStem(name) {
@@ -304,6 +313,8 @@ function fileStageTone(kind) {
             return { stage: 'bg-rose-100/55 dark:bg-rose-950/25', badge: 'bg-rose-500/12 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300' };
         case 'video':
             return { stage: 'bg-teal-100/55 dark:bg-teal-950/25', badge: 'bg-teal-500/12 text-teal-700 dark:bg-teal-500/20 dark:text-teal-300' };
+        case 'video_link':
+            return { stage: 'bg-rose-100/55 dark:bg-rose-950/25', badge: 'bg-rose-500/12 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300' };
         case 'text':
             return { stage: 'bg-fill-1/90 dark:bg-fill-2/45', badge: 'bg-fill-2/90 text-label-2' };
         default:
@@ -322,10 +333,12 @@ function formatBytes(bytes) {
 function FileChip({ file, onRemove, onZoom }) {
     const kind = file.kind && file.kind !== 'other' ? file.kind : inferFileKind({ name: file.name, type: file.mime_type || file.type });
     const Icon = fileIcons[kind] || File;
-    const thumb = kind === 'image' ? (file.preview || file.url) : null;
+    const thumb = kind === 'image' ? (file.preview || file.url) : (kind === 'video_link' ? file.thumbnail_url || null : null);
     const ext = fileExtensionLabel({ ...file, kind });
-    const stem = fileDisplayStem(file.name);
-    const meta = [ext, file.size > 0 ? formatBytes(file.size) : null].filter(Boolean).join(' · ');
+    const stem = kind === 'video_link' ? (file.name || 'Vidéo') : fileDisplayStem(file.name);
+    const meta = kind === 'video_link'
+        ? [ext, file.chapters_count > 0 ? `${file.chapters_count} chap.` : 'Chapitré'].filter(Boolean).join(' · ')
+        : [ext, file.size > 0 ? formatBytes(file.size) : null].filter(Boolean).join(' · ');
     const tone = fileStageTone(kind);
     const lines = Array.isArray(file.previewLines) ? file.previewLines : [];
 
@@ -397,8 +410,11 @@ function FileChip({ file, onRemove, onZoom }) {
 
             {/* Uploading overlay */}
             {file.uploading && (
-                <span className="pointer-events-none absolute inset-x-0 top-0 grid h-[66px] place-items-center bg-surface/65 backdrop-blur-[1px]">
-                    <Loader2 className="size-4 animate-spin text-primary" />
+                <span className="pointer-events-none absolute inset-x-0 top-0 flex h-[66px] flex-col items-center justify-center gap-0.5 bg-surface/75 backdrop-blur-[1px]">
+                    <BoxLoader className="size-4" />
+                    {typeof file.progress === 'number' && (
+                        <span className="text-[10px] font-medium tabular-nums text-label-1">{file.progress} %</span>
+                    )}
                 </span>
             )}
 
@@ -1154,10 +1170,205 @@ function noteTone(text) {
     if (/échou|n'a pas pu|arrêté|refus/i.test(text)) {
         return 'error';
     }
-    if (/^(La vidéo est prête|Répétition réussie|Enregistrement terminé|Le scénario est prêt)/.test(text)) {
+    if (/^(La vidéo est prête|Répétition réussie|Enregistrement terminé|Le scénario est prêt|Contrôle qualité terminé|Visionnage terminé)/.test(text)) {
         return 'success';
     }
     return 'info';
+}
+
+/** Parses a structured Video Vision QA completion note into a rich card model, or returns null. */
+function parseQaNote(text) {
+    if (typeof text !== 'string' || !text.startsWith('Contrôle qualité terminé pour ')) {
+        return null;
+    }
+    const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    if (lines.length === 0) {
+        return null;
+    }
+    const headerMatch = lines[0].match(/^Contrôle qualité terminé pour « (.+?) »(?:\s*\(([^)]+)\))?\s*:\s*(\d+)\/100\s*\(([^)]+)\)\.?$/);
+    if (!headerMatch) {
+        return null;
+    }
+
+    const title = headerMatch[1].trim();
+    const duration = headerMatch[2] ? headerMatch[2].trim() : null;
+    const score = Math.max(0, Math.min(100, Number.parseInt(headerMatch[3], 10) || 0));
+    const verdict = headerMatch[4].trim();
+
+    const summaryParts = [];
+    const issues = [];
+    let issuesCountLabel = null;
+    let cleanNote = null;
+    let extraLine = null;
+    let footerLine = null;
+
+    for (let i = 1; i < lines.length; i += 1) {
+        const line = lines[i];
+        if (line.startsWith('•')) {
+            const m = line.match(/^•\s*([^\[]+?)\s*\[([^·\]]+?)\s*·\s*([^\]]+?)\]\s*:\s*(.+)$/);
+            if (m) {
+                const rawBody = m[4].trim();
+                const splitIdx = rawBody.search(/\s+Correction\s*:\s*/);
+                const description = splitIdx >= 0 ? rawBody.slice(0, splitIdx).trim() : rawBody;
+                const fix = splitIdx >= 0 ? rawBody.slice(splitIdx).replace(/^\s*Correction\s*:\s*/, '').trim() : '';
+                issues.push({
+                    time: m[1].trim(),
+                    severity: m[2].trim(),
+                    category: m[3].trim(),
+                    description,
+                    fix,
+                });
+            } else {
+                issues.push({
+                    time: '',
+                    severity: 'Mineur',
+                    category: 'Qualité',
+                    description: line.replace(/^•\s*/, '').trim(),
+                    fix: '',
+                });
+            }
+            continue;
+        }
+        if (/^\d+\s+points?\s+relevés?\s*:$/i.test(line)) {
+            issuesCountLabel = line.replace(/:$/, '').trim();
+            continue;
+        }
+        if (/^Aucun défaut détecté/i.test(line)) {
+            cleanNote = line;
+            continue;
+        }
+        if (/^Et \d+ autre/i.test(line)) {
+            extraLine = line;
+            continue;
+        }
+        if (/^Dis-moi si tu veux/i.test(line)) {
+            footerLine = line;
+            continue;
+        }
+        if (issues.length === 0 && issuesCountLabel === null) {
+            summaryParts.push(line);
+        }
+    }
+
+    return {
+        title,
+        duration,
+        score,
+        verdict,
+        summary: summaryParts.join(' '),
+        issuesCountLabel,
+        cleanNote,
+        issues,
+        extraLine,
+        footerLine,
+    };
+}
+
+function VideoQaNoteCard({ note }) {
+    const [expanded, setExpanded] = useState(false);
+    const scoreVariant = note.score >= 85 ? 'success' : note.score >= 60 ? 'warning' : 'destructive';
+    const scoreChipClass = note.score >= 85
+        ? 'bg-success/15 text-success'
+        : note.score >= 60
+            ? 'bg-warning/15 text-warning'
+            : 'bg-destructive/15 text-destructive';
+    const visibleIssues = expanded ? note.issues : note.issues.slice(0, 4);
+    const hiddenCount = Math.max(0, note.issues.length - visibleIssues.length);
+
+    return (
+        <section
+            className="overflow-hidden rounded-2xl border border-hairline bg-surface text-label-1 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+            data-testid="video-qa-report-card"
+        >
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline bg-fill-1/50 px-4 py-3.5">
+                <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-label-3">
+                        <CircleCheck className={cn('size-3.5 shrink-0', scoreVariant === 'success' ? 'text-success' : scoreVariant === 'warning' ? 'text-warning' : 'text-destructive')} aria-hidden />
+                        <span>Contrôle qualité vidéo</span>
+                        {note.duration && <span>· {note.duration}</span>}
+                    </div>
+                    <h4 className="mt-1 text-sm font-semibold leading-snug text-label-1">{note.title}</h4>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                    <Badge variant={scoreVariant}>{note.verdict}</Badge>
+                    <span className={cn('inline-flex items-baseline gap-0.5 rounded-md px-2 py-0.5 text-sm font-semibold tabular-nums', scoreChipClass)}>
+                        {note.score}
+                        <span className="text-[11px] font-normal opacity-75">/100</span>
+                    </span>
+                </div>
+            </div>
+
+            <div className="space-y-3.5 px-4 py-3.5">
+                {note.summary && (
+                    <p className="text-sm leading-relaxed text-label-2">{note.summary}</p>
+                )}
+
+                {note.issues.length === 0 ? (
+                    <div className="flex items-center gap-2 rounded-xl bg-success/10 px-3 py-2.5 text-xs font-medium text-success">
+                        <CircleCheck className="size-4 shrink-0" aria-hidden />
+                        <span>{note.cleanNote || 'Aucun défaut détecté sur l’image, la synchronisation voix off ou l’audio.'}</span>
+                    </div>
+                ) : (
+                    <div className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-2 pt-0.5">
+                            <span className="text-xs font-semibold uppercase tracking-wide text-label-3">
+                                {note.issuesCountLabel || `${note.issues.length} point${note.issues.length > 1 ? 's' : ''} relevé${note.issues.length > 1 ? 's' : ''}`}
+                            </span>
+                        </div>
+                        <div className="space-y-2">
+                            {visibleIssues.map((issue, idx) => {
+                                const sevVariant = /^critique$/i.test(issue.severity)
+                                    ? 'destructive'
+                                    : /^majeur$/i.test(issue.severity)
+                                        ? 'warning'
+                                        : 'default';
+                                return (
+                                    <div key={`${issue.time}-${idx}`} className="rounded-xl border border-hairline bg-fill-1/35 px-3.5 py-2.5">
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            {issue.time && (
+                                                <span className="inline-flex items-center gap-1 rounded bg-fill-2 px-1.5 py-0.5 font-mono text-[11px] font-medium text-label-1">
+                                                    <Clock className="size-3 text-label-3" aria-hidden />
+                                                    {issue.time}
+                                                </span>
+                                            )}
+                                            <Badge variant={sevVariant}>{issue.severity}</Badge>
+                                            <Badge variant="outline">{issue.category}</Badge>
+                                        </div>
+                                        <p className="mt-1.5 text-sm leading-relaxed text-label-1">{issue.description}</p>
+                                        {issue.fix && (
+                                            <div className="mt-2 flex items-start gap-2 rounded-lg border border-hairline/70 bg-surface px-2.5 py-2 text-xs leading-relaxed text-label-2">
+                                                <Lightbulb className="mt-0.5 size-3.5 shrink-0 text-label-3" aria-hidden />
+                                                <span>
+                                                    <span className="font-semibold text-label-1">Correction : </span>
+                                                    {issue.fix}
+                                                </span>
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                        {(hiddenCount > 0 || (expanded && note.issues.length > 4)) && (
+                            <div className="pt-0.5">
+                                <Button type="button" variant="ghost" size="sm" onClick={() => setExpanded((v) => !v)}>
+                                    {expanded
+                                        ? 'Réduire la liste'
+                                        : `Afficher ${hiddenCount} autre${hiddenCount > 1 ? 's' : ''} point${hiddenCount > 1 ? 's' : ''}`}
+                                </Button>
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {(note.extraLine || note.footerLine) && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2.5 text-xs text-label-3">
+                        {note.footerLine && <span>{note.footerLine}</span>}
+                        {note.extraLine && <span className="font-medium text-label-2">{note.extraLine}</span>}
+                    </div>
+                )}
+            </div>
+        </section>
+    );
 }
 
 function hasMessageContent(message) {
@@ -1242,13 +1453,16 @@ function Message({ message, className, onDecide, last, running, models, hasPendi
     const cards = message.tool_calls.filter((call) => call.confirm && call.name !== 'ask_questions');
     const documents = message.tool_calls.filter((call) => !call.confirm && CANVAS_TOOLS.includes(call.name));
     const finished = message.status === 'complete' || message.status === 'waiting';
-    const hasActivity = Boolean(message.thinking?.trim()) || Boolean(message.progress?.steps?.length) || message.tool_calls.some((c) => !c.confirm && c.name !== 'update_progress');
+    const hasActivity = Boolean(message.thinking?.trim()) || Boolean(message.progress?.focus) || Boolean(message.progress?.steps?.length) || message.tool_calls.some((c) => !c.confirm && c.name !== 'update_progress');
 
     // What the platform writes when the agent works: a card of its own, not a voice of Claude.
     if (message.note) {
+        const qaNote = parseQaNote(message.text);
         return (
             <div className={cn('motion-message', className)} data-testid="assistant-message">
-                <ChatNoteCard tone={noteTone(message.text)}>{message.text}</ChatNoteCard>
+                {qaNote
+                    ? <VideoQaNoteCard note={qaNote} />
+                    : <ChatNoteCard tone={noteTone(message.text)}>{message.text}</ChatNoteCard>}
                 {message.text.startsWith(VIDEO_READY) && video?.id && (
                     <VideoCard
                         video={video}
@@ -1360,7 +1574,7 @@ function applyEvent(messages, type, data) {
                         ...m,
                         progress: {
                             ...prev,
-                            ...(data.focus ? { focus: data.focus } : {}),
+                            ...(typeof data.focus === 'string' ? { focus: data.focus } : {}),
                             ...(Array.isArray(data.steps) ? { steps: data.steps } : {}),
                         },
                     };
@@ -1387,7 +1601,7 @@ function applyEvent(messages, type, data) {
         case 'tool-result':
             return withCall(data, data.status !== 'done' && data.status !== 'failed' ? true : undefined);
         case 'error': {
-            if (data.code === 'credits_exhausted' || data.code === 'member_credits_exhausted') announceCreditsExhausted(data.code);
+            if (isCreditsExhaustedCode(data.code)) announceCreditsExhausted(data.code);
             const last = messages.findLast((m) => m.role === 'assistant');
             return last ? update(last.id, () => ({ status: 'failed', error: data.message })) : messages;
         }
@@ -1416,7 +1630,7 @@ function applyEvent(messages, type, data) {
     }
 }
 
-const TYPES = ['user-message', 'message', 'text-delta', 'thinking-delta', 'progress', 'message-meta', 'tool-call', 'confirmation', 'tool-result', 'error', 'finish', 'regenerate', 'title', 'note', 'tool-input-delta'];
+const TYPES = ['user-message', 'message', 'text-delta', 'thinking-delta', 'progress', 'message-meta', 'tool-call', 'confirmation', 'tool-result', 'error', 'finish', 'regenerate', 'title', 'note', 'tool-input-delta', 'video-job'];
 
 /** While the agent works, the bar asks often; otherwise it only follows what the turns change. */
 const ACTIVE = ['submitted', 'exploring', 'rehearsal_queued', 'rehearsing', 'recording_queued', 'recording', 'retouch_queued', 'retouching', 'needs_code', 'needs_decision'];
@@ -1431,19 +1645,37 @@ function requestLine(request) {
         if (film) return film;
         return 'Vidéo studio en préparation…';
     }
+    if (request.software === 'ingested_video') {
+        const vStatus = request.video?.status;
+        if (vStatus === 'ready') {
+            return request.video?.montage === 'pending'
+                ? 'Montage en cours (voix off, effets visuels, guide illustré)…'
+                : 'Module vidéo prêt (chapitres, captures HD et guide illustré).';
+        }
+        if (vStatus === 'processing') return 'Préparation de la vidéo (lecteur, chapitres et guide illustré)…';
+        if (vStatus === 'failed') return 'La préparation de la vidéo a échoué.';
+        return 'Module vidéo en préparation…';
+    }
     const run = request.run && request.run.status === 'running' ? request.run : null;
     const step = run?.step && run.total ? __(': step :step of :total', { step: run.step, total: run.total }) : '';
     const n = request.version ?? 1;
+    const isCloud = request.execution_target === 'cloud';
     return {
-        submitted: __('Waiting for a workstation: the agent will explore the task.'),
+        submitted: isCloud
+            ? __('Cloud browser: exploring the task…')
+            : __('Waiting for a workstation: the agent will explore the task.'),
         exploring: __('The agent explores the task') + (run?.step ? __(', step :step', { step: run.step }) : '') + '.',
         proposed: request.rehearsed
             ? __('Version :n of the scenario is ready to validate.', { n })
             : __('Version :n of the scenario is to correct.', { n }),
-        rehearsal_queued: __('Waiting for a workstation to rehearse version :n.', { n }),
+        rehearsal_queued: isCloud
+            ? __('Cloud browser: rehearsing version :n…', { n })
+            : __('Waiting for a workstation to rehearse version :n.', { n }),
         rehearsing: __('Rehearsal of version :n', { n }) + step + '.',
         validated: __('Version :n is validated. The recording starts on your click.', { n }),
-        recording_queued: __('Waiting for a workstation to record.'),
+        recording_queued: isCloud
+            ? __('Cloud browser: preparing recording…')
+            : __('Waiting for a workstation to record.'),
         retouch_queued: __('Waiting for the workstation that filmed it to retouch it.'),
         retouching: __('The workstation is retouching the video in OpenScreen.'),
         recording: __('Recording') + step + '.',
@@ -1607,7 +1839,7 @@ function RequestProgress({ path, workspace, onChange, onRequest, tick }) {
                 {isPaused
                     ? <PauseCircle className="size-3.5 shrink-0 text-warning" />
                     : (ACTIVE.includes(request.status) || phase || (request.software === 'animation_2d' && request.video?.status === 'uploading')
-                        ? <Loader2 className="size-3.5 shrink-0 animate-spin" />
+                        ? <BoxLoader />
                         : <FileVideo className="size-3.5 shrink-0" />)}
             <Tooltip label={[line, workstationLine(request)].filter(Boolean).join(' ')} side="top">
                 <span className="min-w-0 flex-1 truncate">
@@ -1642,7 +1874,9 @@ function suggestionsFor(request) {
         case 'validated':
             return [__('Start the recording')];
         case 'completed':
-            return [__('Make another tutorial')];
+            return request.software === 'ingested_video'
+                ? ['Ajuster la voix off ou les repères visuels', 'Assembler la formation avec le quiz']
+                : [__('Make another tutorial')];
         case 'failed':
         case 'rejected':
             return [__('Start the request again')];
@@ -1718,7 +1952,10 @@ function KnowledgeBasePickerDialog({ open, onOpenChange, workspace, onAttachFile
                 let fileObj = null;
                 if (isBinaryKind) {
                     try {
-                        const res = await fetch(`/api/workspaces/${workspace.id}/knowledge/items/${item.id}/file`, { credentials: 'same-origin' });
+                        const res = await fetch(`/api/workspaces/${workspace.id}/knowledge/items/${item.id}/file`, {
+                            credentials: 'same-origin',
+                            headers: requestHeaders({}, false),
+                        });
                         if (res.ok) {
                             const blob = await res.blob();
                             const fname = item.original_name || item.title || 'fichier';
@@ -1974,29 +2211,29 @@ function ExecutionTargetPicker({ value = 'workstation', onChange }) {
             <DropdownMenuContent align="start" side="top" className="w-max min-w-64 max-w-[min(22rem,calc(100vw-2rem))]" data-testid="composer-execution-target-menu">
                 <DropdownMenuItem
                     onSelect={() => onChange?.('workstation')}
-                    className="gap-2.5"
+                    className="h-auto items-start gap-2.5 py-2"
                     data-testid="execution-target-workstation"
                 >
-                    <Monitor className="size-4 shrink-0 text-label-2" aria-hidden />
-                    <span className="grid min-w-0 flex-1">
+                    <Monitor className="mt-0.5 size-4 shrink-0 text-label-2" aria-hidden />
+                    <span className="grid min-w-0 flex-1 gap-0.5">
                         <span className="font-medium text-label-1">{__('Windows PC')}</span>
                         <span className="text-xs text-label-3">{__('Paired workstation (Desktop & Web)')}</span>
                     </span>
-                    <span className="ml-2 grid size-4 shrink-0 place-items-center">
+                    <span className="ml-2 mt-0.5 grid size-4 shrink-0 place-items-center">
                         {!isCloud && <Check className="size-4 text-primary" />}
                     </span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
                     onSelect={() => onChange?.('cloud')}
-                    className="gap-2.5"
+                    className="h-auto items-start gap-2.5 py-2"
                     data-testid="execution-target-cloud"
                 >
-                    <Cloud className="size-4 shrink-0 text-primary" aria-hidden />
-                    <span className="grid min-w-0 flex-1">
+                    <Cloud className="mt-0.5 size-4 shrink-0 text-label-2" aria-hidden />
+                    <span className="grid min-w-0 flex-1 gap-0.5">
                         <span className="font-medium text-label-1">{__('Cloud browser')}</span>
                         <span className="text-xs text-label-3">{__('No install · Web apps')}</span>
                     </span>
-                    <span className="ml-2 grid size-4 shrink-0 place-items-center">
+                    <span className="ml-2 mt-0.5 grid size-4 shrink-0 place-items-center">
                         {isCloud && <Check className="size-4 text-primary" />}
                     </span>
                 </DropdownMenuItem>
@@ -2302,13 +2539,15 @@ function ArcadeChatHome({ user, workspace, currentThreadId, composer, onPickTemp
     );
 }
 
-export function Composer({ text, setText, onSend, onStop, running = false, sending = false, models, model, effort, setModel, creationMode, setCreationMode, executionTarget = 'workstation', setExecutionTarget = null, aspectRatio = null, setAspectRatio = null, targetDurationS = null, setTargetDurationS = null, selectedTemplate = null, onSelectTemplate = null, workspace, files = [], onFiles, onRemoveFile, onZoomFile, onEditLast, queued = [], onRemoveQueued, folder = null, onVoice, quote = '', onClearQuote = null, placeholderOverride = null, textareaRef = null }) {
+export function Composer({ text, setText, onSend, onStop, running = false, sending = false, models, model, effort, setModel, creationMode, setCreationMode, executionTarget = 'workstation', setExecutionTarget = null, aspectRatio = null, setAspectRatio = null, targetDurationS = null, setTargetDurationS = null, selectedTemplate = null, onSelectTemplate = null, workspace, conversationId = null, files = [], onFiles, onVideoUrlImported = null, onRemoveFile, onZoomFile, onEditLast, queued = [], onRemoveQueued, folder = null, onVoice, quote = '', onClearQuote = null, placeholderOverride = null, textareaRef = null }) {
     const innerArea = useRef(null);
     const area = textareaRef || innerArea;
     const picker = useRef(null);
     const navigate = useNavigate();
     const [plus, setPlus] = useState(false);
     const [kbOpen, setKbOpen] = useState(false);
+    const [videoUrlOpen, setVideoUrlOpen] = useState(false);
+    const [chromeCaptureOpen, setChromeCaptureOpen] = useState(false);
     const [active, setActive] = useState(-1);
     const [localTemplate, setLocalTemplate] = useState(null);
     const [cloudInfo, setCloudInfo] = useState(null);
@@ -2365,6 +2604,8 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
         : plus
             ? [
                 { key: 'files', label: __('Add files and images'), hint: __('PDF, Office, images, audio, video…'), icon: Paperclip, action: 'files' },
+                { key: 'chrome-capture', label: __('Record a Chrome tab'), hint: __('Native 60 fps · zero Cloudflare · AI montage'), icon: Monitor, action: 'chrome-capture' },
+                ...(workspace?.id && conversationId ? [{ key: 'video-url', label: __('Import a video from a link'), hint: __('YouTube, Loom, Vimeo, Drive, SharePoint, MP4…'), icon: Link2, action: 'video-url' }] : []),
                 ...(workspace?.id ? [{ key: 'knowledge', label: __('Add from Knowledge Base'), hint: __('SOPs, internal documents, files…'), icon: BookOpen, action: 'knowledge' }] : []),
                 ...(workspace?.id ? [{ key: 'brand-kit', label: 'Brand Kit', hint: 'Charte graphique, couleurs, polices, voix', icon: Palette, action: 'brand-kit' }] : []),
                 { key: 'inspiration', label: __('Explore inspiration'), hint: __('Templates, your tutorials, examples'), icon: Lightbulb, action: 'inspiration' },
@@ -2378,11 +2619,30 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
         setActive(open ? choosable[0] ?? -1 : -1);
     }, [open, slash, plus]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    const { hasFeature: sessionHasFeature } = useSession() || {};
+    const canUse = (key) => (typeof sessionHasFeature === 'function' ? sessionHasFeature(key) : true);
+
     const choose = (item) => {
         setPlus(false);
         if (item.action === 'files') {
             picker.current?.click();
+        } else if (item.action === 'chrome-capture') {
+            if (!canUse('chrome_capture')) {
+                toast.error(__('Direct Chrome capture is not included in your current plan.'));
+                return;
+            }
+            setChromeCaptureOpen(true);
+        } else if (item.action === 'video-url') {
+            if (!canUse('chrome_capture')) {
+                toast.error(__('Video URL import is not included in your current plan.'));
+                return;
+            }
+            setVideoUrlOpen(true);
         } else if (item.action === 'knowledge') {
+            if (!canUse('knowledge_base')) {
+                toast.error(__('Knowledge Base is not included in your current plan.'));
+                return;
+            }
             setKbOpen(true);
         } else if (item.action === 'brand-kit') {
             navigate('/app/brand-kit');
@@ -2406,7 +2666,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
     const ready = hasContent && !sending && !uploading;
     const showModeChip = Boolean(activeModeObj) && !activeTemplate;
     const showCloudGuide = cloudTargetSelected && cloudInfo !== null && cloudInfo.activeCount === 0;
-    const hasTopTray = Boolean(activeTemplate) || showModeChip || showCloudGuide || files.length > 0 || queued.length > 0;
+    const hasTopTray = Boolean(activeTemplate) || showCloudGuide || files.length > 0 || queued.length > 0;
 
     return (
         <>
@@ -2501,33 +2761,6 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                             </button>
                         </div>
                     )}
-                    {showModeChip && (
-                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                            <span className="inline-flex h-7 items-center gap-1.5 rounded-md border border-hairline bg-fill-1 pl-2.5 pr-1 text-xs font-medium text-label-1">
-                                <activeModeObj.icon className="size-3.5 text-label-2" aria-hidden />
-                                <span>{activeModeObj.label}</span>
-                                <button
-                                    type="button"
-                                    aria-label="Retirer le mode"
-                                    onClick={() => setCreationMode?.(null)}
-                                    className="grid size-5 place-items-center rounded-sm text-label-3 hover:bg-fill-2 hover:text-label-1"
-                                >
-                                    <X className="size-3" />
-                                </button>
-                            </span>
-                            {cloudTargetSelected && cloudInfo?.quota?.discovery_mode && (
-                                <Badge
-                                    variant={(cloudInfo.quota.remaining ?? 0) === 0 ? 'warning' : 'outline'}
-                                    data-testid="composer-cloud-trial-badge"
-                                >
-                                    {__('Free trial: :remaining/:limit captures left', {
-                                        remaining: cloudInfo.quota.remaining ?? 0,
-                                        limit: cloudInfo.quota.monthly_limit ?? 5,
-                                    })}
-                                </Badge>
-                            )}
-                        </div>
-                    )}
                     {showCloudGuide && (
                         <div
                             className="flex min-w-0 flex-col gap-2 rounded-lg border border-primary/25 bg-fill-1/70 px-3 py-2 text-xs text-label-2 sm:flex-row sm:items-center sm:justify-between"
@@ -2571,6 +2804,33 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                     >
                         <Plus className={cn('transition-transform duration-150', plus && 'rotate-45')} />
                     </IconButton>
+                    {showModeChip && (
+                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                            <span className="inline-flex h-7 items-center gap-1.5 rounded-md border border-hairline bg-fill-1 pl-2.5 pr-1 text-xs font-medium text-label-1">
+                                <activeModeObj.icon className="size-3.5 text-label-2" aria-hidden />
+                                <span>{activeModeObj.label}</span>
+                                <button
+                                    type="button"
+                                    aria-label="Retirer le mode"
+                                    onClick={() => setCreationMode?.(null)}
+                                    className="grid size-5 place-items-center rounded-sm text-label-3 hover:bg-fill-2 hover:text-label-1"
+                                >
+                                    <X className="size-3" />
+                                </button>
+                            </span>
+                            {cloudTargetSelected && cloudInfo?.quota?.discovery_mode && (
+                                <Badge
+                                    variant={(cloudInfo.quota.remaining ?? 0) === 0 ? 'warning' : 'outline'}
+                                    data-testid="composer-cloud-trial-badge"
+                                >
+                                    {__('Free trial: :remaining/:limit captures left', {
+                                        remaining: cloudInfo.quota.remaining ?? 0,
+                                        limit: cloudInfo.quota.monthly_limit ?? 5,
+                                    })}
+                                </Badge>
+                            )}
+                        </div>
+                    )}
                     {workspace?.id && <BrandKitDotPicker workspace={workspace} />}
                     {showExecutionTarget && <ExecutionTargetPicker value={executionTarget} onChange={setExecutionTarget} />}
                     {videoFormat && setAspectRatio && <AspectRatioPicker value={aspectRatio} onChange={setAspectRatio} />}
@@ -2608,6 +2868,25 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                 onAttachFiles={(list) => onFiles?.(list)}
             />
         )}
+        {workspace?.id && conversationId && (
+            <VideoUrlImportDialog
+                open={videoUrlOpen}
+                onOpenChange={setVideoUrlOpen}
+                workspace={workspace}
+                conversationId={conversationId}
+                onImported={(data) => onVideoUrlImported?.(data)}
+            />
+        )}
+        <ChromeTabCaptureDialog
+            open={chromeCaptureOpen}
+            onOpenChange={setChromeCaptureOpen}
+            onRecorded={(file, autoPrompt) => {
+                onFiles?.([file]);
+                if (autoPrompt && !text.trim()) {
+                    setText(autoPrompt);
+                }
+            }}
+        />
         </>
     );
 }
@@ -2731,7 +3010,12 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     const [selectedTemplate, setSelectedTemplate] = useState(() => location.state?.template || null);
     const [targetLesson, setTargetLesson] = useState(() => location.state?.targetLesson || readTargetLesson(id));
     const [placingTarget, setPlacingTarget] = useState(false);
-    const [files, setFiles] = useState([]);
+    const [files, setFiles] = useState(() => (Array.isArray(location.state?.initialFiles)
+        ? location.state.initialFiles
+            .filter((f) => f && f.id)
+            .map((f, idx) => ({ ...f, key: `init-${f.id}-${idx}`, uploading: false }))
+        : []));
+    const [videoJobs, setVideoJobs] = useState([]);
     // What the creator writes while Claude answers: sent one after the other.
     const [queued, setQueued] = useState([]);
     // A tool that ran (a click on a card included) changed the request: the bar reads it at once.
@@ -2861,6 +3145,16 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 if (type === 'tool-result' && VIDEO_TOOLS.includes(data.name)) {
                     onOpen?.({ kind: 'video', mediaId: data.result?.video_id || undefined, drafting: null });
                 }
+                if (type === 'video-job') {
+                    setVideoJobs((prev) => {
+                        const rest = prev.filter((j) => j.id !== data.id);
+                        return [data, ...rest];
+                    });
+                    if (data.status === 'completed' || data.status === 'failed') {
+                        setRan((n) => n + 1);
+                    }
+                    return;
+                }
                 if (type === 'note' && typeof data.text === 'string' && data.text.startsWith(VIDEO_READY)) {
                     setRan((n) => n + 1);
                     onOpen?.({ kind: 'video', drafting: null });
@@ -2901,6 +3195,12 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             }
         }).catch((e) => alive && setError(e));
 
+        api('GET', `${path}/video-jobs`).then((res) => {
+            if (alive && Array.isArray(res?.data)) {
+                setVideoJobs(res.data);
+            }
+        }).catch(() => {});
+
         return () => {
             alive = false;
             close();
@@ -2917,6 +3217,27 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             cursor.current = Math.max(cursor.current, thread.last_event);
         }).catch(() => {});
     }, [path]);
+
+    // Poll active asynchronous video vision jobs every 12s and refresh thread notes + bridged video card when one finishes.
+    const hasActiveVideoJob = videoJobs.some((j) => ['queued', 'uploading', 'running'].includes(j.status));
+    useEffect(() => {
+        if (!hasActiveVideoJob) return undefined;
+        const timer = window.setInterval(async () => {
+            try {
+                const res = await api('GET', `${path}/video-jobs`);
+                const next = Array.isArray(res?.data) ? res.data : [];
+                setVideoJobs(next);
+                const stillActive = next.some((j) => ['queued', 'uploading', 'running'].includes(j.status));
+                if (!stillActive) {
+                    setRan((n) => n + 1);
+                    refresh();
+                }
+            } catch {
+                // Retry next tick.
+            }
+        }, 12000);
+        return () => window.clearInterval(timer);
+    }, [hasActiveVideoJob, path, refresh]);
 
     const post = async (value, attached) => {
         setSending(true);
@@ -3054,25 +3375,69 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         }
     };
 
-    /** Each file goes up at once with an instant local thumbnail for images and text preview lines. 95 MB at most each. */
+    /** Uploads a large file (> 20 MB video or > 95 MB) in 8 MB multipart chunks to S3/MinIO (up to 2 GB). */
+    const uploadMultipartFile = async (file, onProgress) => {
+        const init = await api('POST', `${path}/files/multipart`, {
+            name: file.name,
+            size: file.size,
+            media_type: file.type || undefined,
+        });
+        const { token, part_bytes: partBytes, parts_count: partsCount } = init;
+        try {
+            for (let part = 1; part <= partsCount; part++) {
+                const start = (part - 1) * partBytes;
+                const chunk = file.slice(start, Math.min(file.size, start + partBytes));
+                const res = await fetch(`${path}/files/multipart/${token}/parts/${part}`, {
+                    method: 'PUT',
+                    credentials: 'same-origin',
+                    headers: requestHeaders({ 'Content-Type': 'application/octet-stream' }),
+                    body: chunk,
+                });
+                if (!res.ok) {
+                    let err = { code: 'unexpected_error', status: res.status };
+                    try { err = { ...(await res.json()), status: res.status }; } catch {}
+                    throw err;
+                }
+                onProgress?.(Math.min(99, Math.round((part / partsCount) * 100)));
+            }
+            const stored = await api('POST', `${path}/files/multipart/${token}/complete`);
+            onProgress?.(100);
+            return stored;
+        } catch (err) {
+            api('DELETE', `${path}/files/multipart/${token}`).catch(() => {});
+            throw err;
+        }
+    };
+
+    /** Each file goes up at once; videos & large files up to 2 GB automatically stream via 8 MB multipart chunks. */
     const addFiles = (list) => {
         for (const file of list.slice(0, 10)) {
             const key = `${file.name}-${file.size}-${Math.random()}`;
-            if (file.size > 95 * 1024 * 1024) {
-                toast.error(__(':name is too large: 95 MB at most.', { name: file.name }));
+            const kind = inferFileKind(file);
+            const isVideo = kind === 'video';
+            const maxBytes = isVideo ? 2 * 1024 * 1024 * 1024 : 95 * 1024 * 1024;
+            if (file.size > maxBytes) {
+                toast.error(isVideo
+                    ? `${file.name} dépasse la limite de 2 Go.`
+                    : __(':name is too large: 95 MB at most.', { name: file.name }));
                 continue;
             }
-            const kind = inferFileKind(file);
             const preview = kind === 'image' ? URL.createObjectURL(file) : null;
-            setFiles((now) => [...now, { key, name: file.name, kind, mime_type: file.type, size: file.size, preview, previewLines: [], uploading: true }]);
+            const useMultipart = isVideo && file.size > 20 * 1024 * 1024;
+            setFiles((now) => [...now, { key, name: file.name, kind, mime_type: file.type, size: file.size, preview, previewLines: [], uploading: true, progress: useMultipart ? 0 : null }]);
             readFilePreviewLines(file).then((lines) => {
                 if (lines.length > 0) {
                     setFiles((now) => now.map((f) => (f.key === key ? { ...f, previewLines: lines } : f)));
                 }
             });
-            const form = new FormData();
-            form.append('file', file, file.name);
-            upload(`${path}/files`, form)
+            const task = useMultipart
+                ? uploadMultipartFile(file, (pct) => setFiles((now) => now.map((f) => (f.key === key ? { ...f, progress: pct } : f))))
+                : (() => {
+                    const form = new FormData();
+                    form.append('file', file, file.name);
+                    return upload(`${path}/files`, form);
+                })();
+            task
                 .then((stored) => setFiles((now) => now.map((f) => (f.key === key ? { ...stored, key, preview, previewLines: f.previewLines } : f))))
                 .catch((e) => {
                     if (preview) URL.revokeObjectURL(preview);
@@ -3190,6 +3555,34 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         </div>
     ) : null;
 
+    const activeVideoJobs = videoJobs.filter((j) => ['queued', 'uploading', 'running'].includes(j.status));
+    const videoJobBanner = activeVideoJobs.length > 0 ? (
+        <div className="mb-2 grid gap-1.5" data-testid="chat-video-vision-banner">
+            {activeVideoJobs.map((job) => {
+                const modeLabel = job.mode === 'training'
+                    ? 'Module de formation'
+                    : job.mode === 'reference'
+                        ? 'Référence de style'
+                        : job.mode === 'qa'
+                            ? 'Contrôle qualité'
+                            : 'Analyse vidéo';
+                return (
+                    <div key={job.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-fill-1/70 px-3 py-2 text-xs">
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
+                            <BoxLoader />
+                            <Badge variant="outline" className="shrink-0 whitespace-nowrap text-[10px]">{modeLabel}</Badge>
+                            {job.persistent && (
+                                <Badge variant="outline" className="shrink-0 whitespace-nowrap text-[10px]">Mode persistant</Badge>
+                            )}
+                            <span className="min-w-0 truncate font-medium text-label-1">{job.attachment_name}</span>
+                        </div>
+                        <span className="truncate text-label-3">{job.progress_label || 'Visionnage en cours…'}</span>
+                    </div>
+                );
+            })}
+        </div>
+    ) : null;
+
     const composer = voiceHere ? (
         <VoiceConsole
             onOpenVideo={() => onOpen?.({ kind: 'video', mediaId: request?.video?.id || undefined, drafting: voiceSession?.activeTool?.name || null })}
@@ -3197,6 +3590,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     ) : (
         <div>
             {targetBanner}
+            {videoJobBanner}
             <Composer
                 onVoice={() => voiceSession?.start({ id, path, title: title || __('New conversation') })}
                 folder={thread?.folder_id ? <FolderPicker workspace={workspace} thread={thread} /> : null}
@@ -3223,8 +3617,28 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 selectedTemplate={selectedTemplate}
                 onSelectTemplate={setSelectedTemplate}
                 workspace={workspace}
+                conversationId={id}
                 files={files}
                 onFiles={addFiles}
+                onVideoUrlImported={(data) => {
+                    const imported = data?.file;
+                    if (!imported?.id) return;
+                    const key = `url-${imported.id}-${Date.now()}`;
+                    setFiles((now) => [...now, {
+                        key,
+                        id: imported.id,
+                        name: imported.name,
+                        kind: imported.kind,
+                        media_type: imported.media_type,
+                        size: imported.size,
+                        url: imported.url,
+                        source: imported.source || data.source,
+                        thumbnail_url: imported.thumbnail_url || data.thumbnail_url || null,
+                        chapters_count: imported.chapters_count ?? (data.chapters?.length || 0),
+                        has_transcript: Boolean(imported.has_transcript ?? data.has_transcript),
+                        uploading: false,
+                    }]);
+                }}
                 onRemoveFile={(key) => setFiles((now) => {
                     const target = now.find((f) => f.key === key);
                     if (target?.preview) URL.revokeObjectURL(target.preview);
@@ -3357,8 +3771,8 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                             </div>
                         </>
                     )}
-                    footerHint={!voiceHere
-                        ? (running ? __('The assistant is answering. You can close this page: the answer goes on.') : __('Enter sends, Shift+Enter goes to a new line, / opens the templates.'))
+                    footerHint={!voiceHere && running
+                        ? __('The assistant is answering. You can close this page: the answer goes on.')
                         : null}
                 >
                     {(() => {
@@ -3459,7 +3873,7 @@ export function Chat() {
     // The scenario Claude is writing, shown in the canvas until its tool runs.
     const [live, setLive] = useState(null);
     const opened = useRef(null);
-    const allowed = role !== 'learner';
+    const allowed = canSeeTeams(role);
 
     useEffect(() => {
         setRequest(null);

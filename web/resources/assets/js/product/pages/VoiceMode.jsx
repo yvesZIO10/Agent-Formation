@@ -80,7 +80,7 @@ const TOOL_LABELS = {
     update_sop_meta: 'Mise à jour des métadonnées SOP',
     upsert_sop_section: 'Rédaction d\'une section SOP',
     append_sop_step: 'Ajout d\'une étape SOP',
-    upsert_sop_mermaid: 'Génération du schéma de flux',
+    insert_visual_diagram: 'Génération du schéma visuel',
     replace_sop_document: 'Peaufinage complet du SOP',
     search_company_knowledge: 'Consultation de la base interne',
 };
@@ -898,7 +898,7 @@ export function VoiceProvider({ children }) {
             run.context = new AudioContext();
             run.mineAnalyser = createAnalyser(run.mic);
 
-            const asked = await api('POST', `${target.path}/voice/session`, { ...(target.sessionBody || {}) }).catch(() => null);
+            const asked = await api('POST', `${target.path}/voice/session`, { ...(target.sessionBody || {}) });
             if (run.disposed) return;
             if (asked?.transport === 'ws_live') {
                 run.endVoice = meterVoice(asked.voice_id, (refused) => {

@@ -48,6 +48,17 @@ class LiveVoices
     }
 
     /**
+     * Pre-flight credit check before opening any upstream voice provider session (OpenAI/Google/ElevenLabs).
+     * Throws InsufficientCreditsException (402) without wasting an external session or rate-limit slot.
+     */
+    public function assertCanOpen(WorkspaceEntity $payer, ?UserEntity $by = null): void
+    {
+        $this->scope->within($payer, function () use ($payer, $by): void {
+            $this->credits->assertCanConsume($payer, null, $by?->getId());
+        });
+    }
+
+    /**
      * A call has just opened: the time starts now. Returns its id, for the screen. Refused (402) when the company has
      * nothing left: the screen never gets its answer, so the call never connects.
      * Lot 17, PR 17.2: optional per-session `$maxMinutes` cap (e.g. <= 5 min for AI Oral Roleplay).
@@ -59,7 +70,7 @@ class LiveVoices
     {
         $db = $this->em->getConnection();
         try {
-            $this->credits->assertCanConsume($payer, null, $by?->getId());
+            $this->assertCanOpen($payer, $by);
             if ($by !== null) {
                 // ponytail: two opens at the same instant may both stay open; the screens' rate limit bounds it.
                 $open = $db->fetchFirstColumn(
@@ -92,9 +103,9 @@ class LiveVoices
      * has nothing left, so the screen hangs up. A call already ended, or unknown, costs nothing more.
      * Returns true when the session is now ended (either requested via `$end` or because its `max_minutes` ceiling was reached).
      */
-    public function signal(string $id, bool $end): bool
+    public function signal(string $id, bool $end, ?UserEntity $caller = null): bool
     {
-        return $this->settleSignal($id, $end, null, null);
+        return $this->settleSignal($id, $end, null, $caller, requireMatchingUserWhenOwned: $caller !== null);
     }
 
     /**
@@ -103,7 +114,7 @@ class LiveVoices
      */
     public function signalForOwner(string $id, WorkspaceEntity $workspace, UserEntity $user, bool $end): bool
     {
-        return $this->settleSignal($id, $end, $workspace, $user);
+        return $this->settleSignal($id, $end, $workspace, $user, requireMatchingUserWhenOwned: true);
     }
 
     /** Each minute, from the cron: a call whose screen went silent, or past its cap, is paid up to now and hung up. */
@@ -122,11 +133,16 @@ class LiveVoices
         }
     }
 
-    private function settleSignal(string $id, bool $end, ?WorkspaceEntity $ownerWorkspace, ?UserEntity $ownerUser): bool
-    {
+    private function settleSignal(
+        string $id,
+        bool $end,
+        ?WorkspaceEntity $ownerWorkspace,
+        ?UserEntity $ownerUser,
+        bool $requireMatchingUserWhenOwned = false,
+    ): bool {
         $db = $this->em->getConnection();
         $bytes = Uuid::fromString($id)->getBytes();
-        $row = $db->transactional(static function () use ($db, $bytes, $end, $ownerWorkspace, $ownerUser): ?array {
+        $row = $db->transactional(static function () use ($db, $bytes, $end, $ownerWorkspace, $ownerUser, $requireMatchingUserWhenOwned): ?array {
             $sql = 'SELECT workspace_id, user_id, model, max_minutes, provider_call,'
                 . ' TIMESTAMPDIFF(MICROSECOND, paid_until, LEAST(NOW(3), started_at + INTERVAL max_minutes MINUTE)) / 60e6 AS minutes,'
                 . ' (NOW(3) >= started_at + INTERVAL max_minutes MINUTE) AS cap_reached'
@@ -146,6 +162,12 @@ class LiveVoices
             if ($row === false) {
                 return null;
             }
+            if ($requireMatchingUserWhenOwned && $row['user_id'] !== null) {
+                $callerBytes = $ownerUser?->getId()->getValue()->getBytes();
+                if ($callerBytes === null || !hash_equals((string) $row['user_id'], $callerBytes)) {
+                    return ['forbidden' => true];
+                }
+            }
             $shouldEnd = $end || !empty($row['cap_reached']);
             $db->executeStatement(
                 'UPDATE live_voice SET paid_until = GREATEST(paid_until, LEAST(NOW(3), started_at + INTERVAL max_minutes MINUTE)), ended_at = IF(?, NOW(3), NULL) WHERE id = ?',
@@ -157,6 +179,9 @@ class LiveVoices
 
             return $row;
         });
+        if (isset($row['forbidden'])) {
+            return false;
+        }
         if ($row === null) {
             return $ownerWorkspace === null;
         }

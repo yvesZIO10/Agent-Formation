@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { GraduationCap, Lock, Play, Radio, RotateCcw, Search } from 'lucide-react';
+import { GraduationCap, Lock, Play, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { EmptyState, LoadError, Loading } from '../common';
@@ -119,7 +119,7 @@ export function Progress({ done, total }) {
 
 /** The courses of the company one may follow (lot 6, palier 2), for every member. */
 export function Catalogue() {
-    const { workspace } = useSession();
+    const { workspace, view } = useSession();
     const [params, setParams] = useSearchParams();
     const query = params.get('q') ?? '';
     const filters = {
@@ -128,27 +128,9 @@ export function Catalogue() {
         level: params.get('level') || ALL,
         length: params.get('length') || ALL,
     };
-    const { data, error, loading, reload } = useResource(() => api('GET', `/api/workspaces/${workspace.id}/catalogue`), workspace.id);
-    const listed = useResource(() => api('GET', `/api/workspaces/${workspace.id}/catalogue/paths`), workspace.id);
-    const onboardingRes = useResource(() => api('GET', `/api/workspaces/${workspace.id}/catalogue/onboarding-agents`), `onboarding-cat-${workspace.id}`);
-    const [launchingId, setLaunchingId] = useState(null);
+    const { data, error, loading, reload } = useResource(() => api('GET', `/api/workspaces/${workspace.id}/catalogue`), `${workspace.id}:${view || 'learner'}`);
+    const listed = useResource(() => api('GET', `/api/workspaces/${workspace.id}/catalogue/paths`), `${workspace.id}:${view || 'learner'}`);
     const all = data?.data ?? [];
-    const onboardingAgents = onboardingRes.data?.data ?? [];
-
-    const launchOnboarding = async (agent) => {
-        setLaunchingId(agent.id);
-        try {
-            const res = await api('POST', `/api/workspaces/${workspace.id}/catalogue/onboarding-agents/${agent.id}/launch`);
-            const path = res?.data?.live_path;
-            if (path) {
-                window.open(path, '_blank', 'noopener,noreferrer');
-            }
-        } catch (err) {
-            toast.error(humanError(err));
-        } finally {
-            setLaunchingId(null);
-        }
-    };
 
     const setParam = useCallback((key, value, empty = '') => {
         setParams((prev) => {
@@ -204,49 +186,9 @@ export function Catalogue() {
                 </section>
             )}
 
-            {/* Direct internal AI Onboarding Agents (1-click authenticated launch, zero form) */}
-            {onboardingAgents.length > 0 && (
-                <section className="grid gap-3.5" data-testid="catalogue-onboarding-agents">
-                    <div className="grid gap-0.5">
-                        <h2 className="text-xs font-medium uppercase tracking-[0.06em] text-label-3">{__('Guided AI onboarding sessions')}</h2>
-                        <p className="text-xs text-label-3">
-                            {__('Live interactive walkthroughs led by an AI instructor to master your company tools step by step.')}
-                        </p>
-                    </div>
-                    <div className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
-                        {onboardingAgents.map((ag) => (
-                            <ArtifactCard
-                                key={ag.id}
-                                variant="live"
-                                title={ag.title}
-                                fallbackIcon={GraduationCap}
-                                fallbackSubtitle={ag.subtitle || ag.agent_name}
-                                onClick={() => launchOnboarding(ag)}
-                                bottomRightPill={__(':min min', { min: ag.duration_min })}
-                                hoverBadge={(
-                                    <>
-                                        <Play className="size-3 fill-current" aria-hidden />
-                                        {ag.completed ? __('Restart guided session') : (ag.attended ? __('Resume guided session') : __('Start guided session'))}
-                                    </>
-                                )}
-                                progress={ag.attended && !ag.completed && ag.steps_count > 0 ? { done: ag.steps_done, total: ag.steps_count } : null}
-                                statusDot={ag.completed ? 'success' : ag.attended ? 'warning' : 'primary'}
-                                metaParts={[
-                                    ag.agent_name,
-                                    ag.completed ? __('Completed') : (ag.attended ? __('In progress') : __('Live AI guide')),
-                                    ag.steps_count > 0 ? __(':done/:total steps', { done: ag.steps_done, total: ag.steps_count }) : null,
-                                ]}
-                                testId={`launch-onboarding-${ag.id}`}
-                                muted={launchingId === ag.id}
-                            />
-                        ))}
-                    </div>
-                </section>
-            )}
-
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
-            {data && all.length === 0 && onboardingAgents.length === 0 && (
+            {data && all.length === 0 && (
                 <EmptyState icon={GraduationCap} title={__('No course yet')}>
                     {__('The courses your company publishes appear here.')}
                 </EmptyState>

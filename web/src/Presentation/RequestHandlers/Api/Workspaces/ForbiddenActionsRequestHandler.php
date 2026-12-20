@@ -38,6 +38,9 @@ class ForbiddenActionsRequestHandler extends WorkspaceApi implements
 
         $data = [];
         foreach (TrainingSoftware::cases() as $software) {
+            if (in_array($software, [TrainingSoftware::ANIMATION_2D, TrainingSoftware::INGESTED_VIDEO], true)) {
+                continue;
+            }
             $row = $this->forbidden->row($workspace, $software);
             $data[] = [
                 'software' => $software,

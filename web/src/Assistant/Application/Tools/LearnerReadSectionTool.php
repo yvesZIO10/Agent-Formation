@@ -103,6 +103,14 @@ final class LearnerReadSectionTool implements AgentToolInterface
             return ['found' => false, 'error' => 'Précise `lesson_id` ou `sop_id`.'];
         }
 
+        /** @var array<string,true> $lockedLessons */
+        $lockedLessons = is_array($context->metadata['locked_lessons'] ?? null)
+            ? $context->metadata['locked_lessons']
+            : [];
+        if (isset($lockedLessons[$lessonId])) {
+            return ['found' => false, 'error' => 'Cette leçon est encore verrouillée dans votre parcours.'];
+        }
+
         $wsBytes = $context->workspace->getId()->getValue()->getBytes();
         $lessonBytes = Uuid::fromString($lessonId)->getBytes();
 

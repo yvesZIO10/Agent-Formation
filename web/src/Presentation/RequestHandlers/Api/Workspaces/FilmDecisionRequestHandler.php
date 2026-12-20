@@ -6,6 +6,7 @@ namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Agent\Application\FilmJobs;
 use Agent\Application\MediaPlayback;
+use Billing\Application\Services\Credits;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
@@ -17,6 +18,7 @@ use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use User\Domain\Entities\UserEntity;
 
 /**
  * What the creator decides about a film of the film studio, by a button of the canvas: `validate` its scenario, and
@@ -31,14 +33,28 @@ class FilmDecisionRequestHandler extends MediaApi implements RequestHandlerInter
         private EntityManagerInterface $em,
         private FilmJobs $films,
         private MediaPlayback $playback,
+        private Credits $credits,
     ) {
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $asset = $this->asset($this->ac, $this->em, $request, ready: false);
+        $decision = (string) $request->getAttribute('decision');
+        if ($decision === 'validate' && FilmJobs::stage($asset) === 'review') {
+            $workspace = $asset->getWorkspace();
+            if ($workspace->getEntitledSubscription() === null) {
+                throw new HttpException(
+                    message: 'This company has no active subscription.',
+                    statusCode: StatusCode::UNPROCESSABLE_ENTITY,
+                    errorCode: 'subscription_required',
+                );
+            }
+            $user = $request->getAttribute(UserEntity::class);
+            $this->credits->assertCanConsume($workspace, null, $user instanceof UserEntity ? $user->getId() : null);
+        }
         try {
-            match ($request->getAttribute('decision')) {
+            match ($decision) {
                 'validate' => $this->films->validate($asset),
                 'cancel' => $this->films->cancel($asset),
                 // The scenario, rewritten by its creator in the canvas.

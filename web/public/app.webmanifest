@@ -10,19 +10,19 @@
   "background_color": "#f8f7f4",
   "icons": [
     {
-      "src": "/assets/favicon-192.646fea10.png",
+      "src": "/assets/favicon-192.9988b0de.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/assets/favicon-512.82718873.png",
+      "src": "/assets/favicon-512.d8fa1a22.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/assets/favicon-maskable-512.e7afac80.png",
+      "src": "/assets/favicon-maskable-512.010f876f.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

@@ -15,6 +15,7 @@ use Presentation\RequestHandlers\Api\Account\ChangePasswordRequestHandler;
 use Presentation\RequestHandlers\Api\Account\SendVerificationEmailRequestHandler;
 use Presentation\RequestHandlers\Api\Auth\SignupRequestHandler;
 use Presentation\RequestHandlers\Mcp\McpOAuthRequestHandler;
+use Presentation\Security\CanonicalPublicUrl;
 use Presentation\Validation\Validator;
 use ReflectionClass;
 use Shared\Infrastructure\CommandBus\Dispatcher;
@@ -78,6 +79,7 @@ final class AbuseThrottleRequestHandlersTest extends TestCase
             $dispatcher,
             $this->createStub(IpService::class),
             $limits,
+            $this->limiterAt(0),
         ))->handle(
             (new ServerRequest(method: 'POST'))
                 ->withAttribute(ClientIpMiddleware::class, self::IP)
@@ -94,7 +96,8 @@ final class AbuseThrottleRequestHandlersTest extends TestCase
         // Never reached: the refusal comes first.
         $service = (new ReflectionClass(McpOAuthService::class))->newInstanceWithoutConstructor();
 
-        $response = (new McpOAuthRequestHandler($service, $limiter))->handle(
+        $urls = new CanonicalPublicUrl('app.example.test', true);
+        $response = (new McpOAuthRequestHandler($service, $urls, $limiter))->handle(
             (new ServerRequest(uri: 'https://app.example.test/oauth/mcp/register', method: 'POST'))
                 ->withAttribute(ClientIpMiddleware::class, self::IP)
                 ->withParsedBody(['client_name' => 'Robot', 'redirect_uris' => ['http://127.0.0.1:41234/cb']]),

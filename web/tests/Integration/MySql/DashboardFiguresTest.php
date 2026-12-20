@@ -88,7 +88,7 @@ final class DashboardFiguresTest extends AgentTestCase
     {
         $this->request('POST', '/admin/api/market/categories', $this->root, ['name' => 'Bureautique']);
         $category = array_column($this->json($this->request('GET', '/admin/api/market/categories', $this->root))['data'], 'id', 'name')['Bureautique'];
-        $this->request('PUT', "$this->base/courses/$course/listing", $this->c->creator, ['price' => 15000, 'category' => $category, 'pitch' => 'Apprendre.']);
+        $this->request('PUT', "$this->base/courses/$course/listing", $this->c->owner, ['price' => 15000, 'category' => $category, 'pitch' => 'Apprendre.']);
         $sheet = $this->json($this->request('POST', "$this->base/courses/$course/listing/submit", $this->c->owner))['data']['id'];
         $this->request('POST', "/admin/api/market/listings/$sheet/approve", $this->root, []);
 

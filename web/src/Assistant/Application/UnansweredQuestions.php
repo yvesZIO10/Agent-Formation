@@ -100,7 +100,7 @@ final class UnansweredQuestions
         $rows = $this->db->fetchAllAssociative(
             "SELECT q.id, q.group_id, q.user_id, q.question, q.embedding, q.handled, q.created_at, TRIM(CONCAT(COALESCE(u.first_name, ''), ' ', COALESCE(u.last_name, ''))) AS name,"
                 // A buyer of the market place is counted, never named (lot 7, PR 5).
-                . ' (q.user_id = w.owner_id OR EXISTS (SELECT 1 FROM workspace_membership m WHERE m.workspace_id = q.workspace_id AND m.user_id = q.user_id)) AS member'
+                . " (q.user_id = w.owner_id OR EXISTS (SELECT 1 FROM workspace_membership m WHERE m.workspace_id = q.workspace_id AND m.user_id = q.user_id AND m.status = 'active')) AS member"
                 . " FROM learner_question q JOIN user u ON u.id = q.user_id JOIN workspace w ON w.id = q.workspace_id WHERE q.workspace_id = ? AND q.status = 'unanswered'"
                 . " AND (q.handled IS NULL OR q.handled = 'requested') AND q.created_at >= ? ORDER BY q.created_at DESC, q.id DESC LIMIT " . self::MAX,
             [$workspace->getId()->getValue()->getBytes(), (new DateTimeImmutable('-' . self::DAYS . ' days'))->format('Y-m-d H:i:s')],

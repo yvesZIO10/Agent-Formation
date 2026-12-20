@@ -63,9 +63,14 @@ final class ManageCourseLessonsTool extends TrainingTool implements ConfirmedWhe
                 'title' => ['type' => 'string', 'description' => 'Titre de la leçon, de la section ou de la formation.'],
                 'request_id' => ['type' => 'string', 'description' => 'Pour type=tutorial : identifiant du tuto ou de la vidéo 2D prête (de `find_tutorials` ou `get_job_status`).'],
                 'webinar_id' => ['type' => 'string', 'description' => 'Pour type=webinar : identifiant d’un Agent Live (Onboarding ou Webinaire, de `find_tutorials.webinars`).'],
-                'body' => ['type' => 'string', 'description' => 'Pour type=text : contenu Markdown de la leçon.'],
+                'body' => ['type' => 'string', 'description' => 'Pour type=text : contenu Markdown de la leçon. Pour type=link : notes ou chapitres horodatés optionnels.'],
                 'brief' => ['type' => 'string', 'description' => 'Pour type=planned : brief de ce qu\'il reste à produire.'],
-                'url' => ['type' => 'string', 'description' => 'Pour type=link : adresse HTTPS.'],
+                'url' => ['type' => 'string', 'description' => 'Pour type=link : adresse HTTPS (YouTube, Vimeo, Loom ou page web).'],
+                'chapters' => [
+                    'type' => 'array',
+                    'description' => 'Pour type=link (vidéo YouTube/Vimeo/Loom chapitrée) : liste de `{start_s|time, title, description?}`.',
+                    'items' => ['type' => 'object'],
+                ],
                 'quiz' => ['type' => 'object', 'description' => 'Pour type=quiz : règles et questions du quiz.'],
                 'subtitle' => ['type' => 'string', 'description' => 'Pour `edit_course`.'],
                 'description' => ['type' => 'string', 'description' => 'Pour `edit_course`.'],
@@ -118,7 +123,7 @@ final class ManageCourseLessonsTool extends TrainingTool implements ConfirmedWhe
         if ($lesson === null || !$lesson->getSection()->getCourse()->getId()->equals($course->getId())) {
             throw new RuntimeException("Cette leçon n'appartient pas à cette formation : vérifie son identifiant avec `read_course`.");
         }
-        $changes = array_intersect_key($input, array_flip(['title', 'type', 'request_id', 'webinar_id', 'body', 'brief', 'url', 'quiz']));
+        $changes = array_intersect_key($input, array_flip(['title', 'type', 'request_id', 'webinar_id', 'body', 'brief', 'url', 'chapters', 'quiz']));
 
         return $this->courses->editLesson($lesson, $changes);
     }
@@ -130,7 +135,7 @@ final class ManageCourseLessonsTool extends TrainingTool implements ConfirmedWhe
         if ($section === null || !$section->getCourse()->getId()->equals($course->getId())) {
             throw new RuntimeException("Cette section n'appartient pas à cette formation : vérifie son identifiant avec `read_course`.");
         }
-        $payload = array_intersect_key($input, array_flip(['type', 'title', 'request_id', 'webinar_id', 'body', 'brief', 'url', 'quiz']));
+        $payload = array_intersect_key($input, array_flip(['type', 'title', 'request_id', 'webinar_id', 'body', 'brief', 'url', 'chapters', 'quiz']));
 
         return $this->courses->addLesson($section, $payload);
     }

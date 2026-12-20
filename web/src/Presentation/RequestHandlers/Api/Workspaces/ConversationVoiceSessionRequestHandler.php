@@ -6,6 +6,7 @@ namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Billing\Application\Services\Credits;
 use Billing\Application\Services\LiveVoices;
+use Billing\Application\Services\PlanEntitlements;
 use Conversation\Infrastructure\LiveSessions;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
@@ -33,12 +34,14 @@ class ConversationVoiceSessionRequestHandler extends ConversationApi implements 
         private Credits $credits,
         private LiveVoices $voices,
         private PersistentRateLimiter $limiter,
+        private ?PlanEntitlements $entitlements = null,
     ) {
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $workspace = $this->workspace($this->ac, $request);
+        $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_VOICE_MODE);
         // Crédit unifié: no voice opens for a company with no credit left (402, credits_exhausted).
         $this->credits->assertCanConsume($workspace, null, $request->getAttribute(\User\Domain\Entities\UserEntity::class)?->getId());
         $conversation = $this->conversation($this->em, $request, $workspace);

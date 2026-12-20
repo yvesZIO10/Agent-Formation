@@ -6,7 +6,7 @@ import {
 import { __ } from '../../base/translate';
 import { getCsrfToken } from '../../helpers';
 import { LoadError, Loading } from '../common';
-import { api, cn, humanError, useResource } from '../lib';
+import { announceCreditsExhausted, api, cn, humanError, isCreditsExhaustedCode, requestHeaders, useResource } from '../lib';
 import { UnfoldSidebar, useSession } from '../shell';
 import {
     CHAT_COLUMN, ChatAssistantTurn, ChatComposer, ChatComposerPanel, ChatDictation, ChatFollowUps, ChatHeader, ChatMessageActions, ChatNoteCard, ChatQueuedPills, ChatStarterList, ChatStreamingDots, ChatThreadViewport, ChatUserActions, ChatUserBubble, ChatUserEditBox, exportChatMarkdown, formatChatModel,
@@ -40,24 +40,25 @@ function saveFeedbackMap(map) {
  * Supports AbortController so the shared Stop button cancels streaming cleanly.
  */
 async function ask(workspaceId, body, onText, signal) {
-    const csrf = getCsrfToken();
     const response = await fetch(`/api/workspaces/${workspaceId}/assistant/questions`, {
         method: 'POST',
         credentials: 'same-origin',
         signal,
-        headers: {
+        headers: requestHeaders({
             'Content-Type': 'application/json',
             Accept: 'text/event-stream',
-            ...(csrf ? { 'X-CSRF-Token': decodeURIComponent(csrf) } : {}),
-        },
+        }),
         body: JSON.stringify(body),
     });
     if (!response.ok || !response.body) {
-        let error = { code: 'unexpected_error' };
+        let error = { code: 'unexpected_error', status: response.status };
         try {
-            error = await response.json();
+            error = { ...(await response.json()), status: response.status };
         } catch {
             // Empty or HTML error body: fall back to humanError.
+        }
+        if (response.status === 402 && isCreditsExhaustedCode(error.code)) {
+            announceCreditsExhausted(error.code);
         }
         throw new Error(humanError(error));
     }
@@ -411,7 +412,6 @@ export function LearnerChat({
     }, [freshMode, course, selectedCourseId, historyAll]);
 
     const items = useMemo(() => [...kept, ...asked], [kept, asked]);
-    const left = data ? Math.max(0, data.left - asked.filter((q) => q.status !== 'failed').length) : null;
     const lastItem = items.at(-1) ?? null;
 
     const starters = useMemo(
@@ -445,7 +445,7 @@ export function LearnerChat({
 
     const sendText = useCallback(async (rawText) => {
         const question = String(rawText ?? '').trim();
-        if (!question || left === 0) {
+        if (!question) {
             return;
         }
         if (busy) {
@@ -487,16 +487,16 @@ export function LearnerChat({
             abortRef.current = null;
             setBusy(false);
         }
-    }, [activeCourse?.id, busy, course, items, left, lesson, workspace.id]);
+    }, [activeCourse?.id, busy, course, items, lesson, workspace.id]);
 
     // Auto-drain queued questions once the active stream finishes, identical to Creator Chat.
     useEffect(() => {
-        if (!busy && queued.length > 0 && left !== 0) {
+        if (!busy && queued.length > 0) {
             const [next, ...rest] = queued;
             setQueued(rest);
             sendText(next.text);
         }
-    }, [busy, queued, left, sendText]);
+    }, [busy, queued, sendText]);
 
     const startNewChat = useCallback(() => {
         abortRef.current?.abort();
@@ -628,22 +628,20 @@ export function LearnerChat({
             onStop={stop}
             running={busy}
             sending={false}
-            disabled={left === 0}
-            canSend={draft.trim() !== '' && left !== 0}
+            disabled={false}
+            canSend={draft.trim() !== ''}
             maxLength={1000}
             compact={compact}
             autoFocus={!compact}
             ariaLabel={__('Your question')}
             placeholder={
-                left === 0
-                    ? __('No question left today. The counter starts again at midnight.')
-                    : busy
-                        ? __('Keep going: your messages are sent one after the other…')
-                        : lesson
-                            ? __('Ask about this lesson, or type / for quick actions…')
-                            : activeCourse
-                                ? __('Ask about this course, or type / for quick actions…')
-                                : __('Ask a question about your software or courses…')
+                busy
+                    ? __('Keep going: your messages are sent one after the other…')
+                    : lesson
+                        ? __('Ask about this lesson, or type / for quick actions…')
+                        : activeCourse
+                            ? __('Ask about this course, or type / for quick actions…')
+                            : __('Ask a question about your software or courses…')
             }
             onBlur={() => setTimeout(() => setPlus(false), 150)}
             onKeyDownExtra={(e) => {
@@ -709,7 +707,7 @@ export function LearnerChat({
                 <>
                     <ChatDictation
                         size={compact ? 'sm' : 'default'}
-                        disabled={left === 0}
+                        disabled={false}
                         endpoint={`/api/workspaces/${workspace.id}/assistant/transcriptions`}
                         liveSessionEndpoint={`/api/workspaces/${workspace.id}/dictation/session`}
                         value={draft}
@@ -720,7 +718,7 @@ export function LearnerChat({
                             size={compact ? 'sm' : 'default'}
                             label={__('Talk')}
                             onClick={startVoice}
-                            disabled={busy || left === 0}
+                            disabled={busy}
                             data-testid="assistant-live-voice"
                         >
                             <AudioLines />
@@ -732,17 +730,7 @@ export function LearnerChat({
         />
     );
 
-    const quotaText = left === null
-        ? null
-        : left === 0
-            ? __('No question left today. The counter starts again at midnight.')
-            : left === 1
-                ? __('1 question left today')
-                : __(':n questions left today', { n: left });
-
-    const footerHint = left === 0
-        ? quotaText
-        : [quotaText, __('Answers come from your company courses and internal SOPs.')].filter(Boolean).join(' · ');
+    const footerHint = __('Answers come from your company courses and internal SOPs.');
 
     const defaultHeaderLeft = compact ? (
         <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-label-1">
@@ -814,7 +802,7 @@ export function LearnerChat({
                             subtitle={__('The assistant answers from your company courses only and takes you straight to the right moment.')}
                             items={starters}
                             onPick={sendText}
-                            disabled={busy || left === 0}
+                            disabled={busy}
                         />
                     </ChatThreadViewport>
                 ) : (
@@ -835,7 +823,7 @@ export function LearnerChat({
                                 <ChatStarterList
                                     items={starters}
                                     onPick={sendText}
-                                    disabled={busy || left === 0}
+                                    disabled={busy}
                                 />
                                 {composer}
                                 <p className="text-center text-xs text-label-3">{footerHint}</p>
@@ -882,7 +870,7 @@ export function LearnerChat({
                         <ChatFollowUps
                             items={followUps}
                             onPick={sendText}
-                            disabled={busy || left === 0}
+                            disabled={busy}
                             compact={compact}
                         />
                     )}

@@ -7,6 +7,10 @@
  * - Renders inside an isolated Shadow DOM container so host page styles remain untouched.
  */
 (() => {
+  if (globalThis.__demoboxCopilotContentLoaded) {
+    return;
+  }
+  globalThis.__demoboxCopilotContentLoaded = true;
   const HOST_ID = 'demobox-copilot-highlight-root';
   let activeCleanup = null;
 
@@ -204,6 +208,227 @@
     return { found: true };
   }
 
+  let captureActive = false;
+  let captureStartedAt = 0;
+  let capturedSteps = [];
+  let cursorBuffer = [];
+  let cursorFlushTimer = null;
+  let lastMoveSampleAt = 0;
+  let lastCursorPos = { cx: 0.5, cy: 0.5, cursorType: 'arrow' };
+  let captureCleanup = null;
+
+  const CURSOR_SAMPLE_INTERVAL_MS = 33;
+  const CURSOR_FLUSH_INTERVAL_MS = 450;
+  const CURSOR_FLUSH_BATCH_SIZE = 32;
+  const NON_TEXT_INPUT_TYPES = new Set(['button', 'submit', 'reset', 'checkbox', 'radio', 'range', 'file', 'color', 'image', 'hidden']);
+
+  function detectCursorType(el) {
+    if (!el || typeof el !== 'object') return 'arrow';
+    try {
+      const tag = String(el.tagName || '').toUpperCase();
+      if (tag === 'TEXTAREA') return 'text';
+      if (tag === 'INPUT') {
+        const t = String(el.type || 'text').toLowerCase();
+        return NON_TEXT_INPUT_TYPES.has(t) ? 'pointer' : 'text';
+      }
+      if (el.isContentEditable) return 'text';
+      if (el.closest?.('a[href], button, select, summary, [role="button"], [role="link"], [role="tab"], [role="menuitem"]')) {
+        return 'pointer';
+      }
+      const computed = window.getComputedStyle ? window.getComputedStyle(el).cursor : '';
+      if (computed === 'pointer') return 'pointer';
+      if (computed === 'text' || computed === 'vertical-text') return 'text';
+      if (computed === 'grab' || computed === 'grabbing' || computed === 'crosshair' || computed === 'move' || computed === 'not-allowed') {
+        return computed;
+      }
+    } catch {
+      // Ignore style access errors on exotic nodes.
+    }
+    return 'arrow';
+  }
+
+  function flushCursorBuffer() {
+    if (cursorBuffer.length === 0) return;
+    const batch = cursorBuffer;
+    cursorBuffer = [];
+    try {
+      chrome.runtime.sendMessage({ type: 'CAPTURE_CURSOR_BATCH', samples: batch }, () => {
+        void chrome.runtime.lastError;
+      });
+    } catch { /* noop */ }
+  }
+
+  function pushCursorSample(clientX, clientY, interactionType, target, visible = true) {
+    if (!captureActive) return;
+    const w = window.innerWidth || 1;
+    const h = window.innerHeight || 1;
+    const cx = Number(Math.max(0, Math.min(1, clientX / w)).toFixed(5));
+    const cy = Number(Math.max(0, Math.min(1, clientY / h)).toFixed(5));
+    const cursorType = target ? detectCursorType(target) : lastCursorPos.cursorType;
+    lastCursorPos = { cx, cy, cursorType };
+
+    cursorBuffer.push({
+      timeMs: Math.max(0, Date.now() - captureStartedAt),
+      cx,
+      cy,
+      visible,
+      cursorType,
+      interactionType,
+    });
+
+    if (cursorBuffer.length >= CURSOR_FLUSH_BATCH_SIZE) {
+      flushCursorBuffer();
+    }
+  }
+
+  function cleanLabelOf(el) {
+    if (!el || isSensitiveTarget(el)) return '';
+    const interactive = el.closest?.('button, a, [role="button"], [role="menuitem"], [role="tab"], input, select, textarea, label') || el;
+    if (isSensitiveTarget(interactive)) return '';
+    const aria = interactive.getAttribute?.('aria-label') || interactive.getAttribute?.('title') || '';
+    if (aria.trim()) return aria.trim().replace(/\s+/g, ' ').slice(0, 100);
+    const placeholder = interactive.getAttribute?.('placeholder') || '';
+    if (placeholder.trim()) return placeholder.trim().replace(/\s+/g, ' ').slice(0, 100);
+    // Never read `.value` of inputs — only static text of buttons/links/labels.
+    if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(interactive.tagName)) {
+      const txt = (interactive.innerText || interactive.textContent || '').trim().replace(/\s+/g, ' ');
+      if (txt) return txt.slice(0, 100);
+    }
+    return interactive.tagName ? interactive.tagName.toLowerCase() : '';
+  }
+
+  function currentCleanUrl() {
+    try {
+      const u = new URL(window.location.href);
+      return `${u.origin}${u.pathname}`;
+    } catch {
+      return '';
+    }
+  }
+
+  function recordStep(action, x, y, label) {
+    if (!captureActive || capturedSteps.length >= 150) return;
+    const step = {
+      t_ms: Math.max(0, Date.now() - captureStartedAt),
+      x: typeof x === 'number' ? Number(Math.max(0, Math.min(1, x)).toFixed(4)) : null,
+      y: typeof y === 'number' ? Number(Math.max(0, Math.min(1, y)).toFixed(4)) : null,
+      action,
+      label: String(label || '').slice(0, 100),
+      url: currentCleanUrl(),
+    };
+    capturedSteps.push(step);
+    try {
+      chrome.runtime.sendMessage({ type: 'CAPTURE_STEP_EVENT', step, count: capturedSteps.length }, () => {
+        void chrome.runtime.lastError;
+      });
+    } catch { /* noop */ }
+  }
+
+  function startCaptureTracking(startedAt) {
+    stopCaptureTracking();
+    captureActive = true;
+    captureStartedAt = Number(startedAt) || Date.now();
+    capturedSteps = [];
+    cursorBuffer = [];
+    lastMoveSampleAt = 0;
+
+    const onMouseMove = (ev) => {
+      if (!captureActive || !ev.isTrusted) return;
+      const now = performance.now();
+      if (now - lastMoveSampleAt < CURSOR_SAMPLE_INTERVAL_MS) return;
+      lastMoveSampleAt = now;
+      pushCursorSample(ev.clientX, ev.clientY, 'move', ev.target, true);
+    };
+    const onMouseDown = (ev) => {
+      if (!captureActive || !ev.isTrusted) return;
+      const interactionType = ev.button === 2
+        ? 'right-click'
+        : ev.button === 1
+          ? 'middle-click'
+          : (ev.detail >= 2 ? 'double-click' : 'click');
+      pushCursorSample(ev.clientX, ev.clientY, interactionType, ev.target, true);
+    };
+    const onMouseUp = (ev) => {
+      if (!captureActive || !ev.isTrusted) return;
+      pushCursorSample(ev.clientX, ev.clientY, 'mouseup', ev.target, true);
+    };
+    const onMouseLeave = () => {
+      if (!captureActive) return;
+      cursorBuffer.push({
+        timeMs: Math.max(0, Date.now() - captureStartedAt),
+        cx: lastCursorPos.cx,
+        cy: lastCursorPos.cy,
+        visible: false,
+        cursorType: lastCursorPos.cursorType,
+        interactionType: 'move',
+      });
+    };
+    const onMouseEnter = (ev) => {
+      if (!captureActive || !ev.isTrusted) return;
+      pushCursorSample(ev.clientX, ev.clientY, 'move', ev.target, true);
+    };
+    const onClick = (ev) => {
+      if (!captureActive || !ev.isTrusted) return;
+      const w = window.innerWidth || 1;
+      const h = window.innerHeight || 1;
+      recordStep('click', ev.clientX / w, ev.clientY / h, cleanLabelOf(ev.target));
+    };
+    const onSubmit = (ev) => {
+      if (!captureActive) return;
+      recordStep('submit', null, null, cleanLabelOf(ev.target));
+    };
+    const onNav = () => {
+      if (!captureActive) return;
+      recordStep('navigate', null, null, document.title || '');
+    };
+    const onPageHide = () => {
+      flushCursorBuffer();
+    };
+
+    window.addEventListener('mousemove', onMouseMove, true);
+    window.addEventListener('mousedown', onMouseDown, true);
+    window.addEventListener('mouseup', onMouseUp, true);
+    document.addEventListener('mouseleave', onMouseLeave);
+    document.addEventListener('mouseenter', onMouseEnter);
+    window.addEventListener('click', onClick, true);
+    window.addEventListener('submit', onSubmit, true);
+    window.addEventListener('popstate', onNav);
+    window.addEventListener('hashchange', onNav);
+    window.addEventListener('pagehide', onPageHide);
+    cursorFlushTimer = setInterval(flushCursorBuffer, CURSOR_FLUSH_INTERVAL_MS);
+
+    captureCleanup = () => {
+      window.removeEventListener('mousemove', onMouseMove, true);
+      window.removeEventListener('mousedown', onMouseDown, true);
+      window.removeEventListener('mouseup', onMouseUp, true);
+      document.removeEventListener('mouseleave', onMouseLeave);
+      document.removeEventListener('mouseenter', onMouseEnter);
+      window.removeEventListener('click', onClick, true);
+      window.removeEventListener('submit', onSubmit, true);
+      window.removeEventListener('popstate', onNav);
+      window.removeEventListener('hashchange', onNav);
+      window.removeEventListener('pagehide', onPageHide);
+      if (cursorFlushTimer !== null) {
+        clearInterval(cursorFlushTimer);
+        cursorFlushTimer = null;
+      }
+    };
+  }
+
+  function stopCaptureTracking() {
+    captureActive = false;
+    if (typeof captureCleanup === 'function') {
+      captureCleanup();
+      captureCleanup = null;
+    }
+    const remainingSamples = cursorBuffer.slice();
+    cursorBuffer = [];
+    return {
+      steps: capturedSteps.slice(),
+      cursorSamples: remainingSamples,
+    };
+  }
+
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg?.type === 'COPILOT_HIGHLIGHT_STEP') {
       sendResponse(highlightStep(msg));
@@ -212,6 +437,16 @@
     if (msg?.type === 'COPILOT_CLEAR_HIGHLIGHT') {
       clearHighlight();
       sendResponse({ cleared: true });
+      return true;
+    }
+    if (msg?.type === 'DEMOBOX_CAPTURE_START') {
+      startCaptureTracking(msg.startedAt);
+      sendResponse({ ok: true });
+      return true;
+    }
+    if (msg?.type === 'DEMOBOX_CAPTURE_STOP') {
+      const { steps, cursorSamples } = stopCaptureTracking();
+      sendResponse({ ok: true, steps, cursorSamples });
       return true;
     }
     return false;

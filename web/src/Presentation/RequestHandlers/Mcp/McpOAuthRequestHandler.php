@@ -13,11 +13,13 @@ use InvalidArgumentException;
 use Presentation\Middlewares\ClientIpMiddleware;
 use Presentation\Middlewares\SecurityHeadersMiddleware;
 use Presentation\Response\Response;
+use Presentation\Security\CanonicalPublicUrl;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Domain\ProviderNames;
 use Shared\Infrastructure\Security\PersistentRateLimiter;
+use Throwable;
 use Workspace\Application\McpOAuthService;
 
 /**
@@ -27,8 +29,8 @@ use Workspace\Application\McpOAuthService;
  * - `POST /oauth/mcp/register` (RFC 7591 Dynamic Client Registration)
  * - `POST /oauth/mcp/token` (OAuth 2.1 Authorization Code + PKCE S256 token endpoint)
  */
-#[Middleware(SecurityHeadersMiddleware::class)]
 #[Middleware(ClientIpMiddleware::class)]
+#[Middleware(SecurityHeadersMiddleware::class)]
 #[Route(path: '/.well-known/oauth-protected-resource', method: RequestMethod::GET)]
 #[Route(path: '/.well-known/oauth-authorization-server', method: RequestMethod::GET)]
 #[Route(path: '/oauth/mcp/register', method: RequestMethod::POST)]
@@ -39,10 +41,12 @@ class McpOAuthRequestHandler implements RequestHandlerInterface
      * Anyone may register a client and each one is a row: capped per network
      * address, high enough for a team adding the connector behind one NAT.
      */
-    public const REGISTRATIONS_PER_HOUR_IP = 30;
+    public const REGISTRATIONS_PER_HOUR_IP = 15;
+    private const TOKENS_PER_5MIN_IP = 60;
 
     public function __construct(
         private McpOAuthService $oauth,
+        private CanonicalPublicUrl $urls,
         private PersistentRateLimiter $limiter,
     ) {
     }
@@ -50,7 +54,9 @@ class McpOAuthRequestHandler implements RequestHandlerInterface
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $path = $request->getUri()->getPath();
-        $origin = $this->originOf($request);
+        $origin = rtrim($this->urls->forPath('/'), '/');
+        $ip = $request->getAttribute(ClientIpMiddleware::class);
+        $clientIp = is_string($ip) && $ip !== '' ? $ip : 'unknown';
 
         if ($path === '/.well-known/oauth-protected-resource') {
             return $this->json([
@@ -78,20 +84,13 @@ class McpOAuthRequestHandler implements RequestHandlerInterface
         $payload = $this->readPayload($request);
 
         if ($path === '/oauth/mcp/register') {
-            $ip = $request->getAttribute(ClientIpMiddleware::class);
-            $decision = $this->limiter->consume(
-                'mcp-register-ip',
-                is_string($ip) && $ip !== '' ? $ip : 'unknown',
-                self::REGISTRATIONS_PER_HOUR_IP,
-                3600,
-            );
+            $decision = $this->limiter->consume('mcp-oauth-register', $clientIp, self::REGISTRATIONS_PER_HOUR_IP, 3600);
             if (!$decision->allowed) {
                 return $this->json([
                     'error' => 'too_many_requests',
-                    'error_description' => 'Trop de demandes. Réessayez plus tard.',
-                ], StatusCode::TOO_MANY_REQUESTS)->withHeader('Retry-After', (string) $decision->retryAfter);
+                    'error_description' => 'Trop d’enregistrements clients OAuth depuis cette adresse.',
+                ], StatusCode::TOO_MANY_REQUESTS)->withHeader('Retry-After', (string) max(1, $decision->retryAfter));
             }
-
             try {
                 $name = is_string($payload['client_name'] ?? null) ? $payload['client_name'] : '';
                 $uris = is_array($payload['redirect_uris'] ?? null) ? $payload['redirect_uris'] : [];
@@ -103,10 +102,22 @@ class McpOAuthRequestHandler implements RequestHandlerInterface
                     'error' => 'invalid_client_metadata',
                     'error_description' => ProviderNames::hide($e->getMessage()),
                 ], StatusCode::BAD_REQUEST);
+            } catch (Throwable) {
+                return $this->json([
+                    'error' => 'server_error',
+                    'error_description' => 'Une erreur interne est survenue.',
+                ], StatusCode::INTERNAL_SERVER_ERROR);
             }
         }
 
         if ($path === '/oauth/mcp/token') {
+            $decision = $this->limiter->consume('mcp-oauth-token', $clientIp, self::TOKENS_PER_5MIN_IP, 300);
+            if (!$decision->allowed) {
+                return $this->json([
+                    'error' => 'too_many_requests',
+                    'error_description' => 'Trop de requêtes d’échange de jeton.',
+                ], StatusCode::TOO_MANY_REQUESTS)->withHeader('Retry-After', (string) max(1, $decision->retryAfter));
+            }
             $grantType = trim((string) ($payload['grant_type'] ?? ''));
             if ($grantType !== 'authorization_code') {
                 return $this->json([
@@ -134,6 +145,11 @@ class McpOAuthRequestHandler implements RequestHandlerInterface
                     'error' => 'invalid_grant',
                     'error_description' => ProviderNames::hide($e->getMessage()),
                 ], StatusCode::BAD_REQUEST);
+            } catch (Throwable) {
+                return $this->json([
+                    'error' => 'server_error',
+                    'error_description' => 'Une erreur interne est survenue.',
+                ], StatusCode::INTERNAL_SERVER_ERROR);
             }
         }
 

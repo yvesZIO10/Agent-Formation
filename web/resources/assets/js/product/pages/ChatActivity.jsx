@@ -151,7 +151,7 @@ export function ActivityProgress({ message, toolLabel, pageTools, isRunning, has
         return () => clearInterval(id);
     }, [active, message._startedAt, message.created_at]);
 
-    if (steps.length === 0 && !hasDetails) {
+    if (steps.length === 0 && !hasDetails && !(active && liveFocus)) {
         return null;
     }
 

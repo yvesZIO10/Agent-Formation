@@ -50,6 +50,50 @@
         <p id="domain-note" class="muted small"></p>
       </div>
 
+      <!-- Outils Créateur : Agent dans Chrome (onglets groupés) -->
+      <div id="view-chrome-agent" class="card stack-sm hidden">
+        <div class="status-row">
+          <div class="agent-title-row">
+            <span class="group-pill" aria-hidden="true">DemoBox</span>
+            <h2 class="section-title" style="margin:0;">Agent dans Chrome</h2>
+          </div>
+          <span id="agent-status-badge" class="badge badge-neutral">En veille</span>
+        </div>
+        <p class="small muted">
+          L’agent ouvre et pilote ses onglets dans un groupe orange <strong>DemoBox</strong>, sans blocage Cloudflare/SSO et sans jamais toucher vos autres onglets.
+        </p>
+        <div class="row-actions">
+          <button id="btn-agent-start" type="button" class="btn btn-primary btn-sm">Activer l’agent Chrome</button>
+          <button id="btn-agent-stop" type="button" class="btn btn-danger btn-sm hidden">Arrêter l’agent</button>
+          <button id="btn-agent-adopt" type="button" class="btn btn-outline btn-sm hidden">+ Ajouter cet onglet au groupe</button>
+        </div>
+        <div id="agent-tabs-wrap" class="stack-sm hidden">
+          <p id="agent-tabs-label" class="small label-muted">Onglets du groupe DemoBox :</p>
+          <div id="agent-tabs-list" class="chips"></div>
+        </div>
+        <div id="agent-error" class="alert alert-error hidden" role="alert"></div>
+        <div id="agent-info" class="alert alert-info hidden"></div>
+      </div>
+
+      <!-- Outils Créateur : Capture directe Chrome (+ clics [x, y]) & Sync Session Cloud -->
+      <div id="view-creator-capture" class="card stack-sm hidden">
+        <div class="status-row">
+          <h2 class="section-title" style="margin:0;">Capture &amp; Cloud</h2>
+          <span id="capture-live-badge" class="badge badge-warn hidden">Enregistrement · 0 clic</span>
+        </div>
+        <p class="small muted">
+          Filmez cet onglet déjà connecté (zéro Cloudflare) avec suivi des clics, ou synchronisez votre session vers le Cloud DemoBox.
+        </p>
+        <div class="row-actions">
+          <button id="btn-chrome-capture-start" type="button" class="btn btn-primary btn-sm">Filmer cet onglet (+ clics)</button>
+          <button id="btn-chrome-capture-stop" type="button" class="btn btn-danger btn-sm hidden">Arrêter et envoyer</button>
+          <button id="btn-sync-cloud-session" type="button" class="btn btn-outline btn-sm">Sync session Cloud</button>
+        </div>
+        <div id="creator-error" class="alert alert-error hidden" role="alert"></div>
+        <div id="creator-info" class="alert alert-info hidden"></div>
+        <a id="creator-open-chat" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm hidden">Ouvrir dans DemoBox ↗</a>
+      </div>
+
       <!-- État domaine non autorisé -->
       <div id="view-blocked" class="card hidden">
         <h2 class="section-title">Domaine non autorisé</h2>

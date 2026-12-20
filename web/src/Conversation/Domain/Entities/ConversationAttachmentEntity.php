@@ -25,7 +25,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[ORM\Table(name: 'conversation_attachment')]
 class ConversationAttachmentEntity implements WorkspaceScoped
 {
-    public const KINDS = ['image', 'pdf', 'text', 'office', 'audio', 'video', 'other'];
+    public const KINDS = ['image', 'pdf', 'text', 'office', 'audio', 'video', 'video_link', 'other'];
 
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]
     private Id $id;
@@ -56,8 +56,8 @@ class ConversationAttachmentEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::STRING, length: 16)]
     private string $kind;
 
-    #[ORM\Column(type: Types::INTEGER)]
-    private int $size;
+    #[ORM\Column(type: Types::BIGINT)]
+    private string $size;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $text = null;
@@ -80,7 +80,7 @@ class ConversationAttachmentEntity implements WorkspaceScoped
         $this->name = mb_substr($name, 0, 255);
         $this->mediaType = mb_substr($mediaType, 0, 127);
         $this->kind = in_array($kind, self::KINDS, true) ? $kind : 'other';
-        $this->size = $size;
+        $this->size = (string) $size;
         $this->createdAt = new DateTimeImmutable();
     }
 
@@ -131,7 +131,7 @@ class ConversationAttachmentEntity implements WorkspaceScoped
 
     public function getSize(): int
     {
-        return $this->size;
+        return (int) $this->size;
     }
 
     public function getText(): ?string

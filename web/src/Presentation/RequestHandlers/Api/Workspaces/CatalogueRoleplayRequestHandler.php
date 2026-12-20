@@ -126,7 +126,7 @@ class CatalogueRoleplayRequestHandler extends WorkspaceApi implements RequestHan
             return $this->json(
                 [
                     'message' => ProviderNames::hide($e->getMessage()),
-                    'code' => $e->member ? 'member_credit_cap' : 'credits_exhausted',
+                    'code' => $e->member ? 'member_credits_exhausted' : 'credits_exhausted',
                 ],
                 StatusCode::PAYMENT_REQUIRED,
             );

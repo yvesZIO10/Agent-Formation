@@ -80,11 +80,56 @@ final class PdfText
      */
     public static function markdownToEditorialHtml(string $markdown, ?callable $imageResolver = null): string
     {
-        $clean = str_replace(["\r\n", "\r"], "\n", self::decodeEntities($markdown));
+        // Strip hidden presentation slide-deck metadata blocks so they never leak as escaped text in PDFs.
+        $stripped = preg_replace('/\n?<!--\s*slides-deck:v1\s*\n[\s\S]*?(?:\n-->|$)\s*/u', "\n", $markdown) ?? $markdown;
+        $clean = str_replace(["\r\n", "\r"], "\n", self::decodeEntities($stripped));
         $clean = trim($clean);
         if ($clean === '') {
             return '';
         }
+
+        // Extract Napkin-style ```visual blocks BEFORE CommonMark so Chromium renders them as crisp vector SVGs.
+        $visualPlaceholders = [];
+        $clean = preg_replace_callback(
+            '/```visual\s*\n([\s\S]*?)```/i',
+            static function (array $m) use (&$visualPlaceholders, $imageResolver): string {
+                $rawJson = trim($m[1]);
+                if ($rawJson === '') {
+                    return '';
+                }
+                $decoded = json_decode($rawJson, true);
+                if (!is_array($decoded)) {
+                    $decoded = json_decode(self::decodePlain($rawJson), true);
+                }
+                if (is_array($decoded)) {
+                    // Resolve any embedded relative image elements inside atomic canvas visuals to offline data URIs.
+                    if ($imageResolver !== null && isset($decoded['elements']) && is_array($decoded['elements'])) {
+                        foreach ($decoded['elements'] as $ei => $el) {
+                            if (
+                                is_array($el)
+                                && ($el['type'] ?? '') === 'image'
+                                && is_string($el['src'] ?? null)
+                                && $el['src'] !== ''
+                                && !str_starts_with($el['src'], 'data:image/')
+                            ) {
+                                $resolved = $imageResolver($el['src']);
+                                $decoded['elements'][$ei]['src'] = ($resolved !== null && $resolved !== '') ? $resolved : '';
+                            }
+                        }
+                    }
+                    $encodedJson = json_encode($decoded, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                    if (is_string($encodedJson) && $encodedJson !== '') {
+                        $rawJson = $encodedJson;
+                    }
+                }
+                $idx = count($visualPlaceholders);
+                $token = "DEMOBOXVISUALBLOCK{$idx}TOKEN";
+                $visualPlaceholders[$token] = base64_encode($rawJson);
+
+                return "\n\n{$token}\n\n";
+            },
+            $clean,
+        ) ?? $clean;
 
         // Extract Mermaid blocks BEFORE CommonMark so they become clean `.mermaid-source` figure cards.
         $mermaidPlaceholders = [];
@@ -107,6 +152,13 @@ final class PdfText
         ]);
 
         $html = (string) $converter->convert($clean);
+
+        // Replace Visual tokens with vector figure containers rendered offline in headless Chromium.
+        foreach ($visualPlaceholders as $token => $b64Json) {
+            $safeB64 = htmlspecialchars($b64Json, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $figure = '<figure class="pdf-diagram pdf-visual"><div class="pdf-visual-source" data-visual="' . $safeB64 . '"></div></figure>';
+            $html = str_replace(["<p>{$token}</p>", $token], $figure, $html);
+        }
 
         // Replace Mermaid tokens with vector figure containers rendered offline by demo-browser's mermaid.min.js
         foreach ($mermaidPlaceholders as $token => $code) {
@@ -165,6 +217,33 @@ final class PdfText
         $html = preg_replace('/<p>\s*(<figure\b[\s\S]*?<\/figure>)\s*<\/p>/i', '$1', $html) ?? $html;
 
         return $html;
+    }
+
+    /**
+     * Inlines the offline self-contained visual diagram renderer IIFE right before `</body>`
+     * when the PDF HTML contains `.pdf-visual-source` blocks (zero overhead when absent).
+     */
+    public static function injectVisualRendererScript(string $html): string
+    {
+        if (!str_contains($html, 'pdf-visual-source')) {
+            return $html;
+        }
+        static $cachedBundle = null;
+        if ($cachedBundle === null) {
+            $path = dirname(__DIR__, 4) . '/public/assets/visual-pdf-bundle.iife.js';
+            $raw = is_readable($path) ? @file_get_contents($path) : false;
+            $cachedBundle = is_string($raw) ? str_replace('</script', '<\/script', $raw) : '';
+        }
+        if ($cachedBundle === '') {
+            return $html;
+        }
+        $tag = "\n<script>{$cachedBundle}</script>\n";
+        $pos = stripos($html, '</body>');
+        if ($pos !== false) {
+            return substr($html, 0, $pos) . $tag . substr($html, $pos);
+        }
+
+        return $html . $tag;
     }
 
     private static function decodePlain(string $text): string

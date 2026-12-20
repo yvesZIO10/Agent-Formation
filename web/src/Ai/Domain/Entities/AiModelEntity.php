@@ -142,10 +142,14 @@ class AiModelEntity
         $this->efforts = array_values(array_intersect($this->efforts, $this->supportedEfforts()));
     }
 
-    /** Whether the conversation can talk with it: text out, tools, the Messages API. */
+    /**
+     * Whether the conversation can talk with it: text out, tools, the Messages API. A model that also draws (« image »
+     * among its outputs, as Nano Banana) is an image maker, never a voice of the chat.
+     */
     public function canConverse(): bool
     {
-        return $this->type === 'llm' && ($this->facts['tools'] ?? false) && ($this->facts['messages_api'] ?? false);
+        return $this->type === 'llm' && ($this->facts['tools'] ?? false) && ($this->facts['messages_api'] ?? false)
+            && !in_array('image', (array) ($this->facts['output'] ?? []), true);
     }
 
     /** @return list<string> */

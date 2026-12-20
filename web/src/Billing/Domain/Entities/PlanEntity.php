@@ -123,6 +123,7 @@ class PlanEntity extends AbstractPlanSuperclass
         $normalized = \Billing\Application\Services\PlanEntitlements::normalizeTier($tier);
         if ($normalized !== $this->tier) {
             $this->tier = $normalized;
+            $this->resolvedConfigCache = null;
             $this->pendingSnapshot = new PlanSnapshotEntity($this);
         }
     }
@@ -133,6 +134,18 @@ class PlanEntity extends AbstractPlanSuperclass
         $sanitized = \Billing\Application\Services\PlanEntitlements::sanitizeFlags($flags);
         if ($sanitized !== $this->featureFlags) {
             $this->featureFlags = $sanitized;
+            $this->resolvedConfigCache = null;
+            $this->pendingSnapshot = new PlanSnapshotEntity($this);
+        }
+    }
+
+    /** @param array<string,mixed>|null $config */
+    public function setConfig(?array $config): void
+    {
+        $sanitized = \Billing\Domain\ValueObjects\PlanConfig::sanitize($config);
+        if ($sanitized !== $this->config) {
+            $this->config = $sanitized;
+            $this->resolvedConfigCache = null;
             $this->pendingSnapshot = new PlanSnapshotEntity($this);
         }
     }

@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
     ArrowDown, ArrowUp, Check, CircleAlert, CircleCheck, Clock, Copy, CornerDownRight, FilePen, Info, Loader2, Mic, Pencil, Plus, RotateCcw, Sparkles, Square, ThumbsDown, ThumbsUp, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { loadKatex, markdownToProductHtml } from '../../base/markdown';
-import { cn, api, humanError, meterVoice, upload } from '../lib';
+import { announceCreditsExhausted, cn, api, humanError, isCreditsExhaustedCode, meterVoice, requestHeaders, upload } from '../lib';
 import { Button } from './button';
 import { createRealtimeBuffer, isRealtimeQuotaOrAuthError, joinDictation, localeForSpeechRecognition, shortLanguageCode } from './dictation-helpers';
 import { IconButton } from './icon-button';
 import { computePopdownPlacement } from './popdown';
 import { Tooltip } from './tooltip';
+import { useAppDarkMode } from '../visuals/visual-dark-adapt.js';
 
 /** Shared column width for full-page chat threads and composers (docs/DESIGN.md: 768 px). */
 export const CHAT_COLUMN = 'mx-auto w-full max-w-[768px] px-4';
@@ -151,7 +153,89 @@ export function ChatMarkdown({ text, scope = '', compact = false, citations = nu
         return () => { cancelled = true; };
     }, [html, scope]);
 
+    const appDarkMode = useAppDarkMode();
+
+    // Lazily render any ```visual``` Napkin-style diagram blocks into crisp inline SVG (adapts to Light/Dark mode).
+    useEffect(() => {
+        const root = ref.current;
+        if (!root) return undefined;
+        const blocks = [...root.querySelectorAll('.visual-block[data-visual]')];
+        if (blocks.length === 0) return undefined;
+        let cancelled = false;
+        Promise.all([
+            import('../visuals/visual-spec.js'),
+            import('../visuals/VisualRenderer.jsx'),
+        ]).then(([{ parseVisualJson }, { renderVisualSvgString }]) => {
+            if (cancelled) return;
+            for (const el of blocks) {
+                const raw = decodeURIComponent(el.getAttribute('data-visual') || '');
+                const canvas = el.querySelector('.visual-canvas');
+                if (!raw.trim() || !canvas) continue;
+                try {
+                    const spec = parseVisualJson(raw);
+                    canvas.innerHTML = renderVisualSvgString(spec, { darkUi: appDarkMode, transparentBg: true, fitContent: true });
+                    const svgEl = canvas.querySelector('svg');
+                    if (svgEl) {
+                        const naturalW = Number(svgEl.getAttribute('width')) || 1120;
+                        svgEl.style.width = '100%';
+                        svgEl.style.maxWidth = `${Math.max(240, naturalW)}px`;
+                        svgEl.style.height = 'auto';
+                        svgEl.style.display = 'block';
+                        svgEl.style.margin = '0 auto';
+                    }
+                } catch {
+                    // Partial visual JSON while streaming.
+                }
+            }
+        }).catch(() => {});
+        return () => { cancelled = true; };
+    }, [html, scope, appDarkMode]);
+
     const onClick = useCallback(async (event) => {
+        const visualCopyBtn = event.target?.closest?.('.visual-copy-canvas[data-visual]');
+        if (visualCopyBtn) {
+            event.preventDefault();
+            const raw = decodeURIComponent(visualCopyBtn.getAttribute('data-visual') || '');
+            const [{ parseVisualJson }, { compileVisualToDesignElements, canvasDimensions }, { setCanvasClipboard }] = await Promise.all([
+                import('../visuals/visual-spec.js'),
+                import('../visuals/visual-layouts.js'),
+                import('../canvas/scene-geometry.js'),
+            ]);
+            const spec = parseVisualJson(raw);
+            const dims = canvasDimensions(spec.aspectRatio || '16:9');
+            const els = Array.isArray(spec.elements) && spec.elements.length > 0
+                ? spec.elements
+                : compileVisualToDesignElements(spec, { x: 0, y: 0, w: dims.width, h: dims.height }).elements;
+            setCanvasClipboard(els);
+            const prev = visualCopyBtn.textContent;
+            visualCopyBtn.textContent = __('Copied');
+            setTimeout(() => { visualCopyBtn.textContent = prev; }, 1600);
+            return;
+        }
+        const visualSvgBtn = event.target?.closest?.('.visual-export-svg[data-visual]');
+        if (visualSvgBtn) {
+            event.preventDefault();
+            const raw = decodeURIComponent(visualSvgBtn.getAttribute('data-visual') || '');
+            const [{ parseVisualJson }, { exportVisualAsSvg }] = await Promise.all([
+                import('../visuals/visual-spec.js'),
+                import('../visuals/VisualRenderer.jsx'),
+            ]);
+            const spec = parseVisualJson(raw);
+            exportVisualAsSvg(spec, { filename: spec.title });
+            return;
+        }
+        const visualPngBtn = event.target?.closest?.('.visual-export-png[data-visual]');
+        if (visualPngBtn) {
+            event.preventDefault();
+            const raw = decodeURIComponent(visualPngBtn.getAttribute('data-visual') || '');
+            const [{ parseVisualJson }, { exportVisualAsPng }] = await Promise.all([
+                import('../visuals/visual-spec.js'),
+                import('../visuals/VisualRenderer.jsx'),
+            ]);
+            const spec = parseVisualJson(raw);
+            await exportVisualAsPng(spec, { scale: 2, filename: spec.title });
+            return;
+        }
         const citeBtn = event.target?.closest?.('.chat-cite');
         if (citeBtn && onCitationClick && citations) {
             const idx = Number(citeBtn.getAttribute('data-cite-idx'));
@@ -291,7 +375,7 @@ export function ChatNoteCard({ tone = 'info', icon: CustomIcon = null, className
     return (
         <div className={cn('flex items-start gap-3 rounded-xl border px-3.5 py-3 text-sm leading-6', styles.box, className)} data-testid={testId}>
             <Icon className={cn('mt-0.5 size-[18px] shrink-0', styles.iconClass)} aria-hidden />
-            <div className="min-w-0 flex-1 text-label-1">{children}</div>
+            <div className="min-w-0 flex-1 whitespace-pre-line text-label-1">{children}</div>
         </div>
     );
 }
@@ -475,7 +559,7 @@ export function ChatComposer({
                     ref={area}
                     aria-label={ariaLabel || __('Your message')}
                     autoFocus={autoFocus}
-                    rows={compact ? 1 : 2}
+                    rows={1}
                     maxLength={maxLength}
                     value={text}
                     disabled={disabled}
@@ -1026,11 +1110,7 @@ export function ChatDictation({
             form.append('audio', blob, `dictee.${blobExt}`);
             form.append('language', lang);
             // Use fetch directly when aborting intermediate snapshots so stale chunks never overwrite newer ones.
-            const csrf = document.cookie.match(/(?:^|;\s*)csrf=([^;]+)/)?.[1];
-            const headers = { Accept: 'application/json' };
-            if (csrf) {
-                headers['X-CSRF-Token'] = decodeURIComponent(csrf);
-            }
+            const headers = requestHeaders({ Accept: 'application/json' });
             const resp = await fetch(endpoint, {
                 method: 'POST',
                 headers,
@@ -1040,6 +1120,9 @@ export function ChatDictation({
             });
             const data = await resp.json().catch(() => ({}));
             if (!resp.ok) {
+                if (resp.status === 402 && isCreditsExhaustedCode(data.code)) {
+                    announceCreditsExhausted(data.code);
+                }
                 const err = new Error(data.message || `HTTP ${resp.status}`);
                 err.status = resp.status;
                 err.code = data.code;
@@ -1753,48 +1836,89 @@ export function ChatDictation({
 
 const PANEL_MAX = 320;
 
-/** Shared floating `+` / `/` command & quick-action panel anchored to any ChatComposer (auto-flips above/below). */
+/** Shared floating `+` / `/` command & quick-action panel anchored to any ChatComposer (portaled, auto-flips above/below). */
 export function ChatComposerPanel({ items, active, onChoose, onHover }) {
+    const anchor = useRef(null);
     const panel = useRef(null);
-    const [place, setPlace] = useState({ above: false, height: PANEL_MAX });
+    const [place, setPlace] = useState({
+        ready: false,
+        above: false,
+        top: null,
+        bottom: null,
+        left: 0,
+        width: 0,
+        height: PANEL_MAX,
+    });
+
     useLayoutEffect(() => {
+        const host = anchor.current?.parentElement;
+        if (!host) {
+            return undefined;
+        }
         const measure = () => {
-            const box = panel.current?.parentElement?.getBoundingClientRect();
-            if (!box) {
+            const box = host.getBoundingClientRect();
+            if (!box || box.width === 0) {
                 return;
             }
-            const naturalHeight = panel.current?.scrollHeight || Math.min(PANEL_MAX, Math.max(120, items.length * 40 + 16));
+            const estimated = Math.min(PANEL_MAX, Math.max(96, items.length * 40 + 20));
+            const naturalHeight = panel.current?.scrollHeight
+                ? Math.min(PANEL_MAX, panel.current.scrollHeight)
+                : estimated;
+            const gap = 8;
+            const margin = 12;
             const pos = computePopdownPlacement(box, {
                 width: box.width,
                 height: naturalHeight,
                 maxHeight: PANEL_MAX,
                 preferredSide: 'bottom',
-                gap: 8,
-                margin: 12,
+                gap,
+                margin,
             });
-            setPlace({ above: pos.side === 'top', height: pos.maxHeight });
+            const above = pos.side === 'top';
+            const vh = window.innerHeight;
+            setPlace({
+                ready: true,
+                above,
+                top: above ? null : Math.round(box.bottom + gap),
+                bottom: above ? Math.round(vh - box.top + gap) : null,
+                left: Math.round(pos.left),
+                width: Math.round(box.width),
+                height: pos.maxHeight,
+            });
         };
         measure();
+        const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+        ro?.observe(host);
         window.addEventListener('resize', measure);
         window.addEventListener('scroll', measure, true);
         return () => {
+            ro?.disconnect();
             window.removeEventListener('resize', measure);
             window.removeEventListener('scroll', measure, true);
         };
     }, [items.length]);
-    return (
+
+    const content = (
         <div
             ref={panel}
+            onMouseDown={(e) => e.preventDefault()}
             className={cn(
-                'motion-menu chat-scroll scroll-rounded absolute inset-x-0 z-30 overflow-y-auto rounded-2xl bg-surface px-1.5 shadow-float ring-1 ring-stroke [--scroll-corner:1rem]',
-                place.above ? 'bottom-full mb-2 origin-bottom' : 'top-full mt-2 origin-top',
+                'motion-menu chat-scroll scroll-rounded @container fixed z-50 overflow-y-auto rounded-2xl border border-stroke bg-surface p-1.5 shadow-float [--scroll-corner:1rem]',
+                place.above ? 'origin-bottom' : 'origin-top',
             )}
-            style={{ maxHeight: place.height }}
+            style={{
+                top: place.top ?? undefined,
+                bottom: place.bottom ?? undefined,
+                left: place.left,
+                width: place.width || undefined,
+                maxHeight: place.height,
+                visibility: place.ready ? 'visible' : 'hidden',
+            }}
             data-state="open"
             role="listbox"
         >
             {items.map((item, index) => (item.section ? (
-                <p key={`s-${item.section}`} className="px-2.5 pt-2 pb-1 text-xs text-label-3">{item.section}</p>
+                <p key={`s-${item.section}`} className={cn('px-2.5 pb-1 text-xs text-label-3', index === 0 ? 'pt-1' : 'pt-2')}>{item.section}</p>
             ) : (
                 <button
                     key={item.key}
@@ -1815,6 +1939,13 @@ export function ChatComposerPanel({ items, active, onChoose, onHover }) {
                 </button>
             )))}
         </div>
+    );
+
+    return (
+        <>
+            <span ref={anchor} className="hidden" aria-hidden />
+            {typeof document !== 'undefined' ? createPortal(content, document.body) : content}
+        </>
     );
 }
 

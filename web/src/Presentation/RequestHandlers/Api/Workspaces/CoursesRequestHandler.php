@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Billing\Application\Services\PlanEntitlements;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
@@ -41,6 +42,7 @@ class CoursesRequestHandler extends WorkspaceApi implements
     public function __construct(
         private WorkspaceAccessControl $ac,
         private Courses $courses,
+        private ?PlanEntitlements $entitlements = null,
     ) {
     }
 
@@ -51,6 +53,7 @@ class CoursesRequestHandler extends WorkspaceApi implements
         $method = $request->getMethod();
 
         $workspace = $this->ac->getGrantedWorkspace(Permission::TRAINING_REQUEST, $user, $request->getAttribute('id'));
+        $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_COURSES);
         $body = json_decode((string) json_encode($request->getParsedBody()), true);
         $body = is_array($body) ? $body : [];
 

@@ -60,6 +60,18 @@ class AuthorizationMiddleware implements MiddlewareInterface
         // The super-admin works across the workspaces, in /admin and nowhere else.
         if (self::under($path, '/admin')) {
             $this->scope?->disable();
+            $this->scope?->setLearnerView(false);
+        } else {
+            $activeView = strtolower(trim($request->getHeaderLine('X-DemoBox-View')));
+            if ($activeView === '') {
+                $cookies = $request->getCookieParams();
+                $activeView = strtolower(trim((string) ($cookies['demobox_view'] ?? '')));
+            }
+            $this->scope?->setLearnerView(
+                $activeView === 'learner'
+                && !self::under($path, '/api/account')
+                && !self::under($path, '/api/auth')
+            );
         }
 
         return $handler->handle($request);

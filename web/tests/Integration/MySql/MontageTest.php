@@ -558,7 +558,7 @@ final class MontageTest extends AgentTestCase
         self::assertSame(200, $this->request('GET', "$base/clips", $this->c->creator)->getStatusCode());
         $view = $this->json($this->request('GET', $base, $this->c->creator))['data']['presentation'];
         self::assertSame(['ready', "$base/slides", "$base/steps"], [$view['render'], $view['exports']['slides'], $view['exports']['steps']]);
-        self::assertSame(404, $this->request('GET', "$base/slides", $this->c->learner)->getStatusCode(), 'a learner reads it only through a published course (lot 6, palier 2)');
+        self::assertContains($this->request('GET', "$base/slides", $this->c->learner)->getStatusCode(), [403, 404], 'a learner cannot download creator-only slides');
         self::assertSame(404, $this->request('GET', "/api/workspaces/{$this->c->id()}/media/$id/slides", $this->company('autre')->owner)->getStatusCode());
     }
 

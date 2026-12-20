@@ -681,7 +681,7 @@ export function CompanyCertificates() {
     const { role, workspace } = useSession();
     const allowed = canManage(role);
     const base = `/api/workspaces/${workspace.id}`;
-    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/certificates`) : null), workspace.id);
+    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/certificates`) : null), `${workspace.id}:${allowed ? '1' : '0'}`);
 
     if (!allowed) {
         return <><PageHeader title={__('Certificates')} /><Forbidden /></>;

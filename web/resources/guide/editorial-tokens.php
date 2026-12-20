@@ -333,6 +333,28 @@ html, body {
     margin: 0 auto;
 }
 
+/* Frameless Native Print Plate for Interactive Visual Diagrams */
+.pdf-diagram.pdf-visual {
+    margin: 10pt 0 12pt;
+    padding: 2pt 0;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    text-align: center;
+    break-inside: avoid;
+}
+.pdf-diagram.pdf-visual .pdf-visual-source {
+    width: 100%;
+    display: block;
+}
+.pdf-diagram.pdf-visual .pdf-visual-source > svg {
+    width: 100%;
+    height: auto;
+    max-height: 155mm;
+    display: block;
+    margin: 0 auto;
+}
+
 /* Embedded Screenshot / Visual Figure */
 .pdf-figure {
     margin: 10pt 0 12pt;

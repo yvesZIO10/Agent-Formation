@@ -44,12 +44,16 @@ class MediaStreamRequestHandler extends MediaApi implements RequestHandlerInterf
         $assetName = $request->getAttribute('asset');
         if (is_string($assetName) && $assetName !== '') {
             // Scene assets (generated visuals / stock photos) are previewed by the creator BEFORE final render.
-            $asset = $this->asset($this->ac, $this->em, $request, ready: false, catalogue: $this->catalogue);
+            $asset = $this->asset($this->ac, $this->em, $request, ready: false);
 
             return $this->serveSceneAsset($asset, $assetName);
         }
 
-        $asset = $this->asset($this->ac, $this->em, $request, catalogue: $this->catalogue);
+        // Raw MP4 downloads, slides PDFs, step captures, and clip zips are creator deliverables only;
+        // learners & marketplace buyers stream HLS, read subtitles, and download the learner PDF guide.
+        $part = (string) $request->getAttribute('part');
+        $creatorOnly = in_array($part, ['download', 'slides', 'steps', 'clips'], true);
+        $asset = $this->asset($this->ac, $this->em, $request, catalogue: $creatorOnly ? null : $this->catalogue);
 
         return $this->serveMedia($asset, $request, $this->base($request));
     }

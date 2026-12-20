@@ -161,7 +161,9 @@ class FilmJobs
      * The media gathered in the thread for this film (`narration.assets`, written by the capture, stock, image, clip
      * and import tools), as links the studio downloads.
      *
-     * @return list<array{name:string,kind:string,url:string}>
+     * A reference video comes with its sheet: the studio imitates it, never shows it.
+     *
+     * @return list<array{name:string,kind:string,url:string,reference?:bool,sheet_url?:string}>
      */
     private function mediaOf(MediaAssetEntity $asset): array
     {
@@ -172,7 +174,10 @@ class FilmJobs
                     'name' => $name,
                     'kind' => ($meta['kind'] ?? null) === 'video' ? 'video' : 'image',
                     'url' => $this->store->getUrl($meta['key'], self::LINK_SECONDS),
-                ];
+                ] + (($meta['reference'] ?? false) === true ? array_filter([
+                    'reference' => true,
+                    'sheet_url' => is_string($meta['sheet_key'] ?? null) ? $this->store->getUrl($meta['sheet_key'], self::LINK_SECONDS) : null,
+                ]) : []);
             }
         }
 
@@ -207,10 +212,20 @@ class FilmJobs
         } elseif (is_array($own) && ($own['kept'] ?? false) === true) {
             $lines[] = "- Style : le style de l'entreprise « {$own['name']} » (dossier `~/lemo-my-styles/{$film['style']}/`).";
         }
-        $media = $this->mediaOf($asset);
+        $all = $this->mediaOf($asset);
+        $references = array_values(array_filter($all, static fn(array $m): bool => ($m['reference'] ?? false) === true));
+        $media = array_values(array_filter($all, static fn(array $m): bool => ($m['reference'] ?? false) !== true));
         if ($media !== []) {
             $lines[] = '- Médias fournis par le créateur, dans `medias/` : ' . implode(', ', array_map(static fn(array $m): string => "`{$m['name']}`", $media))
                 . ". Ce sont de vraies captures de son produit, des photos ou des plans : montre-les tels qu'ils sont (cadrés, zoomés, annotés, animés), sans les redessiner.";
+        }
+        if ($references !== []) {
+            $lines[] = '- Vidéos de référence, dans `medias/` : ' . implode(', ', array_map(
+                static fn(array $m): string => "`{$m['name']}`" . (isset($m['sheet_url']) ? " (sa fiche : `{$m['name']}.reference.md`)" : ''),
+                $references,
+            )) . ". Le créateur veut que le film s'en inspire : lis chaque fiche en entier (plans, textes, son, palette, typographie, rythme) et regarde la vidéo"
+                . " (images extraites avec ffmpeg) avant d'écrire le scénario. Reprends-en le style, le rythme, le cadrage, les transitions et l'habillage sonore"
+                . " comme le brief le demande ; ne montre jamais ces vidéos dans le film et n'en copie ni le texte, ni la marque, ni le logo.";
         }
         if (is_string($film['format'] ?? null)) {
             $lines[] = "- Format : {$film['format']}.";

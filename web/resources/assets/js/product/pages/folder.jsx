@@ -18,8 +18,8 @@ import {
     Trash2,
 } from 'lucide-react';
 import { __ } from '../../base/translate';
-import { Loading } from '../common';
-import { api, cn, humanError, upload, useResource } from '../lib';
+import { Forbidden, Loading, PageHeader } from '../common';
+import { api, canSeeTeams, cn, humanError, upload, useResource } from '../lib';
 import { THREAD_DRAG_MIME, ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
@@ -243,6 +243,19 @@ function ContextDialog({ open, onOpenChange, folder, workspaceId, kbItems, onSav
 }
 
 export function FolderPage() {
+    const { role } = useSession();
+    if (!canSeeTeams(role)) {
+        return (
+            <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 lg:py-8">
+                <PageHeader title={__('Folders')} />
+                <Forbidden />
+            </div>
+        );
+    }
+    return <FolderPageInner />;
+}
+
+function FolderPageInner() {
     const { folderId } = useParams();
     const navigate = useNavigate();
     const { workspace, user } = useSession();

@@ -12,6 +12,7 @@ use Ai\Application\Agent\CapabilityProfile;
 use Ai\Application\Agent\CapabilityRegistry;
 use Ai\Application\InlineAssistService;
 use Ai\Application\LlmGateway;
+use Ai\Application\VisualGeneratorService;
 use Assistant\Infrastructure\DocumentMarkdown;
 use Assistant\Infrastructure\DocumentRefused;
 use Closure;
@@ -52,9 +53,9 @@ final class SopStudio
         'update_sop_meta',
         'upsert_sop_section',
         'append_sop_step',
-        'upsert_sop_mermaid',
         'replace_sop_document',
         'insert_sop_visual',
+        'insert_visual_diagram',
     ];
     private const CONFIRMABLE_CROSS_TOOLS = [
         'create_training_request',
@@ -73,6 +74,7 @@ final class SopStudio
         private AgentRuntime $runtime,
         private CapabilityRegistry $registry,
         private InlineAssistService $inlineAssist,
+        private VisualGeneratorService $visualGenerator,
         private MemoryTool $memory,
         private WorkspaceMembershipRepositoryInterface $memberships,
         private SecurityAuditTrail $audit,
@@ -407,9 +409,11 @@ MD,
      */
     public function create(WorkspaceEntity $workspace, UserEntity $user, array $input): array
     {
+        $slides = ($input['layout'] ?? null) === 'slides'
+            || (is_array($input['sop_meta'] ?? null) && ($input['sop_meta']['layout'] ?? null) === 'slides');
         $title = mb_substr(trim((string) ($input['title'] ?? '')), 0, 255);
         if ($title === '') {
-            $title = 'Nouveau process SOP';
+            $title = $slides ? 'Nouvelle présentation' : 'Nouveau process SOP';
         }
         $templateId = trim((string) ($input['template'] ?? 'blank'));
         $tpl = self::findTemplate($templateId);
@@ -449,7 +453,7 @@ MD,
             'frequency' => '',
             'sla' => '',
             'objective' => $description ?? '',
-        ], is_array($input['sop_meta'] ?? null) ? $input['sop_meta'] : []));
+        ], is_array($input['sop_meta'] ?? null) ? $input['sop_meta'] : [], $slides ? ['layout' => 'slides'] : []));
 
         $draftMarkdown = is_string($input['content_markdown'] ?? null) && trim($input['content_markdown']) !== ''
             ? trim($input['content_markdown'])
@@ -585,33 +589,44 @@ MD,
      *
      * @return array<string,mixed>
      */
-    public function get(WorkspaceEntity $workspace, string $itemId): array
-    {
+    public function get(
+        WorkspaceEntity $workspace,
+        string $itemId,
+        bool $isCreator = true,
+        string $access = 'manage',
+        ?UserEntity $learner = null,
+    ): array {
         $row = $this->requireSopRow($workspace, $itemId);
         $wid = $workspace->getId()->getValue()->getBytes();
         $iid = Uuid::fromString($itemId)->getBytes();
 
-        $item = $this->knowledge->getItem($workspace, $itemId);
-        $draftMarkdown = PdfText::decodeEntities((string) ($row['draft_text'] ?? $row['extracted_text'] ?? ''));
+        $readerOnly = !$isCreator && $access === 'read';
+        $item = $this->knowledge->getItem($workspace, $itemId, $isCreator ? null : $learner, $this->orgRoles);
+        if (!$isCreator) {
+            $item['chunks'] = [];
+        }
         $publishedMarkdown = PdfText::decodeEntities((string) ($row['extracted_text'] ?? ''));
+        $rawDraft = PdfText::decodeEntities((string) ($row['draft_text'] ?? $row['extracted_text'] ?? ''));
+        // Read-only learners see ONLY the published version (falling back to draft only if explicitly shared pre-publish with empty extracted_text).
+        $draftMarkdown = $readerOnly && trim($publishedMarkdown) !== '' ? $publishedMarkdown : $rawDraft;
         $publishedVersion = (int) ($row['published_version'] ?? 0);
-        $hasUnpublished = $publishedVersion === 0 || trim($draftMarkdown) !== trim($publishedMarkdown);
+        $hasUnpublished = $readerOnly ? false : ($publishedVersion === 0 || trim($rawDraft) !== trim($publishedMarkdown));
 
-        $versions = $this->db->fetchAllAssociative(
+        $versions = $isCreator ? $this->db->fetchAllAssociative(
             'SELECT v.id, v.version_number, v.status, v.title, v.content_markdown, v.sop_meta, v.changelog, v.source, v.created_at,'
             . ' u.first_name, u.last_name'
             . ' FROM kb_item_version v LEFT JOIN user u ON u.id = v.created_by'
             . ' WHERE v.item_id = ? AND v.workspace_id = ? ORDER BY v.version_number DESC LIMIT 50',
             [$iid, $wid],
             [ParameterType::BINARY, ParameterType::BINARY],
-        );
+        ) : [];
 
-        $messages = $this->db->fetchAllAssociative(
+        $messages = $isCreator ? $this->db->fetchAllAssociative(
             'SELECT id, role, content, ops_json, created_at FROM kb_sop_message'
             . ' WHERE item_id = ? AND workspace_id = ? ORDER BY created_at ASC, id ASC LIMIT 120',
             [$iid, $wid],
             [ParameterType::BINARY, ParameterType::BINARY],
-        );
+        ) : [];
 
         return [
             'item' => $item,
@@ -627,12 +642,12 @@ MD,
             'has_unpublished_changes' => $hasUnpublished,
             'draft_rev' => (int) ($row['draft_rev'] ?? 1),
             'draft_updated_by' => $row['draft_updated_by'] !== null ? (string) $row['draft_updated_by'] : null,
-            'access_rules' => $this->orgRoles->listSopAccess($workspace, $itemId),
+            'access_rules' => $isCreator ? $this->orgRoles->listSopAccess($workspace, $itemId) : [],
             'learner_visible' => (bool) ($row['learner_visible'] ?? false),
             'active' => (bool) ($row['active'] ?? true),
             'pinned' => (bool) ($row['pinned'] ?? false),
             'rag_status' => (string) $row['rag_status'],
-            'chunk_count' => (int) ($row['chunk_count'] ?? 0),
+            'chunk_count' => $isCreator ? (int) ($row['chunk_count'] ?? 0) : 0,
             'versions' => array_map(static fn(array $v): array => [
                 'id' => Uuid::fromBytes($v['id'])->toString(),
                 'version_number' => (int) $v['version_number'],
@@ -652,7 +667,7 @@ MD,
                 'ops' => WorkspaceKnowledge::decodeJsonAssoc($m['ops_json'] ?? null),
                 'created_at' => (string) $m['created_at'],
             ], $messages),
-            'templates' => self::templates(),
+            'templates' => $isCreator ? self::templates() : [],
         ];
     }
 
@@ -704,9 +719,18 @@ MD,
             $updates['description'] = $desc !== '' ? mb_substr($desc, 0, 2000) : null;
         }
         if (array_key_exists('folder_id', $patch)) {
-            $fid = is_string($patch['folder_id']) && Uuid::isValid($patch['folder_id'])
-                ? Uuid::fromString($patch['folder_id'])->getBytes()
-                : null;
+            $fid = null;
+            if (is_string($patch['folder_id']) && Uuid::isValid($patch['folder_id'])) {
+                $candidateBin = Uuid::fromString($patch['folder_id'])->getBytes();
+                $existsInWs = $this->db->fetchOne(
+                    'SELECT 1 FROM kb_folder WHERE id = ? AND workspace_id = ?',
+                    [$candidateBin, $wid],
+                    [ParameterType::BINARY, ParameterType::BINARY],
+                );
+                if ($existsInWs !== false) {
+                    $fid = $candidateBin;
+                }
+            }
             $updates['folder_id'] = $fid;
             $types['folder_id'] = ParameterType::BINARY;
         }
@@ -755,27 +779,55 @@ MD,
      *
      * @return list<array<string,mixed>>
      */
-    public function listAccessibleSops(WorkspaceEntity $workspace, UserEntity $user, ?string $workspaceRole): array
-    {
-        if ($workspaceRole === null) {
+    public function listAccessibleSops(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        ?string $workspaceRole,
+        bool $learnerPortal = false,
+    ): array {
+        if ($workspaceRole === null || trim($workspaceRole) === '') {
             return [];
         }
         $wid = $workspace->getId()->getValue()->getBytes();
         $meBytes = $user->getId()->getValue()->getBytes();
+        $isCreator = in_array($workspaceRole, ['owner', 'admin', 'creator'], true);
+        $previewCol = $learnerPortal
+            ? " LEFT(COALESCE(i.extracted_text, ''), 900) AS preview_source,"
+            : " LEFT(COALESCE(NULLIF(i.draft_text, ''), i.extracted_text, ''), 900) AS preview_source,";
         $rows = $this->db->fetchAllAssociative(
             "SELECT i.id, i.created_by, i.title, i.description, i.tags, i.sop_meta, i.published_version, i.learner_visible, i.synced_at, i.updated_at,"
-            . " LEFT(COALESCE(NULLIF(i.draft_text, ''), i.extracted_text, ''), 900) AS preview_source,"
+            . $previewCol
             . ' f.name AS folder_name'
-            . ' FROM kb_item i LEFT JOIN kb_folder f ON f.id = i.folder_id'
+            . ' FROM kb_item i LEFT JOIN kb_folder f ON f.id = i.folder_id AND f.workspace_id = i.workspace_id'
             . " WHERE i.workspace_id = ? AND i.kind = 'sop' AND i.active = 1"
             . ' ORDER BY i.pinned DESC, i.updated_at DESC LIMIT 150',
             [$wid],
             [ParameterType::BINARY],
         );
 
+        // When a creator/admin previews the Learner space (`/app/sops`), show only items actually
+        // shared with the organization or explicitly granted via access rules — never private drafts.
+        $sharedSet = [];
+        if ($learnerPortal && $isCreator && $rows !== []) {
+            $sharedBins = $this->db->fetchFirstColumn(
+                'SELECT DISTINCT kb_item_id FROM kb_sop_access WHERE workspace_id = ?',
+                [$wid],
+                [ParameterType::BINARY],
+            );
+            foreach ($sharedBins as $bin) {
+                if (is_string($bin) && strlen($bin) === 16) {
+                    $sharedSet[Uuid::fromBytes($bin)->toString()] = true;
+                }
+            }
+        }
+
         $out = [];
         foreach ($rows as $r) {
             $id = Uuid::fromBytes($r['id'])->toString();
+            $isPublishedOrg = (bool) ($r['learner_visible'] ?? false) && (int) ($r['published_version'] ?? 0) > 0;
+            if ($learnerPortal && $isCreator && !$isPublishedOrg && !isset($sharedSet[$id])) {
+                continue;
+            }
             $access = $this->orgRoles->resolveSopAccess(
                 $workspace,
                 $user,
@@ -789,7 +841,7 @@ MD,
                 continue;
             }
             $rawPreview = (string) ($r['preview_source'] ?? '');
-            $hasFlowchart = str_contains($rawPreview, '```mermaid');
+            $rawPreview = (string) preg_replace('/\n?<!--\s*slides-deck:v1\s*\n[\s\S]*?(?:\n-->|$)\s*/', '', $rawPreview);
             $cleanMd = (string) preg_replace('/```[\s\S]*?```/', '', $rawPreview);
             $previewLines = [];
             foreach (preg_split('/\r?\n/', $cleanMd) ?: [] as $rawLine) {
@@ -822,7 +874,6 @@ MD,
                 'published_version' => (int) ($r['published_version'] ?? 0),
                 'learner_visible' => (bool) ($r['learner_visible'] ?? false),
                 'is_mine' => $isMine,
-                'has_flowchart' => $hasFlowchart,
                 'preview_lines' => $previewLines,
                 'my_access' => $access,
                 'updated_at' => (string) ($r['synced_at'] ?: $r['updated_at']),
@@ -851,6 +902,40 @@ MD,
     }
 
     /**
+     * Checks whether a learner is allowed to view a workspace SOP capture file (only if referenced
+     * in at least one active SOP that this learner can actually access).
+     */
+    public function canLearnerReadCapture(WorkspaceEntity $workspace, UserEntity $user, string $captureFilename): bool
+    {
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $like = '%' . addcslashes($captureFilename, '%_\\') . '%';
+        $rows = $this->db->fetchAllAssociative(
+            "SELECT id, created_by, learner_visible, published_version FROM kb_item"
+            . " WHERE workspace_id = ? AND kind = 'sop' AND active = 1"
+            . " AND (extracted_text LIKE ? OR draft_text LIKE ?)",
+            [$wid, $like, $like],
+            [ParameterType::BINARY, ParameterType::STRING, ParameterType::STRING],
+        );
+        foreach ($rows as $row) {
+            $id = Uuid::fromBytes((string) $row['id'])->toString();
+            $acc = $this->orgRoles->resolveSopAccess(
+                $workspace,
+                $user,
+                $id,
+                'learner',
+                is_string($row['created_by'] ?? null) ? $row['created_by'] : null,
+                (bool) ($row['learner_visible'] ?? false),
+                (int) ($row['published_version'] ?? 0),
+            );
+            if ($acc !== 'none') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Updates the organization access rules for a SOP.
      *
      * @param list<array<string,mixed>> $rules
@@ -868,8 +953,15 @@ MD,
      *
      * @return array<string,mixed>
      */
-    public function sync(WorkspaceEntity $workspace, UserEntity $user, string $itemId, int $sinceRev = 0, string $mode = 'read'): array
-    {
+    public function sync(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        string $itemId,
+        int $sinceRev = 0,
+        string $mode = 'read',
+        bool $isCreator = true,
+        string $access = 'manage',
+    ): array {
         $row = $this->requireSopRow($workspace, $itemId);
         $presence = $this->orgRoles->touchPresence($itemId, $user, $mode);
         $rev = (int) ($row['draft_rev'] ?? 1);
@@ -882,7 +974,7 @@ MD,
             'changed' => $changed,
         ];
         if ($changed) {
-            $payload['sop'] = $this->get($workspace, $itemId);
+            $payload['sop'] = $this->get($workspace, $itemId, $isCreator, $access, $user);
         }
 
         return $payload;
@@ -1013,19 +1105,24 @@ MD,
      *
      * @return array{filename: string, bytes: string}
      */
-    public function exportPdf(WorkspaceEntity $workspace, string $itemId, ?int $versionNumber = null): array
-    {
+    public function exportPdf(
+        WorkspaceEntity $workspace,
+        string $itemId,
+        ?int $versionNumber = null,
+        bool $publishedOnly = false,
+    ): array {
         $sop = $this->get($workspace, $itemId);
         $title = PdfText::cleanPlain((string) $sop['title']);
-        $markdown = (string) $sop['draft_markdown'];
+        $publishedMd = (string) ($sop['published_markdown'] ?? '');
+        $markdown = ($publishedOnly && trim($publishedMd) !== '') ? $publishedMd : (string) $sop['draft_markdown'];
         $meta = is_array($sop['sop_meta']) ? $sop['sop_meta'] : [];
         $tags = is_array($sop['tags'] ?? null) ? array_values(array_filter(array_map('strval', $sop['tags']))) : [];
         $publishedVersion = (int) ($sop['published_version'] ?? 0);
-        $hasUnpublished = (bool) ($sop['has_unpublished_changes'] ?? true);
+        $hasUnpublished = $publishedOnly ? false : (bool) ($sop['has_unpublished_changes'] ?? true);
         $verLabel = $publishedVersion > 0 ? 'v' . $publishedVersion : 'Brouillon';
         $isPublished = $publishedVersion > 0 && !$hasUnpublished;
 
-        if ($versionNumber !== null && $versionNumber > 0) {
+        if (!$publishedOnly && $versionNumber !== null && $versionNumber > 0) {
             foreach ($sop['versions'] as $v) {
                 if ((int) $v['version_number'] === $versionNumber) {
                     $title = PdfText::cleanPlain((string) $v['title']);
@@ -1164,18 +1261,6 @@ MD,
                 ],
             ],
             [
-                'name' => 'upsert_sop_mermaid',
-                'description' => 'Insère ou met à jour un diagramme de flux Mermaid (`flowchart TD` ou `flowchart LR`) dans la section "Schéma du flux" du SOP pour visualiser les étapes et décisions.',
-                'input_schema' => [
-                    'type' => 'object',
-                    'properties' => [
-                        'mermaid_code' => ['type' => 'string', 'description' => 'Code Mermaid valide sans les backticks (ex. "flowchart TD\n  A[\"Réception facture\"] --> B{\"Montant > 5000€ ?\"}"). Quote les libellés avec parenthèses/symboles.'],
-                        'caption' => ['type' => 'string', 'description' => 'Légende courte au-dessus du diagramme.'],
-                    ],
-                    'required' => ['mermaid_code'],
-                ],
-            ],
-            [
                 'name' => 'replace_sop_document',
                 'description' => 'Remplace tout le document Markdown du SOP pour une refonte globale, un peaufinage complet ou une réorganisation majeure.',
                 'input_schema' => [
@@ -1197,6 +1282,21 @@ MD,
                         'section_heading' => ['type' => 'string', 'description' => 'Titre de la section `##` cible où insérer la capture (ex. "Étapes détaillées" ou "Aperçu visuel"). Créée automatiquement si absente.'],
                     ],
                     'required' => ['image_url', 'caption'],
+                ],
+            ],
+            [
+                'name' => 'insert_visual_diagram',
+                'description' => "Génère et insère un schéma visuel vectoriel interactif (style Napkin AI, croquis main levée par défaut) directement dans le document TipTap ou en nouvelle diapositive 16:9 pour une présentation. Idéal pour illustrer un processus, un workflow, un cycle, une comparaison, une chronologie, une matrice ou un concept central.",
+                'input_schema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'text' => ['type' => 'string', 'description' => 'Le contenu, les étapes ou idées clés à transformer en schéma visuel.'],
+                        'instruction' => ['type' => 'string', 'description' => 'Consigne optionnelle (ex. "4 étapes", "comparaison avant/après").'],
+                        'archetype' => ['type' => 'string', 'enum' => VisualGeneratorService::ARCHETYPES, 'description' => 'Archétype visuel souhaité (optionnel).'],
+                        'style' => ['type' => 'string', 'enum' => ['hand-drawn', 'marker', 'clean', 'editorial', 'blueprint', 'dark'], 'description' => 'Style graphique ("hand-drawn" par défaut).'],
+                        'section_heading' => ['type' => 'string', 'description' => 'Section cible `##` dans un document (optionnel).'],
+                    ],
+                    'required' => ['text'],
                 ],
             ],
             [
@@ -1252,8 +1352,8 @@ Tu es l'architecte SOP en direct de DemoBox. Ta mission : interviewer l'utilisat
   1. Cadrage (objectif, déclencheur, rôles concernés, outils, fréquence/SLA)
   2. Étapes chronologiques précises (actions concrètes, champs/règles, validations, captures si utile)
   3. Contrôles qualité, cas limites, erreurs fréquentes et escalade
-  4. Raffinage, diagramme de flux Mermaid si utile (`upsert_sop_mermaid`), et invitation à cliquer sur « Publier »
-- AGIS EN DIRECT : dès que l'utilisateur donne une info utile ou demande un ajout/une capture, appelle immédiatement `update_sop_meta`, `upsert_sop_section`, `append_sop_step`, `insert_sop_visual` ou `upsert_sop_mermaid` pour remplir le document devant ses yeux AVANT de répondre.
+  4. Raffinage, schéma visuel interactif si utile (`insert_visual_diagram`), et invitation à cliquer sur « Publier »
+- AGIS EN DIRECT : dès que l'utilisateur donne une info utile ou demande un ajout/une capture/un schéma, appelle immédiatement `update_sop_meta`, `upsert_sop_section`, `append_sop_step`, `insert_sop_visual` ou `insert_visual_diagram` pour remplir le document devant ses yeux AVANT de répondre.
 - Ne supprime jamais des détails déjà validés par l'utilisateur quand tu mets à jour une section : enrichis-les ou peaufine-les proprement.
 - Si l'utilisateur demande de peaufiner tout le document, réorganise-le clairement avec `replace_sop_document`.
 - Vérifie les outils et procédures déjà présents dans l'entreprise via `search_company_knowledge` ou `search_knowledge_base` si un doute existe.
@@ -1355,17 +1455,6 @@ TXT;
             [$markdown, $resolvedHeading] = self::appendStepToMarkdown($markdown, $stepTitle, $details, $targetHeading);
             $changed[] = $resolvedHeading;
             $summary = "Étape « {$stepTitle} » ajoutée";
-        } elseif ($toolName === 'upsert_sop_mermaid') {
-            $code = trim((string) ($input['mermaid_code'] ?? ''));
-            $code = preg_replace('/^```(?:mermaid)?\s*|\s*```$/i', '', $code) ?? $code;
-            $caption = trim((string) ($input['caption'] ?? 'Vue d\'ensemble visuelle du flux de décision et des étapes clés.'));
-            if (trim($code) === '') {
-                throw new RuntimeException('mermaid_code est requis.');
-            }
-            $body = ($caption !== '' ? $caption . "\n\n" : '') . "```mermaid\n" . trim($code) . "\n```";
-            $markdown = self::upsertMarkdownSection($markdown, 'Schéma du flux', $body);
-            $changed[] = 'Schéma du flux';
-            $summary = 'Diagramme de flux Mermaid mis à jour';
         } elseif ($toolName === 'insert_sop_visual') {
             $imageUrl = self::validateVisualUrl(trim((string) ($input['image_url'] ?? '')));
             $caption = trim((string) ($input['caption'] ?? 'Capture produit'));
@@ -1377,6 +1466,26 @@ TXT;
             [$markdown, $resolvedHeading] = self::appendVisualToMarkdown($markdown, $imageUrl, $caption, $targetHeading);
             $changed[] = $resolvedHeading;
             $summary = "Visuel « {$caption} » inséré dans « {$resolvedHeading} »";
+        } elseif ($toolName === 'insert_visual_diagram') {
+            $spec = $this->visualGenerator->generate($workspace, $input);
+            $json = json_encode($spec, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $block = "```visual\n{$json}\n```";
+            $isSlides = ($meta['layout'] ?? 'document') === 'slides';
+            if ($isSlides) {
+                $markdown = self::appendVisualSlideToDeckMarkdown($markdown, $spec, $block);
+                $changed[] = (string) ($spec['title'] ?? 'Schéma visuel');
+                $summary = 'Schéma visuel « ' . ($spec['title'] ?? 'Schéma') . ' » ajouté en diapositive';
+            } else {
+                $targetHeading = trim((string) ($input['section_heading'] ?? ''));
+                if ($targetHeading !== '') {
+                    $markdown = self::upsertMarkdownSection($markdown, $targetHeading, $block);
+                    $changed[] = $targetHeading;
+                } else {
+                    $markdown = trim($markdown) !== '' ? trim($markdown) . "\n\n" . $block : $block;
+                    $changed[] = (string) ($spec['title'] ?? 'Schéma visuel');
+                }
+                $summary = 'Schéma visuel « ' . ($spec['title'] ?? 'Schéma') . ' » inséré dans le document';
+            }
         } elseif ($toolName === 'replace_sop_document') {
             $newMd = trim((string) ($input['content_markdown'] ?? ''));
             if ($newMd === '') {
@@ -2073,7 +2182,12 @@ TXT;
         $updates = ['updated_at' => $now];
         $types = ['updated_at' => ParameterType::STRING];
 
+        $isOwner = Uuid::fromBytes((string) $row['user_id'])->toString() === $user->getId()->getValue()->toString();
+
         if (array_key_exists('resolved', $input)) {
+            if (!$isOwner && !in_array($access, ['edit', 'manage'], true)) {
+                throw new RuntimeException('Seuls les éditeurs, gestionnaires ou l’auteur peuvent résoudre ce commentaire.');
+            }
             $resolved = (bool) $input['resolved'];
             $updates['resolved'] = $resolved ? 1 : 0;
             $types['resolved'] = ParameterType::INTEGER;
@@ -2084,7 +2198,6 @@ TXT;
         }
 
         if (isset($input['body']) && is_string($input['body'])) {
-            $isOwner = Uuid::fromBytes((string) $row['user_id'])->toString() === $user->getId()->getValue()->toString();
             if (!$isOwner && $access !== 'manage') {
                 throw new RuntimeException('Vous ne pouvez modifier que vos propres commentaires.');
             }
@@ -2162,7 +2275,7 @@ TXT;
      */
     private static function normalizeMeta(array $raw): array
     {
-        return [
+        $meta = [
             'template' => trim((string) ($raw['template'] ?? 'operational')) ?: 'operational',
             'owner' => mb_substr(trim((string) ($raw['owner'] ?? '')), 0, 120),
             'roles' => mb_substr(trim((string) ($raw['roles'] ?? '')), 0, 240),
@@ -2170,7 +2283,74 @@ TXT;
             'frequency' => mb_substr(trim((string) ($raw['frequency'] ?? '')), 0, 120),
             'sla' => mb_substr(trim((string) ($raw['sla'] ?? '')), 0, 120),
             'objective' => mb_substr(trim((string) ($raw['objective'] ?? '')), 0, 500),
+            // Read as a page, or as 16:9 slides (a new one at each `---` or level-1 heading).
+            'layout' => ($raw['layout'] ?? null) === 'slides' ? 'slides' : 'document',
         ];
+        if (is_array($raw['visual_boards'] ?? null)) {
+            $boards = [];
+            foreach (array_slice($raw['visual_boards'], 0, 16) as $b) {
+                if (!is_array($b) || trim((string) ($b['id'] ?? '')) === '') {
+                    continue;
+                }
+                $boards[] = [
+                    'id' => mb_substr(trim((string) $b['id']), 0, 64),
+                    'name' => mb_substr(trim((string) ($b['name'] ?? 'Canevas')), 0, 120) ?: 'Canevas',
+                    'scope' => 'document',
+                    'contentMarkdown' => mb_substr((string) ($b['contentMarkdown'] ?? ''), 0, 180000),
+                    'sourceText' => mb_substr((string) ($b['sourceText'] ?? ''), 0, 6000),
+                    'aspectRatio' => in_array($b['aspectRatio'] ?? '16:9', ['16:9', '4:3', '1:1'], true)
+                        ? (string) $b['aspectRatio']
+                        : '16:9',
+                    'background' => is_string($b['background'] ?? null) ? mb_substr($b['background'], 0, 32) : '#ffffff',
+                    'spec' => is_array($b['spec'] ?? null) ? $b['spec'] : null,
+                    'elements' => is_array($b['elements'] ?? null) ? array_slice($b['elements'], 0, 160) : [],
+                    'dirtyLayout' => (bool) ($b['dirtyLayout'] ?? false),
+                    'updatedAt' => is_numeric($b['updatedAt'] ?? null) ? (int) $b['updatedAt'] : (int) (microtime(true) * 1000),
+                ];
+            }
+            $meta['visual_boards'] = $boards;
+        }
+        return $meta;
+    }
+
+    /**
+     * Appends a new 16:9 visual slide cleanly to a presentation Markdown string,
+     * preserving and updating any embedded `<!-- slides-deck:v1 ... -->` JSON deck.
+     *
+     * @param array<string,mixed> $spec
+     */
+    private static function appendVisualSlideToDeckMarkdown(string $markdown, array $spec, string $visualBlock): string
+    {
+        $deckRe = '/\n?<!--\s*slides-deck:v1\s*\n([\s\S]*?)\n-->\s*$/';
+        if (preg_match($deckRe, $markdown, $m) === 1) {
+            $readable = trim((string) preg_replace($deckRe, '', $markdown));
+            $nextReadable = $readable !== '' ? $readable . "\n\n---\n\n" . $visualBlock : $visualBlock;
+            $deck = json_decode($m[1], true);
+            if (is_array($deck) && is_array($deck['slides'] ?? null)) {
+                $deck['slides'][] = [
+                    'id' => 'sld_' . bin2hex(random_bytes(5)),
+                    'layout' => 'blank',
+                    'bg' => null,
+                    'notes' => '',
+                    'elements' => [[
+                        'id' => 'vis_' . bin2hex(random_bytes(5)),
+                        'type' => 'visual',
+                        'slot' => null,
+                        'x' => 80,
+                        'y' => 45,
+                        'w' => 1120,
+                        'h' => 630,
+                        'zIndex' => 1,
+                        'spec' => $spec,
+                    ]],
+                ];
+                $json = str_replace('-->', '--\\u003e', (string) json_encode($deck, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+                return $nextReadable . "\n\n<!-- slides-deck:v1\n{$json}\n-->\n";
+            }
+        }
+
+        $trimmed = trim($markdown);
+        return $trimmed !== '' ? $trimmed . "\n\n---\n\n" . $visualBlock : $visualBlock;
     }
 
     private static function normalizeHeadingKey(string $heading): string

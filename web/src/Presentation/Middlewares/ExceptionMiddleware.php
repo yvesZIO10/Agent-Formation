@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\Middlewares;
 
 use Shared\Domain\ProviderNames;
+use Billing\Domain\Exceptions\FeatureNotIncludedException;
 use Billing\Domain\Exceptions\InsufficientCreditsException;
 use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\StatusCode;
@@ -104,6 +105,13 @@ class ExceptionMiddleware implements MiddlewareInterface
             }
 
             return new JsonResponse($payload, $th->statusCode);
+        } catch (FeatureNotIncludedException $th) {
+            return new JsonResponse([
+                'code' => 'feature_not_included',
+                'feature' => $th->feature,
+                'required_tier' => $th->requiredTier,
+                'message' => $this->forCustomer($request, $this->translate($th->getMessage())),
+            ], StatusCode::FORBIDDEN);
         } catch (InsufficientCreditsException $th) {
             // Crédit unifié: the screens offer « Recharger » or « Demander une recharge » on this code.
             return new JsonResponse([

@@ -107,10 +107,10 @@ class Questions
             'accepted' => $a['id'] === $row['accepted_answer_id'],
             'created_at' => (int) $a['created_at'],
         ], $this->db->fetchAllAssociative(
-            'SELECT a.id, a.user_id, a.body, a.hidden_at, a.created_at, u.first_name, u.last_name, m.role, w.owner_id = a.user_id AS owner
+            "SELECT a.id, a.user_id, a.body, a.hidden_at, a.created_at, u.first_name, u.last_name, m.role, w.owner_id = a.user_id AS owner
              FROM course_answer a JOIN user u ON u.id = a.user_id JOIN workspace w ON w.id = a.workspace_id
-             LEFT JOIN workspace_membership m ON m.workspace_id = a.workspace_id AND m.user_id = a.user_id
-             WHERE a.question_id = ? AND (a.hidden_at IS NULL OR a.user_id = ?) ORDER BY a.created_at ASC, a.id ASC',
+             LEFT JOIN workspace_membership m ON m.workspace_id = a.workspace_id AND m.user_id = a.user_id AND m.status = 'active'
+             WHERE a.question_id = ? AND (a.hidden_at IS NULL OR a.user_id = ?) ORDER BY a.created_at ASC, a.id ASC",
             [$row['id'], $me],
             [ParameterType::BINARY, ParameterType::BINARY],
         ));

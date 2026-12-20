@@ -14,6 +14,7 @@ use InvalidArgumentException;
 use Presentation\Security\CanonicalPublicUrl;
 use Psr\Container\ContainerInterface;
 use Shared\Infrastructure\Email\EmailService;
+use Shared\Infrastructure\Notifications\Notifications;
 use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -98,6 +99,384 @@ class Credits
     }
 
     /**
+     * Claude-like personal usage summary for a single member inside a company workspace.
+     *
+     * Privacy invariant:
+     *  - Individual metrics (`me`) are strictly filtered to `workspace_id = ? AND user_id = ?`.
+     *  - Raw provider/model references (`credit_entry.reference`) are never returned.
+     *  - Company metrics (`company`) expose only high-level aggregate pool & reset timing, never other
+     *    members' individual spend, identities, plan prices, or invoices.
+     *
+     * @return array{
+     *     cycle: array{started_at:int,renews_at:?int,days_elapsed:int,days_total:int,pace_pct:?float},
+     *     me: array{
+     *         spent_cycle:float,
+     *         spent_today:float,
+     *         cap:?float,
+     *         cap_left:?float,
+     *         cap_pct:?float,
+     *         kinds:list<array{kind:string,amount:float}>,
+     *         recent:list<array{id:string,kind:string,amount:float,created_at:int}>
+     *     },
+     *     company: array{
+     *         plan:float,
+     *         plan_used:float,
+     *         plan_left:float,
+     *         plan_pct:float,
+     *         my_share_pct:float,
+     *         added:float,
+     *         allocated:float,
+     *         available:float,
+     *         negative:float
+     *     }
+     * }
+     */
+    public function memberUsage(WorkspaceEntity $workspace, UserEntity $user): array
+    {
+        $now = new DateTimeImmutable();
+        $balance = $this->balance($workspace);
+        $subscription = $workspace->getEntitledSubscription();
+        $windowEnd = $subscription?->usageWindowEnd();
+        $windowStart = $this->windowStart($workspace);
+
+        if ($windowEnd !== null) {
+            $cycleSeconds = max(1, $windowEnd->getTimestamp() - $windowStart->getTimestamp());
+            $elapsedSeconds = max(0, min($cycleSeconds, $now->getTimestamp() - $windowStart->getTimestamp()));
+            $daysTotal = max(1, (int) round($cycleSeconds / 86400));
+            $daysElapsed = max(1, min($daysTotal, (int) floor($elapsedSeconds / 86400) + 1));
+            $pacePct = round(($elapsedSeconds / $cycleSeconds) * 100, 1);
+        } else {
+            $daysTotal = 30;
+            $daysElapsed = 30;
+            $pacePct = null;
+        }
+
+        $wsBytes = $this->bytes($workspace->getId());
+        $userBytes = $this->bytes($user->getId());
+
+        $kindRows = $this->db()->fetchAllAssociative(
+            'SELECT kind, -SUM(amount) AS spent FROM credit_entry'
+                . ' WHERE workspace_id = ? AND user_id = ? AND amount < 0 AND created_at >= ?'
+                . ' GROUP BY kind ORDER BY spent DESC',
+            [$wsBytes, $userBytes, $windowStart->format('Y-m-d H:i:s')],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::STRING],
+        );
+
+        $kinds = [];
+        $spentCycle = 0.0;
+        foreach ($kindRows as $row) {
+            $amount = round((float) $row['spent'], 6);
+            if ($amount <= 0.0) {
+                continue;
+            }
+            $spentCycle = round($spentCycle + $amount, 6);
+            $kinds[] = [
+                'kind' => (string) $row['kind'],
+                'amount' => $amount,
+            ];
+        }
+
+        $todayStart = new DateTimeImmutable('today');
+        $spentToday = round((float) $this->db()->fetchOne(
+            'SELECT COALESCE(-SUM(amount), 0) FROM credit_entry'
+                . ' WHERE workspace_id = ? AND user_id = ? AND amount < 0 AND created_at >= ?',
+            [$wsBytes, $userBytes, $todayStart->format('Y-m-d H:i:s')],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::STRING],
+        ), 6);
+
+        $recentRows = $this->db()->fetchAllAssociative(
+            'SELECT id, kind, -amount AS spent, created_at FROM credit_entry'
+                . ' WHERE workspace_id = ? AND user_id = ? AND amount < 0'
+                . ' ORDER BY created_at DESC LIMIT 12',
+            [$wsBytes, $userBytes],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+
+        $recent = [];
+        foreach ($recentRows as $row) {
+            $recent[] = [
+                'id' => \Ramsey\Uuid\Uuid::fromBytes($row['id'])->toString(),
+                'kind' => (string) $row['kind'],
+                'amount' => round((float) $row['spent'], 6),
+                'created_at' => (new DateTimeImmutable((string) $row['created_at']))->getTimestamp(),
+            ];
+        }
+
+        $effectiveCap = $this->effectiveCapOf($workspace, $user->getId());
+        $cap = $effectiveCap['cap'] ?? null;
+        $capSource = $effectiveCap['source'] ?? null;
+        $capLeft = $cap === null ? null : round(max(0.0, $cap - $spentCycle), 6);
+        $capPct = $cap === null
+            ? null
+            : ($cap <= 0.0 ? ($spentCycle > 0.0 ? 100.0 : 0.0) : round(min(100.0, ($spentCycle / $cap) * 100), 1));
+
+        $plan = round($balance['plan'], 6);
+        $planLeft = round($balance['included'], 6);
+        $planUsed = round(max(0.0, $plan - $planLeft), 6);
+        $planPct = $plan > 0.0 ? round(min(100.0, ($planUsed / $plan) * 100), 1) : 0.0;
+        $mySharePct = $plan > 0.0 ? round(min($planPct, ($spentCycle / $plan) * 100), 1) : 0.0;
+        $added = round(max(0.0, $balance['added']), 6);
+        $allocated = round(max(0.0, $balance['allocated']), 6);
+        $available = round(max(0.0, $balance['available']), 6);
+        $negative = $balance['available'] < 0.0 ? round(abs($balance['available']), 6) : 0.0;
+
+        return [
+            'cycle' => [
+                'started_at' => $windowStart->getTimestamp(),
+                'renews_at' => $balance['renews_at'],
+                'days_elapsed' => $daysElapsed,
+                'days_total' => $daysTotal,
+                'pace_pct' => $pacePct,
+            ],
+            'me' => [
+                'spent_cycle' => $spentCycle,
+                'spent_today' => $spentToday,
+                'cap' => $cap,
+                'cap_source' => $capSource,
+                'cap_left' => $capLeft,
+                'cap_pct' => $capPct,
+                'kinds' => $kinds,
+                'recent' => $recent,
+            ],
+            'company' => [
+                'plan' => $plan,
+                'plan_used' => $planUsed,
+                'plan_left' => $planLeft,
+                'plan_pct' => $planPct,
+                'my_share_pct' => $mySharePct,
+                'added' => $added,
+                'allocated' => $allocated,
+                'available' => $available,
+                'negative' => $negative,
+            ],
+        ];
+    }
+
+    /**
+     * Lightweight, privacy-safe status snapshot for the active shell banner (`GET /api/account`).
+     * Never exposes other members' usage, emails, or pricing.
+     *
+     * @return array{state:'ok'|'low'|'exhausted'|'cap_exhausted'|'no_subscription',available:float,renews_at:?int,cap:?float,cap_left:?float}
+     */
+    public function statusFor(WorkspaceEntity $workspace, UserEntity $user): array
+    {
+        if ($workspace->getEntitledSubscription() === null) {
+            return [
+                'state' => 'no_subscription',
+                'available' => 0.0,
+                'renews_at' => null,
+                'cap' => null,
+                'cap_left' => null,
+            ];
+        }
+
+        $balance = $this->balance($workspace);
+        $available = round(max(0.0, $balance['available']), 6);
+        $cap = $this->capOf($workspace, $user->getId());
+        $capLeft = $cap === null ? null : round(max(0.0, $cap - $this->spentBy($workspace, $user->getId())), 6);
+
+        if ($balance['available'] <= 0.0) {
+            $state = 'exhausted';
+        } elseif ($cap !== null && $capLeft <= 0.0) {
+            $state = 'cap_exhausted';
+        } elseif ($balance['plan'] > 0.0 && $balance['available'] < 0.15 * $balance['plan']) {
+            $state = 'low';
+        } else {
+            $state = 'ok';
+        }
+
+        return [
+            'state' => $state,
+            'available' => $available,
+            'renews_at' => $balance['renews_at'],
+            'cap' => $cap,
+            'cap_left' => $capLeft,
+        ];
+    }
+
+    /**
+     * Complete operator-grade credit & consumption snapshot for the Super-Admin workspace cockpit.
+     *
+     * @return array{
+     *     balance: array{available:float,plan:float,plan_used:float,plan_left:float,plan_pct:float,added:float,allocated:float,negative:float,renews_at:?int},
+     *     cycle: array{started_at:int,renews_at:?int,days_elapsed:int,days_total:int,pace_pct:?float},
+     *     spent_cycle_total: float,
+     *     spent_today: float,
+     *     added_cycle: float,
+     *     kinds: list<array{kind:string,amount:float}>,
+     *     by_member: list<array{id:?string,name:?string,email:?string,total:float,kinds:array<string,float>}>,
+     *     caps: array<string,float>,
+     *     ledger: list<array{id:string,kind:string,amount:float,reference:?string,user_id:?string,user_name:?string,user_email:?string,created_at:int}>
+     * }
+     */
+    public function adminSummary(WorkspaceEntity $workspace): array
+    {
+        $now = new DateTimeImmutable();
+        $balance = $this->balance($workspace);
+        $subscription = $workspace->getEntitledSubscription();
+        $windowEnd = $subscription?->usageWindowEnd();
+        $windowStart = $this->windowStart($workspace);
+
+        if ($windowEnd !== null) {
+            $cycleSeconds = max(1, $windowEnd->getTimestamp() - $windowStart->getTimestamp());
+            $elapsedSeconds = max(0, min($cycleSeconds, $now->getTimestamp() - $windowStart->getTimestamp()));
+            $daysTotal = max(1, (int) round($cycleSeconds / 86400));
+            $daysElapsed = max(1, min($daysTotal, (int) floor($elapsedSeconds / 86400) + 1));
+            $pacePct = round(($elapsedSeconds / $cycleSeconds) * 100, 1);
+        } else {
+            $daysTotal = 30;
+            $daysElapsed = 30;
+            $pacePct = null;
+        }
+
+        $wsBytes = $this->bytes($workspace->getId());
+
+        $kindRows = $this->db()->fetchAllAssociative(
+            'SELECT kind, -SUM(amount) AS spent FROM credit_entry'
+                . ' WHERE workspace_id = ? AND amount < 0 AND created_at >= ?'
+                . ' GROUP BY kind ORDER BY spent DESC',
+            [$wsBytes, $windowStart->format('Y-m-d H:i:s')],
+            [ParameterType::BINARY, ParameterType::STRING],
+        );
+
+        $kinds = [];
+        $spentCycleTotal = 0.0;
+        foreach ($kindRows as $row) {
+            $amount = round((float) $row['spent'], 6);
+            if ($amount <= 0.0) {
+                continue;
+            }
+            $spentCycleTotal = round($spentCycleTotal + $amount, 6);
+            $kinds[] = [
+                'kind' => (string) $row['kind'],
+                'amount' => $amount,
+            ];
+        }
+
+        $todayStart = new DateTimeImmutable('today');
+        $spentToday = round((float) $this->db()->fetchOne(
+            'SELECT COALESCE(-SUM(amount), 0) FROM credit_entry'
+                . ' WHERE workspace_id = ? AND amount < 0 AND created_at >= ?',
+            [$wsBytes, $todayStart->format('Y-m-d H:i:s')],
+            [ParameterType::BINARY, ParameterType::STRING],
+        ), 6);
+
+        $addedCycle = round((float) $this->db()->fetchOne(
+            'SELECT COALESCE(SUM(amount), 0) FROM credit_entry'
+                . ' WHERE workspace_id = ? AND amount > 0 AND created_at >= ?',
+            [$wsBytes, $windowStart->format('Y-m-d H:i:s')],
+            [ParameterType::BINARY, ParameterType::STRING],
+        ), 6);
+
+        $ledgerRows = $this->db()->fetchAllAssociative(
+            'SELECT e.id, e.kind, e.amount, e.reference, e.user_id, e.created_at, u.first_name, u.last_name, u.email'
+                . ' FROM credit_entry e LEFT JOIN user u ON u.id = e.user_id'
+                . ' WHERE e.workspace_id = ? ORDER BY e.created_at DESC, e.id DESC LIMIT 30',
+            [$wsBytes],
+            [ParameterType::BINARY],
+        );
+
+        $ledger = [];
+        foreach ($ledgerRows as $row) {
+            $uid = $row['user_id'] === null ? null : \Ramsey\Uuid\Uuid::fromBytes($row['user_id'])->toString();
+            $ledger[] = [
+                'id' => \Ramsey\Uuid\Uuid::fromBytes($row['id'])->toString(),
+                'kind' => (string) $row['kind'],
+                'amount' => round((float) $row['amount'], 6),
+                'reference' => $row['reference'] !== null ? (string) $row['reference'] : null,
+                'user_id' => $uid,
+                'user_name' => $uid === null ? null : (trim(((string) $row['first_name']) . ' ' . ((string) $row['last_name'])) ?: null),
+                'user_email' => $row['email'] !== null ? (string) $row['email'] : null,
+                'created_at' => (new DateTimeImmutable((string) $row['created_at']))->getTimestamp(),
+            ];
+        }
+
+        $plan = round($balance['plan'], 6);
+        $planLeft = round($balance['included'], 6);
+        $planUsed = round(max(0.0, $plan - $planLeft), 6);
+        $planPct = $plan > 0.0 ? round(min(100.0, ($planUsed / $plan) * 100), 1) : 0.0;
+
+        return [
+            'balance' => [
+                'available' => round(max(0.0, $balance['available']), 6),
+                'plan' => $plan,
+                'plan_used' => $planUsed,
+                'plan_left' => $planLeft,
+                'plan_pct' => $planPct,
+                'added' => round(max(0.0, $balance['added']), 6),
+                'allocated' => round(max(0.0, $balance['allocated']), 6),
+                'negative' => $balance['available'] < 0.0 ? round(abs($balance['available']), 6) : 0.0,
+                'renews_at' => $balance['renews_at'],
+            ],
+            'cycle' => [
+                'started_at' => $windowStart->getTimestamp(),
+                'renews_at' => $balance['renews_at'],
+                'days_elapsed' => $daysElapsed,
+                'days_total' => $daysTotal,
+                'pace_pct' => $pacePct,
+            ],
+            'spent_cycle_total' => $spentCycleTotal,
+            'spent_today' => $spentToday,
+            'added_cycle' => $addedCycle,
+            'kinds' => $kinds,
+            'by_member' => $this->spent($workspace),
+            'caps' => $this->caps($workspace),
+            'default_learner_cap' => $this->defaultLearnerCap($workspace),
+            'ledger' => $ledger,
+        ];
+    }
+
+    /**
+     * Owner-safe credit overview + recent credit movements for `/app/billing`.
+     * Exposes clear human details for grants (admin adjustment reason / top-up) while hiding
+     * raw internal AI model/provider strings and internal voice UUIDs on debit rows.
+     *
+     * @return array{
+     *     cycle: array{started_at:int,renews_at:?int,days_elapsed:int,days_total:int,pace_pct:?float},
+     *     plan_used: float,
+     *     plan_pct: float,
+     *     spent_cycle_total: float,
+     *     spent_today: float,
+     *     added_cycle: float,
+     *     kinds: list<array{kind:string,amount:float}>,
+     *     ledger: list<array{id:string,kind:string,amount:float,note:?string,actor:?string,created_at:int}>
+     * }
+     */
+    public function ownerOverview(WorkspaceEntity $workspace, int $ledgerLimit = 20): array
+    {
+        $summary = $this->adminSummary($workspace);
+        $safeLedger = [];
+        foreach (array_slice($summary['ledger'], 0, max(1, min(50, $ledgerLimit))) as $entry) {
+            $isGrant = $entry['amount'] > 0.0;
+            $note = null;
+            if ($isGrant && $entry['kind'] === 'admin_adjustment' && $entry['reference'] !== null && trim($entry['reference']) !== '') {
+                $note = $entry['reference'];
+            }
+            $safeLedger[] = [
+                'id' => $entry['id'],
+                'kind' => $entry['kind'],
+                'amount' => $entry['amount'],
+                'note' => $note,
+                'actor' => $isGrant
+                    ? ($entry['kind'] === 'admin_adjustment' ? 'Support DemoBox' : ($entry['user_name'] ?: null))
+                    : ($entry['user_name'] ?: $entry['user_email'] ?: null),
+                'created_at' => $entry['created_at'],
+            ];
+        }
+
+        return [
+            'cycle' => $summary['cycle'],
+            'plan_used' => $summary['balance']['plan_used'],
+            'plan_pct' => $summary['balance']['plan_pct'],
+            'spent_cycle_total' => $summary['spent_cycle_total'],
+            'spent_today' => $summary['spent_today'],
+            'added_cycle' => $summary['added_cycle'],
+            'kinds' => $summary['kinds'],
+            'ledger' => $safeLedger,
+        ];
+    }
+
+    /**
      * Refuses before the action starts when nothing covers it. Without an estimate (a chat answer, whose price is
      * known only at the end), any credit left lets it start, as in Avatawork, and what it costs past the balance is a
      * debt (consume). An estimate of 0 is free by choice.
@@ -136,16 +515,76 @@ class Credits
         return $caps;
     }
 
-    /** The cap of a member over 30 days, null when none. */
-    public function capOf(WorkspaceEntity $workspace, Id $member): ?float
+    /**
+     * Effective 30-day credit cap of a member:
+     * 1. Explicit individual override in `member_credit_cap` (if any).
+     * 2. Otherwise, if the member's real workspace role is `learner`, the company's `default_learner_cap`.
+     *
+     * @return array{cap:float,source:'individual'|'default_learner'}|null
+     */
+    public function effectiveCapOf(WorkspaceEntity $workspace, Id $member): ?array
     {
-        $cap = $this->db()->fetchOne(
+        $individual = $this->db()->fetchOne(
             'SELECT cap FROM member_credit_cap WHERE workspace_id = ? AND user_id = ?',
             [$this->bytes($workspace->getId()), $this->bytes($member)],
             [ParameterType::BINARY, ParameterType::BINARY],
         );
 
-        return $cap === false ? null : (float) $cap;
+        if ($individual !== false) {
+            return ['cap' => (float) $individual, 'source' => 'individual'];
+        }
+
+        if ((string) $workspace->getOwner()->getId()->getValue() === (string) $member->getValue()) {
+            return null;
+        }
+
+        $defaultLearner = $this->defaultLearnerCap($workspace);
+        if ($defaultLearner === null) {
+            return null;
+        }
+
+        $role = $this->db()->fetchOne(
+            'SELECT role FROM workspace_membership WHERE workspace_id = ? AND user_id = ? AND status = \'active\' LIMIT 1',
+            [$this->bytes($workspace->getId()), $this->bytes($member)],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+
+        if ($role === 'learner') {
+            return ['cap' => $defaultLearner, 'source' => 'default_learner'];
+        }
+
+        return null;
+    }
+
+    /** The effective cap of a member over 30 days, null when none. */
+    public function capOf(WorkspaceEntity $workspace, Id $member): ?float
+    {
+        $effective = $this->effectiveCapOf($workspace, $member);
+
+        return $effective === null ? null : $effective['cap'];
+    }
+
+    /** Optional default 30-day credit cap applied to every learner without an individual override. */
+    public function defaultLearnerCap(WorkspaceEntity $workspace): ?float
+    {
+        $val = $this->db()->fetchOne(
+            'SELECT default_learner_cap FROM workspace_credit WHERE workspace_id = ?',
+            [$this->bytes($workspace->getId())],
+            [ParameterType::BINARY],
+        );
+
+        return ($val === false || $val === null) ? null : (float) $val;
+    }
+
+    /** Sets or clears the company's default 30-day credit cap for learners. */
+    public function setDefaultLearnerCap(WorkspaceEntity $workspace, ?float $cap): void
+    {
+        $ws = $this->bytes($workspace->getId());
+        $this->db()->executeStatement(
+            'INSERT INTO workspace_credit (workspace_id, default_learner_cap) VALUES (?, ?) ON DUPLICATE KEY UPDATE default_learner_cap = VALUES(default_learner_cap)',
+            [$ws, $cap === null ? null : $this->decimal(max(0.0, $cap))],
+            [ParameterType::BINARY, $cap === null ? ParameterType::NULL : ParameterType::STRING],
+        );
     }
 
     /**
@@ -230,16 +669,22 @@ class Credits
             throw new InvalidArgumentException('A price is finite and never negative.');
         }
         $low = null;
-        $this->locked($workspace, function (array $row, array $state) use ($workspace, $user, $kind, $cost, $reference, $reserved, &$low): array {
+        $exhausted = null;
+        $this->locked($workspace, function (array $row, array $state) use ($workspace, $user, $kind, $cost, $reference, $reserved, &$low, &$exhausted): array {
             $row['allocated'] = max(0.0, (float) $row['allocated'] - max(0.0, $reserved));
             if ($cost <= 0) {
                 return $row;
             }
+            $before = $state['available'] + $reserved;
+            $after = $before - $cost;
             // Under 20 % of what the plan gives: the debit that crosses the line tells the owner, once.
             $line = 0.2 * $state['plan'];
-            $after = $state['available'] + $reserved - $cost;
-            if ($line > 0 && $state['available'] + $reserved >= $line && $after < $line) {
+            if ($line > 0 && $before >= $line && $after < $line && $after > 0.0) {
                 $low = [max(0.0, $after), $state['renews_at']];
+            }
+            // Crossing zero: notify the owner immediately (in-app bell + e-mail) so they know before users hit walls.
+            if ($before > 0.0 && $after <= 0.0) {
+                $exhausted = [$state['renews_at']];
             }
             $fromPlan = min($cost, $state['included']);
             $row['plan_used'] = (float) $row['plan_used'] + $fromPlan;
@@ -249,7 +694,13 @@ class Credits
 
             return $row;
         });
-        if ($low !== null) {
+        if ($exhausted !== null) {
+            try {
+                $this->tellExhausted($workspace, ...$exhausted);
+            } catch (\Throwable) {
+                // Best-effort notification never blocks or fails a credit charge.
+            }
+        } elseif ($low !== null) {
             // After the transaction, at once: a shutdown function would only run when a CLI or a test process ends.
             try {
                 $this->tellLow($workspace, ...$low);
@@ -259,22 +710,72 @@ class Credits
         }
     }
 
-    /** The e-mail to the owner when the credit falls under 20 % of the plan's (crédit unifié, PR 4). */
+    /** The e-mail + in-app bell alert to the owner when credit falls under 20 % of the plan's. */
     private function tellLow(WorkspaceEntity $workspace, float $available, ?int $renewsAt): void
     {
         if ($this->container === null) {
             return;
         }
+        $formatted = number_format(floor($available), 0, ',', ' ');
+        $this->notifyOwnerBell(
+            $workspace,
+            'credits_low',
+            $formatted,
+            $renewsAt === null ? null : date('Y-m-d', $renewsAt),
+        );
         $this->container->get(EmailService::class)->sendTemplate(
             (string) $workspace->getOwner()->getEmail()?->value,
             '@emails/credits-low.twig',
             [
                 'workspace_name' => $workspace->getName()->value,
-                'available' => number_format(floor($available), 0, ',', ' '),
+                'available' => $formatted,
                 'renews_at' => $renewsAt === null ? '' : date('d/m/Y', $renewsAt),
                 'recharge_url' => $this->container->get(CanonicalPublicUrl::class)->forPath('/app/billing'),
             ],
         );
+    }
+
+    /** The e-mail + in-app bell alert to the owner when credit reaches zero. */
+    private function tellExhausted(WorkspaceEntity $workspace, ?int $renewsAt): void
+    {
+        if ($this->container === null) {
+            return;
+        }
+        $this->notifyOwnerBell(
+            $workspace,
+            'credits_exhausted',
+            $workspace->getName()->value,
+            $renewsAt === null ? null : date('Y-m-d', $renewsAt),
+        );
+        $this->container->get(EmailService::class)->sendTemplate(
+            (string) $workspace->getOwner()->getEmail()?->value,
+            '@emails/credits-low.twig',
+            [
+                'workspace_name' => $workspace->getName()->value,
+                'available' => '0',
+                'renews_at' => $renewsAt === null ? '' : date('d/m/Y', $renewsAt),
+                'recharge_url' => $this->container->get(CanonicalPublicUrl::class)->forPath('/app/billing'),
+            ],
+        );
+    }
+
+    private function notifyOwnerBell(WorkspaceEntity $workspace, string $kind, string $title, ?string $body = null): void
+    {
+        if ($this->container === null) {
+            return;
+        }
+        try {
+            $this->container->get(Notifications::class)->notify(
+                $workspace->getOwner()->getId()->getValue()->toString(),
+                $workspace->getId()->getValue()->toString(),
+                $kind,
+                $title,
+                '/app/billing',
+                $body,
+            );
+        } catch (\Throwable) {
+            // Never fail a debit on a bell write.
+        }
     }
 
     /** Adds credits that do not expire: a pack, any amount bought, minutes converted, a restitution. */

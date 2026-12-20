@@ -13,6 +13,7 @@
  */
 
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -60,8 +61,49 @@ export function isSensitiveDomInput({
     return SENSITIVE_FIELD_RE.test(hay);
 }
 
+const ACTION_ALIASES = {
+    left_click: 'click',
+    double_click: 'click',
+    triple_click: 'click',
+    right_click: 'click',
+    key: 'press_key',
+};
+
+const KEY_ALIASES = {
+    return: 'Enter',
+    enter: 'Enter',
+    'entrée': 'Enter',
+    entree: 'Enter',
+    backspace: 'Backspace',
+    esc: 'Escape',
+    escape: 'Escape',
+    echap: 'Escape',
+    'échap': 'Escape',
+    tab: 'Tab',
+    space: 'Space',
+    espace: 'Space',
+    delete: 'Delete',
+    suppr: 'Delete',
+};
+
+function looksLikeCssSelector(raw) {
+    const s = String(raw || '').trim();
+    if (!s || s.length > 300) return false;
+    if (/^[#.\[]/.test(s)) return true;
+    if (/^[a-z][a-z0-9-]*(\[[^\]]+\]|#[A-Za-z0-9_-]+|\.[A-Za-z0-9_-]+)+$/i.test(s)) return true;
+    return false;
+}
+
+function normalizeKeyName(raw) {
+    const trimmed = String(raw || '').trim().slice(0, 32);
+    if (!trimmed) return '';
+    return KEY_ALIASES[trimmed.toLowerCase()] || trimmed;
+}
+
 /**
  * Normalizes and bounds a list of capture steps. Never keeps raw passwords in `expected_input`.
+ * Accepts both canonical cloud capture steps (`selector`/`text`/`value`/`key`) and
+ * French TrainingRequest scenario steps (`left_click`/`key`, `cible`, `valeur`).
  *
  * @param {unknown} rawSteps
  * @returns {Array<Record<string, any>>}
@@ -75,21 +117,40 @@ export function normalizeCaptureSteps(rawSteps) {
         if (!raw || typeof raw !== 'object') {
             continue;
         }
-        const action = String(raw.action || raw.type || '').toLowerCase().trim();
+        const rawAction = String(raw.action || raw.type || '').toLowerCase().trim();
+        const action = ACTION_ALIASES[rawAction] || rawAction;
         if (!ALLOWED_STEP_ACTIONS.has(action)) {
             continue;
         }
-        const selector = typeof raw.selector === 'string' ? raw.selector.trim().slice(0, 400) : '';
-        const text = typeof raw.text === 'string' ? raw.text.trim().slice(0, 160) : '';
+        const cible = typeof raw.cible === 'string' ? raw.cible.trim().slice(0, 400) : '';
+        const rawSelecteur = typeof raw.selecteur === 'string' ? raw.selecteur.trim().slice(0, 400) : '';
+        let selector = typeof raw.selector === 'string' && raw.selector.trim()
+            ? raw.selector.trim().slice(0, 400)
+            : rawSelecteur;
+        let text = typeof raw.text === 'string' ? raw.text.trim().slice(0, 160) : '';
+        if (!selector && !text && cible) {
+            if (looksLikeCssSelector(cible)) {
+                selector = cible;
+            } else {
+                text = cible.slice(0, 160);
+            }
+        }
         const label = typeof raw.label === 'string' && raw.label.trim()
             ? raw.label.trim().slice(0, 180)
-            : (text || selector || action);
+            : (cible ? cible.slice(0, 180) : (text || selector || action));
         const isSecret = raw.secret === true
             || SENSITIVE_FIELD_RE.test(selector)
             || SENSITIVE_FIELD_RE.test(label);
-        const value = raw.value !== undefined && raw.value !== null
-            ? String(raw.value).slice(0, 500)
-            : '';
+        const rawVal = raw.value !== undefined && raw.value !== null
+            ? raw.value
+            : (raw.valeur !== undefined && raw.valeur !== null ? raw.valeur : '');
+        const value = rawVal !== '' ? String(rawVal).slice(0, 500) : '';
+        const rawKey = typeof raw.key === 'string' && raw.key.trim()
+            ? raw.key
+            : (action === 'press_key' ? value : '');
+        const key = normalizeKeyName(rawKey);
+        const clickCount = rawAction === 'double_click' ? 2 : (rawAction === 'triple_click' ? 3 : 1);
+        const button = rawAction === 'right_click' ? 'right' : 'left';
 
         out.push({
             action,
@@ -98,7 +159,9 @@ export function normalizeCaptureSteps(rawSteps) {
             label,
             value,
             secret: isSecret,
-            key: typeof raw.key === 'string' ? raw.key.trim().slice(0, 32) : '',
+            key,
+            clickCount,
+            button,
             url: typeof raw.url === 'string' ? raw.url.trim().slice(0, 2048) : '',
             x: typeof raw.x === 'number' && Number.isFinite(raw.x) ? Math.round(raw.x) : null,
             y: typeof raw.y === 'number' && Number.isFinite(raw.y) ? Math.round(raw.y) : null,
@@ -188,8 +251,17 @@ export function isSsoAuthRedirect({ targetUrl = '', allowedDomains = [], isRedir
 export function validateResolvedStepTarget(step, target) {
     const action = String(step?.action || '');
     const label = String(step?.label || step?.selector || action);
-    if (action === 'fill' || action === 'type' || action === 'select') {
+    if (action === 'fill' || action === 'select') {
         if (!target?.locator) {
+            return {
+                ok: false,
+                reason: `Élément de saisie introuvable pour l’étape « ${label} ».`,
+            };
+        }
+    } else if (action === 'type') {
+        // Allow `type` without a target only when neither selector nor text was provided (types into focused field).
+        const wantsTarget = Boolean(step?.selector || step?.text);
+        if (wantsTarget && !target?.locator && !target?.hotspotRect) {
             return {
                 ok: false,
                 reason: `Élément de saisie introuvable pour l’étape « ${label} ».`,
@@ -378,8 +450,10 @@ async function inspectPageAuthWall(page, initialUrl) {
 
 /**
  * Extracts visible interactive elements with robust selectors and `hotspot_rect` for `explore` mode.
+ * Prioritizes primary workspace inputs/composers (`[contenteditable="true"]`, `[role="textbox"]`,
+ * `textarea`, `input`) and controls outside navigation sidebars so the main task area is always discovered.
  */
-async function discoverInteractiveElements(page, limit = 30) {
+async function discoverInteractiveElements(page, limit = 60) {
     return page.evaluate((maxItems) => {
         const cssEscape = (s) => (window.CSS && typeof window.CSS.escape === 'function'
             ? window.CSS.escape(s)
@@ -397,17 +471,23 @@ async function discoverInteractiveElements(page, limit = 30) {
             if (name && name.trim()) {
                 return `${el.tagName.toLowerCase()}[name="${cssEscape(name.trim())}"]`;
             }
+            if (el.getAttribute('contenteditable') === 'true') {
+                return `${el.tagName.toLowerCase()}[contenteditable="true"]`;
+            }
             const role = el.getAttribute('role');
             if (role) return `${el.tagName.toLowerCase()}[role="${cssEscape(role)}"]`;
             return el.tagName.toLowerCase();
         };
 
         const candidates = Array.from(document.querySelectorAll(
-            'a[href], button, input:not([type="hidden"]), select, textarea, [role="button"], [role="tab"], [role="menuitem"], [data-testid]',
+            'input:not([type="hidden"]), textarea, [contenteditable="true"], [role="textbox"], select, button, [role="button"], [role="tab"], [role="menuitem"], a[href], [data-testid]',
         ));
-        const items = [];
+
+        const seen = new Set();
+        const scored = [];
         for (const el of candidates) {
-            if (items.length >= maxItems) break;
+            if (seen.has(el)) continue;
+            seen.add(el);
             const style = window.getComputedStyle(el);
             if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) continue;
             const r = el.getBoundingClientRect();
@@ -415,32 +495,50 @@ async function discoverInteractiveElements(page, limit = 30) {
                 continue;
             }
             const tag = el.tagName.toLowerCase();
-            const type = (el.getAttribute('type') || '').toLowerCase();
+            // Skip huge container divs with data-testid (like the entire sidebar wrapper) unless editable/button.
+            const isEditable = tag === 'input' || tag === 'textarea' || tag === 'select'
+                || el.getAttribute('contenteditable') === 'true'
+                || el.getAttribute('role') === 'textbox';
+            if (tag === 'div' && !isEditable && el.getAttribute('role') !== 'button' && (r.width > 600 || r.height > 260)) {
+                continue;
+            }
+            const inNav = Boolean(el.closest('nav, aside, [data-testid="sidebar"], [role="navigation"]'));
+            const inMain = Boolean(el.closest('main, [role="main"], form'));
+            const priority = (isEditable ? 0 : 10) + (inMain ? 0 : 20) + (inNav ? 40 : 0);
+
+            const type = (el.getAttribute('type') || (isEditable ? 'textbox' : '')).toLowerCase();
             const label = (
                 el.getAttribute('aria-label')
                 || el.getAttribute('placeholder')
+                || el.getAttribute('data-placeholder')
+                || el.getAttribute('aria-placeholder')
                 || (el.innerText || '').trim().replace(/\s+/g, ' ')
                 || el.getAttribute('title')
                 || el.getAttribute('name')
                 || tag
             ).slice(0, 120);
 
-            items.push({
-                tag,
-                type,
-                selector: buildSelector(el),
-                label,
-                hotspot_rect: {
-                    x: Math.round(r.left),
-                    y: Math.round(r.top),
-                    w: Math.round(r.width),
-                    h: Math.round(r.height),
-                    cx: Math.round(r.left + r.width / 2),
-                    cy: Math.round(r.top + r.height / 2),
+            scored.push({
+                priority,
+                item: {
+                    tag,
+                    type,
+                    selector: buildSelector(el),
+                    label,
+                    hotspot_rect: {
+                        x: Math.round(r.left),
+                        y: Math.round(r.top),
+                        w: Math.round(r.width),
+                        h: Math.round(r.height),
+                        cx: Math.round(r.left + r.width / 2),
+                        cy: Math.round(r.top + r.height / 2),
+                    },
                 },
             });
         }
-        return items;
+
+        scored.sort((a, b) => a.priority - b.priority);
+        return scored.slice(0, maxItems).map((s) => s.item);
     }, limit).catch(() => []);
 }
 
@@ -448,22 +546,36 @@ async function discoverInteractiveElements(page, limit = 30) {
  * Resolves a step target locator and returns `{ locator, selector, hotspotRect, label }`.
  */
 async function resolveStepTarget(page, step) {
-    let locator = null;
+    const candidates = [];
     if (step.selector) {
-        locator = page.locator(step.selector).first();
-    } else if (step.text) {
-        locator = page.getByText(step.text, { exact: false }).first();
+        candidates.push(page.locator(step.selector).first());
+    }
+    if (step.text) {
+        if (step.action === 'fill' || step.action === 'type') {
+            candidates.push(page.getByRole('textbox', { name: step.text }).first());
+            candidates.push(page.getByPlaceholder(step.text, { exact: false }).first());
+            candidates.push(page.getByLabel(step.text, { exact: false }).first());
+            candidates.push(page.locator('[contenteditable="true"], [role="textbox"], textarea, input[type="text"], input:not([type])').first());
+        } else {
+            candidates.push(page.getByRole('button', { name: step.text }).first());
+            candidates.push(page.getByLabel(step.text, { exact: false }).first());
+            candidates.push(page.getByRole('link', { name: step.text }).first());
+            candidates.push(page.getByPlaceholder(step.text, { exact: false }).first());
+        }
+        candidates.push(page.getByText(step.text, { exact: false }).first());
     }
 
-    if (locator) {
-        await locator.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
-        const box = await locator.boundingBox({ timeout: 4500 }).catch(() => null);
+    for (const locator of candidates) {
+        const timeout = candidates.length > 1 ? 1500 : 4500;
+        await locator.scrollIntoViewIfNeeded({ timeout: Math.min(timeout, 2500) }).catch(() => {});
+        const box = await locator.boundingBox({ timeout }).catch(() => null);
         if (box) {
             const resolvedSelector = step.selector || await locator.evaluate((el) => {
                 const esc = (s) => (window.CSS && CSS.escape ? CSS.escape(s) : String(s).replace(/([^\w-])/g, '\\$1'));
                 if (el.getAttribute('data-testid')) return `[data-testid="${esc(el.getAttribute('data-testid'))}"]`;
                 if (el.id) return `#${esc(el.id)}`;
                 if (el.getAttribute('aria-label')) return `${el.tagName.toLowerCase()}[aria-label="${esc(el.getAttribute('aria-label'))}"]`;
+                if (el.getAttribute('contenteditable') === 'true') return `${el.tagName.toLowerCase()}[contenteditable="true"]`;
                 return el.tagName.toLowerCase();
             }).catch(() => step.selector || '');
 
@@ -527,6 +639,85 @@ async function uploadBufferToPresignedUrl(uploadUrl, buffer, contentType) {
     }
 }
 
+const POINTER_STEP_MS = 33;
+const POINTER_TRAVEL_MS = 600;
+const CLICK_HOLD_MS = 80;
+
+/**
+ * Builds an OpenScreen v2 `.cursor.json` sidecar from normalized pointer events
+ * (`{ atMs, x, y, click, cursorType }`), mirroring OpenScreen's `pointerSamples()`
+ * (`electron/mcp/media-tools.ts`) so `openscreen-compositor` renders the exact
+ * spring-smoothed cursor, click bounce, and click-driven auto-zooms.
+ *
+ * @param {Array<{ atMs: number, x: number, y: number, click?: boolean, cursorType?: string | null }>} events
+ * @param {number} durationMs
+ */
+export function buildOpenScreenCursorTrack(events, durationMs) {
+    const totalMs = Math.max(0, Math.round(Number(durationMs) || 0));
+    const sorted = (Array.isArray(events) ? events : [])
+        .filter((e) => e && Number.isFinite(e.atMs) && Number.isFinite(e.x) && Number.isFinite(e.y))
+        .map((e) => ({
+            atMs: Math.max(0, Math.min(totalMs || e.atMs, e.atMs)),
+            x: Math.max(0, Math.min(1, e.x)),
+            y: Math.max(0, Math.min(1, e.y)),
+            click: Boolean(e.click),
+            cursorType: typeof e.cursorType === 'string' && e.cursorType ? e.cursorType : 'arrow',
+        }))
+        .sort((a, b) => a.atMs - b.atMs);
+
+    if (sorted.length === 0 || totalMs <= 0) {
+        return { version: 2, provider: 'native', samples: [], assets: [] };
+    }
+
+    const sample = (timeMs, cx, cy, interactionType = 'move', cursorType = 'arrow') => ({
+        timeMs: Math.round(timeMs),
+        cx: Number(cx.toFixed(5)),
+        cy: Number(cy.toFixed(5)),
+        visible: true,
+        assetId: null,
+        cursorType,
+        interactionType,
+    });
+
+    const samples = [];
+    // Start resting gently near center-top or first target so the cursor glides naturally into view.
+    let from = { t: 0, x: sorted[0].x, y: sorted[0].y, cursorType: 'arrow' };
+    for (const ev of sorted) {
+        const t = Math.min(Math.max(ev.atMs, from.t), totalMs);
+        const glideStart = Math.max(from.t, t - POINTER_TRAVEL_MS);
+        for (let s = from.t; s < glideStart; s += POINTER_STEP_MS) {
+            samples.push(sample(s, from.x, from.y, 'move', from.cursorType));
+        }
+        const travel = Math.max(1, t - glideStart);
+        for (let s = glideStart; s < t; s += POINTER_STEP_MS) {
+            const k = (s - glideStart) / travel;
+            const eased = k < 0.5 ? 2 * k * k : 1 - ((-2 * k + 2) ** 2) / 2;
+            const x = from.x + (ev.x - from.x) * eased;
+            const y = from.y + (ev.y - from.y) * eased;
+            const ct = k > 0.75 ? ev.cursorType : 'arrow';
+            samples.push(sample(s, x, y, 'move', ct));
+        }
+        samples.push(sample(t, ev.x, ev.y, ev.click ? 'click' : 'move', ev.cursorType));
+        if (ev.click) {
+            const upAt = Math.min(totalMs, t + CLICK_HOLD_MS);
+            samples.push(sample(upAt, ev.x, ev.y, 'mouseup', ev.cursorType));
+            from = { t: upAt, x: ev.x, y: ev.y, cursorType: ev.cursorType };
+        } else {
+            from = { t, x: ev.x, y: ev.y, cursorType: ev.cursorType };
+        }
+    }
+    for (let s = from.t + POINTER_STEP_MS; s <= totalMs; s += POINTER_STEP_MS) {
+        samples.push(sample(s, from.x, from.y, 'move', 'arrow'));
+    }
+
+    return {
+        version: 2,
+        provider: 'native',
+        samples,
+        assets: [],
+    };
+}
+
 /**
  * Runs a Cloud Capture Web workflow in `explore`, `rehearse`, or `record` mode.
  */
@@ -565,7 +756,9 @@ export async function runCloudCapture({
     const safeUrl = await validateNavigationUrl(rawUrl, allowedDomains);
     const width = Math.max(480, Math.min(1920, Number(body.width || 1280))) & ~1;
     const height = Math.max(360, Math.min(1920, Number(body.height || 720))) & ~1;
-    const fps = Math.max(15, Math.min(30, Number(body.fps || 25)));
+    const cursorUploadUrl = validatePresignedUploadUrl(body.cursor_upload_url);
+    const useOpenScreenCursor = cursorUploadUrl !== '' || body.openscreen_cursor === true;
+    const fps = Math.max(15, Math.min(30, Number(body.fps || (useOpenScreenCursor ? 30 : 25))));
     const maxDurationMs = Math.max(2000, Math.min(180_000, Number(body.max_duration_ms || 90_000)));
     const steps = normalizeCaptureSteps(body.steps);
     const expectAuthenticated = body.expect_authenticated !== undefined
@@ -608,7 +801,7 @@ export async function runCloudCapture({
         if (autoPiiBlur) {
             await context.addInitScript(buildContinuousPiiBlurScript());
         }
-        if (mode === 'record') {
+        if (mode === 'record' && !useOpenScreenCursor) {
             await context.addInitScript(buildSyntheticCursorScript());
         }
 
@@ -739,13 +932,19 @@ export async function runCloudCapture({
         let latestJpeg = null;
         let framesWritten = 0;
         const startedAt = Date.now();
+        const pointerEvents = [];
+        const videoTimeMs = () => (mode === 'record'
+            ? Math.round((framesWritten / fps) * 1000)
+            : Math.max(0, Date.now() - startedAt));
 
         if (autoPiiBlur) {
             await applyLocalPiiBlur(page);
         }
 
         if (mode === 'record') {
-            await page.evaluate(buildSyntheticCursorScript()).catch(() => {});
+            if (!useOpenScreenCursor) {
+                await page.evaluate(buildSyntheticCursorScript()).catch(() => {});
+            }
             posterBuf = await page.screenshot({ type: 'png' });
             latestJpeg = await page.screenshot({ type: 'jpeg', quality: 88 });
 
@@ -805,13 +1004,18 @@ export async function runCloudCapture({
             }
         };
 
+        if (mode === 'record') {
+            // Opening wide shot so the viewer (and OpenScreen auto-zoom) sees the full page cleanly before step 1.
+            await page.waitForTimeout(useOpenScreenCursor ? 1200 : 600);
+        }
+
         const guideSteps = [];
         for (let i = 0; i < steps.length; i += 1) {
             if (Date.now() - startedAt >= maxDurationMs) {
                 break;
             }
             const step = steps[i];
-            const timestampMs = Date.now() - startedAt;
+            const timestampMs = videoTimeMs();
             const target = await resolveStepTarget(page, step);
             const targetCheck = validateResolvedStepTarget(step, target);
             if (!targetCheck.ok) {
@@ -848,19 +1052,32 @@ export async function runCloudCapture({
             }
 
             if (mode === 'record' && target.hotspotRect) {
-                await page.evaluate(({ cx, cy, isClick }) => {
-                    if (!window.__demoboxCursor) return;
-                    if (isClick) {
-                        window.__demoboxCursor.click(cx, cy);
-                    } else {
-                        window.__demoboxCursor.move(cx, cy);
-                    }
-                }, {
-                    cx: target.hotspotRect.cx,
-                    cy: target.hotspotRect.cy,
-                    isClick: step.action === 'click',
-                }).catch(() => {});
-                await page.waitForTimeout(280);
+                const isClickAction = step.action === 'click' || step.action === 'fill' || step.action === 'type' || step.action === 'select';
+                if (useOpenScreenCursor) {
+                    // Let the cursor glide into view before clicking so OpenScreen zoom-in & bounce land cleanly.
+                    await page.waitForTimeout(450);
+                    pointerEvents.push({
+                        atMs: videoTimeMs(),
+                        x: target.hotspotRect.cx / width,
+                        y: target.hotspotRect.cy / height,
+                        click: isClickAction,
+                        cursorType: (step.action === 'fill' || step.action === 'type') ? 'text' : 'pointer',
+                    });
+                } else {
+                    await page.evaluate(({ cx, cy, isClick }) => {
+                        if (!window.__demoboxCursor) return;
+                        if (isClick) {
+                            window.__demoboxCursor.click(cx, cy);
+                        } else {
+                            window.__demoboxCursor.move(cx, cy);
+                        }
+                    }, {
+                        cx: target.hotspotRect.cx,
+                        cy: target.hotspotRect.cy,
+                        isClick: step.action === 'click',
+                    }).catch(() => {});
+                    await page.waitForTimeout(280);
+                }
             }
 
             try {
@@ -870,12 +1087,20 @@ export async function runCloudCapture({
                     await page.evaluate((dy) => window.scrollBy({ top: dy, behavior: 'smooth' }), step.dy).catch(() => {});
                     await page.waitForTimeout(450);
                 } else if (step.action === 'click') {
+                    const clickOpts = {
+                        timeout: 5000,
+                        clickCount: step.clickCount || 1,
+                        button: step.button || 'left',
+                    };
                     if (target.locator) {
-                        await target.locator.click({ timeout: 5000 });
+                        await target.locator.click(clickOpts);
                     } else if (target.hotspotRect) {
-                        await page.mouse.click(target.hotspotRect.cx, target.hotspotRect.cy);
+                        await page.mouse.click(target.hotspotRect.cx, target.hotspotRect.cy, {
+                            clickCount: clickOpts.clickCount,
+                            button: clickOpts.button,
+                        });
                     }
-                    await page.waitForTimeout(400);
+                    await page.waitForTimeout(mode === 'record' ? (useOpenScreenCursor ? 950 : 650) : 400);
                 } else if (step.action === 'hover') {
                     if (target.locator) {
                         await target.locator.hover({ timeout: 4000 });
@@ -883,9 +1108,18 @@ export async function runCloudCapture({
                         await page.mouse.move(target.hotspotRect.cx, target.hotspotRect.cy, { steps: 10 });
                     }
                     await page.waitForTimeout(250);
-                } else if ((step.action === 'fill' || step.action === 'type') && target.locator) {
-                    await target.locator.fill(step.value, { timeout: 5000 });
-                    await page.waitForTimeout(300);
+                } else if (step.action === 'fill' || step.action === 'type') {
+                    if (target.locator) {
+                        try {
+                            await target.locator.fill(step.value, { timeout: 5000 });
+                        } catch {
+                            await target.locator.click({ timeout: 4000 });
+                            await page.keyboard.type(step.value, { delay: 18 });
+                        }
+                    } else if (step.action === 'type' && step.value) {
+                        await page.keyboard.type(step.value, { delay: 18 });
+                    }
+                    await page.waitForTimeout(mode === 'record' ? (useOpenScreenCursor ? 750 : 500) : 300);
                 } else if (step.action === 'select' && target.locator) {
                     await target.locator.selectOption(step.value, { timeout: 5000 });
                     await page.waitForTimeout(300);
@@ -899,7 +1133,7 @@ export async function runCloudCapture({
                     if (autoPiiBlur) {
                         await applyLocalPiiBlur(page);
                     }
-                    if (mode === 'record') {
+                    if (mode === 'record' && !useOpenScreenCursor) {
                         await page.evaluate(buildSyntheticCursorScript()).catch(() => {});
                     }
                 }
@@ -1015,7 +1249,7 @@ export async function runCloudCapture({
             }
         }
 
-        const discoveredElements = mode === 'explore' ? await discoverInteractiveElements(page, 30) : [];
+        const discoveredElements = mode === 'explore' ? await discoverInteractiveElements(page, 60) : [];
         const finalUrl = page.url();
         const title = await page.title().catch(() => '');
         const guide = {
@@ -1042,6 +1276,14 @@ export async function runCloudCapture({
             };
         }
 
+        // Hold briefly after the last step so live app reactions (e.g. sent message, response, toast)
+        // appear on screen before FFmpeg closes, while keeping total duration within `maxDurationMs`.
+        const remainingBudgetMs = Math.max(0, maxDurationMs - (Date.now() - startedAt));
+        const outroHoldMs = Math.min(2800, remainingBudgetMs);
+        if (outroHoldMs >= 400) {
+            await page.waitForTimeout(outroHoldMs);
+        }
+
         // Ensure at least 1.2s of video for short step sequences
         const minFrames = Math.round(1.2 * fps);
         if (Date.now() - startedAt < 1200) {
@@ -1064,14 +1306,24 @@ export async function runCloudCapture({
         await ffDone;
 
         const mp4Buf = await fs.readFile(outMp4);
+        const sha256 = crypto.createHash('sha256').update(mp4Buf).digest('hex');
         const durationMs = Math.max(1000, Math.round((framesWritten / fps) * 1000));
+        const cursorSidecar = useOpenScreenCursor
+            ? buildOpenScreenCursorTrack(pointerEvents, durationMs)
+            : null;
         let uploaded = false;
+        let cursorUploaded = false;
 
         if (uploadUrl) {
             await uploadBufferToPresignedUrl(uploadUrl, mp4Buf, 'video/mp4');
             uploaded = true;
             if (posterUploadUrl && posterBuf) {
                 await uploadBufferToPresignedUrl(posterUploadUrl, posterBuf, 'image/png');
+            }
+            if (cursorUploadUrl && cursorSidecar) {
+                const cursorBuf = Buffer.from(JSON.stringify(cursorSidecar), 'utf8');
+                await uploadBufferToPresignedUrl(cursorUploadUrl, cursorBuf, 'application/json');
+                cursorUploaded = true;
             }
         }
 
@@ -1083,7 +1335,10 @@ export async function runCloudCapture({
             height,
             duration_ms: durationMs,
             size_bytes: mp4Buf.length,
+            sha256,
             uploaded,
+            cursor_uploaded: cursorUploaded,
+            cursor_samples: cursorSidecar ? cursorSidecar.samples.length : 0,
             final_url: finalUrl,
             title,
             guide,

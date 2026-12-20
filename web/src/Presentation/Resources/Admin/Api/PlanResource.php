@@ -39,10 +39,9 @@ class PlanResource implements JsonSerializable
             'storage_cap_bytes' => $p->getStorageCapBytes(),
             'tier' => $p->getTier(),
             'feature_flags' => $p->getFeatureFlags(),
-            'resolved_features' => \Billing\Application\Services\PlanEntitlements::resolve(
-                $p->getTier(),
-                $p->getFeatureFlags(),
-            ),
+            'config' => $p->getResolvedConfig()->toArray(),
+            'raw_config' => $p->getRawConfig(),
+            'resolved_features' => $p->getResolvedConfig()->allFeatures(),
             'superiority' => $p->getSuperiority(),
             'status' => $p->getStatus(),
             'is_featured' => $p->getIsFeatured()->value,

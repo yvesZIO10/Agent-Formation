@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Conversation\Application\Tools;
 
+use Billing\Application\Services\PlanEntitlements;
 use Conversation\Application\ConfirmedWhen;
 use Conversation\Application\ConversationTool;
 use Conversation\Application\ToolRefusal;
@@ -25,6 +26,7 @@ class UseConnectedToolTool implements ConversationTool, ConfirmedWhen
 
     public function __construct(
         private ComposioConnector $composio,
+        private ?PlanEntitlements $entitlements = null,
     ) {
     }
 
@@ -62,6 +64,12 @@ class UseConnectedToolTool implements ConversationTool, ConfirmedWhen
     public function call(ConversationEntity $conversation, UserEntity $user, array $input): array
     {
         $workspace = $conversation->getWorkspace();
+        if ($this->entitlements !== null && !$this->entitlements->enabled($workspace, PlanEntitlements::FEATURE_COMPOSIO_INTEGRATIONS)) {
+            throw new ToolRefusal(
+                'Les intégrations externes (Composio) ne sont pas incluses dans le forfait actuel.',
+                'Propose au propriétaire de l’entreprise de passer au forfait supérieur dans Configuration › Abonnement.',
+            );
+        }
         $toolkit = is_string($input['toolkit'] ?? null) ? strtolower(trim($input['toolkit'])) : '';
         $tool = is_string($input['tool'] ?? null) ? trim($input['tool']) : '';
         $arguments = is_array($input['arguments'] ?? null) ? $input['arguments'] : [];

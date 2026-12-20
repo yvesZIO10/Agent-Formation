@@ -41,6 +41,20 @@ class CreditCapsRequestHandler extends BillingApi implements RequestHandlerInter
             $members[(string) $member->getId()->getValue()] = true;
         }
         $body = json_decode(json_encode($request->getParsedBody() ?? []), true);
+        if (!is_array($body)) {
+            $body = [];
+        }
+        $defaultLearnerCapProvided = array_key_exists('default_learner_cap', $body);
+        $defaultLearnerCap = null;
+        if ($defaultLearnerCapProvided) {
+            $rawDefault = $body['default_learner_cap'];
+            if ($rawDefault !== null && $rawDefault !== '') {
+                if (!is_numeric($rawDefault) || (float) $rawDefault < 0) {
+                    throw new HttpException(message: 'A cap is a number of credits, for a member of the company.', statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_cap');
+                }
+                $defaultLearnerCap = (float) $rawDefault;
+            }
+        }
         $caps = [];
         foreach (is_array($body['members'] ?? null) ? $body['members'] : [] as $row) {
             $id = is_array($row) && is_string($row['id'] ?? null) ? strtolower($row['id']) : '';
@@ -50,8 +64,14 @@ class CreditCapsRequestHandler extends BillingApi implements RequestHandlerInter
             }
             $caps[$id] = $cap === null ? null : (float) $cap;
         }
+        if ($defaultLearnerCapProvided) {
+            $this->credits->setDefaultLearnerCap($workspace, $defaultLearnerCap);
+        }
         $this->credits->setCaps($workspace, $caps);
 
-        return new JsonResponse(['saved' => count($caps)]);
+        return new JsonResponse([
+            'saved' => count($caps),
+            'default_learner_cap' => $this->credits->defaultLearnerCap($workspace),
+        ]);
     }
 }

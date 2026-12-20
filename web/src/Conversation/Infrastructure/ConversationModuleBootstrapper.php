@@ -23,10 +23,12 @@ use Conversation\Application\Tools\BuildPathTool;
 use Conversation\Application\Tools\CallAppApiTool;
 use Conversation\Application\Tools\CaptureProductVisualTool;
 use Conversation\Application\Tools\CheckSoftwareUpdatesTool;
+use Conversation\Application\Tools\ChromeBrowserTool;
 use Conversation\Application\Tools\CreateTrainingRequestTool;
 use Conversation\Application\Tools\FindTutorialsTool;
 use Conversation\Application\Tools\GetReplayDiffTool;
 use Conversation\Application\Tools\ImportMediaToProjectTool;
+use Conversation\Application\Tools\ImportVideoUrlTool;
 use Conversation\Application\Tools\InspectRecordedVideoTool;
 use Conversation\Application\Tools\ListAppEndpointsTool;
 use Conversation\Application\Tools\PublishCourseTool;
@@ -48,6 +50,7 @@ use Conversation\Application\Tools\GenerateSimulationTool;
 use Conversation\Application\Tools\GetValueReportTool;
 use Conversation\Application\Tools\GenerateSceneImagesTool;
 use Conversation\Application\Tools\GenerateSceneVideosTool;
+use Conversation\Application\Tools\GenerateVisualTool;
 use Conversation\Application\Tools\MakeFilmTool;
 use Conversation\Application\Tools\ManageCourseLessonsTool;
 use Conversation\Application\Tools\MemoryTool;
@@ -65,6 +68,7 @@ use Conversation\Application\Tools\FindConnectedToolsTool;
 use Conversation\Application\Tools\UseKnowledgeAssetTool;
 use Conversation\Application\Tools\UseConnectedToolTool;
 use Conversation\Application\Tools\ValidateScenarioTool;
+use Conversation\Application\Tools\WatchVideoTool;
 use Conversation\Application\Tools\WriteDocumentTool;
 use Conversation\Application\Tools\LearnerQuestionsTool;
 use Conversation\Application\Tools\WhoIsLateTool;
@@ -91,6 +95,7 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         StartRecordingTool::class,
         WriteDocumentTool::class,
         ReadDocumentTool::class,
+        GenerateVisualTool::class,
         InspectRecordedVideoTool::class,
         EditVideoTool::class,
         MountVideoTool::class,
@@ -142,6 +147,12 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         ImportMediaToProjectTool::class,
         // Closed-loop Live Agent & Webinar insights synthesizer (Chantier 6).
         SynthesizeWebinarInsightsTool::class,
+        // Modular Video Vision Engine (Astra 6.3 / OpenRouter / Claude — native audio, temporal zoom, persistent mode).
+        WatchVideoTool::class,
+        // Video-by-URL importer (Direct/Cloud links, best-effort YouTube/Vimeo download, or chaptered embed).
+        ImportVideoUrlTool::class,
+        // Local Chrome Agent (grouped orange "DemoBox" tabs — zero Cloudflare/SSO friction).
+        ChromeBrowserTool::class,
     ];
 
     public function __construct(

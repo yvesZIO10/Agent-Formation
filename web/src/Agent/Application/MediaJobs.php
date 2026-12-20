@@ -10,7 +10,6 @@ use Agent\Infrastructure\MediaStore;
 use Ai\Application\Voice\Voices;
 use Ai\Application\Voice\VoiceUnavailable;
 use Conversation\Application\ConversationNotes;
-use Conversation\Application\PostProductionDirector;
 use Conversation\Application\ShortTitles;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
@@ -50,7 +49,6 @@ class MediaJobs
         private GuidePages $pages,
         private VoiceOverTexts $texts,
         private WorkspaceScope $scope,
-        private ?PostProductionDirector $postProd = null,
         private ?SimulationBuilder $simulationBuilder = null,
     ) {
     }
@@ -117,7 +115,7 @@ class MediaJobs
                 return $splice;
             }
 
-            return [
+            $job = [
                 'id' => (string) $asset->getId(),
                 'attempt' => $asset->getAttempts(),
                 'source_url' => $this->store->getUrl($asset->sourceKey(), self::LINK_SECONDS, inside: true),
@@ -126,6 +124,12 @@ class MediaJobs
                 'duration_ms' => $asset->getDurationMs(),
                 'chapters' => $asset->getChapters(),
             ];
+            if ($this->store->size($asset->cursorKey()) !== null) {
+                $job['openscreen_cursor_url'] = $this->store->getUrl($asset->cursorKey(), self::LINK_SECONDS, inside: true);
+                $job['openscreen_source_upload_url'] = $this->store->putUrl($asset->sourceKey(), self::LINK_SECONDS);
+            }
+
+            return $job;
         }
 
         return null;
@@ -142,22 +146,29 @@ class MediaJobs
     {
         $kept = Narrations::kept($asset, $this->filmed($asset));
         $visualEffects = VisualEffects::forWorker($asset, $kept);
+        $audioMix = self::audioMix($asset);
+        $keepOriginalOnly = ($audioMix['mode'] ?? null) === Narrations::AUDIO_KEEP_ORIGINAL;
         $tracks = [];
-        try {
-            // The worker works for every company: the one of the video pays its voice (crédit unifié).
-            $narration = $this->scope->within($asset->getWorkspace(), fn(): array => $this->narrations->prepare($asset));
-            $tracks = array_map(fn(array $t): array => [
-                'part' => $t['part'],
-                'step' => $t['step'],
-                'text' => $t['text'],
-                'duration_ms' => $t['duration_ms'],
-                'url' => $this->store->getUrl($t['key'], self::LINK_SECONDS, inside: true),
-            ], $narration['tracks']);
-        } catch (VoiceUnavailable $e) {
-            if ($visualEffects === null) {
-                $this->fail($asset, $e->getMessage());
+        if (!$keepOriginalOnly) {
+            try {
+                // The worker works for every company: the one of the video pays its voice (crédit unifié).
+                $narration = $this->scope->within($asset->getWorkspace(), fn(): array => $this->narrations->prepare($asset));
+                $tracks = array_map(fn(array $t): array => [
+                    'part' => $t['part'],
+                    'step' => $t['step'],
+                    'text' => $t['text'],
+                    'duration_ms' => $t['duration_ms'],
+                    'url' => $this->store->getUrl($t['key'], self::LINK_SECONDS, inside: true),
+                ], $narration['tracks']);
+            } catch (VoiceUnavailable $e) {
+                if ($visualEffects === null && !$asset->isIngested()) {
+                    $this->fail($asset, $e->getMessage());
 
-                return null;
+                    return null;
+                }
+                if ($asset->isIngested() && $audioMix !== null) {
+                    $audioMix['mode'] = Narrations::AUDIO_KEEP_ORIGINAL;
+                }
             }
         }
         $number = (int) ($asset->getOutput()['montage'] ?? 0) + 1;
@@ -183,9 +194,54 @@ class MediaJobs
             'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS),
             'brand' => self::brand($asset),
             'visual_effects' => $visualEffects,
+            'openscreen_framed' => $this->store->size($asset->cursorKey()) !== null
+                || !empty($asset->getNarration()['video_vision']['openscreen_cursor'])
+                || !empty($asset->getNarration()['openscreen']),
+            'audio_mix' => $audioMix,
             'music_track' => $this->musicTrack($asset),
             'telemetry_url' => $this->telemetryUrl($asset),
             'tracks' => $tracks,
+        ];
+    }
+
+    /**
+     * Builds the field/machine audio ducking payload for `media-worker` (Step 3).
+     *
+     * @return array<string,mixed>|null
+     */
+    private static function audioMix(MediaAssetEntity $asset): ?array
+    {
+        $mode = Narrations::audioMode($asset);
+        if ($mode === Narrations::AUDIO_REPLACE && !$asset->isIngested()) {
+            return null;
+        }
+
+        $vv = is_array($asset->getNarration()['video_vision'] ?? null) ? $asset->getNarration()['video_vision'] : [];
+        $highlights = [];
+        foreach (is_array($vv['audio_highlights'] ?? null) ? $vv['audio_highlights'] : [] as $h) {
+            if (!is_array($h) || !is_numeric($h['at_ms'] ?? null)) {
+                continue;
+            }
+            $start = max(0, (int) round((float) $h['at_ms']));
+            $end = is_numeric($h['end_ms'] ?? null) ? max($start + 250, (int) round((float) $h['end_ms'])) : $start + 600;
+            $highlights[] = [
+                'start_ms' => $start,
+                'end_ms' => $end,
+                'kind' => is_string($h['kind'] ?? null) ? $h['kind'] : 'other',
+            ];
+        }
+        $keepSteps = array_values(array_unique(array_filter(
+            array_map('intval', is_array($vv['keep_original_audio_steps'] ?? null) ? $vv['keep_original_audio_steps'] : []),
+            static fn(int $n): bool => $n > 0,
+        )));
+
+        return [
+            'mode' => $mode,
+            'duck_gain' => 0.18,
+            'idle_gain' => 0.65,
+            'highlight_gain' => 0.95,
+            'highlights' => array_slice($highlights, 0, 24),
+            'keep_original_steps' => $keepSteps,
         ];
     }
 
@@ -720,6 +776,9 @@ class MediaJobs
             'duration_ms' => $asset->getDurationMs(),
             'chapters' => $kept,
             'visual_effects' => VisualEffects::forWorker($asset, $kept),
+            'openscreen_framed' => $this->store->size($asset->cursorKey()) !== null
+                || !empty($asset->getNarration()['video_vision']['openscreen_cursor'])
+                || !empty($asset->getNarration()['openscreen']),
             'frame_ms' => $chapter === null ? 0 : ($chapter['click_ms'] ?? $chapter['start_ms']),
             'sample' => $sentence,
             'captions' => Captions::forWorker(Captions::of($asset)),
@@ -842,14 +901,40 @@ class MediaJobs
 
             return;
         }
+        if (
+            is_int($made['rendered_size'] ?? null)
+            && $made['rendered_size'] > 0
+            && is_string($made['rendered_sha256'] ?? null)
+            && preg_match('/\A[0-9a-f]{64}\z/i', $made['rendered_sha256']) === 1
+        ) {
+            $asset->replaceSource($made['rendered_size'], $made['rendered_sha256']);
+        }
+        if (is_array($made['openscreen'] ?? null)) {
+            $os = $made['openscreen'];
+            $output['openscreen'] = array_filter([
+                'backend' => is_string($os['backend'] ?? null) ? $os['backend'] : null,
+                'auto_zooms' => is_int($os['auto_zooms'] ?? null) ? $os['auto_zooms'] : null,
+                'render_fps' => is_numeric($os['render_fps'] ?? null) ? round((float) $os['render_fps'], 2) : null,
+                'wall_s' => is_numeric($os['wall_s'] ?? null) ? round((float) $os['wall_s'], 2) : null,
+            ], static fn(mixed $v): bool => $v !== null);
+        }
         $asset->ready($output, $encrypted, $duration);
-        $this->simulationBuilder?->buildForAsset($asset);
+        $existingSim = $asset->getSimulationManifest();
+        if (!is_array($existingSim) || ($existingSim['source'] ?? null) !== 'cloud') {
+            $this->simulationBuilder?->buildForAsset($asset);
+        }
         $this->entitle($asset);
         // The voice-over comes next, when one is set: what nobody wrote, the fast model writes (essai du 11/11).
-        if ($this->voices->current()->isConfigured()) {
+        $audioMode = Narrations::audioMode($asset);
+        $keepOriginalOnly = $audioMode === Narrations::AUDIO_KEEP_ORIGINAL;
+        if (!$keepOriginalOnly && $this->voices->current()->isConfigured()) {
             $this->scope->within($asset->getWorkspace(), fn() => $this->texts->complete($asset));
         }
-        if ($this->voices->current()->isConfigured() && $this->narrations->parts($asset) !== []) {
+        $hasEffects = VisualEffects::of($asset)['effects'] !== [];
+        if (
+            (!$keepOriginalOnly && $this->voices->current()->isConfigured() && $this->narrations->parts($asset) !== [])
+            || ($asset->isIngested() && $hasEffects)
+        ) {
             $asset->queueMontage();
         }
         // The staged guide next, after the montage when there is one.
@@ -857,9 +942,6 @@ class MediaJobs
         $this->em->flush();
         $voiceComing = $asset->getMontage() === MediaAssetEntity::MONTAGE_PENDING;
         $this->notes->videoReady($asset->getTrainingRequest(), $voiceComing);
-        if (!$voiceComing) {
-            $this->postProd?->proposeIfUseful($asset);
-        }
     }
 
     /**
@@ -937,14 +1019,12 @@ class MediaJobs
         $narration = $asset->getNarration() ?? [];
         $asset->narrate(['filmed' => $this->filmed($asset), 'placements' => $placements] + $narration);
         $number = (int) ($asset->getOutput()['montage'] ?? 0) + 1;
+        $openscreenMeta = is_array($asset->getOutput()['openscreen'] ?? null) ? ['openscreen' => $asset->getOutput()['openscreen']] : [];
         // Subtitles burned into this montage: the player draws none of its own.
-        $asset->remount(['montage' => $number, 'burned' => Captions::of($asset)['burned']] + $output, $encrypted, $duration, $chapters);
+        $asset->remount(['montage' => $number, 'burned' => Captions::of($asset)['burned']] + $openscreenMeta + $output, $encrypted, $duration, $chapters);
         $asset->queueRender();
         $this->em->flush();
         $this->notes->montageReady($asset->getTrainingRequest());
-        if ($number === 1 && !$asset->is2d()) {
-            $this->postProd?->proposeIfUseful($asset);
-        }
     }
 
     /**

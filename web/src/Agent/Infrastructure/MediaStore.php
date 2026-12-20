@@ -210,6 +210,108 @@ class MediaStore
         $this->client()->putObject(['Bucket' => $this->bucket, 'Key' => $key, 'Body' => $bytes, 'ContentType' => $type]);
     }
 
+    /**
+     * Server-side S3 copy between two keys in the same bucket (e.g. cloud capture MP4 -> asset `sourceKey()`).
+     * Returns false cleanly when storage is unreachable (e.g. offline unit tests).
+     */
+    public function copy(string $sourceKey, string $destinationKey): bool
+    {
+        if (!$this->isConfigured() || $sourceKey === '' || $destinationKey === '') {
+            return false;
+        }
+
+        $encodedSource = rawurlencode((string) $this->bucket) . '/' . implode('/', array_map('rawurlencode', explode('/', ltrim($sourceKey, '/'))));
+        try {
+            $this->client()->copyObject([
+                'Bucket' => $this->bucket,
+                'CopySource' => $encodedSource,
+                'Key' => $destinationKey,
+                '@retries' => 0,
+                '@http' => ['timeout' => 15, 'connect_timeout' => 3],
+            ]);
+
+            return true;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * Streams a local file of any size (up to multi-GB) into the bucket without loading it into RAM.
+     * Uses direct streaming `putObject` for files <= 16 MB and S3 multipart upload in 8 MB chunks above that.
+     */
+    public function putFile(string $key, string $localPath, string $type = 'video/mp4'): void
+    {
+        if (!is_file($localPath)) {
+            throw new RuntimeException('Fichier local introuvable pour le stockage média.');
+        }
+        $this->ensureBucket();
+        $size = (int) filesize($localPath);
+        if ($size <= 0) {
+            throw new RuntimeException('Le fichier média est vide.');
+        }
+
+        $partBytes = 8 * 1024 * 1024;
+        if ($size <= 16 * 1024 * 1024) {
+            $fh = fopen($localPath, 'rb');
+            if ($fh === false) {
+                throw new RuntimeException('Impossible de lire le fichier média.');
+            }
+            try {
+                $this->client()->putObject([
+                    'Bucket' => $this->bucket,
+                    'Key' => $key,
+                    'Body' => $fh,
+                    'ContentType' => $type,
+                    'ContentLength' => $size,
+                ]);
+            } finally {
+                fclose($fh);
+            }
+
+            return;
+        }
+
+        $uploadId = $this->createUpload($key, $type);
+        $fh = fopen($localPath, 'rb');
+        if ($fh === false) {
+            $this->abort($key, $uploadId);
+            throw new RuntimeException('Impossible de lire le fichier média.');
+        }
+        try {
+            $etags = [];
+            $partNo = 1;
+            while (!feof($fh)) {
+                $chunk = '';
+                while (strlen($chunk) < $partBytes && !feof($fh)) {
+                    $buf = fread($fh, $partBytes - strlen($chunk));
+                    if ($buf === false || $buf === '') {
+                        break;
+                    }
+                    $chunk .= $buf;
+                }
+                if ($chunk === '') {
+                    break;
+                }
+                $res = $this->client()->uploadPart([
+                    'Bucket' => $this->bucket,
+                    'Key' => $key,
+                    'UploadId' => $uploadId,
+                    'PartNumber' => $partNo,
+                    'Body' => $chunk,
+                ]);
+                $etags[$partNo] = trim((string) ($res['ETag'] ?? ''), '"');
+                $partNo++;
+            }
+            $this->complete($key, $uploadId, $etags);
+        } catch (Throwable $e) {
+            $this->abort($key, $uploadId);
+            throw $e;
+        } finally {
+            fclose($fh);
+        }
+    }
+
     /** Deletes a single object from the bucket (no-op if already absent). */
     public function delete(string $key): void
     {

@@ -23,9 +23,26 @@ const MAX_SESSIONS = Math.max(1, Number(process.env.DEMO_BROWSER_MAX_SESSIONS ||
 const MAX_HEAVY_CONCURRENCY = Math.max(1, Number(process.env.DEMO_BROWSER_MAX_HEAVY || 4));
 const MAX_HEAVY_QUEUE = Math.max(4, Number(process.env.DEMO_BROWSER_MAX_HEAVY_QUEUE || 24));
 const SESSION_TTL_MS = Math.max(60_000, Number(process.env.DEMO_BROWSER_SESSION_TTL_MS || 15 * 60 * 1000));
+const PROXY_URL = (process.env.DEMO_BROWSER_PROXY_URL || '').trim();
 const VIEWPORT = { width: 1280, height: 720 };
 // Every page chosen by a client reaches the network through this proxy only.
 const EGRESS_PROXY = { server: `http://127.0.0.1:${(await startEgressProxy({ allowPrivate: ALLOW_PRIVATE_HOSTS })).address().port}` };
+
+function parseProxyConfig(rawUrl) {
+    if (!rawUrl) return undefined;
+    try {
+        const parsed = new URL(rawUrl);
+        if (!['http:', 'https:', 'socks5:', 'socks4:'].includes(parsed.protocol)) {
+            return undefined;
+        }
+        const cfg = { server: `${parsed.protocol}//${parsed.host}` };
+        if (parsed.username) cfg.username = decodeURIComponent(parsed.username);
+        if (parsed.password) cfg.password = decodeURIComponent(parsed.password);
+        return cfg;
+    } catch {
+        return undefined;
+    }
+}
 
 let heavyActive = 0;
 const heavyQueue = [];
@@ -214,39 +231,47 @@ async function guardCaptureContext(context, allowedDomains) {
     return allowed;
 }
 
-let sharedBrowser = null;
-let browserLaunching = null;
+// Two Chromiums: a headed one (under Xvfb) for live sessions and Cloud Capture, so a human can
+// pass a site's own challenge in the stream; a headless one for PDF (page.pdf is headless-only),
+// screenshots and clips.
+const browsers = { headed: null, headless: null };
+const launching = { headed: null, headless: null };
 
-async function getBrowser() {
-    if (sharedBrowser && sharedBrowser.isConnected()) {
-        return sharedBrowser;
+async function getBrowser({ headless = true } = {}) {
+    const key = headless ? 'headless' : 'headed';
+    if (browsers[key] && browsers[key].isConnected()) {
+        return browsers[key];
     }
-    if (!browserLaunching) {
-        browserLaunching = chromium.launch({
+    if (!launching[key]) {
+        const proxy = parseProxyConfig(PROXY_URL);
+        const launchArgs = [
+            '--no-sandbox',
+            '--disable-dev-shm-usage',
+            '--disable-gpu',
+            '--disable-extensions',
+            '--disable-background-timer-throttling',
+            '--disable-backgrounding-occluded-windows',
+            '--disable-renderer-backgrounding',
+            '--hide-scrollbars',
+            '--window-size=1280,720',
+            ...(!headless ? ['--disable-blink-features=AutomationControlled'] : []),
+        ];
+        launching[key] = chromium.launch({
             executablePath: CHROMIUM_PATH,
-            headless: true,
-            args: [
-                '--no-sandbox',
-                '--disable-dev-shm-usage',
-                '--disable-gpu',
-                '--disable-extensions',
-                '--disable-background-timer-throttling',
-                '--disable-backgrounding-occluded-windows',
-                '--disable-renderer-backgrounding',
-                '--hide-scrollbars',
-                '--window-size=1280,720',
-            ],
+            headless,
+            ...(proxy && !headless ? { proxy } : {}),
+            args: launchArgs,
         }).then((b) => {
-            sharedBrowser = b;
+            browsers[key] = b;
             b.on('disconnected', () => {
-                if (sharedBrowser === b) sharedBrowser = null;
+                if (browsers[key] === b) browsers[key] = null;
             });
             return b;
         }).finally(() => {
-            browserLaunching = null;
+            launching[key] = null;
         });
     }
-    return browserLaunching;
+    return launching[key];
 }
 
 /** @type {Map<string, any>} */
@@ -532,7 +557,7 @@ async function createSession(body) {
         ].filter(Boolean)));
 
     const safeUrl = await validateNavigationUrl(rawUrl, allowedDomains);
-    const browser = await getBrowser();
+    const browser = await getBrowser({ headless: false });
     const locale = typeof body.locale === 'string' && /^[a-z]{2}(-[A-Z]{2})?$/.test(body.locale) ? body.locale : 'fr-FR';
 
     const contextOptions = {
@@ -543,7 +568,7 @@ async function createSession(body) {
         locale,
         acceptDownloads: false,
         ignoreHTTPSErrors: false,
-        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 AgentFormationDemo/1.0',
+        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36',
     };
     if (body.storage_state && typeof body.storage_state === 'object') {
         contextOptions.storageState = body.storage_state;
@@ -627,6 +652,36 @@ async function createSession(body) {
 
     sessions.set(sessionId, session);
 
+    const syncPageMeta = async (alsoCapture = false) => {
+        if (session.closed) return;
+        try {
+            const nextUrl = page.url();
+            if (nextUrl && nextUrl !== 'about:blank') {
+                session.url = nextUrl;
+            }
+            session.title = String(await page.title().catch(() => session.title || '')).slice(0, 140);
+            broadcastEvent(session, 'state', {
+                url: session.url,
+                title: session.title,
+                status: session.status,
+            });
+            if (alsoCapture) {
+                await captureFallbackFrame(session);
+            }
+        } catch {
+            // Ignore transient navigation races.
+        }
+    };
+
+    page.on('framenavigated', (frame) => {
+        if (frame === page.mainFrame()) {
+            syncPageMeta(false).catch(() => {});
+        }
+    });
+    page.on('load', () => {
+        syncPageMeta(true).catch(() => {});
+    });
+
     cdp.on('Page.screencastFrame', async (evt) => {
         if (session.closed) return;
         try {
@@ -674,6 +729,8 @@ async function createSession(body) {
     return {
         session_id: sessionId,
         stream_token: streamToken,
+        url: session.url,
+        title: session.title,
         viewport: VIEWPORT,
         allowed_domains: allowedDomains,
         max_duration_seconds: maxDurationSec,
@@ -701,6 +758,73 @@ async function executeAction(session, body) {
         session.status = 'acting';
         const action = String(body.action || '').trim();
         const page = session.page;
+
+        // A person signing in through the full-screen cloud browser: act at once, no animated
+        // cursor, no full DOM scan. The CDP screencast refreshes `lastFrame` continuously.
+        if (body.human === true && ['click', 'dblclick', 'type', 'press_key', 'scroll', 'back', 'forward', 'reload', 'navigate'].includes(action)) {
+            try {
+                let needsFrame = false;
+                if (action === 'click' || action === 'dblclick') {
+                    const x = Math.max(0, Math.min(VIEWPORT.width - 1, Number(body.x) || 0));
+                    const y = Math.max(0, Math.min(VIEWPORT.height - 1, Number(body.y) || 0));
+                    if (action === 'dblclick') {
+                        await page.mouse.dblclick(x, y);
+                    } else {
+                        await page.mouse.click(x, y);
+                    }
+                } else if (action === 'type') {
+                    await page.keyboard.type(String(body.text ?? '').slice(0, 500));
+                } else if (action === 'press_key') {
+                    const key = String(body.key || 'Enter');
+                    if (!SAFE_KEYS.has(key)) {
+                        throw Object.assign(new Error(`Touche non autorisée : ${key}`), { status: 422 });
+                    }
+                    await page.keyboard.press(key);
+                } else if (action === 'scroll') {
+                    if (Number.isFinite(Number(body.x)) && Number.isFinite(Number(body.y))) {
+                        const x = Math.max(0, Math.min(VIEWPORT.width - 1, Number(body.x)));
+                        const y = Math.max(0, Math.min(VIEWPORT.height - 1, Number(body.y)));
+                        await page.mouse.move(x, y);
+                    }
+                    const dx = Math.max(-1800, Math.min(1800, Number(body.delta_x) || 0));
+                    const dy = Math.max(-1800, Math.min(1800, Number(body.delta_y) || 0));
+                    await page.mouse.wheel(dx, dy === 0 && dx === 0 ? 460 : dy);
+                } else if (action === 'back') {
+                    await page.goBack({ waitUntil: 'domcontentloaded', timeout: 10000 }).catch(() => {});
+                    needsFrame = true;
+                } else if (action === 'forward') {
+                    await page.goForward({ waitUntil: 'domcontentloaded', timeout: 10000 }).catch(() => {});
+                    needsFrame = true;
+                } else if (action === 'reload') {
+                    await page.reload({ waitUntil: 'domcontentloaded', timeout: 14000 }).catch(() => {});
+                    needsFrame = true;
+                } else if (action === 'navigate') {
+                    const rawTarget = String(body.url || '').trim();
+                    const withScheme = /^https?:\/\//i.test(rawTarget) ? rawTarget : `https://${rawTarget}`;
+                    const safeUrl = await validateNavigationUrl(withScheme, session.allowedDomains);
+                    await page.goto(safeUrl, { waitUntil: 'domcontentloaded', timeout: 16000 });
+                    needsFrame = true;
+                }
+
+                const currentUrl = page.url();
+                if (currentUrl && currentUrl !== 'about:blank') {
+                    session.url = currentUrl;
+                }
+                session.title = String(await page.title().catch(() => session.title || '')).slice(0, 140);
+                broadcastEvent(session, 'state', {
+                    url: session.url,
+                    title: session.title,
+                    status: 'ready',
+                });
+                if (needsFrame) {
+                    await page.waitForTimeout(250);
+                    await captureFallbackFrame(session);
+                }
+                return { ok: true, action, url: session.url, title: session.title };
+            } finally {
+                session.status = 'ready';
+            }
+        }
 
         try {
             if (action === 'observe') {
@@ -1519,7 +1643,7 @@ const server = http.createServer(async (req, res) => {
             const body = await readJsonBody(req, 10 * 1024 * 1024);
             const result = await withHeavySlot(() => runCloudCapture({
                 body,
-                getBrowser,
+                getBrowser: () => getBrowser({ headless: false }),
                 validateNavigationUrl,
                 makeRequestGuard,
                 watchFrames,
@@ -1611,8 +1735,8 @@ const shutdown = async () => {
     for (const id of Array.from(sessions.keys())) {
         await closeSession(id);
     }
-    if (sharedBrowser) {
-        await sharedBrowser.close().catch(() => {});
+    for (const b of Object.values(browsers)) {
+        if (b) await b.close().catch(() => {});
     }
     server.close(() => process.exit(0));
 };

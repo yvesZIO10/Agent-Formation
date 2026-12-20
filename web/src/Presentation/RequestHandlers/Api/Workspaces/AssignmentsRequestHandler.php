@@ -54,8 +54,9 @@ class AssignmentsRequestHandler extends WorkspaceApi implements
         // Who builds the courses assigns to anyone; a learner marked lead, to their teams and their members (PR 4).
         $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $request->getAttribute('id'));
         $teams = $this->ac->followedTeams($user, $workspace);
+        $withEmails = $this->ac->canManageWorkspace($user, $workspace);
         if (str_ends_with($request->getUri()->getPath(), '/assignments/choices')) {
-            return new JsonResponse(['data' => $this->assignments->choices($workspace, $teams, $this->ac->canManageWorkspace($user, $workspace))], headers: ['Cache-Control' => 'no-store']);
+            return new JsonResponse(['data' => $this->assignments->choices($workspace, $teams, $withEmails)], headers: ['Cache-Control' => 'no-store']);
         }
         $body = json_decode((string) json_encode($request->getParsedBody()), true);
         $body = is_array($body) ? $body : [];
@@ -63,8 +64,8 @@ class AssignmentsRequestHandler extends WorkspaceApi implements
         try {
             if ($request->getAttribute('aid') === null) {
                 return $method === RequestMethod::GET->value
-                    ? new JsonResponse(['object' => 'list', 'data' => $this->assignments->all($teams)])
-                    : new JsonResponse(['data' => $this->assignments->create($workspace, $user, $body, $teams)], StatusCode::CREATED);
+                    ? new JsonResponse(['object' => 'list', 'data' => $this->assignments->all($teams, $withEmails)])
+                    : new JsonResponse(['data' => $this->assignments->create($workspace, $user, $body, $teams, $withEmails)], StatusCode::CREATED);
             }
             $assignment = $this->assignments->find($request->getAttribute('aid'), $workspace);
             if ($assignment === null || !$this->assignments->within($assignment, $teams)) {
@@ -76,7 +77,7 @@ class AssignmentsRequestHandler extends WorkspaceApi implements
                 return new EmptyResponse();
             }
 
-            return new JsonResponse(['data' => $this->assignments->edit($assignment, $body)]);
+            return new JsonResponse(['data' => $this->assignments->edit($assignment, $body, $withEmails)]);
         } catch (InvalidArgumentException $invalid) {
             throw new HttpException(message: $invalid->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_assignment');
         }

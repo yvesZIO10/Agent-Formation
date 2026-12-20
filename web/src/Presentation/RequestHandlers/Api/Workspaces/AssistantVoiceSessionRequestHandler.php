@@ -6,6 +6,7 @@ namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Billing\Application\Services\Credits;
 use Billing\Application\Services\LiveVoices;
+use Billing\Application\Services\PlanEntitlements;
 use Assistant\Application\LearnerAssistant;
 use Conversation\Infrastructure\LiveSessions;
 use Doctrine\DBAL\Connection;
@@ -43,6 +44,7 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
         private Credits $credits,
         private LiveVoices $voices,
         private PersistentRateLimiter $limiter,
+        private ?PlanEntitlements $entitlements = null,
     ) {
     }
 
@@ -51,6 +53,8 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
         $workspace = $this->ac->getLearningWorkspace($user, $request->getAttribute('id'));
+        $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_LEARNER_ASSISTANT);
+        $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_VOICE_MODE);
         // Crédit unifié: no voice opens for a company with no credit left (402, credits_exhausted).
         $this->credits->assertCanConsume($workspace, null, $user->getId());
         if ($workspace->getEntitledSubscription() === null) {
@@ -58,13 +62,6 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
                 message: 'This company has no active subscription.',
                 statusCode: StatusCode::UNPROCESSABLE_ENTITY,
                 errorCode: 'subscription_required',
-            );
-        }
-        if ($this->assistant->askedToday($user) >= $this->assistant->settings()['daily_limit']) {
-            throw new HttpException(
-                message: 'You have asked every question of the day.',
-                statusCode: StatusCode::TOO_MANY_REQUESTS,
-                errorCode: 'too_many_questions',
             );
         }
 
@@ -84,7 +81,7 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
             );
         }
         $courses = $this->assistant->readableIn($workspace, $user);
-        [$course, $lesson] = $this->resolveScope($body, $courses, $workspace);
+        [$course, $lesson] = $this->resolveScope($body, $courses, $workspace, $user);
         $ctx = $this->assistant->voiceContext($workspace, $user, $courses, $course, $lesson);
 
         try {
@@ -108,7 +105,7 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
      * @param list<string> $courses
      * @return array{0: ?string, 1: ?string}
      */
-    private function resolveScope(array $body, array $courses, WorkspaceEntity $workspace): array
+    private function resolveScope(array $body, array $courses, WorkspaceEntity $workspace, UserEntity $user): array
     {
         $id = static fn(string $key): ?string => is_string($body[$key] ?? null) && Uuid::isValid($body[$key]) ? strtolower($body[$key]) : null;
         $course = $id('course');
@@ -122,7 +119,7 @@ class AssistantVoiceSessionRequestHandler extends WorkspaceApi implements Reques
                 [Uuid::fromString($lesson)->getBytes(), Uuid::fromString((string) $course)->getBytes(), $workspace->getId()->getValue()->getBytes()],
                 [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY],
             ) !== false;
-            if (!$found) {
+            if (!$found || !$this->assistant->isLessonAccessible($workspace, $user, (string) $course, $lesson)) {
                 throw new NotFoundException(param: 'lesson');
             }
         }

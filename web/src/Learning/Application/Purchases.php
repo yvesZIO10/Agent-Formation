@@ -241,7 +241,7 @@ class Purchases
     {
         // Its owner, or a member.
         return (bool) $this->db->fetchOne(
-            'SELECT 1 FROM workspace w WHERE w.id = ? AND (w.owner_id = ? OR EXISTS (SELECT 1 FROM workspace_membership m WHERE m.workspace_id = w.id AND m.user_id = ?))',
+            "SELECT 1 FROM workspace w WHERE w.id = ? AND (w.owner_id = ? OR EXISTS (SELECT 1 FROM workspace_membership m WHERE m.workspace_id = w.id AND m.user_id = ? AND m.status = 'active'))",
             [$workspace, $user, $user],
             [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY],
         );

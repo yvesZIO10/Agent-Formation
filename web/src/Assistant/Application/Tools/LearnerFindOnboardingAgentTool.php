@@ -9,17 +9,19 @@ use Ai\Application\Agent\AgentToolInterface;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
+use Learning\Application\Webinars;
 use Ramsey\Uuid\Uuid;
 
 /**
  * Learner-safe discovery tool for Live 24/7 Onboarding & Demo Agents (`learner_find_onboarding_agent`).
- * Internal workspace members see workspace/public active onboarding & live agents; external
- * marketplace buyers see ONLY agents explicitly attached to courses they purchased.
+ * Internal workspace members see ONLY active agents explicitly shared with them via
+ * `Webinars::canMemberLaunch()`; external marketplace buyers see ONLY agents attached to purchased courses.
  */
 final class LearnerFindOnboardingAgentTool implements AgentToolInterface
 {
     public function __construct(
         private Connection $db,
+        private Webinars $webinars,
     ) {
     }
 
@@ -80,17 +82,28 @@ final class LearnerFindOnboardingAgentTool implements AgentToolInterface
             array_push($types, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING);
         }
 
-        $sql .= " ORDER BY (agent_mode = 'onboarding') DESC, updated_at DESC LIMIT 10";
+        $sql .= " ORDER BY (agent_mode = 'onboarding') DESC, updated_at DESC LIMIT 30";
         $rows = $this->db->fetchAllAssociative($sql, $params, $types);
 
-        $agents = array_map(static fn(array $r): array => [
-            'id' => Uuid::fromBytes((string) $r['id'])->toString(),
-            'title' => (string) $r['title'],
-            'subtitle' => $r['subtitle'] !== null ? (string) $r['subtitle'] : null,
-            'mode' => (string) ($r['agent_mode'] ?? 'onboarding'),
-            'presenter_name' => (string) ($r['presenter_name'] ?? 'Alex'),
-            'url' => '/w/' . (string) $r['slug'],
-        ], $rows);
+        $wsRole = $context->role?->value ?? 'learner';
+        $agents = [];
+        foreach ($rows as $r) {
+            $id = Uuid::fromBytes((string) $r['id'])->toString();
+            if ($isInternalMember && !$this->webinars->canMemberLaunch($context->workspace, $id, $context->user, $wsRole)) {
+                continue;
+            }
+            $agents[] = [
+                'id' => $id,
+                'title' => (string) $r['title'],
+                'subtitle' => $r['subtitle'] !== null ? (string) $r['subtitle'] : null,
+                'mode' => (string) ($r['agent_mode'] ?? 'onboarding'),
+                'presenter_name' => (string) ($r['presenter_name'] ?? 'Alex'),
+                'url' => '/w/' . (string) $r['slug'],
+            ];
+            if (count($agents) >= 10) {
+                break;
+            }
+        }
 
         return [
             'found' => $agents !== [],

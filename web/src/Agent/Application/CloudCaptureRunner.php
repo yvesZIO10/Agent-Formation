@@ -140,9 +140,9 @@ final class CloudCaptureRunner
             'steps' => $steps,
             'width' => isset($options['width']) ? (int) $options['width'] : 1280,
             'height' => isset($options['height']) ? (int) $options['height'] : 720,
-            'fps' => isset($options['fps']) ? (int) $options['fps'] : 25,
+            'fps' => isset($options['fps']) ? (int) $options['fps'] : 30,
             'max_duration_ms' => isset($options['max_duration_ms']) ? (int) $options['max_duration_ms'] : 90_000,
-            'capture_before_screenshots' => $options['capture_before_screenshots'] ?? true,
+            'capture_before_screenshots' => $options['capture_before_screenshots'] ?? ($normalizedMode === self::MODE_RECORD),
             'expect_authenticated' => true,
             'auto_pii_blur' => $autoPiiBlur,
         ];
@@ -152,13 +152,17 @@ final class CloudCaptureRunner
         $runPrefix = "media/{$wsId}/cloud-captures/{$runId}";
         $videoKey = null;
         $posterKey = null;
+        $cursorKey = null;
         if ($normalizedMode === self::MODE_RECORD && $this->mediaStore->isConfigured()) {
             // Stored under `media/{workspaceId}/...` so PurgeWorkspaceStorage & MediaPrivacyEraser clean it up automatically.
             $videoKey = "{$runPrefix}/video.mp4";
             $posterKey = "{$runPrefix}/poster.png";
+            $cursorKey = "{$runPrefix}/video.mp4.cursor.json";
             $usePublic = (bool) ($options['public_upload'] ?? false);
             $payload['upload_url'] = $this->mediaStore->putUrl($videoKey, 900, $usePublic);
             $payload['poster_upload_url'] = $this->mediaStore->putUrl($posterKey, 900, $usePublic);
+            $payload['cursor_upload_url'] = $this->mediaStore->putUrl($cursorKey, 900, $usePublic);
+            $payload['openscreen_cursor'] = true;
             $payload['include_inline_media'] = false;
         }
 
@@ -171,6 +175,14 @@ final class CloudCaptureRunner
         $elapsedMs = (int) round((microtime(true) - $startedAt) * 1000);
 
         $guide = self::sanitizeGuide(is_array($raw['guide'] ?? null) ? $raw['guide'] : []);
+        if ($normalizedMode !== self::MODE_RECORD && is_array($guide['steps'] ?? null)) {
+            // Never leak raw base64 screenshots into explore/rehearse responses (can blow past 200k tokens in chat).
+            foreach ($guide['steps'] as $idx => $gStep) {
+                if (is_array($gStep)) {
+                    unset($guide['steps'][$idx]['before_screenshot_base64']);
+                }
+            }
+        }
         if ($autoPiiBlur) {
             $guide = PiiRedactor::redactGuide($guide);
         }
@@ -307,6 +319,7 @@ final class CloudCaptureRunner
 
         $simulationManifest = null;
         $assetId = null;
+        $assetProcessing = false;
         if ($normalizedMode === self::MODE_RECORD && $this->simulationBuilder !== null) {
             $simulationManifest = $this->simulationBuilder->buildFromCloudGuide(
                 $workspace,
@@ -336,7 +349,10 @@ final class CloudCaptureRunner
                 }
             }
 
-            // Persist the Mirror N1 simulation manifest in DB via MediaAssetEntity::forCloud() when linked to a request.
+            // Persist the Cloud Capture MediaAsset + Mirror N1 simulation manifest when linked to a request.
+            // Copy the uploaded MP4 to `$cloudAsset->sourceKey()` with its real SHA-256 and leave status=PROCESSING
+            // so `media-worker` transcodes encrypted HLS, poster, thumbnails, MP4 download, and voice-over cleanly
+            // (eliminating 404 / sha256 mismatch errors during montage, preview, and playback).
             if ($request !== null) {
                 $durationMs = isset($raw['duration_ms']) && is_numeric($raw['duration_ms'])
                     ? max(1, (int) $raw['duration_ms'])
@@ -344,30 +360,91 @@ final class CloudCaptureRunner
                 $sizeBytes = isset($raw['size_bytes']) && is_numeric($raw['size_bytes'])
                     ? max(0, (int) $raw['size_bytes'])
                     : 0;
-                $chapters = [];
-                $mSteps = is_array($simulationManifest['steps'] ?? null) ? $simulationManifest['steps'] : [];
+                $sha256 = is_string($raw['sha256'] ?? null) && preg_match('/^[0-9a-f]{64}$/i', $raw['sha256']) === 1
+                    ? strtolower($raw['sha256'])
+                    : null;
+                $viewportW = isset($raw['width']) && is_numeric($raw['width']) ? max(1, (int) $raw['width']) : 1280;
+                $viewportH = isset($raw['height']) && is_numeric($raw['height']) ? max(1, (int) $raw['height']) : 720;
+
+                $guideStepsList = is_array($guide['steps'] ?? null) ? array_values($guide['steps']) : [];
+                $mSteps = is_array($simulationManifest['steps'] ?? null) ? array_values($simulationManifest['steps']) : [];
                 $stepCountForCh = max(1, count($mSteps));
                 $sliceMs = max(100, (int) floor($durationMs / $stepCountForCh));
-                foreach ($mSteps as $idx => $mStep) {
-                    $startMs = $idx * $sliceMs;
-                    $endMs = ($idx === $stepCountForCh - 1) ? $durationMs : min($durationMs, ($idx + 1) * $sliceMs);
-                    $chapters[] = [
-                        'step' => $idx + 1,
-                        'start_ms' => $startMs,
-                        'end_ms' => max($startMs + 1, $endMs),
-                    ];
+                $starts = [];
+                for ($idx = 0; $idx < count($mSteps); $idx++) {
+                    $gStep = $guideStepsList[$idx] ?? null;
+                    $gTs = is_array($gStep) && isset($gStep['timestamp_ms']) && is_numeric($gStep['timestamp_ms'])
+                        ? (int) $gStep['timestamp_ms']
+                        : ($idx * $sliceMs);
+                    $prevStart = $idx > 0 ? $starts[$idx - 1] + 1 : 0;
+                    $starts[$idx] = $idx === 0 ? 0 : max($prevStart, min($durationMs - 1, $gTs));
                 }
+
+                $chapters = [];
+                $capturedSteps = [];
+                foreach ($mSteps as $idx => $mStep) {
+                    if (!is_array($mStep)) {
+                        continue;
+                    }
+                    $stepNo = $idx + 1;
+                    $startMs = $starts[$idx] ?? ($idx * $sliceMs);
+                    $endMs = ($idx === count($mSteps) - 1)
+                        ? $durationMs
+                        : max($startMs + 1, $starts[$idx + 1] ?? min($durationMs, ($idx + 1) * $sliceMs));
+                    $clickMs = min($endMs, $startMs + min(400, max(1, (int) floor(($endMs - $startMs) / 2))));
+                    $chapters[] = [
+                        'step' => $stepNo,
+                        'start_ms' => $startMs,
+                        'end_ms' => $endMs,
+                        'click_ms' => $clickMs,
+                    ];
+
+                    $normRect = is_array($mStep['norm_rect'] ?? null) ? $mStep['norm_rect'] : null;
+                    $capturedSteps[(string) $stepNo] = array_filter([
+                        'point' => $normRect !== null && isset($normRect['cx'], $normRect['cy'])
+                            ? [round((float) $normRect['cx'], 4), round((float) $normRect['cy'], 4)]
+                            : null,
+                        'viewport' => [$viewportW, $viewportH],
+                        'action' => is_string($mStep['action'] ?? null) ? $mStep['action'] : null,
+                    ], static fn(mixed $v): bool => $v !== null);
+                }
+
+                $cloudOutput = array_filter([
+                    'source' => 'cloud_capture',
+                    'video_key' => $uploaded ? $videoKey : null,
+                    'poster_key' => $uploaded ? $posterKey : null,
+                ], static fn(mixed $v): bool => $v !== null);
+
                 $cloudAsset = MediaAssetEntity::forCloud(
                     $request,
                     $sizeBytes,
                     $durationMs,
                     $chapters,
-                    array_filter([
-                        'source' => 'cloud_capture',
-                        'video_key' => $uploaded ? $videoKey : null,
-                        'poster_key' => $uploaded ? $posterKey : null,
-                    ], static fn(mixed $v): bool => $v !== null),
+                    $cloudOutput,
+                    $sha256,
+                    needsProcessing: true,
                 );
+                if ($capturedSteps !== []) {
+                    $cloudAsset->captured($capturedSteps);
+                }
+
+                $copiedToSource = $uploaded
+                    && $videoKey !== null
+                    && $sha256 !== null
+                    && $sizeBytes > 0
+                    && $this->mediaStore->copy($videoKey, $cloudAsset->sourceKey());
+
+                if ($copiedToSource && $cursorKey !== null && ($raw['cursor_uploaded'] ?? false) === true) {
+                    $this->mediaStore->copy($cursorKey, $cloudAsset->cursorKey());
+                }
+
+                if (!$copiedToSource) {
+                    // Offline/unit-test fallback where no live S3 object exists to copy for media-worker.
+                    $cloudAsset->ready($cloudOutput, '', $durationMs);
+                } else {
+                    $assetProcessing = true;
+                }
+
                 $simulationManifest['asset_id'] = (string) $cloudAsset->getId();
                 $cloudAsset->storeSimulationManifest($simulationManifest);
                 $this->em->persist($cloudAsset);
@@ -390,6 +467,7 @@ final class CloudCaptureRunner
             'video_key' => $uploaded ? $videoKey : null,
             'poster_key' => $uploaded ? $posterKey : null,
             'asset_id' => $assetId,
+            'processing' => $assetProcessing,
             'credits_charged' => $creditsCharged,
             'quota' => $this->sessions->quotaForWorkspace($workspace),
             'guide' => $guide,
@@ -400,7 +478,9 @@ final class CloudCaptureRunner
     }
 
     /**
-     * Extracts runnable steps from a `TrainingRequestEntity` scenario when present.
+     * Extracts runnable steps from a `TrainingRequestEntity` scenario when present,
+     * translating French scenario steps (`left_click`/`key`, `cible`, `valeur`) into
+     * canonical cloud capture steps expected by `demo-browser`.
      *
      * @return list<array<string,mixed>>
      */
@@ -420,12 +500,76 @@ final class CloudCaptureRunner
 
         $out = [];
         foreach ($raw as $item) {
-            if (is_array($item)) {
-                $out[] = $item;
+            if (!is_array($item)) {
+                continue;
             }
+            $out[] = self::normalizeStepForCloud($item);
         }
 
         return $out;
+    }
+
+    /**
+     * Normalizes a single scenario step so both canonical English steps and French
+     * `TrainingRequests` steps (`left_click`, `double_click`, `key`, `cible`, `valeur`) execute cleanly.
+     *
+     * @param array<string,mixed> $step
+     * @return array<string,mixed>
+     */
+    private static function normalizeStepForCloud(array $step): array
+    {
+        $action = strtolower(trim((string) ($step['action'] ?? $step['type'] ?? '')));
+        $cible = trim((string) ($step['cible'] ?? ''));
+        $selecteur = trim((string) ($step['selecteur'] ?? ''));
+        $valeur = trim((string) ($step['valeur'] ?? ''));
+
+        $mappedAction = match ($action) {
+            'left_click', 'double_click', 'triple_click', 'right_click' => $action,
+            'key' => 'press_key',
+            default => $action,
+        };
+
+        $normalized = $step;
+        if ($mappedAction !== '') {
+            $normalized['action'] = $mappedAction;
+        }
+        if ($selecteur !== '' && (!isset($normalized['selector']) || trim((string) $normalized['selector']) === '')) {
+            $normalized['selector'] = $selecteur;
+        }
+        if ($cible !== '') {
+            if (!isset($normalized['label']) || trim((string) $normalized['label']) === '') {
+                $normalized['label'] = $cible;
+            }
+            $hasSelector = isset($normalized['selector']) && trim((string) $normalized['selector']) !== '';
+            $hasText = isset($normalized['text']) && trim((string) $normalized['text']) !== '';
+            if (!$hasSelector && !$hasText) {
+                $isCss = preg_match('/^[#.\[]/', $cible) === 1
+                    || preg_match('/^[a-z][a-z0-9-]*(\[[^\]]+\]|#[A-Za-z0-9_-]+|\.[A-Za-z0-9_-]+)+$/i', $cible) === 1;
+                if ($isCss) {
+                    $normalized['selector'] = $cible;
+                } else {
+                    $normalized['text'] = $cible;
+                }
+            }
+        }
+        if ($valeur !== '') {
+            if ($mappedAction === 'press_key') {
+                if (!isset($normalized['key']) || trim((string) $normalized['key']) === '') {
+                    $normalized['key'] = match (strtolower($valeur)) {
+                        'return', 'enter', 'entrée', 'entree' => 'Enter',
+                        'backspace' => 'Backspace',
+                        'esc', 'escape', 'echap', 'échap' => 'Escape',
+                        'tab' => 'Tab',
+                        'space', 'espace' => 'Space',
+                        default => $valeur,
+                    };
+                }
+            } elseif (!isset($normalized['value']) || (string) $normalized['value'] === '') {
+                $normalized['value'] = $valeur;
+            }
+        }
+
+        return $normalized;
     }
 
     /**

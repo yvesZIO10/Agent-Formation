@@ -16,6 +16,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
 use Shared\Domain\ProviderNames;
+use Throwable;
 use Workspace\Application\ScimService;
 
 /**
@@ -127,6 +128,8 @@ class ScimV2RequestHandler implements RequestHandlerInterface
             return $this->scimError(StatusCode::BAD_REQUEST, ProviderNames::hide($e->getMessage()));
         } catch (RuntimeException $e) {
             return $this->scimError(StatusCode::NOT_FOUND, ProviderNames::hide($e->getMessage()));
+        } catch (Throwable) {
+            return $this->scimError(StatusCode::INTERNAL_SERVER_ERROR, 'Internal server error.');
         }
     }
 

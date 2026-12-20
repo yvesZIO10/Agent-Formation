@@ -10,6 +10,7 @@ use Billing\Domain\Entities\PlanEntity;
 use Billing\Domain\Exceptions\CouponNotFoundException;
 use Billing\Domain\Exceptions\InvalidCouponException;
 use Billing\Domain\Exceptions\PlanNotFoundException;
+use Billing\Domain\ValueObjects\Status;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\Exceptions\NotFoundException;
@@ -47,6 +48,10 @@ class ReadPlanRequestHandler extends BillingApi implements RequestHandlerInterfa
                 param: 'id',
                 previous: $th
             );
+        }
+
+        if ($plan->getStatus() !== Status::ACTIVE) {
+            throw new NotFoundException(param: 'id');
         }
 
         $code = $params['coupon'] ?? null;

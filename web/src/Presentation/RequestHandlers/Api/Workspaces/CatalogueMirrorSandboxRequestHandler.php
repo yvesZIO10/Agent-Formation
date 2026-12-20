@@ -143,7 +143,7 @@ class CatalogueMirrorSandboxRequestHandler extends WorkspaceApi implements Reque
             throw new HttpException(
                 message: $e->getMessage(),
                 statusCode: StatusCode::PAYMENT_REQUIRED,
-                errorCode: $e->member ? 'member_credit_cap' : 'credits_exhausted',
+                errorCode: $e->member ? 'member_credits_exhausted' : 'credits_exhausted',
                 previous: $e,
             );
         } catch (MirrorSandboxExpiredException $e) {

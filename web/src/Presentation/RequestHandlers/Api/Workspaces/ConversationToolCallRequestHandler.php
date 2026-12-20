@@ -83,9 +83,9 @@ class ConversationToolCallRequestHandler extends ConversationApi implements Requ
         } catch (InsufficientCreditsException $e) {
             $this->turns->release($conversation);
             throw new HttpException(
-                message: 'The credit of the company is used up.',
+                message: $e->member ? 'Your credit cap for these 30 days is reached.' : 'The credit of the company is used up.',
                 statusCode: StatusCode::PAYMENT_REQUIRED,
-                errorCode: 'credits_exhausted',
+                errorCode: $e->member ? 'member_credits_exhausted' : 'credits_exhausted',
                 previous: $e,
             );
         } catch (HttpException $e) {

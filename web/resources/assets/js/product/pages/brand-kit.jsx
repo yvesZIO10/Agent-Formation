@@ -6,8 +6,9 @@ import { toast } from 'sonner';
 import {
     ActionMenuButton, EmptyState, Forbidden, LoadError, Loading, PageHeader, SideSubMenuLayout,
 } from '../common';
-import { api, canSeeTeams, cn, humanError, upload, useResource } from '../lib';
+import { api, canManage, canSeeTeams, cn, humanError, upload, useResource } from '../lib';
 import { useSession } from '../shell';
+import { notifyBrandKitUpdated } from '../visuals/use-brand-kit.js';
 import { Button } from '../ui/button';
 import { ColorPicker } from '../ui/color-picker';
 import { Dialog, DialogContent } from '../ui/dialog';
@@ -323,9 +324,10 @@ function BrandSetupModal({ open, onOpenChange, workspaceId, initialTab = 'websit
 export function BrandKitPage() {
     const { workspace, role } = useSession();
     const allowed = canSeeTeams(role);
+    const canEdit = canManage(role);
     const { data, error, loading, reload } = useResource(
         () => (allowed ? api('GET', `/api/workspaces/${workspace.id}/brand-kit`) : null),
-        `brand-kit-${workspace.id}`,
+        `brand-kit-${workspace.id}:${allowed ? '1' : '0'}`,
     );
     const [kit, setKit] = useState(null);
     const [section, setSection] = useState('overview');
@@ -351,12 +353,14 @@ export function BrandKitPage() {
     }
 
     const persist = async (nextKit, successMessage = 'Brand Kit enregistré.') => {
+        if (!canEdit) return;
         setKit(nextKit);
         setSaving(true);
         try {
             const res = await api('PATCH', `/api/workspaces/${workspace.id}/brand-kit`, nextKit);
             if (res?.data) {
                 setKit(res.data);
+                notifyBrandKitUpdated(workspace.id, res.data);
             }
             if (successMessage) {
                 toast.success(successMessage);
@@ -387,6 +391,7 @@ export function BrandKitPage() {
             const res = await upload(`/api/workspaces/${workspace.id}/brand-kit/assets`, form);
             if (res?.data) {
                 setKit(res.data);
+                notifyBrandKitUpdated(workspace.id, res.data);
             }
             toast.success('Visuel ajouté au Brand Kit.');
         } catch (err) {
@@ -527,26 +532,31 @@ export function BrandKitPage() {
                                 Actif dans le studio
                             </Badge>
                         )}
-                        <ActionMenuButton
-                            label="Alimenter la marque"
-                            testId="brand-kit-import-menu"
-                            items={[
-                                {
-                                    key: 'website',
-                                    icon: Globe,
-                                    label: 'Extraire depuis un site web',
-                                    testId: 'brand-kit-import-web-btn',
-                                    onSelect: () => setSetupModal({ open: true, tab: 'website' }),
-                                },
-                                {
-                                    key: 'pdf',
-                                    icon: FileText,
-                                    label: 'Importer une charte graphique (PDF)',
-                                    testId: 'brand-kit-import-pdf-btn',
-                                    onSelect: () => setSetupModal({ open: true, tab: 'pdf' }),
-                                },
-                            ]}
-                        />
+                        {!canEdit && (
+                            <Badge variant="outline">Lecture seule · Administrateur</Badge>
+                        )}
+                        {canEdit && (
+                            <ActionMenuButton
+                                label="Alimenter la marque"
+                                testId="brand-kit-import-menu"
+                                items={[
+                                    {
+                                        key: 'website',
+                                        icon: Globe,
+                                        label: 'Extraire depuis un site web',
+                                        testId: 'brand-kit-import-web-btn',
+                                        onSelect: () => setSetupModal({ open: true, tab: 'website' }),
+                                    },
+                                    {
+                                        key: 'pdf',
+                                        icon: FileText,
+                                        label: 'Importer une charte graphique (PDF)',
+                                        testId: 'brand-kit-import-pdf-btn',
+                                        onSelect: () => setSetupModal({ open: true, tab: 'pdf' }),
+                                    },
+                                ]}
+                            />
+                        )}
                     </>
                 )}
             />
@@ -568,8 +578,8 @@ export function BrandKitPage() {
                             {isEmpty && (
                                 <EmptyState
                                     icon={Sparkles}
-                                    title="Créez votre Brand Kit en quelques secondes"
-                                    action={(
+                                    title={canEdit ? 'Créez votre Brand Kit en quelques secondes' : 'Aucun Brand Kit configuré'}
+                                    action={canEdit ? (
                                         <div className="flex flex-wrap justify-center gap-2">
                                             <Button
                                                 type="button"
@@ -587,9 +597,11 @@ export function BrandKitPage() {
                                                 <FileText />Importer une charte PDF
                                             </Button>
                                         </div>
-                                    )}
+                                    ) : null}
                                 >
-                                    Importez l&apos;adresse de votre site web ou votre charte graphique PDF : DemoBox extrait automatiquement vos couleurs, typographies, logos et votre ton pour toutes vos vidéos et formations.
+                                    {canEdit
+                                        ? 'Importez l\'adresse de votre site web ou votre charte graphique PDF : DemoBox extrait automatiquement vos couleurs, typographies, logos et votre ton pour toutes vos vidéos et formations.'
+                                        : 'Demandez à un administrateur ou au propriétaire de configurer le Brand Kit de votre organisation.'}
                                 </EmptyState>
                             )}
 
@@ -712,9 +724,11 @@ export function BrandKitPage() {
                                         <h2 className="text-base font-semibold text-label-1">Liens web</h2>
                                         <p className="mt-1 text-sm text-muted-foreground">Site vitrine, pages produit, centre d&apos;aide ou documentation publique.</p>
                                     </div>
-                                    <Button type="button" size="sm" variant="outline" onClick={() => setSetupModal({ open: true, tab: 'website' })}>
-                                        <Plus />Ajouter un site
-                                    </Button>
+                                    {canEdit && (
+                                        <Button type="button" size="sm" variant="outline" onClick={() => setSetupModal({ open: true, tab: 'website' })}>
+                                            <Plus />Ajouter un site
+                                        </Button>
+                                    )}
                                 </div>
                                 {current.sources.links.length === 0 ? (
                                     <p className="mt-4 text-sm text-label-3">Aucun lien web ajouté pour le moment.</p>
@@ -735,16 +749,18 @@ export function BrandKitPage() {
                                                         <ExternalLink className="size-3 shrink-0" />
                                                     </a>
                                                 </div>
-                                                <IconButton
-                                                    size="sm"
-                                                    label="Supprimer ce lien"
-                                                    onClick={() => persist({
-                                                        ...current,
-                                                        sources: { ...current.sources, links: current.sources.links.filter((x) => x.id !== l.id) },
-                                                    }, 'Lien retiré.')}
-                                                >
-                                                    <Trash2 />
-                                                </IconButton>
+                                                {canEdit && (
+                                                    <IconButton
+                                                        size="sm"
+                                                        label="Supprimer ce lien"
+                                                        onClick={() => persist({
+                                                            ...current,
+                                                            sources: { ...current.sources, links: current.sources.links.filter((x) => x.id !== l.id) },
+                                                        }, 'Lien retiré.')}
+                                                    >
+                                                        <Trash2 />
+                                                    </IconButton>
+                                                )}
                                             </li>
                                         ))}
                                     </ul>
@@ -757,9 +773,11 @@ export function BrandKitPage() {
                                         <h2 className="text-base font-semibold text-label-1">Fichiers (chartes graphiques &amp; guides)</h2>
                                         <p className="mt-1 text-sm text-muted-foreground">Charte graphique PDF, guide éditorial, pitch deck ou fiche produit.</p>
                                     </div>
-                                    <Button type="button" size="sm" variant="outline" onClick={() => setSetupModal({ open: true, tab: 'pdf' })}>
-                                        <Plus />Importer un PDF
-                                    </Button>
+                                    {canEdit && (
+                                        <Button type="button" size="sm" variant="outline" onClick={() => setSetupModal({ open: true, tab: 'pdf' })}>
+                                            <Plus />Importer un PDF
+                                        </Button>
+                                    )}
                                 </div>
                                 {current.sources.files.length === 0 ? (
                                     <p className="mt-4 text-sm text-label-3">Aucun fichier importé pour le moment.</p>
@@ -772,16 +790,18 @@ export function BrandKitPage() {
                                                     <span className="truncate font-medium text-label-1">{f.name}</span>
                                                     <span className="shrink-0 text-xs tabular-nums text-label-3">{formatBytes(f.size)}</span>
                                                 </div>
-                                                <IconButton
-                                                    size="sm"
-                                                    label="Supprimer ce fichier"
-                                                    onClick={() => persist({
-                                                        ...current,
-                                                        sources: { ...current.sources, files: current.sources.files.filter((x) => x.id !== f.id) },
-                                                    }, 'Fichier retiré.')}
-                                                >
-                                                    <Trash2 />
-                                                </IconButton>
+                                                {canEdit && (
+                                                    <IconButton
+                                                        size="sm"
+                                                        label="Supprimer ce fichier"
+                                                        onClick={() => persist({
+                                                            ...current,
+                                                            sources: { ...current.sources, files: current.sources.files.filter((x) => x.id !== f.id) },
+                                                        }, 'Fichier retiré.')}
+                                                    >
+                                                        <Trash2 />
+                                                    </IconButton>
+                                                )}
                                             </li>
                                         ))}
                                     </ul>
@@ -797,9 +817,11 @@ export function BrandKitPage() {
                                     <h2 className="text-base font-semibold text-label-1">Logos</h2>
                                     <p className="mt-1 text-sm text-muted-foreground">Versions principales, icônes et déclinaisons de votre logo.</p>
                                 </div>
-                                <Button type="button" size="sm" variant="outline" busy={uploadingCat === 'logos'} onClick={() => triggerUploadAsset('logos')}>
-                                    <Upload />Ajouter un logo
-                                </Button>
+                                {canEdit && (
+                                    <Button type="button" size="sm" variant="outline" busy={uploadingCat === 'logos'} onClick={() => triggerUploadAsset('logos')}>
+                                        <Upload />Ajouter un logo
+                                    </Button>
+                                )}
                             </div>
                             {current.logos.length === 0 ? (
                                 <p className="mt-5 text-sm text-label-3">Aucun logo importé. Importez un PNG/SVG ou extrayez-le depuis votre site web.</p>
@@ -812,13 +834,15 @@ export function BrandKitPage() {
                                             </div>
                                             <div className="flex items-center justify-between gap-2 border-t border-hairline px-3 py-2">
                                                 <span className="truncate text-xs font-medium text-label-1">{logo.name}</span>
-                                                <IconButton
-                                                    size="sm"
-                                                    label="Retirer ce logo"
-                                                    onClick={() => persist({ ...current, logos: current.logos.filter((x) => x.id !== logo.id) }, 'Logo retiré.')}
-                                                >
-                                                    <Trash2 />
-                                                </IconButton>
+                                                {canEdit && (
+                                                    <IconButton
+                                                        size="sm"
+                                                        label="Retirer ce logo"
+                                                        onClick={() => persist({ ...current, logos: current.logos.filter((x) => x.id !== logo.id) }, 'Logo retiré.')}
+                                                    >
+                                                        <Trash2 />
+                                                    </IconButton>
+                                                )}
                                             </div>
                                         </div>
                                     ))}
@@ -846,51 +870,55 @@ export function BrandKitPage() {
                                                         {c.hex} · <span className="font-sans normal-case">{COLOR_ROLES.find((r) => r.value === c.role)?.label || c.role}</span>
                                                     </p>
                                                 </div>
-                                                <IconButton
-                                                    size="sm"
-                                                    label="Supprimer cette couleur"
-                                                    onClick={() => persist({ ...current, colors: current.colors.filter((x) => x.id !== c.id) }, 'Couleur retirée.')}
-                                                >
-                                                    <Trash2 />
-                                                </IconButton>
+                                                {canEdit && (
+                                                    <IconButton
+                                                        size="sm"
+                                                        label="Supprimer cette couleur"
+                                                        onClick={() => persist({ ...current, colors: current.colors.filter((x) => x.id !== c.id) }, 'Couleur retirée.')}
+                                                    >
+                                                        <Trash2 />
+                                                    </IconButton>
+                                                )}
                                             </div>
                                         </div>
                                     ))}
                                 </div>
                             )}
 
-                            <form onSubmit={addColor} className="grid gap-3 border-t border-hairline pt-5 sm:grid-cols-[auto_1fr_150px_auto] sm:items-end">
-                                <div className="grid gap-1.5">
-                                    <Label htmlFor="bk-color-picker">Teinte</Label>
-                                    <ColorPicker
-                                        id="bk-color-picker"
-                                        value={newColor.hex}
-                                        onChange={(hex) => setNewColor((p) => ({ ...p, hex }))}
-                                        aria-label="Choisir une teinte"
-                                    />
-                                </div>
-                                <div className="grid gap-1.5">
-                                    <Label htmlFor="bk-color-name">Nom</Label>
-                                    <Input
-                                        id="bk-color-name"
-                                        value={newColor.name}
-                                        onChange={(e) => setNewColor((p) => ({ ...p, name: e.target.value }))}
-                                        placeholder="Ex. Bleu encre"
-                                    />
-                                </div>
-                                <div className="grid gap-1.5">
-                                    <Label htmlFor="bk-color-role">Rôle</Label>
-                                    <Select
-                                        id="bk-color-role"
-                                        value={newColor.role}
-                                        onValueChange={(v) => setNewColor((p) => ({ ...p, role: v }))}
-                                        options={COLOR_ROLES}
-                                    />
-                                </div>
-                                <Button type="submit" busy={saving}>
-                                    <Plus />Ajouter
-                                </Button>
-                            </form>
+                            {canEdit && (
+                                <form onSubmit={addColor} className="grid gap-3 border-t border-hairline pt-5 sm:grid-cols-[auto_1fr_150px_auto] sm:items-end">
+                                    <div className="grid gap-1.5">
+                                        <Label htmlFor="bk-color-picker">Teinte</Label>
+                                        <ColorPicker
+                                            id="bk-color-picker"
+                                            value={newColor.hex}
+                                            onChange={(hex) => setNewColor((p) => ({ ...p, hex }))}
+                                            aria-label="Choisir une teinte"
+                                        />
+                                    </div>
+                                    <div className="grid gap-1.5">
+                                        <Label htmlFor="bk-color-name">Nom</Label>
+                                        <Input
+                                            id="bk-color-name"
+                                            value={newColor.name}
+                                            onChange={(e) => setNewColor((p) => ({ ...p, name: e.target.value }))}
+                                            placeholder="Ex. Bleu encre"
+                                        />
+                                    </div>
+                                    <div className="grid gap-1.5">
+                                        <Label htmlFor="bk-color-role">Rôle</Label>
+                                        <Select
+                                            id="bk-color-role"
+                                            value={newColor.role}
+                                            onValueChange={(v) => setNewColor((p) => ({ ...p, role: v }))}
+                                            options={COLOR_ROLES}
+                                        />
+                                    </div>
+                                    <Button type="submit" busy={saving}>
+                                        <Plus />Ajouter
+                                    </Button>
+                                </form>
+                            )}
                         </Card>
                     )}
 
@@ -912,41 +940,45 @@ export function BrandKitPage() {
                                                     Aa Bb Cc — Formez vos équipes avec des vidéos toujours à jour.
                                                 </p>
                                             </div>
-                                            <IconButton
-                                                size="sm"
-                                                label="Supprimer cette police"
-                                                onClick={() => persist({ ...current, fonts: current.fonts.filter((x) => x.id !== f.id) }, 'Typographie retirée.')}
-                                            >
-                                                <Trash2 />
-                                            </IconButton>
+                                            {canEdit && (
+                                                <IconButton
+                                                    size="sm"
+                                                    label="Supprimer cette police"
+                                                    onClick={() => persist({ ...current, fonts: current.fonts.filter((x) => x.id !== f.id) }, 'Typographie retirée.')}
+                                                >
+                                                    <Trash2 />
+                                                </IconButton>
+                                            )}
                                         </li>
                                     ))}
                                 </ul>
                             )}
 
-                            <form onSubmit={addFont} className="grid gap-3 border-t border-hairline pt-5 sm:grid-cols-[1fr_180px_auto] sm:items-end">
-                                <div className="grid gap-1.5">
-                                    <Label htmlFor="bk-font-family">Famille de police</Label>
-                                    <Input
-                                        id="bk-font-family"
-                                        value={newFont.family}
-                                        onChange={(e) => setNewFont((p) => ({ ...p, family: e.target.value }))}
-                                        placeholder="Ex. Inter, Source Serif 4, Instrument Serif…"
-                                    />
-                                </div>
-                                <div className="grid gap-1.5">
-                                    <Label htmlFor="bk-font-role">Usage</Label>
-                                    <Select
-                                        id="bk-font-role"
-                                        value={newFont.role}
-                                        onValueChange={(v) => setNewFont((p) => ({ ...p, role: v }))}
-                                        options={FONT_ROLES}
-                                    />
-                                </div>
-                                <Button type="submit" busy={saving}>
-                                    <Plus />Ajouter
-                                </Button>
-                            </form>
+                            {canEdit && (
+                                <form onSubmit={addFont} className="grid gap-3 border-t border-hairline pt-5 sm:grid-cols-[1fr_180px_auto] sm:items-end">
+                                    <div className="grid gap-1.5">
+                                        <Label htmlFor="bk-font-family">Famille de police</Label>
+                                        <Input
+                                            id="bk-font-family"
+                                            value={newFont.family}
+                                            onChange={(e) => setNewFont((p) => ({ ...p, family: e.target.value }))}
+                                            placeholder="Ex. Inter, Source Serif 4, Instrument Serif…"
+                                        />
+                                    </div>
+                                    <div className="grid gap-1.5">
+                                        <Label htmlFor="bk-font-role">Usage</Label>
+                                        <Select
+                                            id="bk-font-role"
+                                            value={newFont.role}
+                                            onValueChange={(v) => setNewFont((p) => ({ ...p, role: v }))}
+                                            options={FONT_ROLES}
+                                        />
+                                    </div>
+                                    <Button type="submit" busy={saving}>
+                                        <Plus />Ajouter
+                                    </Button>
+                                </form>
+                            )}
                         </Card>
                     )}
 
@@ -957,9 +989,11 @@ export function BrandKitPage() {
                                     <h2 className="text-base font-semibold text-label-1">{ASSET_META[section].title}</h2>
                                     <p className="mt-1 text-sm text-muted-foreground">{ASSET_META[section].hint}</p>
                                 </div>
-                                <Button type="button" size="sm" variant="outline" busy={uploadingCat === section} onClick={() => triggerUploadAsset(section)}>
-                                    <Upload />Importer une image
-                                </Button>
+                                {canEdit && (
+                                    <Button type="button" size="sm" variant="outline" busy={uploadingCat === section} onClick={() => triggerUploadAsset(section)}>
+                                        <Upload />Importer une image
+                                    </Button>
+                                )}
                             </div>
                             {(current.assets[section] || []).length === 0 ? (
                                 <p className="mt-5 text-sm text-label-3">Aucun visuel dans cette catégorie pour le moment.</p>
@@ -972,19 +1006,21 @@ export function BrandKitPage() {
                                             </div>
                                             <div className="flex items-center justify-between gap-2 border-t border-hairline px-3 py-2">
                                                 <span className="truncate text-xs font-medium text-label-1">{img.name}</span>
-                                                <IconButton
-                                                    size="sm"
-                                                    label="Supprimer cette image"
-                                                    onClick={() => persist({
-                                                        ...current,
-                                                        assets: {
-                                                            ...current.assets,
-                                                            [section]: current.assets[section].filter((x) => x.id !== img.id),
-                                                        },
-                                                    }, 'Visuel retiré.')}
-                                                >
-                                                    <Trash2 />
-                                                </IconButton>
+                                                {canEdit && (
+                                                    <IconButton
+                                                        size="sm"
+                                                        label="Supprimer cette image"
+                                                        onClick={() => persist({
+                                                            ...current,
+                                                            assets: {
+                                                                ...current.assets,
+                                                                [section]: current.assets[section].filter((x) => x.id !== img.id),
+                                                            },
+                                                        }, 'Visuel retiré.')}
+                                                    >
+                                                        <Trash2 />
+                                                    </IconButton>
+                                                )}
                                             </div>
                                         </div>
                                     ))}
@@ -1005,8 +1041,9 @@ export function BrandKitPage() {
                                     <Textarea
                                         id="bk-summary"
                                         rows={3}
+                                        readOnly={!canEdit}
                                         value={current.messaging.summary}
-                                        onChange={(e) => setKit({ ...current, messaging: { ...current.messaging, summary: e.target.value } })}
+                                        onChange={(e) => canEdit && setKit({ ...current, messaging: { ...current.messaging, summary: e.target.value } })}
                                         placeholder="En 1 à 2 phrases, ce que fait votre marque et ce qui la distingue…"
                                     />
                                 </div>
@@ -1015,8 +1052,9 @@ export function BrandKitPage() {
                                     <Textarea
                                         id="bk-voice"
                                         rows={4}
+                                        readOnly={!canEdit}
                                         value={current.messaging.voice}
-                                        onChange={(e) => setKit({ ...current, messaging: { ...current.messaging, voice: e.target.value } })}
+                                        onChange={(e) => canEdit && setKit({ ...current, messaging: { ...current.messaging, voice: e.target.value } })}
                                         placeholder="Ex. Clair, concret, orienté terrain ; phrases courtes et verbes d'action…"
                                     />
                                 </div>
@@ -1024,16 +1062,19 @@ export function BrandKitPage() {
                                     <Label htmlFor="bk-audience">Audience cible</Label>
                                     <Input
                                         id="bk-audience"
+                                        readOnly={!canEdit}
                                         value={current.messaging.audience}
-                                        onChange={(e) => setKit({ ...current, messaging: { ...current.messaging, audience: e.target.value } })}
+                                        onChange={(e) => canEdit && setKit({ ...current, messaging: { ...current.messaging, audience: e.target.value } })}
                                         placeholder="Ex. Équipes opérations, responsables formation et PME francophones…"
                                     />
                                 </div>
-                                <div className="flex justify-end">
-                                    <Button type="button" busy={saving} onClick={() => persist(current, 'Voix de marque enregistrée.')}>
-                                        Enregistrer
-                                    </Button>
-                                </div>
+                                {canEdit && (
+                                    <div className="flex justify-end">
+                                        <Button type="button" busy={saving} onClick={() => persist(current, 'Voix de marque enregistrée.')}>
+                                            Enregistrer
+                                        </Button>
+                                    </div>
+                                )}
                             </Card>
 
                             <Card className="grid gap-4 p-5 sm:p-6">
@@ -1050,36 +1091,40 @@ export function BrandKitPage() {
                                                     <span className="mx-2 text-label-4">→</span>
                                                     <span className="text-label-2">{p.phonetic}</span>
                                                 </span>
-                                                <IconButton
-                                                    size="sm"
-                                                    label="Retirer cette prononciation"
-                                                    onClick={() => persist({
-                                                        ...current,
-                                                        messaging: {
-                                                            ...current.messaging,
-                                                            pronunciations: current.messaging.pronunciations.filter((_, i) => i !== idx),
-                                                        },
-                                                    }, 'Prononciation retirée.')}
-                                                >
-                                                    <X />
-                                                </IconButton>
+                                                {canEdit && (
+                                                    <IconButton
+                                                        size="sm"
+                                                        label="Retirer cette prononciation"
+                                                        onClick={() => persist({
+                                                            ...current,
+                                                            messaging: {
+                                                                ...current.messaging,
+                                                                pronunciations: current.messaging.pronunciations.filter((_, i) => i !== idx),
+                                                            },
+                                                        }, 'Prononciation retirée.')}
+                                                    >
+                                                        <X />
+                                                    </IconButton>
+                                                )}
                                             </li>
                                         ))}
                                     </ul>
                                 )}
-                                <form onSubmit={addPronunciation} className="grid gap-2 sm:grid-cols-[180px_1fr_auto]">
-                                    <Input
-                                        value={newPron.term}
-                                        onChange={(e) => setNewPron((p) => ({ ...p, term: e.target.value }))}
-                                        placeholder="Terme (ex. DemoBox)"
-                                    />
-                                    <Input
-                                        value={newPron.phonetic}
-                                        onChange={(e) => setNewPron((p) => ({ ...p, phonetic: e.target.value }))}
-                                        placeholder="Prononciation (ex. Démo-Box)"
-                                    />
-                                    <Button type="submit" variant="outline">Ajouter</Button>
-                                </form>
+                                {canEdit && (
+                                    <form onSubmit={addPronunciation} className="grid gap-2 sm:grid-cols-[180px_1fr_auto]">
+                                        <Input
+                                            value={newPron.term}
+                                            onChange={(e) => setNewPron((p) => ({ ...p, term: e.target.value }))}
+                                            placeholder="Terme (ex. DemoBox)"
+                                        />
+                                        <Input
+                                            value={newPron.phonetic}
+                                            onChange={(e) => setNewPron((p) => ({ ...p, phonetic: e.target.value }))}
+                                            placeholder="Prononciation (ex. Démo-Box)"
+                                        />
+                                        <Button type="submit" variant="outline">Ajouter</Button>
+                                    </form>
+                                )}
                             </Card>
                         </div>
                     )}
@@ -1094,27 +1139,31 @@ export function BrandKitPage() {
                                 {current.messaging.tones.map((t) => (
                                     <Badge key={t} variant="outline" className="gap-1.5 py-1 pr-1.5 pl-2.5 text-xs text-label-1">
                                         <span>{t}</span>
-                                        <button
-                                            type="button"
-                                            aria-label={`Retirer ${t}`}
-                                            onClick={() => persist({
-                                                ...current,
-                                                messaging: { ...current.messaging, tones: current.messaging.tones.filter((x) => x !== t) },
-                                            }, 'Ton retiré.')}
-                                            className="rounded-sm text-label-3 transition-colors hover:text-destructive"
-                                        >
-                                            <X className="size-3.5" />
-                                        </button>
+                                        {canEdit && (
+                                            <button
+                                                type="button"
+                                                aria-label={`Retirer ${t}`}
+                                                onClick={() => persist({
+                                                    ...current,
+                                                    messaging: { ...current.messaging, tones: current.messaging.tones.filter((x) => x !== t) },
+                                                }, 'Ton retiré.')}
+                                                className="rounded-sm text-label-3 transition-colors hover:text-destructive"
+                                            >
+                                                <X className="size-3.5" />
+                                            </button>
+                                        )}
                                     </Badge>
                                 ))}
                                 {current.messaging.tones.length === 0 && (
                                     <p className="text-sm text-label-3">Aucun ton défini (ex. Clair, Pédagogue, Direct, Chaleureux).</p>
                                 )}
                             </div>
-                            <form onSubmit={addTone} className="flex max-w-md gap-2">
-                                <Input value={newTone} onChange={(e) => setNewTone(e.target.value)} placeholder="Ajouter un ton (ex. Expert, Direct…)" />
-                                <Button type="submit">Ajouter</Button>
-                            </form>
+                            {canEdit && (
+                                <form onSubmit={addTone} className="flex max-w-md gap-2">
+                                    <Input value={newTone} onChange={(e) => setNewTone(e.target.value)} placeholder="Ajouter un ton (ex. Expert, Direct…)" />
+                                    <Button type="submit">Ajouter</Button>
+                                </form>
+                            )}
                         </Card>
                     )}
 
@@ -1132,46 +1181,50 @@ export function BrandKitPage() {
                                                 <p className="text-sm font-medium text-label-1">{el.label}</p>
                                                 <p className="mt-0.5 whitespace-pre-line text-sm text-label-2">{el.value}</p>
                                             </div>
-                                            <IconButton
-                                                size="sm"
-                                                label="Supprimer cette règle"
-                                                onClick={() => persist({
-                                                    ...current,
-                                                    custom_elements: current.custom_elements.filter((x) => x.id !== el.id),
-                                                }, 'Élément retiré.')}
-                                            >
-                                                <Trash2 />
-                                            </IconButton>
+                                            {canEdit && (
+                                                <IconButton
+                                                    size="sm"
+                                                    label="Supprimer cette règle"
+                                                    onClick={() => persist({
+                                                        ...current,
+                                                        custom_elements: current.custom_elements.filter((x) => x.id !== el.id),
+                                                    }, 'Élément retiré.')}
+                                                >
+                                                    <Trash2 />
+                                                </IconButton>
+                                            )}
                                         </li>
                                     ))}
                                 </ul>
                             )}
-                            <form onSubmit={addCustom} className="grid gap-3 border-t border-hairline pt-5">
-                                <div className="grid gap-1.5">
-                                    <Label htmlFor="bk-custom-label">Titre</Label>
-                                    <Input
-                                        id="bk-custom-label"
-                                        value={newCustom.label}
-                                        onChange={(e) => setNewCustom((p) => ({ ...p, label: e.target.value }))}
-                                        placeholder="Ex. Slogan, Mots interdits, Signature de fin…"
-                                    />
-                                </div>
-                                <div className="grid gap-1.5">
-                                    <Label htmlFor="bk-custom-value">Consigne</Label>
-                                    <Textarea
-                                        id="bk-custom-value"
-                                        rows={3}
-                                        value={newCustom.value}
-                                        onChange={(e) => setNewCustom((p) => ({ ...p, value: e.target.value }))}
-                                        placeholder="Contenu ou règle éditoriale à respecter…"
-                                    />
-                                </div>
-                                <div className="flex justify-end">
-                                    <Button type="submit" busy={saving}>
-                                        <Plus />Ajouter cet élément
-                                    </Button>
-                                </div>
-                            </form>
+                            {canEdit && (
+                                <form onSubmit={addCustom} className="grid gap-3 border-t border-hairline pt-5">
+                                    <div className="grid gap-1.5">
+                                        <Label htmlFor="bk-custom-label">Titre</Label>
+                                        <Input
+                                            id="bk-custom-label"
+                                            value={newCustom.label}
+                                            onChange={(e) => setNewCustom((p) => ({ ...p, label: e.target.value }))}
+                                            placeholder="Ex. Slogan, Mots interdits, Signature de fin…"
+                                        />
+                                    </div>
+                                    <div className="grid gap-1.5">
+                                        <Label htmlFor="bk-custom-value">Consigne</Label>
+                                        <Textarea
+                                            id="bk-custom-value"
+                                            rows={3}
+                                            value={newCustom.value}
+                                            onChange={(e) => setNewCustom((p) => ({ ...p, value: e.target.value }))}
+                                            placeholder="Contenu ou règle éditoriale à respecter…"
+                                        />
+                                    </div>
+                                    <div className="flex justify-end">
+                                        <Button type="submit" busy={saving}>
+                                            <Plus />Ajouter cet élément
+                                        </Button>
+                                    </div>
+                                </form>
+                            )}
                         </Card>
                     )}
                 </SideSubMenuLayout>
@@ -1184,6 +1237,7 @@ export function BrandKitPage() {
                 initialTab={setupModal.tab}
                 onExtracted={(nextKit) => {
                     setKit(nextKit);
+                    notifyBrandKitUpdated(workspace.id, nextKit);
                     setSection('overview');
                 }}
             />

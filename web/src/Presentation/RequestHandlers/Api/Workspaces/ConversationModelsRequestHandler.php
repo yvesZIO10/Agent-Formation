@@ -13,7 +13,6 @@ use Presentation\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use Shared\Domain\ProviderNames;
 
 /**
  * The models the plan of the company offers to its conversation, with their
@@ -35,11 +34,10 @@ class ConversationModelsRequestHandler extends ConversationApi implements Reques
 
         $data = [];
         foreach ($models as $index => $m) {
-            $desc = $m->getDescription();
             $data[] = [
                 'key' => AiModels::publicKey($m),
                 'name' => AiModels::publicLabel($m, $index + 1),
-                'description' => $desc !== null && trim($desc) !== '' ? ProviderNames::hide($desc) : null,
+                'description' => AiModels::publicDescription($m),
                 'efforts' => $m->getEfforts(),
                 'default_effort' => $m->getDefaultEffort(),
             ];

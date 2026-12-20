@@ -50,10 +50,10 @@ class Assignments
      * @param list<TeamEntity>|null $teams
      * @return list<array<string,mixed>>
      */
-    public function all(?array $teams = null): array
+    public function all(?array $teams = null, bool $withEmails = false): array
     {
         return array_values(array_map(
-            fn(AssignmentEntity $a): array => $this->view($a),
+            fn(AssignmentEntity $a): array => $this->view($a, $withEmails),
             array_filter($this->assignments(), fn(AssignmentEntity $a): bool => $this->within($a, $teams)),
         ));
     }
@@ -126,7 +126,7 @@ class Assignments
      * @param list<TeamEntity>|null $teams
      * @return array<string,mixed>
      */
-    public function create(WorkspaceEntity $workspace, UserEntity $by, array $input, ?array $teams = null): array
+    public function create(WorkspaceEntity $workspace, UserEntity $by, array $input, ?array $teams = null, bool $withEmails = false): array
     {
         $item = $this->itemOf($workspace, $input);
         $to = match ($input['target'] ?? null) {
@@ -152,20 +152,20 @@ class Assignments
             $this->tell($assignment, $user);
         }
 
-        return $this->view($assignment);
+        return $this->view($assignment, $withEmails);
     }
 
     /**
      * @param array<string,mixed> $input
      * @return array<string,mixed>
      */
-    public function edit(AssignmentEntity $assignment, array $input): array
+    public function edit(AssignmentEntity $assignment, array $input, bool $withEmails = false): array
     {
         [$dueOn, $mandatory] = $this->planOf($input + ['due_on' => $assignment->getDueOn()?->format('Y-m-d'), 'mandatory' => $assignment->isMandatory()]);
         $assignment->plan($dueOn, $mandatory);
         $this->em->flush();
 
-        return $this->view($assignment);
+        return $this->view($assignment, $withEmails);
     }
 
     /** Withdrawn: it leaves « To do »; what was learnt stays. */
@@ -248,7 +248,7 @@ class Assignments
     }
 
     /** @return array<string,mixed> */
-    public function view(AssignmentEntity $assignment): array
+    public function view(AssignmentEntity $assignment, bool $withEmails = false): array
     {
         $item = $assignment->getItem();
         $user = $assignment->getUser();
@@ -263,7 +263,7 @@ class Assignments
                 'status' => $item->getStatus(),
             ],
             'target' => $assignment->getTarget(),
-            'user' => $user === null ? null : ['id' => (string) $user->getId(), 'name' => $this->nameOf($user), 'email' => $user->getEmail()?->value],
+            'user' => $user === null ? null : ['id' => (string) $user->getId(), 'name' => $this->nameOf($user), 'email' => $withEmails ? $user->getEmail()?->value : null],
             'team' => $team === null ? null : ['id' => (string) $team->getId(), 'name' => $team->getName()->value],
             'due_on' => $assignment->getDueOn()?->format('Y-m-d'),
             'mandatory' => $assignment->isMandatory(),

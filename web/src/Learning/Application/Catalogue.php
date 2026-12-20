@@ -439,7 +439,7 @@ class Catalogue
     {
         return (bool) $this->em->getConnection()->fetchOne(
             // Its owner, or a member.
-            'SELECT 1 FROM workspace w WHERE w.id = ? AND (w.owner_id = ? OR EXISTS (SELECT 1 FROM workspace_membership m WHERE m.workspace_id = w.id AND m.user_id = ?))',
+            "SELECT 1 FROM workspace w WHERE w.id = ? AND (w.owner_id = ? OR EXISTS (SELECT 1 FROM workspace_membership m WHERE m.workspace_id = w.id AND m.user_id = ? AND m.status = 'active'))",
             [$course->getWorkspace()->getId()->getValue()->getBytes(), $user->getId()->getValue()->getBytes(), $user->getId()->getValue()->getBytes()],
             [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY],
         );

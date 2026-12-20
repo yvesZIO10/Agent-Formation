@@ -2,11 +2,11 @@ import { createContext, Suspense, useCallback, useContext, useEffect, useRef, us
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-    Award, Banknote, Bell, BookMarked, BookOpen, BookOpenText, Building2, ChartNoAxesColumn, Check, ChevronRight, ChevronsUpDown, ClipboardList, CreditCard, Equal, Folder, FolderPlus, GraduationCap, House, LibraryBig, Lightbulb, LogOut, Mail, MonitorSmartphone, MoreHorizontal, Palette, PanelLeft, Pencil, Pin, PinOff, Plus, Radio, Route as RouteIcon, Search, Settings, ShieldCheck, ShoppingBag, Sparkles, Trash2, UserRound, Users, UsersRound, X,
+    Award, Banknote, Bell, BookMarked, BookOpen, BookOpenText, Building2, ChartNoAxesColumn, Check, ChevronRight, ChevronsUpDown, ClipboardList, CreditCard, Equal, Folder, FolderPlus, Gauge, GraduationCap, House, LibraryBig, Lightbulb, Lock, LogOut, Mail, MonitorSmartphone, MoreHorizontal, Palette, PanelLeft, Pencil, Pin, PinOff, Plus, Radio, Route as RouteIcon, Search, Settings, ShieldCheck, ShoppingBag, Sparkles, Trash2, UserRound, Users, UsersRound, X,
 } from 'lucide-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
-import { api, boot, canFollow, canManage, canSeeTeams, cn, fetchAccount, humanError, roleLabels, useResource } from './lib';
+import { CREDITS_EXHAUSTED, CREDITS_UPDATED, CREDITS_UPDATED_STORAGE_KEY, VIEW_KEY, api, boot, canFollow, canManage, canSeeTeams, clearActiveView, cn, fetchAccount, getActiveView, humanError, roleLabels, setActiveView, useResource } from './lib';
 import { MemoryDialog, SearchPalette } from './pages/ChatModals';
 import { configurationTabs } from './pages/configuration';
 import { VoiceProvider } from './pages/VoiceMode.jsx';
@@ -58,6 +58,7 @@ const remembered = (key, fallback) => {
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
 export const logout = async () => {
+    clearActiveView();
     await api('POST', '/logout').catch(() => {});
     window.location.href = '/login';
 };
@@ -91,8 +92,6 @@ function Brand({ workspace }) {
  * (what it creates, follows and runs) and the learner (what one follows). Each shows only its own entries; a person
  * switches between those open to them at the top of the menu. The platform is the administration, under /admin.
  */
-const VIEW_KEY = 'demobox.view';
-
 export function viewsOf(user, role, leads) {
     return [
         user?.role === 'admin' && { key: 'platform', label: __('Administration'), hint: 'La plateforme : abonnements, entreprises, marché', icon: ShieldCheck, to: '/admin' },
@@ -102,18 +101,28 @@ export function viewsOf(user, role, leads) {
 }
 
 /** The menu of a view, in groups. Home and My account are in both. */
-function navigation(role, leads, view) {
+function navigation(role, leads, view, isPersonal = false) {
     const home = { entries: [{ to: '/app', label: __('Home'), icon: House, end: true }] };
+    if (isPersonal) {
+        return [
+            home,
+            { entries: [
+                { to: '/app/certificates', label: __('My certificates'), icon: Award, end: true },
+                { to: '/formations/mes-achats', label: __('My purchases'), icon: ShoppingBag },
+            ] },
+        ];
+    }
     const groups = view === 'learner' ? [
         { entries: [
             ...home.entries,
             // The assistant of the learners, for every member (lot 7, PR 2).
-            { to: '/app/assistant', label: __('Assistant'), icon: Sparkles },
+            { to: '/app/assistant', label: __('Assistant'), icon: Sparkles, feature: 'learner_assistant' },
         ] },
         { entries: [
             { to: '/app/catalogue', label: __('Catalogue'), icon: BookOpen },
             { to: '/app/my-courses', label: __('My courses'), icon: BookMarked },
-            { to: '/app/sops', label: __('Internal processes (SOP)'), icon: ClipboardList },
+            { to: '/app/live-agents', label: __('Live agents'), icon: Radio, feature: 'live_agents' },
+            { to: '/app/knowledge', label: __('Knowledge Base'), icon: BookOpenText, match: ['/app/knowledge', '/app/sops'], feature: 'knowledge_base' },
             { to: '/app/certificates', label: __('My certificates'), icon: Award, end: true },
             // What one bought on the market place, outside the company (lot 6, palier 6, PR 3).
             { to: '/formations/mes-achats', label: __('My purchases'), icon: ShoppingBag },
@@ -127,11 +136,11 @@ function navigation(role, leads, view) {
         ] },
     ] : [
         { title: __('Create'), entries: [
-            canSeeTeams(role) && { to: '/app/courses', label: __('Courses'), icon: GraduationCap },
-            canSeeTeams(role) && { to: '/app/webinars', label: __('Live agents'), icon: Radio, match: ['/app/webinars', '/app/demos'] },
-            canSeeTeams(role) && { to: '/app/paths', label: __('Paths'), icon: RouteIcon },
-            canSeeTeams(role) && { to: '/app/knowledge', label: __('Knowledge Base'), icon: BookOpenText },
-            canSeeTeams(role) && { to: '/app/brand-kit', label: __('Brand Kit'), icon: Palette },
+            canSeeTeams(role) && { to: '/app/courses', label: __('Courses'), icon: GraduationCap, feature: 'courses' },
+            canSeeTeams(role) && { to: '/app/webinars', label: __('Live agents'), icon: Radio, match: ['/app/webinars', '/app/demos'], feature: 'live_agents' },
+            canSeeTeams(role) && { to: '/app/paths', label: __('Paths'), icon: RouteIcon, feature: 'paths' },
+            canSeeTeams(role) && { to: '/app/knowledge', label: __('Knowledge Base'), icon: BookOpenText, feature: 'knowledge_base' },
+            canSeeTeams(role) && { to: '/app/brand-kit', label: __('Brand Kit'), icon: Palette, feature: 'brand_kit' },
             canSeeTeams(role) && { to: '/app/library', label: __('Library'), icon: LibraryBig },
             canSeeTeams(role) && { to: '/app/inspiration', label: __('Inspiration'), icon: Lightbulb },
         ] },
@@ -160,29 +169,58 @@ function routedView(pathname, role, leads, keys) {
     ].some(under)) ?? null;
 }
 
-/** The view shown: the one of the page open, else the last one chosen, else the company's for whoever has it. */
+/** The view shown: once switched to Espace apprenant, stay strictly in learner mode until switched back. */
 export function useView(user, role, leads) {
     const { pathname } = useLocation();
-    const keys = viewsOf(user, role, leads).map((v) => v.key);
-    const [chosen, setChosen] = useState(() => localStorage.getItem(VIEW_KEY));
-    const routed = pathname.startsWith('/admin') ? 'platform' : routedView(pathname, role, leads, keys);
-    const view = routed ?? (keys.includes(chosen) && chosen !== 'platform' ? chosen : keys.find((k) => k !== 'platform'));
+    const realRole = user?.workspace_role ?? role;
+    const keys = viewsOf(user, realRole, leads).map((v) => v.key);
+    const [chosen, setChosen] = useState(() => getActiveView());
+    const routed = pathname.startsWith('/admin') ? 'platform' : routedView(pathname, realRole, leads, keys);
+
+    let view;
+    if (pathname.startsWith('/admin')) {
+        view = 'platform';
+    } else if (user?.workspace?.is_personal) {
+        view = 'learner';
+    } else if (chosen === 'learner') {
+        view = 'learner';
+    } else if (keys.includes(chosen) && chosen !== 'platform') {
+        view = chosen;
+    } else {
+        view = routed ?? keys.find((k) => k !== 'platform') ?? 'learner';
+    }
+
     useEffect(() => {
-        const heard = () => setChosen(localStorage.getItem(VIEW_KEY));
+        const heard = () => setChosen(getActiveView());
+        const onStorage = (e) => {
+            if (!e.key || e.key === VIEW_KEY) heard();
+        };
         window.addEventListener(VIEW_KEY, heard);
-        return () => window.removeEventListener(VIEW_KEY, heard);
+        window.addEventListener('storage', onStorage);
+        return () => {
+            window.removeEventListener(VIEW_KEY, heard);
+            window.removeEventListener('storage', onStorage);
+        };
     }, []);
-    const choose = useCallback((key) => {
-        if (key !== 'platform') {
-            localStorage.setItem(VIEW_KEY, key);
-            window.dispatchEvent(new Event(VIEW_KEY));
-        }
-    }, []);
+
+    // Keep the SSR/middleware cookie aligned with the active view without overwriting
+    // the user's explicit localStorage preference when temporarily forced by a personal
+    // workspace or a learner-only company.
     useEffect(() => {
-        if (routed && routed !== 'platform' && routed !== chosen) {
-            choose(routed);
+        if (!user) return;
+        if (view === 'learner' || view === 'company') {
+            try {
+                document.cookie = `demobox_view=${view}; path=/; max-age=31536000; SameSite=Lax`;
+            } catch { /* ignore */ }
         }
-    }, [routed, chosen, choose]);
+    }, [user, view]);
+
+    const choose = useCallback((key) => {
+        if (key === 'learner' || key === 'company') {
+            setActiveView(key);
+        }
+    }, []);
+
     return [view, choose];
 }
 
@@ -233,28 +271,36 @@ export const entry = (active) => cn(
     active ? 'bg-fill-2 font-medium [&_svg]:text-label-1' : 'hover:bg-fill-1',
 );
 
-function Navigation({ role, leads, view, onNavigate }) {
+function Navigation({ role, leads, view, isPersonal, hasFeature, onNavigate }) {
     const { pathname } = useLocation();
     return (
         <nav className="grid grid-cols-1 gap-3" aria-label={__('Main menu')}>
-            {navigation(role, leads, view).map((group, index, groups) => {
+            {navigation(role, leads, view, isPersonal).map((group, index, groups) => {
                 // A title only where there are several groups to tell apart.
                 const titled = group.title && groups.filter((g) => g.title).length > 1;
                 return (
                     <div key={group.title ?? index} className="grid grid-cols-1 gap-0.5" role={titled ? 'group' : undefined} aria-label={titled ? group.title : undefined}>
                         {titled && <p className="px-2.5 pb-1 text-[11.5px] font-medium text-label-3" aria-hidden>{group.title}</p>}
-                        {group.entries.map(({ to, label, icon: Icon, end, match }) => (
-                            <NavLink
-                                key={to}
-                                to={to}
-                                end={end}
-                                onClick={onNavigate}
-                                className={({ isActive }) => entry(isActive || Boolean(match?.some((m) => pathname === m || pathname.startsWith(`${m}/`))))}
-                            >
-                                <Icon aria-hidden />
-                                <span className="truncate">{label}</span>
-                            </NavLink>
-                        ))}
+                        {group.entries.map(({ to, label, icon: Icon, end, match, feature }) => {
+                            const locked = Boolean(!isPersonal && feature && hasFeature && !hasFeature(feature));
+                            return (
+                                <NavLink
+                                    key={to}
+                                    to={to}
+                                    end={end}
+                                    onClick={onNavigate}
+                                    data-locked={locked ? 'true' : undefined}
+                                    className={({ isActive }) => cn(
+                                        entry(isActive || Boolean(match?.some((m) => pathname === m || pathname.startsWith(`${m}/`)))),
+                                        locked && 'text-label-3',
+                                    )}
+                                >
+                                    <Icon aria-hidden />
+                                    <span className="truncate">{label}</span>
+                                    {locked && <Lock className="ml-auto !size-3.5 shrink-0 text-label-3" aria-label={__('Included in a higher plan')} />}
+                                </NavLink>
+                            );
+                        })}
                     </div>
                 );
             })}
@@ -664,6 +710,7 @@ function Threads({ onNavigate }) {
 }
 
 function CompanySwitcher({ user, reload }) {
+    const navigate = useNavigate();
     // Each account keeps a private space of its own: only companies show.
     const companies = [...user.workspaces, ...user.owned_workspaces]
         .filter((company, index, all) => !company.is_personal && all.findIndex((c) => c.id === company.id) === index);
@@ -678,8 +725,10 @@ function CompanySwitcher({ user, reload }) {
     }
 
     const choose = async (id) => {
+        clearActiveView();
         await api('POST', '/api/account/workspace', { id });
         await reload();
+        navigate('/app');
     };
 
     return (
@@ -705,7 +754,7 @@ export function UserMenu({ user, role }) {
     const inAdmin = useLocation().pathname.startsWith('/admin');
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger className={cn(entry(false), 'h-11 flex-1 text-left')}>
+            <DropdownMenuTrigger className={cn(entry(false), 'h-11 min-w-0 flex-1 text-left')}>
                 <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
                     {`${user.first_name?.[0] ?? ''}${user.last_name?.[0] ?? ''}`.toUpperCase()}
                 </span>
@@ -716,7 +765,8 @@ export function UserMenu({ user, role }) {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" side="top">
                 <DropdownMenuLabel>{user.email}</DropdownMenuLabel>
-                <DropdownMenuItem asChild><Link to="/app/account"><UserRound />{__('My account')}</Link></DropdownMenuItem>
+                <DropdownMenuItem asChild><Link to="/app/account" className="whitespace-nowrap"><UserRound />{__('My account')}</Link></DropdownMenuItem>
+                <DropdownMenuItem asChild><Link to="/app/account?tab=usage" className="whitespace-nowrap"><Gauge />{__('Usage')}</Link></DropdownMenuItem>
                 {user.role === 'admin' && (
                     <DropdownMenuItem asChild>
                         {inAdmin
@@ -775,6 +825,18 @@ function noticeOf(n) {
     }
     if (n.kind === 'assignment') {
         return [__('To follow: :title', { title: n.title }), n.body ? __('By :date', { date: new Date(`${n.body}T12:00:00`).toLocaleDateString(document.documentElement.lang, { dateStyle: 'long' }) }) : null];
+    }
+    if (n.kind === 'credits_low') {
+        return [__('Low credits: :count left', { count: n.title }), n.body ? __('Next renewal: :date.', { date: day(n.body) }) : __('Recharge from Subscription.')];
+    }
+    if (n.kind === 'credits_exhausted') {
+        return [__('Company credits exhausted'), n.body ? __('Next renewal: :date.', { date: day(n.body) }) : __('Recharge to resume AI and voice actions.')];
+    }
+    if (n.kind === 'credits_request') {
+        return [__('Recharge requested by :name', { name: n.title }), __('Open Subscription to add credits.')];
+    }
+    if (n.kind === 'credits_cap_request') {
+        return [__('Cap raise requested by :name', { name: n.title }), __('Open Subscription to adjust member caps.')];
     }
     return [n.title, n.body];
 }
@@ -882,8 +944,8 @@ function Notifications({ workspace, onNavigate }) {
 }
 
 function SidebarContent({ session, onNavigate, onCollapse }) {
-    const { user, role, leads, reload } = session;
-    const [view, choose] = useView(user, role, leads);
+    const { user, role, realRole, leads, reload } = session;
+    const [view, choose] = useView(user, realRole ?? role, leads);
     const company = view === 'company';
     return (
         <div className="flex h-full flex-col gap-3 px-2 py-3">
@@ -891,16 +953,17 @@ function SidebarContent({ session, onNavigate, onCollapse }) {
                 <Link to="/app" onClick={onNavigate}><Brand workspace={session.workspace} /></Link>
                 {onCollapse && <IconButton label={__('Fold the sidebar')} tooltip="right" shortcut={[isMac ? '⌘' : 'Ctrl', 'B']} onClick={onCollapse}><PanelLeft /></IconButton>}
             </div>
-            <ViewSwitcher user={user} role={role} leads={leads} view={view} choose={choose} onNavigate={onNavigate} />
+            <ViewSwitcher user={user} role={realRole ?? role} leads={leads} view={view} choose={choose} onNavigate={onNavigate} />
             {company && canSeeTeams(role) && <NewConversation onNavigate={onNavigate} />}
             <div className="chat-scroll -mx-2 grid min-h-0 flex-1 grid-cols-1 content-start gap-4 overflow-x-hidden overflow-y-auto px-2">
-                <Navigation role={role} leads={leads} view={view} onNavigate={onNavigate} />
+                <Navigation role={role} leads={leads} view={view} isPersonal={Boolean(session.workspace?.is_personal)} hasFeature={session.hasFeature} onNavigate={onNavigate} />
                 {/* The conversations and their folders, for whoever may hold one: not a learner. */}
                 {company && canSeeTeams(role) && <Threads onNavigate={onNavigate} />}
             </div>
-            <div className="grid gap-1">
+            {/* The bottom of the sidebar keeps to its width: the name is cut short, the buttons stay in sight. */}
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
                 <CompanySwitcher user={user} reload={reload} />
-                <div className="flex items-center gap-1">
+                <div className="flex min-w-0 items-center gap-1">
                     <UserMenu user={user} role={role} />
                     {session.workspace && !session.workspace.is_personal && <Notifications workspace={session.workspace} onNavigate={onNavigate} />}
                     <ThemeToggle />
@@ -926,8 +989,9 @@ export function UnfoldSidebar({ className }) {
 function useThreads(session) {
     const allowed = Boolean(session) && canSeeTeams(session.role) && !session.workspace?.is_personal;
     const base = session ? `/api/workspaces/${session.workspace.id}/conversations` : '';
-    const { data, reload: reloadThreads } = useResource(() => (allowed ? api('GET', `${base}?limit=60`) : null), base);
-    const folders = useResource(() => (allowed ? api('GET', `/api/workspaces/${session.workspace.id}/conversation-folders`) : null), base);
+    const threadKey = `${base}:${allowed ? '1' : '0'}`;
+    const { data, reload: reloadThreads } = useResource(() => (allowed ? api('GET', `${base}?limit=60`) : null), threadKey);
+    const folders = useResource(() => (allowed ? api('GET', `/api/workspaces/${session.workspace.id}/conversation-folders`) : null), threadKey);
     const [extra, setExtra] = useState([]);
     const [nextOffset, setNextOffset] = useState(null);
     const [loadingMore, setLoadingMore] = useState(false);
@@ -1043,18 +1107,46 @@ const clampSidebarWidth = (value) => {
  * sheet on a phone, and the white sheet of content. `sidebar` draws the
  * sidebar's content, given { onNavigate, onCollapse }.
  */
-export function Frame({ sidebar, home, other, bare, wide, brand, children }) {
+export function Frame({ sidebar, home, other, bare, wide, autoCollapse = false, brand, children }) {
     const navigate = useNavigate();
     const [menu, setMenu] = useState(false);
-    const [collapsed, setCollapsed] = useState(() => remembered('sidebar_collapsed', '0') === '1');
+    const [collapsed, setCollapsed] = useState(() => Boolean(autoCollapse) || remembered('sidebar_collapsed', '0') === '1');
     const [sidebarWidth, setSidebarWidth] = useState(() => clampSidebarWidth(remembered('sidebar_width', String(SIDEBAR_DEFAULT_WIDTH))));
     const [resizing, setResizing] = useState(false);
     const dragRef = useRef(null);
     const { pathname } = useLocation();
+    const prevAutoCollapseRef = useRef(Boolean(autoCollapse));
+    const prevPathRef = useRef(pathname);
 
     useEffect(() => {
         document.getElementById('content')?.scrollTo(0, 0);
     }, [pathname]);
+
+    // Lock document root scroll while the fixed h-dvh app shell is mounted so only
+    // `main#content` scrolls internally and the outer window never exposes blank ground below.
+    useEffect(() => {
+        document.documentElement.classList.add('app-shell-locked');
+        window.scrollTo(0, 0);
+        return () => {
+            document.documentElement.classList.remove('app-shell-locked');
+        };
+    }, []);
+
+    // Auto-collapse sidebar when opening a document/presentation for maximum workspace,
+    // and restore the user's preferred sidebar state upon leaving.
+    useEffect(() => {
+        const wasAuto = prevAutoCollapseRef.current;
+        const isAuto = Boolean(autoCollapse);
+        const pathChanged = prevPathRef.current !== pathname;
+        prevAutoCollapseRef.current = isAuto;
+        prevPathRef.current = pathname;
+
+        if (isAuto && (!wasAuto || pathChanged)) {
+            setCollapsed(true);
+        } else if (!isAuto && wasAuto) {
+            setCollapsed(remembered('sidebar_collapsed', '0') === '1');
+        }
+    }, [autoCollapse, pathname]);
 
     // Re-clamp sidebar width whenever the browser window narrows so views never break.
     useEffect(() => {
@@ -1140,10 +1232,12 @@ export function Frame({ sidebar, home, other, bare, wide, brand, children }) {
     };
 
     const toggle = () => setCollapsed((now) => {
-        try {
-            localStorage.setItem('sidebar_collapsed', now ? '0' : '1');
-        } catch {
-            // Folded for this page only.
+        if (!autoCollapse) {
+            try {
+                localStorage.setItem('sidebar_collapsed', now ? '0' : '1');
+            } catch {
+                // Folded for this page only.
+            }
         }
         return !now;
     });
@@ -1167,7 +1261,7 @@ export function Frame({ sidebar, home, other, bare, wide, brand, children }) {
 
     return (
         <Sidebar.Provider value={{ collapsed, toggle }}>
-            <div className="flex h-dvh overflow-x-clip bg-ground">
+            <div className="relative flex h-dvh overflow-hidden bg-ground">
                 <aside
                     style={{ width: collapsed ? '0px' : `${sidebarWidth}px` }}
                     className={cn(
@@ -1203,7 +1297,7 @@ export function Frame({ sidebar, home, other, bare, wide, brand, children }) {
                         />
                     </div>
                 )}
-                <div className={cn('flex min-w-0 flex-1 flex-col lg:py-1.5 lg:pr-1.5', collapsed && 'lg:pl-1.5')}>
+                <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:py-1.5 lg:pr-1.5', collapsed && 'lg:pl-1.5')}>
                     <div className="flex h-14 shrink-0 items-center gap-2 border-b border-hairline bg-ground/95 px-2 backdrop-blur-sm lg:hidden">
                         <Dialog open={menu} onOpenChange={setMenu}>
                             <IconButton label={__('Open the menu')} onClick={() => setMenu(true)}><Equal /></IconButton>
@@ -1218,7 +1312,7 @@ export function Frame({ sidebar, home, other, bare, wide, brand, children }) {
                         id="content"
                         className={cn(
                             'flex min-h-0 flex-1 flex-col bg-surface lg:scroll-rounded lg:rounded-lg lg:ring-1 lg:ring-hairline lg:[--scroll-corner:0.5rem]',
-                            bare ? 'overflow-hidden' : 'overflow-y-auto',
+                            bare ? 'overflow-hidden' : 'overflow-y-auto overscroll-contain',
                         )}
                     >
                         {bare ? children : (
@@ -1234,21 +1328,180 @@ export function Frame({ sidebar, home, other, bare, wide, brand, children }) {
     );
 }
 
+function CreditsStatusBanner({ status, role, workspace, pathname }) {
+    const [dismissedKey, setDismissedKey] = useState(null);
+    const [asking, setAsking] = useState(false);
+
+    if (!status || !workspace || workspace.is_personal) {
+        return null;
+    }
+    if (pathname.startsWith('/app/billing') || pathname.startsWith('/app/account')) {
+        return null;
+    }
+
+    const owner = role === 'owner';
+    const { state } = status;
+    const shouldShow = state === 'exhausted'
+        || state === 'cap_exhausted'
+        || (owner && (state === 'low' || state === 'no_subscription'));
+    if (!shouldShow) {
+        return null;
+    }
+
+    const key = `${workspace.id}:${state}`;
+    if (dismissedKey === key) {
+        return null;
+    }
+
+    const isCap = state === 'cap_exhausted';
+    const isWarning = state === 'low' || state === 'no_subscription';
+    const message = state === 'exhausted'
+        ? (owner
+            ? __('Company credits are exhausted. AI and voice actions are paused until you recharge.')
+            : __('Company credits are exhausted for this cycle.'))
+        : state === 'cap_exhausted'
+            ? __('Your credit cap for these 30 days is reached.')
+            : state === 'no_subscription'
+                ? __('No active subscription on this company space.')
+                : __('Less than 15% of monthly plan credits remain.');
+
+    const askOwner = async () => {
+        setAsking(true);
+        try {
+            await api('POST', `/api/workspaces/${workspace.id}/credits/request`, { cap: isCap });
+            toast.success(isCap ? __('The owner of the company was asked to raise your cap.') : __('The owner of the company was asked to recharge.'));
+        } catch (err) {
+            if (err.code === 'credits_request_sent') {
+                toast.success(__('The owner was already asked this hour.'));
+            } else {
+                toast.error(humanError(err));
+            }
+        } finally {
+            setAsking(false);
+        }
+    };
+
+    return (
+        <Alert variant={isWarning ? 'warning' : 'destructive'} className="mb-6 items-center" data-testid="credits-status-banner">
+            <Gauge className="mt-0! shrink-0" aria-hidden />
+            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2.5">
+                <span className="min-w-0 text-sm">{message}</span>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    {owner ? (
+                        <Link
+                            className={badgeLink}
+                            to={state === 'no_subscription' ? '/app/billing/plans' : '/app/billing'}
+                        >
+                            {state === 'no_subscription'
+                                ? __('Choose a plan')
+                                : isCap
+                                    ? __('See the caps')
+                                    : __('Recharge')}
+                        </Link>
+                    ) : (
+                        <button
+                            type="button"
+                            disabled={asking}
+                            onClick={askOwner}
+                            className={badgeLink}
+                            data-testid="banner-ask-credits"
+                        >
+                            {isCap ? __('Ask to raise my cap') : __('Ask for a recharge')}
+                        </button>
+                    )}
+                    <Link className={badgeLink} to="/app/account?tab=usage">
+                        {__('View usage')}
+                    </Link>
+                    <button
+                        type="button"
+                        onClick={() => setDismissedKey(key)}
+                        aria-label={__('Close')}
+                        className="inline-flex size-6 items-center justify-center rounded-md text-current/70 transition-colors hover:bg-black/5 hover:text-current dark:hover:bg-white/10"
+                    >
+                        <X className="size-3.5" aria-hidden />
+                    </button>
+                </div>
+            </div>
+        </Alert>
+    );
+}
+
 export function AppShell() {
     const { data: user, error, loading, reload } = useResource(() => fetchAccount());
     const { pathname } = useLocation();
+    const [view] = useView(user, user?.workspace_role, user?.team_leads ?? []);
+    // When in Espace apprenant (or on a personal workspace), treat the user as a real `learner`
+    // member of the company across the whole UI (matching the server-side `X-DemoBox-View: learner` rule).
+    const effectiveRole = (view === 'learner' || user?.workspace?.is_personal) ? 'learner' : user?.workspace_role;
+    const planSnapshot = user?.workspace?.subscription?.is_entitled ? user.workspace.subscription.plan : null;
+    const planFeatures = planSnapshot?.feature_flags && typeof planSnapshot.feature_flags === 'object' ? planSnapshot.feature_flags : null;
+    const planQuotas = planSnapshot?.config?.quotas && typeof planSnapshot.config.quotas === 'object' ? planSnapshot.config.quotas : null;
+    const hasFeature = (key) => {
+        if (!key || !planFeatures) return true;
+        return Object.prototype.hasOwnProperty.call(planFeatures, key) ? Boolean(planFeatures[key]) : true;
+    };
+    const planQuota = (key) => (planQuotas && Object.prototype.hasOwnProperty.call(planQuotas, key) ? planQuotas[key] : null);
     // The teams this person leads: their tracking and their assignments (lot 6, palier 7, PR 4).
-    const session = user ? { user, role: user.workspace_role, leads: user.team_leads ?? [], workspace: user.workspace, reload } : null;
+    const session = user
+        ? { user, role: effectiveRole, realRole: user.workspace_role, leads: user.team_leads ?? [], workspace: user.workspace, view, reload, planFeatures, planQuotas, hasFeature, planQuota }
+        : null;
     const conversations = useThreads(session);
     const courseSplit = /^\/app\/learn\/(?!paths(?:\/|$))[^/]+$/.test(pathname)
         || /^\/app\/courses\/[^/]+\/preview$/.test(pathname)
         || /^\/app\/(webinars|demos)\/[^/]+\/rehearsal$/.test(pathname);
+    const isDocumentRoute = pathname.startsWith('/app/knowledge/sop/')
+        || pathname.startsWith('/app/sops/');
     const bare = pathname.startsWith('/app/chat')
         || pathname.startsWith('/app/assistant')
-        || pathname.startsWith('/app/knowledge/sop/')
-        || pathname.startsWith('/app/sops/')
+        || isDocumentRoute
         || courseSplit;
-    const wide = /^\/app\/(catalogue|my-courses|learn\/paths|inspiration|webinars|demos|company|account|members|invitations|teams|roles|tracking|assignments|questions|moderation|certificates\/company|courses|library|knowledge|brand-kit|sops|workstations|sales|billing|integrations)/.test(pathname);
+    const wide = /^\/app\/(catalogue|my-courses|learn\/paths|live-agents|inspiration|webinars|demos|company|account|members|invitations|teams|roles|tracking|assignments|questions|moderation|certificates\/company|courses|library|knowledge|brand-kit|sops|workstations|sales|billing|integrations|value|copilot|roleplay-reviews)/.test(pathname);
+    // Keep credits_status (and the top banner) automatically in sync across tabs, after top-ups/cap updates,
+    // after 402 events, and when returning to this tab (e.g. after a Stripe checkout or admin adjustment).
+    const creditsState = user?.credits_status?.state ?? null;
+    const lastAccountSyncRef = useRef(0);
+    useEffect(() => {
+        if (!user) {
+            return undefined;
+        }
+        const sync = (minIntervalMs = 0) => {
+            const now = Date.now();
+            if (minIntervalMs > 0 && now - lastAccountSyncRef.current < minIntervalMs) {
+                return;
+            }
+            lastAccountSyncRef.current = now;
+            reload();
+        };
+        const onImmediate = () => sync(1000);
+        const onStorage = (event) => {
+            if (event.key === CREDITS_UPDATED_STORAGE_KEY) {
+                sync(500);
+            }
+        };
+        const isAlertState = creditsState === 'exhausted'
+            || creditsState === 'cap_exhausted'
+            || creditsState === 'low'
+            || creditsState === 'no_subscription';
+        const onResume = () => {
+            if (document.visibilityState === 'hidden') {
+                return;
+            }
+            sync(isAlertState ? 3000 : 30000);
+        };
+        window.addEventListener(CREDITS_UPDATED, onImmediate);
+        window.addEventListener(CREDITS_EXHAUSTED, onImmediate);
+        window.addEventListener('storage', onStorage);
+        window.addEventListener('focus', onResume);
+        document.addEventListener('visibilitychange', onResume);
+        return () => {
+            window.removeEventListener(CREDITS_UPDATED, onImmediate);
+            window.removeEventListener(CREDITS_EXHAUSTED, onImmediate);
+            window.removeEventListener('storage', onStorage);
+            window.removeEventListener('focus', onResume);
+            document.removeEventListener('visibilitychange', onResume);
+        };
+    }, [Boolean(user), creditsState, reload]);
+
     // Apply the account-persisted display theme when the browser has no explicit local override.
     const accountTheme = user?.preferences?.theme;
     useEffect(() => {
@@ -1294,8 +1547,8 @@ export function AppShell() {
     return (
         <Session.Provider value={session}>
             <Conversations.Provider value={conversations}>
-                <VoiceProvider>
-                    <Frame home="/app" brand={<Brand workspace={user.workspace} />} other={user.role === 'admin' ? '/admin' : null} bare={bare} wide={wide} sidebar={(props) => <SidebarContent session={session} {...props} />}>
+                <VoiceProvider key={`${user.workspace?.id ?? 'none'}:${view}`}>
+                    <Frame home="/app" brand={<Brand workspace={user.workspace} />} other={user.role === 'admin' ? '/admin' : null} bare={bare} wide={wide} autoCollapse={isDocumentRoute} sidebar={(props) => <SidebarContent session={session} {...props} />}>
                         {!bare && user.is_email_verified === false && pathname !== '/app/account' && (
                             <Alert variant="warning" className="mb-6">
                                 <Mail />
@@ -1304,6 +1557,14 @@ export function AppShell() {
                                     <Link className={badgeLink} to="/app/account">{__('Confirm it')}</Link>
                                 </span>
                             </Alert>
+                        )}
+                        {!bare && (
+                            <CreditsStatusBanner
+                                status={user.credits_status}
+                                role={session.role}
+                                workspace={user.workspace}
+                                pathname={pathname}
+                            />
                         )}
                         <Suspense fallback={<Loading />}>
                             <Outlet />

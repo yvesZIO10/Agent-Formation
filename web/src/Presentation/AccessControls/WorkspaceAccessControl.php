@@ -88,7 +88,7 @@ class WorkspaceAccessControl
             $workspace = $this->getWorkspace($workspace);
         }
 
-        $role = $this->memberships->roleOf($workspace, $user);
+        $role = $this->roleOf($user, $workspace);
 
         if ($role === null) {
             throw new NotFoundException();
@@ -112,7 +112,17 @@ class WorkspaceAccessControl
 
     public function roleOf(UserEntity $user, WorkspaceEntity $workspace): ?WorkspaceMembershipRole
     {
-        return $this->memberships->roleOf($workspace, $user);
+        $role = $this->memberships->roleOf($workspace, $user);
+        if ($role === null) {
+            return null;
+        }
+        // In Learner view (or inside a personal workspace with no company), treat the user
+        // strictly as a regular company member (`learner`) — zero creator/admin privileges.
+        if ($this->scope->isLearnerView() || $workspace->isPersonal()) {
+            return WorkspaceMembershipRole::LEARNER;
+        }
+
+        return $role;
     }
 
     /**

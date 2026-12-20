@@ -87,6 +87,7 @@ async function fabriquer(tache) {
   const medias = path.join(dossier, 'medias');
   fs.rmSync(medias, { recursive: true, force: true });
   const recus = [];
+  const references = [];
   for (const media of Array.isArray(tache.media) ? tache.media : []) {
     if (typeof media?.name !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,80}$/.test(media.name)) continue;
     const reponse = await fetch(media.url).catch(() => null);
@@ -96,10 +97,21 @@ async function fabriquer(tache) {
     }
     fs.mkdirSync(medias, { recursive: true });
     fs.writeFileSync(path.join(medias, media.name), Buffer.from(await reponse.arrayBuffer()));
+    if (media.reference === true) {
+      // Une vidéo à imiter : sa fiche (ce que le modèle de lecture vidéo a vu et entendu) part à côté d'elle.
+      const fiche = typeof media.sheet_url === 'string' ? await fetch(media.sheet_url).catch(() => null) : null;
+      if (fiche?.ok) fs.writeFileSync(path.join(medias, `${media.name}.reference.md`), await fiche.text());
+      references.push(`- \`${media.name}\`${fiche?.ok ? ` : sa fiche est \`${media.name}.reference.md\`` : ''}`);
+      continue;
+    }
     recus.push(`- \`${media.name}\` : ${media.kind === 'video' ? 'vidéo' : 'image'}`);
   }
-  if (recus.length) {
-    fs.writeFileSync(path.join(medias, 'LISEZ-MOI.md'), `Médias fournis par le créateur pour ce film : de vraies captures de son produit, des photos ou des plans.\nMontre-les tels qu'ils sont (cadrés, zoomés, annotés, animés), sans les redessiner.\n\n${recus.join('\n')}\n`);
+  const lisezMoi = [
+    recus.length && `Médias fournis par le créateur pour ce film : de vraies captures de son produit, des photos ou des plans.\nMontre-les tels qu'ils sont (cadrés, zoomés, annotés, animés), sans les redessiner.\n\n${recus.join('\n')}\n`,
+    references.length && `Vidéos de référence : le film s'en inspire, il ne les montre jamais.\nLis chaque fiche en entier, regarde la vidéo (images extraites avec ffmpeg), puis reprends-en le style, le rythme, le cadrage, les transitions et l'habillage sonore comme le brief le demande. N'en copie ni le texte, ni la marque, ni le logo.\n\n${references.join('\n')}\n`,
+  ].filter(Boolean);
+  if (lisezMoi.length) {
+    fs.writeFileSync(path.join(medias, 'LISEZ-MOI.md'), lisezMoi.join('\n'));
   }
   // Un style que l'entreprise a supprimé : ses fichiers partent ici, avec sa ligne dans la liste que la bibliothèque lit.
   for (const supprime of Array.isArray(tache.deleted_styles) ? tache.deleted_styles : []) {

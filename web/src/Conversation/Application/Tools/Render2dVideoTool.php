@@ -7,6 +7,8 @@ namespace Conversation\Application\Tools;
 use Agent\Application\MediaPlayback;
 use Agent\Application\TrainingRequests;
 use Agent\Domain\Entities\MediaAssetEntity;
+use Billing\Application\Services\PlanEntitlements;
+use Conversation\Application\ToolRefusal;
 use Conversation\Domain\Entities\ConversationEntity;
 use Doctrine\ORM\EntityManagerInterface;
 use RuntimeException;
@@ -25,6 +27,7 @@ final class Render2dVideoTool extends TrainingTool
         WorkspaceMembershipRepositoryInterface $memberships,
         private MediaPlayback $playback,
         private EntityManagerInterface $em,
+        private ?PlanEntitlements $entitlements = null,
     ) {
         parent::__construct($requests, $memberships);
     }
@@ -48,6 +51,12 @@ final class Render2dVideoTool extends TrainingTool
 
     protected function run(ConversationEntity $conversation, UserEntity $user, array $input): array
     {
+        if ($this->entitlements !== null && !$this->entitlements->enabled($conversation->getWorkspace(), PlanEntitlements::FEATURE_FILM_STUDIO)) {
+            throw new ToolRefusal(
+                'Le studio de rendu vidéo 2D n’est pas inclus dans le forfait actuel.',
+                'Informe le créateur que le propriétaire de l’entreprise peut activer cette capacité dans Configuration › Abonnement.',
+            );
+        }
         $asset = $this->playback->ofRequest($this->request($conversation));
         if ($asset === null || !$asset->is2d()) {
             throw new RuntimeException("Aucune leçon 2D n'a encore été préparée dans ce fil : utilise d'abord draft_2d_video.");

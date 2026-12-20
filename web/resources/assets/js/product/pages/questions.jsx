@@ -364,7 +364,7 @@ export function QuestionsToHandle() {
     const { role, workspace } = useSession();
     const allowed = canSeeTeams(role);
     const base = `/api/workspaces/${workspace.id}`;
-    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/questions`) : null), workspace.id);
+    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/questions`) : null), `${workspace.id}:${allowed ? '1' : '0'}`);
     if (!allowed) {
         return <><PageHeader title={__('Questions')} /><Forbidden /></>;
     }

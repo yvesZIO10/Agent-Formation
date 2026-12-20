@@ -160,13 +160,7 @@ export function ConversePricing({ primaryCta, detailed = false }) {
                                         {p.creator_credits > 0 && (
                                             <li className="grid grid-cols-[18px_minmax(0,1fr)] gap-2.5">
                                                 <Check className="mt-1 size-4 text-primary" aria-hidden />
-                                                <span>{creditsFmt(p.creator_credits)} crédits IA / créateur</span>
-                                            </li>
-                                        )}
-                                        {p.learner_credits > 0 && (
-                                            <li className="grid grid-cols-[18px_minmax(0,1fr)] gap-2.5">
-                                                <Check className="mt-1 size-4 text-primary" aria-hidden />
-                                                <span>{creditsFmt(p.learner_credits)} crédits IA / apprenant</span>
+                                                <span>{creditsFmt(p.creator_credits)} crédits IA / créateur (pot commun entreprise)</span>
                                             </li>
                                         )}
                                         {p.features.map((line) => (

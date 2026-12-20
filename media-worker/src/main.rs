@@ -6,6 +6,7 @@ mod epissure;
 mod hls;
 mod hyperframes;
 mod montage;
+mod openscreen;
 mod rendu;
 mod sous_titres;
 
@@ -115,12 +116,40 @@ fn preparer(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<()
     let id = tache["id"].as_str().unwrap_or_default();
     fs::create_dir_all(dossier.join("hls")).map_err(|e| e.to_string())?;
     let source = dossier.join("source.mp4");
-    telecharger(
-        &plateforme.http,
-        tache["source_url"].as_str().unwrap_or_default(),
-        &source,
-        tache,
-    )?;
+    let mut rendu_openscreen: Option<openscreen::RenduOpenScreen> = None;
+
+    let cursor_url = tache["openscreen_cursor_url"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let upload_source_url = tache["openscreen_source_upload_url"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+
+    if tache["kind"] != "montage"
+        && let (Some(c_url), Some(up_url)) = (cursor_url, upload_source_url)
+    {
+        let raw = dossier.join("raw.mp4");
+        telecharger(
+            &plateforme.http,
+            tache["source_url"].as_str().unwrap_or_default(),
+            &raw,
+            tache,
+        )?;
+        let cursor_path = dossier.join("raw.mp4.cursor.json");
+        telecharger_libre(&plateforme.http, c_url, &cursor_path)?;
+        let fait_os = openscreen::rendre(&raw, &cursor_path, &source, 0, 0, 30)?;
+        envoyer(&plateforme.http, up_url, &source)?;
+        rendu_openscreen = Some(fait_os);
+    } else {
+        telecharger(
+            &plateforme.http,
+            tache["source_url"].as_str().unwrap_or_default(),
+            &source,
+            tache,
+        )?;
+    }
 
     let filmes: Vec<montage::Chapitre> = tache["chapters"]
         .as_array()
@@ -189,6 +218,11 @@ fn preparer(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<()
         "guide": fait.guide.iter().map(|(etape, nom)| (etape.to_string(), json!(nom))).collect::<serde_json::Map<_, _>>(),
         "key": base64::engine::general_purpose::STANDARD.encode(fait.cle),
     });
+    if let Some(os) = rendu_openscreen {
+        corps["rendered_size"] = json!(os.taille);
+        corps["rendered_sha256"] = json!(os.sha256);
+        corps["openscreen"] = os.resume;
+    }
     if let Some((plan, placements)) = montage {
         corps["chapters"] = json!(plan
             .chapitres
@@ -435,29 +469,100 @@ fn monter(
             }
         }
     }
+    let mix_audio = tache.get("audio_mix").and_then(|am| am.as_object()).map(|am| {
+        let mode = match am.get("mode").and_then(Value::as_str).unwrap_or("replace_with_voiceover") {
+            "duck_original_under_voiceover" => montage::ModeAudio::DuckOriginalUnderVoiceover,
+            "keep_original_only" => montage::ModeAudio::KeepOriginalOnly,
+            _ => montage::ModeAudio::ReplaceWithVoiceover,
+        };
+        let highlights: Vec<(u64, u64)> = am
+            .get("highlights")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|h| {
+                let s = h.get("start_ms").or_else(|| h.get("at_ms")).and_then(Value::as_u64)?;
+                let e = h.get("end_ms").and_then(Value::as_u64).unwrap_or(s.saturating_add(600));
+                Some((s, e.max(s)))
+            })
+            .collect();
+        let keep_original_steps: Vec<u64> = am
+            .get("keep_original_steps")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_u64)
+            .collect();
+        let voice_windows: Vec<(u64, u64)> = plan
+            .voix
+            .iter()
+            .zip(&voix)
+            .map(|(&debut, &(_, duree))| (debut, debut.saturating_add(duree)))
+            .collect();
+        montage::MixAudio {
+            mode,
+            duck_gain: am.get("duck_gain").and_then(Value::as_f64).unwrap_or(0.18),
+            idle_gain: am.get("idle_gain").and_then(Value::as_f64).unwrap_or(0.65),
+            highlight_gain: am.get("highlight_gain").and_then(Value::as_f64).unwrap_or(0.95),
+            highlights,
+            keep_original_steps,
+            voice_windows,
+        }
+    });
+
     let rendu = montage::Rendu {
         tempo: Some(tempo),
         sous_titres: incruste,
         intro_video: intro_mp4.as_deref(),
         outro_video: outro_mp4.as_ref().map(|(p, d)| (p.as_path(), *d)),
+        mix_audio: mix_audio.as_ref(),
     };
     montage::monter(source, &fichiers, carton.as_ref(), &plan, &video, &rendu)?;
     if let Some(vfx) = tache.get("visual_effects").filter(|v| v.is_object()) {
         let has_effects = vfx["effects"].as_array().is_some_and(|a| !a.is_empty());
         if has_effects {
-            let spec = json!({
-                "duration_ms": plan.duree,
-                "brand": tache["brand"],
-                "chapters": plan.chapitres.iter().map(|c| {
-                    let mut ch = json!({"step": c.etape, "start_ms": c.debut, "end_ms": c.fin});
+            let intro_end_ms = plan.morceaux.first().map_or(0, |m| m.avant);
+            let duree_outro = outro_mp4.as_ref().map_or(0, |(_, d)| *d);
+            let outro_start_ms = plan.duree.saturating_sub(duree_outro);
+            let last_idx = plan.chapitres.len().saturating_sub(1);
+            let chapters_spec: Vec<Value> = plan
+                .chapitres
+                .iter()
+                .zip(&plan.morceaux)
+                .enumerate()
+                .map(|(idx, (c, m))| {
+                    let body_start = c.debut.saturating_add(m.avant);
+                    let body_end = if idx == last_idx {
+                        c.fin.saturating_sub(duree_outro).max(body_start)
+                    } else {
+                        c.fin
+                    };
+                    let mut ch = json!({
+                        "step": c.etape,
+                        "start_ms": c.debut,
+                        "end_ms": c.fin,
+                        "body_start_ms": body_start,
+                        "body_end_ms": body_end,
+                    });
                     if let Some(k) = c.clic {
                         ch["click_ms"] = json!(k);
                     }
                     ch
-                }).collect::<Vec<_>>(),
+                })
+                .collect();
+
+            let mut spec = json!({
+                "duration_ms": plan.duree,
+                "intro_end_ms": intro_end_ms,
+                "outro_start_ms": outro_start_ms,
+                "brand": tache["brand"],
+                "chapters": chapters_spec,
                 "effects": vfx["effects"],
             });
-            appliquer_effets_visuels(dossier, &video, &spec)?;
+            if tache["openscreen_framed"].as_bool().unwrap_or(false) {
+                spec["content_inset"] = json!({"x": 0.10, "y": 0.10, "w": 0.80, "h": 0.80});
+            }
+            openscreen::appliquer_effets(dossier, &video, &spec)?;
         }
         if vfx["sfx_enabled"].as_bool().unwrap_or(false) && has_effects {
             let sfx = sfx_depuis_effets(&vfx["effects"], &plan.chapitres, plan.duree);
@@ -621,35 +726,23 @@ fn apercevoir(plateforme: &Plateforme, dossier: &Path, tache: &Value) -> Result<
 
     if let Some(effects) = tache["visual_effects"]["effects"].as_array().filter(|a| !a.is_empty()) {
         let duree_ms = tache["duration_ms"].as_u64().unwrap_or(15_000).max(1000);
-        let spec_path = dossier.join("preview_overlay_spec.json");
-        let spec = json!({
+        let mut spec = json!({
             "duration_ms": duree_ms,
             "brand": tache["brand"],
             "chapters": tache["chapters"],
             "effects": effects,
         });
-        if fs::write(&spec_path, spec.to_string()).is_ok() {
-            let instants_ms = instants_apercu_effets(effects, &tache["chapters"], duree_ms);
-            for (idx, at_ms) in instants_ms.into_iter().enumerate() {
-                let raw_png = dossier.join(format!("raw_fx_{}.png", idx + 1));
-                let frame_nom = format!("{prefixe}frame_{}.png", idx + 1);
-                let frame_out = dossier.join(&frame_nom);
-                let t_s = (at_ms as f64) / 1000.0;
-                if ff(vec![
-                    "-ss".into(),
-                    format!("{t_s:.3}"),
-                    "-i".into(),
-                    source.display().to_string(),
-                    "-frames:v".into(),
-                    "1".into(),
-                    raw_png.display().to_string(),
-                ])
-                .is_ok()
-                    && rendre_apercu_effet(&spec_path, &raw_png, at_ms, &frame_out).is_ok()
-                    && fs::metadata(&frame_out).is_ok_and(|m| m.len() > 500)
-                {
-                    noms.push(frame_nom);
-                }
+        if tache["openscreen_framed"].as_bool().unwrap_or(false) {
+            spec["content_inset"] = json!({"x": 0.10, "y": 0.10, "w": 0.80, "h": 0.80});
+        }
+        let instants_ms = instants_apercu_effets(effects, &tache["chapters"], duree_ms);
+        for (idx, at_ms) in instants_ms.into_iter().enumerate() {
+            let frame_nom = format!("{prefixe}frame_{}.png", idx + 1);
+            let frame_out = dossier.join(&frame_nom);
+            if openscreen::rendre_apercu_effet(dossier, &source, &spec, at_ms, &frame_out).is_ok()
+                && fs::metadata(&frame_out).is_ok_and(|m| m.len() > 500)
+            {
+                noms.push(frame_nom);
             }
         }
     }
@@ -1362,6 +1455,21 @@ fn telecharger(http: &Agent, url: &str, fichier: &Path, tache: &Value) -> Result
     telecharger_verifie(http, url, fichier, tache["size"].as_u64(), tache["sha256"].as_str())
 }
 
+/// Télécharge un fichier annexe signé (ex. piste curseur `.cursor.json`) sans empreinte attendue.
+fn telecharger_libre(http: &Agent, url: &str, fichier: &Path) -> Result<(), String> {
+    let mut reponse = http
+        .get(url)
+        .call()
+        .map_err(|e| format!("fichier annexe injoignable : {e}"))?;
+    if !reponse.status().is_success() {
+        return Err(format!("fichier annexe refusé : {}", reponse.status()));
+    }
+    let mut lecteur = reponse.body_mut().with_config().limit(16 * 1024 * 1024).reader();
+    let mut sortie = File::create(fichier).map_err(|e| e.to_string())?;
+    io::copy(&mut lecteur, &mut sortie).map_err(|e| format!("téléchargement interrompu : {e}"))?;
+    Ok(())
+}
+
 fn telecharger_verifie(
     http: &Agent,
     url: &str,
@@ -1438,75 +1546,6 @@ pub fn aleatoire<const N: usize>() -> io::Result<[u8; N]> {
     let mut octets = [0u8; N];
     File::open("/dev/urandom")?.read_exact(&mut octets)?;
     Ok(octets)
-}
-
-fn script_overlay() -> String {
-    std::env::var("OVERLAY_RENDERER").unwrap_or_else(|_| "/opt/hyperframes/render-overlay.mjs".into())
-}
-
-/// Incruste les effets visuels déclaratifs (`arrow`, `callout`, `spotlight`, `ripple`, `zoom`, `blur`,
-/// `keystroke`, `motion_insert`) sur `video` via `render-overlay.mjs` (Chromium hors-ligne + FFmpeg).
-fn appliquer_effets_visuels(dossier: &Path, video: &Path, spec: &Value) -> Result<(), String> {
-    let script = script_overlay();
-    if !Path::new(&script).is_file() {
-        return Err(format!("moteur d'effets visuels introuvable : {script}"));
-    }
-    let spec_path = dossier.join("overlay_spec.json");
-    fs::write(&spec_path, spec.to_string()).map_err(|e| e.to_string())?;
-    let sortie = dossier.join("montage_fx.mp4");
-    let out = std::process::Command::new("node")
-        .args([
-            script.as_str(),
-            "--mode",
-            "composite",
-            "--spec",
-            &spec_path.display().to_string(),
-            "--input",
-            &video.display().to_string(),
-            "--out",
-            &sortie.display().to_string(),
-            "--fps",
-            "30",
-        ])
-        .output()
-        .map_err(|e| format!("render-overlay impossible à lancer : {e}"))?;
-    if !out.status.success() {
-        let err = String::from_utf8_lossy(&out.stderr);
-        return Err(format!("render-overlay composite a échoué : {}", err.trim()));
-    }
-    if fs::metadata(&sortie).is_ok_and(|m| m.len() > 1000) {
-        fs::rename(&sortie, video).map_err(|e| e.to_string())?;
-    }
-    Ok(())
-}
-
-/// Rend une image d'aperçu annotée d'un instant donné via `render-overlay.mjs --mode preview`.
-fn rendre_apercu_effet(spec_path: &Path, bg_png: &Path, at_ms: u64, out_png: &Path) -> Result<(), String> {
-    let script = script_overlay();
-    if !Path::new(&script).is_file() {
-        return Err(format!("moteur d'effets visuels introuvable : {script}"));
-    }
-    let out = std::process::Command::new("node")
-        .args([
-            script.as_str(),
-            "--mode",
-            "preview",
-            "--spec",
-            &spec_path.display().to_string(),
-            "--bg",
-            &bg_png.display().to_string(),
-            "--at-ms",
-            &at_ms.to_string(),
-            "--out",
-            &out_png.display().to_string(),
-        ])
-        .output()
-        .map_err(|e| format!("render-overlay preview impossible : {e}"))?;
-    if !out.status.success() {
-        let err = String::from_utf8_lossy(&out.stderr);
-        return Err(format!("render-overlay preview a échoué : {}", err.trim()));
-    }
-    Ok(())
 }
 
 /// Choisit jusqu'à 4 instants représentatifs (en ms) couvrant les effets déclarés pour les aperçus rapides.

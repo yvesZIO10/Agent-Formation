@@ -1,18 +1,23 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { Placeholder } from '@tiptap/extensions';
-import { BookOpen, Check, ChevronDown, Copy, Download, FileText, Film, GraduationCap, History, Image as ImageIcon, ListChecks, ListVideo, Loader2, Maximize2, MessageSquare, Minimize2, Minus, MoreHorizontal, Pencil, Play, Redo2, Sparkles, Table as TableIcon, Trash2, Type, Undo2, X } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, Copy, Download, FileText, Film, GraduationCap, History, Image as ImageIcon, ListChecks, ListVideo, Loader2, Maximize2, MessageSquare, Minimize2, Minus, MoreHorizontal, Pencil, Play, Redo2, Sparkles, Table as TableIcon, Trash2, Type, Undo2, X, Zap } from 'lucide-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { getCsrfToken } from '../../helpers';
-import { api, cn, humanError } from '../lib';
+import { announceCreditsExhausted, api, cn, humanError, isCreditsExhaustedCode, requestHeaders } from '../lib';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { IconButton } from '../ui/icon-button';
 import { Tooltip } from '../ui/tooltip';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import { CommentMarks, commentMarksKey } from './comment-marks.js';
 import { markdown, wordExtensions } from './extensions.js';
 import { BLOCKS, BlockHandle, BubbleBar, RoleMention, SlashCommand } from './menus.jsx';
+import { refreshDeckMarkdown, stripSlideDeckBlock } from './slide-deck.js';
+import { VisualCodeBlock } from '../visuals/visual-code-block.jsx';
+import { VisualStudioView } from '../visuals/VisualStudioView.jsx';
+import { serializeVisualJson } from '../visuals/visual-spec.js';
 import { fromMarkdown, sameGestures, ScenarioError, toMarkdown } from './scenario-doc.js';
 import { VideoCanvas } from './VideoCanvas.jsx';
 import { OUTSIDE_IMAGE } from '../../base/safe-urls';
@@ -87,11 +92,11 @@ function VersionPicker({ versions, shown, onShow }) {
  */
 function Page({ content, onZoom }) {
     const editor = useEditor({
-        extensions: wordExtensions(),
+        extensions: [...wordExtensions({ codeBlock: false }), VisualCodeBlock],
         content: md.parse((content || '').replace(OUTSIDE_IMAGE, '')),
         editable: false,
         immediatelyRender: true,
-        editorProps: { attributes: { class: 'prose-thread canvas-doc px-4 py-5 outline-none sm:px-8 sm:py-6', 'data-testid': 'canvas-page' } },
+        editorProps: { attributes: { class: 'prose-thread canvas-doc py-5 pl-16 pr-5 outline-none sm:py-6 sm:pl-[68px] sm:pr-8', 'data-testid': 'canvas-page' } },
     });
     useEffect(() => {
         if (editor && !editor.isDestroyed) {
@@ -109,19 +114,23 @@ function Page({ content, onZoom }) {
 /** « Ask the AI »: the passage rewritten by Claude, read as it comes. */
 function useAssist(workspace, thread) {
     return useCallback(async (body, onText, signal) => {
-        const csrf = getCsrfToken();
         const response = await fetch(`/api/workspaces/${workspace.id}/conversations/${thread}/assist`, {
             method: 'POST',
             credentials: 'same-origin',
             signal,
-            headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream', ...(csrf ? { 'X-CSRF-Token': decodeURIComponent(csrf) } : {}) },
+            headers: requestHeaders({ 'Content-Type': 'application/json', Accept: 'text/event-stream' }),
             body: JSON.stringify(body),
         });
         if (!response.ok || !response.body) {
             let message = __('The AI could not answer.');
             try {
                 const data = await response.json();
-                message = data?.code === 'subscription_required' ? __('This company has no active subscription.') : message;
+                if (response.status === 402 && isCreditsExhaustedCode(data?.code)) {
+                    announceCreditsExhausted(data.code);
+                }
+                message = data?.code === 'subscription_required'
+                    ? __('This company has no active subscription.')
+                    : (data?.message || message);
             } catch {
                 // An empty or HTML answer: the plain message.
             }
@@ -159,6 +168,11 @@ export function DocumentEditor({
     content,
     onChange,
     onSave = null,
+    workspaceId = null,
+    docKey = 'doc',
+    visualBoards = null,
+    onSaveVisualBoards = null,
+    onUploadImage = null,
     assist,
     scenario,
     autofocus = 'start',
@@ -170,8 +184,11 @@ export function DocumentEditor({
     mention = null,
     slashItems = null,
     onComment = null,
+    comments = null,
+    onOpenComment = null,
     hideTopBar = false,
     dock = null,
+    onVisualStudioOpenChange = null,
 }) {
     const change = useRef(onChange);
     change.current = onChange;
@@ -179,30 +196,81 @@ export function DocumentEditor({
     saveRef.current = onSave;
     const commentRef = useRef(onComment);
     commentRef.current = onComment;
+    const openCommentRef = useRef(onOpenComment);
+    openCommentRef.current = onOpenComment;
     const mentionRef = useRef(mention);
     mentionRef.current = mention;
     const slashItemsRef = useRef(slashItems);
     slashItemsRef.current = slashItems;
     const [scrollEl, setScrollEl] = useState(null);
+    const [visualStudio, setVisualStudio] = useState(null); // { initialText, initialSpec, autoGenerate, insertPos, onSave } | null
+    const studioOpenChangeRef = useRef(onVisualStudioOpenChange);
+    studioOpenChangeRef.current = onVisualStudioOpenChange;
+    const isStudioOpen = Boolean(visualStudio);
+    useEffect(() => {
+        studioOpenChangeRef.current?.(isStudioOpen);
+    }, [isStudioOpen]);
+    useEffect(() => () => { studioOpenChangeRef.current?.(false); }, []);
+
+    const openVisualGenerator = useCallback(({ text = '', spec = null, autoGenerate = false, insertPos = null, range = null, onSaveVisual = null } = {}) => {
+        setVisualStudio({
+            initialText: text,
+            initialSpec: spec,
+            autoGenerate,
+            insertPos,
+            range,
+            onSaveVisual,
+        });
+    }, []);
+
+    const openVisualRef = useRef(openVisualGenerator);
+    openVisualRef.current = openVisualGenerator;
+
     const editor = useEditor({
         extensions: [
-            ...wordExtensions(),
+            ...wordExtensions({ codeBlock: false }),
+            VisualCodeBlock.configure({
+                onEditVisual: ({ spec, onSave: saveFn }) => openVisualRef.current({ spec, onSaveVisual: saveFn }),
+                onResyncVisual: ({ spec, sourceText, onSave: saveFn }) => openVisualRef.current({
+                    text: sourceText,
+                    spec,
+                    autoGenerate: true,
+                    onSaveVisual: saveFn,
+                }),
+            }),
             Placeholder.configure({ placeholder: placeholder ?? __('Write, or type / for a block…') }),
             SlashCommand.configure({
                 scenario,
-                getExtraItems: () => slashItemsRef.current || [],
+                getExtraItems: () => [
+                    {
+                        key: 'visual-diagram',
+                        group: __('Visuals'),
+                        label: __('AI Visual diagram'),
+                        description: __('Turn text into a hand-drawn or vector diagram'),
+                        keywords: 'visual visuel schema diagramme napkin croquis mindmap workflow',
+                        icon: Zap,
+                        accent: true,
+                        testId: 'slash-visual-diagram',
+                        run: (ed, range) => {
+                            if (range) ed.chain().focus().deleteRange(range).run();
+                            openVisualRef.current({ insertPos: ed.state.selection.to });
+                        },
+                    },
+                    ...(slashItemsRef.current || []),
+                ],
             }),
             ...(mention ? [RoleMention.configure({
                 getItems: () => mentionRef.current?.getItems?.() || [],
                 onCreateRole: (name) => mentionRef.current?.onCreateRole?.(name),
             })] : []),
+            CommentMarks.configure({ onOpen: (id) => openCommentRef.current?.(id) }),
         ],
         // The same page as when reading, screenshots included: they are left out when the scenario is read back.
         content: md.parse((content || '').replace(OUTSIDE_IMAGE, '')),
         immediatelyRender: true,
         autofocus,
         editorProps: {
-            attributes: { class: cn('prose-thread canvas-doc px-4 py-5 outline-none sm:px-8 sm:py-6', pageFooter ? 'min-h-[84px]' : 'min-h-full', dock && 'pb-24'), 'data-testid': 'canvas-editor' },
+            attributes: { class: cn('prose-thread canvas-doc py-5 pl-16 pr-5 outline-none sm:py-6 sm:pl-[68px] sm:pr-8', pageFooter ? 'min-h-[84px]' : 'min-h-full', dock && 'pb-24'), 'data-testid': 'canvas-editor' },
             handleKeyDown: (view, event) => {
                 const mod = event.ctrlKey || event.metaKey;
                 const key = event.key.toLowerCase();
@@ -229,6 +297,13 @@ export function DocumentEditor({
         },
         onUpdate: ({ editor: e }) => change.current(md.serialize(e.getJSON())),
     });
+    // The passages of the open comments, underlined in the page.
+    const quoted = JSON.stringify((comments || []).filter((c) => c.quote).map((c) => ({ id: c.id, quote: c.quote })));
+    useEffect(() => {
+        if (editor && !editor.isDestroyed) {
+            editor.view.dispatch(editor.state.tr.setMeta(commentMarksKey, JSON.parse(quoted)));
+        }
+    }, [editor, quoted]);
     const history = useEditorState({
         editor,
         selector: ({ editor: e }) => ({ undo: e?.can().undo() ?? false, redo: e?.can().redo() ?? false }),
@@ -239,9 +314,9 @@ export function DocumentEditor({
     }
     return (
         <>
-            {!hideTopBar && (
+            {!hideTopBar && !visualStudio && (
                 <div className="shrink-0 border-b border-hairline bg-surface-2/35">
-                    <div className={cn('flex h-10 items-center gap-1 px-4', pageClassName && cn(pageClassName, 'px-4 sm:px-8'))}>
+                    <div className={cn('flex h-10 items-center gap-1 px-4', pageClassName && cn(pageClassName, 'pl-16 pr-5 sm:pl-[68px] sm:pr-8'))}>
                         <IconButton size="sm" label={__('Undo')} disabled={!history.undo} onClick={() => editor.chain().focus().undo().run()}><Undo2 /></IconButton>
                         <IconButton size="sm" label={__('Redo')} disabled={!history.redo} onClick={() => editor.chain().focus().redo().run()}><Redo2 /></IconButton>
                         <span className="ml-2 min-w-0 truncate text-xs text-label-3">{assist ? __('Type / for a block, select text to ask the AI.') : __('Type / for a block, select text to format it.')}</span>
@@ -251,7 +326,10 @@ export function DocumentEditor({
             {/* A click anywhere on the page writes in it, not only on its first line. */}
             <div
                 ref={setScrollEl}
-                className="chat-scroll relative min-h-0 flex-1 cursor-text overflow-y-auto overflow-x-hidden"
+                className={cn(
+                    'chat-scroll relative min-h-0 flex-1 cursor-text overflow-y-auto overflow-x-hidden',
+                    visualStudio && 'hidden',
+                )}
                 onMouseDown={(e) => {
                     // Ignore events bubbling through React portals (Radix DropdownMenu / Dialog / BubbleBar in document.body).
                     if (!e.currentTarget.contains(e.target)) {
@@ -266,8 +344,28 @@ export function DocumentEditor({
             >
                 <div className={cn('relative min-h-full', pageClassName)} style={pageStyle}>
                     {pageHeader}
-                    <BubbleBar editor={editor} assist={assist} onComment={onComment} scrollTarget={scrollEl} />
-                    <BlockHandle editor={editor} />
+                    {!visualStudio && (
+                        <>
+                            <BubbleBar
+                                editor={editor}
+                                assist={assist}
+                                onComment={onComment}
+                                onGenerateVisual={workspaceId ? ({ text, range }) => {
+                                    const $to = editor.state.doc.resolve(range.to);
+                                    editor.commands.blur();
+                                    openVisualGenerator({ text, autoGenerate: true, insertPos: $to.after(1) });
+                                } : null}
+                                scrollTarget={scrollEl}
+                            />
+                            <BlockHandle
+                                editor={editor}
+                                onGenerateVisual={workspaceId ? ({ text, insertPos }) => {
+                                    editor.commands.blur();
+                                    openVisualGenerator({ text, autoGenerate: true, insertPos });
+                                } : null}
+                            />
+                        </>
+                    )}
                     <EditorContent editor={editor} />
                     {pageFooter}
                 </div>
@@ -353,6 +451,30 @@ export function DocumentEditor({
                                 </button>
                             </Tooltip>
 
+                            {/* 4b. Generate Napkin-style AI Visual */}
+                            <Tooltip label={__('Generate visual diagram')} side="top">
+                                <button
+                                    type="button"
+                                    aria-label={__('Generate visual diagram')}
+                                    data-testid="dock-insert-visual"
+                                    onMouseDown={(e) => e.preventDefault()}
+                                    onClick={() => {
+                                        const { from, to } = editor.state.selection;
+                                        const selected = from !== to ? editor.state.doc.textBetween(from, to, '\n').trim() : '';
+                                        const $to = editor.state.doc.resolve(to);
+                                        const insertPos = $to.depth >= 1 ? $to.after(1) : editor.state.doc.content.size;
+                                        openVisualGenerator({
+                                            text: selected,
+                                            autoGenerate: Boolean(selected),
+                                            insertPos,
+                                        });
+                                    }}
+                                    className="grid size-8 place-items-center rounded-lg text-blue-600 transition-colors hover:bg-blue-500/10 dark:text-blue-400"
+                                >
+                                    <Zap className="size-4 fill-current" />
+                                </button>
+                            </Tooltip>
+
                             {/* 5. More actions (...) — Undo, Redo, Divider + optional extra menu items */}
                             <DropdownMenu modal={false}>
                                 <Tooltip label={__('More actions')} side="top">
@@ -435,6 +557,40 @@ export function DocumentEditor({
                     </div>
                 )}
             </div>
+
+            {/* In-place Atelier Visuel view switch (zero modal — TipTap stays mounted preserving cursor & scroll!) */}
+            {visualStudio && (
+                <VisualStudioView
+                    workspaceId={workspaceId}
+                    docKey={docKey}
+                    mode="document"
+                    isEditingExisting={Boolean(visualStudio.onSaveVisual)}
+                    initialText={visualStudio.initialText || ''}
+                    initialSpec={visualStudio.initialSpec || null}
+                    autoGenerate={Boolean(visualStudio.autoGenerate)}
+                    serverDocBoards={visualBoards}
+                    onSaveDocBoards={onSaveVisualBoards}
+                    onUploadImage={onUploadImage}
+                    onClose={() => setVisualStudio(null)}
+                    onInsert={({ spec: nextSpec }) => {
+                        if (visualStudio.onSaveVisual) {
+                            visualStudio.onSaveVisual(nextSpec);
+                        } else {
+                            const nodeJson = {
+                                type: 'codeBlock',
+                                attrs: { language: 'visual' },
+                                content: [{ type: 'text', text: serializeVisualJson(nextSpec) }],
+                            };
+                            const pos = typeof visualStudio.insertPos === 'number'
+                                ? Math.min(visualStudio.insertPos, editor.state.doc.content.size)
+                                : editor.state.doc.content.size;
+                            editor.chain().focus().insertContentAt(pos, [nodeJson, { type: 'paragraph' }]).run();
+                        }
+                        setVisualStudio(null);
+                        toast.success(visualStudio.onSaveVisual ? __('Visual updated.') : __('Editable visual inserted into document.'));
+                    }}
+                />
+            )}
         </>
     );
 }
@@ -553,6 +709,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
             number: doc.version,
             latest: doc.version === doc.latest,
             content: doc.content,
+            layout: doc.layout || 'document',
             versions: doc.versions.map((v) => ({ number: v.number, source: sourceLabel(v.source), state: null, stateLabel: '', current: v.number === doc.latest })),
             editable: doc.version === doc.latest,
             latestNumber: doc.latest,
@@ -577,7 +734,11 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                 }),
             };
         }
-        return { title: typeof live.input.title === 'string' ? live.input.title : '', content: typeof live.input.content === 'string' ? live.input.content : '' };
+        return {
+            title: typeof live.input.title === 'string' ? live.input.title : '',
+            content: typeof live.input.content === 'string' ? live.input.content : '',
+            layout: live.input.layout === 'slides' ? 'slides' : 'document',
+        };
     }, [live]);
 
     // For the scenario, the button says when the save also rehearses.
@@ -647,14 +808,14 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
 
     const copy = async () => {
         try {
-            await navigator.clipboard.writeText((view?.content || '').replace(PREVIEW_LINE, '').replace(/\n{3,}/g, '\n\n'));
+            await navigator.clipboard.writeText(stripSlideDeckBlock(view?.content || '').replace(PREVIEW_LINE, '').replace(/\n{3,}/g, '\n\n'));
             toast.success(__('Copied'));
         } catch {
             toast.error(__('The text could not be copied.'));
         }
     };
     const download = () => {
-        const blob = new Blob([(view?.content || '').replace(PREVIEW_LINE, '')], { type: 'text/markdown;charset=utf-8' });
+        const blob = new Blob([stripSlideDeckBlock(view?.content || '').replace(PREVIEW_LINE, '')], { type: 'text/markdown;charset=utf-8' });
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
         link.download = `${(view?.title || 'document').replace(/[\\/:*?"<>|]+/g, ' ').trim()}.md`;
@@ -966,7 +1127,9 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                                 <Loader2 className="size-3.5 animate-spin text-primary" />
                                 {__('The assistant is writing…')}
                             </p>
-                            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden"><Page content={writing.content} /></div>
+                            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+                                <Page content={writing.content} />
+                            </div>
                         </>
                     ) : !view ? (
                         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center" data-testid="canvas-empty">
@@ -990,7 +1153,15 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                             </Suspense>
                         </div>
                     ) : editing ? (
-                        <DocumentEditor key={`${target.kind}-${target.id}-${view.number}`} content={view.content} onChange={setDraft} assist={assist} scenario={scenario} />
+                        <DocumentEditor
+                            key={`${target.kind}-${target.id}-${view.number}`}
+                            workspaceId={workspace.id}
+                            docKey={`conv:${target.id}`}
+                            content={refreshDeckMarkdown(view.content)}
+                            onChange={setDraft}
+                            assist={assist}
+                            scenario={scenario}
+                        />
                     ) : (
                         <>
                             {!view.latest && (
@@ -1003,7 +1174,7 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                                 </div>
                             )}
                             <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-                                <Page content={view.content} onZoom={setZoom} />
+                                <Page content={refreshDeckMarkdown(view.content)} onZoom={setZoom} />
                             </div>
                         </>
                     )}

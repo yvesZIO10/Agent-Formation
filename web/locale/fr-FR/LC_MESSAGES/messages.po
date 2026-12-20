@@ -50420,3 +50420,1068 @@ msgstr "Vous n’êtes pas autorisé à accéder à cette ressource."
 
 msgid "The name of the software is required."
 msgstr "Le nom du logiciel est obligatoire."
+
+msgid "Visible to collaborators"
+msgstr "Visible par les collaborateurs"
+
+msgid "Private by default (AI only). Enable to share in the learners’ Knowledge Base."
+msgstr "Privé par défaut (IA uniquement). Activez pour partager dans l’espace collaborateurs."
+
+msgid "Hide from collaborators"
+msgstr "Masquer aux collaborateurs"
+
+msgid "Share with collaborators"
+msgstr "Partager aux collaborateurs"
+
+msgid "Shared"
+msgstr "Partagé"
+
+msgid "No coupon yet."
+msgstr "Aucun coupon pour le moment."
+
+msgid "Only the owner or an administrator can edit marketplace pricing, listing details, and coupons."
+msgstr "Seuls le propriétaire ou un administrateur peuvent modifier le tarif, la fiche de vente et les coupons."
+
+msgid "Type @ to pick a business role…"
+msgstr "Tapez @ pour choisir un rôle métier…"
+
+msgid "Your usage"
+msgstr "Votre utilisation"
+
+msgid ":count min ago"
+msgstr "il y a :count min"
+
+msgid ":count h ago"
+msgstr "il y a :count h"
+
+msgid "Now: :h h :m of 24 h"
+msgstr "Maintenant : :h h :m sur 24 h"
+
+msgid "No active subscription. Choose a plan to unlock monthly credits."
+msgstr "Aucun abonnement actif. Choisissez un forfait pour disposer de crédits mensuels."
+
+msgid "No active subscription on this company space."
+msgstr "Aucun abonnement actif sur cet espace entreprise."
+
+msgid "You have reached your personal credit cap for this cycle."
+msgstr "Vous avez atteint votre plafond personnel pour ce cycle."
+
+msgid "Company credits are exhausted for this cycle."
+msgstr "Les crédits de l’entreprise sont épuisés pour ce cycle."
+
+msgid "Monthly plan credits reached. Extra top-up credits are taking over automatically."
+msgstr "Forfait mensuel atteint. Les crédits supplémentaires prennent automatiquement le relais."
+
+msgid "High pace. You are approaching your personal cap ahead of the :date reset."
+msgstr "Rythme élevé. Vous approchez de votre plafond personnel avant la réinitialisation du :date."
+
+msgid "High pace. You are approaching your personal cap for this cycle."
+msgstr "Rythme élevé. Vous approchez de votre plafond personnel pour ce cycle."
+
+msgid "Elevated pace. At this rate, monthly plan credits may run out before :date."
+msgstr "Rythme soutenu. À cette cadence, les crédits du forfait risquent d’être atteints avant le :date."
+
+msgid "Elevated pace. Monthly plan credits are being consumed faster than average."
+msgstr "Rythme soutenu. Les crédits du forfait sont consommés plus vite que la moyenne."
+
+msgid "On track. You should reach the :date reset with room to spare."
+msgstr "En bonne voie. Vous devriez atteindre la réinitialisation du :date avec de la marge."
+
+msgid "Transparent tracking of your credit usage on :name."
+msgstr "Suivi transparent de votre consommation de crédits sur :name."
+
+msgid "Credits are managed per company workspace."
+msgstr "Les crédits sont gérés par espace entreprise."
+
+msgid "Switch to one of your company spaces to track your personal credit consumption, your cap, and the renewal cycle."
+msgstr "Basculez sur l’un de vos espaces entreprise pour suivre votre consommation personnelle, votre plafond et le cycle de renouvellement."
+
+msgid "Resets on :date"
+msgstr "Réinitialisation le :date"
+
+msgid "30-day rolling cycle"
+msgstr "Cycle glissant de 30 jours"
+
+msgid "Now: day :day of :total"
+msgstr "Maintenant : jour :day sur :total"
+
+msgid "Your personal cap"
+msgstr "Votre plafond personnel"
+
+msgid "This cycle (30 days)"
+msgstr "Ce cycle (30 jours)"
+
+msgid "Your share"
+msgstr "Votre part"
+
+msgid "today"
+msgstr "aujourd’hui"
+
+msgid "Company plan"
+msgstr "Forfait entreprise"
+
+msgid ":count left in plan"
+msgstr ":count restants sur le forfait"
+
+msgid "Your breakdown by usage"
+msgstr "Votre répartition par usage"
+
+msgid "You have not spent any credits during this cycle yet."
+msgstr "Vous n’avez encore consommé aucun crédit sur ce cycle."
+
+msgid "Your recent activity"
+msgstr "Votre activité récente"
+
+msgid "Your consumption over the last 30 days"
+msgstr "Votre consommation sur les 30 derniers jours"
+
+msgid "Daily assistant"
+msgstr "Assistant du jour"
+
+msgid "Resets at 00:00"
+msgstr "Réinitialisation à 00:00"
+
+msgid "questions today"
+msgstr "questions aujourd’hui"
+
+msgid "Your personal consumption this cycle"
+msgstr "Votre consommation personnelle sur ce cycle"
+
+msgid "See breakdown"
+msgstr "Voir le détail"
+
+msgid "Extra credits"
+msgstr "Crédits supplémentaires"
+
+msgid "Top-up credits never expire and automatically take over once monthly plan credits reach 100%."
+msgstr "Les crédits de recharge n’expirent pas et prennent automatiquement le relais lorsque le forfait mensuel atteint 100 %."
+
+msgid "Top-up balance"
+msgstr "Solde de recharge"
+
+msgid "Total available now"
+msgstr "Total disponible"
+
+msgid ":count credits currently reserved for actions in progress."
+msgstr ":count crédits actuellement réservés pour des actions en cours."
+
+msgid "Personal spend cap"
+msgstr "Plafond personnel"
+
+msgid ":count credits / 30d"
+msgstr ":count crédits / 30 j"
+
+msgid ":left credits left before reaching your cap for this cycle."
+msgstr "Il vous reste :left crédits avant d’atteindre votre plafond pour ce cycle."
+
+msgid "No individual limit set. You share the company’s active credit pool."
+msgstr "Aucune limite individuelle définie. Vous partagez le forfait de crédits de l’entreprise."
+
+msgid "Next renewal: :date."
+msgstr "Prochain renouvellement : :date."
+
+msgid "Manage in Subscription"
+msgstr "Gérer dans Abonnement"
+
+msgid "Last updated: :time"
+msgstr "Dernière mise à jour : :time"
+
+msgid "Team breakdown & invoices"
+msgstr "Détail par membre & reçus"
+
+msgid "Personal space"
+msgstr "Espace personnel"
+
+msgid "View usage"
+msgstr "Voir l’utilisation"
+
+msgid "The owner of the company set it. Ask them to raise it in one click: they get an alert and an e-mail."
+msgstr "Le propriétaire de l’entreprise l’a fixé. Demandez-lui de le relever en un clic : il reçoit une alerte et un e-mail."
+
+msgid "Only the owner of the company recharges it. Ask them in one click: they get an alert and an e-mail."
+msgstr "Seul le propriétaire de l’entreprise peut recharger. Demandez-lui en un clic : il reçoit une alerte et un e-mail."
+
+msgid "Low credits: :count left"
+msgstr "Crédits bas : :count restants"
+
+msgid "Recharge from Subscription."
+msgstr "Rechargez depuis Abonnement."
+
+msgid "Company credits exhausted"
+msgstr "Crédits de l’entreprise épuisés"
+
+msgid "Recharge to resume AI and voice actions."
+msgstr "Rechargez pour reprendre les actions IA et vocales."
+
+msgid "Recharge requested by :name"
+msgstr "Demande de recharge de :name"
+
+msgid "Open Subscription to add credits."
+msgstr "Ouvrez Abonnement pour ajouter des crédits."
+
+msgid "Cap raise requested by :name"
+msgstr "Demande de hausse de plafond de :name"
+
+msgid "Open Subscription to adjust member caps."
+msgstr "Ouvrez Abonnement pour ajuster les plafonds."
+
+msgid "Company credits are exhausted. AI and voice actions are paused until you recharge."
+msgstr "Les crédits de l’entreprise sont épuisés. Les actions IA et la voix sont en pause jusqu’à la recharge."
+
+msgid "Less than 15% of monthly plan credits remain."
+msgstr "Il reste moins de 15 % des crédits du forfait mensuel."
+
+msgid "The exchange was saved automatically."
+msgstr "L’échange a été enregistré automatiquement."
+
+msgid "The live voice is temporarily unavailable. Continue in text mode."
+msgstr "La voix en direct est momentanément indisponible. Vous pouvez continuer à l’écrit."
+
+msgid "Exhausted"
+msgstr "Épuisé"
+
+msgid "Credits are exhausted: recharge with a pack or any amount below to resume AI and voice immediately."
+msgstr "Les crédits sont épuisés : achetez un pack ou un montant libre ci-dessous pour reprendre immédiatement l’IA et la voix."
+
+msgid "Need more seats and monthly credits?"
+msgstr "Besoin de plus de sièges et de crédits mensuels ?"
+
+msgid "Switch to seat-based billing"
+msgstr "Passer à la facturation par siège"
+
+msgid "Credit top-up"
+msgstr "Achat recharge"
+
+msgid "Credits added (support)"
+msgstr "Crédit ajouté (support)"
+
+msgid "Credit refund"
+msgstr "Restitution crédits"
+
+msgid "Converted credits"
+msgstr "Crédits convertis"
+
+msgid "Manage seats"
+msgstr "Gérer les sièges"
+
+msgid "Buy extra credits to keep using AI and voice once your monthly plan credits reach 100%. Top-up credits never expire."
+msgstr "Achetez des crédits supplémentaires pour continuer à utiliser l’IA et la voix lorsque votre forfait mensuel atteint 100 %. Les recharges n’expirent jamais."
+
+msgid "Available credits"
+msgstr "Crédits disponibles"
+
+msgid "Included every 30 days"
+msgstr "Inclus tous les 30 jours"
+
+msgid "Extra credits balance"
+msgstr "Solde de recharge"
+
+msgid "+:count credits added during this cycle (top-ups & support)."
+msgstr "+:count crédits ajoutés sur ce cycle (recharges et gestes support)."
+
+msgid "Top-up credits never expire while your subscription is active."
+msgstr "Les crédits de recharge n’expirent jamais tant que votre abonnement est actif."
+
+msgid "Credit movements"
+msgstr "Mouvements de crédits"
+
+msgid "Recent top-ups, support credits and usage deductions on this workspace."
+msgstr "Dernières recharges, crédits ajoutés par le support et consommations de cet espace."
+
+msgid "No credit movement for this filter."
+msgstr "Aucun mouvement de crédit pour ce filtre."
+
+msgid "View receipt"
+msgstr "Voir le reçu"
+
+msgid "Consumption & caps per member"
+msgstr "Consommation et plafonds par membre"
+
+msgid "Credits spent over the current 30-day cycle and optional individual cap per member. Leave empty for no cap."
+msgstr "Crédits consommés sur le cycle de 30 jours en cours et plafond individuel optionnel par membre. Laissez vide pour aucun plafond."
+
+msgid "Your plan, credit balance, recent movements and receipts."
+msgstr "Votre forfait, solde de crédits, derniers mouvements et reçus."
+
+msgid "credits / creator"
+msgstr "crédits / créateur"
+
+msgid "credits / learner"
+msgstr "crédits / apprenant"
+
+msgid "Renewed every 30 days"
+msgstr "Renouvelés tous les 30 jours"
+
+msgid "Your subscription renews automatically on :date."
+msgstr "Votre abonnement se renouvelle automatiquement le :date."
+
+msgid "Paid until :date (manual renewal)."
+msgstr "Payé jusqu’au :date (renouvellement manuel)."
+
+msgid "Seats & storage"
+msgstr "Sièges et stockage"
+
+msgid "Invoices & receipts"
+msgstr "Factures et reçus"
+
+msgid "All AI and voice usage draws from the company’s shared credit pool. Set a default cap for learners and/or individual overrides per member over 30 days."
+msgstr "Toute l’utilisation IA et voix est prélevée sur le pot commun de l’entreprise. Définissez un plafond par défaut pour les apprenants et/ou un plafond individuel par membre sur 30 jours."
+
+msgid "Default cap for learners (30 days)"
+msgstr "Plafond par défaut pour les apprenants (30 jours)"
+
+msgid "Applies automatically to every learner without an individual cap below. Leave empty for no limit."
+msgstr "S’applique automatiquement à chaque apprenant sans plafond individuel ci-dessous. Laissez vide pour aucune limite."
+
+msgid "Default: :count"
+msgstr "Par défaut : :count"
+
+msgid "Shared company credit pool, renewed every 30 days"
+msgstr "Pot commun entreprise, renouvelé tous les 30 jours"
+
+msgid "Default learner cap"
+msgstr "Plafond par défaut apprenant"
+
+msgid "Pooled for the whole company every 30 days (including learners). What is left is not carried over."
+msgstr "Pot commun pour toute l’entreprise tous les 30 jours (apprenants compris). Le reliquat n’est pas reporté."
+
+msgid "Each Creator seat feeds the company’s shared monthly credit pool covering AI chat, learner assistant, voice-overs, live voice sessions, capsules and MCP calls. Learner seats grant platform access without separate credits; you can top up anytime or set a default learner cap and per-member 30-day caps."
+msgstr "Chaque siège Créateur alimente le pot commun mensuel de l’entreprise (chat IA, assistant apprenant, voix off, sessions vocales live, capsules et appels MCP). Les sièges Apprenant donnent accès à la plateforme sans crédits séparés ; vous pouvez recharger à tout moment et fixer un plafond par défaut pour les apprenants ainsi que des plafonds individuels sur 30 jours."
+
+msgid "Shared company credit pool included with each Creator seat, rechargeable on demand."
+msgstr "Pot commun de crédits inclus avec chaque siège Créateur, rechargeable à la demande."
+
+msgid "Too many requests. Wait a moment before asking again."
+msgstr "Trop de requêtes en peu de temps. Patientez quelques secondes avant de réessayer."
+
+msgid "Import a video from a link"
+msgstr "Importer une vidéo par lien"
+
+msgid "YouTube, Loom, Vimeo, Drive, SharePoint, MP4…"
+msgstr "YouTube, Loom, Vimeo, Drive, SharePoint, MP4…"
+
+msgid "Click a timestamp to jump straight to that moment"
+msgstr "Cliquez sur un repère temporel pour aller directement à ce moment"
+
+msgid "A YouTube, Vimeo, or Loom video plays in the page. Another page opens in a frame, or in a new tab if its site refuses."
+msgstr "Une vidéo YouTube, Vimeo ou Loom se lit directement dans la page. Une autre page s’ouvre dans un cadre, ou dans un nouvel onglet si le site le refuse."
+
+msgid "Chapters & notes (optional)"
+msgstr "Chapitres et notes (optionnel)"
+
+msgid "Add one timestamped chapter per line (e.g. [02:15] Title) so learners can jump directly to each key moment."
+msgstr "Ajoutez un chapitre horodaté par ligne (ex. [02:15] Titre) pour que les apprenants sautent directement à chaque moment clé."
+
+msgid "HTTPS required"
+msgstr "HTTPS requis"
+
+msgid "Enterprise cloud"
+msgstr "Cloud entreprise"
+
+msgid "Direct video link"
+msgstr "Lien vidéo direct"
+
+msgid "Invalid URL"
+msgstr "Adresse invalide"
+
+msgid "Video imported in chaptered embed mode."
+msgstr "Vidéo importée en mode lecteur chapitré."
+
+msgid "Video imported."
+msgstr "Vidéo importée."
+
+msgid "Paste a YouTube, Vimeo, Loom, Google Drive, SharePoint, OneDrive, or direct video link."
+msgstr "Collez un lien YouTube, Vimeo, Loom, Google Drive, SharePoint, OneDrive ou une vidéo directe."
+
+msgid "Video URL"
+msgstr "Lien de la vidéo"
+
+msgid "Import mode"
+msgstr "Mode d’import"
+
+msgid "Full AI watching & studio editing"
+msgstr "Visionnage IA complet et montage studio"
+
+msgid "Imports the video file for deep audio+visual analysis, annotated HD screenshots, voice-over, and studio montage. Automatically falls back to chaptered embed if the platform restricts downloads."
+msgstr "Importe la vidéo pour l’analyse approfondie (image + son), les captures HD annotées, la voix off et le montage studio. Bascule automatiquement en mode chapitré si la plateforme restreint le téléchargement."
+
+msgid "Chaptered embedded player (no download)"
+msgstr "Lecteur intégré chapitré (sans téléchargement)"
+
+msgid "Keeps the video hosted on its platform, extracts public chapters and captions, and lets you build an embedded chaptered lesson, summary sheet, and quiz."
+msgstr "Conserve la vidéo sur sa plateforme, extrait les chapitres et sous-titres publics et permet de créer une leçon embarquée chapitrée, une fiche récapitulative et un quiz."
+
+msgid "Make sure the link is shared publicly (“Anyone with the link”). The video will be imported directly for AI watching and full studio editing."
+msgstr "Vérifiez que le lien est partagé en accès public (« Toute personne ayant le lien »). La vidéo sera importée directement pour le visionnage IA et le montage studio."
+
+msgid "The video file will be streamed directly into this thread for AI watching (audio + gestures), annotated captures, and full studio editing."
+msgstr "Le fichier vidéo sera importé directement dans ce fil pour le visionnage IA (son + gestes), les captures annotées et le montage studio."
+
+msgid "Reading chapters…"
+msgstr "Lecture des chapitres…"
+
+msgid "Importing video…"
+msgstr "Import de la vidéo…"
+
+msgid "Link chaptered video"
+msgstr "Lier la vidéo chapitrée"
+
+msgid "Import video"
+msgstr "Importer la vidéo"
+
+msgid "Record a Chrome tab"
+msgstr "Filmer un onglet Chrome"
+
+msgid "Native 60 fps · zero Cloudflare · AI montage"
+msgstr "Capture directe 60 fps · zéro Cloudflare · montage IA"
+
+msgid "Your browser does not support screen/tab capture. Use Chrome or Edge on desktop."
+msgstr "Votre navigateur ne prend pas en charge la capture d’onglet. Utilisez Chrome ou Edge sur ordinateur."
+
+msgid "Unable to start browser capture."
+msgstr "Impossible de démarrer la capture du navigateur."
+
+msgid "Capture any tab where you are already signed in — native 60 fps, zero Cloudflare blocks, ready for AI watching and studio editing."
+msgstr "Filmez directement l’onglet où vous êtes déjà connecté — fluidité 60 fps native, zéro blocage Cloudflare, prêt pour le visionnage IA et le montage studio."
+
+msgid "Record my microphone"
+msgstr "Enregistrer mon micro"
+
+msgid "Comment your actions live so the AI captures your explanations."
+msgstr "Commentez vos gestes en direct pour que l’IA capte vos explications."
+
+msgid "Include tab audio"
+msgstr "Inclure le son de l’onglet"
+
+msgid "Useful for product sounds, notifications, or voice demos."
+msgstr "Utile pour les sons produit, notifications ou démos vocales."
+
+msgid "Prepare training prompt automatically"
+msgstr "Pré-remplir le prompt formation"
+
+msgid "Pre-fills the chat to launch AI video watching, chapters, and quiz right away."
+msgstr "Prépare le message pour lancer immédiatement le visionnage IA, les chapitres et le quiz."
+
+msgid "Pick a tab and record"
+msgstr "Choisir un onglet et filmer"
+
+msgid "Record again"
+msgstr "Recommencer"
+
+msgid "Use in chat"
+msgstr "Envoyer dans le chat"
+
+msgid "Interactive cloud browser preview"
+msgstr "Aperçu interactif du navigateur cloud"
+
+msgid "Blocked by Cloudflare or SSO? Record your already-signed-in Chrome tab directly instead."
+msgstr "Bloqué par Cloudflare ou le SSO ? Filmez directement votre onglet Chrome déjà connecté."
+
+msgid "Click inside the preview and type directly on your keyboard, then save once signed in."
+msgstr "Cliquez dans l’aperçu puis tapez directement au clavier, et enregistrez une fois connecté."
+
+msgid "Chrome capture uploaded — ready in Creator Chat."
+msgstr "Capture Chrome importée — prête dans le chat créateur."
+
+msgid "Instant local capture, zero Cloudflare"
+msgstr "Capture locale instantanée, sans Cloudflare"
+
+
+msgid "Knowledge Base & SOPs"
+msgstr "Base de connaissances & SOP"
+
+msgid "Organize documents, SOP processes, presentations and RAG context for your teams."
+msgstr "Organisez vos documents, procédures SOP, présentations et contexte RAG pour vos équipes."
+
+msgid "Apply your company colors, typography and logo automatically to slides and visuals."
+msgstr "Appliquez automatiquement les couleurs, polices et le logo de votre entreprise aux slides et visuels."
+
+msgid "Live agents & webinars"
+msgstr "Agents Live & webinaires"
+
+msgid "Launch real-time AI demo agents and interactive webinars for your teams."
+msgstr "Lancez des agents de démo IA en temps réel et des webinaires interactifs pour vos équipes."
+
+msgid "Courses & quizzes"
+msgstr "Formations & quiz"
+
+msgid "Build structured courses, quizzes, certificates and learner tracking."
+msgstr "Créez des formations structurées, quiz, certificats et suivi des apprenants."
+
+msgid "Create interactive AI live agents, automated demos and public webinars."
+msgstr "Créez des agents live IA interactifs, démos automatisées et webinaires publics."
+
+msgid "Learning paths"
+msgstr "Parcours de formation"
+
+msgid "Assemble courses into guided onboarding and certification paths."
+msgstr "Assemblez vos formations en parcours d’onboarding et de certification guidés."
+
+msgid "Learner AI assistant"
+msgstr "Assistant IA apprenants"
+
+msgid "Let employees ask instant questions grounded in your courses and procedures."
+msgstr "Permettez aux collaborateurs de poser des questions instantanées ancrées sur vos formations et procédures."
+
+msgid "Workstations & Cloud capture"
+msgstr "Postes & capture Cloud"
+
+msgid "Pair Windows workstations or connect isolated cloud browser sessions to record tutorials."
+msgstr "Appairez des postes Windows ou connectez des sessions cloud isolées pour enregistrer des tutoriels."
+
+msgid "Marketplace sales"
+msgstr "Ventes place de marché"
+
+msgid "Publish paid courses to the marketplace and track payouts."
+msgstr "Publiez des formations payantes sur la place de marché et suivez vos versements."
+
+msgid "External integrations"
+msgstr "Intégrations externes"
+
+msgid "Connect your CRM, calendar, Slack or Notion tools directly to DemoBox."
+msgstr "Connectez directement votre CRM, agenda, Slack ou Notion à DemoBox."
+
+msgid "Included in a higher plan"
+msgstr "Inclus dans un forfait supérieur"
+
+msgid "Creation & LMS"
+msgstr "Création & LMS"
+
+msgid "Course studio, quizzes, certificates, catalogue and learner tracking."
+msgstr "Studio de formations, quiz, certificats, catalogue et suivi des apprenants."
+
+msgid "Multi-course training paths and structured team assignments."
+msgstr "Parcours multi-formations et assignations structurées par équipe."
+
+msgid "Enterprise knowledge library, SOP Studio, presentations and RAG indexing."
+msgstr "Bibliothèque de connaissances, Studio SOP, présentations et indexation RAG."
+
+msgid "Company colors, fonts, logos and automatic visual branding."
+msgstr "Couleurs, typographies, logos de l’entreprise et habillage automatique des visuels."
+
+msgid "Sell courses publicly and collect payouts."
+msgstr "Vendez vos formations en ligne et encaissez vos revenus."
+
+msgid "Capture & Workstations"
+msgstr "Capture & Postes"
+
+msgid "Windows workstations"
+msgstr "Postes Windows"
+
+msgid "Pair local Windows PCs for desktop application capture."
+msgstr "Appairez des PC Windows locaux pour capturer vos logiciels métier."
+
+msgid "Automated browser capture on isolated platform workers."
+msgstr "Capture navigateur automatisée sur des sessions cloud isolées."
+
+msgid "Direct Chrome capture & video URLs"
+msgstr "Capture directe Chrome & liens vidéo"
+
+msgid "Record signed-in Chrome tabs at 60 fps and import video links."
+msgstr "Filmez un onglet Chrome déjà connecté à 60 fps et importez des vidéos par lien."
+
+msgid "Live Agents, Assistant & Copilot"
+msgstr "Agents Live, Assistant & Copilote"
+
+msgid "Real-time AI demo agents, interactive webinars and public embeds."
+msgstr "Agents de démo IA en temps réel, webinaires interactifs et intégrations publiques."
+
+msgid "In-app Q&A assistant grounded in published courses and RAG."
+msgstr "Assistant questions-réponses ancré sur vos formations publiées et votre base RAG."
+
+msgid "Chrome/Edge extension overlay and 1-click capture/sync."
+msgstr "Extension Chrome/Edge avec guidage temps réel et capture/sync en 1 clic."
+
+msgid "Native Windows workstation guidance assistant."
+msgstr "Assistant de guidage natif sur poste Windows."
+
+msgid "AI Production & Simulations"
+msgstr "Production IA & Simulations"
+
+msgid "AI Video Vision"
+msgstr "Visionnage vidéo IA"
+
+msgid "Native audio + fine gesture video analysis for automatic training dossiers."
+msgstr "Analyse vidéo avec écoute audio native et gestes fins pour générer automatiquement les modules."
+
+msgid "2D Film Studio"
+msgstr "Studio Film 2D"
+
+msgid "Server-side 2D lesson rendering, voice-over and encrypted HLS montage."
+msgstr "Rendu serveur de leçons 2D, voix off et montage HLS chiffré."
+
+msgid "AI Visuals & Slides"
+msgstr "Visuels & Slides IA"
+
+msgid "Generate diagrams, illustrations and branded slide decks with AI."
+msgstr "Générez des schémas, illustrations et présentations à votre charte avec l’IA."
+
+msgid "Live voice mode"
+msgstr "Mode vocal temps réel"
+
+msgid "Real-time voice conversation in Creator Chat and Learner Assistant."
+msgstr "Conversation vocale en direct dans le chat créateur et l’assistant apprenant."
+
+msgid "Interactive oral voice practice with automated rubric scoring."
+msgstr "Entraînement oral vocal interactif avec évaluation automatique sur grille."
+
+msgid "Governance, Security & Integrations"
+msgstr "Gouvernance, Sécurité & Intégrations"
+
+msgid "Connect third-party apps (CRM, Slack, Calendar, Notion) via Composio."
+msgstr "Connectez des outils tiers (CRM, Slack, Agenda, Notion) via Composio."
+
+msgid "Cloud captures per month"
+msgstr "Captures cloud par mois"
+
+msgid "Monthly automated cloud browser runs. Leave blank for unlimited, 0 to disable."
+msgstr "Nombre mensuel de captures navigateur cloud. Laisser vide pour illimité, 0 pour désactiver."
+
+msgid "Active live agents / webinars"
+msgstr "Agents live / webinaires actifs"
+
+msgid "Maximum live agents and webinars a workspace can hold. Blank = unlimited."
+msgstr "Nombre maximum d’agents live et webinaires par espace. Vide = illimité."
+
+msgid "Knowledge Base items"
+msgstr "Éléments Base de connaissances"
+
+msgid "Maximum documents, SOPs, presentations and assets indexed in the Knowledge Base. Blank = unlimited."
+msgstr "Nombre maximum de documents, SOP, présentations et médias dans la base. Vide = illimité."
+
+msgid "Active Windows workstations"
+msgstr "Postes Windows actifs"
+
+msgid "Maximum paired local Windows PCs. Blank = unlimited."
+msgstr "Nombre maximum de PC Windows appairés simultanément. Vide = illimité."
+
+msgid "Oral roleplay attempts per learner"
+msgstr "Essais de mise en situation orale / apprenant"
+
+msgid "Hard ceiling per roleplay scenario (max 3). Blank = scenario default, 0 = disabled."
+msgstr "Plafond par scénario de mise en situation (max 3). Vide = réglage du scénario, 0 = désactivé."
+
+msgid "Text & Agent"
+msgstr "Texte & Agent"
+
+msgid "Tier preset applied to modules, capabilities and quotas."
+msgstr "Préréglage du palier appliqué aux modules, capacités et quotas."
+
+msgid "Modules & capabilities"
+msgstr "Modules & capacités"
+
+msgid "Quotas"
+msgstr "Quotas"
+
+msgid "AI Models"
+msgstr "Modèles IA"
+
+msgid "Requires :dep"
+msgstr "Nécessite :dep"
+
+msgid "Plan sections"
+msgstr "Sections du forfait"
+
+msgid "Used as a visual tier label and starting preset. Fine-tune every module in the next tabs."
+msgstr "Sert d’étiquette de palier et de point de départ. Ajustez chaque module dans les onglets suivants."
+
+msgid "Apply tier preset to modules & quotas"
+msgstr "Appliquer le préréglage du palier aux modules et quotas"
+
+msgid "Included modules & capabilities"
+msgstr "Modules et capacités inclus"
+
+msgid "Choose exactly which product modules and AI capabilities belong to this plan. Locked modules appear with a padlock and an upgrade screen."
+msgstr "Choisissez précisément quels modules produit et capacités IA appartiennent à ce forfait. Les modules non inclus s’affichent avec un cadenas et un écran d’upgrade."
+
+msgid "Enable all"
+msgstr "Tout activer"
+
+msgid ":enabled of :total modules and capabilities active on this plan."
+msgstr ":enabled sur :total modules et capacités actifs sur ce forfait."
+
+msgid "Module quotas"
+msgstr "Quotas par module"
+
+msgid "Leave a quota empty for unlimited usage (within workspace credits). Set to 0 to block creation."
+msgstr "Laissez un quota vide pour un usage illimité (dans la limite des crédits). Mettez 0 pour bloquer la création."
+
+msgid "Allowed AI models"
+msgstr "Modèles IA autorisés"
+
+msgid "Grant every active platform model automatically, or cherry-pick specific models for this plan."
+msgstr "Autorisez automatiquement tous les modèles actifs de la plateforme, ou sélectionnez uniquement certains modèles pour ce forfait."
+
+msgid "All active platform models"
+msgstr "Tous les modèles actifs de la plateforme"
+
+msgid "When enabled, every new model added in Administration › Models becomes available on this plan automatically."
+msgstr "Lorsque cette option est activée, tout nouveau modèle ajouté dans Administration › Modèles devient automatiquement disponible sur ce forfait."
+
+msgid "No AI model configured yet."
+msgstr "Aucun modèle IA n’est encore configuré."
+
+msgid ":count selected models"
+msgstr ":count modèle(s) sélectionné(s)"
+
+msgid "Direct Chrome capture is not included in your current plan."
+msgstr "La capture directe d’onglet Chrome n’est pas incluse dans votre forfait actuel."
+
+msgid "Video URL import is not included in your current plan."
+msgstr "L’import de vidéo par lien n’est pas inclus dans votre forfait actuel."
+
+msgid "Knowledge Base is not included in your current plan."
+msgstr "La Base de connaissances n’est pas incluse dans votre forfait actuel."
+
+msgid "Upgrade your plan to unlock this module"
+msgstr "Passez au forfait supérieur pour débloquer ce module"
+
+msgid "This module is not enabled on your company’s current subscription plan."
+msgstr "Ce module n’est pas activé sur le forfait actuel de votre entreprise."
+
+msgid "Manage subscription"
+msgstr "Gérer l’abonnement"
+
+msgid "Ask your company owner to enable this module by upgrading the subscription."
+msgstr "Demandez au propriétaire de votre entreprise d’activer ce module en passant au forfait supérieur."
+
+msgid "Custom SVG"
+msgstr "SVG personnalisé"
+
+msgid "Choose a Tabler icon…"
+msgstr "Choisir une icône Tabler…"
+
+msgid "Remove icon"
+msgstr "Retirer l’icône"
+
+msgid "Browse all 5,000+ Tabler icons and choose a color."
+msgstr "Parcourez les 5 000+ icônes Tabler et choisissez une couleur."
+
+msgid "Choose a Tabler icon"
+msgstr "Choisir une icône Tabler"
+
+msgid "Select an icon and its color for this plan."
+msgstr "Sélectionnez une icône et sa couleur pour ce forfait."
+
+msgid "No icon selected"
+msgstr "Aucune icône sélectionnée"
+
+msgid "Icon color"
+msgstr "Couleur de l’icône"
+
+msgid "Custom color"
+msgstr "Couleur personnalisée"
+
+msgid "Search among 5,000+ icons (rocket, crown, shield, users…)"
+msgstr "Rechercher parmi 5 000+ icônes (rocket, crown, shield, users…)"
+
+msgid "Search icons"
+msgstr "Rechercher une icône"
+
+msgid "Loading Tabler icons…"
+msgstr "Chargement des icônes Tabler…"
+
+msgid "No icon matches your search."
+msgstr "Aucune icône ne correspond à votre recherche."
+
+msgid "Show more (:remaining left)"
+msgstr "Afficher plus (:remaining restantes)"
+
+msgid "Hide custom SVG code"
+msgstr "Masquer le code SVG personnalisé"
+
+msgid "Paste custom SVG code"
+msgstr "Coller un code SVG personnalisé"
+
+msgid "Unable to run Chrome command."
+msgstr "Impossible d’exécuter la commande dans Chrome."
+
+msgid "Tab opened in your DemoBox Chrome group."
+msgstr "Onglet ouvert dans votre groupe Chrome DemoBox."
+
+msgid "DemoBox tab group closed."
+msgstr "Groupe d’onglets DemoBox fermé."
+
+msgid "Agent in your Chrome"
+msgstr "Agent dans votre Chrome"
+
+msgid "Connected · :count tab(s)"
+msgstr "Connecté · :count onglet(s)"
+
+msgid "Standby"
+msgstr "En veille"
+
+msgid "Zero Cloudflare or SSO blocks: the agent opens and pilots grouped orange tabs directly in your Chrome, without touching your other tabs."
+msgstr "Zéro blocage Cloudflare ou SSO : l’agent ouvre et pilote des onglets groupés orange directement dans votre Chrome, sans jamais toucher vos autres onglets."
+
+msgid "Extension key"
+msgstr "Clé d’extension"
+
+msgid "Open a URL in the orange DemoBox group (e.g. https://claude.ai)…"
+msgstr "Ouvrir une adresse dans le groupe orange DemoBox (ex. https://claude.ai)…"
+
+msgid "Open in Chrome"
+msgstr "Ouvrir dans Chrome"
+
+msgid "Close group"
+msgstr "Fermer le groupe"
+
+msgid "Grouped tabs in your Chrome"
+msgstr "Onglets groupés dans votre Chrome"
+
+msgid "Ready. Ask the assistant in Creator Chat to open your tools in Chrome, or test an address above."
+msgstr "Prêt. Demandez à l’assistant dans le Chat créateur d’ouvrir vos outils dans Chrome, ou testez une adresse ci-dessus."
+
+msgid "Open the DemoBox extension"
+msgstr "Ouvrez l’extension DemoBox"
+
+msgid "Pin DemoBox Copilote in Chrome and sign in with your personal extension key."
+msgstr "Épinglez DemoBox Copilote dans Chrome et connectez-vous avec votre clé d’extension personnelle."
+
+msgid "Enable Agent in Chrome"
+msgstr "Activez l’agent dans Chrome"
+
+msgid "Click \"Enable Chrome Agent\" in the side panel so the agent can create its orange DemoBox tab group."
+msgstr "Cliquez sur « Activer l’agent Chrome » dans le panneau latéral pour créer le groupe d’onglets orange DemoBox."
+
+msgid "Pilot from Creator Chat"
+msgstr "Pilotez depuis le Chat créateur"
+
+msgid "Ask the assistant to open 1, 2 or 4 grouped tabs directly in your signed-in Chrome."
+msgstr "Demandez à l’assistant d’ouvrir 1, 2 ou 4 onglets groupés directement dans votre Chrome déjà connecté."
+
+msgid "Forward"
+msgstr "Avancer"
+
+msgid "Reload page"
+msgstr "Recharger la page"
+
+msgid "Navigate to URL"
+msgstr "Aller à cette adresse"
+
+msgid "Password & keyboard tools"
+msgstr "Mot de passe et raccourcis clavier"
+
+msgid "Connecting to cloud browser…"
+msgstr "Connexion au navigateur cloud…"
+
+msgid "Click, type and scroll directly · No password stored."
+msgstr "Cliquez, tapez et faites défiler directement · Aucun mot de passe stocké."
+
+msgid "Blocked by Cloudflare or SSO?"
+msgstr "Bloqué par Cloudflare ou SSO ?"
+
+msgid "Unable to generate an extension key."
+msgstr "Impossible de générer une clé d’extension."
+
+msgid "Connection key ready."
+msgstr "Clé de connexion prête."
+
+msgid "Connect your Chrome browser"
+msgstr "Connecter votre navigateur Chrome"
+
+msgid "DemoBox opens and pilots its own orange tab group in your Chrome, without ever touching your other tabs."
+msgstr "DemoBox ouvre et pilote son propre groupe d’onglets orange dans votre Chrome, sans jamais toucher vos autres onglets."
+
+msgid "Your Chrome is connected · :count tab(s) in DemoBox group"
+msgstr "Votre Chrome est connecté · :count onglet(s) dans le groupe DemoBox"
+
+msgid "Your Chrome is connected and ready"
+msgstr "Votre Chrome est connecté et prêt"
+
+msgid "Open my web tool in Chrome and prepare a step-by-step tutorial"
+msgstr "Ouvre mon outil web dans Chrome et prépare un tutoriel pas à pas"
+
+msgid "Try in chat"
+msgstr "Essayer dans le chat"
+
+msgid "Chrome live piloting requires the Pro or Enterprise plan"
+msgstr "Le pilotage direct de Chrome nécessite le forfait Pro ou Entreprise"
+
+msgid "You can still record any already-signed-in Chrome tab right now with zero extension, or upgrade to let the agent pilot grouped tabs for you."
+msgstr "Vous pouvez déjà filmer n’importe quel onglet Chrome connecté sans extension, ou passer au forfait supérieur pour laisser l’agent piloter des onglets groupés."
+
+msgid "Record a Chrome tab now"
+msgstr "Filmer un onglet Chrome maintenant"
+
+msgid "View plans"
+msgstr "Voir les forfaits"
+
+msgid "Open the DemoBox extension in Chrome"
+msgstr "Ouvrez l’extension DemoBox dans Chrome"
+
+msgid "Click the DemoBox Copilote icon in your Chrome toolbar to open its side panel."
+msgstr "Cliquez sur l’icône DemoBox Copilote dans la barre d’outils Chrome pour ouvrir son panneau latéral."
+
+msgid "Link your workspace in 1 click"
+msgstr "Reliez votre espace en 1 clic"
+
+msgid "Generate connection key"
+msgstr "Générer un code de connexion"
+
+msgid "Paste these two values into the extension, then click \"Enable Chrome Agent\". This key is shown only once."
+msgstr "Collez ces deux informations dans l’extension, puis cliquez sur « Activer l’agent Chrome ». Cette clé n’est affichée qu’une seule fois."
+
+msgid "DemoBox address"
+msgstr "Adresse DemoBox"
+
+msgid "Personal key"
+msgstr "Clé personnelle"
+
+msgid "Waiting for your Chrome extension to connect…"
+msgstr "En attente de connexion de votre extension Chrome…"
+
+msgid "Generate a personal key right here without leaving this page. You can revoke it anytime from My account."
+msgstr "Générez une clé personnelle directement ici, sans quitter cette page. Vous pourrez la révoquer à tout moment depuis Mon compte."
+
+msgid "No extension? Record a tab directly"
+msgstr "Pas d’extension ? Filmer un onglet directement"
+
+msgid "Guardrails saved."
+msgstr "Garde-fous enregistrés."
+
+msgid "Instant local capture, no setup required"
+msgstr "Capture locale instantanée, sans rien installer"
+
+msgid "Connect Chrome Agent"
+msgstr "Connecter l’agent Chrome"
+
+msgid "Let DemoBox pilot grouped tabs in your Chrome"
+msgstr "Laisser DemoBox piloter des onglets groupés dans Chrome"
+
+msgid "Link a Windows PC with the desktop agent"
+msgstr "Relier un PC Windows équipé de l’agent bureau"
+
+msgid "Record a guided tutorial from my web app"
+msgstr "Filme un tutoriel guidé depuis mon outil web"
+
+msgid "Open my CRM in Chrome and prepare a step-by-step training"
+msgstr "Ouvre mon CRM dans Chrome et prépare une formation pas à pas"
+
+msgid "Choose how DemoBox accesses your tools to record, navigate, and create trainings."
+msgstr "Choisissez comment DemoBox accède à vos logiciels pour filmer, naviguer et créer vos formations."
+
+msgid "Your active connections"
+msgstr "Vos connexions actives"
+
+msgid "Your Chrome browser"
+msgstr "Votre navigateur Chrome"
+
+msgid "Orange \"DemoBox\" tab group · Ready in Creator Chat"
+msgstr "Groupe d’onglets orange « DemoBox » · Prêt dans le Chat créateur"
+
+msgid "Add another connection"
+msgstr "Ajouter une autre connexion"
+
+msgid "Choose how to connect your tools"
+msgstr "Choisir comment connecter vos outils"
+
+msgid "Chrome browser"
+msgstr "Navigateur Chrome"
+
+msgid "Web apps, CRM & SSO"
+msgstr "Apps web, CRM & SSO"
+
+msgid "DemoBox records and navigates directly inside your already-signed-in Chrome browser, with no sign-in needed and no blocks on protected sites."
+msgstr "DemoBox filme et navigue directement dans votre Chrome déjà connecté, sans reconnexion ni blocage sur vos outils protégés."
+
+msgid "Record a tab now"
+msgstr "Filmer un onglet maintenant"
+
+msgid "Manage Chrome tabs"
+msgstr "Gérer les onglets Chrome"
+
+msgid "No installation required"
+msgstr "Sans installation"
+
+msgid "Sign in inside a secure full-screen browser hosted by DemoBox. No password is ever stored and sessions stay encrypted for 30 days."
+msgstr "Connectez-vous dans un navigateur plein écran sécurisé hébergé par DemoBox. Aucun mot de passe n’est stocké et la session reste chiffrée 30 jours."
+
+msgid "History (:count)"
+msgstr "Historique (:count)"
+
+msgid "Word, Excel, ERP & desktop apps"
+msgstr "Word, Excel, ERP & logiciels bureau"
+
+msgid "Install the lightweight DemoBox agent on your Windows computer to automate and record locally installed desktop software."
+msgstr "Installez l’agent léger DemoBox sur votre ordinateur Windows pour automatiser et filmer vos logiciels installés localement."
+
+msgid "Download agent"
+msgstr "Télécharger l’agent"
+
+msgid "Security & guardrails"
+msgstr "Sécurité et garde-fous"
+
+msgid "Passwords for desktop apps stay stored locally on Windows. DemoBox never sees them."
+msgstr "Les mots de passe de vos logiciels bureau restent stockés localement sur Windows. DemoBox ne les voit jamais."
+
+msgid "Choose the gestures the agent must never perform (delete, confirm payment, publish…)."
+msgstr "Définissez les gestes que l’agent ne doit jamais exécuter (supprimer, valider un virement, publier…)."
+
+msgid "Personal extension keys"
+msgstr "Clés d’extension personnelles"
+
+msgid "Review or revoke your Chrome extension keys anytime from your account settings."
+msgstr "Consultez ou révoquez vos clés d’extension Chrome à tout moment depuis les paramètres de votre compte."
+
+msgid "Cloud browser: exploring the task…"
+msgstr "Navigateur cloud : exploration de la tâche en cours…"
+
+msgid "Cloud browser: rehearsing version :n…"
+msgstr "Navigateur cloud : répétition de la version :n en cours…"
+
+msgid "Cloud browser: preparing recording…"
+msgstr "Navigateur cloud : préparation de l’enregistrement…"
+
+msgid "Install the DemoBox Chrome extension"
+msgstr "Installer l’extension Chrome DemoBox"
+
+msgid "Install from Chrome Web Store"
+msgstr "Installer depuis le Chrome Web Store"
+
+msgid "Download extension (.zip)"
+msgstr "Télécharger l’extension (.zip)"
+
+msgid "Unzip the downloaded folder on your computer."
+msgstr "Décompressez le dossier téléchargé sur votre ordinateur."
+
+msgid "Open chrome://extensions and turn on Developer mode (top right)."
+msgstr "Ouvrez chrome://extensions et activez le Mode développeur (en haut à droite)."
+
+msgid "Click \"Load unpacked\", select the unzipped folder, then open the DemoBox side panel."
+msgstr "Cliquez sur « Charger l’extension non empaquetée », sélectionnez le dossier décompressé, puis ouvrez le panneau latéral DemoBox."
+
+msgid "Install DemoBox Copilote from the Chrome Web Store, then click its icon in your toolbar."
+msgstr "Installez DemoBox Copilote depuis le Chrome Web Store, puis cliquez sur son icône dans la barre d’outils."
+
+msgid "Download and unzip the extension above, open chrome://extensions (or edge://extensions), enable Developer mode, and load the unzipped folder."
+msgstr "Téléchargez puis décompressez l’extension ci-dessus, ouvrez chrome://extensions (ou edge://extensions), activez le mode développeur et chargez le dossier décompressé."
+
+msgid "Install the DemoBox Windows app"
+msgstr "Installer l’application DemoBox sur Windows"
+
+msgid "Download from Microsoft Store"
+msgstr "Télécharger sur le Microsoft Store"
+
+msgid "Download for Windows"
+msgstr "Télécharger pour Windows"
+
+msgid "Configure download link"
+msgstr "Configurer le lien de téléchargement"
+
+msgid "Install and open the lightweight Windows agent on this PC before pairing it below."
+msgstr "Installez et lancez l’agent Windows léger sur ce PC avant de l’appairer ci-dessous."
+
+msgid "Only you see this button: the Windows installer link is not set yet. Set it once in Administration > Settings and it appears for every customer."
+msgstr "Vous seul voyez ce bouton : le lien de l’application Windows n’est pas encore renseigné. Renseignez-le une fois dans Administration › Paramètres et il apparaîtra chez tous les clients."
+
+msgid "The Windows app will be available soon. Contact support to get it now."
+msgstr "L’application Windows sera bientôt disponible. Contactez le support pour l’obtenir dès maintenant."
+
+msgid "Contact support"
+msgstr "Contacter le support"
+
+msgid "Pair this PC with your workspace"
+msgstr "Appairer ce PC avec votre espace"
+
+

@@ -10,17 +10,18 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Route;
 use Presentation\Response\Api\Auth\AuthResponse;
+use Presentation\Response\JsonResponse;
 use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\Middlewares\CaptchaMiddleware;
 use Presentation\Middlewares\ClientIpMiddleware;
-use Presentation\Response\JsonResponse;
 use Presentation\Validation\Validator;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\IpService;
+use Shared\Infrastructure\Security\PersistentRateLimiter;
 use User\Application\Commands\CreateUserCommand;
 use User\Application\Services\AuthenticationRateLimiter;
 use User\Domain\Entities\UserEntity;
@@ -32,11 +33,14 @@ use User\Domain\Exceptions\EmailTakenException;
 class SignupRequestHandler extends AuthApi implements
     RequestHandlerInterface
 {
+    private const SIGNUPS_PER_HOUR_IP = 10;
+
     public function __construct(
         private Validator $validator,
         private Dispatcher $dispatcher,
         private IpService $ipService,
         private AuthenticationRateLimiter $rateLimiter,
+        private PersistentRateLimiter $limiter,
         #[Inject('option.site.user_accounts_enabled')]
         private bool $userAccountsEnabled = true,
         #[Inject('option.site.user_signup_enabled')]
@@ -48,6 +52,17 @@ class SignupRequestHandler extends AuthApi implements
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        $ip = $request->getAttribute(ClientIpMiddleware::class);
+        $clientIp = is_string($ip) && $ip !== '' ? $ip : 'unknown';
+        $decision = $this->limiter->consume('auth-signup-ip', $clientIp, self::SIGNUPS_PER_HOUR_IP, 3600);
+        if (!$decision->allowed) {
+            return new JsonResponse(
+                ['code' => 'too_many_requests', 'message' => 'Too many sign-up attempts. Try again later.'],
+                StatusCode::TOO_MANY_REQUESTS,
+                ['Retry-After' => (string) max(1, $decision->retryAfter)],
+            );
+        }
+
         $this->validateRequest($request);
         $payload = (object) $request->getParsedBody();
 
@@ -86,12 +101,6 @@ class SignupRequestHandler extends AuthApi implements
             $cmd->setLanguage($payload->locale);
         }
 
-        if (property_exists($payload, 'ip')) {
-            $cmd->setIp($payload->ip);
-        }
-
-
-        $ip = $request->getAttribute(ClientIpMiddleware::class);
         if ($ip) {
             $cmd->setIp($ip);
 

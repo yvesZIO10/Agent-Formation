@@ -86,6 +86,14 @@ final class EditVideoTool extends TrainingTool implements AgentToolInterface
                 ],
                 'voice' => ['type' => 'string', 'description' => 'Une des voix de la liste voices de get_job_status.'],
                 'tempo' => ['type' => 'number', 'minimum' => self::TEMPO[0], 'maximum' => self::TEMPO[1], 'description' => 'Le rythme de la voix : 1 tel quel, 0.85 plus posé, 1.15 plus vif.'],
+                'audio_mode' => [
+                    'type' => 'string',
+                    'enum' => Narrations::AUDIO_MODES,
+                    'description' => "Mixage de l'audio d'origine pour les vidéos importées/terrain : "
+                        . "`duck_original_under_voiceover` (conserve le son machine/terrain atténué sous la voix off et remonté sur les bruits clés), "
+                        . "`keep_original_only` (garde uniquement la piste audio d'origine du formateur sans voix de synthèse), "
+                        . "ou `replace_with_voiceover` (remplace entièrement par la voix off).",
+                ],
                 'pauses' => [
                     'type' => 'array',
                     'maxItems' => 40,
@@ -259,6 +267,14 @@ final class EditVideoTool extends TrainingTool implements AgentToolInterface
             }
             $edits['tempo'] = round((float) $tempo, 2);
             $changed[] = 'tempo';
+        }
+        if (isset($input['audio_mode'])) {
+            $audioMode = is_string($input['audio_mode']) ? trim($input['audio_mode']) : '';
+            if (!in_array($audioMode, Narrations::AUDIO_MODES, true)) {
+                throw new RuntimeException('Mode audio inconnu. Choix : ' . implode(', ', Narrations::AUDIO_MODES) . '.');
+            }
+            $edits['audio_mode'] = $audioMode;
+            $changed[] = 'audio_mode:' . $audioMode;
         }
         foreach (is_array($input['pauses'] ?? null) ? $input['pauses'] : [] as $p) {
             $seconds = is_array($p) ? ($p['seconds'] ?? null) : null;

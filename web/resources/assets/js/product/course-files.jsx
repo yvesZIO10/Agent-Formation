@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Paperclip, Upload, X } from 'lucide-react';
 import { __ } from '../base/translate';
 import { getCsrfToken } from '../helpers';
-import { ApiError, api, humanError } from './lib';
+import { ApiError, api, humanError, requestHeaders } from './lib';
 import { Button } from './ui/button';
 
 /** What each kind of file may be, as the server checks it again from the bytes. */
@@ -55,11 +55,7 @@ export async function sendFile(base, kind, file, onProgress, signal) {
     try {
         for (let part = 1; part <= announced.parts; part += 1) {
             const piece = file.slice((part - 1) * announced.part_size, part * announced.part_size);
-            const headers = { 'Content-Type': 'application/octet-stream', Accept: 'application/json' };
-            const csrf = getCsrfToken();
-            if (csrf) {
-                headers['X-CSRF-Token'] = decodeURIComponent(csrf);
-            }
+            const headers = requestHeaders({ 'Content-Type': 'application/octet-stream', Accept: 'application/json' });
             let response;
             try {
                 // eslint-disable-next-line no-await-in-loop -- one piece after the other: the order is the file

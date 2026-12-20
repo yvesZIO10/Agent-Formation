@@ -224,7 +224,7 @@ export function Assignments() {
     // A learner marked lead assigns to their teams only.
     const whole = canSeeTeams(role);
     const base = `/api/workspaces/${workspace.id}`;
-    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/assignments`) : null), workspace.id);
+    const { data, error, loading, reload } = useResource(() => (allowed ? api('GET', `${base}/assignments`) : null), `${workspace.id}:${allowed ? '1' : '0'}`);
 
     if (!allowed) {
         return <><PageHeader title={__('Assignments')} /><Forbidden /></>;

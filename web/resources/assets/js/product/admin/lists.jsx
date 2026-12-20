@@ -10,6 +10,7 @@ import { SearchField } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Switch } from '../ui/switch';
+import { PlanIcon } from '../ui/tabler-icon-picker';
 import {
     adminApi, billingCycleLabels, orderStatusLabels, planStatusLabels, planTierLabels, planTierVariant, price, statusVariant, subscriptionStatusLabels, useList,
 } from './lib';
@@ -288,21 +289,24 @@ export function PlansList() {
             sorts={[{ value: 'superiority', label: __('Superiority') }, ...sortByDate(), { value: 'price', label: __('Price') }]}
             row={(plan, list) => (
                 <>
-                    <Main
-                        title={plan.title}
-                        href={`/admin/plans/${plan.id}`}
-                        badges={(
-                            <>
-                                <Badge variant={plan.status === 1 ? 'success' : 'default'}>{planStatusLabels()[plan.status]}</Badge>
-                                {plan.billing_cycle !== 'one-time' && plan.tier && (
-                                    <Badge variant={planTierVariant(plan.tier)}>{planTierLabels()[plan.tier] || plan.tier}</Badge>
-                                )}
-                                {plan.is_featured && <Badge variant="outline">{__('Featured')}</Badge>}
-                            </>
-                        )}
-                    >
-                        {billingCycleLabels()[plan.billing_cycle]}
-                    </Main>
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <PlanIcon icon={plan.icon} boxed />
+                        <Main
+                            title={plan.title}
+                            href={`/admin/plans/${plan.id}`}
+                            badges={(
+                                <>
+                                    <Badge variant={plan.status === 1 ? 'success' : 'default'}>{planStatusLabels()[plan.status]}</Badge>
+                                    {plan.billing_cycle !== 'one-time' && plan.tier && (
+                                        <Badge variant={planTierVariant(plan.tier)}>{planTierLabels()[plan.tier] || plan.tier}</Badge>
+                                    )}
+                                    {plan.is_featured && <Badge variant="outline">{__('Featured')}</Badge>}
+                                </>
+                            )}
+                        >
+                            {billingCycleLabels()[plan.billing_cycle]}
+                        </Main>
+                    </div>
                     <Meta>{price(plan.price)}</Meta>
                     <div className="flex items-center gap-1">
                         <EditLink href={`/admin/plans/${plan.id}`} label={__('Edit')} />

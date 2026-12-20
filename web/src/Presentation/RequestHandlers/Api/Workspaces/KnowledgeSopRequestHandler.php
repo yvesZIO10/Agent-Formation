@@ -6,9 +6,11 @@ namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Agent\Infrastructure\MediaStore;
 use Assistant\Application\SopStudio;
+use Assistant\Application\WorkspaceKnowledge;
 use Assistant\Infrastructure\DocumentRefused;
-use Conversation\Infrastructure\LiveSessions;
 use Billing\Application\Services\LiveVoices;
+use Billing\Application\Services\PlanEntitlements;
+use Conversation\Infrastructure\LiveSessions;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
@@ -85,6 +87,8 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
         private LiveSessions $live,
         private MediaStore $store,
         private LiveVoices $voices,
+        private ?PlanEntitlements $entitlements = null,
+        private ?WorkspaceKnowledge $knowledge = null,
     ) {
     }
 
@@ -93,7 +97,25 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
         $user = $this->user($request);
         $wsId = (string) $request->getAttribute('id');
         $workspace = $this->ac->getGrantedWorkspace(Permission::WORKSPACE_READ, $user, $wsId);
+        $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_KNOWLEDGE_BASE);
+        if ($request->getMethod() === RequestMethod::POST->value && str_ends_with($request->getUri()->getPath(), '/knowledge/sop')) {
+            $this->entitlements?->assertWithinQuota(
+                $workspace,
+                PlanEntitlements::QUOTA_KNOWLEDGE_DOCS_CAP,
+                $this->knowledge?->countItems($workspace) ?? 0,
+                'documents dans la Base de connaissances',
+            );
+        }
         $wsRole = $this->ac->roleOf($user, $workspace)?->value ?? 'learner';
+        $isCreator = in_array($wsRole, ['owner', 'admin', 'creator'], true);
+        $requireCreator = static function () use ($isCreator): void {
+            if (!$isCreator) {
+                throw new HttpException(
+                    message: 'Action réservée aux créateurs et administrateurs.',
+                    statusCode: StatusCode::FORBIDDEN,
+                );
+            }
+        };
 
         $method = $request->getMethod();
         $path = $request->getUri()->getPath();
@@ -106,14 +128,17 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
         try {
             $capture = (string) ($request->getAttribute('capture') ?? '');
             if ($method === RequestMethod::GET->value && $capture !== '') {
-                return $this->serveCapture($workspace, $capture);
+                return $this->serveCapture($workspace, $user, $capture, $isCreator);
             }
 
             if ($method === RequestMethod::GET->value && str_ends_with($path, '/knowledge/sop/templates')) {
+                $requireCreator();
+
                 return new JsonResponse(['data' => $this->sop->listWorkspaceTemplates($workspace)]);
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/knowledge/sop/templates')) {
+                $requireCreator();
                 $created = $this->sop->createCustomTemplate($workspace, $user, $body);
 
                 return new JsonResponse(['data' => $created], StatusCode::CREATED);
@@ -121,12 +146,14 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
 
             $tid = (string) ($request->getAttribute('tid') ?? '');
             if ($method === RequestMethod::DELETE->value && $tid !== '' && str_contains($path, '/knowledge/sop/templates/')) {
+                $requireCreator();
                 $this->sop->deleteCustomTemplate($workspace, $user, $tid, $wsRole);
 
                 return new JsonResponse(['data' => ['deleted' => true]]);
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/knowledge/sop')) {
+                $requireCreator();
                 $created = $this->sop->create($workspace, $user, $body);
                 $created['my_access'] = 'manage';
 
@@ -154,7 +181,7 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
                 $q = $request->getQueryParams();
                 $sinceRev = isset($q['since_rev']) && is_numeric($q['since_rev']) ? (int) $q['since_rev'] : 0;
                 $mode = ($q['mode'] ?? 'read') === 'edit' && in_array($access, ['edit', 'manage'], true) ? 'edit' : 'read';
-                $synced = $this->sop->sync($workspace, $user, $kid, $sinceRev, $mode);
+                $synced = $this->sop->sync($workspace, $user, $kid, $sinceRev, $mode, $isCreator, $access);
                 $synced['my_access'] = $access;
                 if (isset($synced['sop']) && is_array($synced['sop'])) {
                     $synced['sop']['my_access'] = $access;
@@ -164,6 +191,7 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
             }
 
             if ($method === RequestMethod::PUT->value && str_ends_with($path, '/access')) {
+                $requireCreator();
                 $requireManage();
                 $rules = is_array($body['rules'] ?? null) ? $body['rules'] : [];
 
@@ -173,7 +201,7 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
             if ($method === RequestMethod::GET->value && str_ends_with($path, '/pdf')) {
                 $q = $request->getQueryParams();
                 $ver = isset($q['version']) && is_numeric($q['version']) ? (int) $q['version'] : null;
-                $pdf = $this->sop->exportPdf($workspace, $kid, $ver);
+                $pdf = $this->sop->exportPdf($workspace, $kid, $ver, publishedOnly: !$isCreator && $access === 'read');
                 $stream = new Stream('php://temp', 'wb+');
                 $stream->write($pdf['bytes']);
                 $stream->rewind();
@@ -187,6 +215,7 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/import')) {
+                $requireCreator();
                 $requireEdit();
                 $file = $request->getUploadedFiles()['file'] ?? null;
                 if (!$file instanceof UploadedFileInterface) {
@@ -200,6 +229,7 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/publish')) {
+                $requireCreator();
                 $requireManage();
                 $changelog = is_string($body['changelog'] ?? null) ? $body['changelog'] : null;
                 $source = is_string($body['source'] ?? null) ? $body['source'] : 'manual';
@@ -210,6 +240,7 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/restore')) {
+                $requireCreator();
                 $requireManage();
                 $ver = (int) ($request->getAttribute('ver') ?? 0);
                 $publish = (bool) ($body['publish'] ?? false);
@@ -220,6 +251,7 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/interview/stream')) {
+                $requireCreator();
                 $requireEdit();
                 $message = trim((string) ($body['message'] ?? ''));
                 if ($message === '') {
@@ -237,6 +269,7 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/confirm-action')) {
+                $requireCreator();
                 $requireEdit();
                 $toolName = trim((string) ($body['name'] ?? $body['tool'] ?? ''));
                 $input = is_array($body['input'] ?? null) ? $body['input'] : [];
@@ -250,6 +283,7 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/interview')) {
+                $requireCreator();
                 $requireEdit();
                 $message = (string) ($body['message'] ?? '');
                 $res = $this->sop->interviewTurn($workspace, $user, $kid, $message);
@@ -261,6 +295,7 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/assist')) {
+                $requireCreator();
                 $requireEdit();
                 $text = $this->sop->assistSelection($workspace, $kid, $body);
 
@@ -292,7 +327,9 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/voice/session')) {
+                $requireCreator();
                 $requireEdit();
+                $this->voices->assertCanOpen($workspace, $user);
                 $sdp = trim((string) ($body['sdp'] ?? ''));
                 $google = $this->live->usesSocket('sop');
                 // Without an offer the browser asks who speaks: Google opens at once, OpenAI waits for its WebRTC offer.
@@ -308,6 +345,7 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/voice/tools')) {
+                $requireCreator();
                 $requireEdit();
                 $callId = (string) ($body['call_id'] ?? '');
                 $name = (string) ($body['name'] ?? '');
@@ -339,6 +377,7 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/voice/items')) {
+                $requireCreator();
                 $requireEdit();
                 $role = ($body['role'] ?? '') === 'user' ? 'user' : 'assistant';
                 $text = trim((string) ($body['text'] ?? ''));
@@ -350,6 +389,7 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
             }
 
             if ($method === RequestMethod::DELETE->value) {
+                $requireCreator();
                 $requireManage();
                 $this->sop->delete($workspace, $kid);
 
@@ -358,6 +398,9 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
 
             if ($method === RequestMethod::PATCH->value) {
                 $requireEdit();
+                if (!$isCreator) {
+                    unset($body['learner_visible'], $body['folder_id'], $body['pinned']);
+                }
                 $saved = $this->sop->saveDraft($workspace, $user, $kid, $body);
                 if (!empty($saved['conflict'])) {
                     if (isset($saved['sop']) && is_array($saved['sop'])) {
@@ -366,12 +409,15 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
 
                     return new JsonResponse(['data' => $saved], StatusCode::CONFLICT);
                 }
+                if (!$isCreator) {
+                    $saved = $this->sop->get($workspace, $kid, false, $access, $user);
+                }
                 $saved['my_access'] = $access;
 
                 return new JsonResponse(['data' => $saved]);
             }
 
-            $state = $this->sop->get($workspace, $kid);
+            $state = $this->sop->get($workspace, $kid, $isCreator, $access, $user);
             $state['my_access'] = $access;
 
             return new JsonResponse(['data' => $state]);
@@ -417,10 +463,13 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
         return '';
     }
 
-    private function serveCapture(WorkspaceEntity $workspace, string $capture): ResponseInterface
+    private function serveCapture(WorkspaceEntity $workspace, UserEntity $user, string $capture, bool $isCreator): ResponseInterface
     {
         $safe = strtolower(trim($capture));
         if (preg_match('/\A[a-f0-9]{12}_cap_[a-z0-9_-]{1,64}\.(png|mp4)\z/', $safe) !== 1) {
+            throw new NotFoundException(param: 'capture');
+        }
+        if (!$isCreator && !$this->sop->canLearnerReadCapture($workspace, $user, $safe)) {
             throw new NotFoundException(param: 'capture');
         }
         $key = sprintf('workspaces/%s/captures/%s', $workspace->getId(), $safe);

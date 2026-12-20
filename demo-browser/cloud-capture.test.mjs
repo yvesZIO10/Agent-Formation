@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
     buildGuideStep,
+    buildOpenScreenCursorTrack,
     buildSyntheticCursorScript,
     detectAuthWall,
     isSensitiveDomInput,
@@ -25,6 +26,27 @@ test('normalizeCaptureSteps bounds actions and flags password/secret fields', ()
     assert.equal(steps[1].secret, true);
     assert.equal(steps[2].secret, false);
     assert.equal(steps[2].value, 'Acme Corp');
+});
+
+test('normalizeCaptureSteps translates French TrainingRequest scenario steps cleanly', () => {
+    const steps = normalizeCaptureSteps([
+        { action: 'left_click', cible: 'Zone de saisie du message', selecteur: '[data-testid="chat-input"]', valeur: '' },
+        { action: 'type', cible: 'Zone de saisie du message', valeur: 'Bonjour Claude !' },
+        { action: 'key', cible: 'Clavier', valeur: 'Return' },
+        { action: 'double_click', cible: '#item-1' },
+    ]);
+
+    assert.equal(steps.length, 4);
+    assert.equal(steps[0].action, 'click');
+    assert.equal(steps[0].selector, '[data-testid="chat-input"]');
+    assert.equal(steps[0].label, 'Zone de saisie du message');
+    assert.equal(steps[1].action, 'type');
+    assert.equal(steps[1].text, 'Zone de saisie du message');
+    assert.equal(steps[1].value, 'Bonjour Claude !');
+    assert.equal(steps[2].action, 'press_key');
+    assert.equal(steps[2].key, 'Enter');
+    assert.equal(steps[3].action, 'click');
+    assert.equal(steps[3].clickCount, 2);
 });
 
 test('buildGuideStep emits canonical hotspot_rect and redacts secret expected_input', () => {
@@ -186,4 +208,26 @@ test('isSensitiveDomInput detects password and OTP inputs regardless of selector
     assert.equal(isSensitiveDomInput({ type: 'text', autocomplete: 'current-password' }), true);
     assert.equal(isSensitiveDomInput({ type: 'text', placeholder: 'Votre jeton personnel' }), true);
     assert.equal(isSensitiveDomInput({ type: 'text', name: 'customer_name', placeholder: 'Nom client' }), false);
+});
+
+test('buildOpenScreenCursorTrack emits OpenScreen v2 eased glide + click + mouseup sidecar', () => {
+    const track = buildOpenScreenCursorTrack([
+        { atMs: 1500, x: 0.4, y: 0.6, click: true, cursorType: 'pointer' },
+        { atMs: 3200, x: 0.75, y: 0.3, click: true, cursorType: 'text' },
+    ], 6000);
+
+    assert.equal(track.version, 2);
+    assert.equal(track.provider, 'native');
+    assert.ok(track.samples.length > 50);
+    const clicks = track.samples.filter((s) => s.interactionType === 'click');
+    const ups = track.samples.filter((s) => s.interactionType === 'mouseup');
+    assert.equal(clicks.length, 2);
+    assert.equal(ups.length, 2);
+    assert.equal(clicks[0].timeMs, 1500);
+    assert.equal(clicks[0].cursorType, 'pointer');
+    assert.equal(clicks[1].timeMs, 3200);
+    assert.equal(clicks[1].cursorType, 'text');
+    assert.equal(ups[0].timeMs, 1580);
+    assert.ok(track.samples[track.samples.length - 1].timeMs <= 6000);
+    assert.ok(track.samples[track.samples.length - 1].timeMs >= 5950);
 });

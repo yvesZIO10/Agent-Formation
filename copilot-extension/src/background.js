@@ -1,4 +1,5 @@
-import { isHostAllowed, sanitizeUrlForCopilot } from './policy.js';
+import { createChromeAgentController } from './chrome-agent.js';
+import { chromeCookiesToPlaywrightStorageState, isHostAllowed, sanitizeUrlForCopilot } from './policy.js';
 
 const STORAGE_KEY = 'demobox_copilot_config_v1';
 
@@ -19,6 +20,13 @@ async function saveConfig(cfg) {
 async function clearConfig() {
   await chrome.storage.local.remove(STORAGE_KEY);
 }
+
+const chromeAgent = createChromeAgentController({
+  loadConfig,
+  notifyUi: (msg) => {
+    chrome.runtime.sendMessage(msg).catch?.(() => {});
+  },
+});
 
 function normalizeServerUrl(raw) {
   const trimmed = String(raw || '').trim().replace(/\/+$/, '');
@@ -48,8 +56,18 @@ async function fetchRemoteConfig(serverUrl, token) {
 }
 
 async function getActiveTab() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  return tab || null;
+  const isWeb = (t) => Boolean(t && typeof t.url === 'string' && /^https?:\/\//i.test(t.url));
+  const [current] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (isWeb(current)) {
+    return current;
+  }
+  const [focused] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (isWeb(focused)) {
+    return focused;
+  }
+  const all = await chrome.tabs.query({ currentWindow: true });
+  const fallbackWeb = all.slice().reverse().find(isWeb);
+  return fallbackWeb || current || focused || null;
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -61,6 +79,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           const tab = await getActiveTab();
           const sanitized = sanitizeUrlForCopilot(tab?.url || '');
           const allowed = cfg ? isHostAllowed(sanitized?.host, cfg.allowedDomains || []) : false;
+          const agentState = await chromeAgent.getState();
           sendResponse({
             ok: true,
             connected: Boolean(cfg?.token),
@@ -69,13 +88,19 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
               workspaceName: cfg.workspaceName,
               tokenLabel: cfg.tokenLabel,
               allowedDomains: cfg.allowedDomains || [],
+              canCapture: Boolean(cfg.canCapture),
+              chromeAgentEnabled: Boolean(cfg.chromeAgentEnabled ?? cfg.canCapture),
+              cloudCaptureEnabled: Boolean(cfg.cloudCaptureEnabled),
               syncedAt: cfg.syncedAt || null,
             } : null,
+            chromeAgent: agentState,
             tab: {
               id: tab?.id ?? null,
               host: sanitized?.host ?? null,
               path: sanitized?.path ?? null,
               sanitizedUrl: sanitized?.sanitizedUrl ?? null,
+              rawUrl: tab?.url ?? null,
+              title: tab?.title ?? null,
               allowed,
             },
           });
@@ -96,6 +121,9 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
             workspaceName: remote.workspace_name || 'DemoBox',
             tokenLabel: remote.token_label || 'Extension navigateur',
             allowedDomains: Array.isArray(remote.allowed_domains) ? remote.allowed_domains : [],
+            canCapture: Boolean(remote.can_capture),
+            chromeAgentEnabled: Boolean(remote.chrome_agent_enabled ?? remote.can_capture),
+            cloudCaptureEnabled: Boolean(remote.cloud_capture_enabled),
             syncedAt: Date.now(),
           };
           await saveConfig(cfg);
@@ -114,6 +142,9 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
             ...cfg,
             workspaceName: remote.workspace_name || cfg.workspaceName,
             allowedDomains: Array.isArray(remote.allowed_domains) ? remote.allowed_domains : [],
+            canCapture: Boolean(remote.can_capture),
+            chromeAgentEnabled: Boolean(remote.chrome_agent_enabled ?? remote.can_capture),
+            cloudCaptureEnabled: Boolean(remote.cloud_capture_enabled),
             syncedAt: Date.now(),
           };
           await saveConfig(next);
@@ -122,8 +153,34 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         }
 
         case 'DISCONNECT': {
+          await chromeAgent.stop();
           await clearConfig();
           sendResponse({ ok: true });
+          return;
+        }
+
+        case 'CHROME_AGENT_START': {
+          const agent = await chromeAgent.start();
+          sendResponse({ ok: true, chromeAgent: agent });
+          return;
+        }
+
+        case 'CHROME_AGENT_STOP': {
+          const agent = await chromeAgent.stop();
+          sendResponse({ ok: true, chromeAgent: agent });
+          return;
+        }
+
+        case 'CHROME_AGENT_ADOPT_TAB': {
+          const adopted = await chromeAgent.adoptActiveTab();
+          const agent = await chromeAgent.getState();
+          sendResponse({ ok: true, ...adopted, chromeAgent: agent });
+          return;
+        }
+
+        case 'CHROME_AGENT_STATUS': {
+          const agent = await chromeAgent.getState();
+          sendResponse({ ok: true, chromeAgent: agent });
           return;
         }
 
@@ -205,6 +262,74 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
             return;
           }
           sendResponse({ ok: true });
+          return;
+        }
+
+        case 'GET_UPLOAD_AUTH': {
+          const cfg = await loadConfig();
+          if (!cfg?.token) {
+            sendResponse({ ok: false, error: 'Connectez d’abord votre clé DemoBox.' });
+            return;
+          }
+          sendResponse({ ok: true, serverUrl: cfg.serverUrl, token: cfg.token });
+          return;
+        }
+
+        case 'SYNC_CLOUD_SESSION': {
+          const cfg = await loadConfig();
+          if (!cfg?.token) {
+            sendResponse({ ok: false, error: 'Connectez d’abord votre clé DemoBox.' });
+            return;
+          }
+          const tab = await getActiveTab();
+          const tabUrl = tab?.url || '';
+          if (!/^https?:\/\//i.test(tabUrl)) {
+            sendResponse({ ok: false, error: 'Ouvrez d’abord le site web où vous êtes connecté dans l’onglet actif.' });
+            return;
+          }
+          const chromeCookies = await chrome.cookies.getAll({ url: tabUrl });
+          let localStorageEntries = [];
+          if (tab?.id && chrome?.scripting?.executeScript) {
+            try {
+              const [{ result }] = await chrome.scripting.executeScript({
+                target: { tabId: tab.id },
+                func: () => {
+                  const out = [];
+                  try {
+                    for (let i = 0; i < Math.min(window.localStorage.length, 120); i++) {
+                      const k = window.localStorage.key(i);
+                      if (k) out.push({ name: k, value: String(window.localStorage.getItem(k) ?? '') });
+                    }
+                  } catch { /* ignore cross-origin/storage restriction */ }
+                  return out;
+                },
+              });
+              if (Array.isArray(result)) localStorageEntries = result;
+            } catch {
+              // Best-effort: cookies alone are still enough for most SaaS apps.
+            }
+          }
+
+          const storageState = chromeCookiesToPlaywrightStorageState(chromeCookies, tabUrl, localStorageEntries);
+          const resp = await fetch(`${cfg.serverUrl}/api/copilot/ext/cloud-session`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${cfg.token}`,
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+            },
+            body: JSON.stringify({
+              target_url: tabUrl,
+              label: typeof message.label === 'string' && message.label.trim() ? message.label.trim() : (tab?.title || null),
+              storage_state: storageState,
+            }),
+          });
+          const body = await resp.json().catch(() => ({}));
+          if (!resp.ok) {
+            sendResponse({ ok: false, error: body?.message || 'Impossible de synchroniser cette session.' });
+            return;
+          }
+          sendResponse({ ok: true, data: body.data, message: body.message });
           return;
         }
 

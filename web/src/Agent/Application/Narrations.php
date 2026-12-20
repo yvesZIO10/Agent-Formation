@@ -26,6 +26,11 @@ use Doctrine\ORM\EntityManagerInterface;
  */
 class Narrations
 {
+    public const AUDIO_REPLACE = 'replace_with_voiceover';
+    public const AUDIO_DUCK = 'duck_original_under_voiceover';
+    public const AUDIO_KEEP_ORIGINAL = 'keep_original_only';
+    public const AUDIO_MODES = [self::AUDIO_DUCK, self::AUDIO_KEEP_ORIGINAL, self::AUDIO_REPLACE];
+
     public function __construct(
         private EntityManagerInterface $em,
         private MediaStore $store,
@@ -75,8 +80,16 @@ class Narrations
         }
 
         $narration = ['provider' => $provider->key(), 'voice' => $voice, 'spent_micro_usd' => $spent, 'tracks' => $tracks];
-        // The filmed chapters and the corrections stay: the next montage starts from them. The old placements go with the old voice.
-        $asset->narrate($narration + array_intersect_key($asset->getNarration() ?? [], ['filmed' => true, 'edits' => true, 'composition' => true, 'preview' => true]));
+        // The filmed chapters, corrections, music and video_vision metadata stay across every montage.
+        $asset->narrate($narration + array_intersect_key($asset->getNarration() ?? [], [
+            'filmed' => true,
+            'edits' => true,
+            'composition' => true,
+            'preview' => true,
+            'music' => true,
+            'video_vision' => true,
+            'postprod_director_ran' => true,
+        ]));
         $this->em->flush();
 
         return $narration;
@@ -187,6 +200,21 @@ class Narrations
         return is_int($tempo) || is_float($tempo) ? (float) $tempo : 1.0;
     }
 
+    /** Resolved audio mixing mode for montage (creator override -> Astra recommendation -> sensible default). */
+    public static function audioMode(MediaAssetEntity $asset): string
+    {
+        $edit = $asset->getNarration()['edits']['audio_mode'] ?? null;
+        if (is_string($edit) && in_array($edit, self::AUDIO_MODES, true)) {
+            return $edit;
+        }
+        $recommended = $asset->getNarration()['video_vision']['recommended_audio_mode'] ?? null;
+        if ($asset->isIngested() && is_string($recommended) && in_array($recommended, self::AUDIO_MODES, true)) {
+            return $recommended;
+        }
+
+        return $asset->isIngested() ? self::AUDIO_DUCK : self::AUDIO_REPLACE;
+    }
+
     /** What is said for a part, as plain text: the corrected text when there is one, else the filmed one. */
     public static function said(MediaAssetEntity $asset, string $part, string $filmed): string
     {
@@ -213,6 +241,7 @@ class Narrations
             'voices' => array_column($provider->voices(), 'id'),
             'pauses_seconds' => array_map(static fn(int $ms): float => $ms / 1000, $asset->getNarration()['edits']['pauses'] ?? []),
             'tempo' => self::tempo($asset),
+            'audio_mode' => self::audioMode($asset),
             'removed_steps' => array_values($asset->getNarration()['edits']['removed'] ?? []),
             'captions' => Captions::of($asset),
             'montage' => $asset->getMontage(),
