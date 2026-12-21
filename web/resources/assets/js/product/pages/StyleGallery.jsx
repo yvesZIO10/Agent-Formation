@@ -1,7 +1,8 @@
 import { lazy, Suspense, useRef, useState } from 'react';
-import { IconMovie as Film, IconPlayerPlay, IconSparkles as Sparkles, IconTrash as Trash2 } from '@tabler/icons-react';
+import { IconCoins, IconMovie as Film, IconPlayerPlay, IconSparkles as Sparkles, IconTrash as Trash2 } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { ConfirmDialog, EmptyState, LoadError, Loading } from '../common';
+import { ClickOutsidePopover } from '../components/ui';
 import { api, cn, useResource } from '../lib';
 import { ArtifactCard } from '../ui/artifact-card';
 import { Button } from '../ui/button';
@@ -144,6 +145,9 @@ export function FilmStyleGallery({ workspace, onApplyPrompt }) {
         `style-previews-${workspace.id}`,
     );
     const [query, setQuery] = useState('');
+    const [estimatesOpen, setEstimatesOpen] = useState(false);
+    const estimatesRef = useRef(null);
+    const estimates = data?.film_estimates || [];
     const remove = async (style) => {
         await api('DELETE', `/api/workspaces/${workspace.id}/film-styles/${style.slug}`);
         toast.success(`Le style « ${style.name} » est supprimé.`);
@@ -158,11 +162,63 @@ export function FilmStyleGallery({ workspace, onApplyPrompt }) {
     return (
         <div className="grid gap-4" data-testid="film-style-gallery">
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="max-w-[60ch] text-sm text-label-2">
-                    Choisissez un style et validez le scénario avant le rendu. La 3D peut demander plusieurs heures.
-                    <span className="block">Estimations pour le film seul · {(data?.film_estimates || []).map(({ seconds, credits }) =>
-                        `${seconds} s ≈ ${credits == null ? 'tarif indisponible' : credits.toLocaleString('fr-FR') + ' crédits'}`).join(' · ')}</span>
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm text-label-2">
+                        Choisissez un style et validez le scénario avant le rendu.
+                    </p>
+                    {estimates.length > 0 && (
+                        <>
+                            <button
+                                ref={estimatesRef}
+                                type="button"
+                                onClick={() => setEstimatesOpen((open) => !open)}
+                                aria-expanded={estimatesOpen}
+                                data-testid="film-style-estimates-trigger"
+                                className={cn(
+                                    'inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors duration-150',
+                                    estimatesOpen
+                                        ? 'bg-[var(--ds-fill-ghost-selected)] text-label-1'
+                                        : 'text-label-2 hover:bg-[var(--ds-fill-ghost-hover)] hover:text-label-1',
+                                )}
+                            >
+                                <IconCoins size={14} stroke={1.5} aria-hidden />
+                                <span>Tarifs estimés</span>
+                            </button>
+                            <ClickOutsidePopover
+                                open={estimatesOpen}
+                                onClose={() => setEstimatesOpen(false)}
+                                anchorRef={estimatesRef}
+                                preferredSide="bottom"
+                                align="start"
+                                width={280}
+                            >
+                                <div
+                                    className="p-3 text-ds-text"
+                                    style={{
+                                        borderRadius: 'var(--ds-radius-menu)',
+                                        backgroundColor: 'var(--ds-surface-popover)',
+                                        boxShadow: 'var(--ds-shadow-popover)',
+                                    }}
+                                >
+                                    <p className="mb-2 text-xs font-medium text-label-1">Estimations pour le film seul</p>
+                                    <dl className="grid gap-1.5 text-xs">
+                                        {estimates.map(({ seconds, credits }) => (
+                                            <div key={seconds} className="flex items-center justify-between gap-3">
+                                                <dt className="text-label-2 tabular-nums">Film de {seconds} s</dt>
+                                                <dd className="font-medium text-label-1 tabular-nums">
+                                                    {credits == null ? 'Tarif indisponible' : `≈ ${credits.toLocaleString('fr-FR')} crédits`}
+                                                </dd>
+                                            </div>
+                                        ))}
+                                    </dl>
+                                    <p className="mt-2.5 border-t border-hairline pt-2 text-[11px] leading-relaxed text-label-3">
+                                        Le rendu 3D peut demander plusieurs heures et reste annulable avant lancement.
+                                    </p>
+                                </div>
+                            </ClickOutsidePopover>
+                        </>
+                    )}
+                </div>
                 <SearchField
                     className="sm:w-64"
                     value={query}

@@ -288,63 +288,77 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
     return (
         <div className="flex min-h-0 flex-1 flex-col" data-testid="canvas-video">
             {(showTabs || specs.length > 0) && (
-                <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-1.5 border-b border-hairline px-3.5 py-1.5">
+                <div className="flex h-10 shrink-0 items-center gap-2 border-b border-hairline px-4">
                     {showTabs && (
-                        <div className="inline-flex h-7 items-center gap-0.5 rounded-lg bg-fill-1/80 p-0.5 text-xs font-medium" role="group" aria-label={__('View')}>
+                        <div className="flex items-center gap-0.5" role="tablist" aria-label={__('View')}>
                             <button
                                 type="button"
+                                role="tab"
+                                aria-selected={tab === 'video'}
                                 aria-pressed={tab === 'video'}
                                 onClick={() => setTab('video')}
                                 data-testid="canvas-pane-video"
                                 className={cn(
-                                    'inline-flex h-6 items-center gap-1.5 rounded-md px-2.5 transition-colors duration-150 [&_svg]:size-3.5',
-                                    tab === 'video' ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(17,17,19,0.06)] ring-1 ring-hairline/70' : 'text-label-2 hover:text-label-1',
+                                    'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[13px] transition-colors duration-150 [&_svg]:size-3.5',
+                                    tab === 'video'
+                                        ? 'bg-[var(--ds-fill-ghost-selected)] font-medium text-label-1'
+                                        : 'text-label-2 hover:bg-[var(--ds-fill-ghost-hover)] hover:text-label-1',
                                 )}
                             >
-                                <Film />Vidéo
+                                <Film stroke={1.5} />Vidéo
                             </button>
                             {hasFramesTab && (
                                 <button
                                     type="button"
+                                    role="tab"
+                                    aria-selected={tab === 'frames'}
                                     aria-pressed={tab === 'frames'}
                                     onClick={() => setTab('frames')}
                                     data-testid="canvas-pane-frames"
                                     className={cn(
-                                        'inline-flex h-6 items-center gap-1.5 rounded-md px-2.5 transition-colors duration-150 [&_svg]:size-3.5',
-                                        tab === 'frames' ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(17,17,19,0.06)] ring-1 ring-hairline/70' : 'text-label-2 hover:text-label-1',
+                                        'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[13px] transition-colors duration-150 [&_svg]:size-3.5',
+                                        tab === 'frames'
+                                            ? 'bg-[var(--ds-fill-ghost-selected)] font-medium text-label-1'
+                                            : 'text-label-2 hover:bg-[var(--ds-fill-ghost-hover)] hover:text-label-1',
                                     )}
                                 >
-                                    <Images />Aperçus ({frames.length})
+                                    <Images stroke={1.5} />Aperçus ({frames.length})
                                 </button>
                             )}
                             {hasStepsTab && (
                                 <button
                                     type="button"
+                                    role="tab"
+                                    aria-selected={tab === 'steps'}
                                     aria-pressed={tab === 'steps'}
                                     onClick={() => setTab('steps')}
                                     data-testid="canvas-pane-steps"
                                     className={cn(
-                                        'inline-flex h-6 items-center gap-1.5 rounded-md px-2.5 transition-colors duration-150 [&_svg]:size-3.5',
-                                        tab === 'steps' ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(17,17,19,0.06)] ring-1 ring-hairline/70' : 'text-label-2 hover:text-label-1',
+                                        'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[13px] transition-colors duration-150 [&_svg]:size-3.5',
+                                        tab === 'steps'
+                                            ? 'bg-[var(--ds-fill-ghost-selected)] font-medium text-label-1'
+                                            : 'text-label-2 hover:bg-[var(--ds-fill-ghost-hover)] hover:text-label-1',
                                     )}
                                 >
-                                    <ListVideo />{__('Steps')}
+                                    <ListVideo stroke={1.5} />{__('Steps')}
                                 </button>
                             )}
                             {hasScenarioTab && onSwitchScenario && (
                                 <button
                                     type="button"
+                                    role="tab"
+                                    aria-selected={false}
                                     onClick={onSwitchScenario}
                                     data-testid="canvas-pane-scenario"
-                                    className="inline-flex h-6 items-center gap-1.5 rounded-md px-2.5 text-label-2 transition-colors duration-150 hover:text-label-1 [&_svg]:size-3.5"
+                                    className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[13px] text-label-2 transition-colors duration-150 hover:bg-[var(--ds-fill-ghost-hover)] hover:text-label-1 [&_svg]:size-3.5"
                                 >
-                                    <FileText />{__('Scenario')}
+                                    <FileText stroke={1.5} />{__('Scenario')}
                                 </button>
                             )}
                         </div>
                     )}
                     {specs.length > 0 && (
-                        <span className="ml-auto text-[11.5px] text-label-3 tabular-nums" data-testid="canvas-video-specs">
+                        <span className="ml-auto truncate text-[11.5px] text-label-3 tabular-nums" data-testid="canvas-video-specs">
                             {specs.join(' · ')}
                         </span>
                     )}
