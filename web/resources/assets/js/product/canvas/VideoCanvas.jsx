@@ -3,7 +3,6 @@ import { IconWaveSine as AudioLines, IconBadgeCc as Captions, IconChevronLeft as
 import { __ } from '../../base/translate';
 import { api, cn } from '../lib';
 import { Tooltip } from '../ui/tooltip';
-import { FilmColorExport } from './FilmColorExport';
 import { FilmMaking, FilmStyleOffer } from './FilmMaking';
 
 const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.Player })));
@@ -369,20 +368,18 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, stamp, 
                     <>
                         {media?.film_style && <FilmStyleOffer style={media.film_style} workspace={workspace} mediaId={activeId} onChanged={setMedia} />}
                         <Suspense fallback={<div className="grid h-64 place-items-center rounded-xl bg-fill-1"><Loader2 className="size-5 animate-spin text-label-3" /></div>}>
-                            <Player workspace={workspace} mediaId={activeId} layout="studio" startAt={seekMs} />
-                        </Suspense>
-                        {media?.rgb_export && media.id === activeId && (
-                            <FilmColorExport
-                                key={activeId}
-                                info={media.rgb_export}
-                                workspaceId={workspace.id}
+                            <Player
+                                workspace={workspace}
                                 mediaId={activeId}
-                                onChange={info => {
+                                layout="studio"
+                                startAt={seekMs}
+                                rgbExport={media?.id === activeId ? (media?.rgb_export || null) : null}
+                                onRgbExportChange={(info) => {
                                     setMedia(m => m?.id === activeId ? { ...m, rgb_export: info } : m);
                                     setReconnected(n => n + 1);
                                 }}
                             />
-                        )}
+                        </Suspense>
                     </>
                 ) : media?.film && activeId ? (
                     <FilmMaking film={media.film} workspace={workspace} mediaId={activeId} onChanged={setMedia} footer={foot} />

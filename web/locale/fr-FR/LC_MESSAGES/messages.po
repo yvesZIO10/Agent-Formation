@@ -51523,6 +51523,15 @@ msgstr "Télécharger le WebM · :size Mo"
 msgid "Prepare RGB copy"
 msgstr "Préparer la copie RVB"
 
+msgid "Standard format"
+msgstr "Format standard"
+
+msgid "WebM (exact Brand Kit colors)"
+msgstr "WebM (couleurs fidèles)"
+
+msgid "Exact Brand Kit colors"
+msgstr "Couleurs fidèles au Brand Kit"
+
 msgid "Preparing…"
 msgstr "Préparation…"
 

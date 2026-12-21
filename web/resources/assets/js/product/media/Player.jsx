@@ -7,6 +7,7 @@ import { MediaControls } from './Controls';
 import { PlaybackError, usePlayback } from './usePlayback';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { Tooltip } from '../ui/tooltip';
+import { receiveFilm } from '../canvas/receive-film.mjs';
 
 const SPEEDS = ['0.5', '0.75', '1', '1.25', '1.5', '2'];
 const AUDIO_MODES = [
@@ -262,9 +263,13 @@ export function VideoSteps({ workspace, mediaId }) {
  * in the canvas (retours d'essai du 10/11). Elsewhere, its steps are listed
  * under it as the chapters of a video site, and its written guide comes on demand.
  */
-export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`, mediaId, layout = 'canvas', onSteps, startAt = 0, onTime, onMediaState = null, onOpenSteps = null }) {
+export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`, mediaId, layout = 'canvas', onSteps, startAt = 0, onTime, onMediaState = null, onOpenSteps = null, rgbExport = null, onRgbExportChange = null }) {
     const base = `${apiBase}/media/${mediaId}`;
     const [media, setMedia] = useState(null);
+    const [rgbSending, setRgbSending] = useState(false);
+    const [rgbReceived, setRgbReceived] = useState(null);
+    const rgbTransfer = useRef(null);
+    useEffect(() => () => rgbTransfer.current?.abort(), []);
     const [error, setError] = useState(null);
     const [levels, setLevels] = useState([]);
     const [level, setLevel] = useState('-1');
@@ -546,6 +551,72 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
         }
     };
 
+    const rgbInfo = rgbExport || media.rgb_export || null;
+    const rgbReady = rgbInfo?.status === 'ready';
+    const rgbBusy = rgbSending || ['queued', 'encoding'].includes(rgbInfo?.status);
+    const rgbDownloading = rgbReceived !== null && rgbInfo?.size_bytes > 0 && rgbReceived < rgbInfo.size_bytes;
+
+    const prepareRgbExport = async () => {
+        if (!rgbInfo || rgbBusy) return;
+        setRgbSending(true);
+        try {
+            const { data } = await api('POST', `${base}/film/rgb`, {});
+            if (data?.rgb_export) {
+                setMedia((m) => (m ? { ...m, rgb_export: data.rgb_export } : m));
+                onRgbExportChange?.(data.rgb_export);
+            }
+            toast.message(__('Preparing the RGB copy. You can leave this page and return later.'));
+        } catch (err) {
+            toast.error(humanError(err) || __('Could not prepare the copy. Try again.'));
+        } finally {
+            setRgbSending(false);
+        }
+    };
+
+    const downloadRgbExport = async () => {
+        if (!rgbInfo?.url || rgbTransfer.current) return;
+        const large = rgbInfo.size_bytes > 96 * 1024 * 1024;
+        if (large && !window.showSaveFilePicker) {
+            const a = document.createElement('a');
+            a.href = rgbInfo.url;
+            a.download = 'film-rvb.webm';
+            a.click();
+            return;
+        }
+        const controller = new AbortController();
+        rgbTransfer.current = controller;
+        setRgbReceived(0);
+        let writer;
+        try {
+            if (large) {
+                const handle = await window.showSaveFilePicker({ suggestedName: 'film-rvb.webm' });
+                writer = await handle.createWritable();
+            }
+            const blob = await receiveFilm(rgbInfo.url, rgbInfo.size_bytes, {
+                signal: controller.signal,
+                onProgress: setRgbReceived,
+                write: writer ? (chunk) => writer.write(chunk) : null,
+            });
+            if (writer) {
+                await writer.close();
+            } else {
+                const link = document.createElement('a');
+                link.download = 'film-rvb.webm';
+                link.href = URL.createObjectURL(blob);
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+            }
+        } catch (failure) {
+            await writer?.abort().catch(() => {});
+            if (failure?.name !== 'AbortError') {
+                toast.error(__('Transfer interrupted. Try downloading again.'));
+            }
+        } finally {
+            rgbTransfer.current = null;
+            setRgbReceived(null);
+        }
+    };
+
     const canSwitchAudioMode = inStudio && Boolean(workspace) && Boolean(media.is_ingested) && !media.is_2d && !media.is_film;
     const extraOverlayRight = (
         <>
@@ -614,7 +685,56 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
                     </button>
                 </Tooltip>
             )}
-            {media.download_url && (
+            {media.download_url && (rgbInfo ? (
+                <DropdownMenu modal={false} onOpenChange={setMenuPinned}>
+                    <Tooltip label={__('Download')} side="top">
+                        <DropdownMenuTrigger
+                            type="button"
+                            aria-label={__('Download')}
+                            data-testid="video-download-menu"
+                            className={cn(OVERLAY_ICON_BTN, (rgbBusy || rgbDownloading) && 'bg-white/20 text-white')}
+                        >
+                            {rgbBusy || rgbDownloading ? <Loader2 className="animate-spin" /> : <Download />}
+                        </DropdownMenuTrigger>
+                    </Tooltip>
+                    <DropdownMenuContent align="end" side="top" sideOffset={8} className="w-64 max-h-none overflow-visible">
+                        <DropdownMenuLabel>{__('Download')}</DropdownMenuLabel>
+                        <DropdownMenuItem
+                            asChild
+                            data-testid="video-download-mp4"
+                            className="h-auto! min-h-0 items-start gap-2.5 py-2"
+                        >
+                            <a href={media.download_url} download>
+                                <span className="grid min-w-0 flex-1 gap-0.5">
+                                    <span className="text-xs font-medium leading-4 text-label-1">MP4</span>
+                                    <span className="text-[11px] leading-4 text-label-3">{__('Standard format')}</span>
+                                </span>
+                            </a>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            disabled={rgbBusy || rgbDownloading}
+                            onSelect={() => (rgbReady ? downloadRgbExport() : prepareRgbExport())}
+                            data-testid="video-download-webm"
+                            className="h-auto! min-h-0 items-start gap-2.5 py-2"
+                        >
+                            <span className="grid min-w-0 flex-1 gap-0.5">
+                                <span className="text-xs font-medium leading-4 text-label-1">
+                                    {rgbDownloading
+                                        ? __('Receiving file · :percent%', { percent: Math.floor((100 * rgbReceived) / rgbInfo.size_bytes) })
+                                        : rgbBusy
+                                            ? __('Preparing…')
+                                            : rgbReady
+                                                ? __('Download WebM · :size MB', { size: Math.ceil(rgbInfo.size_bytes / 1000000) })
+                                                : __('WebM (exact Brand Kit colors)')}
+                                </span>
+                                <span className="text-[11px] leading-4 text-label-3">
+                                    {rgbReady ? __('Exact Brand Kit colors') : __('Prepare RGB copy')}
+                                </span>
+                            </span>
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            ) : (
                 <Tooltip label="MP4" side="top">
                     <a
                         href={media.download_url}
@@ -626,7 +746,7 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
                         <Download />
                     </a>
                 </Tooltip>
-            )}
+            ))}
         </>
     );
 

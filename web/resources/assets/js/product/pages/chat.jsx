@@ -3646,16 +3646,6 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         <div>
             {targetBanner}
             {videoJobBanner}
-            {!activeVideoJobs.length && videoJobs.some(j => j.status === 'completed') && (
-                <details className="mb-2 text-xs text-label-2">
-                    <summary className="cursor-pointer">Analyses vidéo et crédits</summary>
-                    {videoJobs.filter(j => j.status === 'completed').map(j => (
-                        <p key={j.id} className="break-words">{j.attachment_name} · {j.credits_charged == null ? 'Coût indisponible' : `${Number(j.credits_charged).toLocaleString('fr-FR', { maximumFractionDigits: 6 })} crédits`}
-                            {j.media_status === 'unavailable' ? ' · Montage indisponible' : j.asset_id ? ' · Montage associé' : j.media_status === 'waiting' ? ' · Montage non confirmé' : ''}
-                        </p>
-                    ))}
-                </details>
-            )}
             <Composer
                 onVoice={() => voiceSession?.start({ id, path, title: title || __('New conversation') })}
                 folder={thread?.folder_id ? <FolderPicker workspace={workspace} thread={thread} /> : null}
