@@ -99,8 +99,8 @@ export function SimulationPlayer({ lesson, courseId, base, onCourseUpdated, prev
     }
     if (!data || !Array.isArray(data.steps) || data.steps.length === 0) {
         return (
-            <Card className="grid gap-2 p-6 text-sm text-label-2" data-testid="simulation-empty">
-                <p className="font-medium text-label-1">{__('Interactive simulation')}</p>
+            <Card className="grid gap-2 p-6 text-sm text-[var(--ds-text-secondary)]" data-testid="simulation-empty">
+                <p className="font-medium text-[var(--ds-text-primary)]">{__('Interactive simulation')}</p>
                 <p>{__('No interactive step is available for this simulation yet.')}</p>
             </Card>
         );
@@ -350,9 +350,9 @@ export function SimulationPlayer({ lesson, courseId, base, onCourseUpdated, prev
                     <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5">
                             {outcome.passed || outcome.mode === 'guided'
-                                ? <CheckCircle2 className="size-6 shrink-0 text-success" aria-hidden />
-                                : <XCircle className="size-6 shrink-0 text-warning" aria-hidden />}
-                            <h3 className="text-base font-semibold text-label-1">
+                                ? <CheckCircle2 className="size-6 shrink-0 text-[var(--ds-green)]" aria-hidden />
+                                : <XCircle className="size-6 shrink-0 text-[var(--ds-yellow)]" aria-hidden />}
+                            <h3 className="text-base font-semibold text-[var(--ds-text-primary)]">
                                 {outcome.mode === 'guided'
                                     ? __('Guided walkthrough completed')
                                     : (outcome.passed ? __('Evaluation passed!') : __('Threshold not reached yet'))}
@@ -365,7 +365,7 @@ export function SimulationPlayer({ lesson, courseId, base, onCourseUpdated, prev
                         </Badge>
                     </div>
 
-                    <p className="text-sm text-label-2">
+                    <p className="text-sm text-[var(--ds-text-secondary)]">
                         {outcome.mode === 'guided'
                             ? __('You completed all steps in Guided mode. Switch to Evaluation mode to validate this lesson and earn your progress.')
                             : (outcome.passed
@@ -373,7 +373,7 @@ export function SimulationPlayer({ lesson, courseId, base, onCourseUpdated, prev
                                 : __('Review the steps in Guided mode or try the Evaluation again to reach :pass%.', { pass: outcome.pass_percent }))}
                     </p>
 
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-label-3">
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--ds-text-muted)]">
                         <span>{__('Steps completed: :done / :total', { done: outcome.steps_correct, total: outcome.steps_total })}</span>
                         <span>·</span>
                         <span>{__('Mistakes: :count', { count: outcome.mistakes })}</span>
@@ -418,17 +418,17 @@ export function SimulationPlayer({ lesson, courseId, base, onCourseUpdated, prev
                     <Card className="flex min-w-0 flex-col gap-2.5 p-4 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex min-w-0 flex-1 items-start gap-2.5">
                             {isTypingStep
-                                ? <Keyboard className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-                                : <MousePointerClick className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />}
+                                ? <Keyboard className="mt-0.5 size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
+                                : <MousePointerClick className="mt-0.5 size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />}
                             <div className="grid min-w-0 gap-0.5">
-                                <p className="text-sm font-medium text-label-1" data-testid="simulation-instruction">
+                                <p className="text-sm font-medium text-[var(--ds-text-primary)]" data-testid="simulation-instruction">
                                     {step.instruction}
                                 </p>
                                 {(mode === 'guided' || hintVisible) && step.hint && (
-                                    <p className="text-xs text-label-3">{step.hint}</p>
+                                    <p className="text-xs text-[var(--ds-text-muted)]">{step.hint}</p>
                                 )}
                                 {feedback && (
-                                    <p className={cn('text-xs font-medium', feedback.ok ? 'text-success' : 'text-destructive')} role="status">
+                                    <p className={cn('text-xs font-medium', feedback.ok ? 'text-[var(--ds-green)]' : 'text-[var(--ds-danger)]')} role="status">
                                         {feedback.text}
                                     </p>
                                 )}
@@ -457,7 +457,7 @@ export function SimulationPlayer({ lesson, courseId, base, onCourseUpdated, prev
                                 ref={stageRef}
                                 onClick={handleStageClick}
                                 className={cn(
-                                    'relative inline-block w-full max-w-full overflow-hidden rounded-xl border border-hairline bg-fill-1 shadow-xs',
+                                    'relative inline-block w-full max-w-full overflow-hidden rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]',
                                     isClickStep && 'cursor-crosshair',
                                 )}
                                 data-testid="simulation-stage"
@@ -490,7 +490,7 @@ export function SimulationPlayer({ lesson, courseId, base, onCourseUpdated, prev
                                         key={ripple.key}
                                         className={cn(
                                             'pointer-events-none absolute size-7 -translate-x-1/2 -translate-y-1/2 rounded-full border-2',
-                                            ripple.ok ? 'border-success bg-success/25' : 'border-destructive bg-destructive/25',
+                                            ripple.ok ? 'border-[var(--ds-green)] bg-[var(--ds-green)]/25' : 'border-[var(--ds-danger)] bg-[var(--ds-danger)]/25',
                                         )}
                                         style={{ left: `${ripple.xPct}%`, top: `${ripple.yPct}%` }}
                                         aria-hidden
@@ -500,8 +500,8 @@ export function SimulationPlayer({ lesson, courseId, base, onCourseUpdated, prev
                         </div>
                     ) : (
                         <Card className="grid min-w-0 gap-3 p-5 text-center" data-testid="simulation-stage-fallback">
-                            <Sparkles className="mx-auto size-6 text-primary" aria-hidden />
-                            <p className="text-sm text-label-2">{step.instruction}</p>
+                            <Sparkles className="mx-auto size-6 text-[var(--ds-brand)]" aria-hidden />
+                            <p className="text-sm text-[var(--ds-text-secondary)]">{step.instruction}</p>
                             {isClickStep && (
                                 <div className="flex justify-center">
                                     <Button

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { IconChevronRight, IconX } from '@tabler/icons-react';
-import { cn } from '../../lib';
+import { cn, giveFocusBack } from '../../lib';
 import { Icon } from './Icon';
 
 export const POPOVER_MARGIN = 12;
@@ -171,20 +171,23 @@ export function ClickOutsidePopover({
             onClose();
         };
         const onKey = (e) => {
-            if (e.key === 'Escape') onClose();
+            if (e.key === 'Escape') {
+                e.preventDefault(); // Handled here: nothing under the menu reacts to it.
+                onClose();
+            }
         };
         const onResize = () => computePos(false);
         const onScroll = () => computePos(true);
 
         document.addEventListener('mousedown', onPointerDown, true);
         document.addEventListener('touchstart', onPointerDown, true);
-        window.addEventListener('keydown', onKey);
+        window.addEventListener('keydown', onKey, true);
         window.addEventListener('resize', onResize);
         window.addEventListener('scroll', onScroll, true);
         return () => {
             document.removeEventListener('mousedown', onPointerDown, true);
             document.removeEventListener('touchstart', onPointerDown, true);
-            window.removeEventListener('keydown', onKey);
+            window.removeEventListener('keydown', onKey, true);
             window.removeEventListener('resize', onResize);
             window.removeEventListener('scroll', onScroll, true);
         };
@@ -292,21 +295,24 @@ export function AdaptiveContextMenu({ anchor, onClose, children, margin = POPOVE
             onClose();
         };
         const onKey = (e) => {
-            if (e.key === 'Escape') onClose();
+            if (e.key === 'Escape') {
+                e.preventDefault(); // Handled here: nothing under the menu reacts to it.
+                onClose();
+            }
         };
         const onScrollOrResize = () => onClose();
 
         document.addEventListener('mousedown', onPointerDown, true);
         document.addEventListener('touchstart', onPointerDown, true);
         document.addEventListener('contextmenu', onOutsideContext, true);
-        window.addEventListener('keydown', onKey);
+        window.addEventListener('keydown', onKey, true);
         window.addEventListener('resize', onScrollOrResize);
         window.addEventListener('scroll', onScrollOrResize, true);
         return () => {
             document.removeEventListener('mousedown', onPointerDown, true);
             document.removeEventListener('touchstart', onPointerDown, true);
             document.removeEventListener('contextmenu', onOutsideContext, true);
-            window.removeEventListener('keydown', onKey);
+            window.removeEventListener('keydown', onKey, true);
             window.removeEventListener('resize', onScrollOrResize);
             window.removeEventListener('scroll', onScrollOrResize, true);
         };
@@ -583,7 +589,8 @@ export function MenuFooter({ text, className }) {
     );
 }
 
-export const QUICK_REACTIONS = ['❤️', '👍', '👎', '😂', '‼️', '❓'];
+/** Those the server keeps: nothing offered here is lost on reload. */
+export const QUICK_REACTIONS = ['👍', '👎'];
 
 export function QuickReactionBar({ activeEmojis = [], onSelect, className }) {
     return (
@@ -603,7 +610,7 @@ export function QuickReactionBar({ activeEmojis = [], onSelect, className }) {
                         type="button"
                         aria-label={`Réagir avec ${emoji}`}
                         onClick={() => onSelect?.(emoji)}
-                        className="grid size-7 place-items-center text-base leading-none transition-[background-color,transform] duration-100 hover:scale-110"
+                        className="grid hit size-8 place-items-center text-base leading-none transition-[background-color,transform] duration-100 hover:scale-110"
                         style={{
                             borderRadius: 'var(--ds-radius-base)',
                             backgroundColor: selected ? 'var(--ds-fill-ghost-selected)' : 'transparent',
@@ -618,13 +625,37 @@ export function QuickReactionBar({ activeEmojis = [], onSelect, className }) {
 }
 
 /**
- * Pilule d'actions flottante adaptative au-dessus d'une bulle :
- * toujours placée au-dessus par défaut (top: -18 px), bascule en dessous près du header flottant
- * et reste bornée dans la colonne [data-thread-bounds="true"].
+ * Ce qui fait apparaître la pilule d'une bulle : la souris, le clavier qui entre dedans, ou son menu ouvert.
+ * Un menu qui se ferme disparaît sous la souris sans que le navigateur annonce de sortie : on relit alors l'état réel.
+ */
+export function usePill(menuOpen) {
+    const ref = useRef(null);
+    const [over, setOver] = useState(false);
+    useEffect(() => {
+        if (!menuOpen) {
+            setOver(Boolean(ref.current?.matches(':hover, :focus-within')));
+        }
+    }, [menuOpen]);
+    return [over || menuOpen, {
+        ref,
+        onMouseEnter: () => setOver(true),
+        onMouseLeave: () => setOver(false),
+        onFocus: () => setOver(true),
+        onBlur: (e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) {
+                setOver(false);
+            }
+        },
+    }];
+}
+
+/**
+ * Pilule d'actions flottante : à côté de la bulle quand il y a la place, sinon à cheval sur son bord haut.
+ * Elle reste toujours dans la partie visible du fil ([data-thread-bounds="true"] et son défilement .chat-scroll).
  */
 export function AdaptiveHoverPill({ side = 'agent', boundaryAttr = 'data-thread-bounds', children, className }) {
     const pillRef = useRef(null);
-    const [pos, setPos] = useState({ left: 0, vSide: 'top', ready: false });
+    const [pos, setPos] = useState({ left: 0, top: 0, ready: false });
 
     const compute = useCallback(() => {
         const el = pillRef.current;
@@ -640,19 +671,14 @@ export function AdaptiveHoverPill({ side = 'agent', boundaryAttr = 'data-thread-
             ? container.getBoundingClientRect()
             : { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
 
-        const safeTop = bounds.top + 56;
-        const safeBottom = bounds.bottom - 92;
-        const vSide = br.top - 18 < safeTop && br.bottom + 18 - pillH <= safeBottom ? 'bottom' : 'top';
+        const view = parent.closest?.('.chat-scroll')?.getBoundingClientRect() || bounds;
+        const beside = side === 'user' ? br.left - bounds.left - 8 >= pillW : bounds.right - br.right - 8 >= pillW;
+        const left = beside ? (side === 'user' ? -pillW : br.width) : (side === 'user' ? br.width - pillW : Math.max(0, br.width - pillW));
 
-        const desiredViewLeft = side === 'user'
-            ? (br.width >= pillW + 14 ? br.right - pillW - 8 : br.right - pillW)
-            : (br.width >= pillW + 20 ? br.right - pillW - 10 : br.left);
-
-        const minX = bounds.left + 10;
-        const maxX = Math.max(minX, bounds.right - pillW - 10);
-        const clampedViewLeft = Math.max(minX, Math.min(desiredViewLeft, maxX));
-
-        setPos({ left: Math.round(clampedViewLeft - br.left), vSide, ready: true });
+        // 28 px and 44 px: the fades of the header and of the composer.
+        const wished = !beside ? br.top - pillH + 12 : br.height < pillH * 1.6 ? br.top + (br.height - pillH) / 2 : br.top;
+        const top = Math.max(view.top + 28, Math.min(wished, view.bottom - 44 - pillH));
+        setPos({ left: Math.round(left), top: Math.round(top - br.top), ready: true });
     }, [side, boundaryAttr]);
 
     useLayoutEffect(() => {
@@ -670,17 +696,21 @@ export function AdaptiveHoverPill({ side = 'agent', boundaryAttr = 'data-thread-
     return (
         <div
             ref={pillRef}
-            className={cn('absolute z-40 inline-flex items-center gap-1 p-1', pos.ready && 'ds-pop', className)}
-            style={{
-                borderRadius: 'var(--ds-radius-card)',
-                backgroundColor: 'var(--ds-surface-2)',
-                boxShadow: 'var(--ds-shadow-panel-sm)',
-                left: pos.left,
-                ...(pos.vSide === 'top' ? { top: -18 } : { bottom: -18 }),
-                opacity: pos.ready ? 1 : 0,
-            }}
+            // The margin belongs to the pill: the mouse crosses it without leaving the bubble.
+            className={cn('absolute z-40 px-1.5', className)}
+            style={{ left: pos.left, top: pos.top, opacity: pos.ready ? 1 : 0 }}
         >
-            {children}
+            <div
+                className={cn('inline-flex items-center gap-1 whitespace-nowrap p-1', pos.ready && 'ds-pop')}
+                style={{
+                    borderRadius: 'var(--ds-radius-card)',
+                    backgroundColor: 'var(--ds-surface-popover)',
+                    boxShadow: 'var(--ds-shadow-popover)',
+                    border: '1px solid var(--ds-border)',
+                }}
+            >
+                {children}
+            </div>
         </div>
     );
 }
@@ -689,13 +719,29 @@ export function AdaptiveHoverPill({ side = 'agent', boundaryAttr = 'data-thread-
  * Boîte de dialogue centrée canonique (border-radius: 14 px, shadowPopover, scrim, fermeture clic fond et Échap).
  */
 export function ModalShell({ open, onClose, title, description, width = 680, maxHeight = '86vh', children, className }) {
+    const panel = useRef(null);
+    // The cursor comes in the box, and goes back where it was.
+    const before = useRef(null);
+    if (!open || before.current === null) {
+        before.current = document.activeElement;
+    }
+    useEffect(() => {
+        if (!open) return undefined;
+        if (!panel.current?.contains(document.activeElement)) {
+            panel.current?.focus({ preventScroll: true });
+        }
+        return () => giveFocusBack(before.current);
+    }, [open]);
     useEffect(() => {
         if (!open) return undefined;
         const onKey = (e) => {
-            if (e.key === 'Escape') onClose?.();
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                onClose?.();
+            }
         };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
     }, [open, onClose]);
 
     if (!open) return null;
@@ -713,7 +759,9 @@ export function ModalShell({ open, onClose, title, description, width = 680, max
             }}
         >
             <div
-                className={cn('ds-pop subtle-scroll relative flex w-full flex-col overflow-hidden', className)}
+                ref={panel}
+                tabIndex={-1}
+                className={cn('ds-pop subtle-scroll relative flex w-full flex-col overflow-hidden focus:outline-none', className)}
                 style={{
                     maxWidth: width,
                     maxHeight,
@@ -726,15 +774,15 @@ export function ModalShell({ open, onClose, title, description, width = 680, max
                 {(title || description) && (
                     <div className="flex items-start justify-between gap-4 px-6 pb-2 pt-5">
                         <div className="min-w-0">
-                            {title && <h2 className="text-[20px] font-semibold leading-[26px] tracking-[-0.01em] text-ds-text">{title}</h2>}
-                            {description && <p className="mt-1 text-[13.5px] leading-5 text-ds-text-secondary">{description}</p>}
+                            {title && <h2 className="text-[20px] font-semibold leading-[26px] tracking-[-0.01em] text-[var(--ds-text-primary)]">{title}</h2>}
+                            {description && <p className="mt-1 text-[13.5px] leading-5 text-[var(--ds-text-secondary)]">{description}</p>}
                         </div>
                         {onClose && (
                             <button
                                 type="button"
                                 onClick={onClose}
                                 aria-label="Fermer"
-                                className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-ds-text-secondary transition-colors hover:bg-ds-ghost-hover hover:text-ds-text"
+                                className="inline-flex hit size-7 shrink-0 items-center justify-center rounded-md text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                             >
                                 <IconX size={16} stroke={1.5} aria-hidden="true" />
                             </button>

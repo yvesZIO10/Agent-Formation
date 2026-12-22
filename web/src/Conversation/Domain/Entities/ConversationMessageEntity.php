@@ -64,6 +64,10 @@ class ConversationMessageEntity implements WorkspaceScoped
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
     private DateTimeInterface $createdAt;
 
+    /** When the answer, its tools included, was over: what the thread says it took. */
+    #[ORM\Column(name: 'finished_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeInterface $finishedAt = null;
+
     /** @param list<array<string,mixed>> $content */
     public function __construct(
         ConversationEntity $conversation,
@@ -134,6 +138,18 @@ class ConversationMessageEntity implements WorkspaceScoped
         $this->model = $model;
         $this->inputTokens = $inputTokens;
         $this->outputTokens = $outputTokens;
+        $this->ended();
+    }
+
+    public function ended(): void
+    {
+        $this->finishedAt = new DateTimeImmutable();
+    }
+
+    /** The seconds it took, or null when it is not known. */
+    public function getDuration(): ?int
+    {
+        return $this->finishedAt === null ? null : max(0, $this->finishedAt->getTimestamp() - $this->createdAt->getTimestamp());
     }
 
     /** @param list<array<string,mixed>> $content */

@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { IconAlertCircle as AlertCircle, IconArrowUpRight as ArrowUpRight, IconCircleCheck as CheckCircle2, IconMovie as Film, IconKeyboard as Keyboard, IconLoader2 as Loader2, IconMicrophone as Mic, IconMicrophoneOff as MicOff, IconPhoneOff as PhoneOff, IconRadio as Radio, IconRefresh as RefreshCw, IconSend as Send, IconSparkles as Sparkles, IconX as X } from '@tabler/icons-react';
+import { IconAlertCircle as AlertCircle, IconArrowUpRight as ArrowUpRight, IconCircleCheck as CheckCircle2, IconMovie as Film, IconLoader2 as Loader2, IconMicrophone as Mic, IconMicrophoneOff as MicOff, IconPhoneOff as PhoneOff, IconRadio as Radio, IconRefresh as RefreshCw, IconSend as Send, IconVolume as Volume2, IconX as X } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
-import { api, cn, humanError, meterVoice } from '../lib';
+import { api, cn, focusComposer, humanError, meterVoice } from '../lib';
+import { toolLabel } from './tool-labels';
 import { openGoogleLive } from '../media/googleLive';
 import { Button } from '../ui/button';
 import { Tooltip } from '../ui/tooltip';
@@ -32,44 +33,6 @@ const seenNotice = () => {
     }
 };
 
-const TOOL_LABELS = {
-    generate_scene_videos: 'Génération des plans vidéo cinéma',
-    generate_scene_images: 'Création des visuels studio',
-    draft_2d_video: 'Composition de la vidéo animée',
-    draft_2d_scene: 'Mise en scène d\'une séquence',
-    draft_webinar: 'Préparation de l\'agent de démo IA',
-    prepare_voiceover: 'Enregistrement de la voix off',
-    generate_music: 'Composition de la bande-son',
-    fetch_stock_media: 'Recherche de visuels photo',
-    capture_product_visual: 'Capture en direct du produit',
-    import_media_to_project: 'Importation de médias dans la vidéo',
-    render_2d_video: 'Préparation du rendu final',
-    mount_video: 'Préparation du montage vidéo',
-    inspect_recorded_video: 'Inspection de la vidéo enregistrée',
-    edit_video: 'Retouche vidéo et effets visuels',
-    search_style_references: 'Exploration de directions artistiques',
-    navigate_app: 'Ouverture de la page demandée',
-    write_document: 'Rédaction du document',
-    read_document: 'Lecture du document',
-    update_scenario: 'Mise à jour du scénario',
-    create_training_request: 'Création de la demande de tutoriel',
-    get_job_status: 'Vérification de l\'avancement',
-    find_tutorials: 'Recherche dans la bibliothèque',
-    list_app_endpoints: 'Lecture des écrans et actions',
-    call_app_api: 'Consultation de l\'application',
-    find_connected_tools: 'Applications de l\'entreprise',
-    use_connected_tool: 'Action dans une application',
-    update_progress: 'Mise à jour des étapes',
-    ask_questions: 'Préparation des questions',
-    search_courses: 'Recherche dans vos formations',
-    update_sop_meta: 'Mise à jour des métadonnées SOP',
-    upsert_sop_section: 'Rédaction d\'une section SOP',
-    append_sop_step: 'Ajout d\'une étape SOP',
-    insert_visual_diagram: 'Génération du schéma visuel',
-    replace_sop_document: 'Peaufinage complet du SOP',
-    search_company_knowledge: 'Consultation de la base interne',
-};
-
 const VIDEO_TOOL_SET = new Set([
     'prepare_voiceover',
     'generate_music',
@@ -83,6 +46,7 @@ const VIDEO_TOOL_SET = new Set([
 ]);
 
 const PAGE_LABELS = [
+    ['/app/work', 'En cours'],
     ['/app/paths', 'Parcours'],
     ['/app/courses', 'Formations'],
     ['/app/library', 'Bibliothèque'],
@@ -237,11 +201,7 @@ export function VoiceBars({ getLevels, state, muted, compact = false }) {
         ? { ring: 'bg-[var(--ds-danger-bg)]', core: 'bg-[var(--ds-danger)]', bar: 'bg-[var(--ds-on-brand)]' }
         : muted
             ? { ring: 'bg-[var(--ds-fill-secondary)]', core: 'bg-[var(--ds-text-muted)]', bar: 'bg-[var(--ds-surface-2)]' }
-            : state === 'working' || state === 'speaking'
-                ? { ring: 'bg-[var(--ds-tint-orange-bg)]', core: 'bg-[var(--ds-brand)]', bar: 'bg-[var(--ds-on-brand)]' }
-                : state === 'reconnecting' || state === 'connecting'
-                    ? { ring: 'bg-[var(--ds-tint-blue-bg)]', core: 'bg-[var(--ds-accent)]', bar: 'bg-[var(--ds-on-brand)]' }
-                    : { ring: 'bg-[var(--ds-green-bg)]', core: 'bg-[var(--ds-green)]', bar: 'bg-[var(--ds-on-brand)]' };
+            : { ring: 'bg-[var(--ds-fill-secondary)]', core: 'bg-[var(--ds-fill-primary)]', bar: 'bg-[var(--ds-text-on-primary)]' };
 
     return (
         <div className={cn('relative grid shrink-0 place-items-center', compact ? 'size-10' : 'size-12')} aria-hidden="true">
@@ -254,7 +214,7 @@ export function VoiceBars({ getLevels, state, muted, compact = false }) {
             />
             <span
                 className={cn(
-                    'relative flex items-center justify-center rounded-full shadow-[var(--ds-shadow-tile)] transition-colors duration-300',
+                    'relative flex items-center justify-center rounded-full shadow-[var(--ds-shadow-card-flat)] transition-colors duration-300',
                     palette.core,
                     compact ? 'size-10 gap-[2.5px] px-2' : 'size-12 gap-[3px] px-2.5',
                 )}
@@ -276,6 +236,23 @@ export function VoiceBars({ getLevels, state, muted, compact = false }) {
     );
 }
 
+/** One colour for the whole call: its state is written, not coded in colours. */
+const callStatus = (state, muted, isLearner = false) => {
+    if (state === 'error') {
+        return { dot: 'bg-[var(--ds-danger)]', label: 'Appel interrompu' };
+    }
+    const off = muted && !['connecting', 'reconnecting'].includes(state);
+    const label = state === 'reconnecting' ? 'Reconnexion…'
+        : state === 'connecting' ? __('Connecting…')
+            : off ? __('Microphone muted')
+                : state === 'working' ? (isLearner ? 'Recherche en cours' : 'Création en direct')
+                    : state === 'speaking' ? 'L’assistant parle'
+                        : 'L’assistant écoute';
+    return { dot: off ? 'bg-[var(--ds-text-muted)]' : 'bg-[var(--ds-fill-primary)]', label };
+};
+/** A round control that is on, during the call. */
+const CONTROL_ON = 'border-transparent bg-[var(--ds-fill-primary)] text-[var(--ds-text-on-primary)]';
+
 export function VoiceProvider({ children }) {
     const navigate = useNavigate();
     const { pathname } = useLocation();
@@ -289,6 +266,7 @@ export function VoiceProvider({ children }) {
     const [activeTool, setActiveTool] = useState(null); // { name, label, startedAt, isVideo }
     const [pendingCard, setPendingCard] = useState(null); // { id, name, label }
     const [errorMessage, setErrorMessage] = useState(null);
+    const [audioBlocked, setAudioBlocked] = useState(false);
 
     const mutedRef = useRef(false);
     mutedRef.current = muted;
@@ -410,12 +388,47 @@ export function VoiceProvider({ children }) {
         if (run.audio) {
             run.audio.srcObject = null;
         }
-        try { run.context?.close(); } catch { /* ignore */ }
+        if (run.context) {
+            run.context.onstatechange = null;
+            try { run.context.close(); } catch { /* ignore */ }
+        }
+        setAudioBlocked(false);
         runRef.current = null;
     }, []);
 
+    const unlockAudio = useCallback(() => {
+        const run = runRef.current;
+        if (!run) return;
+        if (run.context && run.context.state === 'suspended') {
+            run.context.resume()
+                .then(() => {
+                    if (!run.disposed) {
+                        setAudioBlocked(run.context.state !== 'running');
+                    }
+                })
+                .catch(() => {});
+        }
+        if (run.audio) {
+            run.audio.muted = false;
+            run.audio.volume = 1;
+            run.audio.play().catch(() => {});
+        }
+    }, []);
+
+    // If the browser suspended the AudioContext despite our initial click, auto-unlock on the next pointer/key gesture.
+    useEffect(() => {
+        if (!audioBlocked || !active) return undefined;
+        const onGesture = () => unlockAudio();
+        window.addEventListener('pointerdown', onGesture, { passive: true });
+        window.addEventListener('keydown', onGesture, { passive: true });
+        return () => {
+            window.removeEventListener('pointerdown', onGesture);
+            window.removeEventListener('keydown', onGesture);
+        };
+    }, [audioBlocked, active, unlockAudio]);
+
     const connectSession = useCallback(async (target, opts = {}) => {
-        const { isReconnect = false, attempt = 0, postConnectNote = null, handle = null } = opts;
+        const { isReconnect = false, attempt = 0, postConnectNote = null, handle = null, audioContext = null } = opts;
 
         // Clean any prior WebRTC transport without clearing owner state on reconnect.
         teardownTransport(!isReconnect);
@@ -623,7 +636,7 @@ export function VoiceProvider({ children }) {
             flushAll();
             enqueueTool(async () => {
                 for (const call of calls) {
-                    const label = TOOL_LABELS[call.name] || call.name;
+                    const label = toolLabel(call.name, 'Action en cours');
                     const isVideo = VIDEO_TOOL_SET.has(call.name);
                     const startedAt = Date.now();
 
@@ -743,6 +756,8 @@ export function VoiceProvider({ children }) {
                     run.wasConnected = true;
                     run.reconnectAttempt = 0;
                     setErrorMessage(null);
+                    // The call is counted from the line, not from the click.
+                    setStartedAt((at) => at || Date.now());
                     setState(activeToolRef.current ? 'working' : 'listening');
                     if (postConnectNote) {
                         send({ type: 'session.thinking.append', content: postConnectNote });
@@ -815,6 +830,8 @@ export function VoiceProvider({ children }) {
                     run.wasConnected = true;
                     run.reconnectAttempt = 0;
                     setErrorMessage(null);
+                    // The call is counted from the line, not from the click.
+                    setStartedAt((at) => at || Date.now());
                     setState(activeToolRef.current ? 'working' : 'listening');
                     if (postConnectNote) {
                         send({ type: 'session.thinking.append', content: postConnectNote });
@@ -867,18 +884,29 @@ export function VoiceProvider({ children }) {
         };
 
         try {
+            // Reuse the AudioContext created synchronously inside the click handler so Chromium never suspends audio output.
+            run.context = audioContext || new AudioContext();
+            run.context.onstatechange = () => {
+                if (!run.disposed) {
+                    setAudioBlocked(run.context?.state === 'suspended');
+                }
+            };
+            if (run.context.state === 'suspended') {
+                run.context.resume().catch(() => {});
+            }
+
             run.mic = await navigator.mediaDevices.getUserMedia({
                 audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
             });
             if (run.disposed) {
                 run.mic.getTracks().forEach((t) => t.stop());
+                try { run.context.close(); } catch { /* ignore */ }
                 return;
             }
             run.mic.getAudioTracks().forEach((track) => {
                 track.enabled = !mutedRef.current;
             });
 
-            run.context = new AudioContext();
             run.mineAnalyser = createAnalyser(run.mic);
 
             const asked = await api('POST', `${target.path}/voice/session`, { ...(target.sessionBody || {}) });
@@ -901,10 +929,16 @@ export function VoiceProvider({ children }) {
                     context: run.context,
                     onEvent: handleGoogle,
                 });
+                if (run.disposed) {
+                    // Hung up while the line was opening.
+                    run.google.close();
+                    return;
+                }
                 run.saidAnalyser = run.google.analyser;
                 if (run.context.state === 'suspended') {
                     run.context.resume().catch(() => {});
                 }
+                setAudioBlocked(run.context.state === 'suspended');
                 run.connectTimeout = setTimeout(() => {
                     if (!run.disposed && !run.wasConnected && activeRef.current) {
                         scheduleReconnect('Délai de connexion vocale dépassé.');
@@ -917,12 +951,16 @@ export function VoiceProvider({ children }) {
             run.audio = new Audio();
             run.audio.autoplay = true;
             run.audio.playsInline = true;
+            run.audio.muted = false;
+            run.audio.volume = 1;
             run.pc.ontrack = (e) => {
                 if (run.disposed) return;
                 const remoteStream = e.streams?.[0] || (e.track ? new MediaStream([e.track]) : null);
                 if (!remoteStream) return;
                 run.audio.srcObject = remoteStream;
-                run.audio.play().catch(() => {});
+                run.audio.play().catch(() => {
+                    if (!run.disposed) setAudioBlocked(true);
+                });
                 if (run.context?.state === 'suspended') {
                     run.context.resume().catch(() => {});
                 }
@@ -999,21 +1037,36 @@ export function VoiceProvider({ children }) {
         }
     }, [navigate, publishSubtitle, teardownTransport]);
 
+    const createUnlockedAudioContext = () => {
+        try {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return null;
+            const ctx = new Ctx();
+            if (ctx.state === 'suspended') {
+                ctx.resume().catch(() => {});
+            }
+            return ctx;
+        } catch {
+            return null;
+        }
+    };
+
     const start = useCallback((target) => {
         if (!target?.id || !target?.path) return;
         if (!seenNotice()) {
             setPendingTarget(target);
             return;
         }
+        const audioContext = createUnlockedAudioContext();
         setPendingTarget(null);
         setOwner(target);
-        setStartedAt(Date.now());
+        setStartedAt(null);
         publishSubtitle(null, true);
         setActiveTool(null);
         setPendingCard(null);
         setErrorMessage(null);
         setActive(true);
-        connectSession(target);
+        connectSession(target, { audioContext });
     }, [connectSession, publishSubtitle]);
 
     const confirmNotice = useCallback(() => {
@@ -1025,14 +1078,15 @@ export function VoiceProvider({ children }) {
         const target = pendingTarget;
         setPendingTarget(null);
         if (target) {
+            const audioContext = createUnlockedAudioContext();
             setOwner(target);
-            setStartedAt(Date.now());
+            setStartedAt(null);
             publishSubtitle(null, true);
             setActiveTool(null);
             setPendingCard(null);
             setErrorMessage(null);
             setActive(true);
-            connectSession(target);
+            connectSession(target, { audioContext });
         }
     }, [pendingTarget, connectSession, publishSubtitle]);
 
@@ -1056,8 +1110,9 @@ export function VoiceProvider({ children }) {
 
     const reconnect = useCallback(() => {
         if (!ownerRef.current) return;
+        const audioContext = createUnlockedAudioContext();
         setActive(true);
-        connectSession(ownerRef.current, { isReconnect: true, attempt: 0 });
+        connectSession(ownerRef.current, { isReconnect: true, attempt: 0, audioContext });
     }, [connectSession]);
 
     const toggleMute = useCallback(() => {
@@ -1156,6 +1211,8 @@ export function VoiceProvider({ children }) {
         activeTool,
         pendingCard,
         errorMessage,
+        audioBlocked,
+        unlockAudio,
         onOwnerThread,
         start,
         confirmNotice,
@@ -1178,6 +1235,8 @@ export function VoiceProvider({ children }) {
         activeTool,
         pendingCard,
         errorMessage,
+        audioBlocked,
+        unlockAudio,
         onOwnerThread,
         start,
         confirmNotice,
@@ -1203,19 +1262,23 @@ export function VoiceProvider({ children }) {
 /**
  * Isolated 1Hz call duration clock so ticking seconds never re-render VoiceProvider or the active page.
  */
-function CallTimer({ startedAt, className }) {
+function CallTimer({ startedAt, stopped = false, className }) {
     const [sec, setSec] = useState(() => (startedAt ? Math.max(0, Math.floor((Date.now() - startedAt) / 1000)) : 0));
     useEffect(() => {
         if (!startedAt) {
             setSec(0);
             return undefined;
         }
+        if (stopped) {
+            return undefined; // The time it lasted stays written.
+        }
         setSec(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
         const timer = setInterval(() => {
             setSec(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
         }, 1000);
         return () => clearInterval(timer);
-    }, [startedAt]);
+    }, [startedAt, stopped]);
+    if (!startedAt) return null;
     return <span className={cn('tabular-nums', className)}>{formatElapsed(sec)}</span>;
 }
 
@@ -1226,23 +1289,25 @@ function useVoiceSubtitle(subscribeSubtitle) {
     return subtitle;
 }
 
-function ConsoleSubtitle({ subscribeSubtitle, muted, activeTool, isLearner = false }) {
+function ConsoleSubtitle({ subscribeSubtitle, state, muted, activeTool, isLearner = false }) {
     const subtitle = useVoiceSubtitle(subscribeSubtitle);
     if (subtitle?.text) {
         return (
             <div className="grid gap-0.5">
-                <span className="text-[10px] font-semibold tracking-wide text-label-3 uppercase">
+                <span className="text-[12px] font-semibold tracking-wide text-[var(--ds-text-muted)] uppercase">
                     {subtitle.role === 'user' ? 'Vous' : 'Assistant'}
                 </span>
-                <p className="line-clamp-2 text-[13.5px] leading-snug text-label-1" data-testid="voice-subtitle">
+                <p className="line-clamp-2 text-[13.5px] leading-snug text-[var(--ds-text-primary)]" data-testid="voice-subtitle">
                     {subtitle.text}
                 </p>
             </div>
         );
     }
     return (
-        <p className="line-clamp-2 text-xs leading-relaxed text-label-3">
-            {muted
+        <p className="line-clamp-2 text-xs leading-relaxed text-[var(--ds-text-muted)]">
+            {['connecting', 'reconnecting'].includes(state)
+                ? 'Un instant, la ligne s’ouvre.'
+                : muted
                 ? 'Votre micro est coupé. Cliquez sur le micro pour reprendre la parole.'
                 : activeTool
                     ? (isLearner
@@ -1250,7 +1315,7 @@ function ConsoleSubtitle({ subscribeSubtitle, muted, activeTool, isLearner = fal
                         : 'Vous pouvez continuer à parler pendant la création — la progression reste visible en direct.')
                     : (isLearner
                         ? 'Posez vos questions à voix haute sur la leçon ou vos formations.'
-                        : 'Parlez naturellement. Vous pouvez aussi ouvrir Parcours, Formations ou Inspiration sans couper l\'appel.')}
+                        : <>Parlez naturellement.<span className="hidden sm:inline"> Vous pouvez aussi ouvrir Parcours, Formations ou Inspiration sans couper l’appel.</span></>)}
         </p>
     );
 }
@@ -1258,7 +1323,7 @@ function ConsoleSubtitle({ subscribeSubtitle, muted, activeTool, isLearner = fal
 function DockSubtitle({ subscribeSubtitle, fallback }) {
     const subtitle = useVoiceSubtitle(subscribeSubtitle);
     return (
-        <p className="mt-0.5 truncate text-xs text-label-1">
+        <p className="mt-0.5 truncate text-xs text-[var(--ds-text-primary)]">
             {subtitle?.text || fallback || 'Conversation en cours'}
         </p>
     );
@@ -1286,15 +1351,22 @@ function ToolTimer({ startedAt }) {
  */
 export function VoiceConsole({ onOpenVideo, compact = false }) {
     const voice = useVoice();
-    const [typingOpen, setTypingOpen] = useState(false);
     const [noteText, setNoteText] = useState('');
-    const inputRef = useRef(null);
-
+    // Esc empties the line being typed first, then ends the call; what is open above comes before.
+    const onEscape = useRef(null);
+    onEscape.current = noteText ? () => setNoteText('') : voice?.needsNotice ? voice.cancelNotice : voice?.stop;
     useEffect(() => {
-        if (typingOpen) {
-            setTimeout(() => inputRef.current?.focus(), 20);
-        }
-    }, [typingOpen]);
+        const onKey = (e) => {
+            if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role="dialog"], [role="menu"], [data-context-menu-tree="true"]')) {
+                return;
+            }
+            e.preventDefault();
+            onEscape.current?.();
+            focusComposer();
+        };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+    }, []);
 
     if (!voice) return null;
 
@@ -1310,27 +1382,27 @@ export function VoiceConsole({ onOpenVideo, compact = false }) {
                 data-testid="voice-notice"
             >
                 <div className="flex items-start gap-3">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
-                        <Radio className="size-4" />
+                    <span className="grid size-9 shrink-0 place-items-center rounded-[var(--ds-radius-tile)] bg-[var(--ds-tint-orange-bg)] text-[var(--ds-tint-orange-fg)]">
+                        <Radio stroke={1.5} className="size-4" />
                     </span>
                     <div className="grid min-w-0 flex-1 gap-1.5">
-                        <p className="text-sm font-semibold text-label-1">Activer le mode vocal en direct</p>
-                        <p className="text-xs leading-relaxed text-label-2">
+                        <p className="text-sm font-semibold text-[var(--ds-text-primary)]">Activer le mode vocal en direct</p>
+                        <p className="text-xs leading-relaxed text-[var(--ds-text-secondary)]">
                             {'En mode oral, votre voix est transmise à notre service vocal, qui vous répond à voix haute. La dictée, elle, reste sur notre serveur.'}
                         </p>
                         {!compact && (
-                            <p className="text-xs text-label-3">
+                            <p className="text-xs text-[var(--ds-text-muted)]">
                                 L&apos;appel reste actif même si vous naviguez dans Parcours, Formations ou Inspiration.
                             </p>
                         )}
                     </div>
                 </div>
                 <div className="mt-3.5 flex justify-end gap-2">
-                    <Button variant="outline" size="sm" onClick={voice.cancelNotice}>
+                    <Button variant="secondary" size="sm" onClick={voice.cancelNotice}>
                         {__('Cancel')}
                     </Button>
-                    <Button size="sm" onClick={voice.confirmNotice}>
-                        <Mic className="size-3.5" />
+                    <Button variant="primary" size="sm" onClick={voice.confirmNotice}>
+                        <Mic stroke={1.5} className="size-3.5" />
                         {__('Talk')}
                     </Button>
                 </div>
@@ -1340,19 +1412,7 @@ export function VoiceConsole({ onOpenVideo, compact = false }) {
 
     const { state, muted, startedAt, activeTool, pendingCard, errorMessage, getLevels, subscribeSubtitle } = voice;
 
-    const statusMeta = state === 'error'
-        ? { dot: 'bg-[var(--ds-danger)]', accent: 'bg-[var(--ds-danger)]', label: 'Appel interrompu' }
-        : state === 'reconnecting'
-            ? { dot: 'bg-[var(--ds-yellow)] animate-pulse', accent: 'bg-[var(--ds-yellow)]', label: 'Reconnexion…' }
-            : state === 'connecting'
-                ? { dot: 'bg-[var(--ds-accent)] animate-pulse', accent: 'bg-[var(--ds-accent)]', label: __('Connecting…') }
-                : muted
-                    ? { dot: 'bg-[var(--ds-text-muted)]', accent: 'bg-[var(--ds-border-strong)]', label: __('Microphone muted') }
-                    : state === 'working'
-                        ? { dot: 'bg-[var(--ds-yellow)] animate-pulse', accent: 'bg-[var(--ds-brand)]', label: isLearner ? 'Recherche en cours' : 'Création en direct' }
-                        : state === 'speaking'
-                            ? { dot: 'bg-[var(--ds-brand)] animate-pulse', accent: 'bg-[var(--ds-brand)]', label: 'Assistant en train de parler' }
-                            : { dot: 'bg-[var(--ds-green)]', accent: 'bg-[var(--ds-green)]', label: 'En direct · À l\'écoute' };
+    const status = callStatus(state, muted, isLearner);
 
     const handleSendNote = async (e) => {
         e?.preventDefault();
@@ -1373,44 +1433,59 @@ export function VoiceConsole({ onOpenVideo, compact = false }) {
             data-testid="voice-mode"
         >
             {/* Ambient 2px state hairline along top edge */}
-            <div className={cn('h-[2.5px] w-full transition-colors duration-300', statusMeta.accent)} />
+            <div className={cn('h-[2.5px] w-full transition-colors duration-300', status.dot)} />
 
             {/* Top status header */}
-            <div className={cn('flex items-center justify-between gap-2 border-b border-hairline/80 bg-fill-1/35 py-2 text-xs', compact ? 'px-3' : 'px-4')}>
+            <div className={cn('flex items-center justify-between gap-2 border-b border-[var(--ds-border-tile)] bg-[var(--ds-surface-0)] py-2 text-xs', compact ? 'px-3' : 'px-4')}>
                 <div className="flex min-w-0 items-center gap-2">
-                    <span className={cn('size-2 shrink-0 rounded-full', statusMeta.dot)} />
-                    <span className="truncate font-medium text-label-1" data-testid="voice-status">{statusMeta.label}</span>
-                    <span className="text-label-4">·</span>
-                    <CallTimer startedAt={startedAt} className="text-label-3" />
+                    <span className={cn('size-2 shrink-0 rounded-full', status.dot)} />
+                    <span className="truncate font-medium text-[var(--ds-text-primary)]" data-testid="voice-status">{status.label}</span>
+                    {startedAt && <span className="text-[var(--ds-text-muted)]">·</span>}
+                    <CallTimer startedAt={startedAt} stopped={state === 'error'} className="text-[var(--ds-text-muted)]" />
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
                     {activeTool?.isVideo && onOpenVideo && (
                         <button
                             type="button"
                             onClick={onOpenVideo}
-                            className="inline-flex h-6 items-center gap-1 rounded-full bg-primary/10 px-2.5 text-[11px] font-medium text-primary transition hover:bg-primary/15"
+                            className="inline-flex hit h-6 items-center gap-1 rounded-full bg-[var(--ds-fill-secondary)] px-2.5 text-[12px] font-medium text-[var(--ds-text-primary)] transition-colors hover:bg-[var(--ds-fill-secondary-hover)]"
                         >
-                            <Film className="size-3" />
+                            <Film stroke={1.5} className="size-3" />
                             Studio
                         </button>
-                    )}
-                    {!compact && (
-                        <span className="hidden items-center gap-1 text-[11px] text-label-3 sm:inline-flex">
-                            <Sparkles className="size-3 text-primary/70" />
-                            Vocal continu
-                        </span>
                     )}
                 </div>
             </div>
 
+            {/* Browser autoplay audio-unlock strip if AudioContext was suspended */}
+            {voice.audioBlocked && (
+                <div
+                    className={cn('flex items-center justify-between gap-2 border-b border-[var(--ds-border-tile)] bg-[var(--ds-surface-0)] py-2 text-xs text-[var(--ds-text-primary)]', compact ? 'px-3' : 'px-4')}
+                    role="status"
+                    data-testid="voice-audio-blocked"
+                >
+                    <span className="flex min-w-0 items-center gap-1.5 font-medium">
+                        <Volume2 stroke={1.5} className="size-3.5 shrink-0" />
+                        <span className="truncate">Le navigateur a mis le son en pause.</span>
+                    </span>
+                    <button
+                        type="button"
+                        onClick={voice.unlockAudio}
+                        className="shrink-0 rounded-full bg-[var(--ds-fill-primary)] px-2.5 py-1 text-[12px] font-medium text-[var(--ds-text-on-primary)] transition hover:bg-[var(--ds-fill-primary-hover)]"
+                    >
+                        Activer le son
+                    </button>
+                </div>
+            )}
+
             {/* Live active tool strip (eliminates unexplained silence during 30–180s media generation) */}
             {activeTool && (
                 <div
-                    className={cn('flex items-center gap-2 border-b border-hairline bg-primary/[0.05] py-2 text-xs text-label-1', compact ? 'px-3' : 'px-4')}
+                    className={cn('flex items-center gap-2 border-b border-[var(--ds-border-tile)] bg-[var(--ds-surface-0)] py-2 text-xs text-[var(--ds-text-primary)]', compact ? 'px-3' : 'px-4')}
                     role="status"
                     data-testid="voice-active-tool"
                 >
-                    <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
+                    <Loader2 stroke={1.5} className="size-3.5 shrink-0 animate-spin text-[var(--ds-text-secondary)]" />
                     <span className="min-w-0 flex-1 truncate font-medium">{activeTool.label}…</span>
                     <ToolTimer startedAt={activeTool.startedAt} />
                 </div>
@@ -1419,11 +1494,11 @@ export function VoiceConsole({ onOpenVideo, compact = false }) {
             {/* Pending confirmation callout when a clickable card waits above */}
             {pendingCard && !activeTool && (
                 <div
-                    className={cn('flex items-center gap-2 border-b border-hairline bg-[var(--ds-yellow-bg)] py-2 text-xs text-label-1', compact ? 'px-3' : 'px-4')}
+                    className={cn('flex items-center gap-2 border-b border-[var(--ds-border-tile)] bg-[var(--ds-surface-0)] py-2 text-xs text-[var(--ds-text-primary)]', compact ? 'px-3' : 'px-4')}
                     role="status"
                     data-testid="voice-pending-card"
                 >
-                    <CheckCircle2 className="size-3.5 shrink-0 text-[var(--ds-yellow)]" stroke={1.5} />
+                    <CheckCircle2 className="size-3.5 shrink-0 text-[var(--ds-text-secondary)]" stroke={1.5} />
                     <span className="min-w-0 flex-1 truncate">
                         Action prête ci-dessus — cliquez sur <strong>Confirmer</strong> dans le fil pour lancer.
                     </span>
@@ -1441,9 +1516,9 @@ export function VoiceConsole({ onOpenVideo, compact = false }) {
                             <p className="line-clamp-2 leading-snug">{errorMessage || 'Connexion vocale interrompue.'}</p>
                         </div>
                     ) : errorMessage && state === 'reconnecting' ? (
-                        <p className="line-clamp-2 text-xs leading-snug text-[var(--ds-yellow)]">{errorMessage}</p>
+                        <p className="line-clamp-2 text-xs leading-snug text-[var(--ds-text-secondary)]">{errorMessage}</p>
                     ) : (
-                        <ConsoleSubtitle subscribeSubtitle={subscribeSubtitle} muted={muted} activeTool={activeTool} isLearner={isLearner} />
+                        <ConsoleSubtitle subscribeSubtitle={subscribeSubtitle} state={state} muted={muted} activeTool={activeTool} isLearner={isLearner} />
                     )}
                 </div>
 
@@ -1458,89 +1533,77 @@ export function VoiceConsole({ onOpenVideo, compact = false }) {
                                 onClick={voice.reconnect}
                                 data-testid="voice-reconnect"
                             >
-                                <RefreshCw className="size-3.5" />
+                                <RefreshCw stroke={1.5} className="size-3.5" />
                                 {!compact && 'Reconnecter'}
                             </Button>
                             <button
                                 type="button"
                                 onClick={voice.stop}
                                 aria-label={__('End the voice mode')}
-                                className={cn('grid place-items-center rounded-full border border-stroke text-label-2 transition hover:bg-fill-1 hover:text-label-1', compact ? 'size-8' : 'size-9')}
+                                className={cn('grid place-items-center rounded-full border border-[var(--ds-border)] text-[var(--ds-text-secondary)] transition hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]', compact ? 'hit size-8' : 'size-9')}
                             >
-                                <X className="size-4" />
+                                <X stroke={1.5} className="size-4" />
                             </button>
                         </>
                     ) : (
                         <>
-                            <button
-                                type="button"
-                                onClick={voice.toggleMute}
-                                aria-label={muted ? __('Turn the microphone on') : __('Mute the microphone')}
-                                aria-pressed={muted}
-                                disabled={controlsDisabled}
-                                data-testid="voice-mute"
-                                className={cn(
-                                    'grid place-items-center rounded-full border transition-all duration-150 disabled:opacity-45',
-                                    compact ? 'size-8' : 'size-10',
-                                    muted
-                                        ? 'border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/15'
-                                        : 'border-stroke bg-fill-1/60 text-label-1 hover:bg-fill-2',
-                                )}
-                            >
-                                {muted ? <MicOff className="size-4" /> : <Mic className="size-4" />}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setTypingOpen((v) => !v)}
-                                aria-label="Envoyer un texte sans couper l'appel"
-                                aria-pressed={typingOpen}
-                                disabled={controlsDisabled}
-                                data-testid="voice-keyboard-toggle"
-                                className={cn(
-                                    'grid place-items-center rounded-full border transition-all duration-150 disabled:opacity-45',
-                                    compact ? 'size-8' : 'size-10',
-                                    typingOpen
-                                        ? 'border-primary/40 bg-primary/10 text-primary'
-                                        : 'border-stroke bg-fill-1/60 text-label-2 hover:bg-fill-2 hover:text-label-1',
-                                )}
-                            >
-                                <Keyboard className="size-4" />
-                            </button>
-                            <button
-                                type="button"
-                                onClick={voice.stop}
-                                aria-label={__('End the voice mode')}
-                                data-testid="voice-end"
-                                className={cn(
-                                    'inline-flex items-center justify-center rounded-full bg-[var(--ds-danger-bg)] text-xs font-medium text-[var(--ds-danger)] transition-colors duration-150 hover:bg-[var(--ds-danger)] hover:text-[var(--ds-on-brand)]',
-                                    compact ? 'size-8' : 'h-10 gap-1.5 px-3.5',
-                                )}
-                            >
-                                <PhoneOff className="size-3.5" />
-                                {!compact && <span className="hidden sm:inline">Terminer</span>}
-                            </button>
+                            <Tooltip label={muted ? __('Turn the microphone on') : __('Mute the microphone')} side="top">
+                                <button
+                                    type="button"
+                                    onClick={voice.toggleMute}
+                                    aria-label={muted ? __('Turn the microphone on') : __('Mute the microphone')}
+                                    aria-pressed={muted}
+                                    disabled={controlsDisabled}
+                                    data-testid="voice-mute"
+                                    className={cn(
+                                        'grid place-items-center rounded-full border transition-all duration-150 disabled:opacity-45',
+                                        compact ? 'hit size-8' : 'size-10',
+                                        muted
+                                            ? CONTROL_ON
+                                            : 'border-[var(--ds-border)] bg-[var(--ds-fill-secondary)] text-[var(--ds-text-primary)] hover:bg-[var(--ds-fill-secondary-hover)]',
+                                    )}
+                                >
+                                    {muted ? <MicOff stroke={1.5} className="size-4" /> : <Mic stroke={1.5} className="size-4" />}
+                                </button>
+                            </Tooltip>
+                            <Tooltip label={__('End the voice mode')} shortcut={['Échap']} side="top">
+                                <button
+                                    type="button"
+                                    onClick={voice.stop}
+                                    aria-label={__('End the voice mode')}
+                                    data-testid="voice-end"
+                                    className={cn(
+                                        'inline-flex items-center justify-center rounded-full bg-[var(--ds-danger-bg)] text-xs font-medium text-[var(--ds-danger)] transition-colors duration-150 hover:bg-[var(--ds-danger)] hover:text-[var(--ds-on-brand)]',
+                                        compact ? 'hit size-8' : 'h-10 gap-1.5 px-3.5',
+                                    )}
+                                >
+                                    <PhoneOff stroke={1.5} className="size-3.5" />
+                                    {!compact && <span className="hidden sm:inline">Terminer</span>}
+                                </button>
+                            </Tooltip>
                         </>
                     )}
                 </div>
             </div>
 
-            {/* Optional inline quick-text bar (send exact brand names, URLs or instructions without hanging up) */}
-            {typingOpen && state !== 'error' && (
+            {/* Always there: a name, a link or an instruction is typed without hanging up. */}
+            {state !== 'error' && (
                 <form
                     onSubmit={handleSendNote}
-                    className="flex items-center gap-2 border-t border-hairline bg-fill-1/35 px-3.5 py-2.5"
+                    className="flex items-center gap-2 border-t border-[var(--ds-border-tile)] bg-[var(--ds-surface-0)] px-3.5 py-2.5"
                     data-testid="voice-note-form"
                 >
                     <input
-                        ref={inputRef}
+                        disabled={controlsDisabled}
+                        aria-label="Écrire sans couper l'appel"
                         type="text"
                         value={noteText}
                         onChange={(e) => setNoteText(e.target.value)}
-                        placeholder="Préciser un nom, coller un lien ou écrire sans couper l'appel…"
-                        className="h-8 min-w-0 flex-1 rounded-full border border-stroke bg-surface px-3.5 text-xs text-label-1 placeholder:text-label-4 focus:border-primary focus:outline-none"
+                        placeholder="Écrire sans couper l'appel…"
+                        className="h-8 min-w-0 flex-1 rounded-full border border-[var(--ds-border)] bg-[var(--ds-surface-2)] px-3.5 text-xs text-[var(--ds-text-primary)] placeholder:text-[var(--ds-text-muted)] focus:border-[var(--ds-border-strong)] focus:outline-none"
                     />
                     <Button type="submit" size="sm" disabled={!noteText.trim()}>
-                        <Send className="size-3" />
+                        <Send stroke={1.5} className="size-3" />
                         Envoyer
                     </Button>
                 </form>
@@ -1562,6 +1625,7 @@ export function FloatingVoiceDock() {
     }
 
     const { state, muted, startedAt, activeTool, owner, getLevels, subscribeSubtitle } = voice;
+    const status = callStatus(state, muted, owner.mode === 'learner');
 
     return (
         <aside
@@ -1572,15 +1636,12 @@ export function FloatingVoiceDock() {
             <div className="flex items-center gap-3 p-3">
                 <VoiceBars getLevels={getLevels} state={state} muted={muted} compact />
                 <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-label-2">
-                        <span className={cn(
-                            'size-1.5 rounded-full',
-                            state === 'error' ? 'bg-[var(--ds-danger)]' : state === 'working' ? 'bg-[var(--ds-yellow)] animate-pulse' : muted ? 'bg-[var(--ds-text-muted)]' : 'bg-[var(--ds-green)]',
-                        )} />
+                    <div className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--ds-text-secondary)]">
+                        <span className={cn('size-1.5 shrink-0 rounded-full', status.dot)} />
                         <span className="truncate">
-                            {activeTool ? activeTool.label : state === 'reconnecting' ? 'Reconnexion…' : muted ? 'Micro coupé' : 'En direct'}
+                            {activeTool ? activeTool.label : status.label}
                         </span>
-                        <CallTimer startedAt={startedAt} className="ml-auto text-label-3" />
+                        <CallTimer startedAt={startedAt} stopped={state === 'error'} className="ml-auto text-[var(--ds-text-muted)]" />
                     </div>
                     <DockSubtitle subscribeSubtitle={subscribeSubtitle} fallback={owner.title} />
                 </div>
@@ -1590,22 +1651,22 @@ export function FloatingVoiceDock() {
                         onClick={voice.toggleMute}
                         aria-label={muted ? __('Turn the microphone on') : __('Mute the microphone')}
                         className={cn(
-                            'grid size-8 place-items-center rounded-full border transition',
+                            'grid hit size-8 place-items-center rounded-full border transition',
                             muted
-                                ? 'border-destructive/30 bg-destructive/10 text-destructive'
-                                : 'border-stroke bg-fill-1 text-label-1 hover:bg-fill-2',
+                                ? CONTROL_ON
+                                : 'border-[var(--ds-border)] bg-[var(--ds-fill-secondary)] text-[var(--ds-text-primary)] hover:bg-[var(--ds-fill-secondary-hover)]',
                         )}
                     >
-                        {muted ? <MicOff className="size-3.5" /> : <Mic className="size-3.5" />}
+                        {muted ? <MicOff stroke={1.5} className="size-3.5" /> : <Mic stroke={1.5} className="size-3.5" />}
                     </button>
                     <Tooltip label="Revenir à la conversation" side="top">
                         <button
                             type="button"
                             onClick={() => navigate(owner.returnTo || `/app/chat/${owner.id}`)}
                             aria-label="Revenir à la conversation"
-                            className="grid size-8 place-items-center rounded-full border border-stroke bg-fill-1 text-label-1 transition hover:bg-fill-2"
+                            className="grid hit size-8 place-items-center rounded-full border border-[var(--ds-border)] bg-[var(--ds-fill-secondary)] text-[var(--ds-text-primary)] transition hover:bg-[var(--ds-fill-secondary-hover)]"
                         >
-                            <ArrowUpRight className="size-3.5" />
+                            <ArrowUpRight stroke={1.5} className="size-3.5" />
                         </button>
                     </Tooltip>
                     <Tooltip label="Terminer l'appel" side="top">
@@ -1613,7 +1674,7 @@ export function FloatingVoiceDock() {
                             type="button"
                             onClick={voice.stop}
                             aria-label="Terminer l'appel"
-                            className="grid size-8 place-items-center rounded-full bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] transition hover:bg-[var(--ds-danger)] hover:text-[var(--ds-on-brand)]"
+                            className="grid hit size-8 place-items-center rounded-full bg-[var(--ds-danger-bg)] text-[var(--ds-danger)] transition hover:bg-[var(--ds-danger)] hover:text-[var(--ds-on-brand)]"
                         >
                             <PhoneOff className="size-3.5" stroke={1.5} />
                         </button>

@@ -92,38 +92,38 @@ function IsolationConsole() {
     return (
         <div ref={ref} className="relative mx-auto w-full min-w-0 max-w-lg">
             <DottedFrameCard padding="md" innerClassName="overflow-hidden">
-                <div className="flex items-center justify-between gap-3 border-b border-hairline bg-surface-2/60 px-4 py-3 sm:px-5 dark:border-white/[0.08]">
+                <div className="flex items-center justify-between gap-3 border-b border-[var(--ds-border-divider)] bg-[var(--ds-surface-2)]/60 px-4 py-3 sm:px-5 dark:border-white/[0.08]">
                     <span className="flex shrink-0 gap-1.5" aria-hidden>
-                        <span className="size-2.5 rounded-full bg-label-3/30" />
-                        <span className="size-2.5 rounded-full bg-label-3/30" />
+                        <span className="size-2.5 rounded-full bg-[var(--ds-text-muted)]/30" />
+                        <span className="size-2.5 rounded-full bg-[var(--ds-text-muted)]/30" />
                         <span className="size-2.5 rounded-full bg-[var(--ds-brand)]/70" />
                     </span>
-                    <span className={cn(mono, 'truncate text-label-3')}>{__('Isolation test')}</span>
+                    <span className={cn(mono, 'truncate text-[var(--ds-text-muted)]')}>{__('Isolation test')}</span>
                 </div>
                 <div className="grid min-w-0 gap-2.5 px-3.5 py-4 font-mono text-[12px] sm:px-5 sm:py-5 sm:text-[12.5px]">
-                    <p className="text-label-3">{__('As the owner of another company…')}</p>
+                    <p className="text-[var(--ds-text-muted)]">{__('As the owner of another company…')}</p>
                     {lines.map((l, i) => (
                         <div
                             key={l}
                             className="flex min-w-0 items-center justify-between gap-2 transition-all duration-300"
                             style={{ opacity: shown > i ? 1 : 0, transform: shown > i ? 'none' : 'translateY(4px)' }}
                         >
-                            <span className="min-w-0 truncate text-label-2"><span className="text-label-3">→ </span>{l}</span>
+                            <span className="min-w-0 truncate text-[var(--ds-text-secondary)]"><span className="text-[var(--ds-text-muted)]">→ </span>{l}</span>
                             <span className="inline-flex shrink-0 items-center gap-1 text-[var(--ds-brand)]">{__('refused')}<Check className="size-3.5" aria-hidden /></span>
                         </div>
                     ))}
                 </div>
                 <div
-                    className={cn('flex items-center gap-3 border-t border-hairline px-4 py-3.5 transition-colors duration-500 sm:px-5 sm:py-4 dark:border-white/[0.08]', done ? 'bg-[var(--ds-brand)]/[0.08]' : 'bg-surface-2/40')}
+                    className={cn('flex items-center gap-3 border-t border-[var(--ds-border-divider)] px-4 py-3.5 transition-colors duration-500 sm:px-5 sm:py-4 dark:border-white/[0.08]', done ? 'bg-[var(--ds-brand)]/[0.08]' : 'bg-[var(--ds-surface-2)]/40')}
                     aria-live="polite"
                 >
-                    <ShieldCheck className={cn('size-5 shrink-0 transition-colors duration-500', done ? 'text-[var(--ds-brand)]' : 'text-label-3')} aria-hidden />
-                    <p className="text-sm text-label-1">
+                    <ShieldCheck className={cn('size-5 shrink-0 transition-colors duration-500', done ? 'text-[var(--ds-brand)]' : 'text-[var(--ds-text-muted)]')} aria-hidden />
+                    <p className="text-sm text-[var(--ds-text-primary)]">
                         {done ? __('Every address tried: no leak.') : __('Trying every address…')}
                     </p>
                 </div>
             </DottedFrameCard>
-            <p className="relative mt-4 text-center text-xs leading-5 text-label-3">
+            <p className="relative mt-4 text-center text-xs leading-5 text-[var(--ds-text-muted)]">
                 {__('Run at every change of the code. A new address cannot go in without being added to this test.')}
             </p>
         </div>
@@ -137,7 +137,7 @@ export function SecuritePage() {
     const status = boot.contact?.status;
     return (
         <PublicFrame fullBleed showBasket={false} signOutRedirect="/" footer={<LandingFooter />} {...landingFrame(cta)}>
-            <section className="overflow-clip bg-ground text-label-1">
+            <section className="overflow-clip bg-[var(--ds-surface-0)] text-[var(--ds-text-primary)]">
                 <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:gap-12 sm:px-8 sm:py-20 lg:grid-cols-12">
                     <Reveal className="flex min-w-0 flex-col gap-5 sm:gap-6 lg:col-span-6">
                         <BracketBadge>{__('Trust')}</BracketBadge>
@@ -145,7 +145,7 @@ export function SecuritePage() {
                             {__('Security, proven')}{' '}
                             <span className="italic text-[var(--ds-brand)]">{__('in the code.')}</span>
                         </h1>
-                        <p className="text-sm leading-7 text-label-2 sm:text-base">
+                        <p className="text-sm leading-7 text-[var(--ds-text-secondary)] sm:text-base">
                             {__('An agent that drives your software has to be held. Here is what holds it, and what protects the courses, the videos and the people of your company: only what the platform really does.')}
                         </p>
                         <div className="flex flex-wrap items-center gap-3">
@@ -163,7 +163,7 @@ export function SecuritePage() {
             <ConverseSecurity />
 
             <HatchDivider />
-            <section className="bg-surface text-label-1">
+            <section className="bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
                 <div className={cn(wrap, 'flex flex-col gap-10')}>
                     <Reveal className="flex max-w-2xl flex-col gap-5">
                         <BracketBadge>{__('Your data')}</BracketBadge>
@@ -180,8 +180,8 @@ export function SecuritePage() {
                                     <Badge variant="outline">{proof}</Badge>
                                 </div>
                                 <div className="grid gap-2">
-                                    <h3 className="text-lg font-semibold tracking-tight text-label-1">{title}</h3>
-                                    <p className="text-sm leading-6 text-label-2">{text}</p>
+                                    <h3 className="text-lg font-semibold tracking-tight text-[var(--ds-text-primary)]">{title}</h3>
+                                    <p className="text-sm leading-6 text-[var(--ds-text-secondary)]">{text}</p>
                                 </div>
                             </Reveal>
                         ))}
@@ -190,7 +190,7 @@ export function SecuritePage() {
             </section>
 
             <HatchDivider />
-            <section className="bg-surface-2/45 text-label-1">
+            <section className="bg-[var(--ds-surface-2)]/45 text-[var(--ds-text-primary)]">
                 <div className={cn(wrap, 'grid gap-10 lg:grid-cols-12 lg:items-center')}>
                     <Reveal className={cn('flex flex-col gap-5', documents.length > 0 || status ? 'lg:col-span-6' : 'lg:col-span-12')}>
                         <BracketBadge>{__('Your IT department')}</BracketBadge>
@@ -204,12 +204,12 @@ export function SecuritePage() {
                         </div>
                     </Reveal>
                     {(documents.length > 0 || status) && (
-                        <Reveal delay={120} className={cn(card, 'divide-y divide-hairline overflow-hidden lg:col-span-6 dark:divide-white/[0.08]')}>
+                        <Reveal delay={120} className={cn(card, 'divide-y divide-[var(--ds-border-divider)] overflow-hidden lg:col-span-6 dark:divide-white/[0.08]')}>
                             {[...documents.map(([key, href, label]) => ({ key, href, label, icon: FileText })), ...(status ? [{ key: 'status', href: status, label: __('Service status'), icon: Activity }] : [])].map((d) => (
-                                <a key={d.key} href={d.href} className="group flex items-center gap-4 px-6 py-4 transition-colors hover:bg-surface-2/60">
+                                <a key={d.key} href={d.href} className="group flex items-center gap-4 px-6 py-4 transition-colors hover:bg-[var(--ds-surface-2)]/60">
                                     <d.icon className="size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
-                                    <span className="flex-1 text-sm font-medium text-label-1">{d.label}</span>
-                                    <ArrowUpRight className="size-4 text-label-3 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
+                                    <span className="flex-1 text-sm font-medium text-[var(--ds-text-primary)]">{d.label}</span>
+                                    <ArrowUpRight className="size-4 text-[var(--ds-text-muted)] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
                                 </a>
                             ))}
                         </Reveal>

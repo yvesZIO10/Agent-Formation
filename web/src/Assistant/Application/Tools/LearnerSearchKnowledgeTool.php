@@ -122,7 +122,7 @@ final class LearnerSearchKnowledgeTool implements AgentToolInterface
                         'course' => null,
                         'lesson' => null,
                         'sop_id' => (string) ($chunk['item_id'] ?? ''),
-                        'label' => (string) ($chunk['label'] ?? 'Process SOP'),
+                        'label' => (string) ($chunk['label'] ?? 'Procédure'),
                         'body' => (string) ($chunk['excerpt'] ?? ''),
                         'kind' => 'sop',
                         'start_ms' => null,

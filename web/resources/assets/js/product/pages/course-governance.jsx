@@ -166,8 +166,8 @@ export function CourseGovernancePanel({ course, base, onCourseChanged }) {
             <Card className="grid min-w-0 gap-4 p-5">
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
-                        <CalendarClock className="size-4 shrink-0 text-primary" aria-hidden />
-                        <h2 className="text-base font-semibold text-label-1">{__('Scheduled review')}</h2>
+                        <CalendarClock className="size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
+                        <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">{__('Scheduled review')}</h2>
                     </div>
                     {currentGov.review_due_at && (
                         <Badge variant={currentGov.review_overdue ? 'destructive' : 'success'} data-testid="review-due-badge">
@@ -177,7 +177,7 @@ export function CourseGovernancePanel({ course, base, onCourseChanged }) {
                         </Badge>
                     )}
                 </div>
-                <p className="text-sm text-label-2">
+                <p className="text-sm text-[var(--ds-text-secondary)]">
                     {__('Set a compliance review date and optional recurrence so outdated procedures are flagged before an audit.')}
                 </p>
                 <form onSubmit={saveSchedule} className="grid gap-4 sm:grid-cols-2">
@@ -215,8 +215,8 @@ export function CourseGovernancePanel({ course, base, onCourseChanged }) {
             <Card className="grid min-w-0 gap-4 p-5">
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
-                        <FileCheck2 className="size-4 shrink-0 text-primary" aria-hidden />
-                        <h2 className="text-base font-semibold text-label-1">{__('Formal approval workflow')}</h2>
+                        <FileCheck2 className="size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
+                        <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">{__('Formal approval workflow')}</h2>
                     </div>
                     <Badge variant={statusBadgeVariant[currentGov.approval_status] || 'neutral'} data-testid="approval-status-badge">
                         {statusLabel(currentGov.approval_status)}
@@ -224,7 +224,7 @@ export function CourseGovernancePanel({ course, base, onCourseChanged }) {
                 </div>
 
                 {currentGov.approved_at && (
-                    <p className="text-xs text-label-2">
+                    <p className="text-xs text-[var(--ds-text-secondary)]">
                         {__('Last approved on :date by :name.', {
                             date: dateTimeOf(currentGov.approved_at),
                             name: currentGov.approved_by_name || __('Administrator'),
@@ -234,15 +234,15 @@ export function CourseGovernancePanel({ course, base, onCourseChanged }) {
 
                 {!entitled ? (
                     <Alert variant="warning" className="min-w-0" data-testid="approval-upgrade-notice">
-                        <Lock className="size-4 shrink-0 text-warning" aria-hidden />
-                        <p className="min-w-0 flex-1 text-sm text-label-1">
+                        <Lock className="size-4 shrink-0 text-[var(--ds-yellow)]" aria-hidden />
+                        <p className="min-w-0 flex-1 text-sm text-[var(--ds-text-primary)]">
                             {__('Formal approval workflows with immutable sign-off logs are included in the Enterprise plan.')}
                         </p>
                     </Alert>
                 ) : (
                     <>
                         {!hasPending && (
-                            <form onSubmit={submitForApproval} className="grid gap-3 rounded-lg border border-stroke p-4">
+                            <form onSubmit={submitForApproval} className="grid gap-3 rounded-lg border border-[var(--ds-border)] p-4">
                                 <div className="grid gap-1.5">
                                     <Label htmlFor="approval-request-note">{__('Note for the approver (optional)')}</Label>
                                     <Textarea
@@ -264,33 +264,33 @@ export function CourseGovernancePanel({ course, base, onCourseChanged }) {
                         )}
 
                         <div className="grid min-w-0 gap-3">
-                            <h3 className="text-xs font-semibold uppercase tracking-wider text-label-3">
+                            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--ds-text-muted)]">
                                 {__('Immutable approval log')}
                             </h3>
                             {approvals.length === 0 ? (
-                                <p className="text-sm text-label-3">{__('No approval request has been submitted yet.')}</p>
+                                <p className="text-sm text-[var(--ds-text-muted)]">{__('No approval request has been submitted yet.')}</p>
                             ) : (
                                 <ul className="grid min-w-0 gap-3" data-testid="approval-history-list">
                                     {approvals.map((item) => (
-                                        <li key={item.id} className="grid min-w-0 gap-2.5 rounded-lg border border-stroke p-3.5">
+                                        <li key={item.id} className="grid min-w-0 gap-2.5 rounded-lg border border-[var(--ds-border)] p-3.5">
                                             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                                                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                                                     <Badge variant={statusBadgeVariant[item.status] || 'neutral'}>
                                                         {statusLabel(item.status)}
                                                     </Badge>
-                                                    <span className="font-mono text-xs text-label-3">{`v${item.version_number}`}</span>
+                                                    <span className="font-mono text-xs text-[var(--ds-text-muted)]">{`v${item.version_number}`}</span>
                                                 </div>
-                                                <span className="text-xs text-label-3">
+                                                <span className="text-xs text-[var(--ds-text-muted)]">
                                                     {dateTimeOf(item.requested_at)}
                                                 </span>
                                             </div>
-                                            <p className="text-xs text-label-2">
+                                            <p className="text-xs text-[var(--ds-text-secondary)]">
                                                 {__('Requested by :name', { name: item.requested_by_name || __('Creator') })}
                                                 {item.request_note ? ` — « ${item.request_note} »` : ''}
                                             </p>
                                             {item.decided_at && (
-                                                <div className="rounded-md bg-fill-1 px-3 py-2 text-xs text-label-2">
-                                                    <p className="font-medium text-label-1">
+                                                <div className="rounded-md bg-[var(--ds-fill-ghost-hover)] px-3 py-2 text-xs text-[var(--ds-text-secondary)]">
+                                                    <p className="font-medium text-[var(--ds-text-primary)]">
                                                         {item.status === 'approved'
                                                             ? __('Approved by :name on :date', { name: item.decided_by_name || __('Administrator'), date: dateTimeOf(item.decided_at) })
                                                             : __('Rejected by :name on :date', { name: item.decided_by_name || __('Administrator'), date: dateTimeOf(item.decided_at) })}
@@ -299,7 +299,7 @@ export function CourseGovernancePanel({ course, base, onCourseChanged }) {
                                                 </div>
                                             )}
                                             {item.status === 'pending' && allowApprove && (
-                                                <div className="grid gap-2.5 border-t border-hairline pt-2.5">
+                                                <div className="grid gap-2.5 border-t border-[var(--ds-border-divider)] pt-2.5">
                                                     <Textarea
                                                         rows={2}
                                                         value={decisionNotes[item.id] || ''}
@@ -335,7 +335,7 @@ export function CourseGovernancePanel({ course, base, onCourseChanged }) {
                                                 </div>
                                             )}
                                             {item.status === 'pending' && !allowApprove && (
-                                                <p className="flex items-center gap-1.5 text-xs text-label-3">
+                                                <p className="flex items-center gap-1.5 text-xs text-[var(--ds-text-muted)]">
                                                     <Clock className="size-3.5" aria-hidden />
                                                     {__('Waiting for a workspace administrator to review this request.')}
                                                 </p>

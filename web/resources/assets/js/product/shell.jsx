@@ -1,12 +1,13 @@
-import { createContext, Suspense, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { IconAward as Award, IconCash as Banknote, IconBell as Bell, IconBookmark as BookMarked, IconBook as BookOpen, IconBook2 as BookOpenText, IconBuilding as Building2, IconChartBar as ChartNoAxesColumn, IconCheck as Check, IconChevronRight as ChevronRight, IconSelector as ChevronsUpDown, IconClipboardList as ClipboardList, IconCreditCard as CreditCard, IconMenu2 as Equal, IconFolder as Folder, IconFolderPlus as FolderPlus, IconGauge as Gauge, IconSchool as GraduationCap, IconHome as House, IconBooks as LibraryBig, IconBulb as Lightbulb, IconLock as Lock, IconLogout as LogOut, IconMail as Mail, IconDevices as MonitorSmartphone, IconDots as MoreHorizontal, IconPalette as Palette, IconLayoutSidebar as PanelLeft, IconPencil as Pencil, IconPin as Pin, IconPinnedOff as PinOff, IconPlus as Plus, IconRadio as Radio, IconRoute as RouteIcon, IconSearch as Search, IconSettings as Settings, IconShieldCheck as ShieldCheck, IconShoppingBag as ShoppingBag, IconSparkles as Sparkles, IconTrash as Trash2, IconUser as UserRound, IconUsers as Users, IconUsersGroup as UsersRound, IconX as X } from '@tabler/icons-react';
+import { IconAward as Award, IconBell as Bell, IconBookmark as BookMarked, IconBook as BookOpen, IconBook2 as BookOpenText, IconBuilding as Building2, IconChartBar as ChartNoAxesColumn, IconCheck as Check, IconChevronRight as ChevronRight, IconSelector as ChevronsUpDown, IconMenu2 as Equal, IconFolder as Folder, IconFolderPlus as FolderPlus, IconGauge as Gauge, IconSchool as GraduationCap, IconHome as House, IconBooks as LibraryBig, IconBulb as Lightbulb, IconLock as Lock, IconLogout as LogOut, IconMail as Mail, IconProgress as Progress, IconDots as MoreHorizontal, IconPalette as Palette, IconLayoutSidebar as PanelLeft, IconPencil as Pencil, IconPin as Pin, IconPinnedOff as PinOff, IconPlus as Plus, IconRadio as Radio, IconRoute as RouteIcon, IconSearch as Search, IconSettings as Settings, IconShieldCheck as ShieldCheck, IconShoppingBag as ShoppingBag, IconSparkles as Sparkles, IconTrash as Trash2, IconUser as UserRound, IconX as X } from '@tabler/icons-react';
 import { __ } from '../base/translate';
 import { LoadError, Loading } from './common';
-import { CREDITS_EXHAUSTED, CREDITS_UPDATED, CREDITS_UPDATED_STORAGE_KEY, VIEW_KEY, api, boot, canFollow, canManage, canSeeTeams, clearActiveView, cn, fetchAccount, getActiveView, humanError, roleLabels, setActiveView, useResource } from './lib';
-import { MemoryDialog, SearchPalette } from './pages/ChatModals';
+import { CREDITS_EXHAUSTED, CREDITS_UPDATED, CREDITS_UPDATED_STORAGE_KEY, VIEW_KEY, api, canFollow, canManage, canSeeTeams, clearActiveView, cn, fetchAccount, getActiveView, humanError, keysOf, onPhone, readDraft, readPlanRequest, requestHeaders, roleLabels, setActiveView, useResource } from './lib';
+import { MemoryDialog, SearchPalette, ShortcutsDialog } from './pages/ChatModals';
 import { configurationTabs } from './pages/configuration';
+import { toolLabel } from './pages/tool-labels';
 import { VoiceProvider } from './pages/VoiceMode.jsx';
 import { Dialog, DialogContent } from './ui/dialog';
 import { Button } from './ui/button';
@@ -17,9 +18,12 @@ import {
 } from './ui/dropdown-menu';
 import { FadeScrollView } from './components/ui/Surfaces';
 import { IconButton } from './ui/icon-button';
+import { Keys } from './ui/keys';
 import { Tooltip } from './ui/tooltip';
 import { Alert, badgeLink } from './ui/misc';
 import { Logo, ThemeToggle } from './ui/brand';
+import { requestLine } from './request-line';
+import { describeWork } from './work.js';
 
 export { Logo, ThemeToggle };
 
@@ -34,11 +38,14 @@ const Conversations = createContext({
     loadingMore: false,
     loadMore: () => {},
     reload: () => {},
+    removeFolder: () => {},
+    moveThread: () => {},
     create: () => {},
     creating: false,
     loaded: false,
     openSearch: () => {},
     openMemory: () => {},
+    openShortcuts: () => {},
 });
 export const useConversations = () => useContext(Conversations);
 
@@ -46,7 +53,7 @@ export const useConversations = () => useContext(Conversations);
 const Sidebar = createContext({ collapsed: false, toggle: () => {} });
 export const useSidebar = () => useContext(Sidebar);
 
-const remembered = (key, fallback) => {
+export const remembered = (key, fallback) => {
     try {
         return localStorage.getItem(key) ?? fallback;
     } catch {
@@ -54,7 +61,6 @@ const remembered = (key, fallback) => {
     }
 };
 
-const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
 export const logout = async () => {
     clearActiveView();
@@ -76,11 +82,11 @@ export function accentStyle(hex) {
     const on = (c) => (luminance(c) > 0.179 ? '#0b0b0b' : '#ffffff');
     const dark = luminance(rgb) < 0.25 ? rgb.map((v) => Math.round(v + (255 - v) * 0.45)) : rgb;
     const css = (c) => `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
-    return `:root{--ds-brand:${css(rgb)};--ds-on-brand:${on(rgb)};--accent:${css(rgb)};--on-accent:${on(rgb)}}[data-theme="dark"],[data-mode="dark"]{--ds-brand:${css(dark)};--ds-on-brand:${on(dark)};--accent:${css(dark)};--on-accent:${on(dark)}}`;
+    return `:root{--ds-brand:${css(rgb)};--ds-on-brand:${on(rgb)};--ds-on-brand-text:${on(rgb)};--accent:${css(rgb)};--on-accent:${on(rgb)}}[data-theme="dark"],[data-mode="dark"]{--ds-brand:${css(dark)};--ds-on-brand:${on(dark)};--ds-on-brand-text:${on(dark)};--accent:${css(dark)};--on-accent:${on(dark)}}`;
 }
 
 /** At the top of the menu: the logo of the company for its members (lot 6, palier 7, PR 5), or the platform's. */
-function Brand({ workspace }) {
+export function Brand({ workspace }) {
     return workspace && !workspace.is_personal && workspace.logo_url
         ? <img src={workspace.logo_url} alt={workspace.name} className="h-8 w-auto max-w-40 rounded-md bg-white object-contain p-1" />
         : <Logo className="text-base" />;
@@ -137,24 +143,32 @@ function navigation(role, leads, view, isPersonal = false) {
         { title: __('Create'), entries: [
             canSeeTeams(role) && { to: '/app/courses', label: __('Courses'), icon: GraduationCap, feature: 'courses' },
             canSeeTeams(role) && { to: '/app/webinars', label: __('Live agents'), icon: Radio, match: ['/app/webinars', '/app/demos'], feature: 'live_agents' },
-            canSeeTeams(role) && { to: '/app/paths', label: __('Paths'), icon: RouteIcon, feature: 'paths' },
+            canSeeTeams(role) && { to: '/app/paths', label: __('Paths'), icon: RouteIcon, more: true, feature: 'paths' },
             canSeeTeams(role) && { to: '/app/knowledge', label: __('Knowledge Base'), icon: BookOpenText, feature: 'knowledge_base' },
-            canSeeTeams(role) && { to: '/app/brand-kit', label: __('Brand Kit'), icon: Palette, feature: 'brand_kit' },
+            canSeeTeams(role) && { to: '/app/brand-kit', label: __('Brand Kit'), icon: Palette, more: true, feature: 'brand_kit' },
             canSeeTeams(role) && { to: '/app/library', label: __('Library'), icon: LibraryBig },
-            canSeeTeams(role) && { to: '/app/inspiration', label: __('Inspiration'), icon: Lightbulb },
+            canSeeTeams(role) && { to: '/app/inspiration', label: __('Inspiration'), icon: Lightbulb, more: true },
         ] },
         // Who runs the company, its people and one's account: one page, Configuration (the founder, 03/12).
         { entries: [(() => {
             const tabs = configurationTabs(role, leads);
-            return { to: tabs[0].key, label: 'Configuration', icon: Settings, match: tabs.flatMap((t) => t.match) };
+            return { to: tabs[0].key, label: 'Configuration', icon: Settings, match: tabs.flatMap((t) => t.match), more: true };
         })()] },
     ];
     return groups.map((group) => ({ ...group, entries: group.entries.filter(Boolean) })).filter((group) => group.entries.length > 0);
 }
 
+const isOpen = (pathname, { to, end, match = [to] }) => (end ? pathname === to : match.some((m) => pathname === m || pathname.startsWith(`${m}/`)));
+
+/** Every page of the company a role may open, for the search. */
+export const pagesOf = (role, leads) => [
+    ...navigation(role, leads, 'company').flatMap((group) => group.entries).filter((entry) => entry.label !== 'Configuration'),
+    ...configurationTabs(role, leads).map((tab) => ({ to: tab.key, label: tab.label, icon: Settings, words: 'Configuration' })),
+];
+
 /** Where a page lives: the company's pages first, so « /app/certificates/company » is not taken for the learner's. */
 const ROUTED = {
-    company: ['/app/chat', '/app/roles'],
+    company: ['/app/chat', '/app/work', '/app/roles'],
     learner: ['/app/learn'],
 };
 
@@ -234,9 +248,9 @@ export function ViewSwitcher({ user, role, leads, view, choose, onNavigate }) {
     const Icon = current.icon;
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger className={cn(entry(false), 'h-9 w-full justify-between border border-hairline bg-surface')} data-testid="view-switcher">
+            <DropdownMenuTrigger className={cn(entry(false), 'h-9 w-full justify-between border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]')} data-testid="view-switcher">
                 <span className="flex min-w-0 items-center gap-2.5"><Icon aria-hidden /><span className="truncate font-medium">{current.label}</span></span>
-                <ChevronsUpDown className="text-label-3" />
+                <ChevronsUpDown className="text-[var(--ds-text-muted)]" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-60">
                 <DropdownMenuLabel>Vue</DropdownMenuLabel>
@@ -254,9 +268,9 @@ export function ViewSwitcher({ user, role, leads, view, choose, onNavigate }) {
                         <ViewIcon className="mt-0.5" />
                         <span className="grid min-w-0 flex-1">
                             <span className="truncate">{label}</span>
-                            <span className="truncate text-xs text-label-3">{hint}</span>
+                            <span className="truncate text-xs text-[var(--ds-text-muted)]">{hint}</span>
                         </span>
-                        {key === view && <Check className="mt-0.5 text-label-2" aria-label="Vue actuelle" />}
+                        {key === view && <Check className="mt-0.5 text-[var(--ds-text-secondary)]" aria-label="Vue actuelle" />}
                     </DropdownMenuItem>
                 ))}
             </DropdownMenuContent>
@@ -272,37 +286,49 @@ export const entry = (active) => cn(
 
 function Navigation({ role, leads, view, isPersonal, hasFeature, onNavigate }) {
     const { pathname } = useLocation();
+    const groups = navigation(role, leads, view, isPersonal);
+    // The pages opened less often wait under « Plus »: the height goes to the conversations.
+    const more = groups.flatMap((group) => group.entries).filter((e) => e.more);
+    const lockedPage = (feature) => Boolean(!isPersonal && feature && hasFeature && !hasFeature(feature));
+    const lock = <Lock className="ml-auto !size-3.5 shrink-0 text-[var(--ds-text-muted)]" aria-label={__('Included in a higher plan')} />;
     return (
         <nav className="grid grid-cols-1 gap-3" aria-label={__('Main menu')}>
-            {navigation(role, leads, view, isPersonal).map((group, index, groups) => {
-                // A title only where there are several groups to tell apart.
-                const titled = group.title && groups.filter((g) => g.title).length > 1;
-                return (
-                    <div key={group.title ?? index} className="grid grid-cols-1 gap-0.5" role={titled ? 'group' : undefined} aria-label={titled ? group.title : undefined}>
-                        {titled && <p className="px-2.5 pb-1 text-[11.5px] font-medium text-label-3" aria-hidden>{group.title}</p>}
-                        {group.entries.map(({ to, label, icon: Icon, end, match, feature }) => {
-                            const locked = Boolean(!isPersonal && feature && hasFeature && !hasFeature(feature));
-                            return (
-                                <NavLink
-                                    key={to}
-                                    to={to}
-                                    end={end}
-                                    onClick={onNavigate}
-                                    data-locked={locked ? 'true' : undefined}
-                                    className={({ isActive }) => cn(
-                                        entry(isActive || Boolean(match?.some((m) => pathname === m || pathname.startsWith(`${m}/`)))),
-                                        locked && 'text-label-3',
-                                    )}
-                                >
-                                    <Icon aria-hidden />
-                                    <span className="truncate">{label}</span>
-                                    {locked && <Lock className="ml-auto !size-3.5 shrink-0 text-label-3" aria-label={__('Included in a higher plan')} />}
-                                </NavLink>
-                            );
-                        })}
-                    </div>
-                );
-            })}
+            {groups.map((group, index) => ({ ...group, index, entries: group.entries.filter((e) => !e.more) })).filter((group) => group.entries.length > 0).map((group) => (
+                <div key={group.index} className="grid grid-cols-1 gap-px">
+                    {group.entries.map((page) => (
+                        <NavLink
+                            key={page.to}
+                            to={page.to}
+                            end={page.end}
+                            onClick={onNavigate}
+                            data-locked={lockedPage(page.feature) ? 'true' : undefined}
+                            className={cn(entry(isOpen(pathname, page)), lockedPage(page.feature) && 'text-[var(--ds-text-muted)]')}
+                        >
+                            <page.icon aria-hidden />
+                            <span className="truncate">{page.label}</span>
+                            {lockedPage(page.feature) && lock}
+                        </NavLink>
+                    ))}
+                    {more.length > 0 && (
+                        <DropdownMenu>
+                            <DropdownMenuTrigger className={cn(entry(more.some((page) => isOpen(pathname, page))), 'w-full text-left')} data-testid="nav-more">
+                                <MoreHorizontal aria-hidden />
+                                <span className="truncate">Plus</span>
+                                <ChevronRight aria-hidden className="ml-auto !size-3.5" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start" side={onPhone() ? 'bottom' : 'right'} className="min-w-52">
+                                {more.map((page) => (
+                                    <DropdownMenuItem key={page.to} asChild>
+                                        <Link to={page.to} onClick={onNavigate} aria-current={isOpen(pathname, page) ? 'page' : undefined} className="whitespace-nowrap">
+                                            <page.icon aria-hidden />{page.label}{lockedPage(page.feature) && lock}
+                                        </Link>
+                                    </DropdownMenuItem>
+                                ))}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    )}
+                </div>
+            ))}
         </nav>
     );
 }
@@ -318,13 +344,11 @@ function NewConversation({ onNavigate }) {
                     onNavigate?.();
                 }}
                 disabled={creating}
-                className="flex h-8 w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-lg px-2.5 text-[13.5px] font-medium text-label-1 transition-colors duration-150 hover:bg-fill-1 disabled:opacity-60 [&_svg]:size-[17px] [&_svg]:shrink-0 [&_svg]:text-label-2"
+                className="flex h-8 w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-lg px-2.5 text-[13.5px] font-medium text-[var(--ds-text-primary)] transition-colors duration-150 hover:bg-[var(--ds-fill-ghost-hover)] disabled:opacity-60 [&_svg]:size-[17px] [&_svg]:shrink-0 [&_svg]:text-[var(--ds-text-secondary)]"
             >
                 <Plus aria-hidden />
                 <span className="min-w-0 truncate whitespace-nowrap">{__('New chat')}</span>
-                <span className="ml-auto hidden shrink-0 gap-1 text-[11px] text-label-3 lg:flex" aria-hidden>
-                    <kbd className="rounded bg-fill-1 px-1 font-sans">{isMac ? '⇧⌘O' : 'Ctrl+Maj+O'}</kbd>
-                </span>
+                <Keys keys={keysOf('Ctrl', 'Maj', 'O')} className="ml-auto hidden text-[var(--ds-text-muted)] lg:flex" />
             </button>
             <button
                 type="button"
@@ -332,17 +356,32 @@ function NewConversation({ onNavigate }) {
                     openSearch();
                     onNavigate?.();
                 }}
-                className="flex h-8 w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-lg px-2.5 text-[13.5px] text-label-1 transition-colors duration-150 hover:bg-fill-1 [&_svg]:size-[17px] [&_svg]:shrink-0 [&_svg]:text-label-2"
+                className="flex h-8 w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-lg px-2.5 text-[13.5px] text-[var(--ds-text-primary)] transition-colors duration-150 hover:bg-[var(--ds-fill-ghost-hover)] [&_svg]:size-[17px] [&_svg]:shrink-0 [&_svg]:text-[var(--ds-text-secondary)]"
                 data-testid="open-search"
             >
                 <Search aria-hidden />
                 <span className="min-w-0 truncate">Rechercher</span>
-                <span className="ml-auto hidden shrink-0 gap-0.5 text-[11px] text-label-3 lg:flex" aria-hidden>
-                    <kbd className="rounded bg-fill-1 px-1 font-sans">{isMac ? '⌘' : 'Ctrl'}</kbd>
-                    <kbd className="rounded bg-fill-1 px-1 font-sans">K</kbd>
-                </span>
+                <Keys keys={keysOf('Ctrl', 'K')} className="ml-auto hidden text-[var(--ds-text-muted)] lg:flex" />
             </button>
+            <WorkLink onNavigate={onNavigate} />
         </div>
+    );
+}
+
+/** « En cours », with one figure: what waits for the creator, or else, quieter, what is being made. */
+function WorkLink({ onNavigate }) {
+    const { work } = useConversations();
+    const { pathname } = useLocation();
+    const yours = work.filter((line) => line.group === 'you').length;
+    const making = work.filter((line) => line.group === 'working').length;
+    return (
+        <Link to="/app/work" onClick={onNavigate} aria-current={pathname === '/app/work' ? 'page' : undefined} className={entry(pathname === '/app/work')} data-testid="nav-work">
+            <Progress aria-hidden />
+            <span className="min-w-0 truncate">En cours</span>
+            {yours > 0 ? (
+                <span className="ml-auto grid min-w-4 place-items-center rounded-full bg-[var(--ds-blue-dot)] px-1 text-[12px] font-semibold leading-4 text-[var(--ds-on-brand)] tabular-nums" aria-label={yours > 1 ? `${yours} attendent votre réponse` : 'Un attend votre réponse'}>{yours}</span>
+            ) : making > 0 && <span className="ml-auto text-xs text-[var(--ds-text-muted)] tabular-nums" aria-label={`${making} en fabrication`}>{making}</span>}
+        </Link>
     );
 }
 
@@ -387,47 +426,103 @@ function FolderDialog({ open, onOpenChange, folder, onCreated }) {
     );
 }
 
-function FolderActions({ folder, onRename }) {
+/** The same lines behind the button and under the right click. */
+function RowMenu({ items, trigger, align = 'start', ctxAnchor = null, onCloseCtx = null }) {
+    return (
+        <>
+            <DropdownMenu>
+                {trigger}
+                <DropdownMenuContent align={align} className="w-max min-w-48" onClick={(e) => e.stopPropagation()}>
+                    {items.map(({ icon: Glyph, label, danger, run }) => (
+                        <DropdownMenuItem key={label} destructive={danger} onSelect={run}><Glyph />{label}</DropdownMenuItem>
+                    ))}
+                </DropdownMenuContent>
+            </DropdownMenu>
+            {onCloseCtx && (
+                <AdaptiveContextMenu anchor={ctxAnchor} onClose={onCloseCtx}>
+                    <MenuPanel>
+                        {items.map(({ icon, label, danger, run }) => (
+                            <MenuRowItem key={label} icon={icon} label={label} danger={danger} onPress={() => { onCloseCtx(); run(); }} />
+                        ))}
+                    </MenuPanel>
+                </AdaptiveContextMenu>
+            )}
+        </>
+    );
+}
+
+/** Pin, rename, delete: the menu of a folder. */
+function FolderActions({ folder, onRename, ctxAnchor, onCloseCtx }) {
     const { workspace } = useSession();
-    const { reload } = useConversations();
-    const navigate = useNavigate();
-    const { pathname } = useLocation();
-    const remove = async () => {
+    const { reload, removeFolder } = useConversations();
+    const pin = async () => {
         try {
-            await api('DELETE', `/api/workspaces/${workspace.id}/conversation-folders/${folder.id}`);
+            await api('PATCH', `/api/workspaces/${workspace.id}/conversation-folders/${folder.id}`, { pinned: !folder.pinned });
             await reload();
-            toast.success(__('Folder deleted: its conversations are kept.'));
-            if (pathname.endsWith(`/chat/folders/${folder.id}`)) {
-                navigate('/app/chat');
-            }
         } catch (e) {
             toast.error(humanError(e));
         }
     };
     return (
-        <DropdownMenu>
-            <DropdownMenuTrigger
-                className="ml-auto grid size-7 place-items-center rounded-md text-label-3 opacity-0 transition-opacity group-hover/folder:opacity-100 hover:bg-fill-1 data-[state=open]:opacity-100 [&_svg]:size-4"
-                aria-label={__('Folder actions')}
-                onClick={(e) => e.stopPropagation()}
-            >
-                <MoreHorizontal />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-                <DropdownMenuItem onSelect={onRename}>{__('Rename')}</DropdownMenuItem>
-                <DropdownMenuItem destructive onSelect={remove}>{__('Delete the folder')}</DropdownMenuItem>
-            </DropdownMenuContent>
-        </DropdownMenu>
+        <RowMenu
+            ctxAnchor={ctxAnchor}
+            onCloseCtx={onCloseCtx}
+            items={[
+                { icon: folder.pinned ? PinOff : Pin, label: folder.pinned ? __('Unpin') : __('Pin to the top'), run: pin },
+                { icon: Pencil, label: __('Rename'), run: onRename },
+                { icon: Trash2, label: __('Delete the folder'), danger: true, run: () => removeFolder(folder) },
+            ]}
+            trigger={(
+                <DropdownMenuTrigger
+                    className="ml-auto grid size-7 place-items-center rounded-md text-[var(--ds-text-muted)] opacity-0 transition-opacity group-hover/folder:opacity-100 hover:bg-[var(--ds-fill-ghost-hover)] focus-visible:opacity-100 data-[state=open]:opacity-100 [&_svg]:size-4"
+                    aria-label={__('Folder actions')}
+                    onClick={(e) => e.stopPropagation()}
+                >
+                    <MoreHorizontal />
+                </DropdownMenuTrigger>
+            )}
+        />
     );
 }
 
-/** Pin, rename, delete: the menu of a thread, in the sidebar (click & right-click) and on its title. */
+/** The folder a conversation goes to, chosen in a list: the way to move it without dragging. */
+function MoveDialog({ open, onOpenChange, thread }) {
+    const { folders, moveThread } = useConversations();
+    const [creating, setCreating] = useState(false);
+    const choose = (folder) => {
+        onOpenChange(false);
+        moveThread(thread, folder);
+    };
+    const row = 'flex h-9 w-full min-w-0 items-center gap-2.5 rounded-[var(--ds-radius-base)] px-2.5 text-left text-sm text-[var(--ds-text-primary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-[var(--ds-text-secondary)]';
+    return (
+        <>
+            <Dialog open={open} onOpenChange={onOpenChange}>
+                <DialogContent title="Déplacer vers un dossier" className="max-w-sm">
+                    <div className="-mx-2.5 grid grid-cols-1 gap-px" data-testid="move-to-folder">
+                        {folders.map((folder) => (
+                            <button key={folder.id} type="button" className={row} aria-current={folder.id === thread.folder_id || undefined} onClick={() => choose(folder)}>
+                                <Folder aria-hidden /><span className="min-w-0 flex-1 truncate">{folder.name}</span>
+                                {folder.id === thread.folder_id && <Check aria-hidden />}
+                            </button>
+                        ))}
+                        {thread.folder_id && <button type="button" className={row} onClick={() => choose(null)}><X aria-hidden />Retirer du dossier</button>}
+                        <button type="button" className={row} onClick={() => { onOpenChange(false); setCreating(true); }}><FolderPlus aria-hidden />{__('New folder')}</button>
+                    </div>
+                </DialogContent>
+            </Dialog>
+            <FolderDialog open={creating} onOpenChange={setCreating} onCreated={(folder) => moveThread(thread, folder)} />
+        </>
+    );
+}
+
+/** Pin, rename, move, delete: the menu of a thread, in the sidebar (click & right-click) and on its title. */
 export function ThreadMenu({ thread, trigger, align = 'start', ctxAnchor = null, onCloseCtx = null }) {
     const { workspace } = useSession();
     const { reload } = useConversations();
     const navigate = useNavigate();
     const { pathname } = useLocation();
     const [renaming, setRenaming] = useState(false);
+    const [moving, setMoving] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [busyDelete, setBusyDelete] = useState(false);
     const [title, setTitle] = useState('');
@@ -459,40 +554,19 @@ export function ThreadMenu({ thread, trigger, align = 'start', ctxAnchor = null,
 
     return (
         <>
-            <DropdownMenu>
-                {trigger}
-                <DropdownMenuContent align={align} className="w-48" onClick={(e) => e.stopPropagation()}>
-                    <DropdownMenuItem onSelect={() => patch({ pinned: !thread.pinned })}>
-                        {thread.pinned ? <PinOff /> : <Pin />}{thread.pinned ? __('Unpin') : __('Pin to the top')}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => { setTitle(thread.title || ''); setRenaming(true); }}>
-                        <Pencil />{__('Rename')}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem destructive onSelect={() => setDeleting(true)}><Trash2 />{__('Delete')}</DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
-            {onCloseCtx && (
-                <AdaptiveContextMenu anchor={ctxAnchor} onClose={onCloseCtx}>
-                    <MenuPanel>
-                        <MenuRowItem
-                            icon={thread.pinned ? PinOff : Pin}
-                            label={thread.pinned ? __('Unpin') : __('Pin to the top')}
-                            onPress={() => { onCloseCtx(); patch({ pinned: !thread.pinned }); }}
-                        />
-                        <MenuRowItem
-                            icon={Pencil}
-                            label={__('Rename')}
-                            onPress={() => { onCloseCtx(); setTitle(thread.title || ''); setRenaming(true); }}
-                        />
-                        <MenuRowItem
-                            icon={Trash2}
-                            label={__('Delete')}
-                            danger
-                            onPress={() => { onCloseCtx(); setDeleting(true); }}
-                        />
-                    </MenuPanel>
-                </AdaptiveContextMenu>
-            )}
+            <RowMenu
+                trigger={trigger}
+                align={align}
+                ctxAnchor={ctxAnchor}
+                onCloseCtx={onCloseCtx}
+                items={[
+                    { icon: thread.pinned ? PinOff : Pin, label: thread.pinned ? __('Unpin') : __('Pin to the top'), run: () => patch({ pinned: !thread.pinned }) },
+                    { icon: Pencil, label: __('Rename'), run: () => { setTitle(thread.title || ''); setRenaming(true); } },
+                    { icon: Folder, label: 'Déplacer vers un dossier', run: () => setMoving(true) },
+                    { icon: Trash2, label: __('Delete'), danger: true, run: () => setDeleting(true) },
+                ]}
+            />
+            <MoveDialog open={moving} onOpenChange={setMoving} thread={thread} />
             <Dialog open={renaming} onOpenChange={setRenaming}>
                 <DialogContent title={__('Rename the conversation')}>
                     <form className="grid gap-4" onSubmit={async (e) => { e.preventDefault(); await patch({ title }); setRenaming(false); }}>
@@ -503,7 +577,7 @@ export function ThreadMenu({ thread, trigger, align = 'start', ctxAnchor = null,
             </Dialog>
             <Dialog open={deleting} onOpenChange={setDeleting}>
                 <DialogContent title={__('Delete this conversation?')}>
-                    <p className="text-sm text-label-2">{__('Delete this conversation? Its messages and files go with it.')}</p>
+                    <p className="text-sm text-[var(--ds-text-secondary)]">{__('Delete this conversation? Its messages and files go with it.')}</p>
                     <div className="mt-4 flex justify-end gap-2">
                         <Button variant="outline" size="sm" onClick={() => setDeleting(false)} disabled={busyDelete}>{__('Cancel')}</Button>
                         <Button variant="destructive" size="sm" busy={busyDelete} onClick={confirmRemove}>{__('Delete')}</Button>
@@ -534,8 +608,8 @@ function ThreadLink({ thread, onNavigate, inset }) {
             className={cn('group/thread relative min-w-0', dragging && 'opacity-45')}
         >
             <NavLink to={`/app/chat/${thread.id}`} onClick={onNavigate} className={({ isActive }) => cn(entry(isActive), 'pr-8', inset && 'pl-8')}>
-                {thread.pinned && <Pin aria-hidden className="!size-3.5 text-label-3" />}
-                <span className="truncate">{thread.title || __('New conversation')}</span>
+                {thread.pinned && <Pin aria-hidden className="!size-3.5 text-[var(--ds-text-muted)]" />}
+                <span className="truncate">{thread.title || (thread.draft ? `Brouillon · ${thread.draft}` : __('New conversation'))}</span>
             </NavLink>
             <ThreadMenu
                 thread={thread}
@@ -544,7 +618,7 @@ function ThreadLink({ thread, onNavigate, inset }) {
                 trigger={(
                     <DropdownMenuTrigger
                         aria-label={__('Conversation actions')}
-                        className="absolute top-1/2 right-1 grid size-7 -translate-y-1/2 place-items-center rounded-[var(--ds-radius-base)] text-[var(--ds-text-muted)] opacity-0 transition-opacity duration-[var(--ds-dur-hover)] group-hover/thread:opacity-100 hover:bg-[var(--ds-fill-ghost-hover)] data-[state=open]:opacity-100 [&_svg]:size-4"
+                        className="absolute top-1/2 right-1 grid size-7 -translate-y-1/2 place-items-center rounded-[var(--ds-radius-base)] text-[var(--ds-text-muted)] opacity-0 transition-opacity duration-[var(--ds-dur-hover)] group-hover/thread:opacity-100 focus-visible:opacity-100 hover:bg-[var(--ds-fill-ghost-hover)] data-[state=open]:opacity-100 [&_svg]:size-4"
                     >
                         <MoreHorizontal />
                     </DropdownMenuTrigger>
@@ -583,47 +657,51 @@ function groupThreadsByDate(list) {
 
 /** The folders, open or closed, with their threads; then the threads grouped by date with pagination. */
 function Threads({ onNavigate }) {
-    const { workspace } = useSession();
-    const { threads, folders, hasMore, loadingMore, loadMore, reload } = useConversations();
+    const { threads, folders, hasMore, loadingMore, loadMore, moveThread } = useConversations();
     const navigate = useNavigate();
     const [open, setOpen] = useState({});
+    const [ctx, setCtx] = useState(null); // The right click on a folder.
     const [dialog, setDialog] = useState(null);
     const [dropFolderId, setDropFolderId] = useState(null);
     const [dropLoose, setDropLoose] = useState(false);
+    // On a small screen the folders are one line: the recent conversations keep the room.
+    const [unfolded, setUnfolded] = useState(() => remembered('sidebar_folders', window.innerHeight >= 900 ? '1' : '0') === '1');
+    const unfold = (next) => {
+        setUnfolded(next);
+        try {
+            localStorage.setItem('sidebar_folders', next ? '1' : '0');
+        } catch {
+            // For this page only.
+        }
+    };
     const loose = threads.filter((t) => !t.folder_id);
     const groups = groupThreadsByDate(loose);
 
-    const moveThreadToFolder = async (threadId, targetFolder) => {
-        if (!threadId) {
-            return;
-        }
-        const existing = threads.find((t) => t.id === threadId);
-        const targetId = targetFolder ? targetFolder.id : null;
-        if (!existing || (existing.folder_id ?? null) === targetId) {
-            return;
-        }
-        try {
-            await api('PATCH', `/api/workspaces/${workspace.id}/conversations/${threadId}`, { folder_id: targetId });
-            await reload();
-            if (targetFolder) {
-                setOpen((prev) => ({ ...prev, [targetFolder.id]: true }));
-                toast.success(__('Conversation moved to ":name".', { name: targetFolder.name }));
-            } else {
-                toast.success(__('Conversation removed from folder.'));
-            }
-        } catch (err) {
-            toast.error(humanError(err));
+    const moveThreadToFolder = async (threadId, folder) => {
+        if (await moveThread(threads.find((t) => t.id === threadId), folder) && folder) {
+            setOpen((prev) => ({ ...prev, [folder.id]: true }));
         }
     };
 
     return (
         <>
             <section className="grid grid-cols-1 gap-px" aria-label={__('Folders')}>
-                <p className="flex h-9 items-center px-2 text-xs font-medium text-label-3">{__('Folders')}</p>
-                <button type="button" className={entry(false)} onClick={() => setDialog({ folder: null })}>
-                    <FolderPlus aria-hidden />{__('New folder')}
-                </button>
-                {folders.map((folder) => {
+                <div className="flex h-8 items-center gap-1" onDragEnter={() => !unfolded && folders.length > 0 && setUnfolded(true)}>
+                    {folders.length > 0 ? (
+                        <button
+                            type="button"
+                            aria-expanded={unfolded}
+                            onClick={() => unfold(!unfolded)}
+                            data-testid="sidebar-folders"
+                            className="flex h-full min-w-0 flex-1 items-center gap-1 rounded-[var(--ds-radius-base)] px-2 text-xs font-medium text-[var(--ds-text-muted)] transition-colors hover:text-[var(--ds-text-primary)]"
+                        >
+                            {__('Folders')}<span className="tabular-nums">{folders.length}</span>
+                            <ChevronRight size={14} stroke={1.5} aria-hidden className={cn('transition-transform duration-150', unfolded && 'rotate-90')} />
+                        </button>
+                    ) : <p className="flex-1 px-2 text-xs font-medium text-[var(--ds-text-muted)]">{__('Folders')}</p>}
+                    <IconButton size="sm" label={__('New folder')} onClick={() => setDialog({ folder: null })} data-testid="sidebar-new-folder"><FolderPlus /></IconButton>
+                </div>
+                {unfolded && folders.map((folder) => {
                     const inside = threads.filter((t) => t.folder_id === folder.id);
                     const shown = open[folder.id];
                     const isDropTarget = dropFolderId === folder.id;
@@ -650,7 +728,10 @@ function Threads({ onNavigate }) {
                                 moveThreadToFolder(tid, folder);
                             }}
                         >
-                            <div className={cn('group/folder relative flex min-w-0 items-center rounded-lg transition-colors', isDropTarget && 'bg-primary/10 ring-1 ring-primary/60')}>
+                            <div
+                                onContextMenu={(e) => setCtx({ id: folder.id, anchor: createContextAnchor(e) })}
+                                className={cn('group/folder relative flex min-w-0 items-center rounded-lg transition-colors', isDropTarget && 'bg-[var(--ds-brand)]/10 ring-1 ring-[var(--ds-brand)]/60')}
+                            >
                                 <NavLink
                                     to={`/app/chat/folders/${folder.id}`}
                                     onClick={onNavigate}
@@ -665,17 +746,22 @@ function Threads({ onNavigate }) {
                                             e.stopPropagation();
                                             setOpen({ ...open, [folder.id]: !shown });
                                         }}
-                                        className="-ml-1 grid size-5 shrink-0 place-items-center rounded text-label-3 hover:bg-fill-2 hover:text-label-1"
+                                        className="-ml-1 grid hit size-5 shrink-0 place-items-center rounded text-[var(--ds-text-muted)] hover:bg-[var(--ds-fill-nav-active)] hover:text-[var(--ds-text-primary)]"
                                     >
                                         <ChevronRight aria-hidden className={cn('!size-3.5 transition-transform duration-150', shown && 'rotate-90')} />
                                     </button>
                                     <Folder aria-hidden />
                                     <span className="truncate">{folder.name}</span>
-                                    {folder.pinned && <Pin aria-hidden className="!size-3 shrink-0 text-label-3" />}
-                                    {inside.length > 0 && <span className="text-xs text-label-3">{inside.length}</span>}
+                                    {folder.pinned && <Pin aria-hidden className="!size-3 shrink-0 text-[var(--ds-text-muted)]" />}
+                                    {inside.length > 0 && <span className="text-xs text-[var(--ds-text-muted)]">{inside.length}</span>}
                                 </NavLink>
                                 <div className="absolute top-1/2 right-1 -translate-y-1/2">
-                                    <FolderActions folder={folder} onRename={() => setDialog({ folder })} />
+                                    <FolderActions
+                                        folder={folder}
+                                        onRename={() => setDialog({ folder })}
+                                        ctxAnchor={ctx?.id === folder.id ? ctx.anchor : null}
+                                        onCloseCtx={() => setCtx(null)}
+                                    />
                                 </div>
                             </div>
                             {shown && inside.map((thread) => <ThreadLink key={thread.id} thread={thread} onNavigate={onNavigate} inset />)}
@@ -684,7 +770,7 @@ function Threads({ onNavigate }) {
                 })}
             </section>
             <div
-                className={cn('grid grid-cols-1 gap-3 rounded-lg transition-colors', dropLoose && 'bg-fill-1/70 ring-1 ring-stroke')}
+                className={cn('grid grid-cols-1 gap-3 rounded-lg transition-colors', dropLoose && 'bg-[var(--ds-fill-ghost-hover)]/70 ring-1 ring-[var(--ds-border)]')}
                 onDragOver={(e) => {
                     if (e.dataTransfer?.types?.includes(THREAD_DRAG_MIME) || e.dataTransfer?.types?.includes('text/plain')) {
                         e.preventDefault();
@@ -706,7 +792,7 @@ function Threads({ onNavigate }) {
             >
                 {groups.map(([label, items]) => (
                     <section key={label} className="grid grid-cols-1 gap-px" aria-label={label}>
-                        <p className="flex h-8 items-center px-2 text-xs font-medium text-label-3">{label}</p>
+                        <p className="flex h-8 items-center px-2 text-xs font-medium text-[var(--ds-text-muted)]">{label}</p>
                         {items.map((thread) => <ThreadLink key={thread.id} thread={thread} onNavigate={onNavigate} />)}
                     </section>
                 ))}
@@ -716,7 +802,7 @@ function Threads({ onNavigate }) {
                     type="button"
                     onClick={loadMore}
                     disabled={loadingMore}
-                    className="mx-2 my-1 h-8 rounded-lg border border-stroke text-xs text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 disabled:opacity-50"
+                    className="mx-2 my-1 hit h-8 rounded-lg border border-[var(--ds-border)] text-xs text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] disabled:opacity-50"
                 >
                     {loadingMore ? 'Chargement…' : 'Charger plus de conversations'}
                 </button>
@@ -734,71 +820,67 @@ function Threads({ onNavigate }) {
     );
 }
 
-function CompanySwitcher({ user, reload }) {
+/** The companies of this account, in its menu, once there are two. Each account keeps a private space: not shown. */
+function CompanyItems({ user, reload }) {
     const navigate = useNavigate();
-    // Each account keeps a private space of its own: only companies show.
     const companies = [...user.workspaces, ...user.owned_workspaces]
         .filter((company, index, all) => !company.is_personal && all.findIndex((c) => c.id === company.id) === index);
-    const current = user.workspace;
-
     if (companies.length < 2) {
-        return (
-            <Tooltip label={current?.is_personal ? null : current?.name} side="right">
-                <p className="truncate px-2 text-sm text-label-3">{current?.is_personal ? __('No company') : current?.name}</p>
-            </Tooltip>
-        );
+        return null;
     }
-
     const choose = async (id) => {
         clearActiveView();
         await api('POST', '/api/account/workspace', { id });
         await reload();
         navigate('/app');
     };
-
     return (
-        <DropdownMenu>
-            <DropdownMenuTrigger className={cn(entry(false), 'w-full justify-between')}>
-                <span className="truncate">{current?.name}</span>
-                <ChevronsUpDown className="text-label-3" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-                <DropdownMenuLabel>{__('Your companies')}</DropdownMenuLabel>
-                {companies.map((company) => (
-                    <DropdownMenuItem key={company.id} onSelect={() => choose(company.id)}>{company.name}</DropdownMenuItem>
-                ))}
-            </DropdownMenuContent>
-        </DropdownMenu>
+        <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>{__('Your companies')}</DropdownMenuLabel>
+            {companies.map((company) => (
+                <DropdownMenuItem key={company.id} onSelect={() => choose(company.id)}>
+                    <Building2 /><span className="min-w-0 flex-1 truncate">{company.name}</span>
+                    {company.id === user.workspace?.id && <Check aria-label="Entreprise actuelle" />}
+                </DropdownMenuItem>
+            ))}
+        </>
     );
 }
 
 // The shortcut between the administration and the application, as Avatawork: U, since ⇧⌘A is the tab search of Chrome.
-const Keys = () => <span className="ms-auto ps-4 text-xs text-label-3">{isMac ? '⇧⌘U' : 'Ctrl+Maj+U'}</span>;
+const SwitchKeys = () => <Keys keys={keysOf('Ctrl', 'Maj', 'U')} className="ms-auto ps-4 text-[var(--ds-text-muted)]" />;
 
-export function UserMenu({ user, role }) {
+export function UserMenu({ user, role, reload }) {
     const inAdmin = useLocation().pathname.startsWith('/admin');
+    const company = !inAdmin && (user.workspace?.is_personal ? __('No company') : user.workspace?.name);
     return (
         <DropdownMenu>
             <DropdownMenuTrigger className={cn(entry(false), 'h-11 min-w-0 flex-1 text-left')}>
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[var(--ds-brand)] text-xs font-semibold text-[var(--ds-on-brand-text)]">
                     {`${user.first_name?.[0] ?? ''}${user.last_name?.[0] ?? ''}`.toUpperCase()}
                 </span>
                 <span className="min-w-0">
                     <span className="block truncate">{user.name}</span>
-                    {role && <span className="block truncate text-xs text-label-3">{roleLabels()[role]}</span>}
+                    {(company || role) && <span className="block truncate text-xs text-[var(--ds-text-muted)]">{company || roleLabels()[role]}</span>}
                 </span>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" side="top">
-                <DropdownMenuLabel>{user.email}</DropdownMenuLabel>
+                <DropdownMenuLabel>
+                    <span className="block">{user.email}</span>
+                    {(company || role) && <span className="block font-normal">{[company, role && roleLabels()[role]].filter(Boolean).join(' · ')}</span>}
+                </DropdownMenuLabel>
                 <DropdownMenuItem asChild><Link to="/app/account" className="whitespace-nowrap"><UserRound />{__('My account')}</Link></DropdownMenuItem>
+                {!inAdmin && canManage(role) && <DropdownMenuItem asChild><Link to="/app/members" className="whitespace-nowrap"><Settings />Configuration</Link></DropdownMenuItem>}
                 <DropdownMenuItem asChild><Link to="/app/account?tab=usage" className="whitespace-nowrap"><Gauge />{__('Usage')}</Link></DropdownMenuItem>
                 {user.role === 'admin' && (
                     <DropdownMenuItem asChild>
                         {inAdmin
-                            ? <Link to="/app"><House />{__('Switch to the application')}<Keys /></Link>
-                            : <Link to="/admin"><ShieldCheck />{__('Platform administration')}<Keys /></Link>}
+                            ? <Link to="/app"><House />{__('Switch to the application')}<SwitchKeys /></Link>
+                            : <Link to="/admin"><ShieldCheck />{__('Platform administration')}<SwitchKeys /></Link>}
                     </DropdownMenuItem>
                 )}
+                {!inAdmin && <CompanyItems user={user} reload={reload} />}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={logout}><LogOut />{__('Sign out')}</DropdownMenuItem>
             </DropdownMenuContent>
@@ -926,12 +1008,12 @@ function Notifications({ workspace, onNavigate }) {
         <DropdownMenu onOpenChange={open}>
             <DropdownMenuTrigger
                 aria-label={unread ? __('Notifications, :n unread', { n: unread }) : __('Notifications')}
-                className="relative inline-flex size-9 shrink-0 items-center justify-center rounded-md text-label-2 transition-colors duration-300 hover:bg-fill-1 hover:text-label-1 [&_svg]:size-[18px]"
+                className="relative inline-flex size-9 shrink-0 items-center justify-center rounded-md text-[var(--ds-text-secondary)] transition-colors duration-300 hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] [&_svg]:size-[18px]"
                 data-testid="bell"
             >
                 <Bell aria-hidden />
                 {unread > 0 && (
-                    <span className="absolute right-0.5 top-0.5 grid min-w-4 place-items-center rounded-full bg-[var(--ds-blue-dot)] px-1 text-[10px] font-semibold leading-4 text-[var(--ds-on-brand)] tabular-nums">{unread > 9 ? '9+' : unread}</span>
+                    <span className="absolute right-0.5 top-0.5 grid min-w-4 place-items-center rounded-full bg-[var(--ds-blue-dot)] px-1 text-[12px] font-semibold leading-4 text-[var(--ds-on-brand)] tabular-nums">{unread > 9 ? '9+' : unread}</span>
                 )}
             </DropdownMenuTrigger>
             <DropdownMenuContent
@@ -948,27 +1030,27 @@ function Notifications({ workspace, onNavigate }) {
                             type="button"
                             onClick={clearAll}
                             data-testid="notifications-clear-all"
-                            className="rounded-md px-2 py-1 text-xs font-medium text-label-3 transition-colors hover:bg-fill-1 hover:text-label-1"
+                            className="rounded-md px-2 py-1 text-xs font-medium text-[var(--ds-text-muted)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                         >
                             {__('Clear all')}
                         </button>
                     )}
                 </div>
-                {lines.length === 0 && <p className="px-2 py-3 text-sm text-label-3">{__('Nothing new.')}</p>}
+                {lines.length === 0 && <p className="px-2 py-3 text-sm text-[var(--ds-text-muted)]">{__('Nothing new.')}</p>}
                 {lines.slice(0, 20).map((n) => {
                     const [title, detail] = noticeOf(n);
                     return (
                         <DropdownMenuItem key={n.id} onSelect={() => { onNavigate?.(); navigate(n.href); }} className="group flex h-auto items-start justify-between gap-2 py-2">
                             <span className="grid min-w-0 flex-1 gap-0.5">
                                 <span className={cn('line-clamp-2 text-sm', !n.read && 'font-medium')}>{title}</span>
-                                {detail && <span className="text-xs text-label-3">{detail}</span>}
+                                {detail && <span className="text-xs text-[var(--ds-text-muted)]">{detail}</span>}
                             </span>
                             <button
                                 type="button"
                                 aria-label={__('Delete')}
                                 data-testid={`notification-delete-${n.id}`}
                                 onClick={(e) => removeOne(e, n.id)}
-                                className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-md text-label-3 opacity-0 transition-opacity hover:bg-fill-2 hover:text-label-1 group-hover:opacity-100 focus-visible:opacity-100"
+                                className="mt-0.5 grid hit size-5 shrink-0 place-items-center rounded-md text-[var(--ds-text-muted)] opacity-0 transition-opacity hover:bg-[var(--ds-fill-nav-active)] hover:text-[var(--ds-text-primary)] group-hover:opacity-100 focus-visible:opacity-100"
                             >
                                 <X className="size-3.5" />
                             </button>
@@ -988,20 +1070,19 @@ function SidebarContent({ session, onNavigate, onCollapse }) {
         <div className="flex h-full flex-col gap-3 px-2 py-3">
             <div className="flex h-9 items-center justify-between pl-2">
                 <Link to="/app" onClick={onNavigate}><Brand workspace={session.workspace} /></Link>
-                {onCollapse && <IconButton label={__('Fold the sidebar')} tooltip="right" shortcut={[isMac ? '⌘' : 'Ctrl', 'B']} onClick={onCollapse}><PanelLeft /></IconButton>}
+                {onCollapse && <IconButton label={__('Fold the sidebar')} tooltip="right" shortcut={keysOf('Ctrl', 'B')} onClick={onCollapse}><PanelLeft /></IconButton>}
             </div>
             <ViewSwitcher user={user} role={realRole ?? role} leads={leads} view={view} choose={choose} onNavigate={onNavigate} />
             {company && canSeeTeams(role) && <NewConversation onNavigate={onNavigate} />}
-            <FadeScrollView surfaceColor="var(--ds-surface-sidebar)" fadeTop fadeBottom containerClassName="-mx-2 min-h-0 flex-1" className="grid grid-cols-1 content-start gap-4 px-2 py-2">
+            <FadeScrollView surfaceColor="var(--ds-surface-sidebar)" fadeTop fadeBottom containerClassName="-mx-2 min-h-0 flex-1" className="grid grid-cols-1 content-start gap-3 px-2 py-2">
                 <Navigation role={role} leads={leads} view={view} isPersonal={Boolean(session.workspace?.is_personal)} hasFeature={session.hasFeature} onNavigate={onNavigate} />
                 {/* The conversations and their folders, for whoever may hold one: not a learner. */}
                 {company && canSeeTeams(role) && <Threads onNavigate={onNavigate} />}
             </FadeScrollView>
             {/* The bottom of the sidebar keeps to its width: the name is cut short, the buttons stay in sight. */}
             <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
-                <CompanySwitcher user={user} reload={reload} />
                 <div className="flex min-w-0 items-center gap-1">
-                    <UserMenu user={user} role={role} />
+                    <UserMenu user={user} role={role} reload={reload} />
                     {session.workspace && !session.workspace.is_personal && <Notifications workspace={session.workspace} onNavigate={onNavigate} />}
                     <ThemeToggle />
                 </div>
@@ -1017,23 +1098,56 @@ export function UnfoldSidebar({ className }) {
         return null;
     }
     return (
-        <IconButton label={__('Unfold the sidebar')} tooltip="right" shortcut={[isMac ? '⌘' : 'Ctrl', 'B']} onClick={toggle} className={cn('hidden lg:inline-flex', className)}>
+        <IconButton label={__('Unfold the sidebar')} tooltip="right" shortcut={keysOf('Ctrl', 'B')} onClick={toggle} className={cn('hidden lg:inline-flex', className)}>
             <PanelLeft />
         </IconButton>
     );
 }
 
+/**
+ * A thread is named by its first message: without a name nothing was said in it. What waits in it on this device
+ * (a draft, a request without a plan, the lesson it is for) still gives it a place in the list.
+ */
+const waitsIn = (t) => {
+    let lesson = null;
+    try {
+        lesson = sessionStorage.getItem(`chat-target-lesson:${t.id}`);
+    } catch { /* Storage unavailable. */ }
+    return (readPlanRequest(t.id)?.text || readDraft(t.id) || (lesson ? 'Vidéo pour une leçon' : '')).trim();
+};
+const isBlank = (t) => !t.title && !t.folder_id && !t.pinned;
+
 function useThreads(session) {
+    // A draft left behind takes its place in the list when the page changes.
+    const { pathname } = useLocation();
     const allowed = Boolean(session) && canSeeTeams(session.role) && !session.workspace?.is_personal;
     const base = session ? `/api/workspaces/${session.workspace.id}/conversations` : '';
     const threadKey = `${base}:${allowed ? '1' : '0'}`;
     const { data, reload: reloadThreads } = useResource(() => (allowed ? api('GET', `${base}?limit=60`) : null), threadKey);
     const folders = useResource(() => (allowed ? api('GET', `/api/workspaces/${session.workspace.id}/conversation-folders`) : null), threadKey);
+    // « En cours »: read again as long as the page is looked at, for its figure in the sidebar.
+    const doing = useResource(() => (allowed ? api('GET', `/api/workspaces/${session.workspace.id}/work`) : null), threadKey);
+    const reloadWork = doing.reload;
+    useEffect(() => {
+        if (!allowed) {
+            return undefined;
+        }
+        const read = () => document.visibilityState === 'visible' && reloadWork();
+        const timer = setInterval(read, 20000);
+        document.addEventListener('visibilitychange', read);
+        return () => {
+            clearInterval(timer);
+            document.removeEventListener('visibilitychange', read);
+        };
+    }, [allowed, reloadWork]);
+    const work = useMemo(() => (doing.data?.data || []).map((line) => describeWork(line, { question: line.question ? toolLabel(line.question, '') : '', said: requestLine })).filter(Boolean), [doing.data]);
+    const [gone, setGone] = useState([]); // The folders deleted, as long as one may still change one's mind.
     const [extra, setExtra] = useState([]);
     const [nextOffset, setNextOffset] = useState(null);
     const [loadingMore, setLoadingMore] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
     const [memoryOpen, setMemoryOpen] = useState(false);
+    const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
     useEffect(() => {
         setExtra([]);
@@ -1060,16 +1174,26 @@ function useThreads(session) {
         }
     }, [allowed, base, loadingMore, nextOffset]);
 
+    const all = [...(data?.data || []), ...extra].filter((t, idx, list) => list.findIndex((x) => x.id === t.id) === idx);
+    const threads = all.map((t) => (gone.includes(t.folder_id) ? { ...t, folder_id: null } : t)).map((t) => (isBlank(t) ? { ...t, draft: waitsIn(t) } : t)).filter((t) => !isBlank(t) || t.draft);
+    // « New chat » opens the page still empty rather than one more.
+    const blankId = all.find((t) => isBlank(t) && !waitsIn(t))?.id;
+
     /** A new thread; `draft` is written in its composer, and `extraState` passes creationMode / targetLesson. */
-    const create = useCallback(async (draft = '', extraState = null) => {
+    const create = useCallback(async (draft = '', extraState = null, { replace = false } = {}) => {
         if (!allowed || creating) {
             return;
+        }
+        if (blankId && !(typeof draft === 'string' && draft) && !(extraState && typeof extraState === 'object' && !extraState.nativeEvent)) {
+            navigate(`/app/chat/${blankId}`, { replace });
+            return blankId;
         }
         setCreating(true);
         try {
             const thread = await api('POST', base, {});
             await reload();
             navigate(`/app/chat/${thread.id}`, {
+                replace,
                 state: {
                     draft: typeof draft === 'string' ? draft : '',
                     ...(extraState && typeof extraState === 'object' ? extraState : {}),
@@ -1081,18 +1205,76 @@ function useThreads(session) {
         } finally {
             setCreating(false);
         }
-    }, [allowed, base, creating, navigate, reload]);
+    }, [allowed, base, blankId, creating, navigate, reload]);
 
-    // ⌘K / Ctrl+K opens global search palette; ⇧⌘O / Ctrl+Shift+O creates a new chat.
-    useEffect(() => {
-        if (!allowed) {
-            return undefined;
+    /** Out of sight at once, deleted for good once the notification is gone or the page is left. */
+    const removeFolder = (folder) => {
+        const path = `/api/workspaces/${session.workspace.id}/conversation-folders/${folder.id}`;
+        let settled = false;
+        const settle = () => {
+            const first = !settled;
+            settled = true;
+            window.removeEventListener('pagehide', leave);
+            return first;
+        };
+        const leave = () => settle() && fetch(path, { method: 'DELETE', headers: requestHeaders({ Accept: 'application/json' }), credentials: 'same-origin', keepalive: true });
+        const back = () => setGone((list) => list.filter((one) => one !== folder.id));
+        const remove = async () => {
+            if (!settle()) {
+                return;
+            }
+            try {
+                await api('DELETE', path);
+            } catch (e) {
+                toast.error(humanError(e));
+            }
+            await reload();
+            back();
+        };
+        setGone((list) => [...list, folder.id]);
+        if (pathname.endsWith(`/chat/folders/${folder.id}`)) {
+            navigate('/app/chat');
         }
+        window.addEventListener('pagehide', leave);
+        toast(`Dossier « ${folder.name} » supprimé. Ses conversations sont gardées.`, {
+            duration: 8000,
+            action: { label: __('Cancel'), onClick: () => settle() && back() },
+            onAutoClose: remove,
+            onDismiss: remove,
+        });
+    };
+
+    /** Into a folder, or out of any without one. */
+    const moveThread = async (thread, folder) => {
+        if (!thread || (thread.folder_id ?? null) === (folder?.id ?? null)) {
+            return false;
+        }
+        try {
+            await api('PATCH', `${base}/${thread.id}`, { folder_id: folder?.id ?? null });
+            await reload();
+            toast.success(folder ? __('Conversation moved to ":name".', { name: folder.name }) : __('Conversation removed from folder.'));
+            return true;
+        } catch (e) {
+            toast.error(humanError(e));
+            return false;
+        }
+    };
+
+    // ⌘K / Ctrl+K opens global search palette; ⇧⌘O / Ctrl+Shift+O creates a new chat; ⌘/ / Ctrl+/ opens shortcuts modal.
+    useEffect(() => {
         const onKey = (event) => {
-            if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'k' && !event.target.closest?.('[contenteditable]')) {
+            const mod = event.ctrlKey || event.metaKey;
+            if (!mod) return;
+            if ((event.key === '/' || event.code === 'Slash') && !event.altKey) {
+                event.preventDefault();
+                setShortcutsOpen((v) => !v);
+                return;
+            }
+            if (!allowed) return;
+            if (!event.shiftKey && event.key.toLowerCase() === 'k' && !event.target.closest?.('[contenteditable]')) {
                 event.preventDefault();
                 setSearchOpen((v) => !v);
-            } else if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'o') {
+            } else if (event.shiftKey && event.key.toLowerCase() === 'o') {
                 event.preventDefault();
                 create();
             }
@@ -1101,13 +1283,16 @@ function useThreads(session) {
         return () => window.removeEventListener('keydown', onKey);
     }, [allowed, create]);
 
-    const threads = [...(data?.data || []), ...extra].filter(
-        (t, idx, all) => all.findIndex((x) => x.id === t.id) === idx,
-    );
 
     return {
         threads,
-        folders: folders.data?.data || [],
+        work,
+        workLoaded: Boolean(doing.data),
+        workError: doing.error,
+        reloadWork,
+        folders: (folders.data?.data || []).filter((folder) => !gone.includes(folder.id)),
+        removeFolder,
+        moveThread,
         hasMore: nextOffset !== null,
         loadingMore,
         loadMore,
@@ -1120,8 +1305,31 @@ function useThreads(session) {
         openSearch: () => setSearchOpen(true),
         memoryOpen,
         setMemoryOpen,
-        openMemory: () => setMemoryOpen(true),
+        // `note`: the one to open, with what was just written in it. A click gives its event: the whole memory.
+        openMemory: (note) => setMemoryOpen(note?.path ? note : true),
+        shortcutsOpen,
+        setShortcutsOpen,
+        openShortcuts: () => setShortcutsOpen(true),
     };
+}
+
+/** The first thing Tab meets: straight to the message field, or to the page when it has none. */
+function SkipLink() {
+    const [toMessage, setToMessage] = useState(false);
+    return (
+        <a
+            href="#content"
+            data-testid="skip-link"
+            onFocus={() => setToMessage(Boolean(document.querySelector('textarea[data-composer]')))}
+            onClick={(event) => {
+                event.preventDefault();
+                (document.querySelector('textarea[data-composer]') || document.getElementById('content'))?.focus();
+            }}
+            className="fixed top-3 left-3 z-50 -translate-y-20 rounded-full bg-[var(--ds-fill-primary)] px-4 py-2 text-sm font-medium text-[var(--ds-text-on-primary)] focus:translate-y-0 focus:outline-none"
+        >
+            {toMessage ? 'Aller au message' : 'Aller au contenu'}
+        </a>
+    );
 }
 
 const SIDEBAR_DEFAULT_WIDTH = 248;
@@ -1145,7 +1353,7 @@ const clampSidebarWidth = (value) => {
  * sheet on a phone, and the white sheet of content. `sidebar` draws the
  * sidebar's content, given { onNavigate, onCollapse }.
  */
-export function Frame({ sidebar, home, other, bare, wide, autoCollapse = false, brand, children }) {
+export function Frame({ sidebar, home, other, bare, ownHeader = false, wide, autoCollapse = false, brand, children }) {
     const navigate = useNavigate();
     const [menu, setMenu] = useState(false);
     const [collapsed, setCollapsed] = useState(() => Boolean(autoCollapse) || remembered('sidebar_collapsed', '0') === '1');
@@ -1186,9 +1394,14 @@ export function Frame({ sidebar, home, other, bare, wide, autoCollapse = false, 
         }
     }, [autoCollapse, pathname]);
 
-    // Re-clamp sidebar width whenever the browser window narrows so views never break.
+    // Re-clamp sidebar width whenever the browser window narrows so views never break, and clear mobile drawer on desktop widths.
     useEffect(() => {
-        const onWindowResize = () => setSidebarWidth((cur) => clampSidebarWidth(cur));
+        const onWindowResize = () => {
+            setSidebarWidth((cur) => clampSidebarWidth(cur));
+            if (window.innerWidth >= 1024) {
+                setMenu(false);
+            }
+        };
         window.addEventListener('resize', onWindowResize);
         return () => window.removeEventListener('resize', onWindowResize);
     }, []);
@@ -1280,10 +1493,10 @@ export function Frame({ sidebar, home, other, bare, wide, autoCollapse = false, 
         return !now;
     });
 
-    // Ctrl+B, or Cmd+B on a Mac: fold or unfold the sidebar.
+    // Ctrl+B, or Cmd+B on a Mac: fold or unfold the sidebar. In a rich text it stays the bold.
     useEffect(() => {
         const onKey = (event) => {
-            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b' && !event.target.closest?.('textarea, input, [contenteditable]')) {
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b' && !event.target.closest?.('[contenteditable]')) {
                 event.preventDefault();
                 toggle();
             }
@@ -1314,6 +1527,7 @@ export function Frame({ sidebar, home, other, bare, wide, autoCollapse = false, 
     return (
         <Sidebar.Provider value={{ collapsed, toggle }}>
             <div className="relative flex h-dvh overflow-hidden bg-[var(--ds-surface-sidebar)]">
+                <SkipLink />
                 {/* Mobile drawer positioned BEHIND the sliding main stage (DESIGN.md Section 4.4) */}
                 <div
                     className={cn(
@@ -1321,6 +1535,7 @@ export function Frame({ sidebar, home, other, bare, wide, autoCollapse = false, 
                         menu ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0',
                     )}
                     aria-hidden={!menu}
+                    inert={menu ? undefined : ''}
                 >
                     {sidebar({ onNavigate: () => setMenu(false) })}
                 </div>
@@ -1334,6 +1549,7 @@ export function Frame({ sidebar, home, other, bare, wide, autoCollapse = false, 
                         !resizing && 'transition-[width] duration-[var(--ds-dur-drawer)] [transition-timing-function:var(--ds-ease-drawer)]',
                     )}
                     aria-hidden={collapsed}
+                    inert={collapsed ? '' : undefined}
                 >
                     <div className="h-full" style={{ width: `${sidebarWidth}px` }}>{sidebar({ onCollapse: toggle })}</div>
                 </aside>
@@ -1350,14 +1566,14 @@ export function Frame({ sidebar, home, other, bare, wide, autoCollapse = false, 
                         onPointerDown={startResize}
                         onDoubleClick={() => persistWidth(SIDEBAR_DEFAULT_WIDTH)}
                         onKeyDown={onResizeKeyDown}
-                        className="group relative z-20 -mx-1 hidden w-2 shrink-0 cursor-col-resize touch-none select-none items-center justify-center focus-visible:outline-none lg:flex"
+                        className="group relative z-30 -mx-1.5 hidden w-3 shrink-0 cursor-col-resize touch-none select-none items-center justify-center focus-visible:outline-none lg:flex"
                     >
                         <span
                             className={cn(
-                                'h-full w-0.5 rounded-full transition-colors duration-150',
+                                'h-full w-[3px] rounded-full transition-colors duration-150',
                                 resizing
-                                    ? 'bg-[var(--ds-brand)]/60'
-                                    : 'bg-transparent group-hover:bg-[var(--ds-border-strong)] group-focus-visible:bg-[var(--ds-brand)]/60',
+                                    ? 'bg-[var(--ds-brand)]'
+                                    : 'bg-transparent group-hover:bg-[var(--ds-border-strong)] group-focus-visible:bg-[var(--ds-brand)]',
                             )}
                         />
                     </div>
@@ -1381,33 +1597,36 @@ export function Frame({ sidebar, home, other, bare, wide, autoCollapse = false, 
                     )}
                     {/* Mobile floating header with progressive feather (zero hard border-b) */}
                     <div className="pointer-events-none absolute inset-x-0 top-0 z-30 lg:hidden">
-                        <div
-                            aria-hidden="true"
-                            className="ds-header-feather pointer-events-none absolute inset-x-0 top-0"
-                            style={{ height: 'var(--ds-header-feather-h)' }}
-                        />
-                        <div className="pointer-events-auto relative flex h-14 items-center gap-2.5 px-3">
+                        {!ownHeader && (
+                            <div
+                                aria-hidden="true"
+                                className="ds-header-feather pointer-events-none absolute inset-x-0 top-0"
+                                style={{ height: 'var(--ds-header-feather-h)' }}
+                            />
+                        )}
+                        <div className="relative flex h-14 items-center gap-2.5 px-3">
                             <button
                                 type="button"
                                 aria-label={__('Open the menu')}
                                 onClick={() => setMenu((v) => !v)}
-                                className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--ds-surface-2)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-panel-sm)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)]"
+                                className="pointer-events-auto grid hit size-11 shrink-0 place-items-center rounded-full bg-[var(--ds-surface-2)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-panel-sm)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)]"
                             >
                                 <Equal size={18} stroke={1.5} aria-hidden="true" />
                             </button>
-                            <Link to={home} className="min-w-0 truncate">{brand ?? <Logo className="text-base" />}</Link>
+                            {!ownHeader && <Link to={home} className="pointer-events-auto -my-2 min-w-0 truncate py-2">{brand ?? <Logo className="text-base" />}</Link>}
                         </div>
                     </div>
                     {/* Main content stage: full-bleed surface-1 (#fcfcfc / #151515) */}
                     <main
                         id="content"
+                        tabIndex={-1}
                         className={cn(
-                            'flex min-h-0 flex-1 flex-col bg-[var(--ds-surface-1)]',
-                            bare ? 'overflow-hidden pt-14 lg:pt-0' : 'overflow-y-auto overscroll-contain pt-14 lg:pt-0',
+                            'focus:outline-none flex min-h-0 flex-1 flex-col bg-[var(--ds-surface-1)]',
+                            ownHeader ? 'overflow-hidden' : bare ? 'overflow-hidden pt-14 lg:pt-0' : 'overflow-y-auto overscroll-contain pt-14 lg:pt-0',
                         )}
                     >
                         {bare ? children : (
-                            <div className={cn('mx-auto w-full min-w-0 px-4 py-6 sm:px-[26px] lg:py-8', wide === 'full' ? 'max-w-[1440px]' : wide ? 'max-w-6xl' : 'max-w-4xl')}>
+                            <div className={cn('mx-auto w-full min-w-0 px-4 py-6 sm:px-[26px] lg:py-8', wide === 'full' ? 'max-w-[1440px]' : wide ? 'max-w-[1052px]' : 'max-w-4xl')}>
                                 <UnfoldSidebar className="-mt-4 mb-4" />
                                 {children}
                             </div>
@@ -1507,7 +1726,7 @@ function CreditsStatusBanner({ status, role, workspace, pathname }) {
                         type="button"
                         onClick={() => setDismissedKey(key)}
                         aria-label={__('Close')}
-                        className="inline-flex size-6 items-center justify-center rounded-md text-current/70 transition-colors hover:bg-black/5 hover:text-current dark:hover:bg-white/10"
+                        className="inline-flex hit size-6 items-center justify-center rounded-md text-current/70 transition-colors hover:bg-black/5 hover:text-current dark:hover:bg-white/10"
                     >
                         <X className="size-3.5" aria-hidden />
                     </button>
@@ -1542,11 +1761,12 @@ export function AppShell() {
         || /^\/app\/(webinars|demos)\/[^/]+\/rehearsal$/.test(pathname);
     const isDocumentRoute = pathname.startsWith('/app/knowledge/sop/')
         || pathname.startsWith('/app/sops/');
-    const bare = pathname.startsWith('/app/chat')
-        || pathname.startsWith('/app/assistant')
+    // On a phone these pages put their own header on the line of the menu button.
+    const ownHeader = pathname.startsWith('/app/chat') || pathname.startsWith('/app/assistant');
+    const bare = ownHeader
         || isDocumentRoute
         || courseSplit;
-    const wide = /^\/app\/(catalogue|my-courses|learn\/paths|live-agents|inspiration|webinars|demos|company|account|members|invitations|teams|roles|tracking|assignments|questions|moderation|certificates\/company|courses|library|knowledge|brand-kit|sops|workstations|sales|billing|integrations|value|copilot|roleplay-reviews)/.test(pathname);
+    const wide = /^\/app\/(catalogue|my-courses|learn\/paths|work|live-agents|inspiration|webinars|demos|company|account|members|invitations|teams|roles|tracking|assignments|questions|moderation|certificates\/company|courses|paths|library|knowledge|brand-kit|sops|workstations|sales|billing|integrations|value|copilot|roleplay-reviews)/.test(pathname);
     // Keep credits_status (and the top banner) automatically in sync across tabs, after top-ups/cap updates,
     // after 402 events, and when returning to this tab (e.g. after a Stripe checkout or admin adjustment).
     const creditsState = user?.credits_status?.state ?? null;
@@ -1640,8 +1860,9 @@ export function AppShell() {
         <Session.Provider value={session}>
             <Conversations.Provider value={conversations}>
                 <VoiceProvider key={`${user.workspace?.id ?? 'none'}:${view}`}>
-                    <Frame home="/app" brand={<Brand workspace={user.workspace} />} other={user.role === 'admin' ? '/admin' : null} bare={bare} wide={wide} autoCollapse={isDocumentRoute} sidebar={(props) => <SidebarContent session={session} {...props} />}>
-                        {!bare && user.is_email_verified === false && pathname !== '/app/account' && (
+                    <Frame home="/app" brand={<Brand workspace={user.workspace} />} other={user.role === 'admin' ? '/admin' : null} bare={bare} ownHeader={ownHeader} wide={wide} autoCollapse={isDocumentRoute} sidebar={(props) => <SidebarContent session={session} {...props} />}>
+                        {/* Once, on the home of who learns. The company has it among its first steps, in the chat. */}
+                        {pathname === '/app' && view !== 'company' && user.is_email_verified === false && (
                             <Alert variant="warning" className="mb-6">
                                 <Mail />
                                 <span>
@@ -1658,7 +1879,7 @@ export function AppShell() {
                                 pathname={pathname}
                             />
                         )}
-                        <Suspense fallback={<Loading />}>
+                        <Suspense fallback={<div className={cn(ownHeader && 'px-6 pt-16')}><Loading /></div>}>
                             <Outlet />
                         </Suspense>
                     </Frame>
@@ -1672,14 +1893,20 @@ export function AppShell() {
                                 threads={conversations.threads}
                                 onNewChat={conversations.create}
                                 onOpenMemory={conversations.openMemory}
+                                onOpenShortcuts={conversations.openShortcuts}
                             />
                             <MemoryDialog
-                                open={conversations.memoryOpen}
+                                open={Boolean(conversations.memoryOpen)}
+                                note={conversations.memoryOpen?.path ? conversations.memoryOpen : null}
                                 onOpenChange={conversations.setMemoryOpen}
                                 workspace={user.workspace}
                             />
                         </>
                     )}
+                    <ShortcutsDialog
+                        open={conversations.shortcutsOpen}
+                        onOpenChange={conversations.setShortcutsOpen}
+                    />
                 </VoiceProvider>
             </Conversations.Provider>
         </Session.Provider>

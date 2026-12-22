@@ -10,5 +10,7 @@ enum MessageStatus: string
     case STREAMING = 'streaming';
     case COMPLETE = 'complete';
     case WAITING = 'waiting';
+    /** Stopped by the creator: what was written stays. */
+    case STOPPED = 'stopped';
     case FAILED = 'failed';
 }

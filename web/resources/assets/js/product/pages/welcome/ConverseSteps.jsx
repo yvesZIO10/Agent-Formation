@@ -8,7 +8,7 @@ import { AgentWindow, Bar, Chip, Wave, ink, paper } from './ProductionVignettes'
 function AskDrawing() {
     return (
         <div className="grid gap-3">
-            <p className="w-fit max-w-full rounded-2xl rounded-br-md bg-surface-2 px-4 py-3 text-[15px] font-medium leading-snug text-label-1 dark:bg-white/[0.07] dark:text-label-1">
+            <p className="w-fit max-w-full rounded-2xl rounded-br-md bg-[var(--ds-surface-2)] px-4 py-3 text-[15px] font-medium leading-snug text-[var(--ds-text-primary)] dark:bg-white/[0.07] dark:text-[var(--ds-text-primary)]">
                 {__('Film how to enter a supplier invoice.')}
             </p>
             <div className="mini-in flex flex-wrap gap-1.5" style={{ animationDelay: '500ms' }}><Chip icon={Paperclip}>{__('Or drop a procedure')}</Chip></div>
@@ -35,7 +35,7 @@ function ScenarioDrawing() {
 function EditDrawing() {
     const track = (label, children) => (
         <div className="flex items-center gap-3">
-            <span className="w-20 shrink-0 font-mono text-[10px] uppercase tracking-[0.08em] text-label-2 dark:text-label-2">{label}</span>
+            <span className="w-20 shrink-0 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ds-text-secondary)] dark:text-[var(--ds-text-secondary)]">{label}</span>
             <div className="flex min-w-0 flex-1 items-center gap-1">{children}</div>
         </div>
     );
@@ -133,18 +133,18 @@ export function ConverseSteps() {
     const enter = 'transition-[opacity,transform] duration-700 ease-out motion-reduce:transition-none';
 
     return (
-        <section className="bg-surface text-label-1" id="comment-ca-marche" data-testid="landing-steps">
+        <section className="bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]" id="comment-ca-marche" data-testid="landing-steps">
             <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-24">
                 <div className="mb-16 grid gap-8 lg:grid-cols-12 lg:items-end">
                     <div className="flex flex-col gap-5 lg:col-span-7">
                         <BracketBadge>{__('How it works')}</BracketBadge>
-                        <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
+                        <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-[var(--ds-text-primary)] sm:text-5xl">
                             {__('You describe.')}{' '}
                             <span className="text-[var(--ds-brand)]">{__('The agent films, edits and writes.')}</span>
                         </h2>
                     </div>
                     <div className="lg:col-span-5 lg:text-right">
-                        <p className="text-sm leading-7 text-label-2 sm:text-base dark:text-label-2">
+                        <p className="text-sm leading-7 text-[var(--ds-text-secondary)] sm:text-base dark:text-[var(--ds-text-secondary)]">
                             {__('Nobody redoes the task in front of a recorder. You write what you want, you validate the scenario, and the agent replays exactly what was validated.')}
                         </p>
                     </div>
@@ -152,7 +152,7 @@ export function ConverseSteps() {
 
                 <div ref={thread} className="relative">
                     {/* The thread: a rail, the part already drawn, and its glowing tip. */}
-                    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-[5px] w-px bg-hairline lg:left-1/2 dark:bg-white/[0.1]">
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-[5px] w-px bg-[var(--ds-border-divider)] lg:left-1/2 dark:bg-white/[0.1]">
                         <span className="absolute inset-x-0 top-0 bg-[var(--ds-brand)]" style={{ height: 'var(--tip, 0px)' }} />
                         <span className="absolute left-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--ds-brand)] shadow-[0_0_16px_4px_rgba(250,93,25,0.55)]" style={{ top: 'var(--tip, 0px)' }}>
                             <span className="mini-ring absolute inset-0 rounded-full border border-[var(--ds-brand)]" />
@@ -181,8 +181,8 @@ export function ConverseSteps() {
                                         <span className={cn('font-editorial text-6xl italic leading-none transition-colors duration-700 sm:text-7xl', on ? 'text-[var(--ds-brand)]' : 'text-[var(--ds-text-primary)]/15 dark:text-white/15')}>
                                             0{i + 1}
                                         </span>
-                                        <h3 className="text-2xl font-semibold tracking-tight text-label-1 sm:text-3xl dark:text-label-1">{title}</h3>
-                                        <p className="max-w-md text-sm leading-7 text-label-2 sm:text-base dark:text-label-2">{text}</p>
+                                        <h3 className="text-2xl font-semibold tracking-tight text-[var(--ds-text-primary)] sm:text-3xl dark:text-[var(--ds-text-primary)]">{title}</h3>
+                                        <p className="max-w-md text-sm leading-7 text-[var(--ds-text-secondary)] sm:text-base dark:text-[var(--ds-text-secondary)]">{text}</p>
                                     </div>
                                     <div className={cn(enter, 'delay-150', on ? 'translate-x-0 opacity-100' : cn('opacity-0', flip ? 'lg:-translate-x-10' : 'lg:translate-x-10'))}>
                                         <Stage Drawing={Drawing} shown={on} />

@@ -1,0 +1,23 @@
+1
+00:00:00,300 --> 00:00:03,850
+Il est 15 h, et Awa bloque sur une facture fournisseur.
+
+2
+00:00:03,900 --> 00:00:07,450
+Elle n'appelle personne : elle pose sa question, avec ses mots.
+
+3
+00:00:07,500 --> 00:00:12,050
+L'assistant répond à partir de vos formations, et ouvre la vidéo au bon moment.
+
+4
+00:00:12,100 --> 00:00:16,150
+Et quand il ne sait pas, il le dit, et transmet la question à vos créateurs.
+
+5
+00:00:16,200 --> 00:00:20,150
+Sur son téléphone, elle avance dans sa formation, à son rythme.
+
+6
+00:00:20,200 --> 00:00:26,050
+Le quiz est réussi : son attestation arrive, et sa responsable le voit dans le suivi de l'équipe.

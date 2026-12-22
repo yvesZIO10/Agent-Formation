@@ -9,7 +9,7 @@ export function Select({ options, className, placeholder, id, 'aria-label': labe
                 <SelectPrimitive.Trigger
                     id={id}
                     aria-label={label}
-                    className="flex h-9 w-full items-center justify-between gap-2 whitespace-nowrap rounded-[var(--ds-radius-base)] border border-[var(--ds-border)] bg-[var(--ds-surface-2)] px-3 text-sm text-[var(--ds-text-primary)] transition-colors duration-[var(--ds-dur-hover)] hover:border-[var(--ds-border-strong)] focus:outline-none focus-visible:border-[var(--ds-border-strong)] disabled:cursor-not-allowed disabled:opacity-50 data-[placeholder]:text-[var(--ds-text-muted)]"
+                    className="hit flex h-9 w-full items-center justify-between gap-2 whitespace-nowrap rounded-[var(--ds-radius-base)] border border-[var(--ds-border)] bg-[var(--ds-surface-2)] px-3 text-sm text-[var(--ds-text-primary)] transition-colors duration-[var(--ds-dur-hover)] hover:border-[var(--ds-border-strong)] focus:outline-none focus-visible:border-[var(--ds-border-strong)] disabled:cursor-not-allowed disabled:opacity-50 data-[placeholder]:text-[var(--ds-text-muted)]"
                 >
                     <span className="min-w-0 flex-1 truncate text-left"><SelectPrimitive.Value placeholder={placeholder} /></span>
                     <SelectPrimitive.Icon className="shrink-0 text-[var(--ds-text-secondary)]">

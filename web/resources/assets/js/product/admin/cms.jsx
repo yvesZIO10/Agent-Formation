@@ -4,7 +4,9 @@ import { IconArrowDown as ArrowDown, IconArrowLeft as ArrowLeft, IconArrowUp as 
 import { toast } from 'sonner';
 import { parseVideoEmbed } from '../../base/markdown';
 import { ConfirmDialog, EmptyState, FormError, LoadError, Loading, PageHeader } from '../common';
-import { cn, humanError, upload, useResource, useSubmit } from '../lib';
+import { cn, humanError, keysOf, upload, useResource, useSubmit } from '../lib';
+import { VideoFile } from '../media/VideoFile.jsx';
+import { Keys } from '../ui/keys';
 import { UnfoldSidebar } from '../shell';
 import { Button } from '../ui/button';
 import { ChatMarkdown } from '../ui/chat-primitives';
@@ -157,7 +159,7 @@ const SECTION_EDITORIAL = {
         categoryLabel: 'Type de nouveauté',
         categoryPlaceholder: 'Ex. Nouveauté, Amélioration, IA & Voix',
         featuredTitle: 'Version majeure',
-        featuredDesc: 'Badge « Version majeure » sur le changelog /nouveautes',
+        featuredDesc: 'Badge « Version majeure » sur la page /nouveautes',
         coverLabel: 'Visuel de démonstration 16:9 (optionnel)',
         categories: [
             'Nouveauté',
@@ -215,12 +217,12 @@ function InsertVideoDialog({ open, onOpenChange, onInsert }) {
                         />
                         {url.trim() !== '' && (
                             parsed ? (
-                                <p className="flex items-center gap-1.5 text-xs text-success">
+                                <p className="flex items-center gap-1.5 text-xs text-[var(--ds-green)]">
                                     <CheckCircle2 className="size-3.5" aria-hidden />
                                     Source reconnue : <strong>{parsed.provider}</strong> (lecteur intégré 16:9)
                                 </p>
                             ) : (
-                                <p className="text-xs text-destructive">
+                                <p className="text-xs text-[var(--ds-danger)]">
                                     URL non reconnue. Collez un lien YouTube, youtu.be, Vimeo, Loom, Dailymotion ou un fichier .mp4/.webm.
                                 </p>
                             )
@@ -239,10 +241,10 @@ function InsertVideoDialog({ open, onOpenChange, onInsert }) {
                     </div>
 
                     {parsed && (
-                        <div className="overflow-hidden rounded-xl border border-hairline bg-[var(--ds-surface-0)]">
+                        <div className="overflow-hidden rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-0)]">
                             <div className="relative aspect-video w-full">
                                 {parsed.type === 'video' ? (
-                                    <video src={parsed.src} controls className="absolute inset-0 size-full" />
+                                    <VideoFile src={parsed.src} ratio={16 / 9} className="absolute inset-0 rounded-none border-0" />
                                 ) : (
                                     <iframe
                                         src={parsed.src}
@@ -361,11 +363,11 @@ function NewArticleDialog({ open, onOpenChange, defaultSection, onCreated }) {
                                         onClick={() => setTemplateId(tpl.id)}
                                         className={cn(
                                             'grid gap-1 rounded-lg border p-3 text-left transition-colors',
-                                            selected ? 'border-primary bg-primary/8' : 'border-hairline hover:border-stroke hover:bg-fill-1',
+                                            selected ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/8' : 'border-[var(--ds-border-divider)] hover:border-[var(--ds-border)] hover:bg-[var(--ds-fill-ghost-hover)]',
                                         )}
                                     >
-                                        <span className="text-sm font-medium text-label-1">{tpl.name}</span>
-                                        <span className="text-xs leading-relaxed text-label-3">{tpl.subtitle}</span>
+                                        <span className="text-sm font-medium text-[var(--ds-text-primary)]">{tpl.name}</span>
+                                        <span className="text-xs leading-relaxed text-[var(--ds-text-muted)]">{tpl.subtitle}</span>
                                     </button>
                                 );
                             })}
@@ -477,7 +479,7 @@ export function CmsList() {
                                 aria-selected={active}
                                 onClick={() => setSection(key)}
                                 className={cn(
-                                    'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[13.5px] transition-colors duration-[var(--ds-dur-hover)]',
+                                    'inline-flex hit h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[13.5px] transition-colors duration-[var(--ds-dur-hover)]',
                                     active
                                         ? 'bg-[var(--ds-fill-ghost-selected)] font-medium text-[var(--ds-text-primary)]'
                                         : 'font-normal text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
@@ -527,13 +529,13 @@ export function CmsList() {
 
             {data && items.length > 0 && (
                 <Card className="overflow-hidden">
-                    <ul className="divide-y divide-border">
+                    <ul className="divide-y divide-[var(--ds-border)]">
                         {items.map((item, idx) => {
                             const meta = SECTION_META[item.section] || SECTION_META.aide;
                             const Icon = meta.icon;
                             const published = item.status === 'published';
                             return (
-                                <li key={item.id} className="flex flex-wrap items-center gap-3 px-4 py-3.5 hover:bg-fill-1/60 sm:flex-nowrap">
+                                <li key={item.id} className="flex flex-wrap items-center gap-3 px-4 py-3.5 hover:bg-[var(--ds-fill-ghost-hover)]/60 sm:flex-nowrap">
                                     {section === 'aide' && status === 'all' && !query.trim() && (
                                         <div className="flex flex-col gap-0.5">
                                             <IconButton size="xs" label="Monter" disabled={idx === 0} onClick={() => move(idx, -1)}><ArrowUp /></IconButton>
@@ -545,16 +547,16 @@ export function CmsList() {
                                             <img
                                                 src={item.cover_image}
                                                 alt=""
-                                                className="mt-0.5 h-11 w-16 shrink-0 rounded-md border border-hairline object-cover"
+                                                className="mt-0.5 h-11 w-16 shrink-0 rounded-md border border-[var(--ds-border-divider)] object-cover"
                                             />
                                         ) : (
-                                            <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-md bg-fill-2 text-label-2">
+                                            <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-md bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-secondary)]">
                                                 <Icon className="size-4" aria-hidden />
                                             </span>
                                         )}
                                         <span className="min-w-0 flex-1">
                                             <span className="flex flex-wrap items-center gap-2">
-                                                <span className="truncate text-sm font-semibold text-label-1">{item.title}</span>
+                                                <span className="truncate text-sm font-semibold text-[var(--ds-text-primary)]">{item.title}</span>
                                                 <Badge variant="outline">{meta.label}</Badge>
                                                 {item.category && <Badge variant="outline">{item.category}</Badge>}
                                                 {item.featured && (
@@ -565,9 +567,9 @@ export function CmsList() {
                                                 <Badge variant={published ? 'success' : 'outline'}>{published ? 'Publié' : 'Brouillon'}</Badge>
                                             </span>
                                             {item.description && (
-                                                <span className="mt-0.5 block truncate text-xs text-label-2">{item.description}</span>
+                                                <span className="mt-0.5 block truncate text-xs text-[var(--ds-text-secondary)]">{item.description}</span>
                                             )}
-                                            <span className="mt-1 block font-mono text-[11px] text-label-3">
+                                            <span className="mt-1 block font-mono text-[12px] text-[var(--ds-text-muted)]">
                                                 {item.public_path}
                                                 {item.published_date ? ` · ${item.published_date}` : ''}
                                                 {item.reading_time ? ` · ${item.reading_time} min` : ''}
@@ -989,7 +991,7 @@ export function CmsEditor() {
     ];
 
     return (
-        <div className="flex h-full min-h-0 overflow-hidden bg-surface" data-testid="cms-studio">
+        <div className="flex h-full min-h-0 overflow-hidden bg-[var(--ds-surface-1)]" data-testid="cms-studio">
             <input
                 ref={fileInputRef}
                 type="file"
@@ -1006,12 +1008,12 @@ export function CmsEditor() {
             />
 
             {/* LEFT PANE: Ultra-minimal Claude-style Top Bar + Centered Editorial Canvas */}
-            <section className={cn('flex min-w-0 flex-1 flex-col bg-surface', sideTab && 'hidden md:flex')}>
-                <header className="flex h-12 shrink-0 flex-nowrap items-center gap-2 border-b border-hairline px-3 sm:px-4">
+            <section className={cn('flex min-w-0 flex-1 flex-col bg-[var(--ds-surface-1)]', sideTab && 'hidden md:flex')}>
+                <header className="flex h-12 shrink-0 flex-nowrap items-center gap-2 border-b border-[var(--ds-border-divider)] px-3 sm:px-4">
                     <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
                         <UnfoldSidebar />
                         <Tooltip label="CMS Site vitrine" side="bottom">
-                            <Button asChild variant="ghost" size="icon-sm" className="shrink-0 text-label-2 hover:text-label-1">
+                            <Button asChild variant="ghost" size="icon-sm" className="shrink-0 text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]">
                                 <Link to="/admin/cms" aria-label="Retour au CMS">
                                     <ArrowLeft className="size-4" />
                                 </Link>
@@ -1021,17 +1023,17 @@ export function CmsEditor() {
                         {/* Document Title Menu (`Titre ▾`) consolidating view modes, image, SEO, live site, unpublish & delete */}
                         <DropdownMenu modal={false}>
                             <DropdownMenuTrigger
-                                className="inline-flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-label-1 transition-colors hover:bg-fill-1 data-[state=open]:bg-fill-1"
+                                className="hit inline-flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-[var(--ds-text-primary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] data-[state=open]:bg-[var(--ds-fill-ghost-hover)]"
                                 data-testid="cms-title-menu"
                             >
-                                <FileText className="size-4 shrink-0 text-label-3" aria-hidden />
+                                <FileText className="size-4 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                                 <span className="truncate">{form.title || 'Sans titre'}</span>
-                                <ChevronDown className="size-3.5 shrink-0 text-label-3" aria-hidden />
+                                <ChevronDown className="size-3.5 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="start" className="w-auto min-w-[240px] max-w-[calc(100vw-2rem)]">
-                                <DropdownMenuLabel className="flex items-center justify-between gap-3 text-xs font-normal text-label-3">
+                                <DropdownMenuLabel className="flex items-center justify-between gap-3 text-xs font-normal text-[var(--ds-text-muted)]">
                                     <span className="inline-flex items-center gap-1.5">
-                                        <span className={cn('size-2 rounded-full', published ? 'bg-success' : 'bg-label-3')} />
+                                        <span className={cn('size-2 rounded-full', published ? 'bg-[var(--ds-green)]' : 'bg-[var(--ds-text-muted)]')} />
                                         {published ? 'Publié' : 'Brouillon'} · {sectionMeta.label}
                                     </span>
                                     <span>{saveSubmission.busy ? 'Enregistrement…' : dirty ? 'Non enregistré' : 'Enregistré'}</span>
@@ -1040,15 +1042,15 @@ export function CmsEditor() {
 
                                 <DropdownMenuItem className="whitespace-nowrap" onSelect={() => switchView('visual')}>
                                     <Pencil /><span>Éditeur visuel</span>
-                                    {viewMode === 'visual' && <Check className="ml-auto text-primary" />}
+                                    {viewMode === 'visual' && <Check className="ml-auto text-[var(--ds-brand)]" />}
                                 </DropdownMenuItem>
                                 <DropdownMenuItem className="whitespace-nowrap" onSelect={() => switchView('preview')}>
                                     <Eye /><span>Aperçu vitrine</span>
-                                    {viewMode === 'preview' && <Check className="ml-auto text-primary" />}
+                                    {viewMode === 'preview' && <Check className="ml-auto text-[var(--ds-brand)]" />}
                                 </DropdownMenuItem>
                                 <DropdownMenuItem className="whitespace-nowrap" onSelect={() => switchView('markdown')}>
                                     <Code2 /><span>Source Markdown</span>
-                                    {viewMode === 'markdown' && <Check className="ml-auto text-primary" />}
+                                    {viewMode === 'markdown' && <Check className="ml-auto text-[var(--ds-brand)]" />}
                                 </DropdownMenuItem>
 
                                 <DropdownMenuSeparator />
@@ -1061,7 +1063,7 @@ export function CmsEditor() {
                                 </DropdownMenuItem>
                                 <DropdownMenuItem className="whitespace-nowrap" onSelect={() => setSideTab((t) => (t === 'meta' ? null : 'meta'))}>
                                     <SlidersHorizontal /><span>Métadonnées & SEO</span>
-                                    {sideTab === 'meta' && <Check className="ml-auto text-primary" />}
+                                    {sideTab === 'meta' && <Check className="ml-auto text-[var(--ds-brand)]" />}
                                 </DropdownMenuItem>
                                 <DropdownMenuItem className="whitespace-nowrap" onSelect={copyMarkdown}>
                                     <Copy /><span>Copier le Markdown</span>
@@ -1072,7 +1074,7 @@ export function CmsEditor() {
                                 {!published && (
                                     <DropdownMenuItem className="whitespace-nowrap" disabled={saveSubmission.busy} onSelect={() => saveSubmission.submit()}>
                                         <Save /><span>Enregistrer le brouillon</span>
-                                        <span className="ml-auto pl-4 text-[11px] text-label-3">Ctrl+S</span>
+                                        <Keys keys={keysOf('Ctrl', 'S')} className="ml-auto pl-4 text-[var(--ds-text-muted)]" />
                                     </DropdownMenuItem>
                                 )}
                                 {published && (
@@ -1080,7 +1082,7 @@ export function CmsEditor() {
                                         <DropdownMenuItem asChild className="whitespace-nowrap">
                                             <a href={previewPath} target="_blank" rel="noreferrer">
                                                 <Globe /><span>Voir sur le site</span>
-                                                <ArrowUpRight className="ml-auto size-3.5 shrink-0 text-label-3" />
+                                                <ArrowUpRight className="ml-auto size-3.5 shrink-0 text-[var(--ds-text-muted)]" />
                                             </a>
                                         </DropdownMenuItem>
                                         <DropdownMenuItem className="whitespace-nowrap" disabled={saveSubmission.busy} onSelect={() => saveSubmission.submit('draft')}>
@@ -1109,7 +1111,7 @@ export function CmsEditor() {
                                 onClick={() => setCreateOpen(true)}
                                 aria-label="Nouvel article"
                                 data-testid="cms-new-btn"
-                                className="grid size-7 shrink-0 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                className="grid hit size-7 shrink-0 place-items-center rounded-lg text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                             >
                                 <Plus className="size-4" />
                             </button>
@@ -1119,13 +1121,13 @@ export function CmsEditor() {
                     {/* Right side: ONLY quiet Claude-like controls — Status · SEO · Save/Publish · Assistant IA */}
                     <div className="ml-auto flex shrink-0 items-center justify-end gap-1.5">
                         <Tooltip label={saveLabel} side="bottom">
-                            <span className="grid size-7 shrink-0 place-items-center text-label-3" aria-label={saveLabel}>
+                            <span className="grid size-7 shrink-0 place-items-center text-[var(--ds-text-muted)]" aria-label={saveLabel}>
                                 {saveSubmission.busy ? (
-                                    <Loader2 className="size-3.5 animate-spin text-label-2" />
+                                    <Loader2 className="size-3.5 animate-spin text-[var(--ds-text-secondary)]" />
                                 ) : dirty ? (
-                                    <span className="size-2 rounded-full bg-primary" />
+                                    <span className="size-2 rounded-full bg-[var(--ds-brand)]" />
                                 ) : (
-                                    <CheckCircle2 className="size-4 text-success" />
+                                    <CheckCircle2 className="size-4 text-[var(--ds-green)]" />
                                 )}
                             </span>
                         </Tooltip>
@@ -1138,10 +1140,10 @@ export function CmsEditor() {
                                 aria-pressed={sideTab === 'meta'}
                                 data-testid="cms-toggle-seo"
                                 className={cn(
-                                    'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-medium transition-colors sm:px-2.5',
+                                    'inline-flex hit h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-medium transition-colors sm:px-2.5',
                                     sideTab === 'meta'
-                                        ? 'bg-fill-2 text-label-1'
-                                        : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
+                                        ? 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-primary)]'
+                                        : 'text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
                                 )}
                             >
                                 <SlidersHorizontal className="size-3.5" />
@@ -1150,13 +1152,13 @@ export function CmsEditor() {
                         </Tooltip>
 
                         {!published && dirty && (
-                            <Tooltip label="Enregistrer le brouillon (Ctrl+S)" side="bottom">
+                            <Tooltip label="Enregistrer le brouillon" shortcut={keysOf('Ctrl', 'S')} side="bottom">
                                 <button
                                     type="button"
                                     disabled={saveSubmission.busy}
                                     onClick={() => saveSubmission.submit()}
                                     data-testid="cms-save-draft-btn"
-                                    className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-medium text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 disabled:opacity-40 sm:px-2.5"
+                                    className="inline-flex hit h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-medium text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] disabled:opacity-40 sm:px-2.5"
                                 >
                                     <span>Enregistrer</span>
                                 </button>
@@ -1172,7 +1174,7 @@ export function CmsEditor() {
                             data-testid="cms-primary-save-btn"
                             className={cn(
                                 'shrink-0 whitespace-nowrap',
-                                published && !dirty && 'text-label-2 hover:text-label-1',
+                                published && !dirty && 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                             )}
                         >
                             {!saveSubmission.busy && <Check className="size-3.5" aria-hidden />}
@@ -1187,10 +1189,10 @@ export function CmsEditor() {
                                 aria-pressed={sideTab === 'ai'}
                                 data-testid="cms-toggle-ai"
                                 className={cn(
-                                    'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-medium transition-colors sm:px-2.5',
+                                    'inline-flex hit h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-medium transition-colors sm:px-2.5',
                                     sideTab === 'ai'
-                                        ? 'bg-fill-2 text-label-1'
-                                        : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
+                                        ? 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-primary)]'
+                                        : 'text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
                                 )}
                             >
                                 <PanelRight className="size-3.5" />
@@ -1208,16 +1210,17 @@ export function CmsEditor() {
                     </div>
                 )}
 
+                {viewMode !== 'preview' && <h1 className="sr-only">{form.title || 'Sans titre'}</h1>}
                 {/* Dedicated borderless corner bar above the scroll area: quiet route + single mode dropdown */}
                 <div className="flex h-11 shrink-0 items-center justify-between gap-2 px-4 pt-2">
-                    <div className="flex min-w-0 items-center gap-2 text-xs text-label-3">
-                        <span className={cn('size-1.5 shrink-0 rounded-full', published ? 'bg-success' : 'bg-label-3')} aria-hidden />
+                    <div className="flex min-w-0 items-center gap-2 text-xs text-[var(--ds-text-muted)]">
+                        <span className={cn('size-1.5 shrink-0 rounded-full', published ? 'bg-[var(--ds-green)]' : 'bg-[var(--ds-text-muted)]')} aria-hidden />
                         {published ? (
                             <a
                                 href={previewPath}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="inline-flex min-w-0 items-center gap-1 truncate font-mono transition-colors hover:text-label-1"
+                                className="-my-3.5 inline-flex min-w-0 items-center gap-1 truncate py-3.5 font-mono transition-colors hover:text-[var(--ds-text-primary)]"
                             >
                                 <span className="truncate">{sectionMeta.label} · {previewPath}</span>
                                 <ArrowUpRight className="size-3 shrink-0" aria-hidden />
@@ -1229,25 +1232,25 @@ export function CmsEditor() {
 
                     <DropdownMenu modal={false}>
                         <DropdownMenuTrigger
-                            className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--ds-border)] bg-[var(--ds-surface-2)] px-2.5 text-xs font-medium text-label-1 transition-colors hover:bg-fill-1 data-[state=open]:bg-fill-1"
+                            className="hit inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--ds-border)] bg-[var(--ds-surface-2)] px-2.5 text-xs font-medium text-[var(--ds-text-primary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] data-[state=open]:bg-[var(--ds-fill-ghost-hover)]"
                             data-testid="cms-mode-dropdown"
                         >
-                            <ModeIcon className="size-3.5 text-label-2" aria-hidden />
+                            <ModeIcon className="size-3.5 text-[var(--ds-text-secondary)]" aria-hidden />
                             <span>{modeMeta.label}</span>
-                            <ChevronDown className="size-3 text-label-3" aria-hidden />
+                            <ChevronDown className="size-3 text-[var(--ds-text-muted)]" aria-hidden />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-48">
                             <DropdownMenuItem className="whitespace-nowrap" onSelect={() => switchView('visual')}>
                                 <Pencil /><span>Éditeur visuel</span>
-                                {viewMode === 'visual' && <Check className="ml-auto text-primary" />}
+                                {viewMode === 'visual' && <Check className="ml-auto text-[var(--ds-brand)]" />}
                             </DropdownMenuItem>
                             <DropdownMenuItem className="whitespace-nowrap" onSelect={() => switchView('preview')}>
                                 <Eye /><span>Aperçu vitrine</span>
-                                {viewMode === 'preview' && <Check className="ml-auto text-primary" />}
+                                {viewMode === 'preview' && <Check className="ml-auto text-[var(--ds-brand)]" />}
                             </DropdownMenuItem>
                             <DropdownMenuItem className="whitespace-nowrap" onSelect={() => switchView('markdown')}>
                                 <Code2 /><span>Source Markdown</span>
-                                {viewMode === 'markdown' && <Check className="ml-auto text-primary" />}
+                                {viewMode === 'markdown' && <Check className="ml-auto text-[var(--ds-brand)]" />}
                             </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
@@ -1299,14 +1302,14 @@ export function CmsEditor() {
                                             placeholder="Titre de l’article…"
                                             aria-label="Titre de l’article"
                                             style={{ fontFamily: 'var(--font-editorial)' }}
-                                            className="w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-[32px] font-normal leading-[1.15] tracking-tight text-label-1 outline-none placeholder:text-label-4 sm:text-[38px]"
+                                            className="w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-[32px] font-normal leading-[1.15] tracking-tight text-[var(--ds-text-primary)] outline-none placeholder:text-[var(--ds-text-muted)]/72 sm:text-[38px]"
                                         />
                                         <input
                                             type="text"
                                             value={form.description}
                                             onChange={(e) => patchField('description', e.target.value)}
                                             placeholder="Courte description affichée sur la liste et dans les résultats Google…"
-                                            className="w-full border-0 bg-transparent p-0 text-sm text-label-2 outline-none placeholder:text-label-4"
+                                            className="w-full border-0 bg-transparent p-0 text-sm text-[var(--ds-text-secondary)] outline-none placeholder:text-[var(--ds-text-muted)]/72"
                                             aria-label="Description courte"
                                         />
                                         {/* Interactive inline editorial strip: every showcase attribute is visible & clickable */}
@@ -1315,10 +1318,10 @@ export function CmsEditor() {
                                                 type="button"
                                                 onClick={() => setSideTab('meta')}
                                                 className={cn(
-                                                    'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 transition-colors',
+                                                    'hit inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 transition-colors',
                                                     form.category
-                                                        ? 'border-primary/30 bg-primary/8 font-medium text-primary hover:bg-primary/14'
-                                                        : 'border-dashed border-stroke text-label-3 hover:border-label-3 hover:text-label-1',
+                                                        ? 'border-[var(--ds-brand)]/30 bg-[var(--ds-brand)]/8 font-medium text-[var(--ds-brand)] hover:bg-[var(--ds-brand)]/14'
+                                                        : 'border-dashed border-[var(--ds-border)] text-[var(--ds-text-muted)] hover:border-[var(--ds-text-muted)] hover:text-[var(--ds-text-primary)]',
                                                 )}
                                             >
                                                 <span>{form.category || `+ ${editorialCfg.categoryLabel}`}</span>
@@ -1327,10 +1330,10 @@ export function CmsEditor() {
                                                 type="button"
                                                 onClick={() => (form.cover_image ? setSideTab('meta') : coverInputRef.current?.click())}
                                                 className={cn(
-                                                    'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 transition-colors',
+                                                    'hit inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 transition-colors',
                                                     form.cover_image
-                                                        ? 'border-hairline bg-fill-1 text-label-2 hover:text-label-1'
-                                                        : 'border-dashed border-stroke text-label-3 hover:border-label-3 hover:text-label-1',
+                                                        ? 'border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]'
+                                                        : 'border-dashed border-[var(--ds-border)] text-[var(--ds-text-muted)] hover:border-[var(--ds-text-muted)] hover:text-[var(--ds-text-primary)]',
                                                 )}
                                             >
                                                 <ImageIcon className="size-3" aria-hidden />
@@ -1340,7 +1343,7 @@ export function CmsEditor() {
                                                 <button
                                                     type="button"
                                                     onClick={() => setSideTab('meta')}
-                                                    className="inline-flex items-center gap-1 rounded-full border border-warning/40 bg-warning/10 px-2.5 py-0.5 font-medium text-warning"
+                                                    className="hit inline-flex items-center gap-1 rounded-full border border-[var(--ds-yellow)]/40 bg-[var(--ds-yellow)]/10 px-2.5 py-0.5 font-medium text-[var(--ds-yellow)]"
                                                 >
                                                     <Star className="size-3 fill-current" aria-hidden />
                                                     <span>{form.section === 'nouveautes' ? 'Version majeure' : 'À la une'}</span>
@@ -1349,7 +1352,7 @@ export function CmsEditor() {
                                             <button
                                                 type="button"
                                                 onClick={() => setSideTab('meta')}
-                                                className="inline-flex items-center gap-1 rounded-full border border-hairline px-2.5 py-0.5 text-label-3 transition-colors hover:border-stroke hover:text-label-1"
+                                                className="hit inline-flex items-center gap-1 rounded-full border border-[var(--ds-border-divider)] px-2.5 py-0.5 text-[var(--ds-text-muted)] transition-colors hover:border-[var(--ds-border)] hover:text-[var(--ds-text-primary)]"
                                             >
                                                 <Clock className="size-3" aria-hidden />
                                                 <span>{readingStats.minutes} min</span>
@@ -1357,7 +1360,7 @@ export function CmsEditor() {
                                             </button>
                                         </div>
                                         {form.cover_image && (
-                                            <div className="relative mt-2 overflow-hidden rounded-xl border border-hairline bg-fill-1">
+                                            <div className="relative mt-2 overflow-hidden rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]">
                                                 <img
                                                     src={form.cover_image}
                                                     alt={form.cover_alt || ''}
@@ -1374,55 +1377,55 @@ export function CmsEditor() {
                     {viewMode === 'preview' && (
                         <div className="chat-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
                             <div className="mx-auto max-w-[780px] px-4 py-6 sm:px-10 sm:py-8">
-                                <div className="flex flex-wrap items-center gap-2 font-mono text-xs uppercase tracking-wider text-primary">
+                                <div className="flex flex-wrap items-center gap-2 font-mono text-xs uppercase tracking-wider text-[var(--ds-brand)]">
                                     <span>
                                         {form.section === 'aide'
                                             ? `Étape #${form.sort_order || 1}${form.category ? ` · ${form.category}` : ''}`
                                             : (form.category || sectionMeta.label)}
                                     </span>
                                     {form.featured && (
-                                        <span className="rounded-full bg-primary/12 px-2 py-0.5 text-[10px] font-semibold">
+                                        <span className="rounded-full bg-[var(--ds-brand)]/12 px-2 py-0.5 text-[12px] font-semibold">
                                             {form.section === 'nouveautes' ? 'Version majeure' : 'À la une'}
                                         </span>
                                     )}
-                                    {form.published_date && <span className="text-label-3">· {longDay(form.published_date) || form.published_date}</span>}
-                                    <span className="text-label-3">· {readingStats.minutes} min de lecture</span>
+                                    {form.published_date && <span className="text-[var(--ds-text-muted)]">· {longDay(form.published_date) || form.published_date}</span>}
+                                    <span className="text-[var(--ds-text-muted)]">· {readingStats.minutes} min de lecture</span>
                                 </div>
-                                <h1 className="mt-2 font-editorial text-3xl font-medium tracking-tight text-label-1 sm:text-4xl">
+                                <h1 className="mt-2 font-editorial text-3xl font-medium tracking-tight text-[var(--ds-text-primary)] sm:text-4xl">
                                     {form.title || 'Sans titre'}
                                 </h1>
                                 {form.description && (
-                                    <p className="mt-3 text-base leading-7 text-label-2">{form.description}</p>
+                                    <p className="mt-3 text-base leading-7 text-[var(--ds-text-secondary)]">{form.description}</p>
                                 )}
                                 {form.author_name && form.section !== 'nouveautes' && (
-                                    <div className="mt-4 flex items-center gap-2.5 text-xs text-label-2">
-                                        <span className="grid size-7 place-items-center rounded-full bg-primary/12 font-semibold text-primary">
+                                    <div className="mt-4 flex items-center gap-2.5 text-xs text-[var(--ds-text-secondary)]">
+                                        <span className="grid size-7 place-items-center rounded-full bg-[var(--ds-brand)]/12 font-semibold text-[var(--ds-brand)]">
                                             {form.author_name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}
                                         </span>
-                                        <span className="font-medium text-label-1">{form.author_name}</span>
-                                        {form.author_role && <span className="text-label-3">· {form.author_role}</span>}
+                                        <span className="font-medium text-[var(--ds-text-primary)]">{form.author_name}</span>
+                                        {form.author_role && <span className="text-[var(--ds-text-muted)]">· {form.author_role}</span>}
                                     </div>
                                 )}
                                 {form.cover_image && (
-                                    <figure className="mt-6 overflow-hidden rounded-2xl border border-hairline bg-surface-2">
+                                    <figure className="mt-6 overflow-hidden rounded-2xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-2)]">
                                         <img
                                             src={form.cover_image}
                                             alt={form.cover_alt || form.title}
                                             className="aspect-video w-full object-cover"
                                         />
                                         {form.cover_alt && (
-                                            <figcaption className="border-t border-hairline bg-surface px-4 py-2 text-center text-xs text-label-3">
+                                            <figcaption className="border-t border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-4 py-2 text-center text-xs text-[var(--ds-text-muted)]">
                                                 {form.cover_alt}
                                             </figcaption>
                                         )}
                                     </figure>
                                 )}
-                                <hr className="my-6 border-hairline" />
+                                <hr className="my-6 border-[var(--ds-border-divider)]" />
                                 <div className="prose-editorial min-w-0">
                                     <ChatMarkdown text={form.content || ''} scope={`cms-preview-${form.id}`} localImages={false} />
                                 </div>
                                 {parsedTags.length > 0 && (
-                                    <div className="mt-8 flex flex-wrap gap-1.5 border-t border-hairline pt-5">
+                                    <div className="mt-8 flex flex-wrap gap-1.5 border-t border-[var(--ds-border-divider)] pt-5">
                                         {parsedTags.map((tag) => (
                                             <Badge key={tag} variant="outline">#{tag}</Badge>
                                         ))}
@@ -1451,11 +1454,11 @@ export function CmsEditor() {
 
             {/* RIGHT DOCKED DRAWER: Métadonnées & SEO OR Assistant rédactionnel IA */}
             {sideTab === 'meta' && (
-                <aside className="flex min-h-0 w-full shrink-0 flex-col border-l border-hairline bg-surface md:w-[380px]" data-testid="cms-seo-drawer">
-                    <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-hairline px-4">
+                <aside className="flex min-h-0 w-full shrink-0 flex-col border-l border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] md:w-[380px]" data-testid="cms-seo-drawer">
+                    <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--ds-border-divider)] px-4">
                         <div className="flex min-w-0 items-center gap-2">
-                            <SlidersHorizontal className="size-4 shrink-0 text-label-2" aria-hidden />
-                            <h2 className="truncate text-sm font-semibold text-label-1">Métadonnées & SEO</h2>
+                            <SlidersHorizontal className="size-4 shrink-0 text-[var(--ds-text-secondary)]" aria-hidden />
+                            <h2 className="truncate text-sm font-semibold text-[var(--ds-text-primary)]">Métadonnées & SEO</h2>
                         </div>
                         <IconButton size="sm" label="Fermer le panneau" onClick={() => setSideTab(null)}>
                             <X />
@@ -1464,29 +1467,29 @@ export function CmsEditor() {
 
                     <div className="chat-scroll grid min-h-0 flex-1 content-start gap-4 overflow-y-auto p-4">
                         {/* Reading stats pill */}
-                        <div className="flex items-center justify-between rounded-lg border border-hairline bg-fill-1/60 px-3 py-2 text-xs text-label-2">
+                        <div className="flex items-center justify-between rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/60 px-3 py-2 text-xs text-[var(--ds-text-secondary)]">
                             <span className="inline-flex items-center gap-1.5">
-                                <Clock className="size-3.5 text-label-3" aria-hidden />
+                                <Clock className="size-3.5 text-[var(--ds-text-muted)]" aria-hidden />
                                 {readingStats.minutes} min de lecture
                             </span>
-                            <span className="font-mono text-label-3">{readingStats.words} mots</span>
+                            <span className="font-mono text-[var(--ds-text-muted)]">{readingStats.words} mots</span>
                         </div>
 
                         {/* Cover image uploader */}
                         <div className="grid gap-2">
                             <Label>{editorialCfg.coverLabel}</Label>
                             {form.cover_image ? (
-                                <div className="relative overflow-hidden rounded-xl border border-hairline bg-fill-1">
+                                <div className="relative overflow-hidden rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]">
                                     <img
                                         src={form.cover_image}
                                         alt={form.cover_alt || ''}
                                         className="aspect-video w-full object-cover"
                                     />
-                                    <div className="flex items-center justify-between gap-2 border-t border-hairline bg-surface px-2.5 py-1.5">
+                                    <div className="flex items-center justify-between gap-2 border-t border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-2.5 py-1.5">
                                         <Button type="button" size="xs" variant="ghost" busy={uploadingCover} onClick={() => coverInputRef.current?.click()}>
                                             <Upload aria-hidden />Remplacer
                                         </Button>
-                                        <Button type="button" size="xs" variant="ghost" className="text-destructive" onClick={() => patchField('cover_image', '')}>
+                                        <Button type="button" size="xs" variant="ghost" className="text-[var(--ds-danger)]" onClick={() => patchField('cover_image', '')}>
                                             Retirer
                                         </Button>
                                     </div>
@@ -1496,11 +1499,11 @@ export function CmsEditor() {
                                     type="button"
                                     disabled={uploadingCover}
                                     onClick={() => coverInputRef.current?.click()}
-                                    className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-stroke bg-fill-1/40 px-4 py-5 text-center text-xs text-label-2 transition-colors hover:border-primary/50 hover:bg-fill-1"
+                                    className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)]/40 px-4 py-5 text-center text-xs text-[var(--ds-text-secondary)] transition-colors hover:border-[var(--ds-brand)]/50 hover:bg-[var(--ds-fill-ghost-hover)]"
                                 >
-                                    {uploadingCover ? <Loader2 className="size-4 animate-spin text-primary" /> : <ImageIcon className="size-5 text-label-3" />}
-                                    <span className="font-medium text-label-1">Téléverser une image 16:9</span>
-                                    <span className="text-[11px] text-label-3">PNG, JPEG ou WebP · 1200×630 recommandé</span>
+                                    {uploadingCover ? <Loader2 className="size-4 animate-spin text-[var(--ds-brand)]" /> : <ImageIcon className="size-5 text-[var(--ds-text-muted)]" />}
+                                    <span className="font-medium text-[var(--ds-text-primary)]">Téléverser une image 16:9</span>
+                                    <span className="text-[12px] text-[var(--ds-text-muted)]">PNG, JPEG ou WebP · 1200×630 recommandé</span>
                                 </button>
                             )}
                             <Input
@@ -1573,7 +1576,7 @@ export function CmsEditor() {
                             {parsedTags.length > 0 && (
                                 <div className="flex flex-wrap gap-1">
                                     {parsedTags.map((t) => (
-                                        <span key={t} className="rounded-md bg-fill-2 px-1.5 py-0.5 text-[11px] text-label-2">#{t}</span>
+                                        <span key={t} className="rounded-md bg-[var(--ds-fill-nav-active)] px-1.5 py-0.5 text-[12px] text-[var(--ds-text-secondary)]">#{t}</span>
                                     ))}
                                 </div>
                             )}
@@ -1611,18 +1614,18 @@ export function CmsEditor() {
                             className={cn(
                                 'flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left text-xs transition-colors',
                                 form.featured
-                                    ? 'border-primary/50 bg-primary/8 text-label-1'
-                                    : 'border-hairline bg-surface text-label-2 hover:bg-fill-1',
+                                    ? 'border-[var(--ds-brand)]/50 bg-[var(--ds-brand)]/8 text-[var(--ds-text-primary)]'
+                                    : 'border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)]',
                             )}
                         >
                             <span className="flex items-center gap-2">
-                                <Star className={cn('size-4', form.featured ? 'fill-primary text-primary' : 'text-label-3')} aria-hidden />
+                                <Star className={cn('size-4', form.featured ? 'fill-[var(--ds-brand)] text-[var(--ds-brand)]' : 'text-[var(--ds-text-muted)]')} aria-hidden />
                                 <span>
-                                    <strong className="block font-medium text-label-1">{editorialCfg.featuredTitle}</strong>
-                                    <span className="text-[11px] text-label-3">{editorialCfg.featuredDesc}</span>
+                                    <strong className="block font-medium text-[var(--ds-text-primary)]">{editorialCfg.featuredTitle}</strong>
+                                    <span className="text-[12px] text-[var(--ds-text-muted)]">{editorialCfg.featuredDesc}</span>
                                 </span>
                             </span>
-                            <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold', form.featured ? 'bg-[var(--ds-brand)] text-[var(--ds-on-brand)]' : 'bg-fill-2 text-label-3')}>
+                            <span className={cn('rounded-full px-2 py-0.5 text-[12px] font-semibold', form.featured ? 'bg-[var(--ds-brand)] text-[var(--ds-on-brand)]' : 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-muted)]')}>
                                 {form.featured ? 'Actif' : 'Non'}
                             </span>
                         </button>
@@ -1663,15 +1666,15 @@ export function CmsEditor() {
                         </div>
 
                         {/* Modern SEO & Live Google SERP Preview */}
-                        <div className="grid gap-3 border-t border-hairline pt-4">
-                            <p className="text-xs font-semibold uppercase tracking-wider text-label-3">Référencement (SEO & OpenGraph)</p>
+                        <div className="grid gap-3 border-t border-[var(--ds-border-divider)] pt-4">
+                            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ds-text-muted)]">Référencement (SEO & OpenGraph)</p>
 
                             <div className="grid gap-1.5">
                                 <div className="flex items-center justify-between">
                                     <Label htmlFor="cms-meta-slug">Slug URL</Label>
                                     <button
                                         type="button"
-                                        className="text-xs text-primary hover:underline"
+                                        className="text-xs text-[var(--ds-brand)] hover:underline"
                                         onClick={() => patchField('slug', slugify(form.title))}
                                     >
                                         Depuis le titre
@@ -1688,7 +1691,7 @@ export function CmsEditor() {
                             <div className="grid gap-1.5">
                                 <div className="flex items-center justify-between">
                                     <Label htmlFor="cms-meta-seo-title">Titre SEO</Label>
-                                    <span className={cn('font-mono text-[11px]', effectiveSeoTitle.length > 65 ? 'text-warning' : 'text-label-3')}>
+                                    <span className={cn('font-mono text-[12px]', effectiveSeoTitle.length > 65 ? 'text-[var(--ds-yellow)]' : 'text-[var(--ds-text-muted)]')}>
                                         {effectiveSeoTitle.length}/60
                                     </span>
                                 </div>
@@ -1705,7 +1708,7 @@ export function CmsEditor() {
                             <div className="grid gap-1.5">
                                 <div className="flex items-center justify-between">
                                     <Label htmlFor="cms-meta-desc">Méta-description</Label>
-                                    <span className={cn('font-mono text-[11px]', form.description.length > 165 ? 'text-warning' : 'text-label-3')}>
+                                    <span className={cn('font-mono text-[12px]', form.description.length > 165 ? 'text-[var(--ds-yellow)]' : 'text-[var(--ds-text-muted)]')}>
                                         {form.description.length}/160
                                     </span>
                                 </div>
@@ -1731,26 +1734,26 @@ export function CmsEditor() {
                             </div>
 
                             {/* Live Google SERP Preview */}
-                            <div className="grid gap-1 rounded-xl border border-hairline bg-fill-1/50 p-3">
-                                <span className="text-[10px] font-medium uppercase tracking-wider text-label-3">Aperçu Google</span>
-                                <span className="truncate font-mono text-[11px] text-label-3">
+                            <div className="grid gap-1 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/50 p-3">
+                                <span className="text-[12px] font-medium uppercase tracking-wider text-[var(--ds-text-muted)]">Aperçu Google</span>
+                                <span className="truncate font-mono text-[12px] text-[var(--ds-text-muted)]">
                                     {window.location.host}{previewPath}
                                 </span>
-                                <span className="line-clamp-1 text-sm font-medium text-primary">
+                                <span className="line-clamp-1 text-sm font-medium text-[var(--ds-brand)]">
                                     {effectiveSeoTitle} · DemoBox
                                 </span>
-                                <span className="line-clamp-2 text-xs leading-relaxed text-label-2">
+                                <span className="line-clamp-2 text-xs leading-relaxed text-[var(--ds-text-secondary)]">
                                     {form.description || 'Ajoutez une méta-description claire (130 à 160 caractères) pour maximiser le taux de clic.'}
                                 </span>
                             </div>
                         </div>
 
-                        <div className="border-t border-hairline pt-4">
+                        <div className="border-t border-[var(--ds-border-divider)] pt-4">
                             <Button
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                className="w-full text-destructive"
+                                className="w-full text-[var(--ds-danger)]"
                                 onClick={() => setDeleteOpen(true)}
                             >
                                 <Trash2 aria-hidden />Supprimer l’article
@@ -1761,11 +1764,11 @@ export function CmsEditor() {
             )}
 
             {sideTab === 'ai' && (
-                <aside className="flex min-h-0 w-full shrink-0 flex-col border-l border-hairline bg-surface md:w-[380px]" data-testid="cms-ai-drawer">
-                    <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-hairline px-4">
+                <aside className="flex min-h-0 w-full shrink-0 flex-col border-l border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] md:w-[380px]" data-testid="cms-ai-drawer">
+                    <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--ds-border-divider)] px-4">
                         <div className="flex min-w-0 items-center gap-2">
-                            <Sparkles className="size-4 shrink-0 text-primary" aria-hidden />
-                            <h2 className="truncate text-sm font-semibold text-label-1">Assistant rédactionnel IA</h2>
+                            <Sparkles className="size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
+                            <h2 className="truncate text-sm font-semibold text-[var(--ds-text-primary)]">Assistant rédactionnel IA</h2>
                         </div>
                         <IconButton size="sm" label="Fermer le panneau" onClick={() => setSideTab(null)}>
                             <X />
@@ -1773,7 +1776,7 @@ export function CmsEditor() {
                     </div>
 
                     <div className="chat-scroll grid min-h-0 flex-1 content-start gap-4 overflow-y-auto p-4">
-                        <p className="text-xs leading-relaxed text-label-2">
+                        <p className="text-xs leading-relaxed text-[var(--ds-text-secondary)]">
                             Générez un article complet, restructurez en étapes ou enrichissez le contenu. Vous pouvez aussi sélectionner un passage dans l’éditeur pour le réécrire en direct.
                         </p>
 
@@ -1784,15 +1787,15 @@ export function CmsEditor() {
                                     type="button"
                                     disabled={aiBusy}
                                     onClick={() => runDocumentAi(preset.prompt)}
-                                    className="flex items-center justify-between gap-2 rounded-lg border border-hairline px-3 py-2 text-left text-xs font-medium text-label-1 transition-colors hover:border-primary/40 hover:bg-fill-1 disabled:opacity-50"
+                                    className="flex items-center justify-between gap-2 rounded-lg border border-[var(--ds-border-divider)] px-3 py-2 text-left text-xs font-medium text-[var(--ds-text-primary)] transition-colors hover:border-[var(--ds-brand)]/40 hover:bg-[var(--ds-fill-ghost-hover)] disabled:opacity-50"
                                 >
                                     <span>{preset.label}</span>
-                                    <Sparkles className="size-3.5 shrink-0 text-primary" aria-hidden />
+                                    <Sparkles className="size-3.5 shrink-0 text-[var(--ds-brand)]" aria-hidden />
                                 </button>
                             ))}
                         </div>
 
-                        <div className="grid gap-2 border-t border-hairline pt-3">
+                        <div className="grid gap-2 border-t border-[var(--ds-border-divider)] pt-3">
                             <Label htmlFor="cms-ai-custom">Instruction personnalisée</Label>
                             <Textarea
                                 id="cms-ai-custom"
@@ -1852,7 +1855,7 @@ export function CmsEditor() {
 
             <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
                 <DialogContent title="Supprimer cet article ?" className="max-w-md">
-                    <p className="text-sm text-label-2">
+                    <p className="text-sm text-[var(--ds-text-secondary)]">
                         « {form.title || 'Sans titre'} » sera retiré définitivement du CMS et du site vitrine.
                     </p>
                     <div className="mt-4 flex justify-end gap-2">

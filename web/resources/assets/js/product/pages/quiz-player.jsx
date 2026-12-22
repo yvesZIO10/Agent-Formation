@@ -101,13 +101,13 @@ function Answer({ question, value, onChange }) {
         : option);
     return (
         <fieldset className="grid gap-2">
-            <legend className="mb-2 text-xs text-label-2">{multiple ? __('Tick every right answer.') : __('Tick the right answer.')}</legend>
+            <legend className="mb-2 text-xs text-[var(--ds-text-secondary)]">{multiple ? __('Tick every right answer.') : __('Tick the right answer.')}</legend>
             {options.map(([option, label]) => (
                 <label
                     key={String(option)}
                     className={cn(
                         'flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 text-sm transition-colors duration-150',
-                        ticked(option) ? 'border-primary bg-primary/5' : 'border-stroke hover:bg-fill-1',
+                        ticked(option) ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/5' : 'border-[var(--ds-border)] hover:bg-[var(--ds-fill-ghost-hover)]',
                     )}
                 >
                     {multiple
@@ -138,16 +138,16 @@ function Correction({ result }) {
     return (
         <ol className="grid gap-3" data-testid="quiz-correction">
             {result.correction.map((q, i) => (
-                <li key={q.id} className="grid gap-1.5 rounded-lg border border-stroke px-4 py-3 text-sm">
-                    <p className="flex items-start gap-2 font-medium text-label-1">
+                <li key={q.id} className="grid gap-1.5 rounded-lg border border-[var(--ds-border)] px-4 py-3 text-sm">
+                    <p className="flex items-start gap-2 font-medium text-[var(--ds-text-primary)]">
                         {q.right
-                            ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-label={__('Right')} />
-                            : <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" aria-label={__('Wrong')} />}
+                            ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[var(--ds-green)]" aria-label={__('Right')} />
+                            : <XCircle className="mt-0.5 size-4 shrink-0 text-[var(--ds-danger)]" aria-label={__('Wrong')} />}
                         <span className="min-w-0 break-words">{i + 1}. {q.prompt}</span>
                     </p>
-                    <p className="pl-6 text-label-2">{__('Your answer: :answer', { answer: said(q, q.given) })}</p>
-                    {!q.right && <p className="pl-6 text-label-1">{__('Right answer: :answer', { answer: said(q, q.type === 'single' || q.type === 'true_false' ? q.answers[0] : q.answers) })}</p>}
-                    {q.explanation && <p className="pl-6 text-label-3">{q.explanation}</p>}
+                    <p className="pl-6 text-[var(--ds-text-secondary)]">{__('Your answer: :answer', { answer: said(q, q.given) })}</p>
+                    {!q.right && <p className="pl-6 text-[var(--ds-text-primary)]">{__('Right answer: :answer', { answer: said(q, q.type === 'single' || q.type === 'true_false' ? q.answers[0] : q.answers) })}</p>}
+                    {q.explanation && <p className="pl-6 text-[var(--ds-text-muted)]">{q.explanation}</p>}
                 </li>
             ))}
         </ol>
@@ -209,19 +209,19 @@ export function QuizPlayer({ quizOf, lessonId }) {
         const question = questions[at];
         const last = at === questions.length - 1;
         return (
-            <div className="grid gap-5 rounded-xl border border-stroke px-5 py-5" data-testid="quiz-attempt">
-                <div className="flex items-center gap-3 text-sm text-label-2">
+            <div className="grid gap-5 rounded-xl border border-[var(--ds-border)] px-5 py-5" data-testid="quiz-attempt">
+                <div className="flex items-center gap-3 text-sm text-[var(--ds-text-secondary)]">
                     <span>{__('Question :n of :count', { n: at + 1, count: questions.length })}</span>
                     {left !== null && (
-                        <span className={cn('ml-auto flex items-center gap-1 tabular-nums', left <= 30 && 'font-medium text-destructive')} role="timer" aria-label={__('Time left')}>
+                        <span className={cn('ml-auto flex items-center gap-1 tabular-nums', left <= 30 && 'font-medium text-[var(--ds-danger)]')} role="timer" aria-label={__('Time left')}>
                             <Clock className="size-4" aria-hidden />{clock(left)}
                         </span>
                     )}
                 </div>
-                <div className="h-1 overflow-hidden rounded-full bg-fill-2" aria-hidden>
-                    <div className="h-full bg-primary transition-[width] duration-200" style={{ width: `${((at + 1) / questions.length) * 100}%` }} />
+                <div className="h-1 overflow-hidden rounded-full bg-[var(--ds-fill-nav-active)]" aria-hidden>
+                    <div className="h-full bg-[var(--ds-brand)] transition-[width] duration-200" style={{ width: `${((at + 1) / questions.length) * 100}%` }} />
                 </div>
-                <p className="whitespace-pre-line break-words text-base font-medium text-label-1">{question.prompt}</p>
+                <p className="whitespace-pre-line break-words text-base font-medium text-[var(--ds-text-primary)]">{question.prompt}</p>
                 <Answer key={question.id} question={question} value={answers[question.id]} onChange={(value) => setAnswers((now) => ({ ...now, [question.id]: value }))} />
                 <div className="flex flex-wrap items-center gap-2">
                     <Button variant="outline" disabled={at === 0} onClick={() => setAt(at - 1)}><ArrowLeft />{__('Previous')}</Button>
@@ -237,14 +237,14 @@ export function QuizPlayer({ quizOf, lessonId }) {
     const noneLeft = state.attempts_left === 0;
     return (
         <div className="grid gap-4" data-testid="quiz">
-            <div className="grid gap-3 rounded-xl border border-stroke px-5 py-5">
+            <div className="grid gap-3 rounded-xl border border-[var(--ds-border)] px-5 py-5">
                 {result
                     ? (
                         <div className="flex items-center gap-3" data-testid="quiz-result">
-                            {result.passed ? <CheckCircle2 className="size-8 text-success" aria-hidden /> : <XCircle className="size-8 text-destructive" aria-hidden />}
+                            {result.passed ? <CheckCircle2 className="size-8 text-[var(--ds-green)]" aria-hidden /> : <XCircle className="size-8 text-[var(--ds-danger)]" aria-hidden />}
                             <div>
                                 <p className="text-lg font-semibold">{result.passed ? __('Quiz passed') : __('Quiz not passed')} · {result.score_percent} %</p>
-                                <p className="text-sm text-label-2">
+                                <p className="text-sm text-[var(--ds-text-secondary)]">
                                     {result.late ? __('Handed in after the clock: the answers were not counted.') : __('Pass mark: :percent %', { percent: state.pass_percent })}
                                 </p>
                             </div>
@@ -252,24 +252,24 @@ export function QuizPlayer({ quizOf, lessonId }) {
                     )
                     : (
                         <div className="grid gap-1">
-                            <p className="flex items-center gap-2 font-medium"><ListChecks className="size-4 text-primary" aria-hidden />{state.questions_count === 1 ? __('1 question') : __(':count questions', { count: state.questions_count })}</p>
-                            <p className="text-sm text-label-2">
+                            <p className="flex items-center gap-2 font-medium"><ListChecks className="size-4 text-[var(--ds-brand)]" aria-hidden />{state.questions_count === 1 ? __('1 question') : __(':count questions', { count: state.questions_count })}</p>
+                            <p className="text-sm text-[var(--ds-text-secondary)]">
                                 {__('Passed at :percent %', { percent: state.pass_percent })}
                                 {state.time_limit_s ? ` · ${__(':minutes min', { minutes: Math.round(state.time_limit_s / 60) })}` : ''}
                                 {state.attempts_max ? ' · ' + (state.attempts_max === 1 ? __('1 attempt') : __(':count attempts', { count: state.attempts_max })) : ''}
                             </p>
                         </div>
                     )}
-                {state.passed && !result?.passed && <p className="text-sm text-success">{__('You already passed this quiz.')}</p>}
+                {state.passed && !result?.passed && <p className="text-sm text-[var(--ds-green)]">{__('You already passed this quiz.')}</p>}
                 {state.attempts_left !== null && state.attempts_used > 0 && (
-                    <p className="text-sm text-label-2">{noneLeft ? __('No attempt left.') : state.attempts_left === 1 ? __('1 attempt left') : __(':count attempts left', { count: state.attempts_left })}</p>
+                    <p className="text-sm text-[var(--ds-text-secondary)]">{noneLeft ? __('No attempt left.') : state.attempts_left === 1 ? __('1 attempt left') : __(':count attempts left', { count: state.attempts_left })}</p>
                 )}
                 {!noneLeft && state.questions_count > 0 && (
                     <Button className="justify-self-start" busy={busy} onClick={begin} data-testid="quiz-start">
                         {result ? <><RotateCcw />{__('New attempt')}</> : __('Start the quiz')}
                     </Button>
                 )}
-                {state.time_limit_s && !result ? <p className="text-xs text-label-3">{__('The clock starts with the first question; at the end, the answers are handed in by themselves.')}</p> : null}
+                {state.time_limit_s && !result ? <p className="text-xs text-[var(--ds-text-muted)]">{__('The clock starts with the first question; at the end, the answers are handed in by themselves.')}</p> : null}
             </div>
             {result?.correction && <Correction result={result} />}
         </div>

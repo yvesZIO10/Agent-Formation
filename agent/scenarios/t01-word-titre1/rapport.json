@@ -1,0 +1,24 @@
+{
+  "statut": "TERMINÉ",
+  "secondes": 19.1463983,
+  "etapes_brutes": 3,
+  "etapes": 3,
+  "controle_fichier": true,
+  "criteres_refuses": [],
+  "usage": {
+    "entree": 13238,
+    "sortie": 920,
+    "cache_lu": 7334,
+    "cache_ecrit": 14798,
+    "appels": 4
+  },
+  "usage_juge": {
+    "entree": 13153,
+    "sortie": 908,
+    "cache_lu": 0,
+    "cache_ecrit": 0,
+    "appels": 4
+  },
+  "cout_usd": 0.0759071,
+  "guide": "scenarios\\t01-word-titre1\\guide.json"
+}

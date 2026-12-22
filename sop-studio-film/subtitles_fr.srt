@@ -1,0 +1,31 @@
+1
+00:00:00,300 --> 00:00:04,350
+40 pages, 3 versions, et personne ne sait laquelle est la bonne.
+
+2
+00:00:04,400 --> 00:00:08,250
+Alors chacun demande à son voisin, et chacun fait à sa façon.
+
+3
+00:00:08,450 --> 00:00:09,950
+Déposez votre document.
+
+4
+00:00:10,000 --> 00:00:12,850
+L'agent en tire les étapes, et qui fait quoi.
+
+5
+00:00:13,400 --> 00:00:17,650
+Vous corrigez à plusieurs, en direct, commentaire par commentaire.
+
+6
+00:00:17,700 --> 00:00:21,425
+Vous publiez : c'est la version 2, et tout le monde lit la même.
+
+7
+00:00:21,500 --> 00:00:27,250
+Et de cette procédure, il fait un guide PDF, un logigramme, ou un tuto filmé.
+
+8
+00:00:27,300 --> 00:00:31,233
+Une question ? L'assistant répond, avec l'étape exacte.

@@ -1,0 +1,12 @@
+Agents Live — film de la page produit DemoBox
+
+Polices
+- Inter (variable) — SIL Open Font License 1.1 — copiée de web/node_modules/@fontsource-variable/inter (texte : hero-defilement/fonts/OFL-inter.txt)
+- Source Serif 4 (variable) — SIL Open Font License 1.1 — copiée de web/node_modules/@fontsource-variable/source-serif-4 (texte : hero-defilement/fonts/OFL-source-serif-4.txt)
+- Étiquettes : police monospace du système
+
+Image : moteur de dessin engine.js et lib.js de la landing DemoBox, repris du style Dark Tech Keynote de Lemo-Opuscar ; personnages en traits d'après la grammaire Stick-figure Explainer. Tout est dessiné en code : aucune image, vidéo ni capture de tiers.
+
+Voix : Microsoft Edge neural voice fr-FR-YvesNeural, via edge-tts (outil core/tts/tts_zh.py de Lemo-Opuscar). Service en ligne de Microsoft : vérifier ses conditions avant un usage commercial.
+Vérification de la voix et minutage des mots : faster-whisper (modèle « small », licence MIT), via core/tts/asr_check.py.
+Bruitages : synthèse procédurale avec core/audio/sfx.py de Lemo-Opuscar et mix.py ; aucun échantillon de tiers. Pas de musique.

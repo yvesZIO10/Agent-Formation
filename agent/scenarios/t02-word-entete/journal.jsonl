@@ -1,0 +1,5 @@
+{"actions":[["screenshot",{}]],"stop":"tool_use","tour":0}
+{"actions":[["double_click",{"coordinate":[948,300]}],["wait",{"duration":1}],["type",{"text":"Confidentiel"}],["screenshot",{}]],"stop":"tool_use","tour":1}
+{"actions":[["key",{"text":"ctrl+s"}],["wait",{"duration":2}],["screenshot",{}]],"stop":"tool_use","tour":2}
+{"actions":[],"stop":"end_turn","tour":3}
+{"reponse_finale":"Le mot « Confidentiel » apparaît dans l'en-tête du document et la barre de titre affiche « Enregistré » après Ctrl+S.\n\nTERMINÉ"}

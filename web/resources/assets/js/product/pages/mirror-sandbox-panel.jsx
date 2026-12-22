@@ -184,15 +184,15 @@ export function MirrorSandboxPanel({ base, courseId, lessonId, maxSeconds = 600,
             <Card className="grid min-w-0 gap-4 p-5 sm:p-6" data-testid="mirror-n2-launch-card">
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                        <Globe className="size-5 shrink-0 text-primary" aria-hidden />
-                        <h3 className="text-base font-semibold text-label-1">{__('Live Sandbox (Level 2)')}</h3>
+                        <Globe className="size-5 shrink-0 text-[var(--ds-brand)]" aria-hidden />
+                        <h3 className="text-base font-semibold text-[var(--ds-text-primary)]">{__('Live Sandbox (Level 2)')}</h3>
                     </div>
                     <Badge variant="outline">
                         <Clock className="mr-1 size-3" aria-hidden />
                         {__('Max :min min', { min: Math.round(maxSeconds / 60) })}
                     </Badge>
                 </div>
-                <p className="text-sm text-label-2">
+                <p className="text-sm text-[var(--ds-text-secondary)]">
                     {__('Practice directly inside an isolated, ephemeral cloud browser session. Each step is verified automatically against the live screen, and the session closes automatically after 10 minutes.')}
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
@@ -266,10 +266,10 @@ export function MirrorSandboxPanel({ base, courseId, lessonId, maxSeconds = 600,
 
             {doneSummary ? (
                 <Alert variant="success" data-testid="mirror-n2-completed">
-                    <CheckCircle2 className="size-4 text-success" aria-hidden />
+                    <CheckCircle2 className="size-4 text-[var(--ds-green)]" aria-hidden />
                     <div className="grid gap-1">
-                        <p className="font-medium text-label-1">{__('Live sandbox validated!')}</p>
-                        <p className="text-xs text-label-2">
+                        <p className="font-medium text-[var(--ds-text-primary)]">{__('Live sandbox validated!')}</p>
+                        <p className="text-xs text-[var(--ds-text-secondary)]">
                             {__('Your progress is recorded and the ephemeral browser session has been closed.')}
                         </p>
                     </div>
@@ -278,11 +278,11 @@ export function MirrorSandboxPanel({ base, courseId, lessonId, maxSeconds = 600,
                 <>
                     {currentStep && (
                         <Card className="grid min-w-0 gap-1 p-3.5">
-                            <p className="text-sm font-medium text-label-1" data-testid="mirror-n2-instruction">
+                            <p className="text-sm font-medium text-[var(--ds-text-primary)]" data-testid="mirror-n2-instruction">
                                 {currentStep.instruction}
                             </p>
                             {feedback && (
-                                <p className={cn('text-xs font-medium', feedback.ok ? 'text-success' : 'text-warning')} role="status">
+                                <p className={cn('text-xs font-medium', feedback.ok ? 'text-[var(--ds-green)]' : 'text-[var(--ds-yellow)]')} role="status">
                                     {feedback.text}
                                 </p>
                             )}
@@ -293,7 +293,7 @@ export function MirrorSandboxPanel({ base, courseId, lessonId, maxSeconds = 600,
                         ref={stageRef}
                         onClick={handleCanvasClick}
                         className={cn(
-                            'relative w-full max-w-full overflow-hidden rounded-xl border border-hairline bg-fill-1 shadow-xs',
+                            'relative w-full max-w-full overflow-hidden rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]',
                             session.status === 'active' ? 'cursor-crosshair' : 'opacity-70',
                         )}
                         data-testid="mirror-n2-stage"

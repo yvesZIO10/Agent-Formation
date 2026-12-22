@@ -7,7 +7,7 @@ import { Tooltip } from '../../ui/tooltip';
 import { Icon, TaskLinkBubbleIcon } from './Icon';
 
 export const buttonVariants = cva(
-    'inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap font-medium transition-[background-color,color,border-color,opacity] duration-[var(--ds-dur-hover)] disabled:pointer-events-none disabled:opacity-45 [&_svg]:shrink-0',
+    'hit inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap font-medium transition-[background-color,color,border-color,opacity] duration-[var(--ds-dur-hover)] disabled:pointer-events-none disabled:opacity-45 [&_svg]:shrink-0',
     {
         variants: {
             variant: {
@@ -110,10 +110,10 @@ export const IconButton = forwardRef(function IconButton({
     const sizeClasses = isNumericSize
         ? undefined
         : size === 'xs'
-            ? 'size-6 [&_svg]:size-3.5'
+            ? 'size-6 pointer-coarse:size-8 [&_svg]:size-3.5'
             : size === 'sm'
-                ? 'size-7 [&_svg]:size-4'
-                : 'size-8 [&_svg]:size-[17px]';
+                ? 'size-7 pointer-coarse:size-9 [&_svg]:size-4'
+                : 'size-8 pointer-coarse:size-9 [&_svg]:size-[17px]';
 
     const tipSide = typeof tooltip === 'string' && ['top', 'bottom', 'left', 'right'].includes(tooltip) ? tooltip : 'bottom';
     const tipLabel = label || (typeof tooltip === 'string' && !['top', 'bottom', 'left', 'right'].includes(tooltip) ? tooltip : undefined);
@@ -127,7 +127,7 @@ export const IconButton = forwardRef(function IconButton({
                 disabled={disabled}
                 onClick={onClick || onPress}
                 className={cn(
-                    'relative inline-flex shrink-0 items-center justify-center rounded-md transition-[background-color,color] duration-[var(--ds-dur-hover)] disabled:pointer-events-none disabled:opacity-40 [&_svg]:shrink-0',
+                    'hit relative inline-flex shrink-0 items-center justify-center rounded-md transition-[background-color,color] duration-[var(--ds-dur-hover)] disabled:pointer-events-none disabled:opacity-40 [&_svg]:shrink-0',
                     danger
                         ? 'text-[var(--ds-danger)] hover:bg-[var(--ds-danger-bg)]'
                         : active
@@ -142,7 +142,7 @@ export const IconButton = forwardRef(function IconButton({
                 {icon ? <Icon name={icon} size={iconSize ?? 16} /> : children}
                 {typeof badge === 'number' && badge > 0 && (
                     <span
-                        className="absolute right-0.5 top-0.5 inline-flex h-3.5 min-w-3.5 items-center justify-center rounded-full px-1 text-[9.5px] font-semibold leading-none tabular-nums"
+                        className="absolute right-0.5 top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[12px] font-semibold leading-none tabular-nums"
                         style={{
                             backgroundColor: 'var(--ds-blue-dot)',
                             color: 'var(--ds-on-brand)',
@@ -187,7 +187,7 @@ export const SearchBar = forwardRef(function SearchBar({
             )}
             style={{ borderRadius: 'var(--ds-radius-tile)' }}
         >
-            <IconSearch size={15} stroke={1.5} className="shrink-0 text-ds-text-muted" aria-hidden="true" />
+            <IconSearch size={15} stroke={1.5} className="shrink-0 text-[var(--ds-text-muted)]" aria-hidden="true" />
             <input
                 ref={ref}
                 type="search"
@@ -197,7 +197,7 @@ export const SearchBar = forwardRef(function SearchBar({
                 aria-label={ariaLabel || placeholder}
                 autoFocus={autoFocus}
                 className={cn(
-                    'h-full w-0 min-w-0 flex-1 bg-transparent text-[13.5px] text-ds-text placeholder:text-ds-text-muted focus:outline-none',
+                    'h-full w-0 min-w-0 flex-1 bg-transparent text-[13.5px] text-[var(--ds-text-primary)] placeholder:text-[var(--ds-text-muted)] focus:outline-none',
                     inputClassName,
                 )}
                 {...rest}
@@ -238,10 +238,10 @@ export function PillTabs({ items = [], value, onChange, ariaLabel, className }) 
                         data-testid={it.testId}
                         onClick={() => onChange?.(id)}
                         className={cn(
-                            'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[13.5px] transition-colors duration-[var(--ds-dur-hover)]',
+                            'inline-flex hit h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[13.5px] transition-colors duration-[var(--ds-dur-hover)]',
                             active
-                                ? 'bg-[var(--ds-fill-ghost-selected)] font-medium text-ds-text'
-                                : 'font-normal text-ds-text-secondary hover:bg-[var(--ds-fill-ghost-hover)] hover:text-ds-text',
+                                ? 'bg-[var(--ds-fill-ghost-selected)] font-medium text-[var(--ds-text-primary)]'
+                                : 'font-normal text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
                         )}
                     >
                         <span>{it.label}</span>
@@ -249,7 +249,7 @@ export function PillTabs({ items = [], value, onChange, ariaLabel, className }) 
                             <span
                                 className={cn(
                                     'text-xs tabular-nums',
-                                    it.tone === 'accent' && it.count > 0 ? 'font-medium text-ds-brand' : 'text-ds-text-muted',
+                                    it.tone === 'accent' && it.count > 0 ? 'font-medium text-[var(--ds-brand)]' : 'text-[var(--ds-text-muted)]',
                                 )}
                             >
                                 {it.count}
@@ -291,8 +291,8 @@ export function SegmentedControl({ items = [], value, onChange, iconOnly = false
                         onClick={() => onChange?.(id)}
                         className={cn(
                             'inline-flex items-center justify-center gap-1.5 transition-colors duration-[var(--ds-dur-hover)]',
-                            iconOnly ? 'h-6 w-[26px] px-0' : 'h-[26px] px-2.5 text-[12.5px]',
-                            active ? 'font-medium text-ds-text' : 'font-normal text-ds-text-secondary hover:text-ds-text',
+                            iconOnly ? 'hit h-6 w-[26px] px-0' : 'h-[26px] px-2.5 text-[12.5px]',
+                            active ? 'font-medium text-[var(--ds-text-primary)]' : 'font-normal text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                         )}
                         style={{
                             borderRadius: 'var(--ds-radius-xs)',
@@ -360,7 +360,7 @@ export function TintBadge({ tone = 'blue', label, icon, iconComp: IconComp, onPr
                     type="button"
                     onClick={onClear}
                     aria-label={`Retirer ${label || ''}`}
-                    className="grid size-4 shrink-0 place-items-center rounded-[4px] transition-opacity hover:opacity-80"
+                    className="grid hit size-4 shrink-0 place-items-center rounded-[4px] transition-opacity hover:opacity-80"
                 >
                     <IconX size={11} stroke={2} aria-hidden="true" />
                 </button>
@@ -389,7 +389,7 @@ export function Switch({ checked, value, onCheckedChange, onChange, disabled = f
             disabled={disabled}
             onClick={toggle}
             className={cn(
-                'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40',
+                'relative inline-flex hit h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40',
                 className,
             )}
             style={{
@@ -461,7 +461,7 @@ export function RiskBadge({ risk = 'R0', className }) {
 
     return (
         <span
-            className={cn('inline-flex items-center px-[7px] py-0.5 text-[11.5px] font-medium leading-4', className)}
+            className={cn('inline-flex items-center px-[7px] py-0.5 text-[12px] font-medium leading-4', className)}
             style={{
                 borderRadius: 'var(--ds-radius-xs)',
                 backgroundColor: map.bg,

@@ -38,7 +38,7 @@ USER root
 WORKDIR /opt/film-studio
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund --loglevel=error
-COPY SANS-ECRAN.md produire.mjs atelier.mjs livraison.mjs couleurs.mjs concurrence.mjs ./
+COPY SANS-ECRAN.md produire.mjs atelier.mjs livraison.mjs couleurs.mjs concurrence.mjs cout.mjs ./
 # Preserve the original renderer beside the entry point that enforces the runtime memory budget.
 RUN cp /opt/lemo-opuscar/core/render/video.mjs /opt/lemo-opuscar/core/render/video.lemo.mjs
 COPY entree-rendu.mjs /opt/lemo-opuscar/core/render/video.mjs

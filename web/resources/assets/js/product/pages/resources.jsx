@@ -63,7 +63,7 @@ function GuideCover({ article, large = false }) {
     const accent = CATEGORY_ACCENTS[article.category] || CATEGORY_ACCENTS['Méthode & Formation'];
     if (article.cover_image) {
         return (
-            <div className={cn('relative overflow-hidden bg-surface-2', large ? 'aspect-[16/10] lg:aspect-auto lg:h-full' : 'aspect-video')}>
+            <div className={cn('relative overflow-hidden bg-[var(--ds-surface-2)]', large ? 'aspect-[16/10] lg:aspect-auto lg:h-full' : 'aspect-video')}>
                 <img
                     src={article.cover_image}
                     alt={article.cover_alt || article.title}
@@ -87,17 +87,17 @@ function GuideCover({ article, large = false }) {
                 aria-hidden
             />
             <div className="relative flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-current/25 bg-surface/85 px-2.5 py-0.5 font-mono text-[10.5px] font-medium uppercase tracking-wider backdrop-blur-sm">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-current/25 bg-[var(--ds-surface-1)]/85 px-2.5 py-0.5 font-mono text-[12px] font-medium uppercase tracking-wider backdrop-blur-sm">
                     <BookOpen className="size-3" aria-hidden />
                     {article.category || 'Guide'}
                 </span>
                 {article.reading_time > 0 && (
-                    <span className="rounded-full bg-surface/80 px-2 py-0.5 font-mono text-[10.5px] text-label-2 backdrop-blur-sm">
+                    <span className="rounded-full bg-[var(--ds-surface-1)]/80 px-2 py-0.5 font-mono text-[12px] text-[var(--ds-text-secondary)] backdrop-blur-sm">
                         {article.reading_time} min
                     </span>
                 )}
             </div>
-            <p className={cn('relative font-editorial leading-tight text-label-1/90 line-clamp-3', large ? 'text-2xl sm:text-3xl' : 'text-lg sm:text-xl')}>
+            <p className={cn('relative font-editorial leading-tight text-[var(--ds-text-primary)]/90 line-clamp-3', large ? 'text-2xl sm:text-3xl' : 'text-lg sm:text-xl')}>
                 {article.title}
             </p>
         </div>
@@ -122,7 +122,7 @@ function ShareBar({ title, compact = false }) {
         }
     };
 
-    const btnCls = 'inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium text-label-2 transition-colors hover:border-stroke hover:bg-fill-1 hover:text-label-1';
+    const btnCls = 'inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-2.5 text-xs font-medium text-[var(--ds-text-secondary)] transition-colors hover:border-[var(--ds-border)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]';
 
     return (
         <div className="flex flex-wrap items-center gap-1.5">
@@ -134,7 +134,7 @@ function ShareBar({ title, compact = false }) {
                     aria-label="Partager sur LinkedIn"
                     className={btnCls}
                 >
-                    <span className="font-mono text-[11px] font-bold">in</span>
+                    <span className="font-mono text-[12px] font-bold">in</span>
                     {!compact && <span>LinkedIn</span>}
                 </a>
             </Tooltip>
@@ -146,7 +146,7 @@ function ShareBar({ title, compact = false }) {
                     aria-label="Partager sur X"
                     className={btnCls}
                 >
-                    <span className="font-mono text-[11px] font-bold">𝕏</span>
+                    <span className="font-mono text-[12px] font-bold">𝕏</span>
                     {!compact && <span>X</span>}
                 </a>
             </Tooltip>
@@ -164,7 +164,7 @@ function ShareBar({ title, compact = false }) {
             </Tooltip>
             <Tooltip label="Copier le lien" side="top">
                 <button type="button" onClick={copyLink} aria-label="Copier le lien" className={btnCls}>
-                    {copied ? <Check className="size-3.5 text-success" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+                    {copied ? <Check className="size-3.5 text-[var(--ds-green)]" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
                     {!compact && <span>{copied ? 'Copié' : 'Copier'}</span>}
                 </button>
             </Tooltip>
@@ -221,7 +221,7 @@ function TableOfContents({ headings }) {
 
     return (
         <div className={cn(card, 'overflow-hidden')}>
-            <p className={cn(mono, 'flex items-center gap-2 border-b border-hairline bg-surface-2/60 px-5 py-3 text-label-3 dark:border-white/[0.08]')}>
+            <p className={cn(mono, 'flex items-center gap-2 border-b border-[var(--ds-border-divider)] bg-[var(--ds-surface-2)]/60 px-5 py-3 text-[var(--ds-text-muted)] dark:border-white/[0.08]')}>
                 <ListIcon className="size-3.5" aria-hidden />Sommaire
             </p>
             <nav aria-label="Sommaire de l’article" className="py-2">
@@ -236,8 +236,8 @@ function TableOfContents({ headings }) {
                                         'block border-l-2 py-1.5 pr-4 text-[13px] leading-5 transition-colors',
                                         h.level === 3 ? 'pl-7 text-xs' : 'pl-4',
                                         active
-                                            ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/[0.06] font-medium text-label-1'
-                                            : 'border-transparent text-label-2 hover:bg-surface-2/50 hover:text-label-1',
+                                            ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/[0.06] font-medium text-[var(--ds-text-primary)]'
+                                            : 'border-transparent text-[var(--ds-text-secondary)] hover:bg-[var(--ds-surface-2)]/50 hover:text-[var(--ds-text-primary)]',
                                     )}
                                 >
                                     {h.text}
@@ -255,13 +255,13 @@ function TableOfContents({ headings }) {
 function Window({ label, children, className }) {
     return (
         <DottedFrameCard padding="md" className="w-full" innerClassName={cn('overflow-hidden', className)}>
-            <div className="flex items-center justify-between gap-3 border-b border-hairline bg-surface-2/60 px-5 py-3 dark:border-white/[0.08]">
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--ds-border-divider)] bg-[var(--ds-surface-2)]/60 px-5 py-3 dark:border-white/[0.08]">
                 <span className="flex gap-1.5" aria-hidden>
-                    <span className="size-2.5 rounded-full bg-label-3/30" />
-                    <span className="size-2.5 rounded-full bg-label-3/30" />
+                    <span className="size-2.5 rounded-full bg-[var(--ds-text-muted)]/30" />
+                    <span className="size-2.5 rounded-full bg-[var(--ds-text-muted)]/30" />
                     <span className="size-2.5 rounded-full bg-[var(--ds-brand)]/70" />
                 </span>
-                <span className={cn(mono, 'truncate text-label-3')}>{label}</span>
+                <span className={cn(mono, 'truncate text-[var(--ds-text-muted)]')}>{label}</span>
             </div>
             {children}
         </DottedFrameCard>
@@ -279,12 +279,12 @@ function Featured({ section, items }) {
                     {first ? (
                         <>
                             <span className={cn(mono, 'text-[var(--ds-brand)]')}>{first.next_starts_at ? sessionTime(first.next_starts_at) : __('On demand, at any time')}</span>
-                            <p className="font-editorial text-2xl leading-tight text-label-1">{first.title}</p>
-                            <p className="text-xs text-label-3">{__('Hosted by %s', first.agent_name)} · {__('%d min', first.duration_min)}</p>
+                            <p className="font-editorial text-2xl leading-tight text-[var(--ds-text-primary)]">{first.title}</p>
+                            <p className="text-xs text-[var(--ds-text-muted)]">{__('Hosted by %s', first.agent_name)} · {__('%d min', first.duration_min)}</p>
                             <Button asChild variant="brand"><a href={first.path}>{__('See the session')}<ArrowRight className="size-4" aria-hidden /></a></Button>
                         </>
                     ) : (
-                        <p className="max-w-xs text-sm leading-6 text-label-2">{__('No session is scheduled right now. Write to us and we will show you DemoBox.')}</p>
+                        <p className="max-w-xs text-sm leading-6 text-[var(--ds-text-secondary)]">{__('No session is scheduled right now. Write to us and we will show you DemoBox.')}</p>
                     )}
                 </div>
             </Window>
@@ -296,17 +296,17 @@ function Featured({ section, items }) {
     const href = section.key === 'nouveautes' ? `#${featured.slug}` : itemPath(section, featured);
     return (
         <Window label={label}>
-            <a href={href} className="group flex flex-col gap-4 px-6 py-7 transition-colors hover:bg-surface-2/40">
+            <a href={href} className="group flex flex-col gap-4 px-6 py-7 transition-colors hover:bg-[var(--ds-surface-2)]/40">
                 <span className={cn(mono, 'text-[var(--ds-brand)]')}>{section.key === 'aide' ? `${__('Step')} ${num(0)}` : day(featured.date)}</span>
-                <span className="font-editorial text-2xl leading-tight text-label-1 sm:text-3xl">{featured.title}</span>
-                {featured.description && <span className="text-sm leading-6 text-label-2">{featured.description}</span>}
+                <span className="font-editorial text-2xl leading-tight text-[var(--ds-text-primary)] sm:text-3xl">{featured.title}</span>
+                {featured.description && <span className="text-sm leading-6 text-[var(--ds-text-secondary)]">{featured.description}</span>}
                 <span className="inline-flex items-center gap-2 text-sm font-medium text-[var(--ds-brand)]">
                     {section.key === 'nouveautes' ? __('Read below') : __('Read')}
                     <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
                 </span>
             </a>
             {items.length > 1 && (
-                <div className="flex items-center justify-between gap-3 border-t border-hairline bg-surface-2/40 px-6 py-3 text-xs text-label-3 dark:border-white/[0.08]">
+                <div className="flex items-center justify-between gap-3 border-t border-[var(--ds-border-divider)] bg-[var(--ds-surface-2)]/40 px-6 py-3 text-xs text-[var(--ds-text-muted)] dark:border-white/[0.08]">
                     <span>{section.title}</span>
                     <span className="font-mono">{items.length}</span>
                 </div>
@@ -362,7 +362,7 @@ function HelpCentrePage({ section, items }) {
 
     return (
         <>
-            <section className="overflow-clip bg-ground text-label-1">
+            <section className="overflow-clip bg-[var(--ds-surface-0)] text-[var(--ds-text-primary)]">
                 <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8 sm:py-16">
                     <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
                         <Reveal immediate className="flex max-w-2xl flex-col gap-4">
@@ -371,7 +371,7 @@ function HelpCentrePage({ section, items }) {
                                 {section.hero[0]}{' '}
                                 <span className="italic text-[var(--ds-brand)]">{section.hero[1]}</span>
                             </h1>
-                            <p className="text-base leading-7 text-label-2">{section.lead}</p>
+                            <p className="text-base leading-7 text-[var(--ds-text-secondary)]">{section.lead}</p>
                         </Reveal>
 
                         <div className="flex flex-wrap items-center gap-2.5 lg:justify-end">
@@ -392,7 +392,7 @@ function HelpCentrePage({ section, items }) {
                     </div>
 
                     {(categories.length > 0 || activeTag) && (
-                        <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-hairline pt-6 dark:border-white/[0.08]" role="tablist" aria-label="Rubriques du centre d’aide">
+                        <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-[var(--ds-border-divider)] pt-6 dark:border-white/[0.08]" role="tablist" aria-label="Rubriques du centre d’aide">
                             <button
                                 type="button"
                                 role="tab"
@@ -402,11 +402,11 @@ function HelpCentrePage({ section, items }) {
                                     'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors',
                                     activeCategory === 'all'
                                         ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-white'
-                                        : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
+                                        : 'border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] text-[var(--ds-text-secondary)] hover:border-[var(--ds-border)] hover:text-[var(--ds-text-primary)]',
                                 )}
                             >
                                 <span>Toutes les étapes</span>
-                                <span className={cn('rounded-full px-1.5 py-0.5 font-mono text-[10px]', activeCategory === 'all' ? 'bg-white/20 text-white' : 'bg-fill-2 text-label-3')}>
+                                <span className={cn('rounded-full px-1.5 py-0.5 font-mono text-[12px]', activeCategory === 'all' ? 'bg-white/20 text-white' : 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-muted)]')}>
                                     {items.length}
                                 </span>
                             </button>
@@ -423,11 +423,11 @@ function HelpCentrePage({ section, items }) {
                                             'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors',
                                             active
                                                 ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-white'
-                                                : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
+                                                : 'border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] text-[var(--ds-text-secondary)] hover:border-[var(--ds-border)] hover:text-[var(--ds-text-primary)]',
                                         )}
                                     >
                                         <span>{name}</span>
-                                        <span className={cn('rounded-full px-1.5 py-0.5 font-mono text-[10px]', active ? 'bg-white/20 text-white' : 'bg-fill-2 text-label-3')}>
+                                        <span className={cn('rounded-full px-1.5 py-0.5 font-mono text-[12px]', active ? 'bg-white/20 text-white' : 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-muted)]')}>
                                             {count}
                                         </span>
                                     </button>
@@ -451,17 +451,17 @@ function HelpCentrePage({ section, items }) {
 
             <HatchDivider />
 
-            <section className="bg-surface text-label-1">
+            <section className="bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
                 <div className={cn(wrap, 'max-w-4xl')}>
                     {filtered.length > 0 ? (
                         <ol className="relative grid gap-4">
-                            <span className="absolute bottom-8 left-[27px] top-8 w-px bg-gradient-to-b from-[var(--ds-brand)]/60 via-hairline to-transparent dark:via-white/[0.1]" aria-hidden />
+                            <span className="absolute bottom-8 left-[27px] top-8 w-px bg-gradient-to-b from-[var(--ds-brand)]/60 via-[var(--ds-border-divider)] to-transparent dark:via-white/[0.1]" aria-hidden />
                             {filtered.map((it) => {
                                 const stepIdx = items.findIndex((o) => o.slug === it.slug);
                                 return (
                                     <Reveal key={it.slug} delay={Math.min(stepIdx, 6) * 55}>
                                         <li className="relative flex gap-4 sm:gap-5">
-                                            <span className="relative z-10 flex size-14 shrink-0 items-center justify-center rounded-2xl border border-hairline bg-surface font-mono text-sm font-medium text-[var(--ds-brand)] dark:border-white/[0.1]">
+                                            <span className="relative z-10 flex size-14 shrink-0 items-center justify-center rounded-2xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] font-mono text-sm font-medium text-[var(--ds-brand)] dark:border-white/[0.1]">
                                                 {num(stepIdx >= 0 ? stepIdx : 0)}
                                             </span>
                                             <Link
@@ -473,11 +473,11 @@ function HelpCentrePage({ section, items }) {
                                                         src={it.cover_image}
                                                         alt=""
                                                         loading="lazy"
-                                                        className="hidden h-16 w-24 shrink-0 rounded-lg border border-hairline object-cover sm:block"
+                                                        className="hidden h-16 w-24 shrink-0 rounded-lg border border-[var(--ds-border-divider)] object-cover sm:block"
                                                     />
                                                 )}
                                                 <span className="grid min-w-0 flex-1 gap-1.5">
-                                                    <span className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-label-3">
+                                                    <span className="flex flex-wrap items-center gap-2 font-mono text-[12px] text-[var(--ds-text-muted)]">
                                                         {it.category && <span className="font-medium text-[var(--ds-brand)]">{it.category}</span>}
                                                         {it.reading_time > 0 && (
                                                             <span className="inline-flex items-center gap-1">
@@ -486,12 +486,12 @@ function HelpCentrePage({ section, items }) {
                                                             </span>
                                                         )}
                                                     </span>
-                                                    <span className="text-lg font-semibold tracking-tight text-label-1 transition-colors group-hover:text-[var(--ds-brand)]">
+                                                    <span className="text-lg font-semibold tracking-tight text-[var(--ds-text-primary)] transition-colors group-hover:text-[var(--ds-brand)]">
                                                         {it.title}
                                                     </span>
-                                                    {it.description && <span className="text-sm leading-6 text-label-2">{it.description}</span>}
+                                                    {it.description && <span className="text-sm leading-6 text-[var(--ds-text-secondary)]">{it.description}</span>}
                                                 </span>
-                                                <ArrowUpRight className="size-4 shrink-0 text-label-3 transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--ds-brand)]" aria-hidden />
+                                                <ArrowUpRight className="size-4 shrink-0 text-[var(--ds-text-muted)] transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--ds-brand)]" aria-hidden />
                                             </Link>
                                         </li>
                                     </Reveal>
@@ -580,7 +580,7 @@ function GuidesMagazine({ section, items }) {
     return (
         <>
             {/* Editorial Magazine Hero Header */}
-            <section className="overflow-clip bg-ground text-label-1">
+            <section className="overflow-clip bg-[var(--ds-surface-0)] text-[var(--ds-text-primary)]">
                 <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8 sm:py-16">
                     <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
                         <Reveal immediate className="flex max-w-2xl flex-col gap-4">
@@ -589,7 +589,7 @@ function GuidesMagazine({ section, items }) {
                                 {section.hero[0]}{' '}
                                 <span className="italic text-[var(--ds-brand)]">{section.hero[1]}</span>
                             </h1>
-                            <p className="text-base leading-7 text-label-2">
+                            <p className="text-base leading-7 text-[var(--ds-text-secondary)]">
                                 Méthodes terrain, onboarding logiciel, déploiements ERP, conformité et agents IA : nos guides pratiques pour former vos équipes durablement.
                             </p>
                         </Reveal>
@@ -612,7 +612,7 @@ function GuidesMagazine({ section, items }) {
                     </div>
 
                     {/* Rubriques Filter Bar */}
-                    <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-hairline pt-6 dark:border-white/[0.08]" role="tablist" aria-label="Rubriques des guides">
+                    <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-[var(--ds-border-divider)] pt-6 dark:border-white/[0.08]" role="tablist" aria-label="Rubriques des guides">
                         <button
                             type="button"
                             role="tab"
@@ -622,11 +622,11 @@ function GuidesMagazine({ section, items }) {
                                 'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors',
                                 activeCategory === 'all'
                                     ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-white'
-                                    : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
+                                    : 'border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] text-[var(--ds-text-secondary)] hover:border-[var(--ds-border)] hover:text-[var(--ds-text-primary)]',
                             )}
                         >
                             <span>Toutes les rubriques</span>
-                            <span className={cn('rounded-full px-1.5 py-0.5 font-mono text-[10px]', activeCategory === 'all' ? 'bg-white/20 text-white' : 'bg-fill-2 text-label-3')}>
+                            <span className={cn('rounded-full px-1.5 py-0.5 font-mono text-[12px]', activeCategory === 'all' ? 'bg-white/20 text-white' : 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-muted)]')}>
                                 {items.length}
                             </span>
                         </button>
@@ -643,11 +643,11 @@ function GuidesMagazine({ section, items }) {
                                         'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors',
                                         active
                                             ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-white'
-                                            : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
+                                            : 'border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] text-[var(--ds-text-secondary)] hover:border-[var(--ds-border)] hover:text-[var(--ds-text-primary)]',
                                     )}
                                 >
                                     <span>{name}</span>
-                                    <span className={cn('rounded-full px-1.5 py-0.5 font-mono text-[10px]', active ? 'bg-white/20 text-white' : 'bg-fill-2 text-label-3')}>
+                                    <span className={cn('rounded-full px-1.5 py-0.5 font-mono text-[12px]', active ? 'bg-white/20 text-white' : 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-muted)]')}>
                                         {count}
                                     </span>
                                 </button>
@@ -670,7 +670,7 @@ function GuidesMagazine({ section, items }) {
 
             <HatchDivider />
 
-            <section className="bg-surface text-label-1">
+            <section className="bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
                 <div className={cn(wrap, 'grid gap-10')}>
                     {/* Featured "À la une" Split Editorial Hero */}
                     {spotlight && (
@@ -685,27 +685,27 @@ function GuidesMagazine({ section, items }) {
                                     </div>
                                     <div className="flex flex-col justify-between gap-5 p-6 sm:p-8 lg:col-span-5 lg:p-10">
                                         <div className="grid gap-3">
-                                            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-wider">
+                                            <div className="flex flex-wrap items-center gap-2 font-mono text-[12px] uppercase tracking-wider">
                                                 <span className="rounded-full bg-[var(--ds-brand)]/12 px-2.5 py-0.5 font-semibold text-[var(--ds-brand)]">À la une</span>
-                                                {spotlight.category && <span className="text-label-3">· {spotlight.category}</span>}
+                                                {spotlight.category && <span className="text-[var(--ds-text-muted)]">· {spotlight.category}</span>}
                                             </div>
-                                            <h2 className="font-editorial text-2xl leading-tight text-label-1 transition-colors group-hover:text-[var(--ds-brand)] sm:text-3xl">
+                                            <h2 className="font-editorial text-2xl leading-tight text-[var(--ds-text-primary)] transition-colors group-hover:text-[var(--ds-brand)] sm:text-3xl">
                                                 {spotlight.title}
                                             </h2>
                                             {spotlight.description && (
-                                                <p className="text-sm leading-6 text-label-2">{spotlight.description}</p>
+                                                <p className="text-sm leading-6 text-[var(--ds-text-secondary)]">{spotlight.description}</p>
                                             )}
                                         </div>
 
-                                        <div className="grid gap-4 border-t border-hairline pt-4">
-                                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-label-3">
+                                        <div className="grid gap-4 border-t border-[var(--ds-border-divider)] pt-4">
+                                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ds-text-muted)]">
                                                 <span className="inline-flex items-center gap-2">
-                                                    <span className="grid size-6 place-items-center rounded-full bg-fill-2 text-[10px] font-semibold text-label-1">
+                                                    <span className="grid size-6 place-items-center rounded-full bg-[var(--ds-fill-nav-active)] text-[12px] font-semibold text-[var(--ds-text-primary)]">
                                                         {initialsOf(spotlight.author_name || 'Équipe DemoBox')}
                                                     </span>
-                                                    <span className="font-medium text-label-1">{spotlight.author_name || 'Équipe DemoBox'}</span>
+                                                    <span className="font-medium text-[var(--ds-text-primary)]">{spotlight.author_name || 'Équipe DemoBox'}</span>
                                                 </span>
-                                                <span className="inline-flex items-center gap-2 font-mono text-[11px]">
+                                                <span className="inline-flex items-center gap-2 font-mono text-[12px]">
                                                     <span>{day(spotlight.date)}</span>
                                                     {spotlight.reading_time > 0 && (
                                                         <>
@@ -737,7 +737,7 @@ function GuidesMagazine({ section, items }) {
                                     >
                                         <GuideCover article={it} />
                                         <div className="flex flex-1 flex-col gap-3 p-6">
-                                            <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-label-3">
+                                            <div className="flex items-center justify-between gap-2 font-mono text-[12px] text-[var(--ds-text-muted)]">
                                                 <span className="truncate font-medium text-[var(--ds-brand)]">{it.category || 'Guide'}</span>
                                                 {it.reading_time > 0 && (
                                                     <span className="inline-flex shrink-0 items-center gap-1">
@@ -745,24 +745,24 @@ function GuidesMagazine({ section, items }) {
                                                     </span>
                                                 )}
                                             </div>
-                                            <h2 className="font-editorial text-xl leading-snug text-label-1 transition-colors group-hover:text-[var(--ds-brand)] sm:text-[22px]">
+                                            <h2 className="font-editorial text-xl leading-snug text-[var(--ds-text-primary)] transition-colors group-hover:text-[var(--ds-brand)] sm:text-[22px]">
                                                 {it.title}
                                             </h2>
                                             {it.description && (
-                                                <p className="line-clamp-3 text-sm leading-6 text-label-2">{it.description}</p>
+                                                <p className="line-clamp-3 text-sm leading-6 text-[var(--ds-text-secondary)]">{it.description}</p>
                                             )}
                                             {Array.isArray(it.tags) && it.tags.length > 0 && (
                                                 <div className="flex flex-wrap gap-1 pt-1">
                                                     {it.tags.slice(0, 3).map((t) => (
-                                                        <span key={t} className="rounded-md bg-fill-1 px-2 py-0.5 text-[11px] text-label-3">
+                                                        <span key={t} className="rounded-md bg-[var(--ds-fill-ghost-hover)] px-2 py-0.5 text-[12px] text-[var(--ds-text-muted)]">
                                                             #{t}
                                                         </span>
                                                     ))}
                                                 </div>
                                             )}
-                                            <div className="mt-auto flex items-center justify-between gap-2 border-t border-hairline pt-4 text-xs text-label-3">
-                                                <span className="truncate font-medium text-label-2">{it.author_name || 'Équipe DemoBox'}</span>
-                                                <span className="shrink-0 font-mono text-[11px]">{day(it.date)}</span>
+                                            <div className="mt-auto flex items-center justify-between gap-2 border-t border-[var(--ds-border-divider)] pt-4 text-xs text-[var(--ds-text-muted)]">
+                                                <span className="truncate font-medium text-[var(--ds-text-secondary)]">{it.author_name || 'Équipe DemoBox'}</span>
+                                                <span className="shrink-0 font-mono text-[12px]">{day(it.date)}</span>
                                             </div>
                                         </div>
                                     </Link>
@@ -793,14 +793,14 @@ function GuidesMagazine({ section, items }) {
                     )}
 
                     {/* RSS Subscription Strip */}
-                    <div className={cn(card, 'flex flex-col items-start justify-between gap-4 bg-surface-2/50 p-6 sm:flex-row sm:items-center')}>
+                    <div className={cn(card, 'flex flex-col items-start justify-between gap-4 bg-[var(--ds-surface-2)]/50 p-6 sm:flex-row sm:items-center')}>
                         <div className="flex items-start gap-3.5">
                             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--ds-brand)]/12 text-[var(--ds-brand)]">
                                 <Rss className="size-5" aria-hidden />
                             </span>
                             <div>
-                                <p className="text-sm font-semibold text-label-1">Suivez les nouveaux guides via RSS</p>
-                                <p className="text-xs leading-5 text-label-2">
+                                <p className="text-sm font-semibold text-[var(--ds-text-primary)]">Suivez les nouveaux guides via RSS</p>
+                                <p className="text-xs leading-5 text-[var(--ds-text-secondary)]">
                                     Ajoutez notre flux dans Feedly, Inoreader, Slack ou Notion pour recevoir chaque nouveau guide dès sa publication.
                                 </p>
                             </div>
@@ -860,7 +860,7 @@ function ChangelogPage({ section, items }) {
 
     return (
         <>
-            <section className="overflow-clip bg-ground text-label-1">
+            <section className="overflow-clip bg-[var(--ds-surface-0)] text-[var(--ds-text-primary)]">
                 <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8 sm:py-16">
                     <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
                         <Reveal immediate className="flex max-w-2xl flex-col gap-4">
@@ -869,7 +869,7 @@ function ChangelogPage({ section, items }) {
                                 {section.hero[0]}{' '}
                                 <span className="italic text-[var(--ds-brand)]">{section.hero[1]}</span>
                             </h1>
-                            <p className="text-base leading-7 text-label-2">{section.lead}</p>
+                            <p className="text-base leading-7 text-[var(--ds-text-secondary)]">{section.lead}</p>
                         </Reveal>
 
                         <div className="flex flex-wrap items-center gap-2.5 lg:justify-end">
@@ -890,7 +890,7 @@ function ChangelogPage({ section, items }) {
                     </div>
 
                     {categories.length > 0 && (
-                        <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-hairline pt-6 dark:border-white/[0.08]" role="tablist" aria-label="Types de nouveautés">
+                        <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-[var(--ds-border-divider)] pt-6 dark:border-white/[0.08]" role="tablist" aria-label="Types de nouveautés">
                             <button
                                 type="button"
                                 role="tab"
@@ -900,11 +900,11 @@ function ChangelogPage({ section, items }) {
                                     'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors',
                                     activeCategory === 'all'
                                         ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-white'
-                                        : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
+                                        : 'border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] text-[var(--ds-text-secondary)] hover:border-[var(--ds-border)] hover:text-[var(--ds-text-primary)]',
                                 )}
                             >
                                 <span>Toutes</span>
-                                <span className={cn('rounded-full px-1.5 py-0.5 font-mono text-[10px]', activeCategory === 'all' ? 'bg-white/20 text-white' : 'bg-fill-2 text-label-3')}>
+                                <span className={cn('rounded-full px-1.5 py-0.5 font-mono text-[12px]', activeCategory === 'all' ? 'bg-white/20 text-white' : 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-muted)]')}>
                                     {items.length}
                                 </span>
                             </button>
@@ -921,11 +921,11 @@ function ChangelogPage({ section, items }) {
                                             'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors',
                                             active
                                                 ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-white'
-                                                : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
+                                                : 'border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] text-[var(--ds-text-secondary)] hover:border-[var(--ds-border)] hover:text-[var(--ds-text-primary)]',
                                         )}
                                     >
                                         <span>{name}</span>
-                                        <span className={cn('rounded-full px-1.5 py-0.5 font-mono text-[10px]', active ? 'bg-white/20 text-white' : 'bg-fill-2 text-label-3')}>
+                                        <span className={cn('rounded-full px-1.5 py-0.5 font-mono text-[12px]', active ? 'bg-white/20 text-white' : 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-muted)]')}>
                                             {count}
                                         </span>
                                     </button>
@@ -938,31 +938,31 @@ function ChangelogPage({ section, items }) {
 
             <HatchDivider />
 
-            <section className="bg-surface text-label-1">
+            <section className="bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
                 <div className={wrap}>
                     {filtered.length > 0 ? (
                         <ol className="relative grid gap-10">
-                            <span className="absolute bottom-0 left-[5px] top-2 w-px bg-hairline lg:left-[calc(25%+5px)] dark:bg-white/[0.1]" aria-hidden />
+                            <span className="absolute bottom-0 left-[5px] top-2 w-px bg-[var(--ds-border-divider)] lg:left-[calc(25%+5px)] dark:bg-white/[0.1]" aria-hidden />
                             {filtered.map((it, n) => {
-                                const badgeCls = RELEASE_BADGE_STYLES[it.category] || 'border-hairline bg-fill-1 text-label-2';
+                                const badgeCls = RELEASE_BADGE_STYLES[it.category] || 'border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-secondary)]';
                                 return (
                                     <li key={it.slug} id={it.slug} className="relative grid scroll-mt-24 gap-4 pl-8 lg:grid-cols-4 lg:gap-10 lg:pl-0">
                                         <span
                                             className={cn(
                                                 'absolute left-0 top-1.5 size-[11px] rounded-full border-2 lg:left-[25%]',
-                                                n === 0 || it.featured ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]' : 'border-label-3/50 bg-surface',
+                                                n === 0 || it.featured ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]' : 'border-[var(--ds-text-muted)]/50 bg-[var(--ds-surface-1)]',
                                             )}
                                             aria-hidden
                                         />
                                         <div className="flex flex-wrap items-center gap-2 lg:sticky lg:top-24 lg:flex-col lg:items-end lg:self-start lg:pr-8 lg:text-right">
-                                            <span className={cn(mono, n === 0 || it.featured ? 'text-[var(--ds-brand)]' : 'text-label-3')}>{day(it.date)}</span>
+                                            <span className={cn(mono, n === 0 || it.featured ? 'text-[var(--ds-brand)]' : 'text-[var(--ds-text-muted)]')}>{day(it.date)}</span>
                                             {it.category && (
-                                                <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium', badgeCls)}>
+                                                <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 text-[12px] font-medium', badgeCls)}>
                                                     {it.category}
                                                 </span>
                                             )}
                                             {it.featured && (
-                                                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--ds-brand)]/12 px-2.5 py-0.5 text-[11px] font-medium text-[var(--ds-brand)]">
+                                                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--ds-brand)]/12 px-2.5 py-0.5 text-[12px] font-medium text-[var(--ds-brand)]">
                                                     <Star className="size-3 fill-current" aria-hidden />Version majeure
                                                 </span>
                                             )}
@@ -970,15 +970,15 @@ function ChangelogPage({ section, items }) {
                                         <Reveal className={cn(card, 'flex flex-col gap-5 overflow-hidden p-6 sm:p-8 lg:col-span-3 lg:ml-8')}>
                                             <div className="flex items-start justify-between gap-3">
                                                 <div className="grid gap-1.5">
-                                                    <h2 className="font-editorial text-2xl leading-tight text-label-1 sm:text-3xl">{it.title}</h2>
-                                                    {it.description && <p className="text-sm leading-6 text-label-2">{it.description}</p>}
+                                                    <h2 className="font-editorial text-2xl leading-tight text-[var(--ds-text-primary)] sm:text-3xl">{it.title}</h2>
+                                                    {it.description && <p className="text-sm leading-6 text-[var(--ds-text-secondary)]">{it.description}</p>}
                                                 </div>
                                                 <Tooltip label="Copier le permalien" side="top">
                                                     <button
                                                         type="button"
                                                         onClick={() => copyPermalink(it.slug)}
                                                         aria-label="Copier le permalien"
-                                                        className="grid size-8 shrink-0 place-items-center rounded-lg border border-hairline text-label-3 transition-colors hover:border-stroke hover:bg-fill-1 hover:text-label-1"
+                                                        className="grid hit size-8 shrink-0 place-items-center rounded-lg border border-[var(--ds-border-divider)] text-[var(--ds-text-muted)] transition-colors hover:border-[var(--ds-border)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                                                     >
                                                         <Copy className="size-3.5" aria-hidden />
                                                     </button>
@@ -986,7 +986,7 @@ function ChangelogPage({ section, items }) {
                                             </div>
 
                                             {it.cover_image && (
-                                                <figure className="overflow-hidden rounded-xl border border-hairline bg-surface-2">
+                                                <figure className="overflow-hidden rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-2)]">
                                                     <img
                                                         src={it.cover_image}
                                                         alt={it.cover_alt || it.title}
@@ -999,9 +999,9 @@ function ChangelogPage({ section, items }) {
                                             <Prose text={it.content} editorial />
 
                                             {Array.isArray(it.tags) && it.tags.length > 0 && (
-                                                <div className="flex flex-wrap gap-1.5 border-t border-hairline pt-4">
+                                                <div className="flex flex-wrap gap-1.5 border-t border-[var(--ds-border-divider)] pt-4">
                                                     {it.tags.map((t) => (
-                                                        <span key={t} className="rounded-md bg-fill-1 px-2 py-0.5 text-[11px] text-label-3">#{t}</span>
+                                                        <span key={t} className="rounded-md bg-[var(--ds-fill-ghost-hover)] px-2 py-0.5 text-[12px] text-[var(--ds-text-muted)]">#{t}</span>
                                                     ))}
                                                 </div>
                                             )}
@@ -1046,21 +1046,21 @@ function WebinarGrid({ items }) {
                 return (
                     <Reveal key={w.slug} delay={n * 100} className="h-full">
                         <a href={w.path} className={cn(card, 'group flex h-full gap-5 p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--ds-brand)]/40')}>
-                            <span className="flex size-16 shrink-0 flex-col items-center justify-center rounded-xl border border-hairline bg-surface-2/60 dark:border-white/[0.1]">
+                            <span className="flex size-16 shrink-0 flex-col items-center justify-center rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-2)]/60 dark:border-white/[0.1]">
                                 {date ? (
                                     <>
-                                        <span className="font-editorial text-2xl leading-none text-label-1">{date.getDate()}</span>
+                                        <span className="font-editorial text-2xl leading-none text-[var(--ds-text-primary)]">{date.getDate()}</span>
                                         <span className={cn(mono, 'mt-1 text-[var(--ds-brand)]')}>{date.toLocaleDateString(locale(), { month: 'short' })}</span>
                                     </>
                                 ) : <Radio className="size-5 text-[var(--ds-brand)]" aria-hidden />}
                             </span>
                             <span className="grid flex-1 content-start gap-1.5">
-                                <span className={cn(mono, 'text-label-3')}>{date ? sessionTime(w.next_starts_at) : __('On demand, at any time')}</span>
-                                <span className="text-lg font-semibold tracking-tight text-label-1">{w.title}</span>
-                                {w.subtitle && <span className="text-sm leading-6 text-label-2">{w.subtitle}</span>}
-                                <span className="text-xs text-label-3">{__('Hosted by %s', w.agent_name)} · {__('%d min', w.duration_min)}</span>
+                                <span className={cn(mono, 'text-[var(--ds-text-muted)]')}>{date ? sessionTime(w.next_starts_at) : __('On demand, at any time')}</span>
+                                <span className="text-lg font-semibold tracking-tight text-[var(--ds-text-primary)]">{w.title}</span>
+                                {w.subtitle && <span className="text-sm leading-6 text-[var(--ds-text-secondary)]">{w.subtitle}</span>}
+                                <span className="text-xs text-[var(--ds-text-muted)]">{__('Hosted by %s', w.agent_name)} · {__('%d min', w.duration_min)}</span>
                             </span>
-                            <ArrowUpRight className="size-4 shrink-0 text-label-3 transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--ds-brand)]" aria-hidden />
+                            <ArrowUpRight className="size-4 shrink-0 text-[var(--ds-text-muted)] transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--ds-brand)]" aria-hidden />
                         </a>
                     </Reveal>
                 );
@@ -1083,7 +1083,7 @@ function List({ section, items, cta }) {
     const body = <WebinarGrid items={items} />;
     return (
         <>
-            <section className="overflow-clip bg-ground text-label-1">
+            <section className="overflow-clip bg-[var(--ds-surface-0)] text-[var(--ds-text-primary)]">
                 <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-14 sm:px-8 sm:py-20 lg:grid-cols-12">
                     <Reveal className="flex flex-col gap-6 lg:col-span-6">
                         <BracketBadge>{section.title}</BracketBadge>
@@ -1091,7 +1091,7 @@ function List({ section, items, cta }) {
                             {section.hero[0]}{' '}
                             <span className="italic text-[var(--ds-brand)]">{section.hero[1]}</span>
                         </h1>
-                        <p className="text-base leading-7 text-label-2">{section.lead}</p>
+                        <p className="text-base leading-7 text-[var(--ds-text-secondary)]">{section.lead}</p>
                         <div className="flex flex-wrap items-center gap-3">
                             <CtaButton cta={cta} />
                             <BracketAction href="/contact">{__('Write to us')}</BracketAction>
@@ -1105,13 +1105,13 @@ function List({ section, items, cta }) {
             {items.length > 0 && (
                 <>
                     <HatchDivider />
-                    <section className="bg-surface text-label-1">
+                    <section className="bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
                         <div className={cn(wrap, section.key === 'aide' && 'max-w-4xl')}>{body}</div>
                     </section>
                 </>
             )}
             {items.length === 0 && section.key !== 'webinaires' && (
-                <section className="bg-surface"><p className={cn(wrap, 'text-sm text-label-2')}>{__('Nothing here yet.')}</p></section>
+                <section className="bg-[var(--ds-surface-1)]"><p className={cn(wrap, 'text-sm text-[var(--ds-text-secondary)]')}>{__('Nothing here yet.')}</p></section>
             )}
         </>
     );
@@ -1148,13 +1148,13 @@ function GuideArticle({ section, article, items }) {
         <>
             <ReadingProgressBar />
 
-            <section className="bg-ground text-label-1">
+            <section className="bg-[var(--ds-surface-0)] text-[var(--ds-text-primary)]">
                 <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:px-8 sm:py-14">
                     {/* Breadcrumbs */}
-                    <nav aria-label="Fil d’Ariane" className="flex flex-wrap items-center gap-1.5 text-xs text-label-3">
-                        <Link to="/" className="transition-colors hover:text-label-1">Accueil</Link>
+                    <nav aria-label="Fil d’Ariane" className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--ds-text-muted)]">
+                        <Link to="/" className="transition-colors hover:text-[var(--ds-text-primary)]">Accueil</Link>
                         <ChevronRight className="size-3.5" aria-hidden />
-                        <Link to="/guides" className="transition-colors hover:text-label-1">{section.title}</Link>
+                        <Link to="/guides" className="transition-colors hover:text-[var(--ds-text-primary)]">{section.title}</Link>
                         {article.category && (
                             <>
                                 <ChevronRight className="size-3.5" aria-hidden />
@@ -1169,7 +1169,7 @@ function GuideArticle({ section, article, items }) {
                     </nav>
 
                     {/* Meta row */}
-                    <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs text-label-3">
+                    <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs text-[var(--ds-text-muted)]">
                         {article.category && (
                             <Link
                                 to={`/guides?rubrique=${encodeURIComponent(article.category)}`}
@@ -1190,18 +1190,18 @@ function GuideArticle({ section, article, items }) {
                         {article.title}
                     </h1>
                     {article.description && (
-                        <p className="max-w-3xl text-base leading-7 text-label-2 sm:text-lg">{article.description}</p>
+                        <p className="max-w-3xl text-base leading-7 text-[var(--ds-text-secondary)] sm:text-lg">{article.description}</p>
                     )}
 
                     {/* Author & Share bar */}
-                    <div className="flex flex-wrap items-center justify-between gap-4 border-t border-hairline pt-5 dark:border-white/[0.08]">
+                    <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--ds-border-divider)] pt-5 dark:border-white/[0.08]">
                         <div className="flex items-center gap-3">
                             <span className="grid size-10 place-items-center rounded-full bg-[var(--ds-brand)]/12 font-semibold text-sm text-[var(--ds-brand)]">
                                 {initialsOf(authorName)}
                             </span>
                             <div>
-                                <p className="text-sm font-semibold text-label-1">{authorName}</p>
-                                <p className="text-xs text-label-3">{authorRole}</p>
+                                <p className="text-sm font-semibold text-[var(--ds-text-primary)]">{authorName}</p>
+                                <p className="text-xs text-[var(--ds-text-muted)]">{authorRole}</p>
                             </div>
                         </div>
                         <ShareBar title={article.title} />
@@ -1209,14 +1209,14 @@ function GuideArticle({ section, article, items }) {
 
                     {/* Full-width 16:9 Cover Image when configured */}
                     {article.cover_image && (
-                        <figure className="mt-2 overflow-hidden rounded-2xl border border-hairline bg-surface-2">
+                        <figure className="mt-2 overflow-hidden rounded-2xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-2)]">
                             <img
                                 src={article.cover_image}
                                 alt={article.cover_alt || article.title}
                                 className="aspect-video w-full object-cover"
                             />
                             {article.cover_alt && (
-                                <figcaption className="border-t border-hairline bg-surface px-4 py-2.5 text-center text-xs text-label-3">
+                                <figcaption className="border-t border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-4 py-2.5 text-center text-xs text-[var(--ds-text-muted)]">
                                     {article.cover_alt}
                                 </figcaption>
                             )}
@@ -1227,7 +1227,7 @@ function GuideArticle({ section, article, items }) {
 
             <HatchDivider />
 
-            <section className="bg-surface text-label-1">
+            <section className="bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
                 <div className={cn(wrap, 'grid gap-10 lg:grid-cols-12')}>
                     {/* Main Editorial Body */}
                     <article className="flex min-w-0 flex-col gap-6 lg:col-span-8">
@@ -1236,15 +1236,15 @@ function GuideArticle({ section, article, items }) {
 
                             {/* Tags */}
                             {Array.isArray(article.tags) && article.tags.length > 0 && (
-                                <div className="mt-10 flex flex-wrap items-center gap-2 border-t border-hairline pt-6">
-                                    <span className="mr-1 inline-flex items-center gap-1 text-xs font-medium text-label-3">
+                                <div className="mt-10 flex flex-wrap items-center gap-2 border-t border-[var(--ds-border-divider)] pt-6">
+                                    <span className="mr-1 inline-flex items-center gap-1 text-xs font-medium text-[var(--ds-text-muted)]">
                                         <Tag className="size-3.5" aria-hidden />Tags :
                                     </span>
                                     {article.tags.map((tag) => (
                                         <Link
                                             key={tag}
                                             to={`/guides?tag=${encodeURIComponent(tag)}`}
-                                            className="rounded-full border border-hairline bg-fill-1/60 px-3 py-1 text-xs font-medium text-label-2 transition-colors hover:border-[var(--ds-brand)]/40 hover:text-[var(--ds-brand)]"
+                                            className="rounded-full border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/60 px-3 py-1 text-xs font-medium text-[var(--ds-text-secondary)] transition-colors hover:border-[var(--ds-brand)]/40 hover:text-[var(--ds-brand)]"
                                         >
                                             #{tag}
                                         </Link>
@@ -1254,14 +1254,14 @@ function GuideArticle({ section, article, items }) {
                         </div>
 
                         {/* Bottom Share & Author Callout */}
-                        <div className={cn(card, 'flex flex-col justify-between gap-4 bg-surface-2/45 p-6 sm:flex-row sm:items-center')}>
+                        <div className={cn(card, 'flex flex-col justify-between gap-4 bg-[var(--ds-surface-2)]/45 p-6 sm:flex-row sm:items-center')}>
                             <div className="flex items-center gap-3">
                                 <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--ds-brand)]/12 text-[var(--ds-brand)]">
                                     <Share2 className="size-4" aria-hidden />
                                 </span>
                                 <div>
-                                    <p className="text-sm font-semibold text-label-1">Cet article vous a été utile ?</p>
-                                    <p className="text-xs text-label-2">Partagez-le à votre équipe ou suivez nos prochains guides.</p>
+                                    <p className="text-sm font-semibold text-[var(--ds-text-primary)]">Cet article vous a été utile ?</p>
+                                    <p className="text-xs text-[var(--ds-text-secondary)]">Partagez-le à votre équipe ou suivez nos prochains guides.</p>
                                 </div>
                             </div>
                             <ShareBar title={article.title} compact />
@@ -1272,14 +1272,14 @@ function GuideArticle({ section, article, items }) {
                             <nav className="grid gap-3 sm:grid-cols-2" aria-label={section.title}>
                                 {prev ? (
                                     <Link to={itemPath(section, prev)} className={cn(card, 'group flex flex-col gap-1 p-5 transition-colors hover:border-[var(--ds-brand)]/40')}>
-                                        <span className={cn(mono, 'inline-flex items-center gap-1.5 text-label-3')}><ArrowLeft className="size-3" aria-hidden />Guide précédent</span>
-                                        <span className="text-sm font-semibold text-label-1">{prev.title}</span>
+                                        <span className={cn(mono, 'inline-flex items-center gap-1.5 text-[var(--ds-text-muted)]')}><ArrowLeft className="size-3" aria-hidden />Guide précédent</span>
+                                        <span className="text-sm font-semibold text-[var(--ds-text-primary)]">{prev.title}</span>
                                     </Link>
                                 ) : <span className="hidden sm:block" />}
                                 {next && (
                                     <Link to={itemPath(section, next)} className={cn(card, 'group flex flex-col items-end gap-1 p-5 text-right transition-colors hover:border-[var(--ds-brand)]/40')}>
                                         <span className={cn(mono, 'inline-flex items-center gap-1.5 text-[var(--ds-brand)]')}>Guide suivant<ArrowRight className="size-3" aria-hidden /></span>
-                                        <span className="text-sm font-semibold text-label-1">{next.title}</span>
+                                        <span className="text-sm font-semibold text-[var(--ds-text-primary)]">{next.title}</span>
                                     </Link>
                                 )}
                             </nav>
@@ -1292,11 +1292,11 @@ function GuideArticle({ section, article, items }) {
                             <TableOfContents headings={headings} />
 
                             <div className={cn(card, 'grid gap-3 p-5')}>
-                                <div className="flex items-center gap-2 text-sm font-semibold text-label-1">
+                                <div className="flex items-center gap-2 text-sm font-semibold text-[var(--ds-text-primary)]">
                                     <Rss className="size-4 text-[var(--ds-brand)]" aria-hidden />
                                     Flux RSS des guides
                                 </div>
-                                <p className="text-xs leading-5 text-label-2">
+                                <p className="text-xs leading-5 text-[var(--ds-text-secondary)]">
                                     Recevez nos nouveaux guides formation, ERP et IA directement dans votre lecteur RSS ou Slack.
                                 </p>
                                 <Button asChild variant="outline" size="sm" className="w-full">
@@ -1314,12 +1314,12 @@ function GuideArticle({ section, article, items }) {
             {related.length > 0 && (
                 <>
                     <HatchDivider />
-                    <section className="bg-ground text-label-1">
+                    <section className="bg-[var(--ds-surface-0)] text-[var(--ds-text-primary)]">
                         <div className={cn(wrap, 'grid gap-6')}>
                             <div className="flex flex-wrap items-end justify-between gap-4">
                                 <div>
                                     <span className={cn(mono, 'text-[var(--ds-brand)]')}>Pour aller plus loin</span>
-                                    <h2 className="mt-1 font-editorial text-3xl font-normal text-label-1">Autres guides à lire</h2>
+                                    <h2 className="mt-1 font-editorial text-3xl font-normal text-[var(--ds-text-primary)]">Autres guides à lire</h2>
                                 </div>
                                 <Link to="/guides" className={cn(badgeLink, 'text-sm')}>
                                     Tous les guides<ArrowRight className="size-4" aria-hidden />
@@ -1335,15 +1335,15 @@ function GuideArticle({ section, article, items }) {
                                     >
                                         <GuideCover article={it} />
                                         <div className="flex flex-1 flex-col gap-2.5 p-5">
-                                            <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-label-3">
+                                            <div className="flex items-center justify-between gap-2 font-mono text-[12px] text-[var(--ds-text-muted)]">
                                                 <span className="truncate text-[var(--ds-brand)]">{it.category || 'Guide'}</span>
                                                 {it.reading_time > 0 && <span>{it.reading_time} min</span>}
                                             </div>
-                                            <h3 className="font-editorial text-xl leading-snug text-label-1 transition-colors group-hover:text-[var(--ds-brand)]">
+                                            <h3 className="font-editorial text-xl leading-snug text-[var(--ds-text-primary)] transition-colors group-hover:text-[var(--ds-brand)]">
                                                 {it.title}
                                             </h3>
                                             {it.description && (
-                                                <p className="line-clamp-2 text-xs leading-5 text-label-2">{it.description}</p>
+                                                <p className="line-clamp-2 text-xs leading-5 text-[var(--ds-text-secondary)]">{it.description}</p>
                                             )}
                                         </div>
                                     </Link>
@@ -1368,12 +1368,12 @@ function HelpArticle({ section, article, items }) {
         <>
             <ReadingProgressBar />
 
-            <section className="bg-ground text-label-1">
+            <section className="bg-[var(--ds-surface-0)] text-[var(--ds-text-primary)]">
                 <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:px-8 sm:py-14">
-                    <nav aria-label="Fil d’Ariane" className="flex flex-wrap items-center gap-1.5 text-xs text-label-3">
-                        <Link to="/" className="transition-colors hover:text-label-1">Accueil</Link>
+                    <nav aria-label="Fil d’Ariane" className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--ds-text-muted)]">
+                        <Link to="/" className="transition-colors hover:text-[var(--ds-text-primary)]">Accueil</Link>
                         <ChevronRight className="size-3.5" aria-hidden />
-                        <Link to="/aide" className="transition-colors hover:text-label-1">{section.title}</Link>
+                        <Link to="/aide" className="transition-colors hover:text-[var(--ds-text-primary)]">{section.title}</Link>
                         {article.category && (
                             <>
                                 <ChevronRight className="size-3.5" aria-hidden />
@@ -1387,7 +1387,7 @@ function HelpArticle({ section, article, items }) {
                         )}
                     </nav>
 
-                    <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs text-label-3">
+                    <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs text-[var(--ds-text-muted)]">
                         {at >= 0 && (
                             <span className="rounded-full bg-[var(--ds-brand)]/12 px-3 py-0.5 font-medium text-[var(--ds-brand)]">
                                 {__('Step %d of %d', at + 1, items.length)}
@@ -1405,25 +1405,25 @@ function HelpArticle({ section, article, items }) {
                         {article.title}
                     </h1>
                     {article.description && (
-                        <p className="max-w-3xl text-base leading-7 text-label-2 sm:text-lg">{article.description}</p>
+                        <p className="max-w-3xl text-base leading-7 text-[var(--ds-text-secondary)] sm:text-lg">{article.description}</p>
                     )}
 
-                    <div className="flex flex-wrap items-center justify-between gap-4 border-t border-hairline pt-5 dark:border-white/[0.08]">
-                        <span className="text-xs text-label-3">
+                    <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--ds-border-divider)] pt-5 dark:border-white/[0.08]">
+                        <span className="text-xs text-[var(--ds-text-muted)]">
                             {article.date ? `Mis à jour le ${day(article.date)}` : 'Documentation DemoBox'}
                         </span>
                         <ShareBar title={article.title} compact />
                     </div>
 
                     {article.cover_image && (
-                        <figure className="mt-2 overflow-hidden rounded-2xl border border-hairline bg-surface-2">
+                        <figure className="mt-2 overflow-hidden rounded-2xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-2)]">
                             <img
                                 src={article.cover_image}
                                 alt={article.cover_alt || article.title}
                                 className="aspect-video w-full object-cover"
                             />
                             {article.cover_alt && (
-                                <figcaption className="border-t border-hairline bg-surface px-4 py-2.5 text-center text-xs text-label-3">
+                                <figcaption className="border-t border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-4 py-2.5 text-center text-xs text-[var(--ds-text-muted)]">
                                     {article.cover_alt}
                                 </figcaption>
                             )}
@@ -1434,22 +1434,22 @@ function HelpArticle({ section, article, items }) {
 
             <HatchDivider />
 
-            <section className="bg-surface text-label-1">
+            <section className="bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
                 <div className={cn(wrap, 'grid gap-10 lg:grid-cols-12')}>
                     <article className="flex min-w-0 flex-col gap-6 lg:col-span-8">
                         <div className={cn(card, 'p-6 sm:p-10')}>
                             <Prose text={article.content} editorial />
 
                             {Array.isArray(article.tags) && article.tags.length > 0 && (
-                                <div className="mt-10 flex flex-wrap items-center gap-2 border-t border-hairline pt-6">
-                                    <span className="mr-1 inline-flex items-center gap-1 text-xs font-medium text-label-3">
+                                <div className="mt-10 flex flex-wrap items-center gap-2 border-t border-[var(--ds-border-divider)] pt-6">
+                                    <span className="mr-1 inline-flex items-center gap-1 text-xs font-medium text-[var(--ds-text-muted)]">
                                         <Tag className="size-3.5" aria-hidden />Tags :
                                     </span>
                                     {article.tags.map((tag) => (
                                         <Link
                                             key={tag}
                                             to={`/aide?tag=${encodeURIComponent(tag)}`}
-                                            className="rounded-full border border-hairline bg-fill-1/60 px-3 py-1 text-xs font-medium text-label-2 transition-colors hover:border-[var(--ds-brand)]/40 hover:text-[var(--ds-brand)]"
+                                            className="rounded-full border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/60 px-3 py-1 text-xs font-medium text-[var(--ds-text-secondary)] transition-colors hover:border-[var(--ds-brand)]/40 hover:text-[var(--ds-brand)]"
                                         >
                                             #{tag}
                                         </Link>
@@ -1462,14 +1462,14 @@ function HelpArticle({ section, article, items }) {
                             <nav className="grid gap-3 sm:grid-cols-2" aria-label={section.title}>
                                 {prev ? (
                                     <Link to={itemPath(section, prev)} className={cn(card, 'group flex flex-col gap-1 p-5 transition-colors hover:border-[var(--ds-brand)]/40')}>
-                                        <span className={cn(mono, 'inline-flex items-center gap-1.5 text-label-3')}><ArrowLeft className="size-3" aria-hidden />{__('Previous step')}</span>
-                                        <span className="text-sm font-semibold text-label-1">{prev.title}</span>
+                                        <span className={cn(mono, 'inline-flex items-center gap-1.5 text-[var(--ds-text-muted)]')}><ArrowLeft className="size-3" aria-hidden />{__('Previous step')}</span>
+                                        <span className="text-sm font-semibold text-[var(--ds-text-primary)]">{prev.title}</span>
                                     </Link>
                                 ) : <span className="hidden sm:block" />}
                                 {next && (
                                     <Link to={itemPath(section, next)} className={cn(card, 'group flex flex-col items-end gap-1 p-5 text-right transition-colors hover:border-[var(--ds-brand)]/40')}>
                                         <span className={cn(mono, 'inline-flex items-center gap-1.5 text-[var(--ds-brand)]')}>{__('Next step')}<ArrowRight className="size-3" aria-hidden /></span>
-                                        <span className="text-sm font-semibold text-label-1">{next.title}</span>
+                                        <span className="text-sm font-semibold text-[var(--ds-text-primary)]">{next.title}</span>
                                     </Link>
                                 )}
                             </nav>
@@ -1482,7 +1482,7 @@ function HelpArticle({ section, article, items }) {
 
                             {items.length > 1 && (
                                 <div className={cn(card, 'overflow-hidden')}>
-                                    <p className={cn(mono, 'border-b border-hairline bg-surface-2/60 px-5 py-3 text-label-3 dark:border-white/[0.08]')}>{__('In this section')}</p>
+                                    <p className={cn(mono, 'border-b border-[var(--ds-border-divider)] bg-[var(--ds-surface-2)]/60 px-5 py-3 text-[var(--ds-text-muted)] dark:border-white/[0.08]')}>{__('In this section')}</p>
                                     <ol className="py-2">
                                         {items.map((o, n) => {
                                             const current = o.slug === article.slug;
@@ -1491,9 +1491,9 @@ function HelpArticle({ section, article, items }) {
                                                     <Link
                                                         to={itemPath(section, o)}
                                                         aria-current={current ? 'page' : undefined}
-                                                        className={cn('flex items-start gap-3 border-l-2 px-5 py-2.5 text-sm transition-colors', current ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/[0.06] font-medium text-label-1' : 'border-transparent text-label-2 hover:bg-surface-2/50 hover:text-label-1')}
+                                                        className={cn('flex items-start gap-3 border-l-2 px-5 py-2.5 text-sm transition-colors', current ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/[0.06] font-medium text-[var(--ds-text-primary)]' : 'border-transparent text-[var(--ds-text-secondary)] hover:bg-[var(--ds-surface-2)]/50 hover:text-[var(--ds-text-primary)]')}
                                                     >
-                                                        <span className={cn('font-mono text-xs leading-5', current ? 'text-[var(--ds-brand)]' : 'text-label-3')}>{num(n)}</span>
+                                                        <span className={cn('font-mono text-xs leading-5', current ? 'text-[var(--ds-brand)]' : 'text-[var(--ds-text-muted)]')}>{num(n)}</span>
                                                         <span>{o.title}</span>
                                                     </Link>
                                                 </li>
@@ -1592,7 +1592,7 @@ export function ResourcesPage() {
                 ? <Article section={section} article={data.article} items={data.items} />
                 : <List section={section} items={data.items} cta={cta} />}
             <HatchDivider />
-            <section className="bg-surface-2/45 text-label-1">
+            <section className="bg-[var(--ds-surface-2)]/45 text-[var(--ds-text-primary)]">
                 <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-24">
                     <Reveal>
                         <DottedFrameCard
@@ -1601,7 +1601,7 @@ export function ResourcesPage() {
                         >
                             <div className="grid max-w-xl gap-3">
                                 <BracketBadge>{__('Contact')}</BracketBadge>
-                                <h2 className="font-editorial text-3xl font-medium leading-[1.12] tracking-[-0.02em] text-label-1 sm:text-4xl">
+                                <h2 className="font-editorial text-3xl font-medium leading-[1.12] tracking-[-0.02em] text-[var(--ds-text-primary)] sm:text-4xl">
                                     {__('Still a question?')}{' '}
                                     <span className="text-[var(--ds-brand)]">{__('We answer you.')}</span>
                                 </h2>

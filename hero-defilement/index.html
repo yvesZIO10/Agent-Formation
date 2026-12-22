@@ -1,0 +1,16 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Héros DemoBox — page de rendu</title>
+<style>
+@font-face{font-family:Inter;src:url(fonts/inter-latin-wght-normal.woff2) format('woff2');font-weight:100 900}
+@font-face{font-family:SourceSerif;src:url(fonts/source-serif-4-latin-opsz-normal.woff2) format('woff2');font-weight:200 900}
+@font-face{font-family:SourceSerif;src:url(fonts/source-serif-4-latin-opsz-italic.woff2) format('woff2');font-weight:200 900;font-style:italic}
+html,body{margin:0;background:#000;overflow:hidden}canvas{position:absolute;left:0;top:0;display:block}
+</style></head><body><canvas id="c" width="1920" height="1080"></canvas>
+<script type="module">
+import { render, DUR } from './hero.js';
+import { setTheme } from './engine.js';
+setTheme(new URLSearchParams(location.search).get('theme') || 'dark');
+await Promise.all(['500 40px Inter', '600 40px Inter', '400 40px SourceSerif', 'italic 400 40px SourceSerif'].map(f => document.fonts.load(f)));
+const g = document.getElementById('c').getContext('2d');
+window.DUR = DUR; window.render = t => render(g, t); window.READY = true;
+</script></body></html>

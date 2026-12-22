@@ -56,8 +56,8 @@ function ColorPicker({ value, onChange }) {
                     aria-pressed={value === key}
                     onClick={() => onChange(key)}
                     className={cn(
-                        'grid size-7 place-items-center rounded-full border transition-transform',
-                        value === key ? 'scale-110 border-label-1 ring-2 ring-primary/30' : 'border-stroke hover:scale-105',
+                        'grid hit size-7 place-items-center rounded-full border transition-transform',
+                        value === key ? 'scale-110 border-[var(--ds-text-primary)] ring-2 ring-[var(--ds-brand)]/30' : 'border-[var(--ds-border)] hover:scale-105',
                     )}
                 >
                     <span className={cn('size-4 rounded-full', style.dot)} />
@@ -149,7 +149,7 @@ export function RoleMentionPicker({
                                 )}
                             >
                                 <span>@{name}</span>
-                                <span aria-hidden className="ml-0.5 text-[11px] opacity-70">×</span>
+                                <span aria-hidden className="ml-0.5 text-[12px] opacity-70">×</span>
                             </button>
                         );
                     })}
@@ -189,8 +189,8 @@ export function RoleMentionPicker({
                             type="button"
                             onClick={() => toggleRole(r.name)}
                             className={cn(
-                                'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors',
-                                active ? st.pill : 'border-stroke bg-surface text-label-2 hover:bg-fill-1 hover:text-label-1',
+                                'inline-flex hit h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors',
+                                active ? st.pill : 'border-[var(--ds-border)] bg-[var(--ds-surface-1)] text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
                             )}
                         >
                             <span className={cn('size-2 rounded-full', st.dot)} />
@@ -333,14 +333,14 @@ function RoleDrawer({ roleItem, people, editable, workspace, reload, close }) {
             <section>
                 <h3 className="mb-2 font-sans text-sm font-semibold">{__('Members (:count)', { count: roleItem.members.length })}</h3>
                 {roleItem.members.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">{__('No member assigned to this role yet.')}</p>
+                    <p className="text-sm text-[var(--ds-text-secondary)]">{__('No member assigned to this role yet.')}</p>
                 ) : (
-                    <ul className="divide-y divide-border rounded-md border border-border">
+                    <ul className="divide-y divide-[var(--ds-border)] rounded-md border border-[var(--ds-border)]">
                         {roleItem.members.map((member) => (
                             <li key={member.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
                                 <div className="min-w-0 flex-1">
-                                    <p className="truncate font-medium text-label-1">{member.name}</p>
-                                    <p className="truncate text-xs text-label-3">{member.email}</p>
+                                    <p className="truncate font-medium text-[var(--ds-text-primary)]">{member.name}</p>
+                                    <p className="truncate text-xs text-[var(--ds-text-muted)]">{member.email}</p>
                                 </div>
                                 {editable && (
                                     <Button
@@ -362,7 +362,7 @@ function RoleDrawer({ roleItem, people, editable, workspace, reload, close }) {
                 <section className="grid gap-2">
                     <Label htmlFor="role-add-member">{__('Assign a member')}</Label>
                     {candidates.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">{__('Everyone in the company already has this role.')}</p>
+                        <p className="text-sm text-[var(--ds-text-secondary)]">{__('Everyone in the company already has this role.')}</p>
                     ) : (
                         <div className="flex gap-2">
                             <Select
@@ -382,7 +382,7 @@ function RoleDrawer({ roleItem, people, editable, workspace, reload, close }) {
             )}
 
             {editable && (
-                <div className="border-t border-border pt-4">
+                <div className="border-t border-[var(--ds-border)] pt-4">
                     <ConfirmDialog
                         trigger={<Button variant="destructive" size="sm"><Trash2 />{__('Delete this role')}</Button>}
                         title={__('Delete @:name?', { name: roleItem.name })}
@@ -410,8 +410,10 @@ export function RolesPanel({ roles, people, editable, workspace, reload }) {
                 <EmptyState
                     icon={AtSign}
                     title={__('No business roles yet')}
-                    body={__('Create roles like @DAF, @Accounting or @IT to mention them in SOPs and control collaborative editing access.')}
-                />
+                    action={editable && <CreateRole workspace={workspace} reload={reload} />}
+                >
+                    {__('Create roles like @DAF, @Accounting or @IT to mention them in SOPs and control collaborative editing access.')}
+                </EmptyState>
             ) : (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="org-roles-grid">
                     {roles.map((r) => {
@@ -428,12 +430,12 @@ export function RolesPanel({ roles, people, editable, workspace, reload }) {
                                         <span className={cn('size-2 rounded-full', st.dot)} />
                                         @{r.name}
                                     </span>
-                                    <ChevronRight className="size-4 text-label-3 transition-transform group-hover:translate-x-0.5 group-hover:text-label-1" />
+                                    <ChevronRight className="size-4 text-[var(--ds-text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--ds-text-primary)]" />
                                 </div>
                                 {r.description && (
-                                    <p className="mt-2 line-clamp-2 text-xs text-label-2">{r.description}</p>
+                                    <p className="mt-2 line-clamp-2 text-xs text-[var(--ds-text-secondary)]">{r.description}</p>
                                 )}
-                                <div className="mt-3 flex items-center gap-1.5 text-xs text-label-3">
+                                <div className="mt-3 flex items-center gap-1.5 text-xs text-[var(--ds-text-muted)]">
                                     <Users className="size-3.5" aria-hidden />
                                     <span>{__('Members (:count)', { count: r.members.length })}</span>
                                 </div>

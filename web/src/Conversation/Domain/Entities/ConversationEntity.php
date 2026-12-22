@@ -153,7 +153,11 @@ class ConversationEntity implements WorkspaceScoped
     public function nameAfter(string $text): void
     {
         if ($this->title === '') {
-            $this->title = mb_substr(trim((string) preg_replace('/\s+/u', ' ', $text)), 0, 80);
+            $words = trim((string) preg_replace('/\s+/u', ' ', $text));
+            // Never in the middle of a word: the last whole one, then « … ».
+            $this->title = mb_strlen($words) <= 80
+                ? $words
+                : rtrim(mb_substr((string) preg_replace('/\s+\S*$/u', '', mb_substr($words, 0, 81)), 0, 80), ' ,;:.') . '…';
         }
     }
 

@@ -45,7 +45,7 @@ class LastName implements JsonSerializable
             ));
         }
 
-        if (!preg_match('/^[\p{L}\p{M}\p{N}\s\'\-]+$/u', $value)) {
+        if (!preg_match('/^[\p{L}\p{M}\p{N}\s\'’\-]+$/u', $value)) {
             throw new InvalidValueException(sprintf(
                 '<%s> only allows letters, numbers, spaces, hyphens, and apostrophes.',
                 static::class

@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import * as ProgressPrimitive from '@radix-ui/react-progress';
+import { IconChevronRight } from '@tabler/icons-react';
 import { cva } from 'class-variance-authority';
 import { cn } from '../lib';
 export { Card } from '../components/ui/Surfaces';
@@ -22,7 +24,7 @@ export const badge = cva(
 
 export const badgeLink = cn(
     badge({ variant: 'outline' }),
-    'shrink-0 bg-[var(--ds-surface-2)] text-[var(--ds-text-primary)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-border-strong)]',
+    'hit shrink-0 bg-[var(--ds-surface-2)] text-[var(--ds-text-primary)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-border-strong)]',
 );
 
 export const Badge = ({ className, variant, ...props }) => (
@@ -75,3 +77,17 @@ const alert = cva(
 export const Alert = ({ className, variant, ...props }) => (
     <div role="alert" className={cn(alert({ variant }), className)} {...props} />
 );
+
+/** A line that opens on its detail. */
+export function Disclosure({ label, className, children }) {
+    const [open, setOpen] = useState(false);
+    return (
+        <div className={className}>
+            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="inline-flex min-h-8 items-center gap-1 text-left text-[var(--ds-text-secondary)] transition-colors hover:text-[var(--ds-text-primary)]">
+                <IconChevronRight size={14} stroke={1.5} aria-hidden="true" className={cn('shrink-0 transition-transform duration-150', open && 'rotate-90')} />
+                {label}
+            </button>
+            {open && <div className="pb-1 pl-[18px]">{children}</div>}
+        </div>
+    );
+}

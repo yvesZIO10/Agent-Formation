@@ -3,14 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import { IconArchive as Archive, IconCopy as Copy, IconEye as Eye, IconSchool as GraduationCap, IconMessageCircle as MessageCircle, IconDots as MoreHorizontal, IconPencil as Pencil, IconPlus as Plus, IconSettings as Settings, IconTrash as Trash2 } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader, useListTools } from '../common';
+import { EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader, useListTools, NextStep } from '../common';
 import { api, canSeeTeams, humanError, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { ArtifactCard, ArtifactSubToolbar } from '../ui/artifact-card';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, MenuDivider, MenuPanel, MenuRowItem } from '../ui/dropdown-menu';
-import { IconButton } from '../ui/icon-button';
 import { duration } from './library';
 
 export const courseStatusLabels = () => ({ draft: __('Draft'), published: __('Published course'), archived: __('Archived course') });
@@ -115,7 +114,7 @@ export function Courses() {
             <div className="grid min-w-0 grid-cols-1 gap-3">
                 <h1
                     style={{ fontFamily: 'var(--font-editorial)' }}
-                    className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
+                    className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-[var(--ds-text-primary)]"
                 >
                     {__('Courses')}
                 </h1>
@@ -127,15 +126,7 @@ export function Courses() {
                     right={(
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <IconButton
-                                    size="xs"
-                                    label={__('New course')}
-                                    tooltip="bottom"
-                                    data-testid="courses-new-menu"
-                                    className="bg-label-1 text-surface hover:bg-label-1/90 hover:text-surface"
-                                >
-                                    <Plus />
-                                </IconButton>
+                                <Button data-testid="courses-new-menu"><Plus />{__('New course')}</Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-auto min-w-[13.5rem]">
                                 <DropdownMenuItem
@@ -164,13 +155,22 @@ export function Courses() {
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {data && all.length === 0 && (
-                <EmptyState icon={GraduationCap} title={__('No course yet')}>
+                <EmptyState
+                    icon={GraduationCap}
+                    title={__('No course yet')}
+                    action={(
+                        <div className="flex flex-wrap justify-center gap-2">
+                            <NextStep mode="course" draft={__('Build a complete course about: ')}>Créer une formation avec l’agent</NextStep>
+                            <Button variant="outline" onClick={() => setCreateOpen(true)}>{__('Set up manually')}</Button>
+                        </div>
+                    )}
+                >
                     {__('A course gathers tutorials, texts and links in sections. Create your first one.')}
                 </EmptyState>
             )}
             {all.length > 0 && (
                 courses.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">
+                    <div className="rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-6 py-14 text-center text-sm text-[var(--ds-text-muted)]">
                         {list.searching ? 'Aucun résultat pour cette recherche.' : __('No course in this state.')}
                     </div>
                 ) : (

@@ -1,0 +1,42 @@
+{
+  "consigne": "Crée une équipe nommée « Comptabilité ».",
+  "etapes": [
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          1554,
+          296
+        ]
+      },
+      "reference": "001.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          958,
+          585
+        ]
+      },
+      "reference": "002.png"
+    },
+    {
+      "action": "type",
+      "entree": {
+        "text": "Comptabilité"
+      },
+      "reference": "003.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          1172,
+          655
+        ]
+      },
+      "reference": "004.png"
+    }
+  ]
+}

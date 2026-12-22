@@ -1,0 +1,61 @@
+{
+  "controle": [
+    {
+      "absent": false,
+      "cellule": "",
+      "contient": "name=\"Budget 2026\"",
+      "genre": "xml",
+      "gras": false,
+      "partie": "xl/workbook.xml",
+      "sql": ""
+    },
+    {
+      "absent": true,
+      "cellule": "",
+      "contient": "name=\"Sheet\"",
+      "genre": "xml",
+      "gras": false,
+      "partie": "xl/workbook.xml",
+      "sql": ""
+    },
+    {
+      "absent": false,
+      "cellule": "A1",
+      "contient": "Poste",
+      "genre": "cellule",
+      "gras": false,
+      "partie": "",
+      "sql": ""
+    }
+  ],
+  "etapes": [
+    {
+      "action": "double_click",
+      "attendu": "L'onglet de la feuille est en mode édition : son nom est sélectionné (surligné) dans l'onglet en bas.",
+      "avant": "Excel est ouvert sur le classeur et l'onglet « Sheet » est visible en bas à gauche de la zone de feuille.",
+      "cible": "Onglet de feuille « Sheet » en bas à gauche, à côté du bouton + d'ajout de feuille",
+      "facultative": false,
+      "source": 1,
+      "valeur": ""
+    },
+    {
+      "action": "type",
+      "attendu": "L'onglet en bas affiche « Budget 2026 » et n'est plus en mode édition ; les cellules Poste et Montant sont toujours visibles.",
+      "avant": "Le nom « Sheet » est sélectionné en mode édition dans l'onglet en bas.",
+      "cible": "",
+      "facultative": false,
+      "source": 3,
+      "valeur": "Budget 2026\n"
+    },
+    {
+      "action": "key",
+      "attendu": "Aucune boîte de dialogue n'est ouverte, l'onglet « Budget 2026 » est toujours affiché et les données A1:B5 sont intactes.",
+      "avant": "L'onglet en bas affiche « Budget 2026 » et aucune boîte de dialogue n'est ouverte.",
+      "cible": "",
+      "facultative": false,
+      "source": 4,
+      "valeur": "ctrl+s"
+    }
+  ],
+  "rejouable": true
+}

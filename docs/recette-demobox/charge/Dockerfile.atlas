@@ -1,0 +1,9 @@
+# Build from the already qualified Atlas frontend. Context: web/.
+ARG ATLAS_IMAGE=web-app:latest
+FROM ${ATLAS_IMAGE}
+COPY src/Agent/Application/MediaPlayback.php src/Agent/Application/TutorialReplays.php /var/www/html/src/Agent/Application/
+COPY src/Learning/Application/Catalogue.php src/Learning/Application/Courses.php src/Learning/Application/Library.php src/Learning/Application/PathEnrollments.php /var/www/html/src/Learning/Application/
+COPY src/Presentation/RequestHandlers/Api/Workspaces/LibraryRequestHandler.php /var/www/html/src/Presentation/RequestHandlers/Api/Workspaces/
+COPY docker/nginx-main.conf /etc/nginx/nginx.conf
+COPY docker/nginx.conf /etc/nginx/sites-available/default
+COPY docker/chat-streams.conf /usr/local/etc/php-fpm.d/chat-streams.conf

@@ -1,0 +1,43 @@
+{
+  "controle": [
+    {
+      "absent": false,
+      "cellule": "",
+      "contient": "<autoFilter",
+      "genre": "xml",
+      "gras": false,
+      "partie": "xl/worksheets/sheet*.xml",
+      "sql": ""
+    },
+    {
+      "absent": false,
+      "cellule": "A1",
+      "contient": "Poste",
+      "genre": "cellule",
+      "gras": false,
+      "partie": "",
+      "sql": ""
+    }
+  ],
+  "etapes": [
+    {
+      "action": "key",
+      "attendu": "Des boutons de liste déroulante apparaissent dans les cellules d'en-tête A1 (Poste) et B1 (Montant).",
+      "avant": "Excel est ouvert sur la feuille avec le tableau Poste / Montant visible en A1:B5, sans bouton de filtre dans les en-têtes.",
+      "cible": "",
+      "facultative": false,
+      "source": 1,
+      "valeur": "ctrl+shift+l"
+    },
+    {
+      "action": "key",
+      "attendu": "Aucune boîte de dialogue n'est ouverte, les boutons de filtre restent visibles en A1 et B1 et les données du tableau sont intactes.",
+      "avant": "Les boutons de filtre sont visibles dans les cellules A1 (Poste) et B1 (Montant).",
+      "cible": "",
+      "facultative": false,
+      "source": 2,
+      "valeur": "ctrl+s"
+    }
+  ],
+  "rejouable": true
+}

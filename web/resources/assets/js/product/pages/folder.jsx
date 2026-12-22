@@ -82,7 +82,7 @@ function InstructionsDialog({ open, onOpenChange, folder, workspaceId, onSaved }
             <DialogContent title={__('Folder instructions')} className="max-w-xl">
                 <form className="grid gap-4" onSubmit={save}>
                     <div className="grid gap-1.5">
-                        <label htmlFor="folder-desc" className="text-xs font-medium text-label-2">
+                        <label htmlFor="folder-desc" className="text-xs font-medium text-[var(--ds-text-secondary)]">
                             {__('Short description')}
                         </label>
                         <Input
@@ -94,7 +94,7 @@ function InstructionsDialog({ open, onOpenChange, folder, workspaceId, onSaved }
                         />
                     </div>
                     <div className="grid gap-1.5">
-                        <label htmlFor="folder-instructions" className="text-xs font-medium text-label-2">
+                        <label htmlFor="folder-instructions" className="text-xs font-medium text-[var(--ds-text-secondary)]">
                             {__('Custom instructions applied to every chat in this folder')}
                         </label>
                         <Textarea
@@ -164,7 +164,7 @@ function ContextDialog({ open, onOpenChange, folder, workspaceId, kbItems, onSav
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent title={__('Folder context')} className="max-w-lg">
                 <div className="grid gap-3">
-                    <p className="text-xs text-label-2">
+                    <p className="text-xs text-[var(--ds-text-secondary)]">
                         {__('Attach Knowledge Base documents or SOPs: every conversation in this folder will automatically receive them as reference context.')}
                     </p>
                     <Input
@@ -173,9 +173,9 @@ function ContextDialog({ open, onOpenChange, folder, workspaceId, kbItems, onSav
                         placeholder={__('Filter documents and SOPs…')}
                         aria-label={__('Filter documents and SOPs…')}
                     />
-                    <div className="chat-scroll max-h-72 divide-y divide-hairline overflow-y-auto rounded-xl border border-hairline">
+                    <div className="chat-scroll max-h-72 divide-y divide-[var(--ds-border-divider)] overflow-y-auto rounded-xl border border-[var(--ds-border-divider)]">
                         {filtered.length === 0 ? (
-                            <p className="px-3 py-6 text-center text-xs text-label-3">
+                            <p className="px-3 py-6 text-center text-xs text-[var(--ds-text-muted)]">
                                 {__('No Knowledge Base document found.')}
                             </p>
                         ) : filtered.map((item) => {
@@ -185,19 +185,19 @@ function ContextDialog({ open, onOpenChange, folder, workspaceId, kbItems, onSav
                                     key={item.id}
                                     type="button"
                                     onClick={() => toggle(item.id)}
-                                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-fill-1"
+                                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-[var(--ds-fill-ghost-hover)]"
                                 >
                                     <span
                                         className={cn(
                                             'grid size-4 shrink-0 place-items-center rounded border transition-colors',
-                                            checked ? 'border-primary bg-primary text-primary-foreground' : 'border-stroke bg-surface',
+                                            checked ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-[var(--ds-on-brand)]' : 'border-[var(--ds-border)] bg-[var(--ds-surface-1)]',
                                         )}
                                     >
                                         {checked && <Check className="size-3" />}
                                     </span>
                                     <span className="min-w-0 flex-1">
-                                        <span className="block truncate text-sm font-medium text-label-1">{item.title}</span>
-                                        <span className="block truncate text-xs text-label-3">
+                                        <span className="block truncate text-sm font-medium text-[var(--ds-text-primary)]">{item.title}</span>
+                                        <span className="block truncate text-xs text-[var(--ds-text-muted)]">
                                             {item.kind === 'sop' ? __('SOP') : item.kind}
                                         </span>
                                     </span>
@@ -206,7 +206,7 @@ function ContextDialog({ open, onOpenChange, folder, workspaceId, kbItems, onSav
                         })}
                     </div>
                     <div className="flex items-center justify-between gap-2 pt-1">
-                        <span className="text-xs text-label-3">
+                        <span className="text-xs text-[var(--ds-text-muted)]">
                             {selected.length === 0
                                 ? __('No document selected')
                                 : selected.length === 1
@@ -245,7 +245,7 @@ function FolderPageInner() {
     const { folderId } = useParams();
     const navigate = useNavigate();
     const { workspace, user } = useSession();
-    const { threads, folders, loaded, reload, openSearch, openMemory } = useConversations();
+    const { threads, folders, loaded, reload, removeFolder, openSearch, openMemory } = useConversations();
     const voiceSession = useVoice();
     const models = useModels(workspace);
 
@@ -266,7 +266,6 @@ function FolderPageInner() {
     const [renameValue, setRenameValue] = useState('');
     const [creatingFolder, setCreatingFolder] = useState(false);
     const [newFolderName, setNewFolderName] = useState('');
-    const [deleting, setDeleting] = useState(false);
     const [busyAction, setBusyAction] = useState(false);
     const composerRef = useRef(null);
 
@@ -310,14 +309,14 @@ function FolderPageInner() {
     }, [folder, kbItems]);
 
     if (!loaded) {
-        return <div className="p-8"><Loading /></div>;
+        return <div className="p-8 max-lg:pt-16"><Loading /></div>;
     }
 
     if (!folder) {
         return (
             <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
-                <Folder className="size-10 text-label-3" />
-                <p className="text-base font-medium text-label-1">{__('Folder not found.')}</p>
+                <Folder className="size-10 text-[var(--ds-text-muted)]" />
+                <p className="text-base font-medium text-[var(--ds-text-primary)]">{__('Folder not found.')}</p>
                 <Button variant="outline" size="sm" onClick={() => navigate('/app/chat')}>
                     {__('Back to chat')}
                 </Button>
@@ -503,21 +502,6 @@ function FolderPageInner() {
         }
     };
 
-    const confirmDelete = async () => {
-        setBusyAction(true);
-        try {
-            await api('DELETE', `/api/workspaces/${workspace.id}/conversation-folders/${folder.id}`);
-            await reload();
-            setDeleting(false);
-            toast.success(__('Folder deleted: its conversations are kept.'));
-            navigate('/app/chat');
-        } catch (err) {
-            toast.error(humanError(err));
-        } finally {
-            setBusyAction(false);
-        }
-    };
-
     const prefillOrchestrate = () => {
         setText(__('Help me organize and produce the full training plan for ":name": propose the right mix of tutorials, SOPs, 2D videos or courses, then let us execute step by step.', { name: folder.name }));
         window.requestAnimationFrame(() => composerRef.current?.focus());
@@ -526,8 +510,8 @@ function FolderPageInner() {
     return (
         <div
             className={cn(
-                'relative flex h-full min-h-0 flex-col bg-surface transition-colors',
-                dropActive && 'ring-2 ring-inset ring-primary/50 bg-primary/[0.02]',
+                'relative flex h-full min-h-0 flex-col bg-[var(--ds-surface-1)] transition-colors',
+                dropActive && 'ring-2 ring-inset ring-[var(--ds-brand)]/50 bg-[var(--ds-brand)]/[0.02]',
             )}
             data-testid="folder-workspace-page"
             onDragOver={(e) => {
@@ -546,26 +530,27 @@ function FolderPageInner() {
         >
             {/* Floating 48px breadcrumb header with 76px progressive feather (zero hard border-b) */}
             <ChatHeader
+                page
                 left={(
                     <div className="flex min-w-0 items-center gap-1.5 text-sm">
                         <UnfoldSidebar />
-                        <span className="text-label-3">{__('Folders')}</span>
-                        <span className="text-label-4">/</span>
+                        <span className="text-[var(--ds-text-muted)]">{__('Folders')}</span>
+                        <span className="text-[var(--ds-text-muted)]/72">/</span>
                         <DropdownMenu>
                             <DropdownMenuTrigger
-                                className="inline-flex h-8 max-w-[260px] items-center gap-1 rounded-lg px-2 font-medium text-label-1 transition-colors hover:bg-fill-1"
+                                className="inline-flex h-8 max-w-[260px] items-center gap-1 rounded-lg px-2 font-medium text-[var(--ds-text-primary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)]"
                                 data-testid="folder-switcher"
                             >
                                 <span className="truncate">{folder.name}</span>
-                                <ChevronDown className="size-3.5 shrink-0 text-label-3" stroke={1.5} />
+                                <ChevronDown className="size-3.5 shrink-0 text-[var(--ds-text-muted)]" stroke={1.5} />
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="start" className="w-60">
                                 <DropdownMenuLabel>{__('Folders')}</DropdownMenuLabel>
                                 {folders.map((f) => (
                                     <DropdownMenuItem key={f.id} onSelect={() => navigate(`/app/chat/folders/${f.id}`)}>
-                                        <Folder className="size-4 text-label-3" stroke={1.5} />
+                                        <Folder className="size-4 text-[var(--ds-text-muted)]" stroke={1.5} />
                                         <span className="truncate">{f.name}</span>
-                                        {f.id === folder.id && <Check className="ml-auto size-3.5 text-primary" stroke={1.5} />}
+                                        {f.id === folder.id && <Check className="ml-auto size-3.5 text-[var(--ds-brand)]" stroke={1.5} />}
                                     </DropdownMenuItem>
                                 ))}
                                 <DropdownMenuSeparator />
@@ -575,7 +560,7 @@ function FolderPageInner() {
                                 <DropdownMenuItem onSelect={() => { setRenameValue(folder.name); setRenaming(true); }}>
                                     <Pencil stroke={1.5} />{__('Rename')}
                                 </DropdownMenuItem>
-                                <DropdownMenuItem destructive onSelect={() => setDeleting(true)}>
+                                <DropdownMenuItem destructive onSelect={() => removeFolder(folder)}>
                                     <Trash2 stroke={1.5} />{__('Delete the folder')}
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
@@ -593,7 +578,7 @@ function FolderPageInner() {
                             onClick={togglePin}
                             data-testid="folder-pin-btn"
                         >
-                            {folder.pinned ? <PinOff className="text-primary" stroke={1.5} /> : <Pin stroke={1.5} />}
+                            {folder.pinned ? <PinOff className="text-[var(--ds-brand)]" stroke={1.5} /> : <Pin stroke={1.5} />}
                         </IconButton>
                     </>
                 )}
@@ -607,13 +592,13 @@ function FolderPageInner() {
                         <div className="mb-6">
                             <h1
                                 style={{ fontFamily: 'var(--font-editorial)' }}
-                                className="text-[30px] font-normal leading-tight tracking-tight text-label-1 sm:text-[34px]"
+                                className="text-[30px] font-normal leading-tight tracking-tight text-[var(--ds-text-primary)] sm:text-[34px]"
                                 data-testid="folder-title"
                             >
                                 {folder.name}
                             </h1>
                             {folder.description && (
-                                <p className="mt-1.5 text-sm text-label-2">{folder.description}</p>
+                                <p className="mt-1.5 text-sm text-[var(--ds-text-secondary)]">{folder.description}</p>
                             )}
                         </div>
 
@@ -648,7 +633,7 @@ function FolderPageInner() {
                         />
 
                         {(linkedKbItems.length > 0 || folder.instructions) && (
-                            <div className="mt-2.5 flex items-center justify-end gap-3 px-1 text-xs text-label-3">
+                            <div className="mt-2.5 flex items-center justify-end gap-3 px-1 text-xs text-[var(--ds-text-muted)]">
                                 {linkedKbItems.length > 0 && (
                                     <span>
                                         {linkedKbItems.length === 1
@@ -663,36 +648,36 @@ function FolderPageInner() {
                         {/* Recent threads inside this folder */}
                         <section className="mt-10" aria-label={__('Recent')}>
                             <div className="mb-2 flex items-center justify-between">
-                                <h2 className="text-xs font-medium text-label-3">{__('Recent')}</h2>
+                                <h2 className="text-xs font-medium text-[var(--ds-text-muted)]">{__('Recent')}</h2>
                                 {folderThreads.length > 0 && (
-                                    <span className="text-xs tabular-nums text-label-3">{folderThreads.length}</span>
+                                    <span className="text-xs tabular-nums text-[var(--ds-text-muted)]">{folderThreads.length}</span>
                                 )}
                             </div>
 
                             {folderThreads.length === 0 ? (
-                                <div className="rounded-xl border border-dashed border-hairline px-5 py-8 text-center">
-                                    <p className="text-sm text-label-2">
+                                <div className="rounded-xl border border-[var(--ds-border-divider)] px-5 py-8 text-center">
+                                    <p className="text-sm text-[var(--ds-text-secondary)]">
                                         {__('No session in this folder yet.')}
                                     </p>
-                                    <p className="mt-1 text-xs text-label-3">
+                                    <p className="mt-1 text-xs text-[var(--ds-text-muted)]">
                                         {__('Write your request above to start a conversation directly in this folder.')}
                                     </p>
                                 </div>
                             ) : (
-                                <div className="divide-y divide-hairline border-t border-hairline" data-testid="folder-threads-list">
+                                <div className="divide-y divide-[var(--ds-border-divider)] border-t border-[var(--ds-border-divider)]" data-testid="folder-threads-list">
                                     {folderThreads.map((thread) => (
-                                        <div key={thread.id} className="group/row relative -mx-2.5 flex items-center gap-3 rounded-lg px-2.5 py-3 transition-colors hover:bg-fill-1/50">
+                                        <div key={thread.id} className="group/row relative -mx-2.5 flex items-center gap-3 rounded-lg px-2.5 py-3 transition-colors hover:bg-[var(--ds-fill-ghost-hover)]/50">
                                             <Link
                                                 to={`/app/chat/${thread.id}`}
                                                 className="flex min-w-0 flex-1 items-center justify-between gap-4"
                                             >
                                                 <span className="flex min-w-0 items-center gap-2">
-                                                    {thread.pinned && <Pin className="size-3.5 shrink-0 text-label-3" />}
-                                                    <span className="truncate text-[14.5px] font-medium text-label-1">
+                                                    {thread.pinned && <Pin className="size-3.5 shrink-0 text-[var(--ds-text-muted)]" />}
+                                                    <span className="truncate text-[14.5px] font-medium text-[var(--ds-text-primary)]">
                                                         {thread.title || __('New conversation')}
                                                     </span>
                                                 </span>
-                                                <span className="shrink-0 text-xs text-label-3">
+                                                <span className="shrink-0 text-xs text-[var(--ds-text-muted)]">
                                                     {formatRelativeDate(thread.updated_at || thread.created_at)}
                                                 </span>
                                             </Link>
@@ -702,7 +687,7 @@ function FolderPageInner() {
                                                 trigger={(
                                                     <DropdownMenuTrigger
                                                         aria-label={__('Conversation actions')}
-                                                        className="grid size-7 shrink-0 place-items-center rounded-md text-label-3 opacity-0 transition-opacity hover:bg-fill-2 hover:text-label-1 group-hover/row:opacity-100 data-[state=open]:opacity-100 [&_svg]:size-4"
+                                                        className="grid size-7 shrink-0 place-items-center rounded-md text-[var(--ds-text-muted)] opacity-0 transition-opacity hover:bg-[var(--ds-fill-nav-active)] hover:text-[var(--ds-text-primary)] group-hover/row:opacity-100 data-[state=open]:opacity-100 [&_svg]:size-4"
                                                     >
                                                         <MoreHorizontal />
                                                     </DropdownMenuTrigger>
@@ -719,14 +704,14 @@ function FolderPageInner() {
                     <aside className="flex flex-col gap-6 lg:pt-14">
                         <div className="rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-0)] p-5 shadow-[var(--ds-shadow-card-flat)]">
                             <div className="flex flex-wrap items-center gap-2">
-                                <h2 className="text-[14.5px] font-semibold leading-snug text-label-1">
+                                <h2 className="text-[14.5px] font-semibold leading-snug text-[var(--ds-text-primary)]">
                                     {__('Orchestrate this folder')}
                                 </h2>
-                                <span className="rounded-full bg-[var(--ds-tint-blue-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--ds-tint-blue-fg)]">
+                                <span className="rounded-full bg-[var(--ds-tint-blue-bg)] px-2 py-0.5 text-[12px] font-medium text-[var(--ds-tint-blue-fg)]">
                                     {__('New')}
                                 </span>
                             </div>
-                            <p className="mt-2 text-[13px] leading-relaxed text-label-2">
+                            <p className="mt-2 text-[13px] leading-relaxed text-[var(--ds-text-secondary)]">
                                 {__('Let the agent break your goal into tutorials, SOPs, 2D videos or courses inside this folder.')}
                             </p>
                             <Button
@@ -740,24 +725,24 @@ function FolderPageInner() {
                             </Button>
                         </div>
 
-                        <div className="divide-y divide-hairline border-b border-hairline">
+                        <div className="divide-y divide-[var(--ds-border-divider)] border-b border-[var(--ds-border-divider)]">
                             <div className="py-3.5">
                                 <div className="flex items-center justify-between gap-2">
-                                    <span className="flex items-center gap-2.5 text-sm text-label-1">
-                                        <FileText className="size-4 text-label-3" />
+                                    <span className="flex items-center gap-2.5 text-sm text-[var(--ds-text-primary)]">
+                                        <FileText className="size-4 text-[var(--ds-text-muted)]" />
                                         <span>{__('Instructions')}</span>
                                     </span>
                                     <button
                                         type="button"
                                         onClick={() => setInstructionsOpen(true)}
                                         data-testid="folder-instructions-btn"
-                                        className="rounded-md px-2 py-1 text-xs font-medium text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                        className="rounded-md px-2 py-1 text-xs font-medium text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                                     >
                                         {folder.instructions ? __('Edit') : __('Add')}
                                     </button>
                                 </div>
                                 {folder.instructions && (
-                                    <p className="mt-1.5 line-clamp-2 pl-6 text-xs text-label-3">
+                                    <p className="mt-1.5 line-clamp-2 pl-6 text-xs text-[var(--ds-text-muted)]">
                                         {folder.instructions}
                                     </p>
                                 )}
@@ -765,15 +750,15 @@ function FolderPageInner() {
 
                             <div className="py-3.5">
                                 <div className="flex items-center justify-between gap-2">
-                                    <span className="flex items-center gap-2.5 text-sm text-label-1">
-                                        <Files className="size-4 text-label-3" />
+                                    <span className="flex items-center gap-2.5 text-sm text-[var(--ds-text-primary)]">
+                                        <Files className="size-4 text-[var(--ds-text-muted)]" />
                                         <span>{__('Context')}</span>
                                     </span>
                                     <button
                                         type="button"
                                         onClick={() => setContextOpen(true)}
                                         data-testid="folder-context-btn"
-                                        className="rounded-md px-2 py-1 text-xs font-medium text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                        className="rounded-md px-2 py-1 text-xs font-medium text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                                     >
                                         {linkedKbItems.length > 0 ? __('Edit') : __('Add')}
                                     </button>
@@ -783,35 +768,35 @@ function FolderPageInner() {
                                         {linkedKbItems.slice(0, 4).map((item) => (
                                             <span
                                                 key={item.id}
-                                                className="inline-flex max-w-full items-center rounded-md bg-fill-1 px-2 py-0.5 text-[11px] text-label-2"
+                                                className="inline-flex max-w-full items-center rounded-md bg-[var(--ds-fill-ghost-hover)] px-2 py-0.5 text-[12px] text-[var(--ds-text-secondary)]"
                                             >
                                                 <span className="truncate">{item.title}</span>
                                             </span>
                                         ))}
                                         {linkedKbItems.length > 4 && (
-                                            <span className="text-[11px] text-label-3">+{linkedKbItems.length - 4}</span>
+                                            <span className="text-[12px] text-[var(--ds-text-muted)]">+{linkedKbItems.length - 4}</span>
                                         )}
                                     </div>
                                 )}
                             </div>
 
                             <div className="flex items-center justify-between gap-2 py-3.5">
-                                <span className="flex items-center gap-2.5 text-sm text-label-1">
-                                    <Brain className="size-4 text-label-3" />
+                                <span className="flex items-center gap-2.5 text-sm text-[var(--ds-text-primary)]">
+                                    <Brain className="size-4 text-[var(--ds-text-muted)]" />
                                     <span>{__('Memory')}</span>
                                 </span>
                                 <button
                                     type="button"
                                     onClick={openMemory}
                                     data-testid="folder-memory-btn"
-                                    className="rounded-md px-2 py-1 text-xs font-medium text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                    className="rounded-md px-2 py-1 text-xs font-medium text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                                 >
                                     {__('See')}
                                 </button>
                             </div>
                         </div>
 
-                        <p className="flex items-center gap-1.5 text-xs text-label-3">
+                        <p className="flex items-center gap-1.5 text-xs text-[var(--ds-text-muted)]">
                             <Lock className="size-3.5" />
                             <span>{__('Private')}</span>
                         </p>
@@ -877,22 +862,6 @@ function FolderPageInner() {
                             {__('Create')}
                         </Button>
                     </form>
-                </DialogContent>
-            </Dialog>
-
-            <Dialog open={deleting} onOpenChange={setDeleting}>
-                <DialogContent title={__('Delete the folder')}>
-                    <p className="text-sm text-label-2">
-                        {__('Delete this folder? Its conversations will be kept outside of it.')}
-                    </p>
-                    <div className="mt-4 flex justify-end gap-2">
-                        <Button variant="outline" size="sm" onClick={() => setDeleting(false)} disabled={busyAction}>
-                            {__('Cancel')}
-                        </Button>
-                        <Button variant="destructive" size="sm" busy={busyAction} onClick={confirmDelete}>
-                            {__('Delete')}
-                        </Button>
-                    </div>
                 </DialogContent>
             </Dialog>
         </div>

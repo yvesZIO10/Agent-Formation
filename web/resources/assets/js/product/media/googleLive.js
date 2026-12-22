@@ -39,7 +39,6 @@ export async function openGoogleLive({
     onEvent,
 }) {
     const isConvAi = protocol === 'convai';
-    const ws = new WebSocket(isConvAi ? socket : `${socket}?access_token=${encodeURIComponent(token)}`);
     const playing = new Set();
     let playAt = 0;
     let closed = false;
@@ -47,12 +46,15 @@ export async function openGoogleLive({
 
     // What is said goes through an analyser, for the bars of the console.
     const output = context.createGain();
+    output.gain.value = 1;
     const analyser = context.createAnalyser();
     analyser.fftSize = 512;
     output.connect(analyser);
     analyser.connect(context.destination);
 
     await context.audioWorklet.addModule(captureWorklet);
+    // Only now: from here to its handlers nothing waits, so the opening of the line is never missed.
+    const ws = new WebSocket(isConvAi ? socket : `${socket}?access_token=${encodeURIComponent(token)}`);
     const source = context.createMediaStreamSource(mic);
     const capture = new AudioWorkletNode(context, 'google-capture');
     source.connect(capture);
@@ -68,19 +70,32 @@ export async function openGoogleLive({
     };
 
     const play = (data, mimeType) => {
-        const rate = Number(/rate=(\d+)/.exec(mimeType || '')?.[1]) || 24000;
-        const pcm = new Int16Array(fromBase64(data));
-        const buffer = context.createBuffer(1, pcm.length, rate);
-        const channel = buffer.getChannelData(0);
-        for (let i = 0; i < pcm.length; i++) channel[i] = pcm[i] / 0x8000;
-        const node = context.createBufferSource();
-        node.buffer = buffer;
-        node.connect(output);
-        playAt = Math.max(playAt, context.currentTime + 0.03);
-        node.start(playAt);
-        playAt += buffer.duration;
-        playing.add(node);
-        node.onended = () => playing.delete(node);
+        try {
+            if (context.state === 'suspended') {
+                context.resume().catch(() => {});
+            }
+            const raw = fromBase64(data);
+            const usable = raw.byteLength - (raw.byteLength % 2);
+            if (usable <= 0) return;
+            const rate = Number(/rate=(\d+)/.exec(mimeType || '')?.[1]) || 24000;
+            const pcm = new Int16Array(raw, 0, usable / 2);
+            const buffer = context.createBuffer(1, pcm.length, rate);
+            const channel = buffer.getChannelData(0);
+            for (let i = 0; i < pcm.length; i++) channel[i] = pcm[i] / 0x8000;
+            const node = context.createBufferSource();
+            node.buffer = buffer;
+            node.connect(output);
+            const now = context.currentTime;
+            if (playAt < now || playAt - now > 6) {
+                playAt = now + 0.03;
+            }
+            node.start(playAt);
+            playAt += buffer.duration;
+            playing.add(node);
+            node.onended = () => playing.delete(node);
+        } catch {
+            // Keep WebSocket alive if a single audio chunk is malformed.
+        }
     };
     // Interrupted by the creator: what was going to be said is dropped.
     const silence = () => {

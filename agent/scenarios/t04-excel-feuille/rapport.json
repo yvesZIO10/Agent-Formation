@@ -1,0 +1,24 @@
+{
+  "statut": "TERMINÉ",
+  "secondes": 17.4658834,
+  "etapes_brutes": 4,
+  "etapes": 3,
+  "controle_fichier": true,
+  "criteres_refuses": [],
+  "usage": {
+    "entree": 15818,
+    "sortie": 962,
+    "cache_lu": 7329,
+    "cache_ecrit": 14815,
+    "appels": 4
+  },
+  "usage_juge": {
+    "entree": 13080,
+    "sortie": 1018,
+    "cache_lu": 0,
+    "cache_ecrit": 0,
+    "appels": 4
+  },
+  "cout_usd": 0.0815763,
+  "guide": "scenarios\\t04-excel-feuille\\guide.json"
+}

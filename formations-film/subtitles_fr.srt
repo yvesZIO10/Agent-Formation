@@ -1,0 +1,27 @@
+1
+00:00:00,300 --> 00:00:04,450
+Vos tutos sont là, quelque part. Mais qui a vraiment été formé ?
+
+2
+00:00:04,500 --> 00:00:09,850
+Ici, chacun trouve sa place dans une formation : des modules, des leçons, des quiz.
+
+3
+00:00:09,900 --> 00:00:13,550
+Vous l'assignez à une équipe, avec une échéance, et des relances.
+
+4
+00:00:13,600 --> 00:00:17,350
+Et vous voyez qui a commencé, qui a fini, et qui est en retard.
+
+5
+00:00:17,400 --> 00:00:22,650
+Le quiz est réussi ? L'attestation arrive, vérifiable en ligne par n'importe qui.
+
+6
+00:00:22,700 --> 00:00:27,050
+Et quand votre logiciel change, seuls les chapitres touchés sont filmés à nouveau.
+
+7
+00:00:27,100 --> 00:00:30,750
+Ils attendent votre accord avant de remplacer l'ancienne vidéo.

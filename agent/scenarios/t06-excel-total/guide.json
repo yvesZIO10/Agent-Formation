@@ -1,0 +1,70 @@
+{
+  "controle": [
+    {
+      "absent": false,
+      "cellule": "A6",
+      "contient": "Total",
+      "genre": "cellule",
+      "gras": false,
+      "partie": "",
+      "sql": ""
+    },
+    {
+      "absent": false,
+      "cellule": "B6",
+      "contient": "=SOMME(B2:B5)",
+      "genre": "cellule",
+      "gras": false,
+      "partie": "",
+      "sql": ""
+    }
+  ],
+  "etapes": [
+    {
+      "action": "left_click",
+      "attendu": "La cellule A6 est sélectionnée : la zone Nom affiche A6 et la cellule A6 est vide.",
+      "avant": "Excel est ouvert sur une feuille avec les lignes Poste, Loyer, Salaires, Fourniture et Transport, et la cellule A6 est visible et vide.",
+      "cible": "Cellule A6, première colonne, juste sous la ligne Transport",
+      "facultative": false,
+      "source": 1,
+      "valeur": ""
+    },
+    {
+      "action": "type",
+      "attendu": "La cellule A6 affiche Total et la cellule active est A7.",
+      "avant": "La zone Nom affiche A6 et la cellule A6 est vide.",
+      "cible": "",
+      "facultative": false,
+      "source": 5,
+      "valeur": "Total\n"
+    },
+    {
+      "action": "left_click",
+      "attendu": "La zone Nom affiche B6 et la cellule B6 est sélectionnée.",
+      "avant": "La cellule A6 affiche Total.",
+      "cible": "Cellule B6, colonne Montant, sur la ligne de Total",
+      "facultative": false,
+      "source": 6,
+      "valeur": ""
+    },
+    {
+      "action": "type",
+      "attendu": "La cellule B6 affiche 10470 et la cellule active est B7.",
+      "avant": "La zone Nom affiche B6 et la cellule B6 est vide.",
+      "cible": "",
+      "facultative": false,
+      "source": 7,
+      "valeur": "=SOMME(B2:B5)\n"
+    },
+    {
+      "action": "key",
+      "attendu": "Aucune boîte de dialogue n'est ouverte et les cellules A6 (Total) et B6 (10470) sont toujours affichées.",
+      "avant": "La cellule B6 affiche 10470 et A6 affiche Total.",
+      "cible": "",
+      "facultative": false,
+      "source": 8,
+      "valeur": "ctrl+s"
+    }
+  ],
+  "rejouable": true
+}

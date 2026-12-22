@@ -35,18 +35,18 @@ export function ScatterSwitch({ page, onSeek }) {
     }, [seen]);
     const folders = ['TUTOS_2023', 'PARTAGE / COMPTA', 'À TRIER'];
     return (
-        <section className="bg-surface text-label-1">
+        <section className="bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
             <div className={cn(wrap, 'flex flex-col gap-12')}>
                 <Reveal className="flex flex-col items-start gap-5 lg:flex-row lg:items-end lg:justify-between">
                     <div className="flex max-w-2xl flex-col gap-4">
                         <BracketBadge>{__('Today')}</BracketBadge>
-                        <h2 className={h2}>{__('Your tutorials exist.')} <span className="text-label-3">{__('Who has really been trained?')}</span></h2>
-                        <p className="text-sm leading-7 text-label-2 sm:text-base">{page.problem.join(' ')}</p>
+                        <h2 className={h2}>{__('Your tutorials exist.')} <span className="text-[var(--ds-text-muted)]">{__('Who has really been trained?')}</span></h2>
+                        <p className="text-sm leading-7 text-[var(--ds-text-secondary)] sm:text-base">{page.problem.join(' ')}</p>
                     </div>
                     <label className="flex shrink-0 cursor-pointer items-center gap-3 text-sm font-medium">
-                        <span className={cn('transition-colors', on ? 'text-label-3' : 'text-label-1')}>{__('In folders')}</span>
+                        <span className={cn('transition-colors', on ? 'text-[var(--ds-text-muted)]' : 'text-[var(--ds-text-primary)]')}>{__('In folders')}</span>
                         <Switch checked={on} onCheckedChange={(v) => { touched.current = true; setOn(v); }} aria-label={__('As a course')} />
-                        <span className={cn('transition-colors', on ? 'text-[var(--ds-brand)]' : 'text-label-3')}>{__('As a course')}</span>
+                        <span className={cn('transition-colors', on ? 'text-[var(--ds-brand)]' : 'text-[var(--ds-text-muted)]')}>{__('As a course')}</span>
                     </label>
                 </Reveal>
                 <div ref={ref} className="relative min-h-[320px]">
@@ -54,9 +54,9 @@ export function ScatterSwitch({ page, onSeek }) {
                         {folders.map((f, i) => (
                             <Reveal key={f} delay={i * 100}>
                                 <div className={cn(card, 'flex flex-col gap-3 p-4')} style={{ rotate: `${[-1.2, 0.8, -0.4][i]}deg` }}>
-                                    <span className="flex items-center gap-2"><Folder className="size-4 text-label-3" aria-hidden /><span className="font-mono text-xs">{f}</span></span>
-                                    <div className="grid grid-cols-2 gap-2">{[0, 1, 2].map((k) => <span key={k} className="flex aspect-video items-center justify-center rounded-md bg-label-1/[0.06]"><Play className="size-4 text-label-3" aria-hidden /></span>)}</div>
-                                    <span className={cn(mono, 'text-label-3')}>{__('Watched by…?')}</span>
+                                    <span className="flex items-center gap-2"><Folder className="size-4 text-[var(--ds-text-muted)]" aria-hidden /><span className="font-mono text-xs">{f}</span></span>
+                                    <div className="grid grid-cols-2 gap-2">{[0, 1, 2].map((k) => <span key={k} className="flex aspect-video items-center justify-center rounded-md bg-[var(--ds-text-primary)]/[0.06]"><Play className="size-4 text-[var(--ds-text-muted)]" aria-hidden /></span>)}</div>
+                                    <span className={cn(mono, 'text-[var(--ds-text-muted)]')}>{__('Watched by…?')}</span>
                                 </div>
                             </Reveal>
                         ))}
@@ -74,11 +74,11 @@ export function ScatterSwitch({ page, onSeek }) {
                                 <Badge variant="outline" className="self-start">{__('Final quiz · pass at 80 %')}</Badge>
                             </div>
                             <div className="flex flex-col gap-2">
-                                <span className={cn(mono, 'text-label-3')}>{__('Accounting · 6 people')}</span>
+                                <span className={cn(mono, 'text-[var(--ds-text-muted)]')}>{__('Accounting · 6 people')}</span>
                                 {learners().slice(0, 4).map((l, i) => (
                                     <div key={l.name} className={cn('flex items-center gap-2 text-xs transition-all duration-500', on ? 'opacity-100' : 'opacity-0')} style={{ transitionDelay: `${400 + i * 100}ms` }}>
                                         <span className="w-14">{l.name}</span>
-                                        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-label-1/10"><span className="block h-full bg-[var(--ds-brand)] transition-all duration-700" style={{ width: on ? `${l.p}%` : 0, transitionDelay: `${500 + i * 100}ms` }} /></span>
+                                        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--ds-text-primary)]/10"><span className="block h-full bg-[var(--ds-brand)] transition-all duration-700" style={{ width: on ? `${l.p}%` : 0, transitionDelay: `${500 + i * 100}ms` }} /></span>
                                     </div>
                                 ))}
                             </div>
@@ -107,11 +107,11 @@ export function DescribeScene({ active }) {
     const done = n >= ask.length;
     return (
         <div className={cn(card, 'flex w-full flex-col gap-4 p-5')}>
-            <p className="self-end rounded-2xl bg-fill-2 px-4 py-2.5 text-sm">{ask.slice(0, n)}{!done && <span className="ml-0.5 inline-block h-4 w-0.5 animate-pulse bg-[var(--ds-brand)] align-middle" />}</p>
-            <div className={cn('flex items-center gap-2 self-end rounded-lg border border-hairline px-3 py-2 transition-all duration-500 dark:border-white/[0.08]', done ? 'opacity-100' : 'translate-y-2 opacity-0')}>
+            <p className="self-end rounded-2xl bg-[var(--ds-fill-nav-active)] px-4 py-2.5 text-sm">{ask.slice(0, n)}{!done && <span className="ml-0.5 inline-block h-4 w-0.5 animate-pulse bg-[var(--ds-brand)] align-middle" />}</p>
+            <div className={cn('flex items-center gap-2 self-end rounded-lg border border-[var(--ds-border-divider)] px-3 py-2 transition-all duration-500 dark:border-white/[0.08]', done ? 'opacity-100' : 'translate-y-2 opacity-0')}>
                 <FileText className="size-4 text-[var(--ds-brand)]" aria-hidden /><span className="font-mono text-xs">procedure_factures.pdf</span>
             </div>
-            {done && <div className="al-pop flex items-center gap-3 text-sm text-label-2"><Orb size={28} speaking={false} />{__('The agent reads the procedure and proposes an outline.')}</div>}
+            {done && <div className="al-pop flex items-center gap-3 text-sm text-[var(--ds-text-secondary)]"><Orb size={28} speaking={false} />{__('The agent reads the procedure and proposes an outline.')}</div>}
         </div>
     );
 }
@@ -127,7 +127,7 @@ export function OutlineScene({ active }) {
             {mods.map((m, i) => (
                 <div key={m.module} className={cn('flex flex-col gap-1.5 transition-all duration-500', active ? 'opacity-100' : 'translate-y-2 opacity-0')} style={{ transitionDelay: `${i * 150}ms` }}>
                     <span className={cn(mono, 'text-[var(--ds-brand)]')}>{m.module}</span>
-                    {m.items.map(([kind, name]) => <span key={name} className="flex items-center justify-between rounded-lg bg-ground/60 px-3 py-2 text-sm"><span>{name}</span><span className={cn(mono, 'text-label-3')}>{kind}</span></span>)}
+                    {m.items.map(([kind, name]) => <span key={name} className="flex items-center justify-between rounded-lg bg-[var(--ds-surface-0)]/60 px-3 py-2 text-sm"><span>{name}</span><span className={cn(mono, 'text-[var(--ds-text-muted)]')}>{kind}</span></span>)}
                     {i === 1 && added && <span className="al-pop flex items-center justify-between rounded-lg border border-[var(--ds-brand)]/50 bg-[var(--ds-brand)]/[0.06] px-3 py-2 text-sm"><span>{__('Cancel a wrong invoice')}</span><span className={cn(mono, 'text-[var(--ds-brand)]')}>{__('Video')}</span></span>}
                 </div>
             ))}
@@ -154,10 +154,10 @@ export function BuildScene({ active }) {
         <div className={cn(card, 'flex w-full flex-col gap-3 p-5')}>
             <div className="flex items-center gap-3"><Orb size={28} speaking={n < items.length} /><span className="text-sm font-medium">{n < items.length ? __('The agent builds the course, module by module.') : __('The course is ready to publish.')}</span></div>
             {items.map(([kind, name], i) => (
-                <div key={name} className="flex items-center gap-3 rounded-lg bg-ground/60 px-3 py-2 text-sm">
-                    <span className={cn('flex size-5 items-center justify-center rounded-full transition-colors duration-300', i < n ? 'bg-[var(--ds-brand)] text-white' : i === n ? 'animate-pulse bg-[var(--ds-brand)]/25' : 'bg-label-1/10')}>{i < n && <Check className="size-3" aria-hidden />}</span>
-                    <span className={cn('flex-1', i < n ? 'text-label-1' : 'text-label-3')}>{name}</span>
-                    <span className={cn(mono, i < n ? 'text-[var(--ds-brand)]' : 'text-label-3')}>{i < n ? (kind === __('Video') ? __('Filmed') : __('Written')) : kind}</span>
+                <div key={name} className="flex items-center gap-3 rounded-lg bg-[var(--ds-surface-0)]/60 px-3 py-2 text-sm">
+                    <span className={cn('flex size-5 items-center justify-center rounded-full transition-colors duration-300', i < n ? 'bg-[var(--ds-brand)] text-white' : i === n ? 'animate-pulse bg-[var(--ds-brand)]/25' : 'bg-[var(--ds-text-primary)]/10')}>{i < n && <Check className="size-3" aria-hidden />}</span>
+                    <span className={cn('flex-1', i < n ? 'text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-muted)]')}>{name}</span>
+                    <span className={cn(mono, i < n ? 'text-[var(--ds-brand)]' : 'text-[var(--ds-text-muted)]')}>{i < n ? (kind === __('Video') ? __('Filmed') : __('Written')) : kind}</span>
                 </div>
             ))}
             <Button variant="ghost" size="xs" className="self-end" onClick={() => setRun((r) => r + 1)}><RotateCcw aria-hidden />{__('Again')}</Button>
@@ -174,7 +174,7 @@ export function FollowScene({ active }) {
     return (
         <div className={cn(card, 'flex w-full flex-col gap-3 p-5')}>
             <div className="flex flex-wrap items-center gap-2">
-                <span className="mr-auto flex items-center gap-2 text-sm font-medium"><Users className="size-4 text-label-3" aria-hidden />{__('Accounting')}</span>
+                <span className="mr-auto flex items-center gap-2 text-sm font-medium"><Users className="size-4 text-[var(--ds-text-muted)]" aria-hidden />{__('Accounting')}</span>
                 <Badge variant="outline">{__('Due date · Friday 18 December')}</Badge>
             </div>
             <div className="grid grid-cols-4 gap-1">
@@ -182,14 +182,14 @@ export function FollowScene({ active }) {
             </div>
             <div className="flex min-h-[220px] flex-col gap-2">
                 {shown.map((l) => (
-                    <div key={l.name} className="al-pop flex items-center gap-3 rounded-lg bg-ground/60 px-3 py-2 text-sm">
+                    <div key={l.name} className="al-pop flex items-center gap-3 rounded-lg bg-[var(--ds-surface-0)]/60 px-3 py-2 text-sm">
                         <span className="w-16 font-medium">{l.name}</span>
-                        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-label-1/10"><span className={cn('block h-full', l.s === 'late' ? 'bg-label-3' : 'bg-[var(--ds-brand)]')} style={{ width: `${l.p}%` }} /></span>
-                        <span className={cn(mono, 'w-20 text-right', l.s === 'done' ? 'text-[var(--ds-brand)]' : 'text-label-3')}>{labels[l.s]}</span>
+                        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--ds-text-primary)]/10"><span className={cn('block h-full', l.s === 'late' ? 'bg-[var(--ds-text-muted)]' : 'bg-[var(--ds-brand)]')} style={{ width: `${l.p}%` }} /></span>
+                        <span className={cn(mono, 'w-20 text-right', l.s === 'done' ? 'text-[var(--ds-brand)]' : 'text-[var(--ds-text-muted)]')}>{labels[l.s]}</span>
                     </div>
                 ))}
             </div>
-            <p className="flex items-center gap-2 text-xs text-label-3"><BellRing className="size-3.5 text-[var(--ds-brand)]" aria-hidden />{__('Reminders go out on their own before the due date, at the rhythm you set.')}</p>
+            <p className="flex items-center gap-2 text-xs text-[var(--ds-text-muted)]"><BellRing className="size-3.5 text-[var(--ds-brand)]" aria-hidden />{__('Reminders go out on their own before the due date, at the rhythm you set.')}</p>
         </div>
     );
 }
@@ -223,12 +223,12 @@ export function UpdateByChapter({ page, onSeek }) {
     }, [phase]);
     const lead = page.features.find((f) => f.lead);
     return (
-        <section id="mise-a-jour" className="scroll-mt-20 bg-surface text-label-1">
+        <section id="mise-a-jour" className="scroll-mt-20 bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
             <div className={cn(wrap, 'grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]')}>
                 <Reveal className="flex flex-col gap-5">
                     <BracketBadge>{__('Updated by chapter')}</BracketBadge>
                     <h2 className={h2}>{__('Your software changes.')} <span className="text-[var(--ds-brand)]">{__('Only what changed is filmed again.')}</span></h2>
-                    <p className="text-sm leading-7 text-label-2 sm:text-base">{lead?.text} {__('Your teams keep the previous video until you validate.')}</p>
+                    <p className="text-sm leading-7 text-[var(--ds-text-secondary)] sm:text-base">{lead?.text} {__('Your teams keep the previous video until you validate.')}</p>
                     <SeeInFilm at={COURSE_AT.update} onSeek={onSeek} />
                 </Reveal>
                 <Reveal delay={150}>
@@ -243,15 +243,15 @@ export function UpdateByChapter({ page, onSeek }) {
                             const scanned = phase !== 'idle' && i < k, hit = touched.includes(i);
                             const st = !scanned ? (phase === 'scanning' && i === k ? __('Replaying…') : '') : !hit ? __('Unchanged') : phase === 'filming' ? __('Filmed again…') : phase === 'validated' ? __('Validated') : phase === 'waiting' ? __('Waits for your approval') : __('Screen changed');
                             return (
-                                <div key={c} className={cn('flex items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors duration-300', scanned && hit ? 'border-[var(--ds-brand)]/50 bg-[var(--ds-brand)]/[0.05]' : 'border-transparent bg-ground/60')}>
-                                    <span className={cn('font-mono text-xs', scanned && hit ? 'text-[var(--ds-brand)]' : 'text-label-3')}>{i + 1}</span>
+                                <div key={c} className={cn('flex items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors duration-300', scanned && hit ? 'border-[var(--ds-brand)]/50 bg-[var(--ds-brand)]/[0.05]' : 'border-transparent bg-[var(--ds-surface-0)]/60')}>
+                                    <span className={cn('font-mono text-xs', scanned && hit ? 'text-[var(--ds-brand)]' : 'text-[var(--ds-text-muted)]')}>{i + 1}</span>
                                     <span className="flex-1">{c}</span>
-                                    <span className={cn(mono, scanned && hit ? 'text-[var(--ds-brand)]' : 'text-label-3')}>{st}</span>
+                                    <span className={cn(mono, scanned && hit ? 'text-[var(--ds-brand)]' : 'text-[var(--ds-text-muted)]')}>{st}</span>
                                 </div>
                             );
                         })}
                         <div className="flex flex-wrap items-center gap-2 pt-1">
-                            <span className="mr-auto text-xs text-label-3">{phase === 'validated' ? __('Your teams now see the new video.') : __('Your teams keep the previous video until you validate.')}</span>
+                            <span className="mr-auto text-xs text-[var(--ds-text-muted)]">{phase === 'validated' ? __('Your teams now see the new video.') : __('Your teams keep the previous video until you validate.')}</span>
                             {phase === 'waiting' && <Button variant="brand" size="sm" onClick={() => setPhase('validated')}>{__('Validate 2 chapters')}</Button>}
                             {phase === 'validated' && <Button variant="ghost" size="xs" onClick={() => { setPhase('idle'); setK(0); }}><RotateCcw aria-hidden />{__('Again')}</Button>}
                         </div>
@@ -270,7 +270,7 @@ export function CheckCertificate({ onSeek }) {
     const [res, setRes] = useState(null); // null | 'ok' | 'unknown'
     const check = (e) => { e.preventDefault(); setRes(code.trim().toUpperCase() === CODE ? 'ok' : 'unknown'); };
     return (
-        <section id="attestation" className="scroll-mt-20 bg-surface text-label-1">
+        <section id="attestation" className="scroll-mt-20 bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
             <div className={cn(wrap, 'grid grid-cols-1 items-center gap-12 lg:grid-cols-2')}>
                 <Reveal delay={150} className="order-2 lg:order-1">
                     <div className={cn(card, 'relative flex flex-col items-center gap-2 overflow-hidden p-8 text-center')}>
@@ -278,21 +278,21 @@ export function CheckCertificate({ onSeek }) {
                         <Award className="size-8 text-[var(--ds-brand)]" strokeWidth={1.5} aria-hidden />
                         <span className={cn(mono, 'text-[var(--ds-brand)]')}>{__('Certificate')}</span>
                         <span className="font-editorial text-4xl">Awa Diallo</span>
-                        <span className="text-sm text-label-2">{__('has followed and passed')}</span>
+                        <span className="text-sm text-[var(--ds-text-secondary)]">{__('has followed and passed')}</span>
                         <span className="font-medium">{__('Supplier invoices')}</span>
-                        <span className={cn(mono, 'mt-4 text-label-3')}>{__('Code')} · {CODE}</span>
+                        <span className={cn(mono, 'mt-4 text-[var(--ds-text-muted)]')}>{__('Code')} · {CODE}</span>
                     </div>
                 </Reveal>
                 <Reveal className="order-1 flex flex-col gap-5 lg:order-2">
                     <BracketBadge>{__('Certificates')}</BracketBadge>
                     <h2 className={h2}>{__('A certificate,')} <span className="text-[var(--ds-brand)]">{__('that anyone can check.')}</span></h2>
-                    <p className="text-sm leading-7 text-label-2 sm:text-base">{__('The quiz is passed, the certificate is delivered with its code. Your client, an auditor or a recruiter checks it online.')}</p>
+                    <p className="text-sm leading-7 text-[var(--ds-text-secondary)] sm:text-base">{__('The quiz is passed, the certificate is delivered with its code. Your client, an auditor or a recruiter checks it online.')}</p>
                     <form onSubmit={check} className="flex gap-2">
                         <Input value={code} onChange={(e) => { setCode(e.target.value); setRes(null); }} aria-label={__('Certificate code')} className="font-mono" />
                         <Button type="submit" variant="brand"><ShieldCheck aria-hidden />{__('Check')}</Button>
                     </form>
                     {res === 'ok' && <p className="al-pop flex items-center gap-2 text-sm font-medium text-[var(--ds-brand)]"><Check className="size-4" aria-hidden />{__('Valid certificate · Awa Diallo · Supplier invoices')}</p>}
-                    {res === 'unknown' && <p className="al-pop text-sm text-label-2">{__('No certificate has this code.')}</p>}
+                    {res === 'unknown' && <p className="al-pop text-sm text-[var(--ds-text-secondary)]">{__('No certificate has this code.')}</p>}
                     <SeeInFilm at={COURSE_AT.certificate} onSeek={onSeek} />
                 </Reveal>
             </div>
@@ -305,7 +305,7 @@ export function CheckCertificate({ onSeek }) {
 const ICONS = [RefreshCw, Layers, Timer, Award, Users, ShoppingBag, GitBranch, MonitorPlay];
 export function FeatureGrid({ page, icons = ICONS }) {
     return (
-        <section id="fonctionnalites" className="scroll-mt-20 bg-surface text-label-1">
+        <section id="fonctionnalites" className="scroll-mt-20 bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
             <div className={cn(wrap, 'flex flex-col gap-10')}>
                 <Reveal className="flex max-w-2xl flex-col gap-4">
                     <BracketBadge>{__('Features')}</BracketBadge>
@@ -320,18 +320,18 @@ export function FeatureGrid({ page, icons = ICONS }) {
                                     as="article"
                                     padding="sm"
                                     className="group flex h-full transition-transform duration-300 hover:-translate-y-1"
-                                    innerClassName={cn('flex flex-1 flex-col gap-3 p-5 transition-colors duration-200', lead ? 'border-[var(--ds-brand)]/40 bg-[var(--ds-brand)]/[0.05]' : 'group-hover:border-stroke')}
+                                    innerClassName={cn('flex flex-1 flex-col gap-3 p-5 transition-colors duration-200', lead ? 'border-[var(--ds-brand)]/40 bg-[var(--ds-brand)]/[0.05]' : 'group-hover:border-[var(--ds-border)]')}
                                 >
                                     <span className="flex size-10 items-center justify-center rounded-xl bg-[var(--ds-brand)]/10 text-[var(--ds-brand)] transition-transform duration-300 group-hover:scale-110 group-hover:rotate-[-6deg]"><Icon className="size-5" stroke={1.5} aria-hidden /></span>
                                     <h3 className="text-base font-semibold tracking-tight">{title}</h3>
-                                    <p className="text-sm leading-6 text-label-2">{text}</p>
+                                    <p className="text-sm leading-6 text-[var(--ds-text-secondary)]">{text}</p>
                                 </DottedFrameCard>
                             </Reveal>
                         );
                     })}
                 </div>
                 <ul className="flex flex-wrap gap-2">
-                    {page.gives.map((give) => <li key={give} className="inline-flex items-center gap-2 rounded-full border border-hairline bg-ground px-3.5 py-1.5 text-sm dark:border-white/[0.1]"><GraduationCap className="size-3.5 text-[var(--ds-brand)]" aria-hidden />{give}</li>)}
+                    {page.gives.map((give) => <li key={give} className="inline-flex items-center gap-2 rounded-full border border-[var(--ds-border-divider)] bg-[var(--ds-surface-0)] px-3.5 py-1.5 text-sm dark:border-white/[0.1]"><GraduationCap className="size-3.5 text-[var(--ds-brand)]" aria-hidden />{give}</li>)}
                 </ul>
             </div>
         </section>

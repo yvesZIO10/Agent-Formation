@@ -1,0 +1,70 @@
+{
+  "consigne": "Mets le titre « Rapport mensuel » en gras, puis enregistre.",
+  "etapes": [
+    {
+      "action": "geste",
+      "entree": {
+        "coordinate": [
+          1339,
+          1054
+        ]
+      },
+      "reference": "001.png"
+    },
+    {
+      "action": "geste",
+      "entree": {
+        "coordinate": [
+          616,
+          394
+        ]
+      },
+      "reference": "002.png"
+    },
+    {
+      "action": "geste",
+      "entree": {},
+      "reference": "003.png"
+    },
+    {
+      "action": "geste",
+      "entree": {
+        "coordinate": [
+          1239,
+          1051
+        ]
+      },
+      "reference": "004.png"
+    },
+    {
+      "action": "geste",
+      "entree": {
+        "coordinate": [
+          588,
+          396
+        ]
+      },
+      "reference": "005.png"
+    },
+    {
+      "action": "geste",
+      "entree": {
+        "coordinate": [
+          588,
+          396
+        ]
+      },
+      "reference": "006.png"
+    },
+    {
+      "action": "geste",
+      "entree": {
+        "coordinate": [
+          609,
+          358
+        ]
+      },
+      "reference": "007.png"
+    }
+  ]
+}

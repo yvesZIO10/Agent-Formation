@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { IconAlignCenter as AlignCenter, IconLayoutAlignCenter as AlignCenterHorizontal, IconLayoutAlignMiddle as AlignCenterVertical, IconLayoutAlignRight as AlignEndHorizontal, IconLayoutAlignBottom as AlignEndVertical, IconLayoutDistributeHorizontal as AlignHorizontalDistributeCenter, IconAlignLeft as AlignLeft, IconAlignRight as AlignRight, IconLayoutAlignLeft as AlignStartHorizontal, IconLayoutAlignTop as AlignStartVertical, IconLayoutDistributeVertical as AlignVerticalDistributeCenter, IconAlignBoxCenterMiddle as AlignVerticalJustifyCenter, IconAlignBoxBottomCenter as AlignVerticalJustifyEnd, IconAlignBoxTopCenter as AlignVerticalJustifyStart, IconArrowDown as ArrowDown, IconArrowRight as ArrowRight, IconArrowUp as ArrowUp, IconBold as Bold, IconCheck as Check, IconChevronDown as ChevronDown, IconCopy as Copy, IconDownload as Download, IconLayersUnion as Group, IconHighlight as Highlighter, IconPhotoDown as ImageDown, IconItalic as Italic, IconStack2 as Layers, IconList as List, IconListNumbers as ListOrdered, IconMinus as Minus, IconDots as MoreHorizontal, IconPalette as Palette, IconPencil as PenTool, IconPlus as Plus, IconAdjustmentsHorizontal as SlidersHorizontal, IconSparkles as Sparkles, IconVectorSpline as Spline, IconTrash as Trash2, IconUnderline as Underline, IconLayersSubtract as Ungroup, IconUpload as Upload, IconWand as Wand2, IconX as X } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
-import { cn } from '../lib';
+import { cn, keysOf } from '../lib';
+import { Keys } from '../ui/keys';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -60,8 +61,8 @@ export function CanvasSelectionToolbar({
     const renderBrandSwatchRow = (onPick, currentColor, rounded = 'rounded-full') => {
         if (!brandSwatches.length) return null;
         return (
-            <div className="mb-2 border-b border-hairline pb-2" data-testid="toolbar-brand-swatches">
-                <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-label-3">{__('Brand Kit')}</p>
+            <div className="mb-2 border-b border-[var(--ds-border-divider)] pb-2" data-testid="toolbar-brand-swatches">
+                <p className="mb-1.5 text-[12px] font-semibold uppercase tracking-wide text-[var(--ds-text-muted)]">{__('Brand Kit')}</p>
                 <div className="grid grid-cols-5 gap-1.5">
                     {brandSwatches.map((c) => (
                         <button
@@ -69,8 +70,8 @@ export function CanvasSelectionToolbar({
                             type="button"
                             onClick={() => onPick(c)}
                             className={cn(
-                                `size-6 ${rounded} border border-stroke transition-transform hover:scale-110`,
-                                currentColor?.toLowerCase?.() === c && 'ring-2 ring-primary ring-offset-1',
+                                `hit size-6 ${rounded} border border-[var(--ds-border)] transition-transform hover:scale-110`,
+                                currentColor?.toLowerCase?.() === c && 'ring-2 ring-[var(--ds-brand)] ring-offset-1',
                             )}
                             style={{ backgroundColor: c }}
                             title={c}
@@ -82,8 +83,8 @@ export function CanvasSelectionToolbar({
     };
 
     const btn = (active = false) => cn(
-        'grid size-7 place-items-center rounded-md text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1',
-        active && 'bg-fill-2 text-label-1',
+        'grid size-7 place-items-center rounded-md text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
+        active && 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-primary)]',
     );
 
     /* -----------------------------------------------------------------------
@@ -100,11 +101,11 @@ export function CanvasSelectionToolbar({
                 className="flex items-center gap-1 rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] px-2 py-1 text-xs shadow-[var(--ds-shadow-popover)]"
                 data-testid="canvas-pen-bar"
             >
-                <span className="inline-flex items-center gap-1.5 px-1.5 font-medium text-label-1">
-                    {isHi ? <Highlighter className="size-3.5 text-[var(--ds-yellow)]" /> : <PenTool className="size-3.5 text-primary" />}
+                <span className="inline-flex items-center gap-1.5 px-1.5 font-medium text-[var(--ds-text-primary)]">
+                    {isHi ? <Highlighter className="size-3.5 text-[var(--ds-yellow)]" /> : <PenTool className="size-3.5 text-[var(--ds-brand)]" />}
                     <span>{isHi ? __('Highlighter') : __('Freehand pen')}</span>
                 </span>
-                <span className="mx-0.5 h-4 w-px bg-hairline" />
+                <span className="mx-0.5 h-4 w-px bg-[var(--ds-border-divider)]" />
 
                 <div className="flex items-center gap-1 px-1">
                     {PEN_COLORS.map((c) => (
@@ -113,8 +114,8 @@ export function CanvasSelectionToolbar({
                             type="button"
                             onClick={() => onChangePenSettings?.({ stroke: c })}
                             className={cn(
-                                'size-4 rounded-full border border-stroke transition-transform hover:scale-110',
-                                stroke === c && 'ring-2 ring-primary ring-offset-1',
+                                'hit size-4 rounded-full border border-[var(--ds-border)] transition-transform hover:scale-110',
+                                stroke === c && 'ring-2 ring-[var(--ds-brand)] ring-offset-1',
                             )}
                             style={{ backgroundColor: c }}
                             aria-label={c}
@@ -122,7 +123,7 @@ export function CanvasSelectionToolbar({
                     ))}
                 </div>
 
-                <span className="mx-0.5 h-4 w-px bg-hairline" />
+                <span className="mx-0.5 h-4 w-px bg-[var(--ds-border-divider)]" />
 
                 <div className="flex items-center gap-0.5">
                     {widths.map((w, idx) => (
@@ -132,12 +133,12 @@ export function CanvasSelectionToolbar({
                                 aria-label={`${w}px`}
                                 onClick={() => onChangePenSettings?.({ strokeWidth: w })}
                                 className={cn(
-                                    'grid size-7 place-items-center rounded-md transition-colors hover:bg-fill-1',
-                                    width === w && 'bg-fill-2',
+                                    'grid hit size-7 place-items-center rounded-md transition-colors hover:bg-[var(--ds-fill-ghost-hover)]',
+                                    width === w && 'bg-[var(--ds-fill-nav-active)]',
                                 )}
                             >
                                 <span
-                                    className="rounded-full bg-label-1"
+                                    className="rounded-full bg-[var(--ds-text-primary)]"
                                     style={{ width: 5 + idx * 3, height: 5 + idx * 3 }}
                                 />
                             </button>
@@ -145,13 +146,13 @@ export function CanvasSelectionToolbar({
                     ))}
                 </div>
 
-                <span className="mx-0.5 h-4 w-px bg-hairline" />
+                <span className="mx-0.5 h-4 w-px bg-[var(--ds-border-divider)]" />
 
                 <button
                     type="button"
                     onClick={onExitTool}
                     data-testid="canvas-pen-done"
-                    className="inline-flex h-7 items-center gap-1 rounded-md bg-fill-2 px-2 font-medium text-label-1 transition-colors hover:bg-fill-3"
+                    className="inline-flex hit h-7 items-center gap-1 rounded-md bg-[var(--ds-fill-nav-active)] px-2 font-medium text-[var(--ds-text-primary)] transition-colors hover:bg-[var(--ds-border-strong)]"
                 >
                     <Check className="size-3.5" />
                     <span>{__('Done')}</span>
@@ -183,21 +184,21 @@ export function CanvasSelectionToolbar({
                 className="flex items-center gap-1 rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] px-2 py-1 text-xs shadow-[var(--ds-shadow-popover)]"
                 data-testid="canvas-multi-format-bar"
             >
-                <span className="whitespace-nowrap px-1.5 font-medium tabular-nums text-label-2" data-testid="canvas-selection-count">
+                <span className="whitespace-nowrap px-1.5 font-medium tabular-nums text-[var(--ds-text-secondary)]" data-testid="canvas-selection-count">
                     {__(':n selected', { n: selectedElements.length })}
                 </span>
 
-                <span className="mx-0.5 h-4 w-px bg-hairline" />
+                <span className="mx-0.5 h-4 w-px bg-[var(--ds-border-divider)]" />
 
                 {/* Align & Distribute dropdown */}
                 <DropdownMenu modal={false}>
                     <DropdownMenuTrigger
                         data-testid="canvas-align-menu"
-                        className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md px-2 text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1"
+                        className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md px-2 text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] data-[state=open]:bg-[var(--ds-fill-ghost-hover)]"
                     >
                         <AlignStartVertical className="size-3.5 shrink-0" />
                         <span>{__('Align')}</span>
-                        <ChevronDown className="size-3 shrink-0 text-label-3" />
+                        <ChevronDown className="size-3 shrink-0 text-[var(--ds-text-muted)]" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="center" className="w-auto min-w-[235px]">
                         <DropdownMenuLabel>{__('Align')}</DropdownMenuLabel>
@@ -239,19 +240,19 @@ export function CanvasSelectionToolbar({
                 {isSingleGroup ? (
                     hasSubGroups && onUngroupAll ? (
                         <div className="inline-flex h-7 items-center rounded-md">
-                            <Tooltip label={`${__('Ungroup')} (Ctrl+Maj+G)`} side="top">
+                            <Tooltip label={__('Ungroup')} shortcut={keysOf('Ctrl', 'Maj', 'G')} side="top">
                                 <button
                                     type="button"
                                     onClick={onUngroup}
                                     data-testid="canvas-ungroup-btn"
-                                    className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-l-md px-2 text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                    className="inline-flex hit h-7 items-center gap-1 whitespace-nowrap rounded-l-md px-2 text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                                 >
                                     <Ungroup className="size-3.5 shrink-0" />
                                     <span>{__('Ungroup')}</span>
                                 </button>
                             </Tooltip>
                             <DropdownMenu modal={false}>
-                                <DropdownMenuTrigger className="grid h-7 w-5 place-items-center rounded-r-md text-label-3 transition-colors hover:bg-fill-1 hover:text-label-1">
+                                <DropdownMenuTrigger className="grid h-7 w-5 place-items-center rounded-r-md text-[var(--ds-text-muted)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]">
                                     <ChevronDown className="size-3" />
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="center" className="w-auto min-w-[230px]">
@@ -267,12 +268,12 @@ export function CanvasSelectionToolbar({
                             </DropdownMenu>
                         </div>
                     ) : (
-                        <Tooltip label={`${__('Ungroup')} (Ctrl+Maj+G)`} side="top">
+                        <Tooltip label={__('Ungroup')} shortcut={keysOf('Ctrl', 'Maj', 'G')} side="top">
                             <button
                                 type="button"
                                 onClick={onUngroup}
                                 data-testid="canvas-ungroup-btn"
-                                className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md px-2 text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                className="inline-flex hit h-7 items-center gap-1 whitespace-nowrap rounded-md px-2 text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                             >
                                 <Ungroup className="size-3.5 shrink-0" />
                                 <span>{__('Ungroup')}</span>
@@ -281,12 +282,12 @@ export function CanvasSelectionToolbar({
                     )
                 ) : (
                     <>
-                        <Tooltip label={`${__('Group')} (Ctrl+G)`} side="top">
+                        <Tooltip label={__('Group')} shortcut={keysOf('Ctrl', 'G')} side="top">
                             <button
                                 type="button"
                                 onClick={onGroup}
                                 data-testid="canvas-group-btn"
-                                className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md px-2 text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                className="inline-flex hit h-7 items-center gap-1 whitespace-nowrap rounded-md px-2 text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                             >
                                 <Group className="size-3.5 shrink-0" />
                                 <span>{__('Group')}</span>
@@ -298,7 +299,7 @@ export function CanvasSelectionToolbar({
                                     type="button"
                                     onClick={onUngroupAll}
                                     data-testid="canvas-ungroup-all-btn"
-                                    className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md px-2 text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                    className="inline-flex hit h-7 items-center gap-1 whitespace-nowrap rounded-md px-2 text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                                 >
                                     <Ungroup className="size-3.5 shrink-0" />
                                     <span>{__('Ungroup all')}</span>
@@ -311,7 +312,7 @@ export function CanvasSelectionToolbar({
                 {/* Batch Color swatch */}
                 <DropdownMenu modal={false}>
                     <Tooltip label={__('Color')} side="top">
-                        <DropdownMenuTrigger aria-label={__('Color')} className="grid size-7 place-items-center rounded-md text-label-2 hover:bg-fill-1 hover:text-label-1">
+                        <DropdownMenuTrigger aria-label={__('Color')} className="grid size-7 place-items-center rounded-md text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]">
                             <Palette className="size-3.5" />
                         </DropdownMenuTrigger>
                     </Tooltip>
@@ -322,7 +323,7 @@ export function CanvasSelectionToolbar({
                             if (el.type === 'connector' || el.type === 'freehand') return { stroke: c };
                             return null;
                         }), null)}
-                        <p className="mb-1.5 text-[11px] font-medium text-label-3">{__('Stroke / Text')}</p>
+                        <p className="mb-1.5 text-[12px] font-medium text-[var(--ds-text-muted)]">{__('Stroke / Text')}</p>
                         <div className="grid grid-cols-5 gap-1.5">
                             {ELEMENT_COLOR_SWATCHES.filter(Boolean).map((c) => (
                                 <button
@@ -335,12 +336,12 @@ export function CanvasSelectionToolbar({
                                         if (el.type === 'connector' || el.type === 'freehand') return { stroke: c };
                                         return null;
                                     })}
-                                    className="size-6 rounded-full border border-stroke transition-transform hover:scale-110"
+                                    className="hit size-6 rounded-full border border-[var(--ds-border)] transition-transform hover:scale-110"
                                     style={{ backgroundColor: c }}
                                 />
                             ))}
                         </div>
-                        <p className="mb-1.5 mt-2.5 text-[11px] font-medium text-label-3">{__('Fill')}</p>
+                        <p className="mb-1.5 mt-2.5 text-[12px] font-medium text-[var(--ds-text-muted)]">{__('Fill')}</p>
                         <div className="grid grid-cols-5 gap-1.5">
                             {SHAPE_FILL_SWATCHES.slice(0, 10).map((c) => (
                                 <button
@@ -349,7 +350,7 @@ export function CanvasSelectionToolbar({
                                     onClick={() => onPatchMany?.((el) => (
                                         el.type === 'shape' && el.shape !== 'line' && el.shape !== 'arrow' ? { fill: c } : null
                                     ))}
-                                    className="size-6 rounded-md border border-stroke transition-transform hover:scale-110"
+                                    className="hit size-6 rounded-md border border-[var(--ds-border)] transition-transform hover:scale-110"
                                     style={{ backgroundColor: c === 'transparent' ? undefined : c }}
                                 />
                             ))}
@@ -366,8 +367,8 @@ export function CanvasSelectionToolbar({
                                 el.type === 'shape' || el.type === 'connector' ? { sketch: !allSketch } : null
                             ))}
                             className={cn(
-                                'inline-flex h-7 items-center gap-1 rounded-md px-2 text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1',
-                                allSketch && 'bg-fill-2 text-label-1',
+                                'inline-flex hit h-7 items-center gap-1 rounded-md px-2 text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
+                                allSketch && 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-primary)]',
                             )}
                         >
                             <Wand2 className="size-3.5" />
@@ -376,9 +377,9 @@ export function CanvasSelectionToolbar({
                     </Tooltip>
                 )}
 
-                <span className="mx-0.5 h-4 w-px bg-hairline" />
+                <span className="mx-0.5 h-4 w-px bg-[var(--ds-border-divider)]" />
 
-                <Tooltip label={`${__('Duplicate')} (Ctrl+D)`} side="top">
+                <Tooltip label={__('Duplicate')} shortcut={keysOf('Ctrl', 'D')} side="top">
                     <button type="button" aria-label={__('Duplicate')} onClick={onDuplicate} className={btn()}>
                         <Copy className="size-3.5" />
                     </button>
@@ -388,7 +389,7 @@ export function CanvasSelectionToolbar({
                         type="button"
                         aria-label={__('Delete')}
                         onClick={onDelete}
-                        className="grid size-7 place-items-center rounded-md text-label-2 transition-colors hover:bg-destructive/10 hover:text-destructive"
+                        className="grid hit size-7 place-items-center rounded-md text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-danger)]/10 hover:text-[var(--ds-danger)]"
                     >
                         <Trash2 className="size-3.5" />
                     </button>
@@ -430,7 +431,7 @@ export function CanvasSelectionToolbar({
                                 <Minus className="size-3.5" />
                             </button>
                         </Tooltip>
-                        <span className="min-w-[2.2rem] text-center font-medium tabular-nums text-label-1">
+                        <span className="min-w-[2.2rem] text-center font-medium tabular-nums text-[var(--ds-text-primary)]">
                             {element.fontSize || 24}
                         </span>
                         <Tooltip label={__('Increase font size')} side="top">
@@ -445,7 +446,7 @@ export function CanvasSelectionToolbar({
                         </Tooltip>
                     </div>
 
-                    <span className="mx-0.5 h-4 w-px bg-hairline" />
+                    <span className="mx-0.5 h-4 w-px bg-[var(--ds-border-divider)]" />
 
                     <Tooltip label={__('Bold')} side="top">
                         <button type="button" aria-label={__('Bold')} onMouseDown={(e) => e.preventDefault()} onClick={toggleBold} className={btn(activeEditor ? activeEditor.isActive('bold') : Number(element.fontWeight) >= 600)}>
@@ -477,7 +478,7 @@ export function CanvasSelectionToolbar({
                         </>
                     )}
 
-                    <span className="mx-0.5 h-4 w-px bg-hairline" />
+                    <span className="mx-0.5 h-4 w-px bg-[var(--ds-border-divider)]" />
 
                     {[
                         ['left', AlignLeft, __('Align left')],
@@ -491,7 +492,7 @@ export function CanvasSelectionToolbar({
                         </Tooltip>
                     ))}
 
-                    <span className="mx-0.5 h-4 w-px bg-hairline" />
+                    <span className="mx-0.5 h-4 w-px bg-[var(--ds-border-divider)]" />
 
                     {[
                         ['top', AlignVerticalJustifyStart, __('Align top')],
@@ -505,19 +506,19 @@ export function CanvasSelectionToolbar({
                         </Tooltip>
                     ))}
 
-                    <span className="mx-0.5 h-4 w-px bg-hairline" />
+                    <span className="mx-0.5 h-4 w-px bg-[var(--ds-border-divider)]" />
 
                     {/* Text color picker */}
                     <DropdownMenu modal={false}>
                         <Tooltip label={__('Text color')} side="top">
-                            <DropdownMenuTrigger aria-label={__('Text color')} className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-label-2 hover:bg-fill-1 hover:text-label-1">
-                                <span className="size-3.5 rounded-full border border-stroke" style={{ backgroundColor: element.color || '#18181b' }} />
+                            <DropdownMenuTrigger aria-label={__('Text color')} className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]">
+                                <span className="size-3.5 rounded-full border border-[var(--ds-border)]" style={{ backgroundColor: element.color || '#18181b' }} />
                                 <ChevronDown className="size-3" />
                             </DropdownMenuTrigger>
                         </Tooltip>
                         <DropdownMenuContent align="center" className="w-44 p-2">
                             {renderBrandSwatchRow((c) => onPatch({ color: c }, true), element.color)}
-                            <p className="mb-1.5 text-[11px] font-medium text-label-3">{__('Text color')}</p>
+                            <p className="mb-1.5 text-[12px] font-medium text-[var(--ds-text-muted)]">{__('Text color')}</p>
                             <div className="grid grid-cols-5 gap-1.5">
                                 {ELEMENT_COLOR_SWATCHES.map((c, idx) => (
                                     <button
@@ -525,17 +526,17 @@ export function CanvasSelectionToolbar({
                                         type="button"
                                         onClick={() => onPatch({ color: c }, true)}
                                         className={cn(
-                                            'grid size-6 place-items-center rounded-full border border-stroke transition-transform hover:scale-110',
-                                            element.color === c && 'ring-2 ring-primary ring-offset-1',
+                                            'grid hit size-6 place-items-center rounded-full border border-[var(--ds-border)] transition-transform hover:scale-110',
+                                            element.color === c && 'ring-2 ring-[var(--ds-brand)] ring-offset-1',
                                         )}
                                         style={{ backgroundColor: c || 'transparent' }}
                                         title={c || __('Theme default')}
                                     >
-                                        {c === null && <span className="text-[9px] font-semibold text-label-2">A</span>}
+                                        {c === null && <span className="text-[12px] font-semibold text-[var(--ds-text-secondary)]">A</span>}
                                     </button>
                                 ))}
                             </div>
-                            <p className="mb-1.5 mt-2.5 text-[11px] font-medium text-label-3">{__('Box background')}</p>
+                            <p className="mb-1.5 mt-2.5 text-[12px] font-medium text-[var(--ds-text-muted)]">{__('Box background')}</p>
                             <div className="grid grid-cols-5 gap-1.5">
                                 {SHAPE_FILL_SWATCHES.slice(0, 10).map((c, idx) => (
                                     <button
@@ -543,8 +544,8 @@ export function CanvasSelectionToolbar({
                                         type="button"
                                         onClick={() => onPatch({ bgColor: c === 'transparent' ? null : c, borderRadius: c === 'transparent' ? 0 : 12 }, true)}
                                         className={cn(
-                                            'size-6 rounded-full border border-stroke transition-transform hover:scale-110',
-                                            (element.bgColor || 'transparent') === c && 'ring-2 ring-primary ring-offset-1',
+                                            'hit size-6 rounded-full border border-[var(--ds-border)] transition-transform hover:scale-110',
+                                            (element.bgColor || 'transparent') === c && 'ring-2 ring-[var(--ds-brand)] ring-offset-1',
                                         )}
                                         style={{ backgroundColor: c === 'transparent' ? 'transparent' : c }}
                                     />
@@ -558,15 +559,15 @@ export function CanvasSelectionToolbar({
             {/* IMAGE CONTROLS */}
             {element.type === 'image' && (
                 <>
-                    <button type="button" onClick={onReplaceImage} className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 font-medium text-label-1 hover:bg-fill-1">
-                        <Upload className="size-3.5 text-label-2" />
+                    <button type="button" onClick={onReplaceImage} className="inline-flex hit h-7 items-center gap-1.5 rounded-md px-2 font-medium text-[var(--ds-text-primary)] hover:bg-[var(--ds-fill-ghost-hover)]">
+                        <Upload className="size-3.5 text-[var(--ds-text-secondary)]" />
                         <span>{element.src ? __('Replace image') : __('Upload image')}</span>
                     </button>
-                    <span className="mx-0.5 h-4 w-px bg-hairline" />
-                    <button type="button" onClick={() => onPatch({ fit: element.fit === 'contain' ? 'cover' : 'contain' }, true)} className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-label-2 hover:bg-fill-1 hover:text-label-1">
+                    <span className="mx-0.5 h-4 w-px bg-[var(--ds-border-divider)]" />
+                    <button type="button" onClick={() => onPatch({ fit: element.fit === 'contain' ? 'cover' : 'contain' }, true)} className="inline-flex hit h-7 items-center gap-1 rounded-md px-2 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]">
                         <span>{element.fit === 'contain' ? __('Fit: Contain') : __('Fit: Cover')}</span>
                     </button>
-                    <button type="button" onClick={() => onPatch({ borderRadius: element.borderRadius === 0 ? 12 : element.borderRadius === 12 ? 24 : 0 }, true)} className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-label-2 hover:bg-fill-1 hover:text-label-1">
+                    <button type="button" onClick={() => onPatch({ borderRadius: element.borderRadius === 0 ? 12 : element.borderRadius === 12 ? 24 : 0 }, true)} className="inline-flex hit h-7 items-center gap-1 rounded-md px-2 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]">
                         <span>{__('Corners')} {element.borderRadius ?? 12}px</span>
                     </button>
                 </>
@@ -577,8 +578,8 @@ export function CanvasSelectionToolbar({
                 <>
                     {element.shape !== 'line' && element.shape !== 'arrow' && (
                         <DropdownMenu modal={false}>
-                            <DropdownMenuTrigger className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-label-2 hover:bg-fill-1 hover:text-label-1">
-                                <span className="size-3.5 rounded-sm border border-stroke" style={{ backgroundColor: element.fill === 'transparent' ? undefined : element.fill }} />
+                            <DropdownMenuTrigger className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]">
+                                <span className="size-3.5 rounded-sm border border-[var(--ds-border)]" style={{ backgroundColor: element.fill === 'transparent' ? undefined : element.fill }} />
                                 <span>{__('Fill')}</span>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="center" className="w-44 p-2">
@@ -590,8 +591,8 @@ export function CanvasSelectionToolbar({
                                             type="button"
                                             onClick={() => onPatch({ fill: c }, true)}
                                             className={cn(
-                                                'size-6 rounded-md border border-stroke transition-transform hover:scale-110',
-                                                element.fill === c && 'ring-2 ring-primary ring-offset-1',
+                                                'hit size-6 rounded-md border border-[var(--ds-border)] transition-transform hover:scale-110',
+                                                element.fill === c && 'ring-2 ring-[var(--ds-brand)] ring-offset-1',
                                             )}
                                             style={{ backgroundColor: c === 'transparent' ? undefined : c }}
                                             title={c}
@@ -603,7 +604,7 @@ export function CanvasSelectionToolbar({
                     )}
 
                     <DropdownMenu modal={false}>
-                        <DropdownMenuTrigger className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-label-2 hover:bg-fill-1 hover:text-label-1">
+                        <DropdownMenuTrigger className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]">
                             <span className="size-3.5 rounded-full border-2" style={{ borderColor: element.stroke || '#71717a' }} />
                             <span>{__('Stroke')}</span>
                         </DropdownMenuTrigger>
@@ -616,22 +617,22 @@ export function CanvasSelectionToolbar({
                                         type="button"
                                         onClick={() => onPatch({ stroke: c, strokeWidth: c ? Math.max(2, element.strokeWidth || 2) : 0 }, true)}
                                         className={cn(
-                                            'size-6 rounded-full border border-stroke transition-transform hover:scale-110',
-                                            element.stroke === c && 'ring-2 ring-primary ring-offset-1',
+                                            'hit size-6 rounded-full border border-[var(--ds-border)] transition-transform hover:scale-110',
+                                            element.stroke === c && 'ring-2 ring-[var(--ds-brand)] ring-offset-1',
                                         )}
                                         style={{ backgroundColor: c || 'transparent' }}
                                     />
                                 ))}
                             </div>
-                            <div className="mt-2 flex items-center justify-between gap-1 border-t border-hairline pt-2">
+                            <div className="mt-2 flex items-center justify-between gap-1 border-t border-[var(--ds-border-divider)] pt-2">
                                 {[0, 2, 3, 5].map((sw) => (
                                     <button
                                         key={sw}
                                         type="button"
                                         onClick={() => onPatch({ strokeWidth: sw }, true)}
                                         className={cn(
-                                            'flex-1 rounded py-1 text-[11px] font-medium',
-                                            element.strokeWidth === sw ? 'bg-fill-2 text-label-1' : 'text-label-3 hover:bg-fill-1',
+                                            'flex-1 rounded py-1 text-[12px] font-medium',
+                                            element.strokeWidth === sw ? 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-muted)] hover:bg-[var(--ds-fill-ghost-hover)]',
                                         )}
                                     >
                                         {sw}px
@@ -648,8 +649,8 @@ export function CanvasSelectionToolbar({
                             onClick={() => onPatch({ sketch: !element.sketch, fontFamily: !element.sketch ? 'hand' : 'body' }, true)}
                             data-testid="shape-sketch-toggle"
                             className={cn(
-                                'inline-flex h-7 items-center gap-1 rounded-md px-2 text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1',
-                                element.sketch && 'bg-fill-2 font-medium text-label-1',
+                                'inline-flex hit h-7 items-center gap-1 rounded-md px-2 text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
+                                element.sketch && 'bg-[var(--ds-fill-nav-active)] font-medium text-[var(--ds-text-primary)]',
                             )}
                         >
                             <Wand2 className="size-3.5" />
@@ -664,8 +665,8 @@ export function CanvasSelectionToolbar({
                                 <DropdownMenuTrigger
                                     data-testid="shape-icon-picker"
                                     className={cn(
-                                        'inline-flex h-7 items-center gap-1 rounded-md px-2 text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1',
-                                        element.icon && 'text-label-1',
+                                        'inline-flex h-7 items-center gap-1 rounded-md px-2 text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
+                                        element.icon && 'text-[var(--ds-text-primary)]',
                                     )}
                                 >
                                     <Sparkles className="size-3.5" />
@@ -674,12 +675,12 @@ export function CanvasSelectionToolbar({
                             </Tooltip>
                             <DropdownMenuContent align="center" className="w-64 p-2">
                                 <div className="mb-1.5 flex items-center justify-between">
-                                    <span className="text-[11px] font-medium text-label-3">{__('Shape icon')}</span>
+                                    <span className="text-[12px] font-medium text-[var(--ds-text-muted)]">{__('Shape icon')}</span>
                                     {element.icon && (
                                         <button
                                             type="button"
                                             onClick={() => { onPatch({ icon: null }, true); setIconMenuOpen(false); }}
-                                            className="inline-flex items-center gap-0.5 text-[11px] text-label-3 hover:text-label-1"
+                                            className="inline-flex items-center gap-0.5 text-[12px] text-[var(--ds-text-muted)] hover:text-[var(--ds-text-primary)]"
                                         >
                                             <X className="size-3" /><span>{__('None')}</span>
                                         </button>
@@ -693,8 +694,8 @@ export function CanvasSelectionToolbar({
                                             aria-label={entry.label}
                                             onClick={() => { onPatch({ icon: key }, true); setIconMenuOpen(false); }}
                                             className={cn(
-                                                'grid size-8 place-items-center rounded-md border border-transparent text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1',
-                                                element.icon === key && 'border-primary bg-primary/10 text-primary',
+                                                'grid hit size-8 place-items-center rounded-md border border-transparent text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
+                                                element.icon === key && 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]',
                                             )}
                                         >
                                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
@@ -716,15 +717,15 @@ export function CanvasSelectionToolbar({
                         <Tooltip label={__('Change icon')} side="top">
                             <DropdownMenuTrigger
                                 data-testid="atom-icon-picker"
-                                className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-label-1 transition-colors hover:bg-fill-1"
+                                className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[var(--ds-text-primary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)]"
                             >
-                                <Sparkles className="size-3.5 shrink-0 text-primary" />
+                                <Sparkles className="size-3.5 shrink-0 text-[var(--ds-brand)]" />
                                 <span>{__('Icon')}</span>
-                                <ChevronDown className="size-3 shrink-0 text-label-3" />
+                                <ChevronDown className="size-3 shrink-0 text-[var(--ds-text-muted)]" />
                             </DropdownMenuTrigger>
                         </Tooltip>
                         <DropdownMenuContent align="center" className="w-64 p-2">
-                            <p className="mb-1.5 text-[11px] font-medium text-label-3">{__('Choose icon')}</p>
+                            <p className="mb-1.5 text-[12px] font-medium text-[var(--ds-text-muted)]">{__('Choose icon')}</p>
                             <div className="grid max-h-52 grid-cols-6 gap-1 overflow-y-auto">
                                 {ICON_ENTRIES.map(([key, entry]) => (
                                     <button
@@ -733,8 +734,8 @@ export function CanvasSelectionToolbar({
                                         aria-label={entry.label}
                                         onClick={() => { onPatch({ icon: key }, true); setIconMenuOpen(false); }}
                                         className={cn(
-                                            'grid size-8 place-items-center rounded-md border border-transparent text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1',
-                                            element.icon === key && 'border-primary bg-primary/10 text-primary',
+                                            'grid hit size-8 place-items-center rounded-md border border-transparent text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
+                                            element.icon === key && 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]',
                                         )}
                                     >
                                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
@@ -748,8 +749,8 @@ export function CanvasSelectionToolbar({
 
                     <DropdownMenu modal={false}>
                         <Tooltip label={__('Color')} side="top">
-                            <DropdownMenuTrigger className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-label-2 hover:bg-fill-1 hover:text-label-1">
-                                <span className="size-3.5 rounded-full border border-stroke" style={{ backgroundColor: element.color || '#1f2328' }} />
+                            <DropdownMenuTrigger className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]">
+                                <span className="size-3.5 rounded-full border border-[var(--ds-border)]" style={{ backgroundColor: element.color || '#1f2328' }} />
                                 <ChevronDown className="size-3" />
                             </DropdownMenuTrigger>
                         </Tooltip>
@@ -761,7 +762,7 @@ export function CanvasSelectionToolbar({
                                         key={c}
                                         type="button"
                                         onClick={() => onPatch({ color: c }, true)}
-                                        className={cn('size-6 rounded-full border border-stroke transition-transform hover:scale-110', element.color === c && 'ring-2 ring-primary ring-offset-1')}
+                                        className={cn('hit size-6 rounded-full border border-[var(--ds-border)] transition-transform hover:scale-110', element.color === c && 'ring-2 ring-[var(--ds-brand)] ring-offset-1')}
                                         style={{ backgroundColor: c }}
                                     />
                                 ))}
@@ -775,18 +776,18 @@ export function CanvasSelectionToolbar({
             {element.type === 'connector' && (
                 <>
                     <DropdownMenu modal={false}>
-                        <DropdownMenuTrigger className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md px-2 text-label-2 hover:bg-fill-1 hover:text-label-1">
+                        <DropdownMenuTrigger className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md px-2 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]">
                             <Spline className="size-3.5 shrink-0" />
                             <span>
                                 {element.curve === 'elbow' ? __('Elbow') : element.curve === 'straight' ? __('Straight') : __('Curved')}
                             </span>
-                            <ChevronDown className="size-3 shrink-0 text-label-3" />
+                            <ChevronDown className="size-3 shrink-0 text-[var(--ds-text-muted)]" />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="center" className="w-auto min-w-[160px]">
                             {[['curved', __('Curved')], ['elbow', __('Elbow')], ['straight', __('Straight')]].map(([k, lbl]) => (
                                 <DropdownMenuItem key={k} onSelect={() => onPatch({ curve: k }, true)} className="whitespace-nowrap">
                                     <span className="whitespace-nowrap">{lbl}</span>
-                                    {(element.curve || 'curved') === k && <Check className="ml-auto size-3.5 shrink-0 text-primary" />}
+                                    {(element.curve || 'curved') === k && <Check className="ml-auto size-3.5 shrink-0 text-[var(--ds-brand)]" />}
                                 </DropdownMenuItem>
                             ))}
                         </DropdownMenuContent>
@@ -795,7 +796,7 @@ export function CanvasSelectionToolbar({
                     <button
                         type="button"
                         onClick={() => onPatch({ dashed: !element.dashed }, true)}
-                        className={cn('inline-flex h-7 items-center rounded-md px-2 text-label-2 hover:bg-fill-1 hover:text-label-1', element.dashed && 'bg-fill-2 text-label-1')}
+                        className={cn('inline-flex hit h-7 items-center rounded-md px-2 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]', element.dashed && 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-primary)]')}
                     >
                         {__('Dashed')}
                     </button>
@@ -803,7 +804,7 @@ export function CanvasSelectionToolbar({
                     <button
                         type="button"
                         onClick={() => onPatch({ arrowEnd: element.arrowEnd === false }, true)}
-                        className={cn('inline-flex h-7 items-center gap-1 rounded-md px-2 text-label-2 hover:bg-fill-1 hover:text-label-1', element.arrowEnd !== false && 'bg-fill-2 text-label-1')}
+                        className={cn('inline-flex hit h-7 items-center gap-1 rounded-md px-2 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]', element.arrowEnd !== false && 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-primary)]')}
                     >
                         <ArrowRight className="size-3.5" />
                     </button>
@@ -811,15 +812,15 @@ export function CanvasSelectionToolbar({
                     <button
                         type="button"
                         onClick={() => onPatch({ sketch: !element.sketch }, true)}
-                        className={cn('inline-flex h-7 items-center gap-1 rounded-md px-2 text-label-2 hover:bg-fill-1 hover:text-label-1', element.sketch && 'bg-fill-2 text-label-1')}
+                        className={cn('inline-flex hit h-7 items-center gap-1 rounded-md px-2 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]', element.sketch && 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-primary)]')}
                     >
                         <Wand2 className="size-3.5" />
                         <span>{element.sketch ? __('Sketch') : __('Clean')}</span>
                     </button>
 
                     <DropdownMenu modal={false}>
-                        <DropdownMenuTrigger className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-label-2 hover:bg-fill-1 hover:text-label-1">
-                            <span className="size-3.5 rounded-full border border-stroke" style={{ backgroundColor: element.stroke || '#3f3f46' }} />
+                        <DropdownMenuTrigger className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]">
+                            <span className="size-3.5 rounded-full border border-[var(--ds-border)]" style={{ backgroundColor: element.stroke || '#3f3f46' }} />
                             <ChevronDown className="size-3" />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="center" className="w-44 p-2">
@@ -830,7 +831,7 @@ export function CanvasSelectionToolbar({
                                         key={c}
                                         type="button"
                                         onClick={() => onPatch({ stroke: c }, true)}
-                                        className={cn('size-6 rounded-full border border-stroke transition-transform hover:scale-110', element.stroke === c && 'ring-2 ring-primary ring-offset-1')}
+                                        className={cn('hit size-6 rounded-full border border-[var(--ds-border)] transition-transform hover:scale-110', element.stroke === c && 'ring-2 ring-[var(--ds-brand)] ring-offset-1')}
                                         style={{ backgroundColor: c }}
                                     />
                                 ))}
@@ -849,18 +850,18 @@ export function CanvasSelectionToolbar({
                                 key={c}
                                 type="button"
                                 onClick={() => onPatch({ stroke: c }, true)}
-                                className={cn('size-4 rounded-full border border-stroke transition-transform hover:scale-110', element.stroke === c && 'ring-2 ring-primary ring-offset-1')}
+                                className={cn('hit size-4 rounded-full border border-[var(--ds-border)] transition-transform hover:scale-110', element.stroke === c && 'ring-2 ring-[var(--ds-brand)] ring-offset-1')}
                                 style={{ backgroundColor: c }}
                             />
                         ))}
                     </div>
-                    <span className="mx-0.5 h-4 w-px bg-hairline" />
+                    <span className="mx-0.5 h-4 w-px bg-[var(--ds-border-divider)]" />
                     {[2, 4, 8, 18].map((sw) => (
                         <button
                             key={sw}
                             type="button"
                             onClick={() => onPatch({ strokeWidth: sw, highlighter: sw >= 14, opacity: sw >= 14 ? 0.36 : 1 }, true)}
-                            className={cn('h-7 rounded-md px-1.5 text-[11px] font-medium text-label-2 hover:bg-fill-1 hover:text-label-1', element.strokeWidth === sw && 'bg-fill-2 text-label-1')}
+                            className={cn('hit h-7 rounded-md px-1.5 text-[12px] font-medium text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]', element.strokeWidth === sw && 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-primary)]')}
                         >
                             {sw}px
                         </button>
@@ -877,7 +878,7 @@ export function CanvasSelectionToolbar({
                             const cols = element.rows[0]?.length || 2;
                             onPatch({ rows: [...element.rows, Array(cols).fill('')] }, true);
                         }}
-                        className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-label-2 hover:bg-fill-1 hover:text-label-1"
+                        className="inline-flex hit h-7 items-center gap-1 rounded-md px-2 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                     >
                         <Plus className="size-3" /><span>{__('Row')}</span>
                     </button>
@@ -885,15 +886,15 @@ export function CanvasSelectionToolbar({
                         type="button"
                         disabled={element.rows.length <= 1}
                         onClick={() => onPatch({ rows: element.rows.slice(0, -1) }, true)}
-                        className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-label-2 hover:bg-fill-1 hover:text-label-1 disabled:opacity-40"
+                        className="inline-flex hit h-7 items-center gap-1 rounded-md px-2 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] disabled:opacity-40"
                     >
                         <Minus className="size-3" /><span>{__('Row')}</span>
                     </button>
-                    <span className="mx-0.5 h-4 w-px bg-hairline" />
+                    <span className="mx-0.5 h-4 w-px bg-[var(--ds-border-divider)]" />
                     <button
                         type="button"
                         onClick={() => onPatch({ rows: element.rows.map((r, i) => [...r, i === 0 ? `Colonne ${r.length + 1}` : '']) }, true)}
-                        className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-label-2 hover:bg-fill-1 hover:text-label-1"
+                        className="inline-flex hit h-7 items-center gap-1 rounded-md px-2 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                     >
                         <Plus className="size-3" /><span>{__('Column')}</span>
                     </button>
@@ -901,7 +902,7 @@ export function CanvasSelectionToolbar({
                         type="button"
                         disabled={(element.rows[0]?.length || 0) <= 1}
                         onClick={() => onPatch({ rows: element.rows.map((r) => r.slice(0, -1)) }, true)}
-                        className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-label-2 hover:bg-fill-1 hover:text-label-1 disabled:opacity-40"
+                        className="inline-flex hit h-7 items-center gap-1 rounded-md px-2 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] disabled:opacity-40"
                     >
                         <Minus className="size-3" /><span>{__('Column')}</span>
                     </button>
@@ -915,28 +916,28 @@ export function CanvasSelectionToolbar({
                         type="button"
                         onClick={onEditVisual}
                         data-testid="slide-visual-edit"
-                        className="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-primary/10 px-2 font-medium text-primary hover:bg-primary/20"
+                        className="inline-flex hit h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-[var(--ds-brand)]/10 px-2 font-medium text-[var(--ds-brand)] hover:bg-[var(--ds-brand)]/20"
                     >
                         <SlidersHorizontal className="size-3.5 shrink-0" />
                         <span>{__('Layouts')}</span>
                     </button>
                     <DropdownMenu modal={false}>
-                        <DropdownMenuTrigger className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-label-2 hover:bg-fill-1 hover:text-label-1">
+                        <DropdownMenuTrigger className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]">
                             <Wand2 className="size-3.5 shrink-0" />
                             <span>{VISUAL_STYLES[element.spec.style]?.name || __('Style')}</span>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="center" className="w-56 p-1">
                             {Object.values(VISUAL_STYLES).map((st) => (
                                 <DropdownMenuItem key={st.id} onSelect={() => onPatch({ spec: { ...element.spec, style: st.id } }, true)}>
-                                    <span className="size-4 shrink-0 rounded border border-stroke" style={{ backgroundColor: st.bg }} />
+                                    <span className="size-4 shrink-0 rounded border border-[var(--ds-border)]" style={{ backgroundColor: st.bg }} />
                                     <span className="flex-1 text-xs">{st.name}</span>
-                                    {element.spec.style === st.id && <Check className="size-3.5 text-primary" />}
+                                    {element.spec.style === st.id && <Check className="size-3.5 text-[var(--ds-brand)]" />}
                                 </DropdownMenuItem>
                             ))}
                         </DropdownMenuContent>
                     </DropdownMenu>
                     <DropdownMenu modal={false}>
-                        <DropdownMenuTrigger className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-label-2 hover:bg-fill-1 hover:text-label-1">
+                        <DropdownMenuTrigger className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]">
                             <Palette className="size-3.5 shrink-0" />
                             <span>{__('Colors')}</span>
                         </DropdownMenuTrigger>
@@ -945,30 +946,30 @@ export function CanvasSelectionToolbar({
                                 <DropdownMenuItem key={pal.id} onSelect={() => onPatch({ spec: { ...element.spec, palette: pal.id } }, true)}>
                                     <span className="flex items-center -space-x-1">
                                         {pal.colors.slice(0, 4).map((c, idx) => (
-                                            <span key={idx} className="size-3 rounded-full border border-surface" style={{ backgroundColor: c }} />
+                                            <span key={idx} className="size-3 rounded-full border border-[var(--ds-surface-1)]" style={{ backgroundColor: c }} />
                                         ))}
                                     </span>
                                     <span className="flex-1 text-xs">{pal.name}</span>
-                                    {element.spec.palette === pal.id && <Check className="size-3.5 text-primary" />}
+                                    {element.spec.palette === pal.id && <Check className="size-3.5 text-[var(--ds-brand)]" />}
                                 </DropdownMenuItem>
                             ))}
                         </DropdownMenuContent>
                     </DropdownMenu>
-                    <span className="mx-0.5 h-4 w-px shrink-0 bg-hairline" />
+                    <span className="mx-0.5 h-4 w-px shrink-0 bg-[var(--ds-border-divider)]" />
                     <Tooltip label={__('Convert into free editable slide elements')} side="top">
                         <button
                             type="button"
                             onClick={onExplodeVisual}
                             data-testid="slide-visual-explode"
-                            className="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 font-medium text-label-1 hover:bg-fill-1"
+                            className="inline-flex hit h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 font-medium text-[var(--ds-text-primary)] hover:bg-[var(--ds-fill-ghost-hover)]"
                         >
-                            <Ungroup className="size-3.5 shrink-0 text-label-2" />
+                            <Ungroup className="size-3.5 shrink-0 text-[var(--ds-text-secondary)]" />
                             <span>{__('Convert to free elements')}</span>
                         </button>
                     </Tooltip>
                     <DropdownMenu modal={false}>
                         <Tooltip label={__('Export')} side="top">
-                            <DropdownMenuTrigger aria-label={__('Export')} className="grid size-7 place-items-center rounded-md text-label-2 hover:bg-fill-1 hover:text-label-1">
+                            <DropdownMenuTrigger aria-label={__('Export')} className="grid size-7 place-items-center rounded-md text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]">
                                 <Download className="size-3.5" />
                             </DropdownMenuTrigger>
                         </Tooltip>
@@ -984,7 +985,7 @@ export function CanvasSelectionToolbar({
                 </>
             )}
 
-            <span className="mx-0.5 h-4 w-px bg-hairline" />
+            <span className="mx-0.5 h-4 w-px bg-[var(--ds-border-divider)]" />
 
             {/* Compact More / Layer + Copy (strictly single-line menu items, zero wrap!) */}
             <DropdownMenu modal={false}>
@@ -1005,14 +1006,14 @@ export function CanvasSelectionToolbar({
                             <DropdownMenuSeparator />
                             <DropdownMenuItem onSelect={onCopy} className="whitespace-nowrap">
                                 <Copy className="size-4 shrink-0" /><span className="whitespace-nowrap">{__('Copy')}</span>
-                                <span className="ml-auto shrink-0 whitespace-nowrap pl-5 text-[11px] text-label-3">Ctrl+C</span>
+                                <Keys keys={keysOf('Ctrl', 'C')} className="ml-auto pl-5 text-[var(--ds-text-muted)]" />
                             </DropdownMenuItem>
                         </>
                     )}
                 </DropdownMenuContent>
             </DropdownMenu>
 
-            <Tooltip label={`${__('Duplicate')} (Ctrl+D)`} side="top">
+            <Tooltip label={__('Duplicate')} shortcut={keysOf('Ctrl', 'D')} side="top">
                 <button type="button" aria-label={__('Duplicate')} onClick={onDuplicate} className={btn()}>
                     <Copy className="size-3.5" />
                 </button>
@@ -1022,7 +1023,7 @@ export function CanvasSelectionToolbar({
                     type="button"
                     aria-label={__('Delete')}
                     onClick={onDelete}
-                    className="grid size-7 place-items-center rounded-md text-label-2 transition-colors hover:bg-destructive/10 hover:text-destructive"
+                    className="grid hit size-7 place-items-center rounded-md text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-danger)]/10 hover:text-[var(--ds-danger)]"
                 >
                     <Trash2 className="size-3.5" />
                 </button>

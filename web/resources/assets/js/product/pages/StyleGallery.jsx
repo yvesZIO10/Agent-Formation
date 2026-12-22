@@ -37,7 +37,7 @@ function FilmStyleGrid({ styles, previews = null, company = [], query = '', limi
     library.sort((a, b) => Number(a.category.startsWith('3D')) - Number(b.category.startsWith('3D')));
     const cards = [
         ...own.map((s) => ({ ...s, own: true, poster: s.poster_url, category: "Style de l'entreprise" })),
-        ...library.map((s) => ({ ...s, own: false, poster: `/images/film-styles/${s.slug}.jpg` })),
+        ...library.map((s) => ({ ...s, own: false, poster: `/images/film-styles/${s.slug}.jpg?v=2` })),
     ];
     const shown = limit ? cards.slice(0, limit) : cards;
     if (shown.length === 0 && !(withCreate && !q)) {
@@ -89,7 +89,7 @@ function FilmStyleGrid({ styles, previews = null, company = [], query = '', limi
                                             size="xs"
                                             label={`Supprimer le style ${s.name}`}
                                             data-testid={`film-style-delete-${s.slug}`}
-                                            className="bg-surface/90 shadow-xs backdrop-blur-sm hover:bg-surface"
+                                            className="bg-[var(--ds-surface-1)]/90 shadow-[var(--ds-shadow-card-flat)] backdrop-blur-sm hover:bg-[var(--ds-surface-1)]"
                                         >
                                             <Trash2 />
                                         </IconButton>
@@ -114,30 +114,6 @@ function FilmStyleGrid({ styles, previews = null, company = [], query = '', limi
 }
 
 /** Every film style on the chat home, the company's own first, with a search: where a film starts. */
-export function HomeFilmStyles({ workspace, onPick }) {
-    const { data } = useResource(
-        () => api('GET', `/api/workspaces/${workspace.id}/style-references`),
-        `style-refs-${workspace.id}`,
-    );
-    const [query, setQuery] = useState('');
-    if (!data) {
-        return <div className="py-8"><Loading /></div>;
-    }
-    return (
-        <div className="grid gap-4">
-            <SearchField
-                className="max-w-sm"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Rechercher un style de film…"
-                aria-label="Rechercher un style de film"
-                data-testid="chat-home-style-search"
-            />
-            <FilmStyleGrid styles={data.film_styles || []} company={data.company_film_styles || []} query={query} withCreate onPick={onPick} className="gap-y-6 sm:grid-cols-1 lg:grid-cols-1 @[520px]:grid-cols-2 @[820px]:grid-cols-3" />
-        </div>
-    );
-}
-
 /** The tab « Styles de film » of Inspiration: the styles of the film studio, with a filter. */
 export function FilmStyleGallery({ workspace, onApplyPrompt }) {
     const { data, error, loading, reload } = useResource(
@@ -146,7 +122,6 @@ export function FilmStyleGallery({ workspace, onApplyPrompt }) {
     );
     const [query, setQuery] = useState('');
     const [estimatesOpen, setEstimatesOpen] = useState(false);
-    const estimatesRef = useRef(null);
     const estimates = data?.film_estimates || [];
     const remove = async (style) => {
         await api('DELETE', `/api/workspaces/${workspace.id}/film-styles/${style.slug}`);
@@ -163,60 +138,58 @@ export function FilmStyleGallery({ workspace, onApplyPrompt }) {
         <div className="grid gap-4" data-testid="film-style-gallery">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm text-label-2">
+                    <p className="text-sm text-[var(--ds-text-secondary)]">
                         Choisissez un style et validez le scénario avant le rendu.
                     </p>
                     {estimates.length > 0 && (
-                        <>
-                            <button
-                                ref={estimatesRef}
-                                type="button"
-                                onClick={() => setEstimatesOpen((open) => !open)}
-                                aria-expanded={estimatesOpen}
-                                data-testid="film-style-estimates-trigger"
-                                className={cn(
-                                    'inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors duration-150',
-                                    estimatesOpen
-                                        ? 'bg-[var(--ds-fill-ghost-selected)] text-label-1'
-                                        : 'text-label-2 hover:bg-[var(--ds-fill-ghost-hover)] hover:text-label-1',
-                                )}
-                            >
-                                <IconCoins size={14} stroke={1.5} aria-hidden />
-                                <span>Tarifs estimés</span>
-                            </button>
-                            <ClickOutsidePopover
-                                open={estimatesOpen}
-                                onClose={() => setEstimatesOpen(false)}
-                                anchorRef={estimatesRef}
-                                preferredSide="bottom"
-                                align="start"
-                                width={280}
-                            >
+                        <ClickOutsidePopover
+                            open={estimatesOpen}
+                            onClose={() => setEstimatesOpen(false)}
+                            side="bottom"
+                            align="start"
+                            popover={(
                                 <div
-                                    className="p-3 text-ds-text"
+                                    className="w-[280px] p-3 text-[var(--ds-text-primary)]"
                                     style={{
                                         borderRadius: 'var(--ds-radius-menu)',
                                         backgroundColor: 'var(--ds-surface-popover)',
                                         boxShadow: 'var(--ds-shadow-popover)',
                                     }}
+                                    data-testid="film-style-estimates-popover"
                                 >
-                                    <p className="mb-2 text-xs font-medium text-label-1">Estimations pour le film seul</p>
+                                    <p className="mb-2 text-xs font-medium text-[var(--ds-text-primary)]">Estimations pour le film seul</p>
                                     <dl className="grid gap-1.5 text-xs">
                                         {estimates.map(({ seconds, credits }) => (
                                             <div key={seconds} className="flex items-center justify-between gap-3">
-                                                <dt className="text-label-2 tabular-nums">Film de {seconds} s</dt>
-                                                <dd className="font-medium text-label-1 tabular-nums">
+                                                <dt className="text-[var(--ds-text-secondary)] tabular-nums">Film de {seconds} s</dt>
+                                                <dd className="font-medium text-[var(--ds-text-primary)] tabular-nums">
                                                     {credits == null ? 'Tarif indisponible' : `≈ ${credits.toLocaleString('fr-FR')} crédits`}
                                                 </dd>
                                             </div>
                                         ))}
                                     </dl>
-                                    <p className="mt-2.5 border-t border-hairline pt-2 text-[11px] leading-relaxed text-label-3">
+                                    <p className="mt-2.5 border-t border-[var(--ds-border-divider)] pt-2 text-[12px] leading-relaxed text-[var(--ds-text-muted)]">
                                         Le rendu 3D peut demander plusieurs heures et reste annulable avant lancement.
                                     </p>
                                 </div>
-                            </ClickOutsidePopover>
-                        </>
+                            )}
+                        >
+                            <button
+                                type="button"
+                                onClick={() => setEstimatesOpen((open) => !open)}
+                                aria-expanded={estimatesOpen}
+                                data-testid="film-style-estimates-trigger"
+                                className={cn(
+                                    'inline-flex hit h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors duration-150',
+                                    estimatesOpen
+                                        ? 'bg-[var(--ds-fill-ghost-selected)] text-[var(--ds-text-primary)]'
+                                        : 'text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
+                                )}
+                            >
+                                <IconCoins size={14} stroke={1.5} aria-hidden />
+                                <span>Tarifs estimés</span>
+                            </button>
+                        </ClickOutsidePopover>
                     )}
                 </div>
                 <SearchField

@@ -1,53 +1,29 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { IconBook as BookOpen, IconCheck as Check, IconMovie as Clapperboard, IconHourglass as Hourglass, IconPencil as Pencil, IconDeviceFloppy as Save, IconFileDescription as ScrollText, IconX as X } from '@tabler/icons-react';
+import { IconBook as BookOpen, IconCheck as Check, IconPencil as Pencil, IconDeviceFloppy as Save, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { markdownToHtml } from '../../base/markdown';
 import { __ } from '../../base/translate';
 import { api, cn, humanError } from '../lib';
+import { VideoProgressCard } from '../media/VideoProgressCard';
 import { Button } from '../ui/button';
 
 // The block editor of the documents of the canvas: a scenario is modified as they are.
 const DocumentEditor = lazy(() => import('./Canvas.jsx').then((m) => ({ default: m.DocumentEditor })));
-
-/** What the film studio says it is doing (FilmJobs::STEPS), in the creator's words. */
-const STEP_LABELS = {
-    plan: 'Scénario',
-    voix: 'Voix',
-    dessin: 'Dessin',
-    controle: 'Contrôle des images',
-    rendu: 'Rendu',
-    son: 'Musique et mixage',
-    verification: 'Vérification',
-    livraison: 'Livraison',
-};
-
-function since(startedAt, now) {
-    const minutes = Math.max(0, Math.floor((now - startedAt * 1000) / 60000));
-    if (minutes < 1) {
-        return "à l'instant";
-    }
-    return minutes < 60 ? `depuis ${minutes} min` : `depuis ${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
-}
 
 /**
  * A film of the film studio, not finished yet: its place in the queue, what the studio is doing, its scenario to
  * read, and the two decisions of its creator. Validating starts hours of work and real money: a button, with what it
  * commits written above it. Cancelling loses what was made: two clicks.
  */
-export function FilmMaking({ film, workspace, mediaId, onChanged, footer = null }) {
+export function FilmMaking({ film, progress, workspace, mediaId, onChanged, footer = null }) {
     const [busy, setBusy] = useState(null);
     const [sure, setSure] = useState(false);
     const [editing, setEditing] = useState(false);
     // What the creator typed, not saved yet; null until they change something.
     const [draft, setDraft] = useState(null);
-    const [now, setNow] = useState(() => Date.now());
     const top = useRef(null);
     const links = useRef(new Map());
-    useEffect(() => {
-        const timer = setInterval(() => setNow(Date.now()), 30000);
-        return () => clearInterval(timer);
-    }, []);
 
     const decide = async (decision) => {
         setBusy(decision);
@@ -87,88 +63,41 @@ export function FilmMaking({ film, workspace, mediaId, onChanged, footer = null 
     const review = film.stage === 'review';
     // A style of its own the company is making: what is read first is the style, and the film is its short demo.
     const style = film.new_style || null;
-    const scenario = film.stage === 'plan';
-    const waiting = !review && !film.working;
-    const Icon = review ? ScrollText : waiting ? Hourglass : Clapperboard;
-    const title = review
-        ? (style ? `Style « ${style} » prêt à être vu.` : 'Scénario prêt à relire.')
-        : waiting && film.ahead > 0
-            ? `En file d'attente : ${film.ahead} ${film.ahead > 1 ? 'demandes passent' : 'demande passe'} avant la vôtre.`
-            : waiting
-                ? "L'atelier prend votre demande dans un instant."
-                : scenario
-                    ? (style ? `L'atelier dessine le style « ${style} ».` : "L'atelier écrit le scénario du film.")
-                    : (style ? `L'atelier fabrique le film de démonstration du style « ${style} ».` : "L'atelier fabrique le film.");
-    const hint = review
-        ? 'Modifiez-le ici, ou demandez un changement dans le fil.'
-        : scenario
-            ? 'Quelques minutes. Vous le relirez avant toute fabrication.'
-            : 'De une à plusieurs heures. Vous pouvez fermer cette page : le fil vous préviendra.';
-    const current = film.progress?.step;
-    const steps = (film.steps || []).filter((s) => (scenario ? s === 'plan' || s === 'dessin' || s === 'controle' : s !== 'plan'));
+    const reading = progress.state === 'review';
 
     return (
         <div ref={top} className="grid gap-3" data-testid="canvas-film-making">
-            {/* One discreet line, as the status of an artifact: the scenario below is what is read. */}
-            <div className="grid gap-2 rounded-xl border border-hairline bg-surface-2/45 py-1.5 pl-2.5 pr-1.5" role="status" aria-live="polite">
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                    <span className="relative grid size-7 shrink-0 place-items-center rounded-full bg-surface text-primary ring-1 ring-hairline">
-                        {film.working && <span className="absolute inset-0 animate-ping rounded-full bg-primary/15 motion-reduce:hidden" aria-hidden />}
-                        <Icon className="relative size-3.5" />
-                    </span>
-                    <p className="min-w-0 flex-1 text-sm leading-snug">
-                        <span className="font-medium text-label-1" data-testid="film-state">{title}</span>{' '}
-                        <span className="text-xs text-label-3">{sure ? 'Ce qui a été fabriqué sera perdu.' : hint}</span>
-                    </p>
-                    {sure ? (
-                        <>
-                            <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => setSure(false)}>Garder le film</Button>
-                            <Button variant="outline" size="sm" busy={busy === 'cancel'} disabled={busy !== null} onClick={() => decide('cancel')} data-testid="film-cancel-confirm">
-                                <X />Confirmer l&apos;annulation
-                            </Button>
-                        </>
-                    ) : (
-                        <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => setSure(true)} data-testid="film-cancel">
-                            <X />Annuler ce film
+            {/* The same card as in the thread: same step, same figure, same words. */}
+            <VideoProgressCard
+                progress={progress}
+                hint={sure ? 'Ce qui a été fabriqué sera perdu.' : reading ? 'Modifiez-le ici, ou demandez un changement dans le fil.' : progress.hint}
+                testId="film-progress"
+                className="max-w-full"
+                action={sure ? (
+                    <span className="flex flex-wrap justify-end gap-1.5">
+                        <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => setSure(false)}>Garder le film</Button>
+                        <Button variant="danger" size="sm" busy={busy === 'cancel'} disabled={busy !== null} onClick={() => decide('cancel')} data-testid="film-cancel-confirm">
+                            Confirmer l&apos;annulation
                         </Button>
-                    )}
-                </div>
-
-                {film.working && (
-                    <div className="grid gap-1.5 pb-1 pl-[38px] pr-1" data-testid="film-progress">
-                        <ul className="flex flex-wrap gap-1">
-                            {steps.map((step) => (
-                                <li
-                                    key={step}
-                                    aria-current={step === current ? 'step' : undefined}
-                                    className={cn(
-                                        'rounded-md px-2 py-0.5 text-xs transition-colors duration-300',
-                                        step === current ? 'bg-surface font-medium text-label-1 shadow-2xs ring-1 ring-hairline' : 'text-label-3',
-                                    )}
-                                >
-                                    {STEP_LABELS[step] || step}
-                                </li>
-                            ))}
-                        </ul>
-                        <p className="text-xs text-label-2">
-                            {film.progress?.detail || "L'atelier n'a pas encore dit où il en est."}
-                            {film.started_at && <span className="text-label-3"> · En cours {since(film.started_at, now)}</span>}
-                        </p>
-                    </div>
+                    </span>
+                ) : (
+                    <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => setSure(true)} data-testid="film-cancel">
+                        <X stroke={1.5} />Annuler ce film
+                    </Button>
                 )}
-            </div>
+            />
 
             {film.plan && (
-                <section className="grid gap-3 rounded-2xl border border-hairline bg-surface p-5" data-testid="film-plan">
+                <section className="grid gap-3 rounded-2xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] p-5" data-testid="film-plan">
                     <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="mr-auto text-sm font-semibold text-label-1">
+                        <h2 className="mr-auto text-sm font-semibold text-[var(--ds-text-primary)]">
                             {style ? (review ? 'Le style à valider' : 'Le style validé') : review ? 'Le scénario à valider' : 'Le scénario validé'}
-                            {film.plan.version > 1 && <span className="font-normal text-label-3"> · version {film.plan.version}</span>}
+                            {film.plan.version > 1 && <span className="font-normal text-[var(--ds-text-muted)]"> · version {film.plan.version}</span>}
                         </h2>
-                        {review && editing && <span className="text-xs text-label-3">{draft === null ? __('No change yet.') : __('Changes not saved.')}</span>}
+                        {review && editing && <span className="text-xs text-[var(--ds-text-muted)]">{draft === null ? __('No change yet.') : __('Changes not saved.')}</span>}
                         {review && (
                             // The same switch as on a document of the canvas: read first, « Modify » opens the editor.
-                            <div className="inline-flex h-7 items-center gap-0.5 rounded-lg bg-fill-1/80 p-0.5 text-xs font-medium" role="group" aria-label={__('Display')}>
+                            <div className="inline-flex h-7 items-center gap-0.5 rounded-lg bg-[var(--ds-fill-ghost-hover)]/80 p-0.5 text-xs font-medium" role="group" aria-label={__('Display')}>
                                 {[[false, BookOpen, __('Reading'), 'film-plan-read'], [true, Pencil, __('Modify'), 'film-plan-edit']].map(([key, ModeIcon, label, testId]) => (
                                     <button
                                         key={testId}
@@ -178,8 +107,8 @@ export function FilmMaking({ film, workspace, mediaId, onChanged, footer = null 
                                         onClick={() => (key ? setEditing(true) : read())}
                                         data-testid={testId}
                                         className={cn(
-                                            'inline-flex h-6 items-center gap-1.5 rounded-md px-2.5 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-3.5',
-                                            editing === key ? 'bg-surface text-label-1 shadow-[0_1px_2px_rgba(17,17,19,0.06)] ring-1 ring-hairline/70' : 'text-label-2 enabled:hover:text-label-1',
+                                            'inline-flex hit h-6 items-center gap-1.5 rounded-md px-2.5 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-3.5',
+                                            editing === key ? 'bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)] ring-1 ring-[var(--ds-border-divider)]/70' : 'text-[var(--ds-text-secondary)] enabled:hover:text-[var(--ds-text-primary)]',
                                         )}
                                     >
                                         <ModeIcon />{label}
@@ -199,13 +128,13 @@ export function FilmMaking({ film, workspace, mediaId, onChanged, footer = null 
                                 // Each refresh signs the same picture anew: keep the first link, or the picture reloads.
                                 const path = url.split('?')[0];
                                 const src = links.current.get(path) || links.current.set(path, url).get(path);
-                                return <img key={path} src={src} alt={`Image du style ${i + 1}`} className="w-full rounded-xl border border-hairline bg-fill-1 object-contain" />;
+                                return <img key={path} src={src} alt={`Image du style ${i + 1}`} className="w-full rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)] object-contain" />;
                             })}
                         </div>
                     )}
                     {review && editing ? (
-                        <div className="flex h-[62dvh] min-h-[320px] flex-col overflow-hidden rounded-xl border border-hairline" data-testid="film-plan-editor">
-                            <Suspense fallback={<p className="p-4 text-sm text-label-3">{__('Loading…')}</p>}>
+                        <div className="flex h-[62dvh] min-h-[320px] flex-col overflow-hidden rounded-xl border border-[var(--ds-border-divider)]" data-testid="film-plan-editor">
+                            <Suspense fallback={<p className="p-4 text-sm text-[var(--ds-text-muted)]">{__('Loading…')}</p>}>
                                 <DocumentEditor key={film.plan.version} content={film.plan.text} onChange={setDraft} />
                             </Suspense>
                         </div>
@@ -221,10 +150,10 @@ export function FilmMaking({ film, workspace, mediaId, onChanged, footer = null 
             )}
             {/* The decision is the foot of the canvas: always in view, never over the text being read. */}
             {film.plan && review && !editing && footer && createPortal(
-                <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5 border-t border-hairline bg-surface px-5 py-2">
+                <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5 border-t border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-5 py-2">
                     {/* What the click commits, in a few words beside it: hours of work, and it can still be cancelled. */}
-                    <p className="mr-auto text-xs text-label-3" data-testid="film-validate-warning">
-                        {style ? 'Lance un court film de démonstration dans ce style.' : 'Fabrication de une à plusieurs heures, annulable.'}
+                    <p className="mr-auto text-xs text-[var(--ds-text-muted)]" data-testid="film-validate-warning">
+                        {style ? 'Lance un court film de démonstration dans ce style.' : 'De quelques minutes à plusieurs heures selon le style, annulable.'}
                     </p>
                     <Button size="sm" busy={busy === 'validate'} disabled={busy !== null} onClick={() => decide('validate')} data-testid="film-validate">
                         <Check />{style ? 'Valider et lancer le film de démonstration' : 'Valider et lancer la fabrication'}
@@ -255,8 +184,8 @@ export function FilmStyleOffer({ style, workspace, mediaId, onChanged }) {
         }
     };
     return (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-primary/25 bg-surface p-4" data-testid="film-style-offer">
-            <p className="min-w-0 flex-1 text-sm text-label-1">
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--ds-brand)]/25 bg-[var(--ds-surface-1)] p-4" data-testid="film-style-offer">
+            <p className="min-w-0 flex-1 text-sm text-[var(--ds-text-primary)]">
                 {style.kept
                     ? <>Ce film montre votre style <strong>« {style.name} »</strong>, gardé dans vos styles de film.</>
                     : <>Ce film montre le style <strong>« {style.name} »</strong>. Gardez-le pour faire d&apos;autres films dans ce style.</>}

@@ -244,6 +244,13 @@ class Narrations
     {
         $provider = $this->voices->current();
         $chosen = $asset->getNarration()['edits']['voice'] ?? null;
+        $rawImages = is_array($asset->getNarration()['preview']['images'] ?? null) ? $asset->getNarration()['preview']['images'] : [];
+        $frames = is_array($rawImages['frames'] ?? null) ? array_values(array_filter($rawImages['frames'], 'is_string')) : [];
+        $hasTitle = is_string($rawImages['title'] ?? null) && $rawImages['title'] !== '';
+        $hasCaption = is_string($rawImages['caption'] ?? null) && $rawImages['caption'] !== '';
+        $totalPreviews = $asset->is2d() && $frames !== []
+            ? count($frames)
+            : count($frames) + ($hasTitle ? 1 : 0) + ($hasCaption ? 1 : 0);
 
         return [
             'said' => array_map(static fn(array $p): array => ['part' => $p[0], 'step' => $p[1], 'text' => $p[2]], $this->parts($asset)),
@@ -257,6 +264,12 @@ class Narrations
             'captions' => Captions::of($asset),
             'montage' => $asset->getMontage(),
             'preview' => $asset->getRetouch(),
+            'preview_images' => [
+                'total' => $totalPreviews,
+                'effects_frames' => count($frames),
+                'title_screen' => $hasTitle,
+                'subtitles' => $hasCaption,
+            ],
         ];
     }
 }

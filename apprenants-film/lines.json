@@ -1,0 +1,61 @@
+[
+ {
+  "id": "l01",
+  "text": "Il est quinze heures, et Awa bloque sur une facture fournisseur.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "Il est 15 h, et Awa bloque sur une facture fournisseur.",
+  "asr": "Il est 15h et Awa bloque sur une facture fournisseur."
+ },
+ {
+  "id": "l02",
+  "text": "Elle n'appelle personne : elle pose sa question, avec ses mots.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "Elle n'appelle personne : elle pose sa question, avec ses mots."
+ },
+ {
+  "id": "l03",
+  "text": "L'assistant répond à partir de vos formations, et ouvre la vidéo au bon moment.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "L'assistant répond à partir de vos formations, et ouvre la vidéo au bon moment."
+ },
+ {
+  "id": "l04",
+  "text": "Et quand il ne sait pas, il le dit, et transmet la question à vos créateurs.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "Et quand il ne sait pas, il le dit, et transmet la question à vos créateurs."
+ },
+ {
+  "id": "l05",
+  "text": "Sur son téléphone, elle avance dans sa formation, à son rythme.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "Sur son téléphone, elle avance dans sa formation, à son rythme."
+ },
+ {
+  "id": "l06",
+  "text": "Le quiz est réussi : son attestation arrive, et sa responsable le voit dans le suivi de l'équipe.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "Le quiz est réussi : son attestation arrive, et sa responsable le voit dans le suivi de l'équipe."
+ },
+ {
+  "id": "l07",
+  "text": "Côté apprenants.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+0%",
+  "sub": "",
+  "asr": "Côté apprenants."
+ },
+ {
+  "id": "l08",
+  "text": "Vos équipes apprennent au moment où elles en ont besoin.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+2%",
+  "sub": "",
+  "asr": "Vos équipes apprennent au moment où elles en ont besoin."
+ }
+]

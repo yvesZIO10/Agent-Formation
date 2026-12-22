@@ -145,6 +145,10 @@ final class FilmStudioTest extends AgentTestCase
         self::assertStringContainsString('sécurité en entrepôt', $job['brief']);
         self::assertStringContainsString('"primary":"#2563eb"', $job['brief']);
         self::assertStringContainsString('"accent":"#ea580c"', $job['brief']);
+        // « En cours » says it from the first minute, in the colours of the company.
+        $work = $this->json($this->request('GET', "/api/workspaces/{$this->c->id()}/work", $this->c->owner))['data'];
+        self::assertSame([(string) $conversation->getId()], array_column($work, 'id'));
+        self::assertSame(['plan', true], [$work[0]['request']['video']['progress']['film']['stage'], $work[0]['request']['video']['on_brand']]);
         self::assertStringContainsString('Instruction Manual Art (dossier `instruction-manual`)', $job['brief']);
         self::assertStringContainsString('1920×1080', $job['brief']);
         self::assertSame(['plan1_1.png', 'plan1_2.png', 'plan1_3.png'], array_keys($job['plan_upload_urls']));
@@ -212,6 +216,28 @@ final class FilmStudioTest extends AgentTestCase
         self::assertSame(409, $this->decide($id, 'validate')->getStatusCode(), 'validated once');
         $make = $this->json($this->studio('/jobs/next'));
         self::assertSame([$id, 1, 'make', 'produce', self::SESSION, ''], [$make['id'], $make['attempt'], $make['stage'], $make['mode'], $make['resume'], $make['brief']]);
+
+        // The thread and the canvas are told the same: the furthest step reached, never a step back, and nothing before the studio speaks.
+        self::assertNull($this->under($id)['film']['reached'], 'what the scenario went through is not a step of the film');
+        self::assertSame(200, $this->studio("/jobs/$id/progress", ['step' => 'rendu', 'detail' => '1 240 images sur 2 400'])->getStatusCode());
+        self::assertSame(200, $this->studio("/jobs/$id/progress", ['step' => 'dessin', 'detail' => 'Une image reprise'])->getStatusCode());
+        $under = $this->under($id);
+        self::assertSame(['film', false, 'make', 'rendu', 'dessin', 'Une image reprise'], [$under['phase'], $under['waiting'], $under['film']['stage'], $under['film']['reached'], $under['film']['step'], $under['film']['detail']]);
+        self::assertIsInt($under['since']);
+
+        // Its latest drawings are seen in the thread, small, without losing what the studio said meanwhile.
+        $keep = new \ReflectionMethod(FilmJobs::class, 'keepDrawing');
+        ob_start();
+        imagepng(imagecreatetruecolor(1280, 720));
+        $drawing = (string) ob_get_clean();
+        foreach ([1, 2, 3, 4] as $number) {
+            $this->scope()->global(fn() => $keep->invoke($this->service(FilmJobs::class), $this->em()->getRepository(MediaAssetEntity::class)->findOneBy(['attempts' => 1]), $drawing, $number));
+        }
+        $under = $this->under($id);
+        self::assertSame(['rendu', 3], [$under['film']['reached'], count($under['film']['pictures'])]);
+        self::assertStringContainsString('drawing_4.jpg', $under['film']['pictures'][2]);
+        $small = getimagesizefromstring((string) (new Client())->get($under['film']['pictures'][2])->getBody());
+        self::assertSame([640, 360], [$small[0], $small[1]]);
         (new Client())->put($make['upload_url'], ['body' => $film]);
         (new Client())->put($make['download_upload_url'], ['body' => $film]);
         self::assertSame(422, $this->studio("/jobs/$id/complete", ['size' => 3] + $made)->getStatusCode(), 'the film must be whole in the storage');
@@ -340,6 +366,7 @@ final class FilmStudioTest extends AgentTestCase
         self::assertSame(404, $this->studio("/jobs/{$first['id']}/progress")->getStatusCode());
         self::assertSame(409, $this->decide($first['id'], 'cancel')->getStatusCode(), 'given up once');
         self::assertSame('failed', $em->getConnection()->fetchOne('SELECT status FROM media_asset WHERE attempts = 1'));
+        self::assertSame('cancelled', $this->under($first['id'])['phase'], 'given up by its creator: not a failure to try again');
         $workspace = $em->find($this->c->workspace::class, $this->c->workspace->getId());
         self::assertSame(2, $this->service(FilmJobs::class)->active($workspace), 'its place is free again');
     }
@@ -484,6 +511,19 @@ final class FilmStudioTest extends AgentTestCase
      *
      * @return array<string,mixed>
      */
+    /** What the thread is told of the work under way: the canvas must be told the same. */
+    private function under(string $id): ?array
+    {
+        $em = $this->service(EntityManagerInterface::class);
+        $em->clear();
+        $asset = $em->find(MediaAssetEntity::class, new Id($id));
+        $playback = $this->service(MediaPlayback::class);
+        $told = $playback->summary($asset)['progress'];
+        self::assertSame(array_diff_key((array) $told, ['now' => 0]), array_diff_key((array) $playback->view($asset, '/x')['progress'], ['now' => 0]));
+
+        return $told;
+    }
+
     private function seen(string $id): array
     {
         $em = $this->service(EntityManagerInterface::class);

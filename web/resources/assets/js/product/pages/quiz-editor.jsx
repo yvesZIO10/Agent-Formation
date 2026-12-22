@@ -51,7 +51,7 @@ function Choices({ question, onChange }) {
 
     return (
         <fieldset className="grid gap-2">
-            <legend className="mb-1 text-xs text-label-2">{multiple ? __('Tick every right answer.') : __('Tick the right answer.')}</legend>
+            <legend className="mb-1 text-xs text-[var(--ds-text-secondary)]">{multiple ? __('Tick every right answer.') : __('Tick the right answer.')}</legend>
             {question.choices.map((choice, i) => (
                 // eslint-disable-next-line react/no-array-index-key -- a choice is its rank
                 <div key={i} className="flex items-center gap-2">
@@ -89,7 +89,7 @@ function Question({ question, rank, count, onChange, onMove, onRemove }) {
     };
 
     return (
-        <li className="grid gap-3 rounded-lg border border-separator p-3" data-testid="quiz-question">
+        <li className="grid gap-3 rounded-lg border border-[var(--ds-border-strong)] p-3" data-testid="quiz-question">
             <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold tabular-nums">{rank + 1}.</span>
                 <Select value={question.type} onValueChange={retype} options={questionTypes()} aria-label={__('Kind of question')} className="max-w-48" />
@@ -119,7 +119,7 @@ function Question({ question, rank, count, onChange, onMove, onRemove }) {
             )}
             {question.type === 'blank' && (
                 <div className="grid gap-1.5">
-                    <p className="text-xs text-label-2">{__('Put ___ where the missing word goes. Write the accepted answers, one per line: case and accents do not count.')}</p>
+                    <p className="text-xs text-[var(--ds-text-secondary)]">{__('Put ___ where the missing word goes. Write the accepted answers, one per line: case and accents do not count.')}</p>
                     <Textarea
                         value={question.answers.join('\n')}
                         onChange={(e) => change({ answers: e.target.value.split('\n') })}
@@ -163,7 +163,7 @@ export function QuizEditor({ value, onChange, onWrite }) {
 
     return (
         <div className="grid gap-4" data-testid="quiz-editor">
-            <div className="grid gap-3 rounded-lg bg-fill-1 p-3 sm:grid-cols-3">
+            <div className="grid gap-3 rounded-lg bg-[var(--ds-fill-ghost-hover)] p-3 sm:grid-cols-3">
                 <div className="grid gap-1.5">
                     <Label htmlFor="quiz-pass">{__('Pass mark (%)')}</Label>
                     <NumberInput id="quiz-pass" min={1} max={100} value={value.pass_percent} onChange={(e) => set({ pass_percent: whole(e.target.value) ?? 0 })} />
@@ -193,7 +193,7 @@ export function QuizEditor({ value, onChange, onWrite }) {
                     )}
                 </div>
             </div>
-            {questions.length === 0 && <p className="text-sm text-muted-foreground">{__('No question yet. A quiz is published with one question at least.')}</p>}
+            {questions.length === 0 && <p className="text-sm text-[var(--ds-text-secondary)]">{__('No question yet. A quiz is published with one question at least.')}</p>}
             <ol className="grid gap-3">
                 {questions.map((question, rank) => (
                     <Question
@@ -224,7 +224,7 @@ export function QuizEditor({ value, onChange, onWrite }) {
                     )}
                 </div>
             )}
-            {onWrite && <p className="text-xs text-label-3">{__('The AI writes from the tutorials and texts placed before the quiz in its section.')}</p>}
+            {onWrite && <p className="text-xs text-[var(--ds-text-muted)]">{__('The AI writes from the tutorials and texts placed before the quiz in its section.')}</p>}
         </div>
     );
 }

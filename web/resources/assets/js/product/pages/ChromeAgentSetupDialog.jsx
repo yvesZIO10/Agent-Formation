@@ -131,7 +131,7 @@ export function ChromeAgentSetupDialog({
                                         : __('Your Chrome is connected and ready')}
                                 </span>
                             </div>
-                            <span className="inline-flex items-center gap-1 rounded-md bg-primary/12 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-[var(--ds-brand)]/12 px-2 py-0.5 text-[12px] font-semibold text-[var(--ds-brand)]">
                                 <Layers className="size-3" aria-hidden />
                                 DemoBox
                             </span>
@@ -139,7 +139,7 @@ export function ChromeAgentSetupDialog({
 
                         <form className="flex flex-wrap items-center gap-2" onSubmit={handleOpenTab}>
                             <div className="relative min-w-[12rem] flex-1">
-                                <Globe className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-label-3" aria-hidden />
+                                <Globe className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--ds-text-muted)]" aria-hidden />
                                 <Input
                                     type="text"
                                     value={openUrl}
@@ -164,7 +164,7 @@ export function ChromeAgentSetupDialog({
                         {tabs.length > 0 && (
                             <div className="grid gap-2">
                                 <div className="flex items-center justify-between">
-                                    <p className="text-xs font-medium text-label-2">{__('Grouped tabs in your Chrome')}</p>
+                                    <p className="text-xs font-medium text-[var(--ds-text-secondary)]">{__('Grouped tabs in your Chrome')}</p>
                                     <Button
                                         type="button"
                                         size="xs"
@@ -188,23 +188,23 @@ export function ChromeAgentSetupDialog({
                                             className={cn(
                                                 'inline-flex max-w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors',
                                                 tab.active
-                                                    ? 'border-primary/40 bg-primary/8 text-label-1'
-                                                    : 'border-hairline bg-fill-1/50 text-label-2 hover:bg-fill-1 hover:text-label-1',
+                                                    ? 'border-[var(--ds-brand)]/40 bg-[var(--ds-brand)]/8 text-[var(--ds-text-primary)]'
+                                                    : 'border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/50 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
                                             )}
                                         >
                                             <span
-                                                className={cn('size-1.5 shrink-0 rounded-full', tab.active ? 'bg-primary' : 'bg-label-3/50')}
+                                                className={cn('size-1.5 shrink-0 rounded-full', tab.active ? 'bg-[var(--ds-brand)]' : 'bg-[var(--ds-text-muted)]/50')}
                                                 aria-hidden
                                             />
                                             <span className="max-w-[14rem] truncate font-medium">{tab.title || tab.host}</span>
-                                            <ExternalLink className="size-3 shrink-0 text-label-3" aria-hidden />
+                                            <ExternalLink className="size-3 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                                         </button>
                                     ))}
                                 </div>
                             </div>
                         )}
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ds-border-divider)] pt-3">
                             <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
                                 {__('Close')}
                             </Button>
@@ -226,11 +226,11 @@ export function ChromeAgentSetupDialog({
                 ) : (
                     <div className="grid gap-4" data-testid="chrome-setup-wizard">
                         {planBlocked ? (
-                            <div className="grid gap-3 rounded-xl border border-hairline bg-fill-1/50 p-4">
-                                <p className="text-sm font-medium text-label-1">
+                            <div className="grid gap-3 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/50 p-4">
+                                <p className="text-sm font-medium text-[var(--ds-text-primary)]">
                                     {__('Chrome live piloting requires the Pro or Enterprise plan')}
                                 </p>
-                                <p className="text-xs text-label-2">
+                                <p className="text-xs text-[var(--ds-text-secondary)]">
                                     {__('You can still record any already-signed-in Chrome tab right now with zero extension, or upgrade to let the agent pilot grouped tabs for you.')}
                                 </p>
                                 <div className="flex flex-wrap gap-2 pt-1">
@@ -255,13 +255,13 @@ export function ChromeAgentSetupDialog({
                         ) : (
                             <>
                                 {/* Step 1: Step-0 download & install the Chrome extension */}
-                                <div className="grid gap-2.5 rounded-xl border border-hairline bg-fill-1/35 p-3.5">
+                                <div className="grid gap-2.5 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/35 p-3.5">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <div className="flex items-center gap-2">
-                                            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface text-[11px] font-semibold text-label-1 ring-1 ring-stroke">
+                                            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--ds-surface-1)] text-[12px] font-semibold text-[var(--ds-text-primary)] ring-1 ring-[var(--ds-border)]">
                                                 1
                                             </span>
-                                            <p className="text-sm font-medium text-label-1">
+                                            <p className="text-sm font-medium text-[var(--ds-text-primary)]">
                                                 {__('Install the DemoBox Chrome extension')}
                                             </p>
                                         </div>
@@ -284,7 +284,7 @@ export function ChromeAgentSetupDialog({
                                         </Button>
                                     </div>
                                     {!isExternalStore ? (
-                                        <ol className="grid list-decimal gap-1 pl-11 text-xs text-label-2">
+                                        <ol className="grid list-decimal gap-1 pl-11 text-xs text-[var(--ds-text-secondary)]">
                                             <li>{__('Unzip the downloaded folder on your computer.')}</li>
                                             <li>
                                                 <span className="inline-flex flex-wrap items-center gap-1.5">
@@ -292,7 +292,7 @@ export function ChromeAgentSetupDialog({
                                                     <button
                                                         type="button"
                                                         onClick={() => copyText('ext-url', 'chrome://extensions')}
-                                                        className="inline-flex items-center gap-1 rounded border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[11px] text-label-1 hover:bg-fill-1"
+                                                        className="inline-flex items-center gap-1 rounded border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-1.5 py-0.5 font-mono text-[12px] text-[var(--ds-text-primary)] hover:bg-[var(--ds-fill-ghost-hover)]"
                                                     >
                                                         {copiedField === 'ext-url' ? <Check className="size-3 text-[var(--ds-green)]" aria-hidden /> : <Copy className="size-3" aria-hidden />}
                                                         chrome://extensions
@@ -302,20 +302,20 @@ export function ChromeAgentSetupDialog({
                                             <li>{__('Click "Load unpacked", select the unzipped folder, then open the DemoBox side panel.')}</li>
                                         </ol>
                                     ) : (
-                                        <p className="pl-7 text-xs text-label-2">
+                                        <p className="pl-7 text-xs text-[var(--ds-text-secondary)]">
                                             {__('Install DemoBox Copilote from the Chrome Web Store, then click its icon in your toolbar.')}
                                         </p>
                                     )}
                                 </div>
 
                                 {/* Step 2: 1-click key generation right inside the modal */}
-                                <div className="grid gap-3 rounded-xl border border-hairline bg-fill-1/35 p-3.5">
+                                <div className="grid gap-3 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/35 p-3.5">
                                     <div className="flex items-center justify-between gap-2">
                                         <div className="flex items-center gap-2">
-                                            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface text-[11px] font-semibold text-label-1 ring-1 ring-stroke">
+                                            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--ds-surface-1)] text-[12px] font-semibold text-[var(--ds-text-primary)] ring-1 ring-[var(--ds-border)]">
                                                 2
                                             </span>
-                                            <p className="text-sm font-medium text-label-1">
+                                            <p className="text-sm font-medium text-[var(--ds-text-primary)]">
                                                 {__('Link your workspace in 1 click')}
                                             </p>
                                         </div>
@@ -335,14 +335,14 @@ export function ChromeAgentSetupDialog({
 
                                     {secret ? (
                                         <div className="grid gap-2.5 pl-7">
-                                            <p className="text-xs text-label-2">
+                                            <p className="text-xs text-[var(--ds-text-secondary)]">
                                                 {__('Paste these two values into the extension, then click "Enable Chrome Agent". This key is shown only once.')}
                                             </p>
                                             <div className="grid gap-2">
-                                                <div className="flex items-center justify-between gap-2 rounded-lg border border-hairline bg-surface px-3 py-2">
+                                                <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-3 py-2">
                                                     <div className="min-w-0">
-                                                        <p className="text-[11px] text-label-3">{__('DemoBox address')}</p>
-                                                        <p className="truncate font-mono text-xs text-label-1">{serverOrigin}</p>
+                                                        <p className="text-[12px] text-[var(--ds-text-muted)]">{__('DemoBox address')}</p>
+                                                        <p className="truncate font-mono text-xs text-[var(--ds-text-primary)]">{serverOrigin}</p>
                                                     </div>
                                                     <Button
                                                         type="button"
@@ -354,10 +354,10 @@ export function ChromeAgentSetupDialog({
                                                         {copiedField === 'origin' ? __('Copied') : __('Copy')}
                                                     </Button>
                                                 </div>
-                                                <div className="flex items-center justify-between gap-2 rounded-lg border border-primary/30 bg-surface px-3 py-2">
+                                                <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--ds-brand)]/30 bg-[var(--ds-surface-1)] px-3 py-2">
                                                     <div className="min-w-0">
-                                                        <p className="text-[11px] text-label-3">{__('Personal key')}</p>
-                                                        <p className="truncate font-mono text-xs font-medium text-label-1 select-all">{secret}</p>
+                                                        <p className="text-[12px] text-[var(--ds-text-muted)]">{__('Personal key')}</p>
+                                                        <p className="truncate font-mono text-xs font-medium text-[var(--ds-text-primary)] select-all">{secret}</p>
                                                     </div>
                                                     <Button
                                                         type="button"
@@ -369,19 +369,19 @@ export function ChromeAgentSetupDialog({
                                                     </Button>
                                                 </div>
                                             </div>
-                                            <div className="flex items-center gap-2 pt-1 text-xs text-label-2">
-                                                <Loader2 className="size-3.5 animate-spin text-primary" aria-hidden />
+                                            <div className="flex items-center gap-2 pt-1 text-xs text-[var(--ds-text-secondary)]">
+                                                <Loader2 className="size-3.5 animate-spin text-[var(--ds-brand)]" aria-hidden />
                                                 <span>{__('Waiting for your Chrome extension to connect…')}</span>
                                             </div>
                                         </div>
                                     ) : (
-                                        <p className="pl-7 text-xs text-label-2">
+                                        <p className="pl-7 text-xs text-[var(--ds-text-secondary)]">
                                             {__('Generate a personal key right here without leaving this page. You can revoke it anytime from My account.')}
                                         </p>
                                     )}
                                 </div>
 
-                                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ds-border-divider)] pt-3">
                                     {onSwitchToRecordTab ? (
                                         <Button
                                             type="button"

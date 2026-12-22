@@ -413,7 +413,7 @@ MD,
             || (is_array($input['sop_meta'] ?? null) && ($input['sop_meta']['layout'] ?? null) === 'slides');
         $title = mb_substr(trim((string) ($input['title'] ?? '')), 0, 255);
         if ($title === '') {
-            $title = $slides ? 'Nouvelle présentation' : 'Nouveau process SOP';
+            $title = $slides ? 'Nouvelle présentation' : 'Nouvelle procédure';
         }
         $templateId = trim((string) ($input['template'] ?? 'blank'));
         $tpl = self::findTemplate($templateId);
@@ -2020,7 +2020,7 @@ TXT;
             [ParameterType::BINARY, ParameterType::BINARY],
         );
         if (!$row) {
-            throw new RuntimeException('Process SOP introuvable.');
+            throw new RuntimeException('Procédure introuvable.');
         }
 
         return $row;
@@ -2114,7 +2114,7 @@ TXT;
     public function createComment(WorkspaceEntity $workspace, UserEntity $user, string $itemId, array $input): array
     {
         if (!Uuid::isValid($itemId)) {
-            throw new RuntimeException('Process SOP introuvable.');
+            throw new RuntimeException('Procédure introuvable.');
         }
         $body = trim((string) ($input['body'] ?? ''));
         if ($body === '') {

@@ -1,0 +1,91 @@
+[
+ {
+  "id": "l01",
+  "text": "À neuf heures, à quatorze heures, à vingt-deux heures.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "À 9 h, à 14 h, à 22 h.",
+  "asr": "À 9h, à 14h, à 22h."
+ },
+ {
+  "id": "l02",
+  "text": "Chaque jour, la même formation. Et toujours quelqu'un qui attend.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+4%",
+  "sub": "Chaque jour, la même formation. Et toujours quelqu'un qui attend."
+ },
+ {
+  "id": "l03",
+  "text": "Mais votre formateur, lui, ne peut pas être partout.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+4%",
+  "sub": "Mais votre formateur, lui, ne peut pas être partout."
+ },
+ {
+  "id": "l04",
+  "text": "Votre agent, lui, est partout.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+4%",
+  "sub": "Votre agent, lui, est partout.",
+  "asr": "Votre agent, lui, est partout."
+ },
+ {
+  "id": "l04b",
+  "text": "Agents Live.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+0%",
+  "sub": "",
+  "asr": "Agents Live."
+ },
+ {
+  "id": "l05",
+  "text": "On s'inscrit, on reçoit l'invitation, le rappel… et c'est parti !",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+4%",
+  "sub": "On s'inscrit, on reçoit l'invitation, le rappel… et c'est parti !"
+ },
+ {
+  "id": "l06",
+  "text": "En direct, l'agent anime la session, à la voix, comme un vrai formateur.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+4%",
+  "sub": "En direct, l'agent anime la session, à la voix, comme un vrai formateur."
+ },
+ {
+  "id": "l07",
+  "text": "Une question ? On lève la main.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+4%",
+  "sub": "Une question ? On lève la main."
+ },
+ {
+  "id": "l08",
+  "text": "Il donne la parole, il écoute, et il répond. Tout de suite.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+4%",
+  "sub": "Il donne la parole, il écoute, et il répond. Tout de suite."
+ },
+ {
+  "id": "l09",
+  "text": "Vous l'avez manquée ? Le replay vous attend, chapitre par chapitre.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+4%",
+  "sub": "Vous l'avez manquée ? Le replay vous attend, chapitre par chapitre."
+ },
+ {
+  "id": "l10",
+  "text": "Et devant vos prospè, il fait la démo de votre produit, à l'écran.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+4%",
+  "sub": "Et devant vos prospects, il fait la démo de votre produit, à l'écran.",
+  "asr": "Et devant vos prospects, il fait la démo de votre produit, à l'écran."
+ },
+ {
+  "id": "l11",
+  "text": "Le matin, à midi ou à minuit : chaque session a enfin son animateur.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "Le matin, à midi ou à minuit : chaque session a enfin son animateur.",
+  "asr": "Le matin, à midi ou à minuit, chaque session a enfin son animateur."
+ }
+]

@@ -4,7 +4,7 @@ import { IconArrowUpRight as ArrowUpRight, IconCheck as Check, IconChevronDown a
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, ErrorAlert, Forbidden, FormError, LoadError, Loading, PageHeader } from '../common';
-import { announceCreditsUpdated, api, cn, dateOf, dateTimeOf, gigabytes, humanError, money, roleLabels, useResource, useSubmit } from '../lib';
+import { announceCreditsUpdated, api, cn, dateOf, dateTimeOf, gigabytes, humanError, money, roleLabels, threadWaitingForPlan, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Label, NumberInput } from '../ui/input';
@@ -90,15 +90,15 @@ function BillingCycleMeter({ balance }) {
     const pacePct = cycle?.pace_pct !== null && cycle?.pace_pct !== undefined
         ? Math.max(1, Math.min(99, Number(cycle.pace_pct)))
         : null;
-    const fillTone = pct >= 100 ? 'bg-destructive' : pct >= 80 ? 'bg-warning' : 'bg-primary';
+    const fillTone = pct >= 100 ? 'bg-[var(--ds-danger)]' : pct >= 80 ? 'bg-[var(--ds-yellow)]' : 'bg-[var(--ds-brand)]';
     const resetDate = shortDate(balance?.renews_at);
     const planUsed = balance?.plan_used ?? Math.max(0, (balance?.plan ?? 0) - (balance?.included ?? 0));
 
     return (
         <div className="grid gap-2.5 sm:grid-cols-[minmax(175px,215px)_minmax(0,1fr)_minmax(96px,auto)] sm:items-center sm:gap-5">
             <div className="min-w-0">
-                <p className="text-sm font-medium text-label-1">{__('This cycle (30 days)')}</p>
-                <p className="mt-0.5 text-xs text-label-3">
+                <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('This cycle (30 days)')}</p>
+                <p className="mt-0.5 text-xs text-[var(--ds-text-muted)]">
                     {resetDate ? __('Resets on :date', { date: resetDate }) : __('30-day rolling cycle')}
                 </p>
             </div>
@@ -109,7 +109,7 @@ function BillingCycleMeter({ balance }) {
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={Math.round(pct)}
-                    className="relative h-2 w-full rounded-full bg-fill-2"
+                    className="relative h-2 w-full rounded-full bg-[var(--ds-fill-nav-active)]"
                 >
                     <div
                         className={cn('h-full rounded-full transition-all duration-300', fillTone)}
@@ -118,7 +118,7 @@ function BillingCycleMeter({ balance }) {
                     {pacePct !== null && (
                         <span
                             aria-hidden
-                            className="pointer-events-none absolute top-1/2 h-3.5 w-[2px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-label-1 ring-2 ring-surface"
+                            className="pointer-events-none absolute top-1/2 h-3.5 w-[2px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--ds-text-primary)] ring-2 ring-[var(--ds-surface-1)]"
                             style={{ left: `${pacePct}%` }}
                         />
                     )}
@@ -127,7 +127,7 @@ function BillingCycleMeter({ balance }) {
                     <div className="relative mt-1.5 h-4">
                         <span
                             className={cn(
-                                'absolute top-0 text-[11px] leading-4 tabular-nums whitespace-nowrap text-label-3',
+                                'absolute top-0 text-[12px] leading-4 tabular-nums whitespace-nowrap text-[var(--ds-text-muted)]',
                                 pacePct >= 20 && pacePct <= 80 ? '-translate-x-1/2' : pacePct < 20 ? 'left-0' : 'right-0',
                             )}
                             style={pacePct >= 20 && pacePct <= 80 ? { left: `${pacePct}%` } : undefined}
@@ -138,8 +138,8 @@ function BillingCycleMeter({ balance }) {
                 )}
             </div>
             <div className="flex items-baseline justify-between gap-2 sm:block sm:text-right">
-                <span className="text-sm font-semibold tabular-nums whitespace-nowrap text-label-1">{formatPct(pct)} %</span>
-                <span className="block text-[11px] tabular-nums whitespace-nowrap text-label-3">
+                <span className="text-sm font-semibold tabular-nums whitespace-nowrap text-[var(--ds-text-primary)]">{formatPct(pct)} %</span>
+                <span className="block text-[12px] tabular-nums whitespace-nowrap text-[var(--ds-text-muted)]">
                     {credits(planUsed)} / {credits(balance?.plan)}
                 </span>
             </div>
@@ -156,12 +156,12 @@ function SeatInputs({ creators, learners, setCreators, setLearners, min, idPrefi
             <div className="grid content-start gap-1.5">
                 <Label htmlFor={creatorId}>{__('Creator seats')}</Label>
                 <NumberInput id={creatorId} min={min.creator} max={1000} value={creators} onChange={(event) => setCreators(Number(event.target.value))} />
-                <p className="text-xs leading-snug text-muted-foreground">{__('The owner, the admins and the creators: they make tutorials.')}</p>
+                <p className="text-xs leading-snug text-[var(--ds-text-secondary)]">{__('The owner, the admins and the creators: they make tutorials.')}</p>
             </div>
             <div className="grid content-start gap-1.5">
                 <Label htmlFor={learnerId}>{__('Learner seats')}</Label>
                 <NumberInput id={learnerId} min={min.learner} max={100000} value={learners} onChange={(event) => setLearners(Number(event.target.value))} />
-                <p className="text-xs leading-snug text-muted-foreground">{__('The employees who follow the tutorials.')}</p>
+                <p className="text-xs leading-snug text-[var(--ds-text-secondary)]">{__('The employees who follow the tutorials.')}</p>
             </div>
         </div>
     );
@@ -194,12 +194,12 @@ function SeatsSection({ seats, paidUntil, reload }) {
         <div className="grid gap-3" data-testid="seats">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <p className="text-sm font-medium text-label-1">{__('Seats')}</p>
-                    <p className="text-xs text-label-3">
-                        {__('Creator seats')}: <span className="tabular-nums text-label-2">{__(':taken taken out of :bought', { taken: seats.creator.taken, bought: seats.creator.bought })}</span>
+                    <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Seats')}</p>
+                    <p className="text-xs text-[var(--ds-text-muted)]">
+                        {__('Creator seats')}: <span className="tabular-nums text-[var(--ds-text-secondary)]">{__(':taken taken out of :bought', { taken: seats.creator.taken, bought: seats.creator.bought })}</span>
                         {' · '}
-                        {__('Learner seats')}: <span className="tabular-nums text-label-2">{__(':taken taken out of :bought', { taken: seats.learner.taken, bought: seats.learner.bought })}</span>
-                        {seats.next_charge !== null && <> · {__('Next charge')}: <span className="tabular-nums text-label-2">{formatMoney(seats.next_charge)} ({dateOf(paidUntil)})</span></>}
+                        {__('Learner seats')}: <span className="tabular-nums text-[var(--ds-text-secondary)]">{__(':taken taken out of :bought', { taken: seats.learner.taken, bought: seats.learner.bought })}</span>
+                        {seats.next_charge !== null && <> · {__('Next charge')}: <span className="tabular-nums text-[var(--ds-text-secondary)]">{formatMoney(seats.next_charge)} ({dateOf(paidUntil)})</span></>}
                     </p>
                 </div>
                 <Button type="button" variant="outline" size="sm" className="whitespace-nowrap" onClick={() => setEditing((v) => !v)}>
@@ -207,12 +207,12 @@ function SeatsSection({ seats, paidUntil, reload }) {
                 </Button>
             </div>
             {editing && (
-                <form className="grid gap-3 rounded-lg border border-hairline bg-fill-1/40 p-4" onSubmit={submission.submit}>
-                    <p className="text-xs text-label-3">{__('One seat per person. A seat added is paid now for what is left of the period; fewer seats take effect at the renewal, with no refund.')}</p>
+                <form className="grid gap-3 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-4" onSubmit={submission.submit}>
+                    <p className="text-xs text-[var(--ds-text-muted)]">{__('One seat per person. A seat added is paid now for what is left of the period; fewer seats take effect at the renewal, with no refund.')}</p>
                     <FormError submission={submission} />
                     <SeatInputs creators={creators} learners={learners} setCreators={setCreators} setLearners={setLearners} min={{ creator: seats.creator.taken, learner: seats.learner.taken }} />
                     {changed && (
-                        <p className="text-xs text-label-2" data-testid="seats-summary">
+                        <p className="text-xs text-[var(--ds-text-secondary)]" data-testid="seats-summary">
                             {added > 0 && __('To pay now: :amount.', { amount: formatMoney(added) })}{' '}
                             {fewer && __('The fewer seats take effect on :date.', { date: dateOf(paidUntil) })}
                         </p>
@@ -273,46 +273,46 @@ function CreditsSection({ balance, reload }) {
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-base font-semibold text-label-1">{__('Usage credits')}</h2>
+                        <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">{__('Usage credits')}</h2>
                         {exhausted && <Badge variant="destructive">{__('Exhausted')}</Badge>}
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-label-3">
+                    <p className="mt-1 text-xs leading-relaxed text-[var(--ds-text-muted)]">
                         {exhausted
                             ? __('Credits are exhausted: recharge with a pack or any amount below to resume AI and voice immediately.')
                             : __('Buy extra credits to keep using AI and voice once your monthly plan credits reach 100%. Top-up credits never expire.')}
                     </p>
                 </div>
                 <div className="text-right">
-                    <p className={cn('font-serif text-3xl font-semibold leading-none tabular-nums', exhausted ? 'text-destructive' : 'text-label-1')}>
+                    <p className={cn('font-serif text-3xl font-semibold leading-none tabular-nums', exhausted ? 'text-[var(--ds-danger)]' : 'text-[var(--ds-text-primary)]')}>
                         {credits(balance.available)}
                     </p>
-                    <p className="mt-1 text-[11px] text-label-3">{__('Available credits')}</p>
+                    <p className="mt-1 text-[12px] text-[var(--ds-text-muted)]">{__('Available credits')}</p>
                 </div>
             </div>
 
             <BillingCycleMeter balance={balance} />
 
             {/* Clean Claude-like hairline rows */}
-            <div className="divide-y divide-hairline border-y border-hairline text-sm">
+            <div className="divide-y divide-[var(--ds-border-divider)] border-y border-[var(--ds-border-divider)] text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
                     <div>
-                        <p className="font-medium text-label-1">{__('Plan’s credits left')}</p>
-                        <p className="text-xs text-label-3">
+                        <p className="font-medium text-[var(--ds-text-primary)]">{__('Plan’s credits left')}</p>
+                        <p className="text-xs text-[var(--ds-text-muted)]">
                             {balance.renews_at ? __('back to full on :date', { date: dateOf(balance.renews_at) }) : __('Included every 30 days')}
                         </p>
                     </div>
-                    <span className="font-medium tabular-nums whitespace-nowrap text-label-1">
+                    <span className="font-medium tabular-nums whitespace-nowrap text-[var(--ds-text-primary)]">
                         {credits(balance.included)} / {credits(balance.plan)}
                     </span>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
                     <div>
-                        <p className="font-medium text-label-1">
+                        <p className="font-medium text-[var(--ds-text-primary)]">
                             {credits(balance.added)} {__('credits')}
-                            <span className="ml-2 text-xs font-normal text-label-3">{__('Extra credits balance')}</span>
+                            <span className="ml-2 text-xs font-normal text-[var(--ds-text-muted)]">{__('Extra credits balance')}</span>
                         </p>
-                        <p className="text-xs text-label-3">
+                        <p className="text-xs text-[var(--ds-text-muted)]">
                             {balance.added_cycle > 0
                                 ? __('+:count credits added during this cycle (top-ups & support).', { count: credits(balance.added_cycle) })
                                 : __('Top-up credits never expire while your subscription is active.')}
@@ -333,15 +333,15 @@ function CreditsSection({ balance, reload }) {
 
                 {balance.allocated > 0 && (
                     <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
-                        <p className="text-label-2">{__('Set aside for actions under way')}</p>
-                        <span className="font-medium tabular-nums whitespace-nowrap text-label-1">{credits(balance.allocated)}</span>
+                        <p className="text-[var(--ds-text-secondary)]">{__('Set aside for actions under way')}</p>
+                        <span className="font-medium tabular-nums whitespace-nowrap text-[var(--ds-text-primary)]">{credits(balance.allocated)}</span>
                     </div>
                 )}
             </div>
 
             {/* Inline top-up panel (packs + custom amount) */}
             {showRecharge && (
-                <div className="grid gap-4 rounded-lg border border-hairline bg-fill-1/40 p-4 sm:p-5" data-testid="recharge-drawer">
+                <div className="grid gap-4 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-4 sm:p-5" data-testid="recharge-drawer">
                     {packs.data?.data.length > 0 && (
                         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="packs">
                             {packs.data.data.map((pack) => <Pack key={pack.id} pack={pack} pay={pay({ pack: pack.id })} />)}
@@ -366,8 +366,8 @@ function CreditsSection({ balance, reload }) {
             <div className="grid gap-3" data-testid="billing-credit-ledger">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                        <h3 className="text-sm font-semibold text-label-1">{__('Credit movements')}</h3>
-                        <p className="text-xs text-label-3">
+                        <h3 className="text-sm font-semibold text-[var(--ds-text-primary)]">{__('Credit movements')}</h3>
+                        <p className="text-xs text-[var(--ds-text-muted)]">
                             {__('Recent top-ups, support credits and usage deductions on this workspace.')}
                         </p>
                     </div>
@@ -397,24 +397,24 @@ function CreditsSection({ balance, reload }) {
                 </div>
 
                 {filteredLedger.length === 0 ? (
-                    <p className="text-xs text-label-3">{__('No credit movement for this filter.')}</p>
+                    <p className="text-xs text-[var(--ds-text-muted)]">{__('No credit movement for this filter.')}</p>
                 ) : (
-                    <div className="overflow-x-auto rounded-lg border border-hairline">
+                    <div className="overflow-x-auto rounded-lg border border-[var(--ds-border-divider)]">
                         <table className="w-full min-w-[520px] border-collapse text-left text-xs">
                             <thead>
-                                <tr className="border-b border-hairline bg-fill-1/40 text-label-3">
+                                <tr className="border-b border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 text-[var(--ds-text-muted)]">
                                     <th className="px-3.5 py-2 font-medium">{__('Date')}</th>
                                     <th className="px-3 py-2 font-medium">{__('Type')}</th>
                                     <th className="px-3 py-2 font-medium">{__('Details')}</th>
                                     <th className="px-3.5 py-2 text-right font-medium">{__('Credits')}</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-hairline">
+                            <tbody className="divide-y divide-[var(--ds-border-divider)]">
                                 {filteredLedger.slice(0, 12).map((entry) => {
                                     const isGrant = entry.amount > 0;
                                     return (
-                                        <tr key={entry.id} className="hover:bg-fill-1/30">
-                                            <td className="px-3.5 py-2 whitespace-nowrap tabular-nums text-label-3">
+                                        <tr key={entry.id} className="hover:bg-[var(--ds-fill-ghost-hover)]/30">
+                                            <td className="px-3.5 py-2 whitespace-nowrap tabular-nums text-[var(--ds-text-muted)]">
                                                 {dateTimeOf(entry.created_at)}
                                             </td>
                                             <td className="px-3 py-2 whitespace-nowrap">
@@ -422,12 +422,12 @@ function CreditsSection({ balance, reload }) {
                                                     {kindsMap[entry.kind] ?? entry.kind}
                                                 </Badge>
                                             </td>
-                                            <td className="max-w-[260px] truncate px-3 py-2 text-label-2">
+                                            <td className="max-w-[260px] truncate px-3 py-2 text-[var(--ds-text-secondary)]">
                                                 {entry.label || entry.description || entry.note || entry.actor || __('Agents Live, storage and platform')}
                                             </td>
                                             <td className={cn(
                                                 'px-3.5 py-2 text-right font-semibold whitespace-nowrap tabular-nums',
-                                                isGrant ? 'text-success' : 'text-label-1',
+                                                isGrant ? 'text-[var(--ds-green)]' : 'text-[var(--ds-text-primary)]',
                                             )}>
                                                 {Math.abs(entry.amount) > 0 && Math.abs(entry.amount) < 0.01
                                                     ? '< 0,01'
@@ -448,9 +448,9 @@ function CreditsSection({ balance, reload }) {
 function Pack({ pack, pay }) {
     const submission = useSubmit(pay);
     return (
-        <form className="grid gap-2 rounded-lg border border-stroke bg-surface p-4" onSubmit={submission.submit}>
+        <form className="grid gap-2 rounded-lg border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-4" onSubmit={submission.submit}>
             <p className="font-serif text-2xl font-semibold tabular-nums">{__(':count credits', { count: credits(pack.creator_credits) })}</p>
-            <p className="text-sm text-muted-foreground">{pack.title}</p>
+            <p className="text-sm text-[var(--ds-text-secondary)]">{pack.title}</p>
             <Button type="submit" variant="outline" size="sm" className="whitespace-nowrap" busy={submission.busy}>{__('Pay :amount', { amount: formatMoney(pack.price) })}</Button>
             <FormError submission={submission} />
         </form>
@@ -475,17 +475,17 @@ function OrdersSection() {
 
     const orders = (data?.data || []).filter((order) => order.status !== 'draft');
     if (orders.length === 0) {
-        return <p className="text-sm text-label-3">{__('Your receipts will appear here after your first payment.')}</p>;
+        return <p className="text-sm text-[var(--ds-text-muted)]">{__('Your receipts will appear here after your first payment.')}</p>;
     }
 
     const shown = orders.slice(0, visibleCount);
 
     return (
         <div className="grid gap-3">
-            <div className="overflow-x-auto rounded-lg border border-hairline">
+            <div className="overflow-x-auto rounded-lg border border-[var(--ds-border-divider)]">
                 <table className="w-full min-w-[540px] border-collapse text-left text-sm">
                     <thead>
-                        <tr className="border-b border-hairline bg-fill-1/40 text-xs text-label-3">
+                        <tr className="border-b border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 text-xs text-[var(--ds-text-muted)]">
                             <th className="px-4 py-2.5 font-medium">{__('Date')}</th>
                             <th className="px-3 py-2.5 font-medium">{__('Description')}</th>
                             <th className="px-3 py-2.5 text-right font-medium">{__('Total')}</th>
@@ -493,21 +493,21 @@ function OrdersSection() {
                             <th className="px-4 py-2.5 text-right font-medium">{__('Actions')}</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-hairline">
+                    <tbody className="divide-y divide-[var(--ds-border-divider)]">
                         {shown.map((order) => {
                             const state = orderStates()[order.status] || orderStates().pending;
                             return (
-                                <tr key={order.id} className="hover:bg-fill-1/30">
-                                    <td className="px-4 py-3 whitespace-nowrap text-label-2">{dateOf(order.created_at)}</td>
-                                    <td className="max-w-[260px] truncate px-3 py-3 font-medium text-label-1">{orderTitle(order)}</td>
-                                    <td className="px-3 py-3 text-right tabular-nums whitespace-nowrap text-label-1">{formatMoney(order.total, order.currency.code)}</td>
+                                <tr key={order.id} className="hover:bg-[var(--ds-fill-ghost-hover)]/30">
+                                    <td className="px-4 py-3 whitespace-nowrap text-[var(--ds-text-secondary)]">{dateOf(order.created_at)}</td>
+                                    <td className="max-w-[260px] truncate px-3 py-3 font-medium text-[var(--ds-text-primary)]">{orderTitle(order)}</td>
+                                    <td className="px-3 py-3 text-right tabular-nums whitespace-nowrap text-[var(--ds-text-primary)]">{formatMoney(order.total, order.currency.code)}</td>
                                     <td className="px-3 py-3 whitespace-nowrap">
                                         <Badge variant={state.variant}>{state.label}</Badge>
                                     </td>
                                     <td className="px-4 py-3 text-right whitespace-nowrap">
                                         <Link
                                             to={`/app/billing/orders/${order.id}/receipt`}
-                                            className="text-xs font-medium text-primary underline-offset-4 hover:underline"
+                                            className="text-xs font-medium text-[var(--ds-brand)] underline-offset-4 hover:underline"
                                         >
                                             {__('View receipt')}
                                         </Link>
@@ -563,20 +563,20 @@ function TeamConsumptionAndCaps({ people, members, defaultLearnerCap, reload }) 
     return (
         <div className="grid gap-5 p-6 sm:p-8" data-testid="spent">
             <div>
-                <h2 className="text-base font-semibold text-label-1">{__('Consumption & caps per member')}</h2>
-                <p className="mt-1 text-xs text-label-3">
+                <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">{__('Consumption & caps per member')}</h2>
+                <p className="mt-1 text-xs text-[var(--ds-text-muted)]">
                     {__('All AI and voice usage draws from the company’s shared credit pool. Set a default cap for learners and/or individual overrides per member over 30 days.')}
                 </p>
             </div>
 
             <form className="grid gap-4" onSubmit={save.submit} data-testid="caps">
                 {/* Company-defined default 30-day cap for all learners */}
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-fill-1/40 px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 px-4 py-3">
                     <div className="min-w-0 flex-1">
-                        <label htmlFor="default_learner_cap" className="text-sm font-medium text-label-1">
+                        <label htmlFor="default_learner_cap" className="text-sm font-medium text-[var(--ds-text-primary)]">
                             {__('Default cap for learners (30 days)')}
                         </label>
-                        <p className="mt-0.5 text-xs text-label-3">
+                        <p className="mt-0.5 text-xs text-[var(--ds-text-muted)]">
                             {__('Applies automatically to every learner without an individual cap below. Leave empty for no limit.')}
                         </p>
                     </div>
@@ -590,7 +590,7 @@ function TeamConsumptionAndCaps({ people, members, defaultLearnerCap, reload }) 
                     />
                 </div>
 
-                <ul className="divide-y divide-hairline border-y border-hairline">
+                <ul className="divide-y divide-[var(--ds-border-divider)] border-y border-[var(--ds-border-divider)]">
                     {members.map((member) => {
                         const spent = spentById[member.id];
                         const total = spent?.total ?? 0;
@@ -604,24 +604,24 @@ function TeamConsumptionAndCaps({ people, members, defaultLearnerCap, reload }) 
                                 <div className="min-w-0 grid gap-1.5">
                                     <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                                         <div className="flex min-w-0 items-center gap-2">
-                                            <label htmlFor={`cap_${member.id}`} className="truncate font-medium text-label-1">
+                                            <label htmlFor={`cap_${member.id}`} className="truncate font-medium text-[var(--ds-text-primary)]">
                                                 {member.name || member.email}
                                             </label>
                                             {member.role && (
-                                                <Badge variant="outline" className="text-[11px]">
+                                                <Badge variant="outline" className="text-[12px]">
                                                     {roles[member.role] || member.role}
                                                 </Badge>
                                             )}
                                         </div>
-                                        <span className="text-xs font-medium tabular-nums whitespace-nowrap text-label-2">
+                                        <span className="text-xs font-medium tabular-nums whitespace-nowrap text-[var(--ds-text-secondary)]">
                                             {__(':count credits', { count: credits(total) })}
                                         </span>
                                     </div>
-                                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-fill-2">
-                                        <div className="h-full rounded-full bg-primary/80" style={{ width: `${total > 0 ? Math.max(3, pct) : 0}%` }} />
+                                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--ds-fill-nav-active)]">
+                                        <div className="h-full rounded-full bg-[var(--ds-brand)]/80" style={{ width: `${total > 0 ? Math.max(3, pct) : 0}%` }} />
                                     </div>
                                     {spent && Object.keys(spent.kinds || {}).length > 0 && (
-                                        <p className="truncate text-[11px] text-label-3">
+                                        <p className="truncate text-[12px] text-[var(--ds-text-muted)]">
                                             {Object.entries(spent.kinds)
                                                 .sort((x, y) => y[1] - x[1])
                                                 .map(([k, amt]) => `${kinds[k] ?? k} : ${credits(amt)}`)
@@ -646,15 +646,15 @@ function TeamConsumptionAndCaps({ people, members, defaultLearnerCap, reload }) 
                     {platformSpend && (
                         <li className="grid gap-1.5 py-3.5">
                             <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-                                <span className="font-medium text-label-2">{__('Agents Live, storage and platform')}</span>
-                                <span className="text-xs font-medium tabular-nums whitespace-nowrap text-label-2">
+                                <span className="font-medium text-[var(--ds-text-secondary)]">{__('Agents Live, storage and platform')}</span>
+                                <span className="text-xs font-medium tabular-nums whitespace-nowrap text-[var(--ds-text-secondary)]">
                                     {__(':count credits', { count: credits(platformSpend.total) })}
                                 </span>
                             </div>
-                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-fill-2">
-                                <div className="h-full rounded-full bg-primary/50" style={{ width: `${Math.max(3, Math.min(100, (platformSpend.total / top) * 100))}%` }} />
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--ds-fill-nav-active)]">
+                                <div className="h-full rounded-full bg-[var(--ds-brand)]/50" style={{ width: `${Math.max(3, Math.min(100, (platformSpend.total / top) * 100))}%` }} />
                             </div>
-                            <p className="truncate text-[11px] text-label-3">
+                            <p className="truncate text-[12px] text-[var(--ds-text-muted)]">
                                 {Object.entries(platformSpend.kinds || {})
                                     .sort((x, y) => y[1] - x[1])
                                     .map(([k, amt]) => `${kinds[k] ?? k} : ${credits(amt)}`)
@@ -707,7 +707,7 @@ export function Billing() {
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {data && (
-                <Card className="min-w-0 divide-y divide-hairline">
+                <Card className="min-w-0 divide-y divide-[var(--ds-border-divider)]">
                     {/* Section 1: Current Plan Header (exact Claude Billing pattern) */}
                     {!subscription ? (
                         <div className="p-6 sm:p-8">
@@ -722,19 +722,19 @@ export function Billing() {
                     ) : (
                         <div className="flex flex-wrap items-start justify-between gap-4 p-6 sm:p-8">
                             <div className="flex min-w-0 items-start gap-3.5">
-                                <span className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-lg border border-hairline bg-fill-1 text-label-1">
+                                <span className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-primary)]">
                                     <Sparkles className="size-5" aria-hidden />
                                 </span>
                                 <div className="min-w-0">
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <h2 className="text-lg font-semibold text-label-1">{subscription.plan.title}</h2>
+                                        <h2 className="text-lg font-semibold text-[var(--ds-text-primary)]">{subscription.plan.title}</h2>
                                         <Badge variant={state.variant}>{state.label}</Badge>
                                     </div>
-                                    <p className="mt-1 text-sm text-label-2">
+                                    <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">
                                         {credits(subscription.plan.creator_credits)} {__('credits / creator')}
                                         {' · '}{__('Shared company credit pool, renewed every 30 days')}
                                     </p>
-                                    <p className="mt-1 text-xs text-label-3">
+                                    <p className="mt-1 text-xs text-[var(--ds-text-muted)]">
                                         {subscription.auto_renews
                                             ? __('Your subscription renews automatically on :date.', { date: dateOf(subscription.paid_until) })
                                             : __('Paid until :date (manual renewal).', { date: dateOf(subscription.paid_until) })}
@@ -755,27 +755,27 @@ export function Billing() {
                     {/* Section 3: Seats & Storage Quotas */}
                     {subscription?.is_entitled && (
                         <div className="grid gap-4 p-6 sm:p-8" data-testid="quotas">
-                            <h2 className="text-base font-semibold text-label-1">{__('Seats & storage')}</h2>
+                            <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">{__('Seats & storage')}</h2>
                             {data.seats.by_seat ? (
                                 <SeatsSection key={JSON.stringify(data.seats)} seats={data.seats} paidUntil={subscription.paid_until} reload={reload} />
                             ) : (
                                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                                     <div>
-                                        <p className="font-medium text-label-1">{__('Members')}</p>
-                                        <p className="text-xs text-label-3">
+                                        <p className="font-medium text-[var(--ds-text-primary)]">{__('Members')}</p>
+                                        <p className="text-xs text-[var(--ds-text-muted)]">
                                             {data.usage.members.used} / {data.usage.members.cap === null ? __('unlimited') : data.usage.members.cap}
                                         </p>
                                     </div>
-                                    <Link to="/app/billing/plans" className="inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap text-label-2 underline-offset-4 hover:text-label-1 hover:underline">
+                                    <Link to="/app/billing/plans" className="inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap text-[var(--ds-text-secondary)] underline-offset-4 hover:text-[var(--ds-text-primary)] hover:underline">
                                         {__('Switch to seat-based billing')}
                                         <ArrowUpRight className="size-3.5" aria-hidden />
                                     </Link>
                                 </div>
                             )}
-                            <div className="grid gap-1.5 border-t border-hairline pt-4">
+                            <div className="grid gap-1.5 border-t border-[var(--ds-border-divider)] pt-4">
                                 <div className="flex items-baseline justify-between gap-3 text-sm">
-                                    <span className="font-medium text-label-1">{__('Storage')}</span>
-                                    <span className="text-xs tabular-nums text-label-3">
+                                    <span className="font-medium text-[var(--ds-text-primary)]">{__('Storage')}</span>
+                                    <span className="text-xs tabular-nums text-[var(--ds-text-muted)]">
                                         {formatBytes(storageUsed)} / {storageCap === null ? __('unlimited') : formatBytes(storageCap)}
                                     </span>
                                 </div>
@@ -797,7 +797,7 @@ export function Billing() {
 
                     {/* Section 5: Invoices / Receipts (Claude 4-column table) */}
                     <div className="grid gap-4 p-6 sm:p-8">
-                        <h2 className="text-base font-semibold text-label-1">{__('Invoices & receipts')}</h2>
+                        <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">{__('Invoices & receipts')}</h2>
                         <OrdersSection />
                     </div>
 
@@ -805,14 +805,14 @@ export function Billing() {
                     {subscription?.is_entitled && subscription.status !== 'canceled' && (
                         <div className="flex flex-wrap items-center justify-between gap-4 p-6 sm:p-8">
                             <div>
-                                <h2 className="text-base font-semibold text-label-1">{__('Cancellation')}</h2>
-                                <p className="mt-1 text-xs text-label-3">
+                                <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">{__('Cancellation')}</h2>
+                                <p className="mt-1 text-xs text-[var(--ds-text-muted)]">
                                     {__('You keep access until :date. Nothing more will be charged.', { date: dateOf(subscription.paid_until) })}
                                 </p>
                             </div>
                             <ConfirmDialog
                                 trigger={
-                                    <Button variant="outline" size="sm" className="shrink-0 whitespace-nowrap border-destructive/30 text-destructive hover:bg-destructive/10">
+                                    <Button variant="outline" size="sm" className="shrink-0 whitespace-nowrap border-[var(--ds-danger)]/30 text-[var(--ds-danger)] hover:bg-[var(--ds-danger)]/10">
                                         {__('Cancel the subscription')}
                                     </Button>
                                 }
@@ -851,7 +851,7 @@ function Plan({ plan, current, recommended = false, seatUpgrade, ready, reloadin
     const shortCycle = plan.billing_cycle === 'yearly' ? '/ an' : '/ mois';
 
     return (
-        <Card className={cn('flex flex-col p-5', current && 'border-primary ring-1 ring-primary/20')}>
+        <Card className={cn('flex flex-col p-5', current && 'border-[var(--ds-brand)] ring-1 ring-[var(--ds-brand)]/20')}>
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
                     <PlanIcon icon={plan.icon} boxed />
@@ -862,10 +862,10 @@ function Plan({ plan, current, recommended = false, seatUpgrade, ready, reloadin
             </div>
             <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5">
                 <span className="font-serif text-2xl font-semibold tabular-nums whitespace-nowrap">{formatMoney(price)}</span>
-                <span className="text-sm text-muted-foreground whitespace-nowrap">/ créateur {shortCycle}</span>
+                <span className="text-sm text-[var(--ds-text-secondary)] whitespace-nowrap">/ créateur {shortCycle}</span>
             </p>
-            <p className="text-sm text-muted-foreground">{formatMoney(plan.learner_seat_price)} / apprenant {shortCycle}</p>
-            <ul className="mt-4 grid flex-1 content-start gap-1.5 text-sm [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-primary">
+            <p className="text-sm text-[var(--ds-text-secondary)]">{formatMoney(plan.learner_seat_price)} / apprenant {shortCycle}</p>
+            <ul className="mt-4 grid flex-1 content-start gap-1.5 text-sm [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-[var(--ds-brand)]">
                 <li className="flex gap-2"><Check aria-hidden />{plan.member_cap === null ? __('Unlimited seats') : __('Up to :count seats', { count: plan.member_cap + 1 })}</li>
                 <li className="flex gap-2"><Check aria-hidden />{plan.storage_cap_bytes === null ? __('Unlimited storage') : __(':count GB of storage per Creator seat', { count: gigabytes(plan.storage_cap_bytes) })}</li>
                 {plan.creator_credits > 0 && <li className="flex gap-2"><Check aria-hidden />{credits(plan.creator_credits)} crédits / créateur (pot commun entreprise)</li>}
@@ -994,6 +994,7 @@ export function Receipt() {
     }
 
     const state = order ? orderStates()[order.status] || orderStates().pending : null;
+    const waitingThread = order?.status === 'completed' ? threadWaitingForPlan(workspace?.id) : null;
 
     return (
         <>
@@ -1006,20 +1007,29 @@ export function Receipt() {
             {order && (
                 <Card className="p-5 sm:p-8">
                     {order.status === 'failed' && <div className="mb-4"><ErrorAlert>{__('The payment did not go through. No money was taken: you can try again from the plans.')}</ErrorAlert></div>}
+                    {waitingThread && (
+                        <Alert className="mb-4 items-center" data-testid="receipt-waiting-request">
+                            <Sparkles />
+                            <div className="flex flex-1 flex-wrap items-center justify-between gap-2">
+                                <span>Votre forfait est actif. Votre demande à l’agent est prête à partir.</span>
+                                <Button asChild size="sm"><Link to={`/app/chat/${waitingThread}`}>Lancer ma demande</Link></Button>
+                            </div>
+                        </Alert>
+                    )}
                     {waiting && <Alert variant="warning" className="mb-4"><CreditCard /><span>{__('We are waiting for the confirmation of the payment. This page updates by itself.')}</span></Alert>}
                     <div className="flex items-start justify-between gap-4">
                         <div>
                             <p className="font-serif text-xl font-semibold">{orderTitle(order)}</p>
-                            <p className="text-sm text-muted-foreground">{dateOf(order.created_at)}</p>
+                            <p className="text-sm text-[var(--ds-text-secondary)]">{dateOf(order.created_at)}</p>
                         </div>
                         <Badge variant={state.variant}>{state.label}</Badge>
                     </div>
-                    <dl className="mt-6 grid gap-2 border-t border-border pt-4 text-sm">
-                        <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{__('Reference')}</dt><dd className="break-all text-right font-mono text-xs">{order.id}</dd></div>
-                        <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{__('Subtotal')}</dt><dd className="tabular-nums">{formatMoney(order.subtotal, order.currency.code)}</dd></div>
-                        {order.discount > 0 && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{__('Discount')}</dt><dd className="tabular-nums">−{formatMoney(order.discount, order.currency.code)}</dd></div>}
-                        {order.tax > 0 && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{__('Tax')}</dt><dd className="tabular-nums">{formatMoney(order.tax, order.currency.code)}</dd></div>}
-                        <div className="mt-2 flex justify-between gap-3 border-t border-border pt-3 text-base font-semibold"><dt>{__('Total')}</dt><dd className="tabular-nums">{formatMoney(order.total, order.currency.code)}</dd></div>
+                    <dl className="mt-6 grid gap-2 border-t border-[var(--ds-border)] pt-4 text-sm">
+                        <div className="flex justify-between gap-3"><dt className="text-[var(--ds-text-secondary)]">{__('Reference')}</dt><dd className="break-all text-right font-mono text-xs">{order.id}</dd></div>
+                        <div className="flex justify-between gap-3"><dt className="text-[var(--ds-text-secondary)]">{__('Subtotal')}</dt><dd className="tabular-nums">{formatMoney(order.subtotal, order.currency.code)}</dd></div>
+                        {order.discount > 0 && <div className="flex justify-between gap-3"><dt className="text-[var(--ds-text-secondary)]">{__('Discount')}</dt><dd className="tabular-nums">−{formatMoney(order.discount, order.currency.code)}</dd></div>}
+                        {order.tax > 0 && <div className="flex justify-between gap-3"><dt className="text-[var(--ds-text-secondary)]">{__('Tax')}</dt><dd className="tabular-nums">{formatMoney(order.tax, order.currency.code)}</dd></div>}
+                        <div className="mt-2 flex justify-between gap-3 border-t border-[var(--ds-border)] pt-3 text-base font-semibold"><dt>{__('Total')}</dt><dd className="tabular-nums">{formatMoney(order.total, order.currency.code)}</dd></div>
                     </dl>
                 </Card>
             )}

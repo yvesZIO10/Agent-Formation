@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { IconWaveSine as AudioLines, IconBook as BookOpen, IconCheck as Check, IconChevronDown as ChevronDown, IconDownload as Download, IconLayout as LayoutTemplate, IconPlaylist as ListVideo, IconLoader2 as Loader2, IconPlayerPlay as Play, IconAlertTriangle as TriangleAlert } from '@tabler/icons-react';
+import { IconHeadphones as Headphones, IconPalette as Palette, IconBook as BookOpen, IconCheck as Check, IconChevronDown as ChevronDown, IconDownload as Download, IconLayout as LayoutTemplate, IconPlaylist as ListVideo, IconMessage as MessageSquare, IconLoader2 as Loader2, IconPlayerPlay as Play, IconAlertTriangle as TriangleAlert } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { api, cn, humanError } from '../lib';
-import { MediaControls } from './Controls';
+import { MediaControls, PlayerMenu, PlayerMenuItem } from './Controls';
 import { PlaybackError, usePlayback } from './usePlayback';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import { Button } from '../ui/button';
 import { Tooltip } from '../ui/tooltip';
 import { receiveFilm } from '../canvas/receive-film.mjs';
 
@@ -30,7 +31,7 @@ const AUDIO_MODES = [
 const WAITING = ['uploading', 'processing'];
 /** What is behind the subtitles the player draws, as the montage burns them (Captions, 23/11). */
 const PLATES = { none: 'transparent', dark: 'rgba(12, 12, 14, 0.78)', light: 'rgba(255, 255, 255, 0.9)' };
-const OVERLAY_ICON_BTN = 'inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-white/90 transition-colors duration-150 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 [&_svg]:size-[17px]';
+const OVERLAY_ICON_BTN = 'inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-white/90 transition-colors duration-150 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 @[480px]:size-8 [&_svg]:size-[16px] @[480px]:[&_svg]:size-[17px]';
 
 /** The written guide (lot 5, D): the logo, the title, then each step with its gesture, its comment and its image. */
 export function LessonGuide({ media, onSeek = null, embedded = false }) {
@@ -39,12 +40,12 @@ export function LessonGuide({ media, onSeek = null, embedded = false }) {
         return null;
     }
     return (
-        <article className={cn('grid gap-4', !embedded && 'rounded-xl border border-hairline p-4')} data-testid="video-guide">
+        <article className={cn('grid gap-4', !embedded && 'rounded-xl border border-[var(--ds-border-divider)] p-4')} data-testid="video-guide">
             <header className="flex items-center gap-3">
                 {guide.logo_url && <img src={guide.logo_url} alt="" className="h-8 w-auto max-w-32 object-contain" />}
-                <h3 className="text-base font-semibold text-label-1">{guide.title}</h3>
+                <h3 className="text-base font-semibold text-[var(--ds-text-primary)]">{guide.title}</h3>
             </header>
-            {guide.introduction && <p className="text-sm leading-6 text-label-2">{guide.introduction}</p>}
+            {guide.introduction && <p className="text-sm leading-6 text-[var(--ds-text-secondary)]">{guide.introduction}</p>}
             <ol className="grid gap-5">
                 {media.chapters.map((c) => (
                     <li key={c.step} className="grid gap-2">
@@ -53,21 +54,21 @@ export function LessonGuide({ media, onSeek = null, embedded = false }) {
                                 <button
                                     type="button"
                                     onClick={() => onSeek(c.start_ms)}
-                                    className="inline-flex shrink-0 items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-medium tabular-nums text-primary transition-colors hover:bg-primary/15"
+                                    className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[var(--ds-brand)]/10 px-1.5 py-0.5 text-xs font-medium tabular-nums text-[var(--ds-brand)] transition-colors hover:bg-[var(--ds-brand)]/15"
                                     aria-label={__('Play from :time', { time: clock(c.start_ms) })}
                                 >
                                     <Play className="size-2.5 fill-current" aria-hidden />
                                     {clock(c.start_ms)}
                                 </button>
                             )}
-                            <p className="text-sm font-medium text-label-1">{c.title}</p>
+                            <p className="text-sm font-medium text-[var(--ds-text-primary)]">{c.title}</p>
                         </div>
-                        {c.comment && <p className="text-sm leading-6 text-label-2">{c.comment}</p>}
-                        {c.image_url && <img src={c.image_url} alt={c.title} loading="lazy" className="w-full rounded-lg border border-hairline" />}
+                        {c.comment && <p className="text-sm leading-6 text-[var(--ds-text-secondary)]">{c.comment}</p>}
+                        {c.image_url && <img src={c.image_url} alt={c.title} loading="lazy" className="w-full rounded-lg border border-[var(--ds-border-divider)]" />}
                     </li>
                 ))}
             </ol>
-            {guide.conclusion && <p className="text-sm leading-6 text-label-2">{guide.conclusion}</p>}
+            {guide.conclusion && <p className="text-sm leading-6 text-[var(--ds-text-secondary)]">{guide.conclusion}</p>}
         </article>
     );
 }
@@ -93,21 +94,21 @@ const LAYOUTS = () => ({
 /** The layout of a step in the guide: chosen by the platform, changed here (decided on 10/11). */
 function LayoutPicker({ step, layout, chosen, onChange }) {
     if (layout?.in) {
-        return <span className="text-[11px] text-label-3">{__('With step :n', { n: layout.in })}</span>;
+        return <span className="text-[12px] text-[var(--ds-text-muted)]">{__('With step :n', { n: layout.in })}</span>;
     }
     return (
         <DropdownMenu modal={false}>
-            <DropdownMenuTrigger className="inline-flex h-6 items-center gap-1 rounded-full bg-fill-1 px-2 text-[11px] font-medium text-label-2 hover:bg-fill-2 data-[state=open]:bg-fill-2" data-testid={`layout-${step}`}>
+            <DropdownMenuTrigger className="inline-flex h-6 items-center gap-1 rounded-full bg-[var(--ds-fill-ghost-hover)] px-2 text-[12px] font-medium text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-nav-active)] data-[state=open]:bg-[var(--ds-fill-nav-active)]" data-testid={`layout-${step}`}>
                 <LayoutTemplate className="size-3" />{LAYOUTS()[layout?.kind] || layout?.kind}<ChevronDown className="size-3" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
                 <DropdownMenuLabel>{__('Layout in the guide')}</DropdownMenuLabel>
                 <DropdownMenuItem onSelect={() => onChange(step, 'auto')}>
-                    {__('Chosen for you')}{!chosen && <Check className="ml-auto text-primary" />}
+                    {__('Chosen for you')}{!chosen && <Check className="ml-auto text-[var(--ds-brand)]" />}
                 </DropdownMenuItem>
                 {Object.entries(LAYOUTS()).map(([key, label]) => (
                     <DropdownMenuItem key={key} onSelect={() => onChange(step, key)}>
-                        {label}{chosen === key && <Check className="ml-auto text-primary" />}
+                        {label}{chosen === key && <Check className="ml-auto text-[var(--ds-brand)]" />}
                     </DropdownMenuItem>
                 ))}
             </DropdownMenuContent>
@@ -125,7 +126,7 @@ function Steps({ chapters, current, onSeek, layouts, chosen, onLayout }) {
     }, [current?.step]);
     return (
         <nav className="flex min-h-0 flex-col" aria-label={__('Steps')} data-testid="video-chapters">
-            <p className="flex items-center gap-2 px-2 pb-2 text-xs font-medium text-label-3">
+            <p className="flex items-center gap-2 px-2 pb-2 text-xs font-medium text-[var(--ds-text-muted)]">
                 <ListVideo className="size-3.5" />{__(':count steps', { count: chapters.length })}
             </p>
             <ol ref={list} className="grid min-h-0 gap-0.5 overflow-y-auto pr-1">
@@ -141,23 +142,23 @@ function Steps({ chapters, current, onSeek, layouts, chosen, onLayout }) {
                                 type="button"
                                 onClick={() => onSeek(c.start_ms)}
                                 className={cn(
-                                    'relative flex w-full items-start gap-3 rounded-lg px-2 py-2 text-left transition-colors duration-150 hover:bg-fill-1',
+                                    'relative flex w-full items-start gap-3 rounded-lg px-2 py-2 text-left transition-colors duration-150 hover:bg-[var(--ds-fill-ghost-hover)]',
                                     onLayout && 'pb-8',
-                                    current?.step === c.step && 'bg-fill-1 before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary',
+                                    current?.step === c.step && 'bg-[var(--ds-fill-ghost-hover)] before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-[var(--ds-brand)]',
                                 )}
                                 aria-current={current?.step === c.step ? 'step' : undefined}
                             >
-                                <span className="relative h-[54px] w-24 shrink-0 overflow-hidden rounded-md bg-fill-2">
+                                <span className="relative h-[54px] w-24 shrink-0 overflow-hidden rounded-md bg-[var(--ds-fill-nav-active)]">
                                     {c.thumbnail_url && <img src={c.thumbnail_url} alt="" className="size-full object-cover" />}
                                     {/* The time on the picture, as on a video site: the text keeps its own column. */}
-                                    <span className="absolute bottom-1 right-1 rounded bg-black/70 px-1 text-[11px] leading-4 text-white tabular-nums">{clock(c.start_ms)}</span>
+                                    <span className="absolute bottom-1 right-1 rounded bg-black/70 px-1 text-[12px] leading-4 text-white tabular-nums">{clock(c.start_ms)}</span>
                                 </span>
                                 <span className="grid min-w-0 flex-1 gap-0.5">
-                                    <span className="text-xs font-medium text-label-3">{__('Step :n', { n: c.step })}</span>
-                                    <span className={cn('line-clamp-2 text-sm leading-5', current?.step === c.step ? 'font-medium text-label-1' : 'text-label-1')}>
+                                    <span className="text-xs font-medium text-[var(--ds-text-muted)]">{__('Step :n', { n: c.step })}</span>
+                                    <span className={cn('line-clamp-2 text-sm leading-5', current?.step === c.step ? 'font-medium text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-primary)]')}>
                                         {stepTitle(c.title)}
                                     </span>
-                                    {c.comment && <span className="line-clamp-2 text-xs leading-[18px] text-label-2">{c.comment}</span>}
+                                    {c.comment && <span className="line-clamp-2 text-xs leading-[18px] text-[var(--ds-text-secondary)]">{c.comment}</span>}
                                 </span>
                             </button>
                         </Tooltip>
@@ -182,17 +183,17 @@ export function LessonChapters({ chapters, currentStep, onSeek, showComments = f
                             aria-current={on ? 'step' : undefined}
                             className={cn(
                                 'relative flex w-full items-start gap-3 rounded-lg px-2.5 py-2 text-left text-sm transition-colors duration-150',
-                                on ? 'bg-fill-1 text-label-1' : 'text-label-2 hover:bg-fill-1/60 hover:text-label-1',
+                                on ? 'bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)]/60 hover:text-[var(--ds-text-primary)]',
                             )}
                         >
-                            <span className={cn('mt-0.5 inline-flex w-11 shrink-0 items-center gap-1 text-xs font-medium tabular-nums', on ? 'text-label-1' : 'text-label-3')}>
-                                {on && <Play className="size-2.5 shrink-0 fill-current text-primary" aria-hidden />}
+                            <span className={cn('mt-0.5 inline-flex w-11 shrink-0 items-center gap-1 text-xs font-medium tabular-nums', on ? 'text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-muted)]')}>
+                                {on && <Play className="size-2.5 shrink-0 fill-current text-[var(--ds-brand)]" aria-hidden />}
                                 {clock(c.start_ms)}
                             </span>
                             <span className="grid min-w-0 flex-1 gap-0.5">
-                                <span className={cn('min-w-0 text-label-1', on && 'font-medium')}>{stepTitle(c.title)}</span>
+                                <span className={cn('min-w-0 text-[var(--ds-text-primary)]', on && 'font-medium')}>{stepTitle(c.title)}</span>
                                 {showComments && c.comment && (
-                                    <span className="line-clamp-2 text-xs leading-relaxed text-label-2">{c.comment}</span>
+                                    <span className="line-clamp-2 text-xs leading-relaxed text-[var(--ds-text-secondary)]">{c.comment}</span>
                                 )}
                             </span>
                         </button>
@@ -229,7 +230,7 @@ export function VideoSteps({ workspace, mediaId }) {
         };
     }, [workspace.id, mediaId]);
     if (!media) {
-        return <Loader2 className="mx-auto size-5 animate-spin text-label-3" />;
+        return <Loader2 className="mx-auto size-5 animate-spin text-[var(--ds-text-muted)]" />;
     }
     const current = media.chapters.findLast((c) => time >= c.start_ms) || media.chapters[0];
     const play = (ms) => window.dispatchEvent(new CustomEvent(SEEK, { detail: { mediaId, ms } }));
@@ -246,7 +247,7 @@ export function VideoSteps({ workspace, mediaId }) {
     return (
         <div className="grid gap-2">
             {presentation.render === 'pending' && (
-                <p className="flex items-center gap-2 rounded-lg bg-fill-1 px-3 py-2 text-xs text-label-2" role="status" data-testid="guide-rendering">
+                <p className="flex items-center gap-2 rounded-lg bg-[var(--ds-fill-ghost-hover)] px-3 py-2 text-xs text-[var(--ds-text-secondary)]" role="status" data-testid="guide-rendering">
                     <Loader2 className="size-3.5 animate-spin" />{__('The guide, its slides and its animations are being prepared.')}
                 </p>
             )}
@@ -263,7 +264,21 @@ export function VideoSteps({ workspace, mediaId }) {
  * in the canvas (retours d'essai du 10/11). Elsewhere, its steps are listed
  * under it as the chapters of a video site, and its written guide comes on demand.
  */
-export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`, mediaId, layout = 'canvas', onSteps, startAt = 0, onTime, onMediaState = null, onOpenSteps = null, rgbExport = null, onRgbExportChange = null }) {
+/** The picture on screen, small, for the thread; null when the browser does not give it. */
+function stillOf(video, at) {
+    try {
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.min(960, video.videoWidth);
+        canvas.height = Math.round((canvas.width * video.videoHeight) / video.videoWidth);
+        canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+        const bytes = Uint8Array.from(atob(canvas.toDataURL('image/jpeg', 0.85).split(',')[1]), (c) => c.charCodeAt(0));
+        return new File([bytes], `image-${at.replace(/:/g, 'm')}.jpg`, { type: 'image/jpeg' });
+    } catch {
+        return null;
+    }
+}
+
+export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`, mediaId, layout = 'canvas', onSteps, startAt = 0, onTime, onMediaState = null, onOpenSteps = null, rgbExport = null, onRgbExportChange = null, onRetouch = null }) {
     const base = `${apiBase}/media/${mediaId}`;
     const [media, setMedia] = useState(null);
     const [rgbSending, setRgbSending] = useState(false);
@@ -281,6 +296,7 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
     const [playing, setPlaying] = useState(false);
     const [controlsAwake, setControlsAwake] = useState(true);
     const [menuPinned, setMenuPinned] = useState(false);
+    const [overlayMenu, setOverlayMenu] = useState(null); // 'audio' | 'download'
     const [guide, setGuide] = useState(false);
     const [savingAudio, setSavingAudio] = useState(false);
     const video = useRef(null);
@@ -489,18 +505,18 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
     if (!media) {
         return error
             ? <PlaybackError onRetry={load} message={__('The video could not be read.')} />
-            : <div className="grid h-40 place-items-center rounded-xl bg-fill-1"><Loader2 className="size-5 animate-spin text-label-3" /></div>;
+            : <div className="grid h-40 place-items-center rounded-xl bg-[var(--ds-fill-ghost-hover)]"><Loader2 className="size-5 animate-spin text-[var(--ds-text-muted)]" /></div>;
     }
     if (media.status === 'failed') {
         return (
-            <p className="flex items-center gap-2 rounded-xl bg-fill-1 px-3 py-2 text-sm text-destructive" data-testid="video-failed">
+            <p className="flex items-center gap-2 rounded-xl bg-[var(--ds-fill-ghost-hover)] px-3 py-2 text-sm text-[var(--ds-danger)]" data-testid="video-failed">
                 <TriangleAlert className="size-4" />{media.failure_reason || __('The video could not be prepared.')}
             </p>
         );
     }
     if (!ready) {
         return (
-            <p className="flex items-center gap-2 rounded-xl bg-fill-1 px-3 py-2 text-sm text-label-2" role="status" data-testid="video-waiting">
+            <p className="flex items-center gap-2 rounded-xl bg-[var(--ds-fill-ghost-hover)] px-3 py-2 text-sm text-[var(--ds-text-secondary)]" role="status" data-testid="video-waiting">
                 <Loader2 className="size-4 animate-spin" />
                 {media.status === 'uploading' && !media.is_2d ? __('The video is on its way from the workstation…') : __('The video is being prepared for streaming…')}
             </p>
@@ -617,47 +633,51 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
         }
     };
 
+    // In the studio, the header of the canvas downloads: only the copy with the exact colours stays here.
     const canSwitchAudioMode = inStudio && Boolean(workspace) && Boolean(media.is_ingested) && !media.is_2d && !media.is_film;
+    const saveMp4 = () => {
+        const link = document.createElement('a');
+        link.href = media.download_url;
+        link.download = '';
+        link.click();
+    };
     const extraOverlayRight = (
         <>
             {canSwitchAudioMode && (
-                <DropdownMenu modal={false} onOpenChange={setMenuPinned}>
-                    <Tooltip label={montagePending ? 'Montage audio en cours…' : 'Mode audio'} side="top">
-                        <DropdownMenuTrigger
-                            type="button"
-                            disabled={savingAudio}
-                            aria-label="Mode audio"
-                            data-testid="video-audio-mode-trigger"
-                            className={cn(OVERLAY_ICON_BTN, (montagePending || savingAudio) && 'bg-white/20 text-white')}
+                <PlayerMenu
+                    open={overlayMenu === 'audio'}
+                    onClose={() => setOverlayMenu(null)}
+                    label={montagePending ? 'Son de la vidéo · montage en cours' : 'Son de la vidéo'}
+                    trigger={(
+                        <Tooltip label={montagePending ? 'Montage audio en cours…' : 'Son de la vidéo'} side="top">
+                            <button
+                                type="button"
+                                disabled={savingAudio}
+                                aria-label="Son de la vidéo"
+                                aria-haspopup="menu"
+                                aria-expanded={overlayMenu === 'audio'}
+                                onClick={() => setOverlayMenu((m) => (m === 'audio' ? null : 'audio'))}
+                                data-testid="video-audio-mode-trigger"
+                                className={cn(OVERLAY_ICON_BTN, (montagePending || savingAudio) && 'bg-white/20 text-white')}
+                            >
+                                {montagePending || savingAudio ? <Loader2 className="animate-spin" /> : <Headphones />}
+                            </button>
+                        </Tooltip>
+                    )}
+                >
+                    {AUDIO_MODES.map((opt) => (
+                        <PlayerMenuItem
+                            key={opt.value}
+                            active={media.audio_mode === opt.value}
+                            disabled={savingAudio || montagePending}
+                            hint={opt.hint}
+                            testId={`video-audio-mode-${opt.value}`}
+                            onClick={() => { setOverlayMenu(null); changeAudioMode(opt.value); }}
                         >
-                            {montagePending || savingAudio ? <Loader2 className="animate-spin" /> : <AudioLines />}
-                        </DropdownMenuTrigger>
-                    </Tooltip>
-                    <DropdownMenuContent align="end" side="top" sideOffset={8} className="w-72 max-h-none overflow-visible">
-                        <DropdownMenuLabel className="flex items-center justify-between gap-2 whitespace-nowrap">
-                            <span>Mode audio</span>
-                            {montagePending && <span className="text-[11px] font-normal text-label-3">Montage…</span>}
-                        </DropdownMenuLabel>
-                        {AUDIO_MODES.map((opt) => {
-                            const active = media.audio_mode === opt.value;
-                            return (
-                                <DropdownMenuItem
-                                    key={opt.value}
-                                    disabled={savingAudio || montagePending}
-                                    onSelect={() => changeAudioMode(opt.value)}
-                                    data-testid={`video-audio-mode-${opt.value}`}
-                                    className="h-auto! min-h-0 items-start gap-2.5 py-2"
-                                >
-                                    <span className="grid min-w-0 flex-1 gap-0.5">
-                                        <span className="whitespace-nowrap text-xs font-medium leading-4 text-label-1">{opt.label}</span>
-                                        <span className="whitespace-nowrap text-[11px] leading-4 text-label-3">{opt.hint}</span>
-                                    </span>
-                                    {active && <Check className="mt-0.5 size-3.5 shrink-0 text-primary" />}
-                                </DropdownMenuItem>
-                            );
-                        })}
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                            {opt.label}
+                        </PlayerMenuItem>
+                    ))}
+                </PlayerMenu>
             )}
             {inThread && onSteps && media.chapters.length > 0 && (
                 <Tooltip label={__('Steps')} side="top">
@@ -686,61 +706,51 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
                 </Tooltip>
             )}
             {media.download_url && (rgbInfo ? (
-                <DropdownMenu modal={false} onOpenChange={setMenuPinned}>
-                    <Tooltip label={__('Download')} side="top">
-                        <DropdownMenuTrigger
-                            type="button"
-                            aria-label={__('Download')}
-                            data-testid="video-download-menu"
-                            className={cn(OVERLAY_ICON_BTN, (rgbBusy || rgbDownloading) && 'bg-white/20 text-white')}
-                        >
-                            {rgbBusy || rgbDownloading ? <Loader2 className="animate-spin" /> : <Download />}
-                        </DropdownMenuTrigger>
-                    </Tooltip>
-                    <DropdownMenuContent align="end" side="top" sideOffset={8} className="w-64 max-h-none overflow-visible">
-                        <DropdownMenuLabel>{__('Download')}</DropdownMenuLabel>
-                        <DropdownMenuItem
-                            asChild
-                            data-testid="video-download-mp4"
-                            className="h-auto! min-h-0 items-start gap-2.5 py-2"
-                        >
-                            <a href={media.download_url} download>
-                                <span className="grid min-w-0 flex-1 gap-0.5">
-                                    <span className="text-xs font-medium leading-4 text-label-1">MP4</span>
-                                    <span className="text-[11px] leading-4 text-label-3">{__('Standard format')}</span>
-                                </span>
-                            </a>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                            disabled={rgbBusy || rgbDownloading}
-                            onSelect={() => (rgbReady ? downloadRgbExport() : prepareRgbExport())}
-                            data-testid="video-download-webm"
-                            className="h-auto! min-h-0 items-start gap-2.5 py-2"
-                        >
-                            <span className="grid min-w-0 flex-1 gap-0.5">
-                                <span className="text-xs font-medium leading-4 text-label-1">
-                                    {rgbDownloading
-                                        ? __('Receiving file · :percent%', { percent: Math.floor((100 * rgbReceived) / rgbInfo.size_bytes) })
-                                        : rgbBusy
-                                            ? __('Preparing…')
-                                            : rgbReady
-                                                ? __('Download WebM · :size MB', { size: Math.ceil(rgbInfo.size_bytes / 1000000) })
-                                                : __('WebM (exact Brand Kit colors)')}
-                                </span>
-                                <span className="text-[11px] leading-4 text-label-3">
-                                    {rgbReady ? __('Exact Brand Kit colors') : __('Prepare RGB copy')}
-                                </span>
-                            </span>
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            ) : (
-                <Tooltip label="MP4" side="top">
+                <PlayerMenu
+                    open={overlayMenu === 'download'}
+                    onClose={() => setOverlayMenu(null)}
+                    label={inStudio ? __('Exact Brand Kit colors') : __('Download')}
+                    trigger={(
+                        <Tooltip label={inStudio ? __('Exact Brand Kit colors') : __('Download')} side="top">
+                            <button
+                                type="button"
+                                aria-label={inStudio ? __('Exact Brand Kit colors') : __('Download')}
+                                aria-haspopup="menu"
+                                aria-expanded={overlayMenu === 'download'}
+                                onClick={() => setOverlayMenu((m) => (m === 'download' ? null : 'download'))}
+                                data-testid="video-download-menu"
+                                className={cn(OVERLAY_ICON_BTN, (rgbBusy || rgbDownloading) && 'bg-white/20 text-white')}
+                            >
+                                {rgbBusy || rgbDownloading ? <Loader2 className="animate-spin" /> : inStudio ? <Palette /> : <Download />}
+                            </button>
+                        </Tooltip>
+                    )}
+                >
+                    {!inStudio && (
+                        <PlayerMenuItem hint={__('Standard format')} testId="video-download-mp4" onClick={() => { setOverlayMenu(null); saveMp4(); }}>MP4</PlayerMenuItem>
+                    )}
+                    <PlayerMenuItem
+                        disabled={rgbBusy || rgbDownloading}
+                        hint={rgbReady ? __('Exact Brand Kit colors') : __('Prepare RGB copy')}
+                        testId="video-download-webm"
+                        onClick={() => (rgbReady ? downloadRgbExport() : prepareRgbExport())}
+                    >
+                        {rgbDownloading
+                            ? __('Receiving file · :percent%', { percent: Math.floor((100 * rgbReceived) / rgbInfo.size_bytes) })
+                            : rgbBusy
+                                ? __('Preparing…')
+                                : rgbReady
+                                    ? __('Download WebM · :size MB', { size: Math.ceil(rgbInfo.size_bytes / 1000000) })
+                                    : __('WebM (exact Brand Kit colors)')}
+                    </PlayerMenuItem>
+                </PlayerMenu>
+            ) : !inStudio && (
+                <Tooltip label={__('Download')} side="top">
                     <a
                         href={media.download_url}
                         download
                         className={OVERLAY_ICON_BTN}
-                        aria-label="MP4"
+                        aria-label={__('Download')}
                         data-testid="video-download-mp4"
                     >
                         <Download />
@@ -755,13 +765,13 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
             <div
                 ref={frame}
                 tabIndex={0}
-                data-controls={showOverlay ? 'open' : 'closed'}
+                data-controls={showOverlay || overlayMenu ? 'open' : 'closed'}
                 onMouseMove={wakeControls}
                 onMouseEnter={wakeControls}
                 onMouseLeave={() => { if (playing && !menuPinned) setControlsAwake(false); }}
                 onKeyDown={handleStageKeyDown}
                 className={cn(
-                    'video-stage relative overflow-hidden rounded-xl border border-stroke bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                    'video-stage relative overflow-hidden rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-brand)]',
                     isSquare && (inStudio ? 'mx-auto w-full max-w-[min(560px,100%)]' : 'mx-auto w-full max-w-[540px]'),
                     isPortrait && (inStudio ? 'mx-auto w-full max-w-[min(340px,100%)]' : 'mx-auto w-full max-w-[360px]'),
                 )}
@@ -784,7 +794,7 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
                                 <button
                                     type="button"
                                     onClick={(e) => { e.stopPropagation(); onOpenSteps(); }}
-                                    className="pointer-events-auto inline-flex max-w-[85%] items-center gap-2 rounded-full border border-white/15 bg-black/50 px-3 py-1 text-left text-xs text-white/95 shadow-lg backdrop-blur-md transition-colors hover:bg-black/70"
+                                    className="pointer-events-auto inline-flex max-w-[85%] items-center gap-2 rounded-full border border-white/15 bg-black/50 px-3 py-1 text-left text-xs text-white/95 backdrop-blur-md transition-colors hover:bg-black/70"
                                     data-testid="video-current-step"
                                 >
                                     <span className="shrink-0 font-semibold tabular-nums text-emerald-300">{clock(current.start_ms)}</span>
@@ -793,7 +803,7 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
                             </Tooltip>
                         ) : (
                             <span
-                                className="inline-flex max-w-[85%] items-center gap-2 rounded-full border border-white/15 bg-black/50 px-3 py-1 text-xs text-white/95 shadow-lg backdrop-blur-md"
+                                className="inline-flex max-w-[85%] items-center gap-2 rounded-full border border-white/15 bg-black/50 px-3 py-1 text-xs text-white/95 backdrop-blur-md"
                                 data-testid="video-current-step"
                             >
                                 <span className="shrink-0 font-semibold tabular-nums text-emerald-300">{clock(current.start_ms)}</span>
@@ -810,7 +820,7 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
                     poster={media.poster_url || undefined}
                     style={{ aspectRatio: String(clampedRatio) }}
                     className={cn(
-                        'block w-full max-w-full cursor-pointer bg-surface object-contain',
+                        'block w-full max-w-full cursor-pointer bg-[var(--ds-surface-1)] object-contain',
                         inStudio && 'max-h-[min(62vh,560px)]',
                     )}
                     onClick={(e) => {
@@ -852,7 +862,7 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
                     media={video}
                     frame={frame}
                     chapters={media.chapters}
-                    visible={showOverlay}
+                    visible={showOverlay || Boolean(overlayMenu)}
                     onMenuOpenChange={setMenuPinned}
                     speed={speed}
                     onSpeedChange={setSpeed}
@@ -886,6 +896,13 @@ export function Player({ workspace, apiBase = `/api/workspaces/${workspace?.id}`
         // min-w-0: the width of the column, not of the video, whatever its height of the moment.
         <div className="grid min-w-0 gap-2" data-testid="video-player">
             {screen}
+            {onRetouch && !failed && (
+                <div className="flex justify-end">
+                    <Button variant="outline" size="sm" onClick={() => { video.current?.pause(); onRetouch({ at: clock(time), file: stillOf(video.current, clock(time)) }); }} data-testid="video-retouch">
+                        <MessageSquare stroke={1.5} />Retoucher ici, à {clock(time)}
+                    </Button>
+                </div>
+            )}
             {media.chapters.length > 0 && <Chapters chapters={media.chapters} current={current} onSeek={seek} />}
         </div>
     );

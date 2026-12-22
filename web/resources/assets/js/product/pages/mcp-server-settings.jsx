@@ -113,8 +113,8 @@ export function McpServerCard({ base }) {
         <Card className="grid min-w-0 gap-4 p-5 sm:p-6" data-testid="mcp-server-card">
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                    <Plug className="size-4 shrink-0 text-primary" aria-hidden />
-                    <h2 className="text-base font-semibold text-label-1">{__('DemoBox MCP Server')}</h2>
+                    <Plug className="size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
+                    <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">{__('DemoBox MCP Server')}</h2>
                 </div>
                 {data.entitled && (
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -145,21 +145,21 @@ export function McpServerCard({ base }) {
                 )}
             </div>
 
-            <p className="text-sm text-label-2">
+            <p className="text-sm text-[var(--ds-text-secondary)]">
                 {__('Connect external AI assistants via Streamable HTTP MCP to search verified company knowledge, courses and tutorials. External clients can never start recordings or publish courses without human approval.')}
             </p>
 
             {!data.entitled ? (
                 <Alert variant="warning" className="min-w-0" data-testid="mcp-upgrade-notice">
-                    <Lock className="size-4 shrink-0 text-warning" aria-hidden />
-                    <p className="min-w-0 flex-1 text-sm text-label-1">
+                    <Lock className="size-4 shrink-0 text-[var(--ds-yellow)]" aria-hidden />
+                    <p className="min-w-0 flex-1 text-sm text-[var(--ds-text-primary)]">
                         {__('The DemoBox MCP Server is included in the Pro and Enterprise plans.')}
                     </p>
                 </Alert>
             ) : (
                 <>
-                    <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-label-3" data-testid="mcp-exposed-tools">
-                        <span className="font-medium text-label-2">{__('Exposed tools:')}</span>
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-[var(--ds-text-muted)]" data-testid="mcp-exposed-tools">
+                        <span className="font-medium text-[var(--ds-text-secondary)]">{__('Exposed tools:')}</span>
                         {exposedTools.map((toolLabel) => (
                             <Badge key={toolLabel} variant="outline">{toolLabel}</Badge>
                         ))}
@@ -182,7 +182,7 @@ export function McpServerCard({ base }) {
                         </div>
                         {showConfigPreview && (
                             <pre
-                                className="max-w-full overflow-x-auto rounded-lg border border-stroke bg-fill-1 p-3 font-mono text-xs text-label-1"
+                                className="max-w-full overflow-x-auto rounded-lg border border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)] p-3 font-mono text-xs text-[var(--ds-text-primary)]"
                                 data-testid="mcp-config-preview"
                             >
                                 {clientConfigJson}
@@ -192,13 +192,13 @@ export function McpServerCard({ base }) {
 
                     {freshToken?.token && (
                         <Alert variant="warning" className="min-w-0" data-testid="mcp-fresh-token">
-                            <KeyRound className="size-4 shrink-0 text-warning" aria-hidden />
+                            <KeyRound className="size-4 shrink-0 text-[var(--ds-yellow)]" aria-hidden />
                             <div className="grid min-w-0 flex-1 gap-2">
-                                <p className="text-sm font-medium text-label-1">
+                                <p className="text-sm font-medium text-[var(--ds-text-primary)]">
                                     {__('Copy your MCP bearer token now — it will never be displayed again.')}
                                 </p>
                                 <div className="flex min-w-0 flex-wrap items-center gap-2">
-                                    <code className="min-w-0 flex-1 break-all rounded bg-fill-1 px-2.5 py-1.5 font-mono text-xs text-label-1">
+                                    <code className="min-w-0 flex-1 break-all rounded bg-[var(--ds-fill-ghost-hover)] px-2.5 py-1.5 font-mono text-xs text-[var(--ds-text-primary)]">
                                         {freshToken.token}
                                     </code>
                                     <Button
@@ -241,7 +241,7 @@ export function McpServerCard({ base }) {
                         </div>
 
                         {data.can_draft && (
-                            <label className="flex items-start gap-3 rounded-lg border border-stroke p-3 text-sm">
+                            <label className="flex items-start gap-3 rounded-lg border border-[var(--ds-border)] p-3 text-sm">
                                 <Switch
                                     checked={allowDraft}
                                     onCheckedChange={setAllowDraft}
@@ -249,8 +249,8 @@ export function McpServerCard({ base }) {
                                     data-testid="mcp-draft-scope-switch"
                                 />
                                 <span>
-                                    <span className="font-medium text-label-1">{__('Allow tutorial request drafts')}</span>
-                                    <span className="block text-xs text-label-3">
+                                    <span className="font-medium text-[var(--ds-text-primary)]">{__('Allow tutorial request drafts')}</span>
+                                    <span className="block text-xs text-[var(--ds-text-muted)]">
                                         {__('Lets this token submit draft tutorial requests awaiting human review (never records or publishes automatically).')}
                                     </span>
                                 </span>
@@ -261,12 +261,12 @@ export function McpServerCard({ base }) {
                     {/* Connected OAuth 2.1 applications (Lot 15, PR 15.2) */}
                     <div className="grid min-w-0 gap-2 pt-1" data-testid="mcp-oauth-apps-section">
                         <div className="flex min-w-0 items-center justify-between gap-2">
-                            <h3 className="text-sm font-medium text-label-1">{__('Connected applications (OAuth 2.1)')}</h3>
+                            <h3 className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Connected applications (OAuth 2.1)')}</h3>
                             <Badge variant="outline">{oauthApps.filter((a) => a.active).length}</Badge>
                         </div>
                         {oauthApps.length === 0 ? (
                             <div
-                                className="rounded-lg border border-dashed border-stroke bg-fill-1/40 px-4 py-3 text-sm text-label-2"
+                                className="rounded-lg border border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)]/40 px-4 py-3 text-sm text-[var(--ds-text-secondary)]"
                                 data-testid="mcp-oauth-empty-state"
                             >
                                 {__('No OAuth 2.1 applications connected yet. Compatible assistants automatically discover this server via OAuth 2.1 + PKCE.')}
@@ -278,17 +278,17 @@ export function McpServerCard({ base }) {
                                     return (
                                         <li
                                             key={t.id}
-                                            className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-stroke px-3.5 py-2.5 text-sm"
+                                            className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ds-border)] px-3.5 py-2.5 text-sm"
                                         >
                                             <div className="min-w-0 flex-1">
                                                 <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                                                    <p className="truncate font-medium text-label-1">{t.client_name || t.label}</p>
+                                                    <p className="truncate font-medium text-[var(--ds-text-primary)]">{t.client_name || t.label}</p>
                                                     <Badge variant="outline">OAuth 2.1</Badge>
                                                     <Badge variant={hasDraft ? 'warning' : 'default'}>
                                                         {hasDraft ? __('Read & drafts') : __('Read-only')}
                                                     </Badge>
                                                 </div>
-                                                <p className="font-mono text-xs text-label-3">
+                                                <p className="font-mono text-xs text-[var(--ds-text-muted)]">
                                                     {__('Authorized :date', { date: dateTimeOf(t.created_at) })}
                                                     {t.last_used_at ? ` · ${__('Last used :date', { date: dateTimeOf(t.last_used_at) })}` : ''}
                                                 </p>
@@ -320,10 +320,10 @@ export function McpServerCard({ base }) {
 
                     {/* Manual bearer tokens */}
                     <div className="grid min-w-0 gap-2 pt-1">
-                        <h3 className="text-sm font-medium text-label-1">{__('Manual MCP tokens')}</h3>
+                        <h3 className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Manual MCP tokens')}</h3>
                         {manualTokens.length === 0 ? (
                             <div
-                                className="rounded-lg border border-dashed border-stroke bg-fill-1/40 px-4 py-3 text-sm text-label-2"
+                                className="rounded-lg border border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)]/40 px-4 py-3 text-sm text-[var(--ds-text-secondary)]"
                                 data-testid="mcp-empty-state"
                             >
                                 {__('No MCP tokens yet. Generate a read-only token above, then click Copy config to connect your external assistant safely.')}
@@ -335,16 +335,16 @@ export function McpServerCard({ base }) {
                                     return (
                                         <li
                                             key={t.id}
-                                            className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-stroke px-3.5 py-2.5 text-sm"
+                                            className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ds-border)] px-3.5 py-2.5 text-sm"
                                         >
                                             <div className="min-w-0 flex-1">
                                                 <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                                                    <p className="truncate font-medium text-label-1">{t.label}</p>
+                                                    <p className="truncate font-medium text-[var(--ds-text-primary)]">{t.label}</p>
                                                     <Badge variant={hasDraft ? 'warning' : 'default'}>
                                                         {hasDraft ? __('Read & drafts') : __('Read-only')}
                                                     </Badge>
                                                 </div>
-                                                <p className="font-mono text-xs text-label-3">
+                                                <p className="font-mono text-xs text-[var(--ds-text-muted)]">
                                                     {`${t.prefix} · ${__('Created :date', { date: dateTimeOf(t.created_at) })}`}
                                                     {t.last_used_at ? ` · ${__('Last used :date', { date: dateTimeOf(t.last_used_at) })}` : ''}
                                                 </p>

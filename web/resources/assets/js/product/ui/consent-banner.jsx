@@ -59,9 +59,9 @@ export function ConsentBanner() {
         <div
             role="dialog"
             aria-label={__('Cookies')}
-            className="fixed inset-x-3 bottom-3 z-50 grid gap-3 rounded-xl border border-hairline bg-surface p-4 shadow-lg sm:left-auto sm:right-4 sm:max-w-sm dark:border-white/[0.08]"
+            className="fixed inset-x-3 bottom-3 z-50 grid gap-3 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] p-4 shadow-[var(--ds-shadow-popover)] sm:left-auto sm:right-4 sm:max-w-sm dark:border-white/[0.08]"
         >
-            <p className="text-sm leading-5 text-label-2">
+            <p className="text-sm leading-5 text-[var(--ds-text-secondary)]">
                 {__('We would like to measure the audience of the site to improve it. Nothing is measured without your agreement.')}
             </p>
             <div className="flex flex-wrap items-center gap-2">

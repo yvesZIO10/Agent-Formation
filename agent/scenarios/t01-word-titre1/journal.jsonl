@@ -1,0 +1,4 @@
+{"actions":[["screenshot",{}]],"stop":"tool_use","tour":0}
+{"actions":[["left_click",{"coordinate":[640,391]}],["left_click",{"coordinate":[1172,149]}],["key",{"text":"ctrl+s"}],["wait",{"duration":2}],["screenshot",{}]],"stop":"tool_use","tour":1}
+{"actions":[],"stop":"end_turn","tour":2}
+{"reponse_finale":"Le titre « Rapport mensuel » est maintenant en style Titre 1 (le style est surligné dans la galerie). La barre de titre affiche « Enregistré », donc l'enregistrement est fait.\n\nTERMINÉ"}

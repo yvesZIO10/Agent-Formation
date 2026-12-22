@@ -6,8 +6,9 @@ import { PlaybackError, usePlayback } from './usePlayback';
 /**
  * A video a creator sent for a course (lot 6), once prepared: encrypted HLS
  * read by hls.js, with the same sleek overlay controls, auto-hide bar and natural aspect ratio.
+ * A plain file is given as `src` instead; `ratio` keeps the frame of a list, the rest goes to the video.
  */
-export function VideoFile({ master, poster, className, startAt = 0, onTime }) {
+export function VideoFile({ master, src, poster, className, startAt = 0, onTime, ratio = null, ...media }) {
     const video = useRef(null);
     const frame = useRef(null);
     const hideTimer = useRef(null);
@@ -33,7 +34,7 @@ export function VideoFile({ master, poster, className, startAt = 0, onTime }) {
     }, [speed]);
 
     const showOverlay = controlsAwake || !playing || menuPinned;
-    const clampedRatio = naturalRatio ? Math.min(2.35, Math.max(0.5, naturalRatio)) : 16 / 9;
+    const clampedRatio = ratio ?? (naturalRatio ? Math.min(2.35, Math.max(0.5, naturalRatio)) : 16 / 9);
 
     // eslint-disable-next-line jsx-a11y/media-has-caption -- a video sent by the creator comes without subtitles
     const screen = (
@@ -44,16 +45,18 @@ export function VideoFile({ master, poster, className, startAt = 0, onTime }) {
             onMouseEnter={wakeControls}
             onMouseLeave={() => { if (playing && !menuPinned) setControlsAwake(false); }}
             className={cn(
-                'video-stage relative w-full min-w-0 max-w-full overflow-hidden rounded-xl border border-stroke bg-surface',
+                'video-stage relative w-full min-w-0 max-w-full overflow-hidden rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)]',
                 className,
             )}
         >
             <video
                 ref={video}
                 playsInline
+                src={src}
+                preload={src ? 'metadata' : undefined}
                 poster={poster ?? undefined}
                 style={{ aspectRatio: String(clampedRatio) }}
-                className="block w-full min-w-0 cursor-pointer bg-surface object-contain"
+                className="block w-full min-w-0 cursor-pointer bg-[var(--ds-surface-1)] object-contain"
                 onClick={(e) => {
                     (e.currentTarget.paused ? e.currentTarget.play().catch(() => {}) : e.currentTarget.pause());
                     wakeControls();
@@ -68,6 +71,7 @@ export function VideoFile({ master, poster, className, startAt = 0, onTime }) {
                     }
                 }}
                 onTimeUpdate={(e) => { if (canRecord(e.currentTarget)) onTime?.(e.currentTarget.currentTime * 1000); }}
+                {...media}
             />
             <MediaControls
                 media={video}

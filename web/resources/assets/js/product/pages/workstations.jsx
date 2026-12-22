@@ -26,9 +26,9 @@ const liveMeta = (liveStatus) => {
         case 'error':
             return { label: __('Error'), className: 'border-[color-mix(in_srgb,var(--ds-danger)_32%,transparent)] bg-[var(--ds-danger-bg)] text-[var(--ds-danger)]', icon: AlertTriangle };
         case 'revoked':
-            return { label: document.documentElement.lang?.startsWith('en') ? 'Revoked' : 'Révoqué', className: 'border-border text-label-3', icon: WifiOff };
+            return { label: document.documentElement.lang?.startsWith('en') ? 'Revoked' : 'Révoqué', className: 'border-[var(--ds-border)] text-[var(--ds-text-muted)]', icon: WifiOff };
         default:
-            return { label: __('Offline'), className: 'border-border bg-fill-1 text-label-2', icon: WifiOff };
+            return { label: __('Offline'), className: 'border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-secondary)]', icon: WifiOff };
     }
 };
 
@@ -81,20 +81,20 @@ function PairWorkstation({ workspace, reload, open, onOpenChange, isSuperAdmin =
                         <div className="grid gap-3 text-center">
                             <p className="text-sm">{__('The agent opens on this computer and asks you to confirm. Answer Yes.')}</p>
                             <Button onClick={() => link(pairing.code)}>{__('Open the agent again')}</Button>
-                            <p className="text-xs text-muted-foreground">{__('Backup code, for the command line of the agent:')}</p>
+                            <p className="text-xs text-[var(--ds-text-secondary)]">{__('Backup code, for the command line of the agent:')}</p>
                             <p className="font-mono text-xl font-semibold tracking-widest select-all" data-testid="pairing-code">{pairing.code}</p>
-                            <p className="text-sm text-muted-foreground">{__('This code is shown only once.')}</p>
+                            <p className="text-sm text-[var(--ds-text-secondary)]">{__('This code is shown only once.')}</p>
                         </div>
                     )
                     : (
                         <div className="grid gap-4">
-                            <div className="grid gap-2 rounded-xl border border-hairline bg-fill-1/35 p-3.5">
+                            <div className="grid gap-2 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/35 p-3.5">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="flex items-center gap-2">
-                                        <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface text-[11px] font-semibold text-label-1 ring-1 ring-stroke">
+                                        <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--ds-surface-1)] text-[12px] font-semibold text-[var(--ds-text-primary)] ring-1 ring-[var(--ds-border)]">
                                             1
                                         </span>
-                                        <p className="text-sm font-medium text-label-1">{__('Install the DemoBox Windows app')}</p>
+                                        <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Install the DemoBox Windows app')}</p>
                                     </div>
                                     {downloadUrl ? (
                                         <Button type="button" size="sm" variant="outline" asChild>
@@ -113,7 +113,7 @@ function PairWorkstation({ workspace, reload, open, onOpenChange, isSuperAdmin =
                                         </Button>
                                     ) : null}
                                 </div>
-                                <p className="pl-7 text-xs text-label-2">
+                                <p className="pl-7 text-xs text-[var(--ds-text-secondary)]">
                                     {downloadUrl
                                         ? __('Install and open the lightweight Windows agent on this PC before pairing it below.')
                                         : isSuperAdmin
@@ -122,12 +122,12 @@ function PairWorkstation({ workspace, reload, open, onOpenChange, isSuperAdmin =
                                 </p>
                             </div>
 
-                            <form className="grid gap-3 rounded-xl border border-hairline bg-fill-1/35 p-3.5" onSubmit={submission.submit}>
+                            <form className="grid gap-3 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/35 p-3.5" onSubmit={submission.submit}>
                                 <div className="flex items-center gap-2">
-                                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface text-[11px] font-semibold text-label-1 ring-1 ring-stroke">
+                                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--ds-surface-1)] text-[12px] font-semibold text-[var(--ds-text-primary)] ring-1 ring-[var(--ds-border)]">
                                         2
                                     </span>
-                                    <p className="text-sm font-medium text-label-1">{__('Pair this PC with your workspace')}</p>
+                                    <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Pair this PC with your workspace')}</p>
                                 </div>
                                 <div className="grid gap-3 pl-7">
                                     <FormError submission={submission} fields={['name']} />
@@ -192,7 +192,7 @@ function SiteCredentialsDialog({ open, onOpenChange }) {
                         <Label htmlFor="site-cred-input">{__('Address of the site')}</Label>
                         <Input id="site-cred-input" name="site" required placeholder="erp.example.com" autoFocus />
                     </div>
-                    {error && <p className="text-xs text-destructive">{error}</p>}
+                    {error && <p className="text-xs text-[var(--ds-danger)]">{error}</p>}
                     <div className="flex justify-end gap-2">
                         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{__('Close')}</Button>
                         <Button type="submit">{__('Store the sign-in on this computer')}</Button>
@@ -217,7 +217,7 @@ function ForbiddenActionsDialog({ workspace, open, onOpenChange }) {
                 {loading && !data && <Loading />}
                 {error && <LoadError error={error} retry={reload} />}
                 {data && (
-                    <div className="divide-y divide-border" data-testid="forbidden-actions">
+                    <div className="divide-y divide-[var(--ds-border)]" data-testid="forbidden-actions">
                         {data.data.map((item) => <ForbiddenList key={item.software} path={path} item={item} reload={reload} />)}
                     </div>
                 )}
@@ -241,7 +241,7 @@ function PausedRequests({ workspace }) {
     return (
         <section className="mb-6 grid min-w-0 gap-3" data-testid="paused-requests">
             <div className="flex min-w-0 items-center gap-2">
-                <PauseCircle className="size-4 shrink-0 text-warning" aria-hidden />
+                <PauseCircle className="size-4 shrink-0 text-[var(--ds-yellow)]" aria-hidden />
                 <h2 className="min-w-0 truncate text-base font-semibold">{__('Paused runs awaiting your action')}</h2>
                 <Badge variant="warning" className="shrink-0">{paused.length}</Badge>
             </div>
@@ -274,9 +274,9 @@ function SupervisionStrip({ summary }) {
         <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="workstation-summary">
             {stats.map((s) => (
                 <Card key={s.label} className="min-w-0 p-3.5">
-                    <p className="truncate text-xs text-label-2">{s.label}</p>
-                    <p className="mt-1 text-xl font-semibold text-label-1">{s.value}</p>
-                    {s.sub && <p className="mt-0.5 truncate text-xs text-label-3">{s.sub}</p>}
+                    <p className="truncate text-xs text-[var(--ds-text-secondary)]">{s.label}</p>
+                    <p className="mt-1 text-xl font-semibold text-[var(--ds-text-primary)]">{s.value}</p>
+                    {s.sub && <p className="mt-0.5 truncate text-xs text-[var(--ds-text-muted)]">{s.sub}</p>}
                 </Card>
             ))}
         </div>
@@ -500,27 +500,27 @@ export function Workstations() {
             {hasAnyConnection && (
                 <section className="mb-8 grid min-w-0 gap-3" data-testid="active-connections">
                     <div className="flex items-center justify-between gap-2">
-                        <h2 className="text-sm font-semibold text-label-1">{__('Your active connections')}</h2>
-                        <span className="text-xs text-label-3">
+                        <h2 className="text-sm font-semibold text-[var(--ds-text-primary)]">{__('Your active connections')}</h2>
+                        <span className="text-xs text-[var(--ds-text-muted)]">
                             {(chromeConnected ? 1 : 0) + activeCloudSessions.length + workstations.length}
                         </span>
                     </div>
 
                     {workstations.length > 0 && <SupervisionStrip summary={wsRes.data?.summary} />}
 
-                    <Card className="min-w-0 divide-y divide-border" data-testid="workstations">
+                    <Card className="min-w-0 divide-y divide-[var(--ds-border)]" data-testid="workstations">
                         {/* Active Chrome Agent row */}
                         {chromeConnected && (
                             <div className="grid gap-3 p-4" data-testid="chrome-agent-status-online">
                                 <div className="flex flex-wrap items-center justify-between gap-3">
                                     <div className="flex min-w-0 items-center gap-3">
-                                        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                                        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]">
                                             <Layers className="size-4" aria-hidden />
                                         </div>
                                         <div className="min-w-0">
                                             <div className="flex flex-wrap items-center gap-2">
-                                                <p className="text-sm font-medium text-label-1">{__('Your Chrome browser')}</p>
-                                                <span className="inline-flex items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--ds-green)_30%,transparent)] bg-[var(--ds-green-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--ds-green)]">
+                                                <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Your Chrome browser')}</p>
+                                                <span className="inline-flex items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--ds-green)_30%,transparent)] bg-[var(--ds-green-bg)] px-2 py-0.5 text-[12px] font-medium text-[var(--ds-green)]">
                                                     <span className="size-1.5 rounded-full bg-[var(--ds-green)]" aria-hidden />
                                                     {chromeTabs.length > 0
                                                         ? `${__('Connected')} · ${chromeTabs.length} ${document.documentElement.lang?.startsWith('en')
@@ -529,7 +529,7 @@ export function Workstations() {
                                                         : __('Connected')}
                                                 </span>
                                             </div>
-                                            <p className="mt-0.5 text-xs text-label-2">
+                                            <p className="mt-0.5 text-xs text-[var(--ds-text-secondary)]">
                                                 {__('Orange "DemoBox" tab group · Ready in Creator Chat')}
                                             </p>
                                         </div>
@@ -563,12 +563,12 @@ export function Workstations() {
                                                 className={cn(
                                                     'inline-flex max-w-full items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors',
                                                     tab.active
-                                                        ? 'border-primary/40 bg-primary/8 text-label-1'
-                                                        : 'border-hairline bg-fill-1/50 text-label-2 hover:bg-fill-1 hover:text-label-1',
+                                                        ? 'border-[var(--ds-brand)]/40 bg-[var(--ds-brand)]/8 text-[var(--ds-text-primary)]'
+                                                        : 'border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/50 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
                                                 )}
                                             >
                                                 <span className="max-w-[14rem] truncate">{tab.title || tab.host}</span>
-                                                <ExternalLink className="size-3 shrink-0 text-label-3" aria-hidden />
+                                                <ExternalLink className="size-3 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                                             </button>
                                         ))}
                                     </div>
@@ -582,17 +582,17 @@ export function Workstations() {
                             return (
                                 <div key={item.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 p-4" data-testid="cloud-sessions-list">
                                     <div className="flex min-w-0 flex-1 items-center gap-3">
-                                        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-fill-1 text-label-2">
+                                        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-secondary)]">
                                             <Globe className="size-4" aria-hidden />
                                         </div>
                                         <div className="min-w-0 flex-1">
                                             <div className="flex min-w-0 flex-wrap items-center gap-2">
-                                                <p className="min-w-0 truncate text-sm font-medium text-label-1">
+                                                <p className="min-w-0 truncate text-sm font-medium text-[var(--ds-text-primary)]">
                                                     {item.label ? `${item.label} · ${item.domain}` : item.domain}
                                                 </p>
                                                 <Badge variant={meta.variant}>{meta.label}</Badge>
                                             </div>
-                                            <p className="mt-0.5 text-xs text-label-3">
+                                            <p className="mt-0.5 text-xs text-[var(--ds-text-muted)]">
                                                 {__('Cloud browser')} ·{' '}
                                                 {item.expires_at && item.status === 'active'
                                                     ? __('Expires on :date', { date: formatSafeDate(item.expires_at, false) })
@@ -617,7 +617,7 @@ export function Workstations() {
                                                     type="button"
                                                     size="sm"
                                                     variant="ghost"
-                                                    className="text-destructive hover:text-destructive"
+                                                    className="text-[var(--ds-danger)] hover:text-[var(--ds-danger)]"
                                                     data-testid={`revoke-cloud-session-${item.id}`}
                                                 >
                                                     <Trash2 className="size-3.5" aria-hidden />
@@ -646,13 +646,13 @@ export function Workstations() {
                             return (
                                 <div key={item.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 p-4">
                                     <div className="flex min-w-0 flex-1 items-center gap-3">
-                                        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-fill-1 text-label-2">
+                                        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-secondary)]">
                                             <MonitorSmartphone className="size-4" aria-hidden />
                                         </div>
                                         <div className="min-w-0 flex-1">
                                             <div className="flex flex-wrap items-center gap-2">
-                                                <p className="truncate text-sm font-medium text-label-1">{item.name}</p>
-                                                <span className={cn('inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium', meta.className)}>
+                                                <p className="truncate text-sm font-medium text-[var(--ds-text-primary)]">{item.name}</p>
+                                                <span className={cn('inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[12px] font-medium', meta.className)}>
                                                     <Icon className="size-3" aria-hidden />
                                                     {meta.label}
                                                 </span>
@@ -663,14 +663,14 @@ export function Workstations() {
                                                     </Badge>
                                                 )}
                                             </div>
-                                            <p className="mt-0.5 text-xs text-label-3">
+                                            <p className="mt-0.5 text-xs text-[var(--ds-text-muted)]">
                                                 {manager && item.owner && <>{__('Belongs to :name', { name: item.owner.name })} · </>}
                                                 {item.os_version && <>{item.os_version} · </>}
                                                 {disk && <><HardDrive className="mr-0.5 inline size-3" aria-hidden />{disk} · </>}
                                                 {__('Last activity: :date', { date: dateTimeOf(item.last_seen_at) })}
                                             </p>
                                             {item.last_error && (
-                                                <p className="mt-1 text-xs text-destructive">{__('Last error: :msg', { msg: item.last_error })}</p>
+                                                <p className="mt-1 text-xs text-[var(--ds-danger)]">{__('Last error: :msg', { msg: item.last_error })}</p>
                                             )}
                                         </div>
                                     </div>
@@ -684,7 +684,7 @@ export function Workstations() {
                                         {item.status === 'active'
                                             ? manager && (
                                                 <ConfirmDialog
-                                                    trigger={<Button variant="ghost" size="sm" className="text-destructive">{__('Revoke')}</Button>}
+                                                    trigger={<Button variant="ghost" size="sm" className="text-[var(--ds-danger)]">{__('Revoke')}</Button>}
                                                     title={__('Revoke :name?', { name: item.name })}
                                                     description={__('The agent on this machine stops at once. Pairing it again takes a new code.')}
                                                     confirm={__('Revoke')}
@@ -696,7 +696,7 @@ export function Workstations() {
                                             )
                                             : manager && (
                                                 <ConfirmDialog
-                                                    trigger={<Button variant="ghost" size="sm" className="text-destructive" data-testid={`workstation-delete-${item.id}`}>{__('Delete')}</Button>}
+                                                    trigger={<Button variant="ghost" size="sm" className="text-[var(--ds-danger)]" data-testid={`workstation-delete-${item.id}`}>{__('Delete')}</Button>}
                                                     title={__('Delete :name?', { name: item.name })}
                                                     description={__('This revoked workstation and its execution log will be permanently removed from the list.')}
                                                     confirm={__('Delete')}
@@ -720,7 +720,7 @@ export function Workstations() {
 
             {/* 2. Clear 3-option discovery layout (Claude `/downloads` hero + 2-column cards pattern) */}
             <section className="mb-8 grid min-w-0 gap-4" data-testid="connection-modes">
-                <h2 className="text-sm font-semibold text-label-1">
+                <h2 className="text-sm font-semibold text-[var(--ds-text-primary)]">
                     {hasAnyConnection ? __('Add another connection') : __('Choose how to connect your tools')}
                 </h2>
 
@@ -729,18 +729,18 @@ export function Workstations() {
                     <div className="flex min-w-0 flex-col gap-5">
                         <div className="flex min-w-0 flex-wrap items-start justify-between gap-4">
                             <div className="flex min-w-0 flex-1 items-start gap-3.5">
-                                <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                                <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]">
                                     <Monitor className="size-5" aria-hidden />
                                 </div>
                                 <div className="min-w-0 flex-1">
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <h3 className="text-base font-semibold text-label-1">{__('Chrome browser')}</h3>
-                                        <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                                        <h3 className="text-base font-semibold text-[var(--ds-text-primary)]">{__('Chrome browser')}</h3>
+                                        <span className="inline-flex items-center rounded-full bg-[var(--ds-brand)]/10 px-2 py-0.5 text-[12px] font-medium text-[var(--ds-brand)]">
                                             {__('Recommended')}
                                         </span>
-                                        <span className="text-xs text-label-3">{__('Web apps, CRM & SSO')}</span>
+                                        <span className="text-xs text-[var(--ds-text-muted)]">{__('Web apps, CRM & SSO')}</span>
                                     </div>
-                                    <p className="mt-1 max-w-2xl text-sm leading-relaxed text-label-2">
+                                    <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[var(--ds-text-secondary)]">
                                         {__('DemoBox records and navigates directly inside your already-signed-in Chrome browser, with no sign-in needed and no blocks on protected sites.')}
                                     </p>
                                 </div>
@@ -768,8 +768,8 @@ export function Workstations() {
                         </div>
 
                         {/* Claude-style clickable starter prompt chips ("Essayez dans le chat") */}
-                        <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-4">
-                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-label-3">
+                        <div className="flex flex-wrap items-center gap-2 border-t border-[var(--ds-border-divider)] pt-4">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ds-text-muted)]">
                                 <Sparkles className="size-3.5" aria-hidden />
                                 {__('Try in chat')}
                             </span>
@@ -779,10 +779,10 @@ export function Workstations() {
                                     type="button"
                                     disabled={startingChat}
                                     onClick={() => startChatWithPrompt(prompt)}
-                                    className="inline-flex items-center gap-1 rounded-full border border-hairline bg-fill-1/60 px-3 py-1 text-xs text-label-2 transition-colors hover:border-stroke hover:bg-fill-1 hover:text-label-1 disabled:opacity-50"
+                                    className="inline-flex items-center gap-1 rounded-full border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/60 px-3 py-1 text-xs text-[var(--ds-text-secondary)] transition-colors hover:border-[var(--ds-border)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] disabled:opacity-50"
                                 >
                                     <span>{`«\u00a0${prompt}\u00a0»`}</span>
-                                    <ArrowUpRight className="size-3 shrink-0 text-label-3" aria-hidden />
+                                    <ArrowUpRight className="size-3 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                                 </button>
                             ))}
                         </div>
@@ -796,12 +796,12 @@ export function Workstations() {
                         <div className="grid gap-2">
                             <div className="flex items-start justify-between gap-2">
                                 <div className="flex items-center gap-3">
-                                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-fill-1 text-label-1">
+                                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-primary)]">
                                         <Cloud className="size-5" aria-hidden />
                                     </div>
                                     <div>
-                                        <h3 className="text-sm font-semibold text-label-1">{__('Cloud browser')}</h3>
-                                        <p className="text-xs text-label-3">{__('No installation required')}</p>
+                                        <h3 className="text-sm font-semibold text-[var(--ds-text-primary)]">{__('Cloud browser')}</h3>
+                                        <p className="text-xs text-[var(--ds-text-muted)]">{__('No installation required')}</p>
                                     </div>
                                 </div>
                                 {cloudQuota?.discovery_mode && (
@@ -816,7 +816,7 @@ export function Workstations() {
                                     </Badge>
                                 )}
                             </div>
-                            <p className="text-sm leading-relaxed text-label-2">
+                            <p className="text-sm leading-relaxed text-[var(--ds-text-secondary)]">
                                 {__('Sign in inside a secure full-screen browser hosted by DemoBox. No password is ever stored and sessions stay encrypted for 30 days.')}
                             </p>
                         </div>
@@ -836,7 +836,7 @@ export function Workstations() {
                                 <button
                                     type="button"
                                     onClick={() => setShowRevokedHistory((v) => !v)}
-                                    className="inline-flex items-center gap-1 text-xs text-label-3 transition-colors hover:text-label-1"
+                                    className="inline-flex items-center gap-1 text-xs text-[var(--ds-text-muted)] transition-colors hover:text-[var(--ds-text-primary)]"
                                 >
                                     {showRevokedHistory ? <ChevronDown className="size-3.5" aria-hidden /> : <ChevronRight className="size-3.5" aria-hidden />}
                                     {__('History (:count)', { count: revokedCloudSessions.length })}
@@ -845,13 +845,13 @@ export function Workstations() {
                         </div>
 
                         {showRevokedHistory && revokedCloudSessions.length > 0 && (
-                            <ul className="divide-y divide-border rounded-lg border border-hairline bg-fill-1/35">
+                            <ul className="divide-y divide-[var(--ds-border)] rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/35">
                                 {revokedCloudSessions.slice(0, 5).map((item) => (
                                     <li key={item.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
-                                        <span className="truncate text-label-2">
+                                        <span className="truncate text-[var(--ds-text-secondary)]">
                                             {item.label ? `${item.label} · ${item.domain}` : item.domain}
                                         </span>
-                                        <span className="shrink-0 text-label-3">{__('Revoked')}</span>
+                                        <span className="shrink-0 text-[var(--ds-text-muted)]">{__('Revoked')}</span>
                                     </li>
                                 ))}
                             </ul>
@@ -862,15 +862,15 @@ export function Workstations() {
                     <Card className="flex min-w-0 flex-col justify-between gap-4 p-5">
                         <div className="grid gap-2">
                             <div className="flex items-center gap-3">
-                                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-fill-1 text-label-1">
+                                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-primary)]">
                                     <MonitorSmartphone className="size-5" aria-hidden />
                                 </div>
                                 <div>
-                                    <h3 className="text-sm font-semibold text-label-1">{__('Windows PC')}</h3>
-                                    <p className="text-xs text-label-3">{__('Word, Excel, ERP & desktop apps')}</p>
+                                    <h3 className="text-sm font-semibold text-[var(--ds-text-primary)]">{__('Windows PC')}</h3>
+                                    <p className="text-xs text-[var(--ds-text-muted)]">{__('Word, Excel, ERP & desktop apps')}</p>
                                 </div>
                             </div>
-                            <p className="text-sm leading-relaxed text-label-2">
+                            <p className="text-sm leading-relaxed text-[var(--ds-text-secondary)]">
                                 {__('Install the lightweight DemoBox agent on your Windows computer to automate and record locally installed desktop software.')}
                             </p>
                         </div>
@@ -911,14 +911,14 @@ export function Workstations() {
 
             {/* 3. Progressive Disclosure — Security & Guardrails (Claude `Paramètres → Capacités` `Gérer` rows) */}
             <section className="grid min-w-0 gap-3" data-testid="workstations-security">
-                <h2 className="text-sm font-semibold text-label-1">{__('Security & guardrails')}</h2>
-                <Card className="min-w-0 divide-y divide-border">
+                <h2 className="text-sm font-semibold text-[var(--ds-text-primary)]">{__('Security & guardrails')}</h2>
+                <Card className="min-w-0 divide-y divide-[var(--ds-border)]">
                     <div className="flex flex-wrap items-center justify-between gap-3 p-4">
                         <div className="flex min-w-0 flex-1 items-start gap-3">
-                            <Lock className="mt-0.5 size-4 shrink-0 text-label-3" aria-hidden />
+                            <Lock className="mt-0.5 size-4 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                             <div className="min-w-0">
-                                <p className="text-sm font-medium text-label-1">{__('Sign-in to your sites')}</p>
-                                <p className="mt-0.5 text-xs text-label-2">
+                                <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Sign-in to your sites')}</p>
+                                <p className="mt-0.5 text-xs text-[var(--ds-text-secondary)]">
                                     {__('Passwords for desktop apps stay stored locally on Windows. DemoBox never sees them.')}
                                 </p>
                             </div>
@@ -931,10 +931,10 @@ export function Workstations() {
                     {manager && (
                         <div className="flex flex-wrap items-center justify-between gap-3 p-4">
                             <div className="flex min-w-0 flex-1 items-start gap-3">
-                                <Shield className="mt-0.5 size-4 shrink-0 text-label-3" aria-hidden />
+                                <Shield className="mt-0.5 size-4 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                                 <div className="min-w-0">
-                                    <p className="text-sm font-medium text-label-1">{__('Forbidden actions')}</p>
-                                    <p className="mt-0.5 text-xs text-label-2">
+                                    <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Forbidden actions')}</p>
+                                    <p className="mt-0.5 text-xs text-[var(--ds-text-secondary)]">
                                         {__('Choose the gestures the agent must never perform (delete, confirm payment, publish…).')}
                                     </p>
                                 </div>
@@ -953,10 +953,10 @@ export function Workstations() {
 
                     <div className="flex flex-wrap items-center justify-between gap-3 p-4">
                         <div className="flex min-w-0 flex-1 items-start gap-3">
-                            <KeyRound className="mt-0.5 size-4 shrink-0 text-label-3" aria-hidden />
+                            <KeyRound className="mt-0.5 size-4 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                             <div className="min-w-0">
-                                <p className="text-sm font-medium text-label-1">{__('Personal extension keys')}</p>
-                                <p className="mt-0.5 text-xs text-label-2">
+                                <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Personal extension keys')}</p>
+                                <p className="mt-0.5 text-xs text-[var(--ds-text-secondary)]">
                                     {__('Review or revoke your Chrome extension keys anytime from your account settings.')}
                                 </p>
                             </div>

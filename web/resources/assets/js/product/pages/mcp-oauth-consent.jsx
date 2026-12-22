@@ -94,21 +94,21 @@ export function McpOAuthConsent() {
         <div className="mx-auto grid w-full max-w-xl min-w-0 gap-4 px-4 py-6 sm:py-10" data-testid="mcp-oauth-consent-page">
             <Card className="grid min-w-0 gap-5 p-5 sm:p-6">
                 <div className="flex min-w-0 items-start gap-3">
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]">
                         <Plug className="size-5" aria-hidden />
                     </div>
                     <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                            <h1 className="text-lg font-semibold text-label-1">{__('Authorize MCP access')}</h1>
+                            <h1 className="text-lg font-semibold text-[var(--ds-text-primary)]">{__('Authorize MCP access')}</h1>
                             <Badge variant="outline">OAuth 2.1 + PKCE</Badge>
                         </div>
-                        <p className="mt-1 text-sm text-label-2">
+                        <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">
                             {__(':client wants to connect to your DemoBox workspace via MCP.', {
                                 client: data?.client_name?.trim() || (document.documentElement.lang?.startsWith('en') ? 'An external assistant' : 'Un assistant externe'),
                             })}
                         </p>
                         {redirectHost && (
-                            <p className="mt-1 truncate font-mono text-xs text-label-3" data-testid="mcp-oauth-redirect-origin">
+                            <p className="mt-1 truncate font-mono text-xs text-[var(--ds-text-muted)]" data-testid="mcp-oauth-redirect-origin">
                                 {__('Redirect destination: :origin', { origin: redirectHost })}
                             </p>
                         )}
@@ -120,8 +120,8 @@ export function McpOAuthConsent() {
                     <Label htmlFor="mcp-oauth-workspace">{__('Company workspace to connect')}</Label>
                     {workspaces.length === 0 ? (
                         <Alert variant="warning" className="min-w-0" data-testid="mcp-oauth-no-workspace">
-                            <Lock className="size-4 shrink-0 text-warning" aria-hidden />
-                            <p className="min-w-0 flex-1 text-sm text-label-1">
+                            <Lock className="size-4 shrink-0 text-[var(--ds-yellow)]" aria-hidden />
+                            <p className="min-w-0 flex-1 text-sm text-[var(--ds-text-primary)]">
                                 {__('Only a company administrator or owner can authorize an external MCP assistant.')}
                             </p>
                         </Alert>
@@ -141,8 +141,8 @@ export function McpOAuthConsent() {
 
                 {selectedWs && !selectedWs.entitled && (
                     <Alert variant="warning" className="min-w-0" data-testid="mcp-oauth-plan-blocked">
-                        <Lock className="size-4 shrink-0 text-warning" aria-hidden />
-                        <p className="min-w-0 flex-1 text-sm text-label-1">
+                        <Lock className="size-4 shrink-0 text-[var(--ds-yellow)]" aria-hidden />
+                        <p className="min-w-0 flex-1 text-sm text-[var(--ds-text-primary)]">
                             {__('The DemoBox MCP Server is included in the Pro and Enterprise plans.')}
                         </p>
                     </Alert>
@@ -150,29 +150,29 @@ export function McpOAuthConsent() {
 
                 {selectedWs && selectedWs.entitled && wantsDraft && !selectedWs.can_draft && (
                     <Alert variant="warning" className="min-w-0" data-testid="mcp-oauth-draft-blocked">
-                        <Lock className="size-4 shrink-0 text-warning" aria-hidden />
-                        <p className="min-w-0 flex-1 text-sm text-label-1">
+                        <Lock className="size-4 shrink-0 text-[var(--ds-yellow)]" aria-hidden />
+                        <p className="min-w-0 flex-1 text-sm text-[var(--ds-text-primary)]">
                             {__('This assistant requested draft permissions, which require the Enterprise plan.')}
                         </p>
                     </Alert>
                 )}
 
                 {/* Permissions requested */}
-                <div className="grid min-w-0 gap-2 rounded-lg border border-stroke bg-fill-1/40 p-4" data-testid="mcp-oauth-permissions">
+                <div className="grid min-w-0 gap-2 rounded-lg border border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)]/40 p-4" data-testid="mcp-oauth-permissions">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm font-medium text-label-1">{__('Requested permissions')}</span>
+                        <span className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Requested permissions')}</span>
                         <Badge variant={wantsDraft ? 'warning' : 'default'}>
                             {wantsDraft ? __('Read & drafts') : __('Read-only')}
                         </Badge>
                     </div>
-                    <ul className="grid gap-1.5 text-sm text-label-2">
+                    <ul className="grid gap-1.5 text-sm text-[var(--ds-text-secondary)]">
                         <li className="flex items-start gap-2">
-                            <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                            <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
                             <span>{__('Search verified company knowledge, SOPs, courses, tutorials and value reports.')}</span>
                         </li>
                         {wantsDraft && (
                             <li className="flex items-start gap-2">
-                                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
                                 <span>{__('Submit draft tutorial requests awaiting human validation.')}</span>
                             </li>
                         )}
@@ -180,9 +180,9 @@ export function McpOAuthConsent() {
                 </div>
 
                 {/* Criteria 14 guardrail */}
-                <Alert variant="default" className="min-w-0 border-stroke bg-fill-1/40" data-testid="mcp-oauth-guardrail">
-                    <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden />
-                    <p className="min-w-0 flex-1 text-xs text-label-2">
+                <Alert variant="default" className="min-w-0 border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)]/40" data-testid="mcp-oauth-guardrail">
+                    <ShieldCheck className="size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
+                    <p className="min-w-0 flex-1 text-xs text-[var(--ds-text-secondary)]">
                         {__('DemoBox safety guarantee: external assistants can never launch recordings, modify published courses, or access other companies. You can revoke this access at any time from Security & access.')}
                     </p>
                 </Alert>

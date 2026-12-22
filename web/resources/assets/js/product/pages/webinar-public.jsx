@@ -81,12 +81,12 @@ export function PublicWebinarPage() {
     };
 
     if (loading && !data) {
-        return <div className="grid min-h-dvh place-items-center bg-ground p-8"><Loading /></div>;
+        return <div className="grid min-h-dvh place-items-center bg-[var(--ds-surface-0)] p-8"><Loading /></div>;
     }
 
     if (error || !webinar) {
         return (
-            <div className="grid min-h-dvh place-items-center bg-ground p-8">
+            <div className="grid min-h-dvh place-items-center bg-[var(--ds-surface-0)] p-8">
                 <div className="w-full max-w-lg">
                     <EmptyState icon={Radio} title={__('Demo unavailable')}>
                         {__('This live demo is currently paused or no longer exists.')}
@@ -151,7 +151,7 @@ export function PublicWebinarPage() {
 
     if (endedFixed) {
         return (
-            <div className="min-h-dvh bg-ground text-label-1">
+            <div className="min-h-dvh bg-[var(--ds-surface-0)] text-[var(--ds-text-primary)]">
                 {webinar.company?.accent && <style>{accentStyle(webinar.company.accent)}</style>}
                 <div className="mx-auto grid max-w-4xl gap-6 px-5 py-10">
                     <div className="flex items-center justify-between gap-3">
@@ -175,11 +175,11 @@ export function PublicWebinarPage() {
                             <h2 className="text-base font-semibold">{__('Chaptered replay')}</h2>
                             <ol className="grid gap-3">
                                 {replay.chapters.map((ch, i) => (
-                                    <li key={`${ch.position ?? i}-${ch.title}`} className="rounded-lg border border-hairline bg-fill-1/40 p-3.5">
-                                        <p className="text-sm font-semibold text-label-1">{i + 1}. {ch.title}</p>
-                                        {ch.heading && <p className="mt-1 text-sm text-label-2">{ch.heading}</p>}
+                                    <li key={`${ch.position ?? i}-${ch.title}`} className="rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-3.5">
+                                        <p className="text-sm font-semibold text-[var(--ds-text-primary)]">{i + 1}. {ch.title}</p>
+                                        {ch.heading && <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">{ch.heading}</p>}
                                         {Array.isArray(ch.bullets) && ch.bullets.length > 0 && (
-                                            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-label-2">
+                                            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-[var(--ds-text-secondary)]">
                                                 {ch.bullets.map((b, bIdx) => <li key={bIdx}>{b}</li>)}
                                             </ul>
                                         )}
@@ -196,7 +196,7 @@ export function PublicWebinarPage() {
     return (
         <div
             className={cn(
-                'relative flex min-h-dvh items-center justify-center bg-ground text-label-1',
+                'relative flex min-h-dvh items-center justify-center bg-[var(--ds-surface-0)] text-[var(--ds-text-primary)]',
                 isEmbed ? 'p-0' : 'p-4 sm:p-8',
             )}
             data-testid="demo-public-lobby"
@@ -205,37 +205,37 @@ export function PublicWebinarPage() {
 
             <div
                 className={cn(
-                    'relative grid w-full overflow-hidden bg-surface lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]',
+                    'relative grid w-full overflow-hidden bg-[var(--ds-surface-1)] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]',
                     isEmbed
                         ? 'min-h-dvh rounded-none'
-                        : 'max-w-5xl rounded-2xl border border-stroke shadow-float',
+                        : 'max-w-5xl rounded-2xl border border-[var(--ds-border)]',
                 )}
             >
                 {isEmbed && (
                     <IconButton
                         label={__('Close')}
                         onClick={closeEmbed}
-                        className="absolute top-4 right-4 z-20 rounded-full bg-fill-1"
+                        className="absolute top-4 right-4 z-20 rounded-full bg-[var(--ds-fill-ghost-hover)]"
                     >
                         <X />
                     </IconButton>
                 )}
 
                 {/* Left Column: Native Agent-Formation Product Preview Stage */}
-                <div className="flex flex-col justify-between gap-6 border-b border-hairline bg-surface-2/60 p-6 sm:p-10 lg:border-r lg:border-b-0">
+                <div className="flex flex-col justify-between gap-6 border-b border-[var(--ds-border-divider)] bg-[var(--ds-surface-2)]/60 p-6 sm:p-10 lg:border-r lg:border-b-0">
                     <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-2.5">
                             {webinar.company?.logo_url ? (
                                 <img src={webinar.company.logo_url} alt={webinar.company.name} className="h-7 w-auto max-w-36 rounded bg-white object-contain p-0.5" />
                             ) : (
-                                <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
+                                <span className="grid size-8 place-items-center rounded-lg bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]">
                                     <Radio className="size-4" />
                                 </span>
                             )}
-                            <span className="text-sm font-semibold text-label-1">{webinar.company?.name}</span>
+                            <span className="text-sm font-semibold text-[var(--ds-text-primary)]">{webinar.company?.name}</span>
                         </div>
                         <Badge variant="success">
-                            <span className="mr-1.5 size-1.5 rounded-full bg-success animate-pulse" />
+                            <span className="mr-1.5 size-1.5 rounded-full bg-[var(--ds-green)] animate-pulse" />
                             {isOnboarding
                                 ? __('Guided onboarding with :agent', { agent: agentName })
                                 : isWebinar
@@ -245,22 +245,22 @@ export function PublicWebinarPage() {
                     </div>
 
                     {/* Clean Product / Deck Preview Card */}
-                    <div className="overflow-hidden rounded-2xl border border-stroke bg-surface shadow-float">
-                        <div className="flex items-center justify-between border-b border-hairline bg-fill-1/60 px-4 py-2.5">
+                    <div className="overflow-hidden rounded-2xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)]">
+                        <div className="flex items-center justify-between border-b border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/60 px-4 py-2.5">
                             <div className="flex items-center gap-1.5">
-                                <span className="size-2.5 rounded-full bg-fill-3" />
-                                <span className="size-2.5 rounded-full bg-fill-3" />
-                                <span className="size-2.5 rounded-full bg-fill-3" />
+                                <span className="size-2.5 rounded-full bg-[var(--ds-border-strong)]" />
+                                <span className="size-2.5 rounded-full bg-[var(--ds-border-strong)]" />
+                                <span className="size-2.5 rounded-full bg-[var(--ds-border-strong)]" />
                             </div>
-                            <span className="inline-flex items-center gap-1.5 rounded-md bg-surface px-2.5 py-0.5 font-mono text-[11px] text-label-2 ring-1 ring-hairline">
+                            <span className="inline-flex items-center gap-1.5 rounded-md bg-[var(--ds-surface-1)] px-2.5 py-0.5 font-mono text-[12px] text-[var(--ds-text-secondary)] ring-1 ring-[var(--ds-border-divider)]">
                                 {isWebinar && webinar.has_deck ? (
                                     <>
-                                        <FileText className="size-3 text-primary" />
+                                        <FileText className="size-3 text-[var(--ds-brand)]" />
                                         <span className="font-sans">{__('PDF deck · :n slides', { n: webinar.deck_page_count || 1 })}</span>
                                     </>
                                 ) : (
                                     <>
-                                        <Globe className="size-3 text-label-3" />
+                                        <Globe className="size-3 text-[var(--ds-text-muted)]" />
                                         {productHost}
                                     </>
                                 )}
@@ -270,32 +270,32 @@ export function PublicWebinarPage() {
 
                         <div className="grid gap-4 p-5 sm:p-6">
                             <div className="flex items-center gap-3">
-                                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]">
                                     {isWebinar ? <Presentation className="size-5" /> : <Mic className="size-5" />}
                                 </span>
                                 <div className="min-w-0">
-                                    <p className="text-xs font-medium text-label-3">
+                                    <p className="text-xs font-medium text-[var(--ds-text-muted)]">
                                         {isOnboarding
                                             ? __('Interactive guided walkthrough of')
                                             : isWebinar
                                                 ? __('Interactive live webinar hosted by :agent', { agent: agentName })
                                                 : __('Live interactive demo of')}
                                     </p>
-                                    <p className="truncate text-sm font-semibold text-label-1">
+                                    <p className="truncate text-sm font-semibold text-[var(--ds-text-primary)]">
                                         {isWebinar ? webinar.title : productHost}
                                     </p>
                                 </div>
                             </div>
 
                             {isScheduledWebinar && upcomingOccurrences.length > 0 && (
-                                <div className="grid gap-2 rounded-xl border border-primary/20 bg-primary/[0.04] p-3.5" data-testid="webinar-public-schedule">
+                                <div className="grid gap-2 rounded-xl border border-[var(--ds-brand)]/20 bg-[var(--ds-brand)]/[0.04] p-3.5" data-testid="webinar-public-schedule">
                                     <div className="flex items-center justify-between gap-2 text-xs">
-                                        <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
+                                        <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--ds-brand)]">
                                             <Calendar className="size-3.5" />
                                             {upcomingOccurrences.length > 1 ? __('Next live sessions') : __('Scheduled session')}
                                         </span>
                                         {webinar.seats_left !== null && (
-                                            <span className="inline-flex items-center gap-1 text-label-2">
+                                            <span className="inline-flex items-center gap-1 text-[var(--ds-text-secondary)]">
                                                 <Users className="size-3" />
                                                 {__(':n seat(s) left', { n: webinar.seats_left })}
                                             </span>
@@ -312,14 +312,14 @@ export function PublicWebinarPage() {
                             )}
 
                             {agendaItems.length > 0 && (
-                                <div className="grid gap-2 border-t border-hairline pt-4">
-                                    <p className="text-xs font-medium text-label-3">
+                                <div className="grid gap-2 border-t border-[var(--ds-border-divider)] pt-4">
+                                    <p className="text-xs font-medium text-[var(--ds-text-muted)]">
                                         {isOnboarding ? __('Onboarding steps') : isWebinar ? __('Webinar agenda') : __('Demo walkthrough')}
                                     </p>
                                     <ul className="grid gap-2">
                                         {agendaItems.map((line, i) => (
-                                            <li key={i} className="flex items-start gap-2.5 text-sm text-label-2">
-                                                <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+                                            <li key={i} className="flex items-start gap-2.5 text-sm text-[var(--ds-text-secondary)]">
+                                                <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]">
                                                     <Check className="size-2.5" />
                                                 </span>
                                                 <span className="min-w-0 flex-1 leading-snug">{line}</span>
@@ -331,17 +331,17 @@ export function PublicWebinarPage() {
                         </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-label-2">
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface px-3 py-1">
-                            <MessageSquare className="size-3.5 text-primary" />
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ds-text-secondary)]">
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-3 py-1">
+                            <MessageSquare className="size-3.5 text-[var(--ds-brand)]" />
                             {__('Ask questions in real time')}
                         </span>
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface px-3 py-1">
-                            <Clock className="size-3.5 text-primary" />
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-3 py-1">
+                            <Clock className="size-3.5 text-[var(--ds-brand)]" />
                             {__(':min min · no commitment', { min: webinar.duration_min })}
                         </span>
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface px-3 py-1">
-                            <Lock className="size-3.5 text-primary" />
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-3 py-1">
+                            <Lock className="size-3.5 text-[var(--ds-brand)]" />
                             {__('Camera off · audio only')}
                         </span>
                     </div>
@@ -352,13 +352,13 @@ export function PublicWebinarPage() {
                     <div className="mx-auto grid w-full max-w-sm gap-6">
                         {confirmation ? (
                             <div className="grid gap-4" data-testid="webinar-registration-confirmed">
-                                <div className="flex items-center gap-2 text-primary">
+                                <div className="flex items-center gap-2 text-[var(--ds-brand)]">
                                     {confirmation.is_waiting ? <CheckCircle2 className="size-5" /> : <Mail className="size-5" />}
-                                    <h1 className="text-xl font-semibold text-label-1">
+                                    <h1 className="text-xl font-semibold text-[var(--ds-text-primary)]">
                                         {confirmation.is_waiting ? __('Your seat is reserved!') : __('Access link sent by e-mail')}
                                     </h1>
                                 </div>
-                                <p className="text-sm leading-relaxed text-muted-foreground">
+                                <p className="text-sm leading-relaxed text-[var(--ds-text-secondary)]">
                                     {confirmation.is_waiting
                                         ? __('We sent your confirmation and calendar invite by e-mail. You will also receive automatic reminders before the webinar starts.')
                                         : __('You are already registered with this e-mail address. For your security, a fresh personal link to the live demo has been sent to your inbox.')}
@@ -381,15 +381,15 @@ export function PublicWebinarPage() {
                         ) : (
                             <form className="grid gap-4" onSubmit={register}>
                                 <div className="grid gap-1.5">
-                                    <h1 className="text-2xl font-semibold tracking-tight text-label-1">{webinar.title}</h1>
-                                    <p className="text-sm leading-relaxed text-muted-foreground">
+                                    <h1 className="text-2xl font-semibold tracking-tight text-[var(--ds-text-primary)]">{webinar.title}</h1>
+                                    <p className="text-sm leading-relaxed text-[var(--ds-text-secondary)]">
                                         {webinar.subtitle || __(':agent will walk you through the product, live.', { agent: agentName })}
                                     </p>
                                 </div>
 
                                 <div className="grid gap-2">
                                     <Label htmlFor="wreg-first">
-                                        {__('First name')} <span className="text-destructive">*</span>
+                                        {__('First name')} <span className="text-[var(--ds-danger)]">*</span>
                                     </Label>
                                     <Input
                                         id="wreg-first"
@@ -404,7 +404,7 @@ export function PublicWebinarPage() {
 
                                 <div className="grid gap-2">
                                     <Label htmlFor="wreg-email">
-                                        {__('Work e-mail')} <span className="text-destructive">*</span>
+                                        {__('Work e-mail')} <span className="text-[var(--ds-danger)]">*</span>
                                     </Label>
                                     <Input
                                         id="wreg-email"
@@ -441,7 +441,7 @@ export function PublicWebinarPage() {
                                         </>}
                                 </Button>
 
-                                <p className="border-t border-hairline pt-4 text-xs text-label-3">
+                                <p className="border-t border-[var(--ds-border-divider)] pt-4 text-xs text-[var(--ds-text-muted)]">
                                     {__('Powered by :name', { name: boot.site_name })}
                                 </p>
                             </form>

@@ -17,18 +17,18 @@ const promises = () => [
  */
 export function ConversePilot({ cta }) {
     return (
-        <section className="bg-surface text-label-1" id="pilote" data-testid="landing-pilot">
+        <section className="bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]" id="pilote" data-testid="landing-pilot">
             <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-24">
                 <div className="mb-12 grid gap-8 lg:grid-cols-12 lg:items-end">
                     <div className="flex flex-col gap-5 lg:col-span-7">
                         <BracketBadge>{__('Pilot programme')}</BracketBadge>
-                        <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
+                        <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-[var(--ds-text-primary)] sm:text-5xl">
                             {__('Pilot programme:')}{' '}
                             <span className="text-[var(--ds-brand)]">{__('we film your first tutorial with you.')}</span>
                         </h2>
                     </div>
                     <div className="flex flex-col gap-5 lg:col-span-5 lg:items-end lg:text-right">
-                        <p className="text-sm leading-7 text-label-2 sm:text-base">
+                        <p className="text-sm leading-7 text-[var(--ds-text-secondary)] sm:text-base">
                             {__('DemoBox is starting out: your feedback decides what comes next.')}
                         </p>
                         <div className="flex flex-wrap items-center gap-3 lg:justify-end">
@@ -40,11 +40,11 @@ export function ConversePilot({ cta }) {
 
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                     {promises().map(({ icon: Icon, title, text }) => (
-                        <article key={title} className="flex flex-col gap-5 rounded-2xl border border-hairline bg-surface p-6 dark:border-white/[0.1]">
+                        <article key={title} className="flex flex-col gap-5 rounded-2xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] p-6 dark:border-white/[0.1]">
                             <BracketIcon><Icon className="size-5" aria-hidden /></BracketIcon>
                             <div className="space-y-2.5">
-                                <h3 className="text-lg font-semibold tracking-tight text-label-1">{title}</h3>
-                                <p className="text-sm leading-6 text-label-2">{text}</p>
+                                <h3 className="text-lg font-semibold tracking-tight text-[var(--ds-text-primary)]">{title}</h3>
+                                <p className="text-sm leading-6 text-[var(--ds-text-secondary)]">{text}</p>
                             </div>
                         </article>
                     ))}

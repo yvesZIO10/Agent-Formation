@@ -1,0 +1,136 @@
+name: demobox-charge
+
+services:
+  app:
+    image: ${CHARGE_APP_IMAGE:-web-app:latest}
+    pull_policy: never
+    cpus: 3
+    mem_limit: 1600m
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    environment:
+      ENVIRONMENT: prod
+      DEBUG: "false"
+      CACHE: "true"
+      DB_DRIVER: mysql
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: demobox_load
+      DB_USER: recette
+      DB_PASSWORD: ${CHARGE_DB_PASSWORD:-}
+      JWT_TOKEN: ${CHARGE_JWT_TOKEN:-}
+      APP_ENCRYPTION_KEY: ${CHARGE_APP_KEY:-}
+      AUDIT_LOG_HMAC_KEYS: ${CHARGE_AUDIT_KEYS:-}
+      AUDIT_LOG_HMAC_CURRENT_VERSION: "1"
+      OPTION_KEK_KEYRING: ${CHARGE_KEK_KEYS:-}
+      OPTION_KEK_CURRENT_VERSION: "1"
+      RUN_MIGRATIONS: "true"
+      ADMIN_EMAIL: admin@demobox-load.test
+      ADMIN_PASSWORD: ${CHARGE_ADMIN_PASSWORD:-}
+      SITE_DOMAIN: edge
+      TRUSTED_PROXY_IPS: 172.30.95.10
+      MAIL_TRANSPORT: smtp
+      SMTP_HOST: smtp-recette
+      SMTP_PORT: "1025"
+      MAIL_FROM_ADDRESS: recette@demobox-load.test
+      MEDIA_S3_ENDPOINT: http://storage:8333
+      MEDIA_S3_BUCKET: demobox-load
+      MEDIA_S3_ACCESS_KEY: demobox-load
+      MEDIA_S3_SECRET_KEY: ${CHARGE_S3_SECRET:-}
+      MEDIA_WORKER_TOKEN: ${CHARGE_WORKER_TOKEN:-}
+      QDRANT_URL: ""
+      DEMO_BROWSER_URL: ""
+      DEMO_BROWSER_HEALTH_CHECK: "false"
+      DEMO_BROWSER_SECRET: ${CHARGE_BROWSER_SECRET:-}
+      WEBINAR_RELAY_URL: ""
+      WEBINAR_RELAY_SECRET: ${CHARGE_RELAY_SECRET:-}
+      SECURITY_PROVIDER_WEBHOOKS_ENABLED: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.4.10
+    pull_policy: never
+    cpus: 1
+    mem_limit: 1g
+    environment:
+      MYSQL_DATABASE: demobox_load
+      MYSQL_USER: recette
+      MYSQL_PASSWORD: ${CHARGE_DB_PASSWORD:-}
+      MYSQL_ROOT_PASSWORD: ${CHARGE_DB_ROOT_PASSWORD:-}
+    command: [--log-bin-trust-function-creators=1, --innodb-buffer-pool-size=128M, --max-connections=110, --performance-schema=ON]
+    volumes:
+      - sql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 2s
+      timeout: 2s
+      retries: 25
+
+  edge:
+    image: caddy:2.11.8@sha256:4fcafa98afd1c2e642e353e3c5cf9ddbe892fcee14bc990e7ba2c5b78e51f9cf
+    cpus: 0.5
+    mem_limit: 128m
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ca:/data
+    networks:
+      default:
+        ipv4_address: 172.30.95.10
+
+  sender:
+    image: node:25-slim
+    pull_policy: never
+    cpus: 1
+    mem_limit: 280m
+    command: ["sleep", "infinity"]
+    environment:
+      NODE_EXTRA_CA_CERTS: /data/caddy/pki/authorities/local/root.crt
+    volumes:
+      - ca:/data:ro
+      - ./:/recette:ro
+
+  storage:
+    image: chrislusf/seaweedfs:3.85
+    pull_policy: never
+    cpus: 1
+    mem_limit: 384m
+    environment:
+      MEDIA_S3_ACCESS_KEY: demobox-load
+      MEDIA_S3_SECRET_KEY: ${CHARGE_S3_SECRET:-}
+    entrypoint: ["/bin/sh", "/storage-start.sh"]
+    volumes:
+      - ../../../web/docker/storage-start.sh:/storage-start.sh:ro
+      - objects:/data
+
+  smtp-recette:
+    image: axllent/mailpit:v1.27.11
+    pull_policy: never
+    mem_limit: 50m
+
+  worker:
+    profiles: [media]
+    image: web-media-worker:latest
+    pull_policy: never
+    init: true
+    cpus: 2
+    mem_limit: 1080m
+    shm_size: 256m
+    tmpfs:
+      - /work:size=500m,mode=1777
+    environment:
+      PLATFORM_URL: http://app:8080
+      MEDIA_WORKER_TOKEN: ${CHARGE_WORKER_TOKEN:-}
+
+networks:
+  default:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.95.0/24
+
+volumes:
+  sql:
+  ca:
+  objects:

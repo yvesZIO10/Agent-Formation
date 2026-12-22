@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { IconPlayerPause, IconPlayerPlay, IconRefresh } from '@tabler/icons-react';
 import { Button } from '../../ui/button';
+import { VideoFile } from '../../media/VideoFile.jsx';
 import { ModalShell } from '../../ui/dialog';
+import { Slider } from '../../ui/input';
 import { drawSample, sampleFor } from './scenes.mjs';
 import { samplePoster, themePalette } from './palette.mjs';
 
@@ -80,13 +82,13 @@ function AnimatedStudy({ style }) {
                     <Symbol size={16} stroke={1.5} aria-hidden="true" />
                     {playing ? 'Pause' : ended ? 'Rejouer' : 'Lire'}
                 </Button>
-                <input type="range" min="0" max={DURATION} step="10" value={at} disabled={!colors}
-                    className="min-w-0 flex-1 accent-[var(--ds-fill-primary)]"
+                <Slider max={DURATION} step="10" value={at} disabled={!colors}
+                    className="min-w-0 flex-1"
                     aria-label="Position de l’animation" aria-valuetext={seconds + ' secondes sur 5'}
                     onChange={event => { setPlaying(false); seek(event.currentTarget.valueAsNumber); }} />
-                <span className="text-xs tabular-nums text-label-2">{seconds} / 5 s</span>
+                <span className="text-xs tabular-nums text-[var(--ds-text-secondary)]">{seconds} / 5 s</span>
             </div>
-            <p className="text-sm text-label-2">{sample.description}</p>
+            <p className="text-sm text-[var(--ds-text-secondary)]">{sample.description}</p>
         </div>
     );
 }
@@ -99,12 +101,11 @@ export default function StylePreview({ style, excerpt, onClose, onChoose }) {
             description={real ? 'Extrait d’un film de cet espace · jusqu’à 6 s'
                 : style.own ? 'Animation indicative inspirée du style de base · 5 s'
                     : 'Exemple animé du mouvement · 5 s · sans génération de film'}>
-            {failed && <p role="status" className="mb-3 text-sm text-label-2">L’extrait est indisponible. Voici un exemple animé.</p>}
+            {failed && <p role="status" className="mb-3 text-sm text-[var(--ds-text-secondary)]">L’extrait est indisponible. Voici un exemple animé.</p>}
             {real ? (
-                <video controls autoPlay={!reducedMotion().matches} muted playsInline aria-label={'Extrait · ' + style.name}
-                    className="aspect-video w-full rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-2)]"
+                <VideoFile autoPlay={!reducedMotion().matches} muted ratio={16 / 9} aria-label={'Extrait · ' + style.name}
                     src={excerpt + '#t=0,6'} onError={() => setFailed(true)}
-                    onPlay={event => {
+                    onPlaying={event => {
                         if (event.currentTarget.currentTime >= 6) event.currentTarget.currentTime = 0;
                     }}
                     onTimeUpdate={event => {

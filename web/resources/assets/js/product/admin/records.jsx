@@ -60,7 +60,7 @@ const Section = ({ title, description, action, children, className }) => (
             <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                     {title && <h2 className="font-semibold">{title}</h2>}
-                    {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
+                    {description && <p className="mt-0.5 text-xs text-[var(--ds-text-secondary)]">{description}</p>}
                 </div>
                 {action}
             </div>
@@ -73,23 +73,23 @@ const Facts = ({ items }) => (
     <dl className="grid gap-4 sm:grid-cols-2">
         {items.filter(Boolean).map(([label, value]) => (
             <div key={label} className="min-w-0">
-                <dt className="text-sm text-muted-foreground">{label}</dt>
+                <dt className="text-sm text-[var(--ds-text-secondary)]">{label}</dt>
                 <dd className="mt-0.5 truncate text-sm font-medium">{value ?? '—'}</dd>
             </div>
         ))}
     </dl>
 );
 
-const Id = ({ id }) => <p className="font-mono text-xs text-label-3">{id}</p>;
+const Id = ({ id }) => <p className="font-mono text-xs text-[var(--ds-text-muted)]">{id}</p>;
 
 const Status = ({ status, labels }) => <Badge variant={statusVariant(status)}>{labels[status] || status}</Badge>;
 
 /** A switch with its label, on a soft background, as the settings of the product. */
 const Toggle = ({ label, hint, checked, onChange, disabled }) => (
-    <div className="flex items-center justify-between gap-4 rounded-lg bg-fill-1 p-3">
+    <div className="flex items-center justify-between gap-4 rounded-lg bg-[var(--ds-fill-ghost-hover)] p-3">
         <div>
             <p className="text-sm font-medium">{label}</p>
-            {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+            {hint && <p className="text-xs text-[var(--ds-text-secondary)]">{hint}</p>}
         </div>
         <Switch checked={checked} onCheckedChange={onChange} disabled={disabled} aria-label={label} />
     </div>
@@ -99,7 +99,7 @@ const Choice = ({ id, label, hint, ...props }) => (
     <div className="grid content-start gap-1.5">
         <Label htmlFor={id}>{label}</Label>
         <Select id={id} {...props} />
-        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+        {hint && <p className="text-xs text-[var(--ds-text-secondary)]">{hint}</p>}
     </div>
 );
 
@@ -121,11 +121,11 @@ function LatestOrders({ query, title = __('Latest orders') }) {
     }
     return (
         <Section title={title} action={<Button asChild variant="ghost" size="sm"><Link to={`/admin/orders?${query}`}>{__('See all')}</Link></Button>}>
-            <ul className="-mx-5 divide-y divide-border sm:-mx-6">
+            <ul className="-mx-5 divide-y divide-[var(--ds-border)] sm:-mx-6">
                 {data.data.map((order) => (
                     <li key={order.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-sm sm:flex-nowrap sm:px-6">
                         <Link to={`/admin/orders/${order.id}`} className="min-w-0 flex-1 truncate hover:underline">{order.workspace?.name || order.plan?.title || '—'}</Link>
-                        <span className="hidden text-muted-foreground sm:inline">{dateOf(order.created_at)}</span>
+                        <span className="hidden text-[var(--ds-text-secondary)] sm:inline">{dateOf(order.created_at)}</span>
                         <span className="shrink-0 tabular-nums">{price(order.total, order.currency?.code || currencyCode())}</span>
                         <Status status={order.status} labels={orderStatusLabels()} />
                     </li>
@@ -187,7 +187,7 @@ function UserForm({ user }) {
             {user && (
                 <Section>
                     <div className="flex items-center gap-3">
-                        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+                        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--ds-brand)] text-sm font-semibold text-[var(--ds-on-brand)]">
                             {`${user.first_name?.[0] ?? ''}${user.last_name?.[0] ?? ''}`.toUpperCase()}
                         </span>
                         <div className="min-w-0">
@@ -196,7 +196,7 @@ function UserForm({ user }) {
                                 {user.role === 1 && <Badge>{__('Platform administrator')}</Badge>}
                                 {user.is_email_verified ? <Badge variant="success">{__('Confirmed')}</Badge> : <Badge variant="warning">{__('E-mail not confirmed')}</Badge>}
                             </p>
-                            <p className="truncate text-sm text-muted-foreground">
+                            <p className="truncate text-sm text-[var(--ds-text-secondary)]">
                                 {__('First seen')} {dateOf(user.created_at)}
                                 {user.country && ` · ${user.city_name ? `${user.city_name}, ` : ''}${user.country.name}`}
                             </p>
@@ -247,7 +247,7 @@ function UserForm({ user }) {
                     <ul className="grid gap-2 sm:grid-cols-2">
                         {workspaces.map((ws) => (
                             <li key={ws.id}>
-                                <Link to={`/admin/workspaces/${ws.id}`} className="flex items-center justify-between gap-2 rounded-lg border border-stroke p-3 text-sm hover:bg-fill-1">
+                                <Link to={`/admin/workspaces/${ws.id}`} className="flex items-center justify-between gap-2 rounded-lg border border-[var(--ds-border)] p-3 text-sm hover:bg-[var(--ds-fill-ghost-hover)]">
                                     <span className="truncate font-medium">{ws.name}</span>
                                     <Badge variant="outline">{ws.owner ? __('Owner') : __('Member')}</Badge>
                                 </Link>
@@ -382,7 +382,7 @@ function Kind({ company, onDone }) {
                     )
                     : <Button variant="outline" className="shrink-0 whitespace-nowrap" disabled={unchanged} onClick={() => save().catch((error) => toast.error(humanError(error)))}>{label}</Button>}
             </div>
-            <p className="text-xs text-muted-foreground">{__('Only a shared company can use Microsoft 365 and SharePoint.')}</p>
+            <p className="text-xs text-[var(--ds-text-secondary)]">{__('Only a shared company can use Microsoft 365 and SharePoint.')}</p>
         </div>
     );
 }
@@ -430,7 +430,7 @@ function AssignPlan({ company, onDone }) {
 
 function SubscriptionSummary({ subscription }) {
     if (!subscription) {
-        return <p className="text-sm text-muted-foreground">{__('This company has no subscription.')}</p>;
+        return <p className="text-sm text-[var(--ds-text-secondary)]">{__('This company has no subscription.')}</p>;
     }
     const plan = subscription.plan;
     return (
@@ -755,7 +755,7 @@ function PlanForm({ plan, duplicate }) {
                             <label
                                 key={item.key}
                                 data-testid={`plan-toggle-${item.key}`}
-                                className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-separator bg-surface px-3.5 py-2.5 text-sm transition-colors hover:bg-fill-1/40"
+                                className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-[var(--ds-border-strong)] bg-[var(--ds-surface-1)] px-3.5 py-2.5 text-sm transition-colors hover:bg-[var(--ds-fill-ghost-hover)]/40"
                             >
                                 <span className="min-w-0">
                                     <span className="flex flex-wrap items-center gap-1.5 font-medium">
@@ -768,7 +768,7 @@ function PlanForm({ plan, duplicate }) {
                                             </Badge>
                                         )}
                                     </span>
-                                    <span className="mt-0.5 block text-xs text-muted-foreground">{item.hint}</span>
+                                    <span className="mt-0.5 block text-xs text-[var(--ds-text-secondary)]">{item.hint}</span>
                                 </span>
                                 <Switch
                                     checked={checked}
@@ -808,8 +808,8 @@ function PlanForm({ plan, duplicate }) {
                             />
                             <div className="grid min-w-0 content-start gap-1.5">
                                 <Label htmlFor="is_featured">{__('Featured')}</Label>
-                                <label className="flex min-h-9 min-w-0 cursor-pointer items-center justify-between gap-3 rounded-md border border-separator bg-surface px-3 py-1.5 text-sm">
-                                    <span className="text-label-2">{__('On the page of plans')}</span>
+                                <label className="flex min-h-9 min-w-0 cursor-pointer items-center justify-between gap-3 rounded-md border border-[var(--ds-border-strong)] bg-[var(--ds-surface-1)] px-3 py-1.5 text-sm">
+                                    <span className="text-[var(--ds-text-secondary)]">{__('On the page of plans')}</span>
                                     <Switch id="is_featured" className="shrink-0" checked={model.is_featured} onCheckedChange={(is_featured) => setModel({ ...model, is_featured })} />
                                 </label>
                             </div>
@@ -827,7 +827,7 @@ function PlanForm({ plan, duplicate }) {
                             <div className="grid gap-1.5 sm:col-span-2">
                                 <Label htmlFor="features">{__('What the plan includes')}</Label>
                                 <Textarea id="features" rows={3} value={model.features} onChange={set('features')} placeholder={__('Support by e-mail, -Dedicated account manager')} />
-                                <p className="text-xs text-muted-foreground">{__('Separated by commas. A dash before a line shows it as not included.')}</p>
+                                <p className="text-xs text-[var(--ds-text-secondary)]">{__('Separated by commas. A dash before a line shows it as not included.')}</p>
                             </div>
                         </div>
                     </Section>
@@ -870,9 +870,9 @@ function PlanForm({ plan, duplicate }) {
                                     required
                                     value={model.price}
                                     onChange={set('price')}
-                                    className="h-9 w-full rounded-md border border-separator bg-surface px-3 text-sm tabular-nums focus:outline-none focus-visible:border-label-3"
+                                    className="h-9 w-full rounded-md border border-[var(--ds-border-strong)] bg-[var(--ds-surface-1)] px-3 text-sm tabular-nums focus:outline-none focus-visible:border-[var(--ds-text-muted)]"
                                 />
-                                <p className="text-xs text-muted-foreground">{model.price !== '' && price(toMinor(model.price, code), code)} {pack ? __('Paid once by the owner.') : __('The owner, the admins and the creators.')}</p>
+                                <p className="text-xs text-[var(--ds-text-secondary)]">{model.price !== '' && price(toMinor(model.price, code), code)} {pack ? __('Paid once by the owner.') : __('The owner, the admins and the creators.')}</p>
                             </div>
                             {!pack && <div className="grid gap-1.5">
                                 <Label htmlFor="learner_seat_price">{__('Price per Learner seat')} ({code})</Label>
@@ -882,9 +882,9 @@ function PlanForm({ plan, duplicate }) {
                                     required
                                     value={model.learner_seat_price}
                                     onChange={set('learner_seat_price')}
-                                    className="h-9 w-full rounded-md border border-separator bg-surface px-3 text-sm tabular-nums focus:outline-none focus-visible:border-label-3"
+                                    className="h-9 w-full rounded-md border border-[var(--ds-border-strong)] bg-[var(--ds-surface-1)] px-3 text-sm tabular-nums focus:outline-none focus-visible:border-[var(--ds-text-muted)]"
                                 />
-                                <p className="text-xs text-muted-foreground">{model.learner_seat_price !== '' && price(toMinor(model.learner_seat_price, code), code)} {__('The employees who follow the tutorials.')}</p>
+                                <p className="text-xs text-[var(--ds-text-secondary)]">{model.learner_seat_price !== '' && price(toMinor(model.learner_seat_price, code), code)} {__('The employees who follow the tutorials.')}</p>
                             </div>}
                             {!pack && <Field label={__('Member limit')} name="member_cap" type="number" min={0} step={1} value={model.member_cap} onChange={set('member_cap')} error={submission.error} placeholder={__('Unlimited')} hint={__('The seats one can buy, the owner aside: 149 for 150 seats. Empty for unlimited.')} />}
                             {!pack && <Field label={__('Storage per Creator seat (GB)')} name="storage_cap_gb" type="number" min={0} step="any" value={model.storage_cap_gb} onChange={set('storage_cap_gb')} error={submission.error} placeholder={__('Unlimited')} hint={__('Pooled for the company. Empty for unlimited.')} />}
@@ -910,7 +910,7 @@ function PlanForm({ plan, duplicate }) {
                             </div>
                         )}
                     >
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-xs text-[var(--ds-text-secondary)]">
                             {__(':enabled of :total modules and capabilities active on this plan.', { enabled: enabledCount, total: totalCount })}
                         </p>
                     </Section>
@@ -974,12 +974,12 @@ function PlanForm({ plan, duplicate }) {
                             aiModelsLoading && !aiModelsData ? (
                                 <Loading />
                             ) : groupedAiModels.length === 0 ? (
-                                <p className="text-sm text-muted-foreground">{__('No AI model configured yet.')}</p>
+                                <p className="text-sm text-[var(--ds-text-secondary)]">{__('No AI model configured yet.')}</p>
                             ) : (
                                 <div className="grid gap-5">
                                     {groupedAiModels.map(([type, items]) => (
                                         <div key={type} className="grid gap-2">
-                                            <h3 className="text-xs font-semibold uppercase tracking-wide text-label-3">
+                                            <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--ds-text-muted)]">
                                                 {modelTypeLabels()[type] || type}
                                             </h3>
                                             <div className="grid gap-2 sm:grid-cols-2">
@@ -988,14 +988,14 @@ function PlanForm({ plan, duplicate }) {
                                                     return (
                                                         <label
                                                             key={m.id || m.key}
-                                                            className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-separator bg-surface px-3 py-2 text-sm"
+                                                            className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-[var(--ds-border-strong)] bg-[var(--ds-surface-1)] px-3 py-2 text-sm"
                                                         >
                                                             <span className="min-w-0">
                                                                 <span className="flex flex-wrap items-center gap-1.5 font-medium">
                                                                     <span className="truncate">{m.label || m.name}</span>
                                                                     {!m.enabled && <Badge variant="warning">{__('Disabled globally')}</Badge>}
                                                                 </span>
-                                                                <span className="block truncate font-mono text-xs text-muted-foreground">{m.key}</span>
+                                                                <span className="block truncate font-mono text-xs text-[var(--ds-text-secondary)]">{m.key}</span>
                                                             </span>
                                                             <Switch
                                                                 checked={checked}
@@ -1027,7 +1027,7 @@ function PlanForm({ plan, duplicate }) {
                         <Checkbox className="mt-0.5" checked={model.update_snapshots} onChange={(e) => setModel({ ...model, update_snapshots: e.target.checked })} />
                         <span>
                             <span className="block text-sm font-medium">{__('Apply to the current subscriptions')}</span>
-                            <span className="block text-xs text-muted-foreground">{__('The companies already on this plan get its new limits and contents. Their price and billing cycle stay as they are.')}</span>
+                            <span className="block text-xs text-[var(--ds-text-secondary)]">{__('The companies already on this plan get its new limits and contents. Their price and billing cycle stay as they are.')}</span>
                         </span>
                     </label>
                 </Section>
@@ -1101,12 +1101,12 @@ export function SnapshotScreen() {
                                         [__('Storage limit'), unlimited(snapshot.storage_cap_bytes, (b) => __(':count GB', { count: b / GIGABYTE }))],
                                     ]}
                                 />
-                                {snapshot.description && <p className="mt-4 text-sm text-muted-foreground">{snapshot.description}</p>}
+                                {snapshot.description && <p className="mt-4 text-sm text-[var(--ds-text-secondary)]">{snapshot.description}</p>}
                                 {(snapshot.feature_list || []).length > 0 && (
                                     <ul className="mt-4 grid gap-1.5 text-sm">
                                         {snapshot.feature_list.map((f) => (
-                                            <li key={f.title} className={`flex items-center gap-2 ${f.is_included ? '' : 'text-muted-foreground line-through'}`}>
-                                                {f.is_included ? <Check className="size-4 text-success" aria-hidden /> : <X className="size-4" aria-hidden />}{f.title}
+                                            <li key={f.title} className={`flex items-center gap-2 ${f.is_included ? '' : 'text-[var(--ds-text-secondary)] line-through'}`}>
+                                                {f.is_included ? <Check className="size-4 text-[var(--ds-green)]" aria-hidden /> : <X className="size-4" aria-hidden />}{f.title}
                                             </li>
                                         ))}
                                     </ul>
@@ -1124,15 +1124,15 @@ export function SnapshotScreen() {
                                             );
                                         })}
                                     </div>
-                                    <dl className="mt-4 grid gap-3 border-t border-hairline pt-4 sm:grid-cols-2">
+                                    <dl className="mt-4 grid gap-3 border-t border-[var(--ds-border-divider)] pt-4 sm:grid-cols-2">
                                         {planQuotaList().map((q) => (
                                             <div key={q.key} className="min-w-0">
-                                                <dt className="text-xs text-muted-foreground">{q.label}</dt>
+                                                <dt className="text-xs text-[var(--ds-text-secondary)]">{q.label}</dt>
                                                 <dd className="text-sm font-medium">{unlimited(snapshot.config?.quotas?.[q.key])}</dd>
                                             </div>
                                         ))}
                                         <div className="min-w-0">
-                                            <dt className="text-xs text-muted-foreground">{__('AI Models')}</dt>
+                                            <dt className="text-xs text-[var(--ds-text-secondary)]">{__('AI Models')}</dt>
                                             <dd className="text-sm font-medium">
                                                 {snapshot.config?.models === null
                                                     ? __('All active platform models')
@@ -1212,7 +1212,7 @@ export function SubscriptionScreen() {
                                                 ]}
                                             />
                                         )
-                                        : <p className="text-sm text-muted-foreground">{__('Given without any charge')}</p>}
+                                        : <p className="text-sm text-[var(--ds-text-secondary)]">{__('Given without any charge')}</p>}
                                 </Section>
                             </div>
                         </>
@@ -1350,7 +1350,7 @@ function CouponForm({ coupon }) {
                     <div className="grid gap-1.5">
                         <Label htmlFor="code">{__('Code')}</Label>
                         <div className="flex gap-2">
-                            <input id="code" value={model.code} readOnly className="h-9 min-w-0 flex-1 rounded-md border border-separator bg-fill-1 px-3 font-mono text-sm" />
+                            <input id="code" value={model.code} readOnly className="h-9 min-w-0 flex-1 rounded-md border border-[var(--ds-border-strong)] bg-[var(--ds-fill-ghost-hover)] px-3 font-mono text-sm" />
                             {coupon
                                 ? <Button type="button" variant="outline" size="icon" aria-label={__('Copy the code')} onClick={() => navigator.clipboard.writeText(model.code).then(() => toast.success(__('Code copied.')))}><Copy /></Button>
                                 : <Button type="button" variant="outline" size="icon" aria-label={__('Another code')} onClick={() => setModel({ ...model, code: newCode() })}><RefreshCw /></Button>}
@@ -1373,7 +1373,7 @@ function CouponForm({ coupon }) {
                             disabled={Boolean(coupon)}
                             value={model.amount}
                             onChange={set('amount')}
-                            className="h-9 w-full rounded-md border border-separator bg-surface px-3 text-sm tabular-nums focus:outline-none focus-visible:border-label-3 disabled:bg-fill-1 disabled:opacity-60"
+                            className="h-9 w-full rounded-md border border-[var(--ds-border-strong)] bg-[var(--ds-surface-1)] px-3 text-sm tabular-nums focus:outline-none focus-visible:border-[var(--ds-text-muted)] disabled:bg-[var(--ds-fill-ghost-hover)] disabled:opacity-60"
                         />
                     </div>
                 </div>

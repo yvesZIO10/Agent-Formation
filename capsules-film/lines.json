@@ -1,0 +1,68 @@
+[
+ {
+  "id": "l01",
+  "text": "Pour lundi, il faut une vidéo sur les règles de sécurité.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "Pour lundi, il faut une vidéo sur les règles de sécurité."
+ },
+ {
+  "id": "l02",
+  "text": "D'habitude, c'est un script, un illustrateur, une voix, un monteur, et trois semaines.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+8%",
+  "sub": "D'habitude : un script, un illustrateur, une voix, un monteur… et 3 semaines.",
+  "asr": "D'habitude, c'est un script, un illustrateur, une voix, un monteur et 3 semaines."
+ },
+ {
+  "id": "l03",
+  "text": "Ici, vous décrivez votre message, et vous choisissez un style.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "Ici, vous décrivez votre message, et vous choisissez un style."
+ },
+ {
+  "id": "l04",
+  "text": "L'agent écrit le scénario, scène par scène, déjà dans ce style.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "L'agent écrit le scénario, scène par scène, déjà dans ce style."
+ },
+ {
+  "id": "l05",
+  "text": "Vous validez : il anime, pose la voix, et assemble le film, étape par étape.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "Vous validez : il anime, pose la voix, et assemble le film, étape par étape."
+ },
+ {
+  "id": "l06",
+  "text": "Il peut même y intégrer les écrans de vos tutos filmés.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "Il peut même y intégrer les écrans de vos tutos filmés."
+ },
+ {
+  "id": "l07",
+  "text": "Une retouche ? Il refait seulement ce que vous demandez.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "Une retouche ? Il refait seulement ce que vous demandez."
+ },
+ {
+  "id": "l08",
+  "text": "Capsules.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+0%",
+  "sub": "",
+  "asr": "Capsules."
+ },
+ {
+  "id": "l09",
+  "text": "Et vos messages prennent vie, à votre image.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+2%",
+  "sub": "",
+  "asr": "Et vos messages prennent vie à votre image."
+ }
+]

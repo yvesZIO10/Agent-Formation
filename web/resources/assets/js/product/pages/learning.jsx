@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { IconArrowRight as ArrowRight, IconSchool as GraduationCap, IconPlayerPlay as Play, IconRoute as PathIcon } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
-import { EmptyState, LoadError, Loading } from '../common';
+import { EmptyState, LoadError, Loading, NextStep } from '../common';
 import { api, useResource } from '../lib';
 import { useSession } from '../shell';
 import { ArtifactCard, ArtifactSubToolbar } from '../ui/artifact-card';
@@ -88,6 +88,7 @@ function Grid({ courses, resume = false }) {
 /** On the home page, for everyone (lot 6, palier 2): pick up the last course, the ones in progress, what is new. */
 export function LearningHome({ quiet = false }) {
     const { data, error, loading, reload, going, todo, done, fresh } = useMine();
+    const { workspace, hasFeature } = useSession();
     if (loading && !data) {
         return <Loading />;
     }
@@ -98,7 +99,7 @@ export function LearningHome({ quiet = false }) {
     if (!last && fresh.length === 0 && todo.length === 0 && done.length === 0) {
         // Nothing to learn yet: who manages has the setup to look at, who learns is told what comes.
         return quiet ? null : (
-            <EmptyState icon={GraduationCap} title={__('No course yet')}>
+            <EmptyState icon={GraduationCap} title={__('No course yet')} action={hasFeature('learner_assistant') && !workspace?.is_personal && <NextStep to="/app/assistant" variant="outline">Poser une question à l’assistant</NextStep>}>
                 {__('The courses your company publishes appear here.')}
             </EmptyState>
         );
@@ -120,13 +121,13 @@ export function LearningHome({ quiet = false }) {
                     style={{ boxShadow: 'var(--ds-shadow-card-flat)' }}
                     data-testid="resume"
                 >
-                    <div className="relative aspect-video overflow-hidden rounded-[var(--ds-radius-tile)] border border-hairline bg-gradient-to-br from-fill-1 to-fill-2">
+                    <div className="relative aspect-video overflow-hidden rounded-[var(--ds-radius-tile)] border border-[var(--ds-border-divider)] bg-gradient-to-br from-[var(--ds-fill-ghost-hover)] to-[var(--ds-fill-nav-active)]">
                         {last.poster_url
                             ? <img src={last.poster_url} alt="" className="size-full object-cover" />
-                            : <GraduationCap className="absolute inset-0 m-auto size-8 text-label-3" aria-hidden />}
+                            : <GraduationCap className="absolute inset-0 m-auto size-8 text-[var(--ds-text-muted)]" aria-hidden />}
                     </div>
                     <div className="grid content-center gap-2">
-                        <p className="text-xs font-medium text-label-3">{__('Pick up where you left off')}</p>
+                        <p className="text-xs font-medium text-[var(--ds-text-muted)]">{__('Pick up where you left off')}</p>
                         <h2 className="text-lg font-semibold leading-snug">{last.title}</h2>
                         <Progress done={last.done} total={last.lessons_count} />
                         <div className="pt-1">
@@ -183,7 +184,7 @@ export function MyCourses() {
             <div className="grid gap-3">
                 <h1
                     style={{ fontFamily: 'var(--font-editorial)' }}
-                    className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
+                    className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-[var(--ds-text-primary)]"
                 >
                     {__('My courses')}
                 </h1>
@@ -202,7 +203,7 @@ export function MyCourses() {
                 <div role="tabpanel" data-testid={`my-courses-${tab}`}>
                     {shown.courses.length === 0
                         ? (
-                            <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">
+                            <div className="rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-6 py-14 text-center text-sm text-[var(--ds-text-muted)]">
                                 {shown.empty}
                             </div>
                         )

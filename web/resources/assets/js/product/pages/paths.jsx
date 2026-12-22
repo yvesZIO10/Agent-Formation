@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { IconArrowDown as ArrowDown, IconArrowLeft as ArrowLeft, IconArrowUp as ArrowUp, IconCircleCheck as CheckCircle2, IconSchool as GraduationCap, IconLock as Lock, IconPencil as Pencil, IconPlayerPlay as Play, IconPlus as Plus, IconRoute as PathIcon, IconTrash as Trash2 } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader, useListTools } from '../common';
+import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader, useListTools, NextStep } from '../common';
 import { TintBadge } from '../components/ui';
 import { MenuDivider, MenuPanel, MenuRowItem } from '../components/ui/Overlays';
 import { api, canSeeTeams, cn, humanError, useResource, useSubmit } from '../lib';
@@ -11,7 +11,6 @@ import { useSession } from '../shell';
 import { ArtifactCard, ArtifactSubToolbar } from '../ui/artifact-card';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
-import { IconButton } from '../ui/icon-button';
 import { Label, Textarea } from '../ui/input';
 import { Badge, badgeLink } from '../ui/misc';
 import { Select } from '../ui/select';
@@ -27,7 +26,7 @@ const pathContents = (path) => {
     return path.duration_ms ? `${courses} · ${duration(path.duration_ms)}` : courses;
 };
 
-function CreatePath({ base }) {
+function CreatePath({ base, trigger = null }) {
     const [open, setOpen] = useState(false);
     const navigate = useNavigate();
     const submission = useSubmit(async ({ title }) => {
@@ -37,15 +36,7 @@ function CreatePath({ base }) {
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <IconButton
-                size="xs"
-                label={__('New path')}
-                tooltip="bottom"
-                onClick={() => setOpen(true)}
-                className="bg-[var(--ds-fill-primary)] text-[var(--ds-text-on-primary)] hover:bg-[var(--ds-fill-primary-hover)] hover:text-[var(--ds-text-on-primary)]"
-            >
-                <Plus stroke={1.5} />
-            </IconButton>
+            {trigger ? trigger(() => setOpen(true)) : <Button onClick={() => setOpen(true)}><Plus />{__('New path')}</Button>}
             <DialogContent title={__('New path')} description={__('Give it a title. You then choose its courses, in their order.')}>
                 <form className="grid gap-4" onSubmit={submission.submit}>
                     <FormError submission={submission} fields={['title']} />
@@ -98,11 +89,11 @@ export function Paths() {
     const paths = list.apply(allPaths.filter((p) => shown === 'all' || p.status === shown));
 
     return (
-        <div className="mx-auto grid w-full max-w-[1000px] min-w-0 grid-cols-1 gap-6 pb-10">
+        <div className="grid w-full min-w-0 grid-cols-1 gap-6 pb-10">
             <div className="grid min-w-0 grid-cols-1 gap-3">
                 <h1
                     style={{ fontFamily: 'var(--font-editorial)' }}
-                    className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
+                    className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-[var(--ds-text-primary)]"
                 >
                     {__('Paths')}
                 </h1>
@@ -119,13 +110,22 @@ export function Paths() {
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {data && allPaths.length === 0 && (
-                <EmptyState icon={PathIcon} title={__('No path yet')}>
+                <EmptyState
+                    icon={PathIcon}
+                    title={__('No path yet')}
+                    action={(
+                        <div className="flex flex-wrap justify-center gap-2">
+                            <NextStep draft="Prépare un parcours avec nos formations publiées, pour : ">Créer un parcours avec l’agent</NextStep>
+                            <CreatePath base={base} trigger={(open) => <Button variant="outline" onClick={open}>{__('Set up manually')}</Button>} />
+                        </div>
+                    )}
+                >
                     {__('A path puts published courses in an order: the first steps of a newcomer, a whole software.')}
                 </EmptyState>
             )}
             {allPaths.length > 0 && (
                 paths.length === 0 ? (
-                    <div className="rounded-[var(--ds-radius-card)] border border-dashed border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-6 py-14 text-center text-sm text-[var(--ds-text-muted)]">
+                    <div className="rounded-[var(--ds-radius-card)] border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-6 py-14 text-center text-sm text-[var(--ds-text-muted)]">
                         {list.searching ? 'Aucun résultat pour cette recherche.' : __('No path yet')}
                     </div>
                 ) : (
@@ -273,7 +273,7 @@ export function PathBuilder() {
                         <TintBadge tone="neutral">{__('Path version :n', { n: current.version_number })}</TintBadge>
                     )}
                 </div>
-                <p className="max-w-2xl text-sm text-label-2" data-testid="path-version-policy">
+                <p className="max-w-2xl text-sm text-[var(--ds-text-secondary)]" data-testid="path-version-policy">
                     {__('After enrollment, learners keep their original course list and order. Changes apply to new enrollments.')}
                 </p>
             </header>
@@ -331,7 +331,7 @@ export function PathBuilder() {
 
             <section className="grid max-w-2xl gap-3">
                 <h2 className="font-sans text-base font-semibold">{__('Publication')}</h2>
-                <p className="text-sm text-muted-foreground">
+                <p className="text-sm text-[var(--ds-text-secondary)]">
                     {current.status === 'published'
                         ? __('This path is published: your employees find it in their catalogue.')
                         : __('A path is published once each of its courses is.')}
@@ -355,7 +355,7 @@ export function PathBuilder() {
                                     onConfirm={() => state('published', __('Path published.'))}
                                 />
                                 <ConfirmDialog
-                                    trigger={<Button variant="outline" className="text-destructive">{__('Delete the path')}</Button>}
+                                    trigger={<Button variant="outline" className="text-[var(--ds-danger)]">{__('Delete the path')}</Button>}
                                     title={__('Delete :name?', { name: current.title })}
                                     description={__('Its courses stay, and so does what your employees learnt on them.')}
                                     confirm={__('Delete')}
@@ -427,10 +427,10 @@ export function LearnPath() {
         <div className="grid gap-6" data-testid="learn-path">
             <Link to="/app/catalogue" className={cn(badgeLink, 'justify-self-start')}><ArrowLeft className="size-3" />{__('Catalogue')}</Link>
             <header className="grid gap-2">
-                <p className="text-xs font-medium text-label-3">{__('Path')}</p>
+                <p className="text-xs font-medium text-[var(--ds-text-muted)]">{__('Path')}</p>
                 <h1 className="text-2xl font-semibold tracking-tight">{path.title}</h1>
-                {path.description && <p className="max-w-2xl whitespace-pre-line text-sm text-label-2">{path.description}</p>}
-                <div className="flex flex-wrap items-center gap-3 text-sm text-label-2">
+                {path.description && <p className="max-w-2xl whitespace-pre-line text-sm text-[var(--ds-text-secondary)]">{path.description}</p>}
+                <div className="flex flex-wrap items-center gap-3 text-sm text-[var(--ds-text-secondary)]">
                     <span>{pathContents(path)}</span>
                     {path.ordered && <Badge variant="outline">{__('In order')}</Badge>}
                     {path.pinned && (
@@ -438,7 +438,7 @@ export function LearnPath() {
                     )}
                 </div>
                 {path.unavailable_count > 0 && (
-                    <p className="max-w-2xl text-sm text-label-2" role="status">
+                    <p className="max-w-2xl text-sm text-[var(--ds-text-secondary)]" role="status">
                         {__('Part of your original path is unavailable. Your progress is saved. Contact the training team.')}
                     </p>
                 )}
@@ -480,7 +480,7 @@ export function LearnPath() {
                     );
                 })}
             </ol>
-            {path.courses.length === 0 && !path.unavailable_count && <EmptyState icon={GraduationCap} title={__('Nothing to follow yet')}>{__('The courses of this path are not open to you.')}</EmptyState>}
+            {path.courses.length === 0 && !path.unavailable_count && <EmptyState icon={GraduationCap} title={__('Nothing to follow yet')} action={<NextStep to="/app/catalogue" variant="outline">Voir le catalogue</NextStep>}>{__('The courses of this path are not open to you.')}</EmptyState>}
         </div>
     );
 }

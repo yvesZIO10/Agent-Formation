@@ -26,6 +26,8 @@ use Conversation\Infrastructure\ClaudeStreamReader;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Container\Attributes\Inject;
+use Learning\Application\ComposioConnector;
+use Learning\Application\ComposioToolCurator;
 use Presentation\Resources\Api\ConversationResource;
 use RuntimeException;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
@@ -407,7 +409,7 @@ class ConversationTurns
                 $this->events->append($conversation, 'message', ['message_id' => (string) $message->getId()]);
 
                 $reader = $this->answer($conversation, $message);
-                $message->finish($reader->blocks(), MessageStatus::COMPLETE, $this->model($conversation)->getModelKey(), $reader->inputTokens(), $reader->outputTokens());
+                $message->finish($reader->blocks(), $reader->stopReason() === 'stopped' ? MessageStatus::STOPPED : MessageStatus::COMPLETE, $this->model($conversation)->getModelKey(), $reader->inputTokens(), $reader->outputTokens());
                 $this->em->flush();
 
                 if ($reader->stopReason() === 'stopped') {
@@ -431,7 +433,9 @@ class ConversationTurns
                     $this->finish($conversation, 'complete');
                     return;
                 }
-                if ($this->tools($conversation, $user, $message)) {
+                $waits = $this->tools($conversation, $user, $message);
+                $message->ended();
+                if ($waits) {
                     $message->markStatus(MessageStatus::WAITING);
                     $this->em->flush();
                     $this->finish($conversation, 'waiting');
@@ -444,6 +448,7 @@ class ConversationTurns
             throw new RuntimeException('Trop d\'outils appelés dans un seul tour.');
         } catch (Throwable $e) {
             $message?->markStatus(MessageStatus::FAILED);
+            $message?->ended();
             $this->em->flush();
             $this->events->append($conversation, 'error', ['message' => $this->readable($e)] + ($e instanceof InsufficientCreditsException ? ['code' => $e->member ? 'member_credits_exhausted' : 'credits_exhausted'] : []));
             $this->finish($conversation, 'failed');
@@ -817,7 +822,7 @@ class ConversationTurns
         }
         $entries = [];
         foreach ($this->messages($conversation) as $message) {
-            if ($message->getRole() === MessageRole::ASSISTANT && !in_array($message->getStatus(), [MessageStatus::COMPLETE, MessageStatus::WAITING], true)) {
+            if ($message->getRole() === MessageRole::ASSISTANT && !in_array($message->getStatus(), [MessageStatus::COMPLETE, MessageStatus::WAITING, MessageStatus::STOPPED], true)) {
                 continue;
             }
             $role = $message->getRole()->value;
@@ -1747,6 +1752,15 @@ class ConversationTurns
         ];
         if ($call->getName() === 'call_app_api') {
             $view['api_action'] = AppApiPolicy::describeFromInput($call->getConversation(), $call->getInput());
+        }
+        if ($call->getName() === 'use_connected_tool') {
+            // The names a person reads: « Gmail », « Envoyer un e-mail », never the slugs.
+            $input = $call->getInput();
+            $toolkit = is_string($input['toolkit'] ?? null) ? strtolower(trim($input['toolkit'])) : '';
+            $view['connected_action'] = [
+                'app' => ComposioConnector::TOOLKITS[$toolkit]['name'] ?? ucfirst(str_replace(['_', '-'], ' ', $toolkit)),
+                'label' => ComposioToolCurator::frenchLabel(is_string($input['tool'] ?? null) ? $input['tool'] : '', '', $toolkit),
+            ];
         }
         if ($call->isPending() && $this->creditEstimator !== null) {
             $estimateInput = $this->enrichToolEstimateInput($call->getConversation(), $call->getName(), $call->getInput());

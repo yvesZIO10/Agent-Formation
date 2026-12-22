@@ -16,7 +16,7 @@ import { Select } from '../ui/select';
 const Section = ({ title, description, children }) => (
     <Card className="min-w-0 p-5 sm:p-6">
         <h2 className="text-lg font-semibold">{title}</h2>
-        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+        {description && <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">{description}</p>}
         <div className="mt-4 min-w-0">{children}</div>
     </Card>
 );
@@ -170,14 +170,14 @@ function MySpaces() {
             title={__('Your spaces')}
             description={__('Companies and workspaces you can access with this account.')}
         >
-            <ul className="divide-y divide-hairline rounded-lg border border-hairline">
+            <ul className="divide-y divide-[var(--ds-border-divider)] rounded-lg border border-[var(--ds-border-divider)]">
                 {unique.map((ws) => {
                     const active = ws.id === workspace?.id;
                     return (
                         <li key={ws.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
                             <div className="flex min-w-0 items-center gap-2.5">
-                                <Building2 className="size-4 shrink-0 text-label-2" aria-hidden />
-                                <span className="truncate font-medium text-label-1">{ws.name}</span>
+                                <Building2 className="size-4 shrink-0 text-[var(--ds-text-secondary)]" aria-hidden />
+                                <span className="truncate font-medium text-[var(--ds-text-primary)]">{ws.name}</span>
                                 {ws.is_personal && <Badge variant="outline">{__('Personal')}</Badge>}
                                 {active && <Badge variant="success">{__('Active')}</Badge>}
                             </div>
@@ -382,7 +382,7 @@ function TwoFactorAuth() {
                     {status?.enabled ? (
                         <>
                             <Badge variant="success"><ShieldCheck className="size-3" />Activée</Badge>
-                            <span className="text-muted-foreground">
+                            <span className="text-[var(--ds-text-secondary)]">
                                 {status.recovery_codes_remaining} code(s) de secours disponible(s)
                             </span>
                         </>
@@ -400,7 +400,7 @@ function TwoFactorAuth() {
                                 <p className="font-medium">Conservez ces codes de secours en lieu sûr</p>
                                 <p className="text-xs opacity-90">Ils ne seront plus affichés. Chaque code est à usage unique en cas de perte de votre téléphone.</p>
                             </div>
-                            <div className="grid grid-cols-2 gap-2 rounded-md border border-hairline bg-surface p-3 font-mono text-xs sm:grid-cols-4">
+                            <div className="grid grid-cols-2 gap-2 rounded-md border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] p-3 font-mono text-xs sm:grid-cols-4">
                                 {recoveryCodes.map((code) => (
                                     <span key={code} className="select-all text-center">{code}</span>
                                 ))}
@@ -431,7 +431,7 @@ function TwoFactorAuth() {
                 )}
 
                 {setup && (
-                    <form className="grid gap-4 rounded-lg border border-hairline bg-ground p-4" onSubmit={confirmSetup}>
+                    <form className="grid gap-4 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-surface-0)] p-4" onSubmit={confirmSetup}>
                         <div className="grid gap-1.5">
                             <Label>Clé secrète à ajouter dans votre application d’authentification</Label>
                             <div className="flex gap-2">
@@ -446,7 +446,7 @@ function TwoFactorAuth() {
                                     <Copy className="size-4" />
                                 </Button>
                             </div>
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-xs text-[var(--ds-text-secondary)]">
                                 Vous pouvez aussi ouvrir directement le lien d’ajout dans votre application :{' '}
                                 <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" asChild>
                                     <a href={setup.otpauth_uri}>Ajouter dans l’application</a>
@@ -474,7 +474,7 @@ function TwoFactorAuth() {
                 )}
 
                 {status?.enabled && (
-                    <div className="grid gap-4 border-t border-hairline pt-4">
+                    <div className="grid gap-4 border-t border-[var(--ds-border-divider)] pt-4">
                         <form className="grid gap-3 sm:max-w-sm" onSubmit={regenerate}>
                             <p className="text-sm font-medium">Régénérer les codes de secours</p>
                             {user.has_password && (
@@ -508,8 +508,8 @@ function TwoFactorAuth() {
                             </div>
                         </form>
 
-                        <form className="grid gap-3 border-t border-hairline pt-4 sm:max-w-sm" onSubmit={disable}>
-                            <p className="text-sm font-medium text-destructive">Désactiver la double authentification</p>
+                        <form className="grid gap-3 border-t border-[var(--ds-border-divider)] pt-4 sm:max-w-sm" onSubmit={disable}>
+                            <p className="text-sm font-medium text-[var(--ds-danger)]">Désactiver la double authentification</p>
                             {user.has_password && (
                                 <div className="grid gap-1.5">
                                     <Label htmlFor="totp-disable-password">Mot de passe actuel</Label>
@@ -535,7 +535,7 @@ function TwoFactorAuth() {
                                 />
                             </div>
                             <div>
-                                <Button type="submit" variant="outline" className="text-destructive" busy={busy}>
+                                <Button type="submit" variant="outline" className="text-[var(--ds-danger)]" busy={busy}>
                                     Désactiver la 2FA
                                 </Button>
                             </div>
@@ -594,7 +594,7 @@ function PersonalApiKey() {
             <div className="grid gap-3 sm:max-w-xl">
                 {shownKey ? (
                     <div className="flex gap-2">
-                        <input readOnly value={shownKey} className="h-9 min-w-0 flex-1 rounded-md border border-separator bg-fill-1 px-3 font-mono text-xs" />
+                        <input readOnly value={shownKey} className="h-9 min-w-0 flex-1 rounded-md border border-[var(--ds-border-strong)] bg-[var(--ds-fill-ghost-hover)] px-3 font-mono text-xs" />
                         <Button
                             type="button"
                             variant="outline"
@@ -606,7 +606,7 @@ function PersonalApiKey() {
                         </Button>
                     </div>
                 ) : (
-                    <p className="text-sm text-muted-foreground">{__('No personal API key active.')}</p>
+                    <p className="text-sm text-[var(--ds-text-secondary)]">{__('No personal API key active.')}</p>
                 )}
                 <div className="flex flex-wrap gap-2">
                     <Button variant="outline" busy={busy} onClick={generate}>
@@ -615,7 +615,7 @@ function PersonalApiKey() {
                     </Button>
                     {shownKey && (
                         <ConfirmDialog
-                            trigger={<Button variant="ghost" className="text-destructive">{__('Revoke')}</Button>}
+                            trigger={<Button variant="ghost" className="text-[var(--ds-danger)]">{__('Revoke')}</Button>}
                             title={__('Revoke your API key?')}
                             description={__('Any script using this key will immediately stop working.')}
                             confirm={__('Revoke')}
@@ -637,7 +637,7 @@ function DataAndDeletion() {
             <div className="flex flex-col gap-2 sm:flex-row">
                 <Button variant="outline" asChild><a href="/api/account/export" download>{__('Download my data')}</a></Button>
                 <ConfirmDialog
-                    trigger={<Button variant="outline" className="text-destructive">{__('Delete my account')}</Button>}
+                    trigger={<Button variant="outline" className="text-[var(--ds-danger)]">{__('Delete my account')}</Button>}
                     title={__('Delete your account?')}
                     description={__('You will lose access to every company. An owner must first transfer or delete the companies they own.')}
                     confirm={__('Delete my account')}

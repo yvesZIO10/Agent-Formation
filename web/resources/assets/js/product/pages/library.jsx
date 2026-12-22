@@ -1,9 +1,9 @@
 import { Fragment, Suspense, lazy, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { IconArchive as Archive, IconClock as Clock, IconCornerDownRight as CornerDownRight, IconVideo as FileVideo, IconPlayerPlay as Play, IconFolderCog as FolderCog, IconGitCompare as GitCompare, IconSchool as GraduationCap, IconDots as MoreHorizontal, IconLayoutSidebarRight as PanelRight, IconPencil as Pencil, IconPlus as Plus, IconRefresh as RefreshCw, IconRotate as RotateCcw, IconStack2 as Layers, IconSparkles as Sparkles, IconTrash as Trash2 } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader, useListTools } from '../common';
+import { ConfirmDialog, EmptyState, Field, Forbidden, FormError, LoadError, Loading, PageHeader, useListTools, NextStep } from '../common';
 import { MenuPanel, MenuRowItem } from '../components/ui/Overlays';
 import { api, canSeeTeams, cn, humanError, useResource, useSubmit } from '../lib';
 import { useSession } from '../shell';
@@ -68,7 +68,7 @@ function Watch({ item }) {
         <button type="button" onClick={() => setPlaying(true)} aria-label="Lire la vidéo" data-testid="library-play" className="group relative block w-full text-left">
             <Poster item={item} />
             <span className="absolute inset-0 grid place-items-center">
-                <span className="grid size-12 place-items-center rounded-full bg-[var(--ds-surface-glass)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-panel-sm)] backdrop-blur-md transition-opacity duration-[var(--ds-dur-hover)] group-hover:opacity-95">
+                <span className="grid size-12 place-items-center rounded-full bg-[var(--ds-surface-glass)] text-[var(--ds-text-primary)] backdrop-blur-md transition-opacity duration-[var(--ds-dur-hover)] group-hover:opacity-95">
                     <Play className="size-5 translate-x-px fill-current" stroke={1.5} aria-hidden />
                 </span>
             </span>
@@ -84,11 +84,11 @@ function Poster({ item, className }) {
                 ? <img src={item.poster_url} alt="" loading="lazy" className="size-full object-cover" />
                 : <FileVideo className="absolute inset-0 m-auto size-8 text-[var(--ds-text-muted)]" stroke={1.5} aria-hidden />}
             {badge && (
-                <span className={cn('absolute left-1.5 top-1.5 rounded-[var(--ds-radius-xs)] px-2 py-0.5 text-[11px] font-medium backdrop-blur-sm', badge.className)}>
+                <span className={cn('absolute left-1.5 top-1.5 rounded-[var(--ds-radius-xs)] px-2 py-0.5 text-[12px] font-medium backdrop-blur-sm', badge.className)}>
                     {badge.label}
                 </span>
             )}
-            <span className="absolute bottom-1.5 right-1.5 flex items-center gap-1 rounded-[var(--ds-radius-xs)] bg-[var(--ds-surface-glass)] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)] backdrop-blur-md">
+            <span className="absolute bottom-1.5 right-1.5 flex items-center gap-1 rounded-[var(--ds-radius-xs)] bg-[var(--ds-surface-glass)] px-2 py-0.5 text-[12px] font-medium tabular-nums text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)] backdrop-blur-md">
                 <Clock className="size-3" stroke={1.5} aria-hidden />{duration(item.duration_ms)}
             </span>
         </div>
@@ -133,7 +133,7 @@ function SoftwareVersionRow({ software, base, reload }) {
         <li className="grid gap-2.5 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-label-1">{software.name}</span>
+                    <span className="text-sm font-medium text-[var(--ds-text-primary)]">{software.name}</span>
                     {software.outdated_count > 0 && (
                         <Badge variant="warning">
                             {__(':count to update', { count: software.outdated_count })}
@@ -192,9 +192,9 @@ function SoftwareVersionsDialog({ base, software, reload }) {
                 description={__('Declare when a software changes version to detect and re-record only the impacted chapters.')}
             >
                 {software.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">{__('No software tracked yet. File a tutorial first.')}</p>
+                    <p className="text-sm text-[var(--ds-text-secondary)]">{__('No software tracked yet. File a tutorial first.')}</p>
                 ) : (
-                    <ul className="divide-y divide-border rounded-md border border-border">
+                    <ul className="divide-y divide-[var(--ds-border)] rounded-md border border-[var(--ds-border)]">
                         {software.map((s) => (
                             <SoftwareVersionRow key={s.id} software={s} base={base} reload={reload} />
                         ))}
@@ -216,11 +216,11 @@ function CategoryRow({ category, base, reload, child, onAddChild }) {
 
     return (
         <li className={cn('flex items-center gap-2 px-3 py-1.5 text-sm', child && 'pl-8')}>
-            {child && <CornerDownRight className="size-3.5 shrink-0 text-label-3" aria-hidden />}
+            {child && <CornerDownRight className="size-3.5 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />}
             {editing
                 ? (
                     <form className="flex flex-1 gap-2" onSubmit={rename.submit}>
-                        <input name="name" defaultValue={category.name} required maxLength={80} autoFocus aria-label={__('Category name')} className="h-8 min-w-0 flex-1 rounded-md border border-separator bg-surface px-2 text-sm" />
+                        <input name="name" defaultValue={category.name} required maxLength={80} autoFocus aria-label={__('Category name')} className="h-8 min-w-0 flex-1 rounded-md border border-[var(--ds-border-strong)] bg-[var(--ds-surface-1)] px-2 text-sm" />
                         <Button type="submit" size="sm" variant="outline" busy={rename.busy}>{__('Rename')}</Button>
                     </form>
                 )
@@ -241,7 +241,7 @@ function CategoryRow({ category, base, reload, child, onAddChild }) {
                         />
                     </>
                 )}
-            {rename.message && <span className="text-xs text-destructive">{rename.message}</span>}
+            {rename.message && <span className="text-xs text-[var(--ds-danger)]">{rename.message}</span>}
         </li>
     );
 }
@@ -264,7 +264,7 @@ function Categories({ base, categories, reload }) {
             <DialogContent title={__('Categories')} description={__('The headings of your catalogue, on two levels: Accounting, then Invoices.')}>
                 <div className="grid gap-4">
                     {parents.length > 0 && (
-                        <ul className="divide-y divide-border rounded-md border border-border" data-testid="categories">
+                        <ul className="divide-y divide-[var(--ds-border)] rounded-md border border-[var(--ds-border)]" data-testid="categories">
                             {parents.map((one) => (
                                 <Fragment key={one.id}>
                                     <CategoryRow category={one} base={base} reload={reload} onAddChild={() => setUnder(one.id)} />
@@ -359,14 +359,14 @@ function TutorialPanel({ item, base, software, reload, onCompare, onAddToCourse,
             {item.archived && <Badge variant="outline" className="justify-self-start">{__('Archived tutorial')}</Badge>}
 
             {filmed && (
-                <section className="grid gap-2.5 rounded-lg border border-border bg-fill-1/40 p-3.5">
+                <section className="grid gap-2.5 rounded-lg border border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)]/40 p-3.5">
                     <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold uppercase tracking-wide text-label-2">{__('Automatic update')}</span>
+                        <span className="text-xs font-semibold uppercase tracking-wide text-[var(--ds-text-secondary)]">{__('Automatic update')}</span>
                         {item.software_version && <Badge variant="outline">v{item.software_version}</Badge>}
                     </div>
                     {!active && (
                         <>
-                            <p className="text-xs text-label-2">
+                            <p className="text-xs text-[var(--ds-text-secondary)]">
                                 {item.freshness === 'outdated'
                                     ? __('The software moved to a newer version. Check which chapters changed before re-recording.')
                                     : __('Verify whether the software interface changed since this tutorial was filmed.')}
@@ -379,7 +379,7 @@ function TutorialPanel({ item, base, software, reload, onCompare, onAddToCourse,
                     )}
                     {active && active.status === 'diff_ready' && (
                         <>
-                            <p className="text-xs text-label-2">
+                            <p className="text-xs text-[var(--ds-text-secondary)]">
                                 {__('Modified chapters detected: :steps', { steps: active.changed_steps.join(', ') })}
                             </p>
                             <div className="flex flex-wrap gap-2">
@@ -406,7 +406,7 @@ function TutorialPanel({ item, base, software, reload, onCompare, onAddToCourse,
                         </>
                     )}
                     {active && !['diff_ready', 'ready_for_validation'].includes(active.status) && (
-                        <p className="text-xs text-label-2">
+                        <p className="text-xs text-[var(--ds-text-secondary)]">
                             {__('Update in progress on workstation or media worker.')}
                         </p>
                     )}
@@ -437,8 +437,8 @@ function TutorialPanel({ item, base, software, reload, onCompare, onAddToCourse,
                 <Button type="submit" variant="outline" busy={save.busy} className="justify-self-start">{__('Save')}</Button>
             </form>
 
-            <section className="grid gap-3 border-t border-border pt-4">
-                <p className="text-sm text-muted-foreground">
+            <section className="grid gap-3 border-t border-[var(--ds-border)] pt-4">
+                <p className="text-sm text-[var(--ds-text-secondary)]">
                     {item.archived
                         ? __('Archived: it is no longer offered when you build a course.')
                         : __('A tutorial enters a course as a lesson. The course is what you publish.')}
@@ -514,6 +514,15 @@ export function Library() {
     const [page, setPage] = useState(null);
     const [query, setQuery] = useState('');
     const list = useListTools({ text: (one) => `${one.title} ${one.software?.name ?? ''} ${one.category?.name ?? ''}`, placeholder: 'Rechercher un tuto ou un film', testId: 'library-tools' });
+    // From the search of the application: the page opens on the video chosen there.
+    const { state: asked, key: visit } = useLocation();
+    useEffect(() => {
+        if (asked?.open) {
+            list.setQuery(asked.open.title);
+            setShown('active');
+            (asked.open.video ? setWatching : setSelected)(asked.open.id);
+        }
+    }, [visit]); // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => {
         const timer = setTimeout(() => setQuery(list.query.trim()), 250);
         return () => clearTimeout(timer);
@@ -567,7 +576,7 @@ export function Library() {
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h1
                         style={{ fontFamily: 'var(--font-editorial)' }}
-                        className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
+                        className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-[var(--ds-text-primary)]"
                     >
                         {__('Library')}
                     </h1>
@@ -592,14 +601,14 @@ export function Library() {
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {data && data.catalogue === 0 && (
-                <EmptyState icon={FileVideo} title={__('No tutorial yet')}>
+                <EmptyState icon={FileVideo} title={__('No tutorial yet')} action={<NextStep mode="tutorial" draft="Fais un tuto vidéo pour montrer comment ">Demander un tuto à l’agent</NextStep>}>
                     {__('A tutorial appears here once its video is ready. Ask for one in a conversation.')}
                 </EmptyState>
             )}
             {data && data.catalogue > 0 && (
                 <>
                     {items.length === 0 ? (
-                        <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">
+                        <div className="rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-6 py-14 text-center text-sm text-[var(--ds-text-muted)]">
                             {list.searching ? 'Aucun résultat pour cette recherche.' : shown === 'updates' ? __('All tutorials are up to date.') : __('No tutorial in this state.')}
                         </div>
                     ) : (
@@ -649,7 +658,7 @@ export function Library() {
                                             )}
                                             bottomRightPill={duration(one.duration_ms)}
                                             topLeftBadge={badge ? (
-                                                <span className={cn('rounded-[var(--ds-radius-xs)] px-2 py-0.5 text-[11px] font-medium backdrop-blur-sm', badge.className)}>
+                                                <span className={cn('rounded-[var(--ds-radius-xs)] px-2 py-0.5 text-[12px] font-medium backdrop-blur-sm', badge.className)}>
                                                     {badge.label}
                                                 </span>
                                             ) : null}
@@ -683,14 +692,14 @@ export function Library() {
                         </nav>
                     )}
                     {shown === 'updates' && validatedReplays.length > 0 && (
-                        <section className="mt-4 grid gap-3 border-t border-hairline pt-6">
-                            <h2 className="text-sm font-medium text-label-1">{__('Recently validated updates')}</h2>
-                            <ul className="divide-y divide-hairline rounded-xl border border-hairline bg-surface">
+                        <section className="mt-4 grid gap-3 border-t border-[var(--ds-border-divider)] pt-6">
+                            <h2 className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Recently validated updates')}</h2>
+                            <ul className="divide-y divide-[var(--ds-border-divider)] rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]">
                                 {validatedReplays.map((r) => (
                                     <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-sm">
                                         <div className="min-w-0">
-                                            <span className="font-medium text-label-1">{r.title}</span>
-                                            <span className="ml-2 text-xs text-label-2">
+                                            <span className="font-medium text-[var(--ds-text-primary)]">{r.title}</span>
+                                            <span className="ml-2 text-xs text-[var(--ds-text-secondary)]">
                                                 {r.target_version ? `v${r.target_version} · ` : ''}
                                                 {__(':count chapter(s) updated', { count: r.changed_steps.length })}
                                             </span>

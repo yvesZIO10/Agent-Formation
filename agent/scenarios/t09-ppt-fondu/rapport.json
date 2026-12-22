@@ -1,0 +1,24 @@
+{
+  "statut": "TERMINÉ",
+  "secondes": 24.3169888,
+  "etapes_brutes": 3,
+  "etapes": 3,
+  "controle_fichier": true,
+  "criteres_refuses": [],
+  "usage": {
+    "entree": 13237,
+    "sortie": 1003,
+    "cache_lu": 17379,
+    "cache_ecrit": 17500,
+    "appels": 5
+  },
+  "usage_juge": {
+    "entree": 13125,
+    "sortie": 988,
+    "cache_lu": 0,
+    "cache_ecrit": 0,
+    "appels": 4
+  },
+  "cout_usd": 0.0855363,
+  "guide": "scenarios\\t09-ppt-fondu\\guide.json"
+}

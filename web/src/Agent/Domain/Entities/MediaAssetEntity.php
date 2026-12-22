@@ -154,6 +154,10 @@ class MediaAssetEntity implements WorkspaceScoped
     #[ORM\Column(name: 'updated_at', type: Types::DATETIME_IMMUTABLE)]
     private DateTimeInterface $updatedAt;
 
+    /** When the work under way was asked: the time the creator sees pass. A new try does not reset it. */
+    #[ORM\Column(name: 'working_since', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeInterface $workingSince = null;
+
     #[ORM\Column(name: 'ready_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?DateTimeInterface $readyAt = null;
 
@@ -171,6 +175,7 @@ class MediaAssetEntity implements WorkspaceScoped
         $this->chapters = $chapters;
         $this->createdAt = new DateTimeImmutable();
         $this->updatedAt = $this->createdAt;
+        $this->workingSince = $this->createdAt;
     }
 
     /**
@@ -247,7 +252,7 @@ class MediaAssetEntity implements WorkspaceScoped
         $this->chapters = [['step' => 1, 'start_ms' => 0, 'end_ms' => $durationMs]];
         $this->status = self::PROCESSING;
         $this->attempts = 0;
-        $this->touch();
+        $this->begin();
     }
 
     /** @param list<array{step:int,start_ms:int,end_ms:int}> $chapters */
@@ -266,7 +271,7 @@ class MediaAssetEntity implements WorkspaceScoped
         $this->montage = self::MONTAGE_PENDING;
         $this->attempts = 0;
         $this->failureReason = null;
-        $this->touch();
+        $this->begin();
     }
 
     public function getId(): Id
@@ -354,7 +359,8 @@ class MediaAssetEntity implements WorkspaceScoped
     {
         $this->montage = self::MONTAGE_PENDING;
         $this->attempts = 0;
-        $this->touch();
+        $this->failureReason = null;
+        $this->begin();
     }
 
     /**
@@ -375,9 +381,10 @@ class MediaAssetEntity implements WorkspaceScoped
     }
 
     /** No montage after the last try: the video stays as it was filmed, without voice. */
-    public function montageFailed(): void
+    public function montageFailed(string $reason): void
     {
         $this->montage = self::MONTAGE_FAILED;
+        $this->failureReason = mb_substr($reason, 0, 500);
         $this->touch();
     }
 
@@ -391,7 +398,7 @@ class MediaAssetEntity implements WorkspaceScoped
     {
         $this->retouch = self::RENDER_PENDING;
         $this->attempts = 0;
-        $this->touch();
+        $this->begin();
     }
 
     /**
@@ -470,7 +477,7 @@ class MediaAssetEntity implements WorkspaceScoped
         if ($this->montage !== self::MONTAGE_PENDING) {
             $this->attempts = 0;
         }
-        $this->touch();
+        $this->begin();
     }
 
     /** @param array<string,mixed> $documents what the rendering made, by kind */
@@ -565,6 +572,11 @@ class MediaAssetEntity implements WorkspaceScoped
         return $this->updatedAt;
     }
 
+    public function getWorkingSince(): ?DateTimeInterface
+    {
+        return $this->workingSince;
+    }
+
     public function getReadyAt(): ?DateTimeInterface
     {
         return $this->readyAt;
@@ -609,7 +621,7 @@ class MediaAssetEntity implements WorkspaceScoped
     {
         $this->status = self::PROCESSING;
         $this->uploadId = null;
-        $this->touch();
+        $this->begin();
     }
 
     /** Taken by the worker; counted, so that a video that keeps failing stops. */
@@ -669,5 +681,12 @@ class MediaAssetEntity implements WorkspaceScoped
     private function touch(): void
     {
         $this->updatedAt = new DateTimeImmutable();
+    }
+
+    /** New work asked for this video. */
+    private function begin(): void
+    {
+        $this->touch();
+        $this->workingSince = $this->updatedAt;
     }
 }

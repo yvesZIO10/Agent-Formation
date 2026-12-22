@@ -235,8 +235,8 @@ export function IdentityProvisioningSection({ base }) {
             <Card className="grid min-w-0 gap-4 p-5 sm:p-6" data-testid="sso-config-card">
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
-                        <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden />
-                        <h2 className="text-base font-semibold text-label-1">{__('Enterprise SSO (Entra ID & Google Workspace)')}</h2>
+                        <ShieldCheck className="size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
+                        <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">{__('Enterprise SSO (Entra ID & Google Workspace)')}</h2>
                     </div>
                     <Badge variant={sso?.enabled ? 'success' : 'neutral'}>
                         {sso?.enabled ? __('Enabled') : __('Disabled')}
@@ -245,18 +245,18 @@ export function IdentityProvisioningSection({ base }) {
 
                 {!sso?.entitled ? (
                     <Alert variant="warning" className="min-w-0" data-testid="sso-upgrade-notice">
-                        <Lock className="size-4 shrink-0 text-warning" aria-hidden />
-                        <p className="min-w-0 flex-1 text-sm text-label-1">
+                        <Lock className="size-4 shrink-0 text-[var(--ds-yellow)]" aria-hidden />
+                        <p className="min-w-0 flex-1 text-sm text-[var(--ds-text-primary)]">
                             {__('Microsoft Entra ID and Google Workspace SSO are included starting with the Pro plan.')}
                         </p>
                     </Alert>
                 ) : (
                     <form onSubmit={saveSso} className="grid min-w-0 gap-4">
-                        <label className="flex items-start gap-3 rounded-lg border border-stroke p-3 text-sm">
+                        <label className="flex items-start gap-3 rounded-lg border border-[var(--ds-border)] p-3 text-sm">
                             <Switch checked={ssoEnabled} onCheckedChange={setSsoEnabled} className="mt-0.5" data-testid="sso-enabled-switch" />
                             <span>
-                                <span className="font-medium text-label-1">{__('Enable SSO for this workspace')}</span>
-                                <span className="block text-xs text-label-3">{__('Allow team members to sign in with their corporate Microsoft Entra ID or Google Workspace account.')}</span>
+                                <span className="font-medium text-[var(--ds-text-primary)]">{__('Enable SSO for this workspace')}</span>
+                                <span className="block text-xs text-[var(--ds-text-muted)]">{__('Allow team members to sign in with their corporate Microsoft Entra ID or Google Workspace account.')}</span>
                             </span>
                         </label>
 
@@ -308,11 +308,11 @@ export function IdentityProvisioningSection({ base }) {
                             </div>
                         </div>
 
-                        <label className="flex items-start gap-3 rounded-lg border border-stroke p-3 text-sm">
+                        <label className="flex items-start gap-3 rounded-lg border border-[var(--ds-border)] p-3 text-sm">
                             <Switch checked={enforceSso} onCheckedChange={setEnforceSso} disabled={!ssoEnabled} className="mt-0.5" />
                             <span>
-                                <span className="font-medium text-label-1">{__('Require SSO sign-in')}</span>
-                                <span className="block text-xs text-label-3">{__('Members with a matching domain sign in exclusively through your identity provider.')}</span>
+                                <span className="font-medium text-[var(--ds-text-primary)]">{__('Require SSO sign-in')}</span>
+                                <span className="block text-xs text-[var(--ds-text-muted)]">{__('Members with a matching domain sign in exclusively through your identity provider.')}</span>
                             </span>
                         </label>
 
@@ -327,8 +327,8 @@ export function IdentityProvisioningSection({ base }) {
             <Card className="grid min-w-0 gap-4 p-5 sm:p-6" data-testid="scim-tokens-card">
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
-                        <KeyRound className="size-4 shrink-0 text-primary" aria-hidden />
-                        <h2 className="text-base font-semibold text-label-1">{__('SCIM 2.0 directory sync')}</h2>
+                        <KeyRound className="size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
+                        <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">{__('SCIM 2.0 directory sync')}</h2>
                     </div>
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                         <Badge variant="neutral" className="max-w-full truncate font-mono text-xs">{scimEndpoint}</Badge>
@@ -338,14 +338,14 @@ export function IdentityProvisioningSection({ base }) {
                         </Button>
                     </div>
                 </div>
-                <p className="text-sm text-label-2">
+                <p className="text-sm text-[var(--ds-text-secondary)]">
                     {__('Automatically synchronize users and groups from Entra ID or Okta. Deactivated members are suspended reversibly without ever erasing compliance history.')}
                 </p>
 
                 {!scim?.entitled ? (
                     <Alert variant="warning" className="min-w-0" data-testid="scim-upgrade-notice">
-                        <Lock className="size-4 shrink-0 text-warning" aria-hidden />
-                        <p className="min-w-0 flex-1 text-sm text-label-1">
+                        <Lock className="size-4 shrink-0 text-[var(--ds-yellow)]" aria-hidden />
+                        <p className="min-w-0 flex-1 text-sm text-[var(--ds-text-primary)]">
                             {__('SCIM 2.0 user and group provisioning is included in the Enterprise plan.')}
                         </p>
                     </Alert>
@@ -353,11 +353,11 @@ export function IdentityProvisioningSection({ base }) {
                     <>
                         {freshToken && (
                             <Alert variant="warning" className="min-w-0" data-testid="scim-fresh-token">
-                                <KeyRound className="size-4 shrink-0 text-warning" aria-hidden />
+                                <KeyRound className="size-4 shrink-0 text-[var(--ds-yellow)]" aria-hidden />
                                 <div className="grid min-w-0 flex-1 gap-2">
-                                    <p className="text-sm font-medium text-label-1">{__('Copy your SCIM bearer token now — it will never be displayed again.')}</p>
+                                    <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Copy your SCIM bearer token now — it will never be displayed again.')}</p>
                                     <div className="flex min-w-0 flex-wrap items-center gap-2">
-                                        <code className="min-w-0 flex-1 break-all rounded bg-fill-1 px-2.5 py-1.5 font-mono text-xs text-label-1">{freshToken}</code>
+                                        <code className="min-w-0 flex-1 break-all rounded bg-[var(--ds-fill-ghost-hover)] px-2.5 py-1.5 font-mono text-xs text-[var(--ds-text-primary)]">{freshToken}</code>
                                         <Button type="button" size="xs" variant="outline" onClick={copyFreshToken}>
                                             {copiedToken ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
                                             {copiedToken ? __('Copied') : __('Copy')}
@@ -387,10 +387,10 @@ export function IdentityProvisioningSection({ base }) {
                         {(Array.isArray(scim?.tokens) ? scim.tokens : []).length > 0 && (
                             <ul className="grid min-w-0 gap-2" data-testid="scim-token-list">
                                 {(Array.isArray(scim?.tokens) ? scim.tokens : []).map((t) => (
-                                    <li key={t.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-stroke px-3.5 py-2.5 text-sm">
+                                    <li key={t.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ds-border)] px-3.5 py-2.5 text-sm">
                                         <div className="min-w-0 flex-1">
-                                            <p className="truncate font-medium text-label-1">{t.label}</p>
-                                            <p className="font-mono text-xs text-label-3">
+                                            <p className="truncate font-medium text-[var(--ds-text-primary)]">{t.label}</p>
+                                            <p className="font-mono text-xs text-[var(--ds-text-muted)]">
                                                 {`${t.prefix} · ${__('Created :date', { date: dateTimeOf(t.created_at) })}`}
                                                 {t.last_used_at ? ` · ${__('Last used :date', { date: dateTimeOf(t.last_used_at) })}` : ''}
                                             </p>
@@ -414,10 +414,10 @@ export function IdentityProvisioningSection({ base }) {
             {/* 3. Automatic Onboarding Rules (Brief C3) */}
             <Card className="grid min-w-0 gap-4 p-5 sm:p-6" data-testid="onboarding-rules-card">
                 <div className="flex min-w-0 items-center gap-2">
-                    <UserPlus className="size-4 shrink-0 text-primary" aria-hidden />
-                    <h2 className="text-base font-semibold text-label-1">{__('Automatic onboarding rules')}</h2>
+                    <UserPlus className="size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
+                    <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">{__('Automatic onboarding rules')}</h2>
                 </div>
-                <p className="text-sm text-label-2">
+                <p className="text-sm text-[var(--ds-text-secondary)]">
                     {__('Automatically assign published courses or learning paths whenever a member joins the company or a SCIM group.')}
                 </p>
 
@@ -466,14 +466,14 @@ export function IdentityProvisioningSection({ base }) {
                 </form>
 
                 {rules.length === 0 ? (
-                    <p className="text-sm text-label-3">{__('No onboarding rule configured yet.')}</p>
+                    <p className="text-sm text-[var(--ds-text-muted)]">{__('No onboarding rule configured yet.')}</p>
                 ) : (
                     <ul className="grid min-w-0 gap-2" data-testid="onboarding-rules-list">
                         {rules.map((r) => (
-                            <li key={r.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-stroke px-3.5 py-2.5 text-sm">
+                            <li key={r.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ds-border)] px-3.5 py-2.5 text-sm">
                                 <div className="min-w-0 flex-1">
-                                    <p className="truncate font-medium text-label-1">{r.item_title || r.item_id}</p>
-                                    <p className="text-xs text-label-3">
+                                    <p className="truncate font-medium text-[var(--ds-text-primary)]">{r.item_title || r.item_id}</p>
+                                    <p className="text-xs text-[var(--ds-text-muted)]">
                                         {r.team_name ? __('Team: :team', { team: r.team_name }) : __('All new members')}
                                         {r.due_days ? ` · ${__('Due in :n days', { n: r.due_days })}` : ''}
                                     </p>
@@ -491,26 +491,26 @@ export function IdentityProvisioningSection({ base }) {
             <Card className="grid min-w-0 gap-4 p-5 sm:p-6" data-testid="pii-blur-card">
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
-                        <EyeOff className="size-4 shrink-0 text-primary" aria-hidden />
-                        <h2 className="text-base font-semibold text-label-1">{__('Automatic PII blur (opt-in)')}</h2>
+                        <EyeOff className="size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
+                        <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">{__('Automatic PII blur (opt-in)')}</h2>
                     </div>
                     <Badge variant={privacy?.auto_pii_blur ? 'success' : 'neutral'} data-testid="pii-blur-status-badge">
                         {privacy?.auto_pii_blur ? __('Enabled') : __('Disabled')}
                     </Badge>
                 </div>
-                <p className="text-sm text-label-2">
+                <p className="text-sm text-[var(--ds-text-secondary)]">
                     {__('Detect and blur sensitive fields, email addresses, IBANs, payment cards (Luhn-checked), phone numbers and tokens locally on the desktop agent and cloud browser before upload.')}
                 </p>
 
                 {!privacy?.entitled ? (
                     <Alert variant="warning" className="min-w-0" data-testid="pii-blur-upgrade-notice">
-                        <Lock className="size-4 shrink-0 text-warning" aria-hidden />
-                        <p className="min-w-0 flex-1 text-sm text-label-1">
+                        <Lock className="size-4 shrink-0 text-[var(--ds-yellow)]" aria-hidden />
+                        <p className="min-w-0 flex-1 text-sm text-[var(--ds-text-primary)]">
                             {__('Automatic local PII blurring before upload is included in the Enterprise plan.')}
                         </p>
                     </Alert>
                 ) : (
-                    <label className="flex items-start gap-3 rounded-lg border border-stroke p-3 text-sm">
+                    <label className="flex items-start gap-3 rounded-lg border border-[var(--ds-border)] p-3 text-sm">
                         <Switch
                             checked={Boolean(privacy?.auto_pii_blur)}
                             disabled={savingPrivacy}
@@ -519,8 +519,8 @@ export function IdentityProvisioningSection({ base }) {
                             data-testid="pii-blur-switch"
                         />
                         <span>
-                            <span className="font-medium text-label-1">{__('Blur personal data automatically before upload')}</span>
-                            <span className="block text-xs text-label-3">{__('Off by default. When enabled, PII is masked locally on both Windows captures and Cloud Capture Web before any media or guide is stored.')}</span>
+                            <span className="font-medium text-[var(--ds-text-primary)]">{__('Blur personal data automatically before upload')}</span>
+                            <span className="block text-xs text-[var(--ds-text-muted)]">{__('Off by default. When enabled, PII is masked locally on both Windows captures and Cloud Capture Web before any media or guide is stored.')}</span>
                         </span>
                     </label>
                 )}

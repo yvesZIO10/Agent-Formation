@@ -1,0 +1,16 @@
+{
+  "statut": "TERMINÉ",
+  "secondes": 38.1859898,
+  "etapes_brutes": 6,
+  "etapes": 6,
+  "controle_fichier": true,
+  "usage": {
+    "entree": 20722,
+    "sortie": 1616,
+    "cache_lu": 45263,
+    "cache_ecrit": 22809,
+    "appels": 7
+  },
+  "cout_usd": 0.1236791,
+  "guide": "scenarios\\word-paysage\\guide.json"
+}

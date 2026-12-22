@@ -55,9 +55,9 @@ function ReviewForm({ attempt, base, onReviewed }) {
     };
 
     return (
-        <form onSubmit={submit} className="grid min-w-0 gap-3 rounded-lg border border-stroke bg-surface p-3.5" data-testid={`roleplay-review-form-${attempt.id}`}>
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-label-1">
-                <UserCheck className="size-3.5 text-primary" aria-hidden />
+        <form onSubmit={submit} className="grid min-w-0 gap-3 rounded-lg border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-3.5" data-testid={`roleplay-review-form-${attempt.id}`}>
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ds-text-primary)]">
+                <UserCheck className="size-3.5 text-[var(--ds-brand)]" aria-hidden />
                 {__('Manual trainer review')}
             </p>
             <div className="grid min-w-0 grid-cols-1 items-start gap-3 sm:grid-cols-2">
@@ -72,8 +72,8 @@ function ReviewForm({ attempt, base, onReviewed }) {
                         data-testid="roleplay-review-score"
                     />
                 </div>
-                <div className="flex min-w-0 items-center justify-between gap-3 rounded-md border border-hairline bg-fill-1/40 px-3 py-2 sm:mt-6">
-                    <span className="text-xs font-medium text-label-1">{__('Validate this attempt')}</span>
+                <div className="flex min-w-0 items-center justify-between gap-3 rounded-md border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 px-3 py-2 sm:mt-6">
+                    <span className="text-xs font-medium text-[var(--ds-text-primary)]">{__('Validate this attempt')}</span>
                     <Switch
                         checked={passed}
                         onCheckedChange={setPassed}
@@ -142,28 +142,28 @@ export function RoleplayReviewsPanel({ base }) {
     return (
         <div className="grid min-w-0 gap-5" data-testid="roleplay-reviews-panel">
             <div className="grid min-w-0 gap-1">
-                <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
-                    <Mic className="size-4 text-primary" aria-hidden />
+                <h2 className="flex items-center gap-2 text-base font-semibold text-[var(--ds-text-primary)]">
+                    <Mic className="size-4 text-[var(--ds-brand)]" aria-hidden />
                     {__('Oral roleplay reviews')}
                 </h2>
-                <p className="text-sm text-label-2">
+                <p className="text-sm text-[var(--ds-text-secondary)]">
                     {__('Review timestamped transcripts, verify weighted rubric criteria, and validate certifying compliance attempts.')}
                 </p>
             </div>
 
             {/* Summary KPIs */}
             <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="grid min-w-0 gap-1 rounded-xl border border-stroke bg-surface p-4">
-                    <span className="text-xs text-label-3">{__('Total attempts')}</span>
-                    <span className="text-2xl font-semibold tabular-nums text-label-1">{rows.length}</span>
+                <div className="grid min-w-0 gap-1 rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-4">
+                    <span className="text-xs text-[var(--ds-text-muted)]">{__('Total attempts')}</span>
+                    <span className="text-2xl font-semibold tabular-nums text-[var(--ds-text-primary)]">{rows.length}</span>
                 </div>
-                <div className="grid min-w-0 gap-1 rounded-xl border border-stroke bg-surface p-4">
-                    <span className="text-xs text-label-3">{__('To review')}</span>
-                    <span className="text-2xl font-semibold tabular-nums text-label-1">{pendingCount}</span>
+                <div className="grid min-w-0 gap-1 rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-4">
+                    <span className="text-xs text-[var(--ds-text-muted)]">{__('To review')}</span>
+                    <span className="text-2xl font-semibold tabular-nums text-[var(--ds-text-primary)]">{pendingCount}</span>
                 </div>
-                <div className="grid min-w-0 gap-1 rounded-xl border border-stroke bg-surface p-4">
-                    <span className="text-xs text-label-3">{__('Reviewed')}</span>
-                    <span className="text-2xl font-semibold tabular-nums text-label-1">{reviewedCount}</span>
+                <div className="grid min-w-0 gap-1 rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-4">
+                    <span className="text-xs text-[var(--ds-text-muted)]">{__('Reviewed')}</span>
+                    <span className="text-2xl font-semibold tabular-nums text-[var(--ds-text-primary)]">{reviewedCount}</span>
                 </div>
             </div>
 
@@ -183,7 +183,7 @@ export function RoleplayReviewsPanel({ base }) {
                             aria-selected={active}
                             onClick={() => setFilter(tab.key)}
                             className={cn(
-                                'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[var(--ds-radius-base)] px-2.5 text-[13.5px] transition-colors duration-[var(--ds-dur-hover)]',
+                                'inline-flex hit h-7 items-center gap-1.5 whitespace-nowrap rounded-[var(--ds-radius-base)] px-2.5 text-[13.5px] transition-colors duration-[var(--ds-dur-hover)]',
                                 active
                                     ? 'bg-[var(--ds-fill-ghost-selected)] font-medium text-[var(--ds-text-primary)]'
                                     : 'font-normal text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
@@ -197,9 +197,9 @@ export function RoleplayReviewsPanel({ base }) {
             </div>
 
             {visible.length === 0 ? (
-                <div className="grid min-w-0 gap-2 rounded-xl border border-stroke bg-surface p-6 text-center text-sm">
-                    <p className="font-medium text-label-1">{__('No oral roleplay attempts to review yet.')}</p>
-                    <p className="text-xs text-label-2">
+                <div className="grid min-w-0 gap-2 rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-6 text-center text-sm">
+                    <p className="font-medium text-[var(--ds-text-primary)]">{__('No oral roleplay attempts to review yet.')}</p>
+                    <p className="text-xs text-[var(--ds-text-secondary)]">
                         {__('Completed learner sessions will appear here with their timestamped transcripts and rubric scores.')}
                     </p>
                 </div>
@@ -210,14 +210,14 @@ export function RoleplayReviewsPanel({ base }) {
                         const criteria = Array.isArray(att.evaluation?.criteria) ? att.evaluation.criteria : [];
                         const turns = Array.isArray(att.transcript) ? att.transcript : [];
                         return (
-                            <li key={att.id} className="grid min-w-0 gap-3 rounded-xl border border-stroke bg-surface p-4 text-sm" data-testid={`roleplay-review-row-${att.id}`}>
+                            <li key={att.id} className="grid min-w-0 gap-3 rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-4 text-sm" data-testid={`roleplay-review-row-${att.id}`}>
                                 <div className="flex flex-wrap items-start justify-between gap-3">
                                     <div className="grid min-w-0 flex-1 gap-1">
                                         <div className="flex flex-wrap items-center gap-2">
-                                            <span className="font-semibold text-label-1">{att.learner_name}</span>
-                                            <span className="text-xs text-label-3">{att.learner_email}</span>
+                                            <span className="font-semibold text-[var(--ds-text-primary)]">{att.learner_name}</span>
+                                            <span className="text-xs text-[var(--ds-text-muted)]">{att.learner_email}</span>
                                         </div>
-                                        <p className="min-w-0 break-words text-xs text-label-2">
+                                        <p className="min-w-0 break-words text-xs text-[var(--ds-text-secondary)]">
                                             {att.course_title} · {att.lesson_title}{att.persona_name ? ` (${att.persona_name})` : ''}
                                         </p>
                                         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
@@ -239,12 +239,12 @@ export function RoleplayReviewsPanel({ base }) {
                                                     : <Badge variant="success">{__('Validated by trainer')}</Badge>
                                             )}
                                             {att.awaiting_signoff && <Badge variant="warning">{__('Awaiting trainer validation')}</Badge>}
-                                            <span className="inline-flex items-center gap-1 text-xs tabular-nums text-label-3">
+                                            <span className="inline-flex items-center gap-1 text-xs tabular-nums text-[var(--ds-text-muted)]">
                                                 <Clock className="size-3" aria-hidden />
                                                 {formatClock(att.duration_seconds)}
                                             </span>
                                             {att.started_at ? (
-                                                <span className="text-xs text-label-3">{dateTimeOf(att.started_at)}</span>
+                                                <span className="text-xs text-[var(--ds-text-muted)]">{dateTimeOf(att.started_at)}</span>
                                             ) : null}
                                         </div>
                                     </div>
@@ -261,30 +261,30 @@ export function RoleplayReviewsPanel({ base }) {
                                 </div>
 
                                 {isOpen && (
-                                    <div className="grid min-w-0 gap-4 border-t border-hairline pt-3">
+                                    <div className="grid min-w-0 gap-4 border-t border-[var(--ds-border-divider)] pt-3">
                                         {criteria.length > 0 && (
                                             <div className="grid min-w-0 gap-2">
-                                                <p className="text-xs font-semibold uppercase tracking-wide text-label-3">
+                                                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--ds-text-muted)]">
                                                     {__('Evaluated rubric')}
                                                 </p>
                                                 <ul className="grid min-w-0 gap-2 text-xs">
                                                     {criteria.map((c) => {
                                                         const cMeta = criterionStatusMeta(c.status);
                                                         return (
-                                                            <li key={c.id} className="grid min-w-0 gap-1 rounded-md border border-hairline bg-fill-1/40 p-2.5">
+                                                            <li key={c.id} className="grid min-w-0 gap-1 rounded-md border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-2.5">
                                                                 <div className="flex flex-wrap items-center justify-between gap-2">
-                                                                    <span className="font-medium text-label-1">
+                                                                    <span className="font-medium text-[var(--ds-text-primary)]">
                                                                         {c.label}
                                                                         {c.mandatory ? ` (${__('Mandatory')})` : ''}
                                                                     </span>
                                                                     <div className="flex items-center gap-1.5 shrink-0">
-                                                                        <span className="tabular-nums text-label-2">{c.earned_weight} / {c.weight} pts</span>
+                                                                        <span className="tabular-nums text-[var(--ds-text-secondary)]">{c.earned_weight} / {c.weight} pts</span>
                                                                         <Badge variant={cMeta.variant}>{cMeta.label}</Badge>
                                                                     </div>
                                                                 </div>
                                                                 {c.citation?.quote && (
-                                                                    <p className="min-w-0 break-words text-label-2">
-                                                                        <span className="tabular-nums text-label-3">{formatClock(c.citation.t_sec)}</span>
+                                                                    <p className="min-w-0 break-words text-[var(--ds-text-secondary)]">
+                                                                        <span className="tabular-nums text-[var(--ds-text-muted)]">{formatClock(c.citation.t_sec)}</span>
                                                                         {' — « '}
                                                                         {c.citation.quote}
                                                                         {' »'}
@@ -299,17 +299,17 @@ export function RoleplayReviewsPanel({ base }) {
 
                                         {turns.length > 0 && (
                                             <div className="grid min-w-0 gap-2">
-                                                <p className="text-xs font-semibold uppercase tracking-wide text-label-3">
+                                                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--ds-text-muted)]">
                                                     {__('Timestamped transcript')}
                                                 </p>
-                                                <ul className="grid min-w-0 gap-1.5 rounded-md border border-hairline bg-fill-1/40 p-3 text-xs max-h-60 overflow-y-auto subtle-scroll">
+                                                <ul className="grid min-w-0 gap-1.5 rounded-md border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-3 text-xs max-h-60 overflow-y-auto subtle-scroll">
                                                     {turns.map((turn, idx) => (
                                                         <li key={idx} className="min-w-0">
-                                                            <span className="font-medium text-label-2">
+                                                            <span className="font-medium text-[var(--ds-text-secondary)]">
                                                                 {turn.role === 'persona' ? (att.persona_name || 'Persona') : att.learner_name}
                                                             </span>{' '}
-                                                            <span className="tabular-nums text-label-3">({formatClock(turn.t_sec)})</span>
-                                                            <span className="text-label-1"> : {turn.text}</span>
+                                                            <span className="tabular-nums text-[var(--ds-text-muted)]">({formatClock(turn.t_sec)})</span>
+                                                            <span className="text-[var(--ds-text-primary)]"> : {turn.text}</span>
                                                         </li>
                                                     ))}
                                                 </ul>

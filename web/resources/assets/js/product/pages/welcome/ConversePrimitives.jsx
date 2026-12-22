@@ -9,11 +9,11 @@ export function CornerBrackets() {
 
 /**
  * Architectural dotted-stage card tokens extracted from ConverseSteps ("You describe. The agent films, edits and writes.").
- * Replaces drop shadows on public showcase cards with a tactile dotted mat frame (`landing-dots` on `bg-ground`)
- * surrounding a crisp, flat inner `bg-surface` sheet with a 1px hairline border.
+ * Replaces drop shadows on public showcase cards with a tactile dotted mat frame (`landing-dots` on `bg-[var(--ds-surface-0)]`)
+ * surrounding a crisp, flat inner `bg-[var(--ds-surface-1)]` sheet with a 1px hairline border.
  */
-export const DOTTED_CARD_STAGE = 'landing-dots rounded-xl border border-hairline bg-ground dark:border-white/[0.08] dark:bg-black/20';
-export const DOTTED_CARD_INNER = 'relative rounded-lg border border-hairline bg-surface dark:border-white/[0.1] dark:bg-surface';
+export const DOTTED_CARD_STAGE = 'landing-dots rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-0)] dark:border-white/[0.08] dark:bg-black/20';
+export const DOTTED_CARD_INNER = 'relative rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] dark:border-white/[0.1] dark:bg-[var(--ds-surface-1)]';
 
 const DOTTED_FRAME_PADDING = {
     sm: 'p-2 sm:p-3',
@@ -43,11 +43,11 @@ export function BracketBadge({ children, className }) {
     return (
         <div
             className={cn(
-                'inline-flex w-fit max-w-full items-center gap-2 rounded-full border border-hairline bg-surface-2/80 px-3 py-1 text-xs font-medium text-label-2',
+                'inline-flex w-fit max-w-full items-center gap-2 rounded-full border border-[var(--ds-border-divider)] bg-[var(--ds-surface-2)]/80 px-3 py-1 text-xs font-medium text-[var(--ds-text-secondary)]',
                 className,
             )}
         >
-            <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+            <span className="size-1.5 shrink-0 rounded-full bg-[var(--ds-brand)]" aria-hidden="true" />
             <span>{children}</span>
         </div>
     );
@@ -56,7 +56,7 @@ export function BracketBadge({ children, className }) {
 /** Crisp rounded icon container matching Claude Pure White cards. */
 export function BracketIcon({ children }) {
     return (
-        <div className="flex size-11 items-center justify-center rounded-xl border border-hairline bg-surface-2/80 text-primary">
+        <div className="flex size-11 items-center justify-center rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-2)]/80 text-[var(--ds-brand)]">
             {children}
         </div>
     );
@@ -65,7 +65,7 @@ export function BracketIcon({ children }) {
 /** Clean Claude-style secondary action button/link. */
 export function BracketAction({ children, to, href, onClick, className }) {
     const cls = cn(
-        'group inline-flex h-10 items-center gap-2 rounded-xl border border-hairline bg-surface px-4 text-sm font-medium text-label-1 shadow-[0_1px_2px_rgba(17,17,19,0.04)] transition-colors duration-150 hover:border-stroke hover:bg-surface-2',
+        'group inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-4 text-sm font-medium text-[var(--ds-text-primary)] shadow-[0_1px_2px_rgba(17,17,19,0.04)] transition-colors duration-150 hover:border-[var(--ds-border)] hover:bg-[var(--ds-surface-2)]',
         className,
     );
 
@@ -80,7 +80,7 @@ export function BracketAction({ children, to, href, onClick, className }) {
 
 /** Clean 1px hairline section separator (no Firecrawl diagonal hatch). */
 export function HatchDivider() {
-    return <div className="border-t border-hairline" aria-hidden="true" />;
+    return <div className="border-t border-[var(--ds-border-divider)]" aria-hidden="true" />;
 }
 
 /** The page's single call to action ({ label, href, spa }, see landingCta in welcome.jsx), the same on every section. */

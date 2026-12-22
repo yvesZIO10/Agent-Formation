@@ -63,16 +63,16 @@ function TeamPanel({ team, people, editable, workspace, reload, close }) {
             <section>
                 <h3 className="mb-2 font-sans text-sm font-semibold">{__('Members (:count)', { count: team.members.length })}</h3>
                 {team.members.length === 0
-                    ? <p className="text-sm text-muted-foreground">{__('Nobody in this team yet.')}</p>
+                    ? <p className="text-sm text-[var(--ds-text-secondary)]">{__('Nobody in this team yet.')}</p>
                     : (
-                        <ul className="divide-y divide-border rounded-md border border-border">
+                        <ul className="divide-y divide-[var(--ds-border)] rounded-md border border-[var(--ds-border)]">
                             {team.members.map((member) => (
                                 <li key={member.id} className="flex items-center justify-between gap-2 px-3 py-1.5 text-sm">
                                     <span className="min-w-0 flex-1 truncate">{member.name}</span>
                                     {/* The lead of the team follows it and assigns to it, keeping their role (lot 6, palier 7, PR 4). */}
                                     {editable
                                         ? (
-                                            <label className="flex shrink-0 items-center gap-2 text-xs text-label-2">
+                                            <label className="flex shrink-0 items-center gap-2 text-xs text-[var(--ds-text-secondary)]">
                                                 {__('Lead')}
                                                 <Switch
                                                     checked={(team.leads ?? []).includes(member.id)}
@@ -117,7 +117,7 @@ function TeamPanel({ team, people, editable, workspace, reload, close }) {
                 <section className="grid gap-2">
                     <Label htmlFor="team-add">{__('Add a member')}</Label>
                     {candidates.length === 0
-                        ? <p className="text-sm text-muted-foreground">{__('Everyone in the company is already in this team.')}</p>
+                        ? <p className="text-sm text-[var(--ds-text-secondary)]">{__('Everyone in the company is already in this team.')}</p>
                         : (
                             <div className="flex gap-2">
                                 <Select
@@ -136,7 +136,7 @@ function TeamPanel({ team, people, editable, workspace, reload, close }) {
 
             {editable && (
                 <ConfirmDialog
-                    trigger={<Button variant="outline" className="justify-self-start text-destructive">{__('Delete the team')}</Button>}
+                    trigger={<Button variant="outline" className="justify-self-start text-[var(--ds-danger)]">{__('Delete the team')}</Button>}
                     title={__('Delete :name?', { name: team.name })}
                     description={__('Its members stay in the company.')}
                     confirm={__('Delete')}
@@ -169,7 +169,7 @@ export function TeamsPanel({ teams, people, editable, workspace, reload, initial
     return (
         <>
             {teams.length === 0 ? (
-                <EmptyState icon={UsersRound} title={__('No team yet')}>
+                <EmptyState icon={UsersRound} title={__('No team yet')} action={editable && <CreateTeam workspace={workspace} reload={reload} />}>
                     {editable
                         ? __('Create a first team, for example Accounting or Sales.')
                         : __('The teams of your company will appear here.')}
@@ -177,9 +177,9 @@ export function TeamsPanel({ teams, people, editable, workspace, reload, initial
             ) : (
                 <div className="grid gap-3">
                 {list.tools(teams.length)}
-                {found.length === 0 && <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">Aucun résultat pour cette recherche.</div>}
+                {found.length === 0 && <div className="rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-6 py-14 text-center text-sm text-[var(--ds-text-muted)]">Aucun résultat pour cette recherche.</div>}
                 <Card className={found.length === 0 ? 'hidden' : undefined}>
-                    <ul className="divide-y divide-border" data-testid="teams">
+                    <ul className="divide-y divide-[var(--ds-border)]" data-testid="teams">
                         {found.map((item) => {
                             const leads = item.members.filter((m) => (item.leads ?? []).includes(m.id));
                             return (
@@ -187,21 +187,21 @@ export function TeamsPanel({ teams, people, editable, workspace, reload, initial
                                     <button
                                         type="button"
                                         onClick={() => setSelected(item.id)}
-                                        className="flex w-full items-center gap-3 p-4 text-left transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                        className="flex w-full items-center gap-3 p-4 text-left transition-colors hover:bg-[var(--ds-fill-ghost-hover)]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-text-primary)]"
                                     >
                                         <span className="min-w-0 flex-1">
                                             <span className="block truncate text-sm font-medium">{item.name}</span>
                                             {leads.length > 0 && (
-                                                <span className="mt-0.5 inline-flex items-center gap-1 text-xs text-label-3">
+                                                <span className="mt-0.5 inline-flex items-center gap-1 text-xs text-[var(--ds-text-muted)]">
                                                     <Shield className="size-3 shrink-0" aria-hidden />
                                                     <span className="truncate">{__('Lead')}: {leads.map((l) => l.name).join(', ')}</span>
                                                 </span>
                                             )}
                                         </span>
-                                        <span className="shrink-0 text-sm text-muted-foreground">
+                                        <span className="shrink-0 text-sm text-[var(--ds-text-secondary)]">
                                             {item.members.length === 1 ? __('1 member') : __(':count members', { count: item.members.length })}
                                         </span>
-                                        <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                                        <ChevronRight className="size-4 shrink-0 text-[var(--ds-text-secondary)]" aria-hidden />
                                     </button>
                                 </li>
                             );

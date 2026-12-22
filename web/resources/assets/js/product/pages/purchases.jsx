@@ -48,7 +48,7 @@ export function BuyerSignup() {
             <div className="mx-auto grid w-full max-w-sm gap-6 py-4">
                 <div className="grid gap-1">
                     <h1 className="text-2xl font-semibold tracking-tight">{__('Create your account')}</h1>
-                    <p className="text-sm text-label-2">{__('To buy courses and follow them. No company needed.')}</p>
+                    <p className="text-sm text-[var(--ds-text-secondary)]">{__('To buy courses and follow them. No company needed.')}</p>
                 </div>
                 <form className="grid gap-4" onSubmit={submission.submit}>
                     {taken
@@ -73,12 +73,12 @@ export function BuyerSignup() {
                     {captcha.element}
                     <Button type="submit" busy={submission.busy}>{__('Create my account')}</Button>
                     {boot.policies.tos && (
-                        <p className="text-xs text-label-3">
+                        <p className="text-xs text-[var(--ds-text-muted)]">
                             {__('By creating an account you accept the')} <a className={badgeLink} href="/policies/terms">{__('terms of service')}</a>
                         </p>
                     )}
                 </form>
-                <p className="text-center text-sm text-label-2">
+                <p className="text-center text-sm text-[var(--ds-text-secondary)]">
                     {__('Already registered?')} <a className={badgeLink} href={`/login?redirect=${encodeURIComponent(then)}`}>{__('Sign in')}</a>
                 </p>
             </div>
@@ -89,9 +89,9 @@ export function BuyerSignup() {
 /** What the way back from Paystack says, read by the platform. */
 function PaymentNote({ status }) {
     const notes = {
-        paid: [CheckCircle2, 'text-primary', __('Payment received: your courses are open.')],
-        pending: [Clock, 'text-label-2', __('Your payment is being confirmed. Your courses open as soon as it is.')],
-        failed: [XCircle, 'text-destructive', __('The payment did not go through. Nothing was charged; you may try again from the course page.')],
+        paid: [CheckCircle2, 'text-[var(--ds-brand)]', __('Payment received: your courses are open.')],
+        pending: [Clock, 'text-[var(--ds-text-secondary)]', __('Your payment is being confirmed. Your courses open as soon as it is.')],
+        failed: [XCircle, 'text-[var(--ds-danger)]', __('The payment did not go through. Nothing was charged; you may try again from the course page.')],
     };
     const note = notes[status];
     if (!note) {
@@ -109,11 +109,11 @@ function PaymentNote({ status }) {
 /** Where a refund asked stands, as the buyer reads it (decided on 16/11). */
 function RefundState({ refund }) {
     const states = {
-        requested: [Clock, 'text-label-2', __('Refund asked: the platform answers you by e-mail.')],
-        sent: [RotateCcw, 'text-label-2', __('Refunded: the money comes back on your means of payment within a few days.')],
-        processed: [RotateCcw, 'text-label-2', __('Refunded.')],
-        failed: [XCircle, 'text-destructive', __('The refund did not go through at Paystack: the platform takes it up again.')],
-        refused: [XCircle, 'text-destructive', __('Refund refused: « :reason »', { reason: refund.refusal ?? '' })],
+        requested: [Clock, 'text-[var(--ds-text-secondary)]', __('Refund asked: the platform answers you by e-mail.')],
+        sent: [RotateCcw, 'text-[var(--ds-text-secondary)]', __('Refunded: the money comes back on your means of payment within a few days.')],
+        processed: [RotateCcw, 'text-[var(--ds-text-secondary)]', __('Refunded.')],
+        failed: [XCircle, 'text-[var(--ds-danger)]', __('The refund did not go through at Paystack: the platform takes it up again.')],
+        refused: [XCircle, 'text-[var(--ds-danger)]', __('Refund refused: « :reason »', { reason: refund.refusal ?? '' })],
     };
     const [Icon, tone, text] = states[refund.status] ?? states.requested;
     return <p className={`flex items-start gap-1.5 pt-1 text-xs ${tone}`} data-testid="refund-state"><Icon className="mt-px size-3.5 shrink-0" aria-hidden />{text}</p>;
@@ -173,13 +173,13 @@ export function MyPurchases() {
         <Frame>
             <div className="grid gap-1 pb-6">
                 <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{__('My purchases')}</h1>
-                <p className="text-sm text-label-2">{__('The courses you bought, yours to follow at your pace.')}</p>
+                <p className="text-sm text-[var(--ds-text-secondary)]">{__('The courses you bought, yours to follow at your pace.')}</p>
             </div>
             <PaymentNote status={params.get('payment')} />
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             <div className="pb-4 empty:hidden">{list.tools(all.length)}</div>
-            {all.length > 0 && items.length === 0 && <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">Aucun résultat pour cette recherche.</div>}
+            {all.length > 0 && items.length === 0 && <div className="rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-6 py-14 text-center text-sm text-[var(--ds-text-muted)]">Aucun résultat pour cette recherche.</div>}
             {data && all.length === 0 && (
                 <EmptyState icon={ShoppingBag} title={__('No purchase yet')} action={<Button asChild><Link to="/formations">{__('See the courses on sale')}</Link></Button>}>
                     {__('The courses you buy come here.')}
@@ -190,10 +190,10 @@ export function MyPurchases() {
                     {items.map((item) => (
                         <li key={item.course_id}>
                             <Card className="flex flex-wrap items-center gap-x-6 gap-y-3 p-4">
-                                <GraduationCap className="size-6 shrink-0 text-label-3" aria-hidden />
+                                <GraduationCap className="size-6 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                                 <div className="grid min-w-0 flex-1 gap-0.5">
                                     <h2 className="truncate font-sans text-base font-semibold">{item.title}</h2>
-                                    <p className="text-xs text-label-2">{item.company} · {__('Bought on :date for :price', { date: dateOf(item.paid_at), price: price(item.price) })}</p>
+                                    <p className="text-xs text-[var(--ds-text-secondary)]">{item.company} · {__('Bought on :date for :price', { date: dateOf(item.paid_at), price: price(item.price) })}</p>
                                     {item.refund && <RefundState refund={item.refund} />}
                                     {item.certificate && !refunded(item) && (
                                         <span className="flex flex-wrap items-center gap-2 pt-1">

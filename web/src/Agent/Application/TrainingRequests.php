@@ -251,7 +251,7 @@ final class TrainingRequests
             'cloud_session_id' => $request->getCloudSession() === null ? null : (string) $request->getCloudSession()->getId(),
             'version' => $request->getCurrentScenario()?->getNumber(),
             'rehearsed' => $request->isRehearsed(),
-            'reason' => $request->getFailureReason(),
+            'reason' => $request->getFailureReason() === null ? null : \Shared\Domain\ProviderNames::hide($request->getFailureReason()),
             'steps' => $steps,
             // The steps of this version that have a preview to show.
             'previews' => $request->getCurrentScenario() === null ? [] : array_keys($this->previews->of($request->getCurrentScenario())),

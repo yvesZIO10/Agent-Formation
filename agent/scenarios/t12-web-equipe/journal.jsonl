@@ -1,0 +1,5 @@
+{"actions":[["screenshot",{}]],"stop":"tool_use","tour":0}
+{"actions":[["left_click",{"coordinate":[1554,296]}],["wait",{"duration":1}],["screenshot",{}]],"stop":"tool_use","tour":1}
+{"actions":[["left_click",{"coordinate":[958,585]}],["type",{"text":"Comptabilité"}],["left_click",{"coordinate":[1172,655]}],["wait",{"duration":1}],["screenshot",{}]],"stop":"tool_use","tour":2}
+{"actions":[],"stop":"end_turn","tour":3}
+{"reponse_finale":"L'équipe « Comptabilité » apparaît maintenant dans la liste des équipes, avec 0 membre.\n\nTERMINÉ"}

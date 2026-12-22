@@ -70,7 +70,7 @@ export function BasketPage() {
         <Frame>
             <div className="grid gap-1 pb-6">
                 <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{__('Basket')}</h1>
-                <p className="text-sm text-label-2">{__('The courses you keep, paid at once.')}</p>
+                <p className="text-sm text-[var(--ds-text-secondary)]">{__('The courses you keep, paid at once.')}</p>
             </div>
             {basket === null && <Loading />}
             {basket && basket.courses.length === 0 && (
@@ -84,17 +84,17 @@ export function BasketPage() {
                         {shown.map((course) => (
                             <li key={course.id}>
                                 <Card className="flex items-center gap-4 p-3">
-                                    <Link to={`/formations/${course.id}`} className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-lg bg-fill-2">
+                                    <Link to={`/formations/${course.id}`} className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-lg bg-[var(--ds-fill-nav-active)]">
                                         {course.poster_url
                                             ? <img src={course.poster_url} alt="" className="size-full object-cover" />
-                                            : <GraduationCap className="absolute inset-0 m-auto size-6 text-label-3" aria-hidden />}
+                                            : <GraduationCap className="absolute inset-0 m-auto size-6 text-[var(--ds-text-muted)]" aria-hidden />}
                                     </Link>
                                     <div className="grid min-w-0 flex-1 gap-0.5">
-                                        <Link to={`/formations/${course.id}`} className="truncate font-medium hover:text-primary">{course.title}</Link>
-                                        <span className="truncate text-xs text-label-2">{course.company}</span>
+                                        <Link to={`/formations/${course.id}`} className="truncate font-medium hover:text-[var(--ds-brand)]">{course.title}</Link>
+                                        <span className="truncate text-xs text-[var(--ds-text-secondary)]">{course.company}</span>
                                     </div>
                                     <span className="grid justify-items-end">
-                                        {course.coupon && <span className="text-xs tabular-nums text-label-3 line-through">{price(course.list_price)}</span>}
+                                        {course.coupon && <span className="text-xs tabular-nums text-[var(--ds-text-muted)] line-through">{price(course.list_price)}</span>}
                                         <span className="text-sm font-semibold tabular-nums">{price(course.price)}</span>
                                     </span>
                                     <IconButton size="sm" label={__('Remove from the basket')} onClick={() => remove(course.id)}><Trash2 /></IconButton>
@@ -104,16 +104,16 @@ export function BasketPage() {
                     </ul>
                     <Card className="grid gap-4 p-4 lg:sticky lg:top-4">
                         <div className="flex items-baseline justify-between gap-3">
-                            <span className="text-sm text-label-2">{basket.courses.length === 1 ? __('1 course') : __(':n courses', { n: basket.courses.length })}</span>
+                            <span className="text-sm text-[var(--ds-text-secondary)]">{basket.courses.length === 1 ? __('1 course') : __(':n courses', { n: basket.courses.length })}</span>
                             <span className="grid justify-items-end">
-                                {before > total && <span className="text-xs tabular-nums text-label-3 line-through">{price(before)}</span>}
+                                {before > total && <span className="text-xs tabular-nums text-[var(--ds-text-muted)] line-through">{price(before)}</span>}
                                 <span className="text-xl font-semibold tabular-nums" data-testid="basket-total">{price(total)}</span>
                             </span>
                         </div>
                         {coupon
                             ? (
                                 <p className="flex items-center gap-2 text-sm" data-testid="basket-coupon">
-                                    <TicketPercent className="size-4 text-primary" aria-hidden />
+                                    <TicketPercent className="size-4 text-[var(--ds-brand)]" aria-hidden />
                                     <span className="min-w-0 flex-1">{__('Coupon :code applied', { code: coupon.code })}</span>
                                     <IconButton size="sm" label={__('Remove the coupon')} onClick={() => { setCoupon(null); setTyped(''); }}><X /></IconButton>
                                 </p>
@@ -125,7 +125,7 @@ export function BasketPage() {
                                 </form>
                             )}
                         <Button busy={paying} onClick={pay} data-testid="basket-pay">{__('Pay')}</Button>
-                        <p className="text-xs text-label-3">{__('One payment through Paystack, by card or mobile money.')}</p>
+                        <p className="text-xs text-[var(--ds-text-muted)]">{__('One payment through Paystack, by card or mobile money.')}</p>
                     </Card>
                 </div>
             )}

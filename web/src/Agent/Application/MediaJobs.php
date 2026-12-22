@@ -1229,7 +1229,7 @@ class MediaJobs
         }
         if ($asset->getStatus() === MediaAssetEntity::READY && $asset->getAttempts() >= self::MAX_ATTEMPTS) {
             // The montage gives up; the video stays playable, as it was filmed.
-            $asset->montageFailed();
+            $asset->montageFailed($reason);
             $this->em->flush();
             $this->notes->montageFailed($asset->getTrainingRequest(), $reason);
 
@@ -1282,7 +1282,7 @@ class MediaJobs
                 continue;
             }
             if ($asset->getStatus() === MediaAssetEntity::READY) {
-                $asset->montageFailed();
+                $asset->montageFailed("le montage n'a pas abouti");
                 $this->notes->montageFailed($asset->getTrainingRequest(), "le montage n'a pas abouti");
                 $retired++;
                 continue;

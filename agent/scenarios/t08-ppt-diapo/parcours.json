@@ -1,0 +1,49 @@
+{
+  "consigne": "Ajoute une deuxième diapositive intitulée « Objectifs », puis enregistre.",
+  "etapes": [
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          204,
+          135
+        ]
+      },
+      "reference": "001.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          946,
+          322
+        ]
+      },
+      "reference": "002.png"
+    },
+    {
+      "action": "type",
+      "entree": {
+        "text": "Objectifs"
+      },
+      "reference": "003.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          1550,
+          600
+        ]
+      },
+      "reference": "004.png"
+    },
+    {
+      "action": "key",
+      "entree": {
+        "text": "ctrl+s"
+      },
+      "reference": "005.png"
+    }
+  ]
+}

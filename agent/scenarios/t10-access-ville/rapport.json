@@ -1,0 +1,27 @@
+{
+  "statut": "TERMINÉ",
+  "secondes": 125.1004288,
+  "etapes_brutes": 25,
+  "etapes": 6,
+  "controle_fichier": true,
+  "criteres_refuses": [
+    "étape 4, attendu refusé : La cellule Ville de Kouassi affiche Abidjan, et non Yamoussoukro comme attendu.",
+    "étape 5, avant refusé : La cellule Ville de Kouassi affiche Abidjan, et non Yamoussoukro comme attendu."
+  ],
+  "usage": {
+    "entree": 140475,
+    "sortie": 4166,
+    "cache_lu": 145580,
+    "cache_ecrit": 22997,
+    "appels": 14
+  },
+  "usage_juge": {
+    "entree": 45796,
+    "sortie": 3292,
+    "cache_lu": 0,
+    "cache_ecrit": 0,
+    "appels": 14
+  },
+  "cout_usd": 0.4154441,
+  "guide": "scenarios\\t10-access-ville\\guide.json"
+}

@@ -25,6 +25,15 @@ export function loadKatex() {
     return katexLoader;
 }
 
+const ACCENTS = { 'ˊ': '\u0301', 'ˋ': '\u0300', '¨': '\u0308', '^': '\u0302', 'ˆ': '\u0302', '~': '\u0303', '˜': '\u0303', '¸': '\u0327', '˚': '\u030a', 'ˇ': '\u030c', '¯': '\u0304', 'ˉ': '\u0304', '˘': '\u0306', '˙': '\u0307' };
+
+/** KaTeX draws the accent of a word apart from its letter, which then slides: words keep their real letters. */
+export function wholeWords(mathml) {
+    return mathml
+        .replace(/<mover accent="true"><mtext>(\p{L})<\/mtext><mo[^>]*>(.)<\/mo><\/mover>/gu, (all, letter, mark) => (ACCENTS[mark] ? `<mtext>${((letter === 'ı' ? 'i' : letter) + ACCENTS[mark]).normalize('NFC')}</mtext>` : all))
+        .replace(/<\/mtext><mtext>/g, '');
+}
+
 function escapeHtmlBasic(str) {
     return String(str || '')
         .replace(/&/g, '&amp;')
@@ -45,11 +54,11 @@ const rkatex = (md) => {
      */
     const renderKatex = (source, displayMode) => {
         if (katexLib) {
-            return katexLib.renderToString(source, {
+            return wholeWords(katexLib.renderToString(source, {
                 displayMode: displayMode,
                 throwOnError: false,
                 output: 'mathml',
-            });
+            }));
         }
         return `<span class="katex-pending" data-katex="${encodeURIComponent(source)}" data-katex-display="${displayMode ? '1' : '0'}">${escapeHtmlBasic(source)}</span>`;
     };
@@ -475,15 +484,35 @@ export function markdownToHtml(text, animate = false, scope = '', options = {}) 
         wrapWords(elem);
     }
 
-    // Wrap tables so wide comparison tables scroll horizontally instead of breaking layout.
+    // Wrap tables so wide comparison tables scroll horizontally, with a subtle Duet copy header in product UI.
     elem.querySelectorAll('table').forEach((table) => {
         if (table.parentElement?.classList.contains('table-scroll')) {
             return;
         }
         const wrapper = document.createElement('div');
         wrapper.className = 'table-scroll';
-        table.parentNode.insertBefore(wrapper, table);
-        wrapper.appendChild(table);
+        if (nativeCode) {
+            const shell = document.createElement('div');
+            shell.className = 'table-wrap';
+            const bar = document.createElement('div');
+            bar.className = 'table-bar';
+            const label = document.createElement('span');
+            label.className = 'table-label';
+            label.textContent = 'Tableau';
+            const copyBtn = document.createElement('button');
+            copyBtn.type = 'button';
+            copyBtn.className = 'table-copy';
+            copyBtn.textContent = __('Copy');
+            bar.appendChild(label);
+            bar.appendChild(copyBtn);
+            table.parentNode.insertBefore(shell, table);
+            shell.appendChild(bar);
+            shell.appendChild(wrapper);
+            wrapper.appendChild(table);
+        } else {
+            table.parentNode.insertBefore(wrapper, table);
+            wrapper.appendChild(table);
+        }
     });
     // A short cell of one word (a time range, a number, a date) stays on one line: « 0:00–0:08 », not cut at its dash.
     elem.querySelectorAll('td').forEach((cell) => {
@@ -525,6 +554,11 @@ export function markdownToHtml(text, animate = false, scope = '', options = {}) 
                 const actions = document.createElement('span');
                 actions.className = 'inline-flex items-center gap-1.5';
 
+                const zoomBtn = document.createElement('button');
+                zoomBtn.type = 'button';
+                zoomBtn.className = 'code-copy diagram-open';
+                zoomBtn.textContent = 'Agrandir';
+
                 const copyBtn = document.createElement('button');
                 copyBtn.type = 'button';
                 copyBtn.className = 'code-copy visual-copy-canvas';
@@ -543,6 +577,7 @@ export function markdownToHtml(text, animate = false, scope = '', options = {}) 
                 pngBtn.setAttribute('data-visual', encodeURIComponent(rawText));
                 pngBtn.textContent = 'PNG';
 
+                actions.appendChild(zoomBtn);
                 actions.appendChild(copyBtn);
                 actions.appendChild(svgBtn);
                 actions.appendChild(pngBtn);
@@ -575,8 +610,16 @@ export function markdownToHtml(text, animate = false, scope = '', options = {}) 
                 copyBtn.setAttribute('data-code', encodeURIComponent(rawText));
                 copyBtn.textContent = __('Copy');
 
+                const zoomBtn = document.createElement('button');
+                zoomBtn.type = 'button';
+                zoomBtn.className = 'code-copy diagram-open';
+                zoomBtn.textContent = 'Agrandir';
+                const actions = document.createElement('span');
+                actions.className = 'inline-flex items-center gap-1';
+                actions.appendChild(zoomBtn);
+                actions.appendChild(copyBtn);
                 head.appendChild(label);
-                head.appendChild(copyBtn);
+                head.appendChild(actions);
 
                 const canvas = document.createElement('div');
                 canvas.className = 'mermaid-canvas';
@@ -591,7 +634,7 @@ export function markdownToHtml(text, animate = false, scope = '', options = {}) 
                 return;
             }
 
-            // Product React UI: render real syntax-highlighted block with language header & Copy button (no <x-code>).
+            // Product React UI: render real syntax-highlighted block with language header, Fullscreen & Copy buttons (SmartCodeBlock).
             el.classList.add('hljs');
             const box = document.createElement('div');
             box.className = 'code-block';
@@ -603,14 +646,26 @@ export function markdownToHtml(text, animate = false, scope = '', options = {}) 
             langLabel.className = 'code-lang';
             langLabel.textContent = lang;
 
+            const actions = document.createElement('span');
+            actions.className = 'inline-flex items-center gap-1';
+
+            const expandBtn = document.createElement('button');
+            expandBtn.type = 'button';
+            expandBtn.className = 'code-expand';
+            expandBtn.setAttribute('data-code', encodeURIComponent(rawText));
+            expandBtn.setAttribute('data-lang', lang);
+            expandBtn.textContent = 'Plein écran';
+
             const copyBtn = document.createElement('button');
             copyBtn.type = 'button';
             copyBtn.className = 'code-copy';
             copyBtn.setAttribute('data-code', encodeURIComponent(rawText));
             copyBtn.textContent = __('Copy');
 
+            actions.appendChild(expandBtn);
+            actions.appendChild(copyBtn);
             head.appendChild(langLabel);
-            head.appendChild(copyBtn);
+            head.appendChild(actions);
             pre.parentNode.insertBefore(box, pre);
             box.appendChild(head);
             box.appendChild(pre);
@@ -626,6 +681,20 @@ export function markdownToHtml(text, animate = false, scope = '', options = {}) 
     });
 
     if (nativeCode) {
+        // « - [x] » is a box, ticked or not: drawn by the style sheet, read by a screen reader.
+        elem.querySelectorAll('li').forEach((li) => {
+            const first = li.firstElementChild?.tagName === 'P' ? li.firstElementChild.firstChild : li.firstChild;
+            const task = first?.nodeType === Node.TEXT_NODE && first.textContent.match(/^\s*\[([ xX])\]\s+/);
+            if (!task) return;
+            first.textContent = first.textContent.slice(task[0].length);
+            const box = document.createElement('span');
+            box.className = 'task-box';
+            box.setAttribute('role', 'img');
+            box.setAttribute('aria-label', task[1] === ' ' ? 'À faire' : 'Fait');
+            box.setAttribute('data-done', task[1] === ' ' ? '0' : '1');
+            li.classList.add('task-item');
+            li.prepend(box);
+        });
         // Upgrade standalone video links on their own paragraph into responsive 16:9 embeds.
         elem.querySelectorAll('p').forEach((p) => {
             if (p.children.length !== 1 || p.firstElementChild.tagName !== 'A') return;

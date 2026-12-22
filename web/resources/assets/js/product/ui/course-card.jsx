@@ -74,7 +74,7 @@ export function CourseCardShell({
                         {rating && (
                             <span
                                 data-testid="rating"
-                                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--ds-text-primary)]"
+                                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] font-semibold tabular-nums text-[var(--ds-text-primary)]"
                                 style={{
                                     backgroundColor: 'var(--ds-surface-glass)',
                                     backdropFilter: 'blur(8px)',
@@ -199,7 +199,7 @@ export function CourseCardPill({ tone = 'neutral', icon: Icon = null, children, 
     return (
         <span
             className={cn(
-                'inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium',
+                'inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-medium',
                 tones[tone] || tones.neutral,
                 className,
             )}

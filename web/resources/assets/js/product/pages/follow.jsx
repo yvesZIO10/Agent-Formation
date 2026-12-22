@@ -266,6 +266,7 @@ export function FollowHub({ activeTab = 'tracking' }) {
                             loading={assignmentsRes.loading}
                             reload={reloadAssignmentsAndTracking}
                             base={base}
+                            action={<CreateAssignment base={base} whole={whole} reload={reloadAssignmentsAndTracking} />}
                         />
                     )}
                     {activeTab === 'questions' && (

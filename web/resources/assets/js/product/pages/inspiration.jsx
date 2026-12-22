@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { IconArrowRight as ArrowRight, IconDatabase as Database, IconFileText as FileText, IconVideo as FileVideo, IconWorld as Globe, IconBulb as Lightbulb, IconMessageQuestion as MessageCircleQuestion, IconPresentation as Presentation, IconTable as Sheet, IconSparkles as Sparkles } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { EmptyState, Forbidden, LoadError, Loading, PageHeader } from '../common';
+import { EmptyState, Forbidden, LoadError, Loading, PageHeader, NextStep } from '../common';
 import { api, canSeeTeams, cn, dateOf, dateTimeOf, humanError, useResource } from '../lib';
 import { useConversations, useSession } from '../shell';
 import { ArtifactCard, ArtifactSubToolbar } from '../ui/artifact-card';
@@ -42,14 +42,14 @@ function PromptPaperArtwork({ icon: Icon, title, text, phrasings = [], wash = 'b
                     </p>
                 </div>
                 {text && (
-                    <p className="line-clamp-4 text-[10px] leading-[1.45] text-[var(--ds-text-secondary)]">
+                    <p className="line-clamp-4 text-[12px] leading-[1.45] text-[var(--ds-text-secondary)]">
                         {text}
                     </p>
                 )}
                 {phrasings.length > 0 && (
                     <div className="mt-1 grid gap-1 overflow-hidden">
                         {phrasings.slice(0, 3).map((p) => (
-                            <p key={p} className="truncate text-[9.5px] italic leading-[1.4] text-[var(--ds-text-secondary)]">
+                            <p key={p} className="truncate text-[12px] italic leading-[1.4] text-[var(--ds-text-secondary)]">
                                 « {p} »
                             </p>
                         ))}
@@ -149,7 +149,7 @@ function Asked({ workspace, create }) {
         <div className="grid gap-8">
             {lists.open.length === 0
                 ? (
-                    <EmptyState icon={Sparkles} title={__('No question left unanswered')}>
+                    <EmptyState icon={Sparkles} title={__('No question left unanswered')} action={<NextStep mode="tutorial" draft="Fais un tuto vidéo pour montrer comment " variant="outline">Demander un tuto à l’agent</NextStep>}>
                         {__('When the assistant does not find the answer in your courses, the question comes here: an idea of tutorial.')}
                     </EmptyState>
                 )
@@ -184,7 +184,7 @@ function Asked({ workspace, create }) {
                 )}
             {lists.requested.length > 0 && (
                 <section className="grid gap-3">
-                    <h2 className="text-xs font-medium uppercase tracking-[0.06em] text-label-3">{__('A tutorial asked')}</h2>
+                    <h2 className="text-xs font-medium uppercase tracking-[0.06em] text-[var(--ds-text-muted)]">{__('A tutorial asked')}</h2>
                     <ul className="grid grid-cols-1 gap-x-5 gap-y-7 opacity-75 sm:grid-cols-2 lg:grid-cols-3">
                         {lists.requested.map((group) => (
                             <AskedCard
@@ -228,7 +228,7 @@ export function Inspiration() {
             <div className="grid min-w-0 grid-cols-1 gap-3">
                 <h1
                     style={{ fontFamily: 'var(--font-editorial)' }}
-                    className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
+                    className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-[var(--ds-text-primary)]"
                 >
                     {__('Inspiration')}
                 </h1>
@@ -283,7 +283,7 @@ export function InspirationButton({ onClick }) {
         <button
             type="button"
             onClick={onClick}
-            className="mx-auto flex h-9 items-center gap-1.5 rounded-full bg-[var(--ds-yellow-bg)] px-4 text-sm text-[var(--ds-yellow)] transition-opacity duration-[var(--ds-dur-hover)] hover:opacity-85 [&_svg]:size-4"
+            className="mx-auto flex hit h-9 items-center gap-1.5 rounded-full bg-[var(--ds-yellow-bg)] px-4 text-sm text-[var(--ds-yellow)] transition-opacity duration-[var(--ds-dur-hover)] hover:opacity-85 [&_svg]:size-4"
         >
             <Lightbulb stroke={1.5} />
             {__('Explore inspiration')}

@@ -4,7 +4,7 @@ import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap
 import { IconCheck as Check, IconCopy as Copy, IconDownload as Download, IconPhotoDown as ImageDown, IconStack2 as Layers, IconPalette as Palette, IconPlus as Plus, IconAspectRatio as Ratio, IconSparkles as Sparkles, IconTrash as Trash2, IconBolt as Zap } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { cn } from '../lib';
+import { cn, keysOf } from '../lib';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -495,12 +495,12 @@ function NapkinVisualCanvasInner({ node, editor, getPos, deleteNode }) {
                     {/* Live 60fps Atomic DesignCanvas Frame (flat & native on the page, adapts tightly to content & Light/Dark mode) */}
                     <div
                         className={cn(
-                            'relative min-w-0 flex-1 rounded-xl border bg-surface transition-colors',
+                            'relative min-w-0 flex-1 rounded-xl border bg-[var(--ds-surface-1)] transition-colors',
                             isFocused
                                 ? 'border-sky-400 ring-2 ring-sky-400/15'
                                 : liveElements.length === 0
-                                    ? 'border-dashed border-stroke hover:border-label-3'
-                                    : 'border-transparent hover:border-hairline',
+                                    ? 'border-dashed border-[var(--ds-border)] hover:border-[var(--ds-text-muted)]'
+                                    : 'border-transparent hover:border-[var(--ds-border-divider)]',
                         )}
                     >
                         <DesignCanvas
@@ -538,8 +538,8 @@ function NapkinVisualCanvasInner({ node, editor, getPos, deleteNode }) {
 
                         {liveElements.length === 0 && (
                             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
-                                <p className="text-xs font-medium text-label-2">{__('Blank visual frame')}</p>
-                                <p className="mt-1 text-[11px] text-label-3">
+                                <p className="text-xs font-medium text-[var(--ds-text-secondary)]">{__('Blank visual frame')}</p>
+                                <p className="mt-1 text-[12px] text-[var(--ds-text-muted)]">
                                     {__('Add shapes, text, icons or freehand strokes with the dock below.')}
                                 </p>
                             </div>
@@ -549,7 +549,7 @@ function NapkinVisualCanvasInner({ node, editor, getPos, deleteNode }) {
                     {/* Napkin Signature Right Vertical Micro-Rail */}
                     <div
                         className={cn(
-                            'flex shrink-0 flex-col items-center gap-1 rounded-xl border border-stroke/80 bg-surface/95 p-1 shadow-sm backdrop-blur-md transition-opacity',
+                            'flex shrink-0 flex-col items-center gap-1 rounded-xl border border-[var(--ds-border)]/80 bg-[var(--ds-surface-1)]/95 p-1 backdrop-blur-md transition-opacity',
                             isFocused ? 'opacity-100' : 'opacity-65 group-hover/nvis:opacity-100',
                         )}
                         data-testid="visual-micro-rail"
@@ -560,7 +560,7 @@ function NapkinVisualCanvasInner({ node, editor, getPos, deleteNode }) {
                                     <DropdownMenuTrigger
                                         aria-label={pageCtx?.insertLabel || __('Insert')}
                                         data-testid="napkin-frame-insert"
-                                        className="grid size-8 place-items-center rounded-lg bg-label-1 text-surface transition-opacity hover:opacity-90"
+                                        className="grid size-8 place-items-center rounded-lg bg-[var(--ds-text-primary)] text-[var(--ds-surface-1)] transition-opacity hover:opacity-90"
                                     >
                                         <Check className="size-4" />
                                     </DropdownMenuTrigger>
@@ -583,7 +583,7 @@ function NapkinVisualCanvasInner({ node, editor, getPos, deleteNode }) {
                                     aria-label={pageCtx?.insertLabel || __('Insert')}
                                     onClick={() => pageCtx?.insertFrame?.(frameId, { asNewSlide: false })}
                                     data-testid="napkin-frame-insert"
-                                    className="grid size-8 place-items-center rounded-lg bg-label-1 text-surface transition-opacity hover:opacity-90"
+                                    className="grid hit size-8 place-items-center rounded-lg bg-[var(--ds-text-primary)] text-[var(--ds-surface-1)] transition-opacity hover:opacity-90"
                                 >
                                     <Check className="size-4" />
                                 </button>
@@ -596,7 +596,7 @@ function NapkinVisualCanvasInner({ node, editor, getPos, deleteNode }) {
                                 onClick={() => pageCtx?.openVariationsForFrame?.(frameId)}
                                 data-testid="visual-rail-variations"
                                 className={cn(
-                                    'grid size-8 place-items-center rounded-lg transition-colors',
+                                    'grid hit size-8 place-items-center rounded-lg transition-colors',
                                     isFocused && pageCtx?.aiRailOpen
                                         ? 'bg-sky-500 text-white'
                                         : 'text-sky-600 hover:bg-sky-500/10 dark:text-sky-400',
@@ -611,13 +611,13 @@ function NapkinVisualCanvasInner({ node, editor, getPos, deleteNode }) {
                             <Tooltip label={__('Style & colors')} side="left">
                                 <DropdownMenuTrigger
                                     data-testid="visual-rail-style"
-                                    className="grid size-8 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1"
+                                    className="grid size-8 place-items-center rounded-lg text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] data-[state=open]:bg-[var(--ds-fill-ghost-hover)]"
                                 >
                                     <Palette className="size-4" />
                                 </DropdownMenuTrigger>
                             </Tooltip>
                             <DropdownMenuContent side="left" align="start" sideOffset={10} className="w-auto min-w-[240px] p-2">
-                                <p className="mb-1.5 px-1 text-[11px] font-semibold text-label-2">{__('Visual style')}</p>
+                                <p className="mb-1.5 px-1 text-[12px] font-semibold text-[var(--ds-text-secondary)]">{__('Visual style')}</p>
                                 <div className="grid gap-0.5">
                                     {Object.values(VISUAL_STYLES).map((st) => (
                                         <button
@@ -626,16 +626,16 @@ function NapkinVisualCanvasInner({ node, editor, getPos, deleteNode }) {
                                             onClick={() => applyStyleOrPalette({ style: st.id })}
                                             className={cn(
                                                 'flex items-center gap-2 whitespace-nowrap rounded-lg px-2 py-1.5 text-left text-xs transition-colors',
-                                                spec.style === st.id ? 'bg-fill-2 font-medium text-label-1' : 'text-label-2 hover:bg-fill-1',
+                                                spec.style === st.id ? 'bg-[var(--ds-fill-nav-active)] font-medium text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)]',
                                             )}
                                         >
-                                            <span className="size-4 shrink-0 rounded border border-stroke" style={{ backgroundColor: st.bg }} />
+                                            <span className="size-4 shrink-0 rounded border border-[var(--ds-border)]" style={{ backgroundColor: st.bg }} />
                                             <span className="flex-1 whitespace-nowrap">{st.name}</span>
-                                            {spec.style === st.id && <Check className="size-3.5 shrink-0 text-primary" />}
+                                            {spec.style === st.id && <Check className="size-3.5 shrink-0 text-[var(--ds-brand)]" />}
                                         </button>
                                     ))}
                                 </div>
-                                <p className="mb-1.5 mt-3 px-1 text-[11px] font-semibold text-label-2">{__('Color palette')}</p>
+                                <p className="mb-1.5 mt-3 px-1 text-[12px] font-semibold text-[var(--ds-text-secondary)]">{__('Color palette')}</p>
                                 <div className="grid gap-0.5">
                                     {hasBrandKit ? (
                                         <button
@@ -644,32 +644,32 @@ function NapkinVisualCanvasInner({ node, editor, getPos, deleteNode }) {
                                             data-testid="studio-apply-brand-kit"
                                             className={cn(
                                                 'flex items-center gap-2 whitespace-nowrap rounded-lg px-2 py-1.5 text-left text-xs transition-colors',
-                                                spec.palette === BRAND_KIT_PALETTE_ID ? 'bg-fill-2 font-medium text-label-1' : 'text-label-1 hover:bg-fill-1',
+                                                spec.palette === BRAND_KIT_PALETTE_ID ? 'bg-[var(--ds-fill-nav-active)] font-medium text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-primary)] hover:bg-[var(--ds-fill-ghost-hover)]',
                                             )}
                                         >
                                             <span className="flex shrink-0 items-center -space-x-1">
                                                 {brandTheme.colors.slice(0, 4).map((c, idx) => (
-                                                    <span key={idx} className="size-3 rounded-full border border-surface" style={{ backgroundColor: c }} />
+                                                    <span key={idx} className="size-3 rounded-full border border-[var(--ds-surface-1)]" style={{ backgroundColor: c }} />
                                                 ))}
                                             </span>
                                             <span className="flex-1 whitespace-nowrap font-medium">{__('Brand Kit')}</span>
                                             {brandTheme.headingFont && (
-                                                <span className="shrink-0 text-[10px] text-label-3">{brandTheme.headingFont.split(',')[0]}</span>
+                                                <span className="shrink-0 text-[12px] text-[var(--ds-text-muted)]">{brandTheme.headingFont.split(',')[0]}</span>
                                             )}
-                                            {spec.palette === BRAND_KIT_PALETTE_ID && <Check className="size-3.5 shrink-0 text-primary" />}
+                                            {spec.palette === BRAND_KIT_PALETTE_ID && <Check className="size-3.5 shrink-0 text-[var(--ds-brand)]" />}
                                         </button>
                                     ) : canConfigure ? (
                                         <button
                                             type="button"
                                             onClick={() => window.open('/app/brand-kit', '_blank', 'noopener')}
                                             data-testid="studio-configure-brand-kit"
-                                            className="flex items-center gap-2 whitespace-nowrap rounded-lg px-2 py-1.5 text-left text-xs text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                            className="flex items-center gap-2 whitespace-nowrap rounded-lg px-2 py-1.5 text-left text-xs text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                                         >
-                                            <Sparkles className="size-3.5 shrink-0 text-primary" />
+                                            <Sparkles className="size-3.5 shrink-0 text-[var(--ds-brand)]" />
                                             <span className="flex-1 whitespace-nowrap">{__('Configure Brand Kit')}</span>
                                         </button>
                                     ) : null}
-                                    {(hasBrandKit || canConfigure) && <div className="my-1 h-px bg-hairline" />}
+                                    {(hasBrandKit || canConfigure) && <div className="my-1 h-px bg-[var(--ds-border-divider)]" />}
                                     {Object.values(VISUAL_PALETTES).map((pal) => (
                                         <button
                                             key={pal.id}
@@ -677,16 +677,16 @@ function NapkinVisualCanvasInner({ node, editor, getPos, deleteNode }) {
                                             onClick={() => applyStyleOrPalette({ palette: pal.id })}
                                             className={cn(
                                                 'flex items-center gap-2 whitespace-nowrap rounded-lg px-2 py-1.5 text-left text-xs transition-colors',
-                                                spec.palette === pal.id ? 'bg-fill-2 font-medium text-label-1' : 'text-label-2 hover:bg-fill-1',
+                                                spec.palette === pal.id ? 'bg-[var(--ds-fill-nav-active)] font-medium text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)]',
                                             )}
                                         >
                                             <span className="flex shrink-0 items-center -space-x-1">
                                                 {pal.colors.slice(0, 4).map((c, idx) => (
-                                                    <span key={idx} className="size-3 rounded-full border border-surface" style={{ backgroundColor: c }} />
+                                                    <span key={idx} className="size-3 rounded-full border border-[var(--ds-surface-1)]" style={{ backgroundColor: c }} />
                                                 ))}
                                             </span>
                                             <span className="flex-1 whitespace-nowrap">{pal.name}</span>
-                                            {spec.palette === pal.id && <Check className="size-3.5 shrink-0 text-primary" />}
+                                            {spec.palette === pal.id && <Check className="size-3.5 shrink-0 text-[var(--ds-brand)]" />}
                                         </button>
                                     ))}
                                 </div>
@@ -696,7 +696,7 @@ function NapkinVisualCanvasInner({ node, editor, getPos, deleteNode }) {
                         {/* Aspect Ratio */}
                         <DropdownMenu modal={false}>
                             <Tooltip label={__('Canvas format')} side="left">
-                                <DropdownMenuTrigger className="grid size-8 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1">
+                                <DropdownMenuTrigger className="grid size-8 place-items-center rounded-lg text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] data-[state=open]:bg-[var(--ds-fill-ghost-hover)]">
                                     <Ratio className="size-4" />
                                 </DropdownMenuTrigger>
                             </Tooltip>
@@ -704,17 +704,17 @@ function NapkinVisualCanvasInner({ node, editor, getPos, deleteNode }) {
                                 {['16:9', '4:3', '1:1'].map((r) => (
                                     <DropdownMenuItem key={r} onSelect={() => applyStyleOrPalette({ aspectRatio: r })} className="whitespace-nowrap">
                                         <span className="tabular-nums">{r}</span>
-                                        {(spec.aspectRatio || '16:9') === r && <Check className="ml-auto size-3.5 shrink-0 text-primary" />}
+                                        {(spec.aspectRatio || '16:9') === r && <Check className="ml-auto size-3.5 shrink-0 text-[var(--ds-brand)]" />}
                                     </DropdownMenuItem>
                                 ))}
                             </DropdownMenuContent>
                         </DropdownMenu>
 
-                        <Tooltip label={__('Copy visual (Ctrl+C)')} side="left">
+                        <Tooltip label={__('Copy visual')} shortcut={keysOf('Ctrl', 'C')} side="left">
                             <button
                                 type="button"
                                 onClick={() => copyElements({ wholeIfNone: true })}
-                                className="grid size-8 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                className="grid hit size-8 place-items-center rounded-lg text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                             >
                                 <Copy className="size-3.5" />
                             </button>
@@ -723,7 +723,7 @@ function NapkinVisualCanvasInner({ node, editor, getPos, deleteNode }) {
                         {/* Export */}
                         <DropdownMenu modal={false}>
                             <Tooltip label={__('Export')} side="left">
-                                <DropdownMenuTrigger className="grid size-8 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1">
+                                <DropdownMenuTrigger className="grid size-8 place-items-center rounded-lg text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] data-[state=open]:bg-[var(--ds-fill-ghost-hover)]">
                                     <Download className="size-4" />
                                 </DropdownMenuTrigger>
                             </Tooltip>
@@ -737,13 +737,13 @@ function NapkinVisualCanvasInner({ node, editor, getPos, deleteNode }) {
                             </DropdownMenuContent>
                         </DropdownMenu>
 
-                        <span className="my-0.5 h-px w-5 bg-hairline" />
+                        <span className="my-0.5 h-px w-5 bg-[var(--ds-border-divider)]" />
 
                         <Tooltip label={__('Delete')} side="left">
                             <button
                                 type="button"
                                 onClick={deleteNode}
-                                className="grid size-8 place-items-center rounded-lg text-label-3 transition-colors hover:bg-destructive/10 hover:text-destructive"
+                                className="grid hit size-8 place-items-center rounded-lg text-[var(--ds-text-muted)] transition-colors hover:bg-[var(--ds-danger)]/10 hover:text-[var(--ds-danger)]"
                             >
                                 <Trash2 className="size-3.5" />
                             </button>

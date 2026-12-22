@@ -77,10 +77,10 @@ export function DatePicker({ id, name, value, defaultValue = '', onChange, min, 
                     type="button"
                     aria-label={label}
                     aria-invalid={invalid || undefined}
-                    className="flex h-9 w-full min-w-0 max-w-full items-center justify-between gap-2 overflow-hidden rounded-md border border-separator bg-surface px-3 text-left text-sm transition-colors hover:border-fill-4 focus:outline-none focus-visible:border-label-3 aria-invalid:border-destructive data-[state=open]:border-label-3"
+                    className="hit flex h-9 w-full min-w-0 max-w-full items-center justify-between gap-2 overflow-hidden rounded-md border border-[var(--ds-border-strong)] bg-[var(--ds-surface-1)] px-3 text-left text-sm transition-colors hover:border-[var(--ds-text-primary)]/26 focus:outline-none focus-visible:border-[var(--ds-text-muted)] aria-invalid:border-[var(--ds-danger)] data-[state=open]:border-[var(--ds-text-muted)]"
                 >
-                    <span className={cn('min-w-0 flex-1 truncate', !day && 'text-label-4')}>{day ? longDay(day) : (placeholder ?? __('Choose a date'))}</span>
-                    <CalendarDays className="size-4 shrink-0 text-label-3" aria-hidden />
+                    <span className={cn('min-w-0 flex-1 truncate', !day && 'text-[var(--ds-text-muted)]/72')}>{day ? longDay(day) : (placeholder ?? __('Choose a date'))}</span>
+                    <CalendarDays className="size-4 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                 </PopoverTrigger>
                 {name && <input type="hidden" name={name} value={day} />}
                 <PopoverContent
@@ -146,12 +146,12 @@ export function DateTimePicker({
                     type="button"
                     aria-label={label}
                     aria-invalid={invalid || undefined}
-                    className="flex h-9 w-full min-w-0 max-w-full items-center justify-between gap-2 overflow-hidden rounded-md border border-separator bg-surface px-3 text-left text-sm transition-colors hover:border-fill-4 focus:outline-none focus-visible:border-label-3 aria-invalid:border-destructive data-[state=open]:border-label-3"
+                    className="hit flex h-9 w-full min-w-0 max-w-full items-center justify-between gap-2 overflow-hidden rounded-md border border-[var(--ds-border-strong)] bg-[var(--ds-surface-1)] px-3 text-left text-sm transition-colors hover:border-[var(--ds-text-primary)]/26 focus:outline-none focus-visible:border-[var(--ds-text-muted)] aria-invalid:border-[var(--ds-danger)] data-[state=open]:border-[var(--ds-text-muted)]"
                 >
-                    <span className={cn('min-w-0 flex-1 truncate tabular-nums', !day && 'text-label-4')}>
+                    <span className={cn('min-w-0 flex-1 truncate tabular-nums', !day && 'text-[var(--ds-text-muted)]/72')}>
                         {day ? longDateTime(`${day}T${hour}:${minute}`) : (placeholder ?? __('Choose a date and time'))}
                     </span>
-                    <CalendarDays className="size-4 shrink-0 text-label-3" aria-hidden />
+                    <CalendarDays className="size-4 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                 </PopoverTrigger>
                 {name && <input type="hidden" name={name} value={current} />}
                 <PopoverContent
@@ -166,9 +166,9 @@ export function DateTimePicker({
                         onClear={null}
                         hideFooter
                     />
-                    <div className="mt-3 flex items-center gap-2 border-t border-hairline pt-3">
-                        <Clock className="size-4 shrink-0 text-label-3" aria-hidden />
-                        <span className="text-xs font-medium text-label-2">{__('Time')}</span>
+                    <div className="mt-3 flex items-center gap-2 border-t border-[var(--ds-border-divider)] pt-3">
+                        <Clock className="size-4 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
+                        <span className="text-xs font-medium text-[var(--ds-text-secondary)]">{__('Time')}</span>
                         <div className="ml-auto flex items-center gap-1.5">
                             <Select
                                 aria-label={__('Hour')}
@@ -177,7 +177,7 @@ export function DateTimePicker({
                                 onValueChange={(nextH) => choose(`${day || today}T${nextH}:${minute}`)}
                                 options={HOURS}
                             />
-                            <span className="text-sm text-label-3" aria-hidden>:</span>
+                            <span className="text-sm text-[var(--ds-text-muted)]" aria-hidden>:</span>
                             <Select
                                 aria-label={__('Minutes')}
                                 className="w-[4.5rem]"
@@ -187,7 +187,7 @@ export function DateTimePicker({
                             />
                         </div>
                     </div>
-                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-hairline pt-3">
+                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--ds-border-divider)] pt-3">
                         <div className="flex items-center gap-3">
                             {clearable && day && (
                                 <button type="button" className={badgeLink} onClick={() => { choose(''); setOpen(false); }}>
@@ -209,6 +209,19 @@ export function DateTimePicker({
                     </div>
                 </PopoverContent>
             </Popover>
+        </div>
+    );
+}
+
+/** A time of the day, « HH:MM », with the same two lists as the date and time picker. */
+export function TimeInput({ id, value, onChange, 'aria-label': label }) {
+    const { hour, minute } = splitDateTime(`2000-01-01T${value || '10:00'}`);
+    const minutes = MINUTE_STEPS.includes(minute) ? MINUTE_STEPS : [...MINUTE_STEPS, minute].sort();
+    return (
+        <div role="group" aria-label={label} className="flex items-center gap-1.5">
+            <Select id={id} aria-label={__('Hour')} className="min-w-0 flex-1" value={hour} onValueChange={(h) => onChange(`${h}:${minute}`)} options={HOURS} />
+            <span className="text-sm text-[var(--ds-text-muted)]" aria-hidden>:</span>
+            <Select aria-label={__('Minutes')} className="min-w-0 flex-1" value={minute} onValueChange={(m) => onChange(`${hour}:${m}`)} options={minutes.map((m) => ({ value: m, label: m }))} />
         </div>
     );
 }
@@ -271,7 +284,7 @@ function Calendar({ day, min, max, onPick, onClear, hideFooter = false }) {
                 <IconButton size="sm" label={__('Next month')} tooltip="top" onClick={() => shiftMonth(1)}><ChevronRight /></IconButton>
             </div>
             <div role="grid" aria-label={title} ref={grid} onKeyDown={keys} className="grid grid-cols-7 gap-0.5 text-center">
-                {weekdays.map((w) => <span key={w} role="columnheader" className="pb-1 text-xs font-medium text-label-3">{w}</span>)}
+                {weekdays.map((w) => <span key={w} role="columnheader" className="pb-1 text-xs font-medium text-[var(--ds-text-muted)]">{w}</span>)}
                 {days.map((d) => {
                     const value = iso(d);
                     const out = d.getMonth() !== month.getMonth();
@@ -290,10 +303,10 @@ function Calendar({ day, min, max, onPick, onClear, hideFooter = false }) {
                             onClick={() => onPick(value)}
                             onFocus={() => setFocused(value)}
                             className={cn(
-                                'mx-auto grid size-9 place-items-center rounded-md text-sm tabular-nums transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                                chosen ? 'bg-primary font-semibold text-primary-foreground' : 'hover:bg-fill-1',
-                                !chosen && value === today && 'font-semibold ring-1 ring-stroke',
-                                !chosen && out && 'text-label-4',
+                                'mx-auto grid hit size-9 place-items-center rounded-md text-sm tabular-nums transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-text-primary)]',
+                                chosen ? 'bg-[var(--ds-brand)] font-semibold text-[var(--ds-on-brand)]' : 'hover:bg-[var(--ds-fill-ghost-hover)]',
+                                !chosen && value === today && 'font-semibold ring-1 ring-[var(--ds-border)]',
+                                !chosen && out && 'text-[var(--ds-text-muted)]/72',
                                 shut && 'cursor-not-allowed opacity-35 hover:bg-transparent',
                             )}
                         >

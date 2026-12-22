@@ -30,7 +30,7 @@ export function FloatingHeader({ icon, title, left, right, surfaceVar, className
                     {left}
                     {icon && <Icon name={icon} size={18} color="var(--ds-text-primary)" className="shrink-0" />}
                     {title && (
-                        <span className="truncate text-sm font-medium leading-5 text-ds-text">
+                        <span className="truncate text-sm font-medium leading-5 text-[var(--ds-text-primary)]">
                             {title}
                         </span>
                     )}
@@ -116,7 +116,7 @@ export const Card = forwardRef(function Card({
     return (
         <Component
             ref={ref}
-            className={cn('text-ds-text', className)}
+            className={cn('text-[var(--ds-text-primary)]', className)}
             style={{
                 borderRadius: radius !== undefined ? radius : 'var(--ds-radius-card)',
                 padding: padding !== undefined ? padding : undefined,
@@ -150,7 +150,7 @@ export function HeroBanner({ title, height = 244, leftPeek, rightPeek, children,
                 style={{ paddingTop: height >= 220 ? 48 : 28, paddingBottom: 24 }}
             >
                 <h2
-                    className="font-semibold tracking-[-0.015em] text-ds-text"
+                    className="font-semibold tracking-[-0.015em] text-[var(--ds-text-primary)]"
                     style={{ fontSize: height >= 220 ? 20 : 18, lineHeight: '28px' }}
                 >
                     {title}
@@ -221,7 +221,7 @@ export function TileCard({
             )}
             {bottomRightPill && (
                 <span
-                    className="pointer-events-none absolute bottom-2 right-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium tabular-nums"
+                    className="pointer-events-none absolute bottom-2 right-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 text-[12px] font-medium tabular-nums"
                     style={{
                         borderRadius: 'var(--ds-radius-xs)',
                         backgroundColor: 'var(--ds-surface-glass)',
@@ -302,7 +302,7 @@ export function TileCard({
                                     setMenuOpen((o) => !o);
                                 }}
                                 aria-label={`Plus d’options pour ${title}`}
-                                className="grid size-7 place-items-center transition-opacity"
+                                className="grid hit size-7 place-items-center transition-opacity"
                                 style={{
                                     borderRadius: 'var(--ds-radius-base)',
                                     backgroundColor: 'var(--ds-surface-popover)',
@@ -320,14 +320,14 @@ export function TileCard({
             <div className="flex min-w-0 flex-col gap-0.5 px-1.5 pb-1 pt-2.5">
                 {wrapLink(
                     <div className="flex min-w-0 items-center gap-1">
-                        {pinned && <IconPin size={12} stroke={1.5} className="shrink-0 text-ds-text-muted" aria-hidden="true" />}
-                        <span className="ds-fade-right block w-0 min-w-full flex-1 overflow-hidden whitespace-nowrap text-sm font-normal leading-5 text-ds-text">
+                        {pinned && <IconPin size={12} stroke={1.5} className="shrink-0 text-[var(--ds-text-muted)]" aria-hidden="true" />}
+                        <span className="ds-fade-right block w-0 min-w-full flex-1 overflow-hidden whitespace-nowrap text-sm font-normal leading-5 text-[var(--ds-text-primary)]">
                             {title}
                         </span>
                     </div>,
                 )}
                 {subtitle && (
-                    <p className="truncate text-[13px] font-normal leading-[18px] text-ds-text-secondary">
+                    <p className="truncate text-[13px] font-normal leading-[18px] text-[var(--ds-text-secondary)]">
                         {subtitle}
                     </p>
                 )}

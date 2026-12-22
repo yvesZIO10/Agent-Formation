@@ -1,0 +1,27 @@
+{
+  "statut": "MONTRÉ",
+  "secondes": 48.6403196,
+  "etapes_brutes": 7,
+  "etapes": 3,
+  "controle_fichier": false,
+  "criteres_refuses": [],
+  "etapes_ajoutees": [
+    3
+  ],
+  "usage": {
+    "entree": 23978,
+    "sortie": 602,
+    "cache_lu": 0,
+    "cache_ecrit": 0,
+    "appels": 1
+  },
+  "usage_juge": {
+    "entree": 13095,
+    "sortie": 907,
+    "cache_lu": 0,
+    "cache_ecrit": 0,
+    "appels": 4
+  },
+  "cout_usd": 0.055739000000000004,
+  "guide": "scenarios\\t13-word-gras\\guide.json"
+}

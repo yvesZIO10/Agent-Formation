@@ -1,0 +1,58 @@
+# DemoBox • Contre-recette Nova du 20 décembre 2026
+
+**[Derniers résultats et réserves de la campagne Orion](05-recette-orion.md)**
+
+Les quatre défauts bloquants de la [recette initiale](README.md) ne se reproduisent plus sur les nouveaux scénarios locaux. La qualification couvre Chrome et les services locaux de Yves Sieni Business. Elle ne vaut pas validation de production. Toutes les créations restent internes. Aucune invitation, publication, acquisition de crédits ou modification de la charte partagée pendant cette contre-recette.
+
+## Quatre contrôles décisifs
+
+| Défaut initial | Changement et preuve | Limite |
+|---|---|---|
+| Film produit mais non livré | Adresse du stockage signée pour le studio. Le [film Nova](http://127.0.0.1:8000/app/chat/01a291c7-695a-7375-b50e-328018c27f9f) arrive dès la première tentative. Après ajout d’un contrôle d’écriture avant calcul et de trois tentatives maximum de dépôt, [Nova C](http://127.0.0.1:8000/app/chat/01a291e8-3c43-713b-bd6a-4d7591005c41) arrive aussi. Les deux films de 16 et 8 secondes sont en 1920 × 1080 à 24 images/s. | Une perte de réponse puis un HTTP 503 sont simulés en test. Pas de coupure du stockage partagé. Une panne durable après les trois essais exige encore une reprise. |
+| Deux voix au réimport | Les modes de l’analyse sont traduits dans les trois modes de montage. Le choix manuel reste prioritaire. [Nova A](http://127.0.0.1:8000/app/chat/01a291d6-6409-7182-a968-72f665893bf4), [Nova B](http://127.0.0.1:8000/app/chat/01a291df-868c-7343-b702-3db57aabdb12) et [Nova F](http://127.0.0.1:8000/app/chat/01a291f7-bb6a-7285-89e9-f610dcf4aeeb) ont été écoutés intégralement depuis les flux de lecture. Une seule voix. Le [contrôle serveur](verifier-audio.php) donne keep_original_only, sans piste concurrente. | Les sous-titres de A reprenaient le commentaire proposé. Après correction B donne neuf segments parlés avec une erreur « Ça N sept » à 11,48 s. F donne deux segments fidèles. Les anciens imports sans transcription exploitable n’obtiennent plus de faux sous-titres. |
+| Scène Live blanche et réponse orale différente | [Clara Nova](http://127.0.0.1:8000/app/webinars/01a291d0-ac64-71c8-9061-84ea92b43d8d) projette les quatre pages du nouveau PDF. Le moteur PDF.js compatible corrige getOrInsertComputed indisponible dans Chrome. Chaque réponse écrite est transmise au relais vocal. Les questions et la conversation repartent vides. | À volume inconnu, la réponse complète à l’écoute demande le nombre avant toute décision. À 14 h 48 pour cinq dossiers, le texte et l’extrait audio donnent 15 h 03. Le respect d’une limite de dix mots reste irrégulier. L’enregistrement de la réponse à 16 h 05 s’arrête avant l’heure finale, correcte à l’écrit. |
+| Export du menu du titre inutilisable | [Présentation Atelier](http://127.0.0.1:8000/app/knowledge/sop/01a291d0-8251-72fc-b1c1-740c5403239f). Le menu ne passe plus son événement à la fonction d’export. Les deux PDF enregistrés font chacun 361 482 octets. Les quatre pages rendues sont identiques pixel par pixel et exemptes de CustomEvent. | L’export reproduit aussi les erreurs de contenu. La première correction générée ajoutait une relance non demandée. Relire les procédures avant diffusion. |
+
+## Parcours par module
+
+- **Formations** — Les deux leçons et les trois bonnes réponses de la [première formation](http://127.0.0.1:8000/app/courses/01a291d0-d722-7383-94a1-93c8fdd42908) ont été contrôlées. N7 était repris comme cas prétendument inédit. Après modification des consignes, le [test de transfert](http://127.0.0.1:8000/app/courses/01a291f4-c3b1-704a-80c8-8c375bfecf11) propose un changement d’heure explicite, une quantité inconnue et deux dossiers à 9 h 40 avec réponse à 12 h 40. Le serveur vérifie aussi la disponibilité de l’agent ou du replay avant publication.
+- **Agents Live** — La recherche privilégie les pages pertinentes et limite les extraits. Le relais utilise la même réponse que le chat. Les sessions de test ont un identifiant propre. L’activité déclarée et la durée de présence sont séparées. Une répétition privée ne prouve pas le comportement en diffusion publique simultanée.
+- **Parcours** — Le [parcours Nova](http://127.0.0.1:8000/app/paths/01a291d0-e554-70b5-9c79-210c66023bd4) contient la formation prévue. Le bouton Publier est désactivé et la raison est visible. Le chat vérifie aussi les prérequis avant la confirmation. L’API garde ses contrôles à l’exécution.
+- **Base de connaissances** — Les brouillons de procédure et de présentation affichent Brouillon. Le PDF Nova-atelier importé apparaît indexé. La base confirme cinq segments contre zéro pour les brouillons. Le [SOP Nova E](http://127.0.0.1:8000/app/knowledge/sop/01a291f3-599a-71d9-8527-770a1fa17122) est resté en édition. La branche vers 1 à 3 dossiers contourne maintenant la carte intermédiaire et la confirmation part de la branche 4 et plus.
+- **Brand Kit** — Le fond du [schéma Nova D](http://127.0.0.1:8000/app/knowledge/sop/01a291ed-4593-7048-8397-8a1dceb8b743) mesure #F8FAFC au lieu du blanc observé dans Nova C. Une charte Markdown de test ajoute trois couleurs, Inter et une voix éditoriale dans l’aperçu. Annulation puis rechargement confirment une seule source et les quatre couleurs initiales. L’application définitive de la fusion n’a pas été faite.
+- **Bibliothèque** — Le choix d’un cours existant est explicite. Le premier test a révélé une section vide. Le [nouveau brouillon](http://127.0.0.1:8000/app/courses/01a291e8-64b3-729e-afc9-94e80c56d9d6) a une seule section Cas Nova B et la vidéo au bon endroit. Un deuxième ajout est désactivé avec explication. La sélection du dernier média éligible passe en SQL. L’API accepte limit et offset, la galerie charge encore le catalogue complet pour la recherche et les compteurs.
+- **Inspiration et Chat** — Le sujet modifié de Nova C survit à un rechargement. Retirer le mode conserve le sujet seul. Le fil est créé avant de marquer une demande comme traitée. Les états du montage et des documents sont distingués. L’analyse payée est conservée en cas d’échec du passage au média. La simulation de coupure du chat et la restauration de tous les types de canevas restent à couvrir.
+- **Configuration** — Zéro invitation valide pour quatorze expirées observées. Les motifs de 2 et 201 caractères sont refusés, 3, 64, 65 et 200 caractères accentués acceptés. Chaque soumission répétée deux fois produit au plus une écriture sur la base jetable. Les clients de l’API doivent transmettre le même identifiant d’opération au nouvel essai.
+
+## Reprise de Nova G après interruption
+
+Le [dernier réimport](http://127.0.0.1:8000/app/chat/01a291fd-520c-7241-9f4b-1b4ac8d47c0a) a probablement été interrompu par mon rechargement de PHP pendant l’envoi. Dernier état actif à 05 h 47 min 53 s UTC, deuxième tentative automatique à 06 h 03 min 16 s, analyse terminée à 06 h 04 min 28 s et média prêt douze secondes plus tard. Aucun renvoi manuel. Le solde de l’espace à la fin du contrôle était de 88 364,858878 crédits. Le compteur de cette analyse indique 269,910520 crédits. Il ne mesure pas la facture du fournisseur.
+
+J’ai récupéré et écouté les huit secondes du flux de lecture. Une voix unique dit « Cinq dossiers à quatorze heures quarante-huit, prévenir le pilote avant quinze heures trois ». Les deux sous-titres et le texte final du film concordent. Cinq extraits et leurs images, les PDF, le quiz et la fiche de vigilance sont présents. Chrome était déconnecté du contrôle à la fin de l’essai. L’actualisation spontanée du menu d’export reste à confirmer. La reprise serveur fonctionne, mais il faut signaler l’interruption et réduire le délai d’attente en distinguant un traitement actif d’un processus arrêté.
+
+## Contrôles et déploiement
+
+La suite PHP complète a réussi sur MySQL éphémère avec 116 migrations, 2 468 tests et 22 551 assertions. Une régression du navigateur Live puis une pollution entre tests du journal d’audit ont été corrigées avant ce passage. La suite inclut les dernières modifications de pagination et de suivi des documents. Le sous-ensemble ciblé a aussi réussi avec 14 tests et 200 assertions. Les 23 tests de géométrie et de visuels et les 2 tests de livraison passent. Compilation Vite, contrôles des primitives et des traductions réussis.
+
+Le test SQL synthétique, quatre versions par demande, sélectionne respectivement 10, 250 et 2 500 dernières versions sur 40, 1 000 et 10 000 lignes en 4,17, 10,46 et 96,76 ms. Une mesure par taille sur des tables temporaires. Ces durées excluent Doctrine, les liens signés, le réseau et le navigateur.
+
+Les 17 extraits de A, B et F commencent sur une image visible. Les guides font cinq pages chacun et les diaporamas sept, sept et six pages. Les extraits, PDF et quiz n’ont pas tous fait l’objet d’une relecture humaine exhaustive. Les montages à 25 et 30 images/s, les interruptions prolongées et les changements de permissions en cours de formation restent à qualifier.
+
+La migration additive [Version20261220050000](../../web/migrations/Version20261220050000.php) a été appliquée en local. Le moteur média a été reconstruit. Les autres services locaux ont reçu les fichiers mis à jour directement dans les conteneurs après l’échec de téléchargement de paquets Debian du relais. Pour conserver les corrections lors d’une recréation, les images locales de l’application, du studio et du relais ont ensuite été reconstruites hors ligne à partir de leurs versions précédentes avec les fichiers modifiés et les ressources compilées. Les images antérieures restent disponibles sous demobox-local avec le tag before-nova. Une construction complète depuis les Dockerfiles du dépôt reste à vérifier avec accès aux dépôts Debian. Le stockage du studio est configurable par FILM_S3_ENDPOINT. Le chemin local testé utilise Docker Desktop.
+
+
+## Ce qui reste ouvert dans les recommandations
+
+| Module | Travail restant ou non démontré |
+|---|---|
+| Formations | Rendre l’aperçu déjà accessible dans le menu de la carte visible au premier regard. Distinguer la fraîcheur du contenu de sa publication et vérifier la progression d’un inscrit. |
+| Agents Live | Tester la sélection initiale avec beaucoup de sources, les citations par page, le refus hors périmètre et la reprise volontaire d’une ancienne répétition. La génération unique réduit la divergence sans garantir tous les mots prononcés. |
+| Parcours | Valider les prérequis, la durée cumulée et la stabilité de la version pour un inscrit sur plusieurs cours. |
+| Base de connaissances | Vérifier automatiquement les deux exports dans le navigateur et généraliser le contrôle des croisements sur les graphes denses. |
+| Brand Kit | Distinguer les couleurs effectivement rendues et les substitutions sur écran, PDF et film. L’aperçu de fusion ne couvre pas ce contrôle. |
+| Bibliothèque | Faire porter la recherche et les compteurs sur tout le catalogue côté serveur avant de limiter les pages chargées par la galerie. |
+| Inspiration | Fournir des aperçus courts avec coût et durée estimés par format. Vérifier le traitement d’une demande de salarié de bout en bout sur données de test. |
+| Configuration | Afficher un reçu persistant par opération avec les deux soldes. Tester les réponses réseau perdues depuis le navigateur. |
+| Chat | Rattacher systématiquement la disponibilité, le coût et la version des fichiers aux résultats des outils. Qualifier les coupures réseau sur chaque type de canevas. |
+
+Les créations ont servi à vérifier les chaînes de traitement modifiées. Les contrôles de panne, de concurrence, de volumétrie et de comptabilité utilisent aussi des cas automatisés ou isolés. Chaque modification de code n’a pas fait l’objet d’une nouvelle création individuelle.

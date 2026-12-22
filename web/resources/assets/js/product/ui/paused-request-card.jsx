@@ -67,7 +67,7 @@ export function PausedRequestCard({ item, workspace, onDone }) {
         : null;
 
     return (
-        <Card className="min-w-0 border-warning/40 p-4" data-testid={`paused-request-${item.id}`}>
+        <Card className="min-w-0 border-[var(--ds-yellow)]/40 p-4" data-testid={`paused-request-${item.id}`}>
             <div className="grid min-w-0 gap-3">
                 <div className="grid min-w-0 gap-1.5">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -77,7 +77,7 @@ export function PausedRequestCard({ item, workspace, onDone }) {
                         </Badge>
                         {stepText && <Badge variant="outline">{stepText}</Badge>}
                     </div>
-                    <p className="line-clamp-2 text-sm font-semibold text-label-1">{item.title || item.prompt}</p>
+                    <p className="line-clamp-2 text-sm font-semibold text-[var(--ds-text-primary)]">{item.title || item.prompt}</p>
                 </div>
 
                 {pause.prompt && (
@@ -125,7 +125,7 @@ export function PausedRequestCard({ item, workspace, onDone }) {
                         </Button>
                         <ConfirmDialog
                             trigger={(
-                                <Button type="button" variant="outline" className="text-destructive" disabled={busy !== null}>
+                                <Button type="button" variant="outline" className="text-[var(--ds-danger)]" disabled={busy !== null}>
                                     {__('Cancel run')}
                                 </Button>
                             )}
@@ -137,7 +137,7 @@ export function PausedRequestCard({ item, workspace, onDone }) {
                     </div>
                 </form>
 
-                {error && <p className="text-xs text-destructive">{error}</p>}
+                {error && <p className="text-xs text-[var(--ds-danger)]">{error}</p>}
             </div>
         </Card>
     );

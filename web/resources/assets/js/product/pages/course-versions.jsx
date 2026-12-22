@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogTrigger } from '../ui/dialog';
 import { Label, NumberInput, Textarea } from '../ui/input';
 import { Alert, Badge, Card } from '../ui/misc';
 import { Select } from '../ui/select';
+import { Checkbox } from '../ui/switch';
 import { Tooltip } from '../ui/tooltip';
 
 /**
@@ -55,10 +56,10 @@ export function DeltaRecertificationBanner({ delta, lessons = [], onOpenLesson }
 
     return (
         <Alert variant="warning" className="min-w-0" data-testid="delta-recertification-banner">
-            <AlertTriangle className="size-4 shrink-0 text-warning" aria-hidden />
+            <AlertTriangle className="size-4 shrink-0 text-[var(--ds-yellow)]" aria-hidden />
             <div className="grid min-w-0 flex-1 gap-2">
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                    <p className="font-semibold text-label-1">
+                    <p className="font-semibold text-[var(--ds-text-primary)]">
                         {__('Recertification required (v:from → v:to)', { from: delta.from_version, to: delta.to_version })}
                     </p>
                     {delta.due_at && (
@@ -67,7 +68,7 @@ export function DeltaRecertificationBanner({ delta, lessons = [], onOpenLesson }
                         </Badge>
                     )}
                 </div>
-                <p className="text-xs text-label-2">
+                <p className="text-xs text-[var(--ds-text-secondary)]">
                     {delta.changelog
                         ? delta.changelog
                         : __('A major update was published. Complete the updated lessons below to earn your new certificate — your previous certificate remains valid.')}
@@ -190,7 +191,7 @@ export function PublishVersionDialog({ course, base, onPublished }) {
                 flush
                 title={__('Course versions & updates')}
                 className="flex max-w-2xl flex-col"
-                headerClassName="shrink-0 border-b border-hairline px-6 py-4 pr-12"
+                headerClassName="shrink-0 border-b border-[var(--ds-border-divider)] px-6 py-4 pr-12"
                 closeClassName="right-4 top-4"
             >
                 <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto subtle-scroll px-6 py-4">
@@ -210,8 +211,8 @@ export function PublishVersionDialog({ course, base, onPublished }) {
 
                         {kind === 'major' && !deltaEnabled && (
                             <Alert variant="warning" data-testid="delta-upgrade-notice">
-                                <AlertTriangle className="size-4 shrink-0 text-warning" aria-hidden />
-                                <p className="text-xs text-label-2">
+                                <AlertTriangle className="size-4 shrink-0 text-[var(--ds-yellow)]" aria-hidden />
+                                <p className="text-xs text-[var(--ds-text-secondary)]">
                                     {__('Delta Recertification requires the Pro or Enterprise plan. You can still publish minor updates and display the freshness badge.')}
                                 </p>
                             </Alert>
@@ -233,24 +234,19 @@ export function PublishVersionDialog({ course, base, onPublished }) {
                             <>
                                 <div className="grid gap-1.5">
                                     <Label>{__('Updated lessons to recertify')}</Label>
-                                    <p className="text-xs text-label-3">
+                                    <p className="text-xs text-[var(--ds-text-muted)]">
                                         {__('Leave all unchecked to include every lesson in this course.')}
                                     </p>
-                                    <div className="grid max-h-44 gap-1.5 overflow-y-auto rounded-lg border border-hairline p-2.5">
+                                    <div className="grid max-h-44 gap-1.5 overflow-y-auto rounded-lg border border-[var(--ds-border-divider)] p-2.5">
                                         {allLessons.map((lesson) => {
                                             const checked = selectedLessons.includes(lesson.id);
                                             return (
                                                 <label
                                                     key={lesson.id}
-                                                    className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-fill-1"
+                                                    className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-[var(--ds-fill-ghost-hover)]"
                                                 >
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={checked}
-                                                        onChange={() => toggleLesson(lesson.id)}
-                                                        className="size-4 accent-primary"
-                                                    />
-                                                    <span className="min-w-0 truncate text-label-1">{lesson.title}</span>
+                                                    <Checkbox checked={checked} onChange={() => toggleLesson(lesson.id)} />
+                                                    <span className="min-w-0 truncate text-[var(--ds-text-primary)]">{lesson.title}</span>
                                                 </label>
                                             );
                                         })}
@@ -282,15 +278,15 @@ export function PublishVersionDialog({ course, base, onPublished }) {
                         </div>
                     </form>
 
-                    <div className="grid gap-2.5 border-t border-hairline pt-4">
-                        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-label-1">
-                            <History className="size-4 text-label-3" aria-hidden />
+                    <div className="grid gap-2.5 border-t border-[var(--ds-border-divider)] pt-4">
+                        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[var(--ds-text-primary)]">
+                            <History className="size-4 text-[var(--ds-text-muted)]" aria-hidden />
                             {__('Version history')}
                         </h3>
                         {loading && !history ? (
                             <Loading rows={2} />
                         ) : versions.length === 0 ? (
-                            <p className="text-xs text-label-3">{__('No version published yet.')}</p>
+                            <p className="text-xs text-[var(--ds-text-muted)]">{__('No version published yet.')}</p>
                         ) : (
                             <div className="grid gap-2">
                                 {versions.map((v) => (
@@ -298,17 +294,17 @@ export function PublishVersionDialog({ course, base, onPublished }) {
                                         <div className="flex flex-wrap items-center justify-between gap-2">
                                             <div className="flex items-center gap-1.5">
                                                 <Badge variant={v.kind === 'major' ? 'warning' : 'outline'}>{v.label}</Badge>
-                                                <span className="font-medium text-label-1">
+                                                <span className="font-medium text-[var(--ds-text-primary)]">
                                                     {v.kind === 'major'
                                                         ? __('Major update')
                                                         : (v.kind === 'minor' ? __('Minor update') : __('Initial publication'))}
                                                 </span>
                                             </div>
-                                            <span className="text-label-3">{dateOf(v.published_at)}</span>
+                                            <span className="text-[var(--ds-text-muted)]">{dateOf(v.published_at)}</span>
                                         </div>
-                                        {v.changelog && <p className="text-label-2">{v.changelog}</p>}
+                                        {v.changelog && <p className="text-[var(--ds-text-secondary)]">{v.changelog}</p>}
                                         {v.delta_assigned > 0 && (
-                                            <p className="text-label-3">
+                                            <p className="text-[var(--ds-text-muted)]">
                                                 {__('Delta recertification: :done / :total completed', { done: v.delta_completed, total: v.delta_assigned })}
                                             </p>
                                         )}

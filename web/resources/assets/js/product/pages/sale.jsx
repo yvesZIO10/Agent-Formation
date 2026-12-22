@@ -18,11 +18,11 @@ const francs = (n) => new Intl.NumberFormat(document.documentElement.lang, { sty
 /** Where the sheet stands, and what the super-admin said. */
 function State({ listing }) {
     const states = {
-        draft: [Store, 'text-label-2', __('Not on sale'), __('Prepare the sheet, then the owner or an admin sends it to be checked.')],
-        submitted: [Clock, 'text-warning', __('Being checked'), __('The platform checks the course before it goes online. You are told of its answer.')],
-        live: [CircleCheck, 'text-success', __('On sale'), __('The course is in the shop window of the market place. A new price applies at once.')],
-        rejected: [CircleAlert, 'text-destructive', __('Refused'), null],
-        withdrawn: [CircleAlert, 'text-destructive', __('Withdrawn from the sale'), null],
+        draft: [Store, 'text-[var(--ds-text-secondary)]', __('Not on sale'), __('Prepare the sheet, then the owner or an admin sends it to be checked.')],
+        submitted: [Clock, 'text-[var(--ds-yellow)]', __('Being checked'), __('The platform checks the course before it goes online. You are told of its answer.')],
+        live: [CircleCheck, 'text-[var(--ds-green)]', __('On sale'), __('The course is in the shop window of the market place. A new price applies at once.')],
+        rejected: [CircleAlert, 'text-[var(--ds-danger)]', __('Refused'), null],
+        withdrawn: [CircleAlert, 'text-[var(--ds-danger)]', __('Withdrawn from the sale'), null],
     };
     const [Icon, tone, title, text] = states[listing?.status] ?? states.draft;
     return (
@@ -30,8 +30,8 @@ function State({ listing }) {
             <Icon className={cn('mt-0.5 size-5 shrink-0', tone)} aria-hidden />
             <div className="grid gap-1">
                 <p className="text-sm font-semibold">{title}</p>
-                {text && <p className="text-sm text-label-2">{text}</p>}
-                {listing?.reason && <p className="text-sm text-label-2">{__('The platform says: « :reason »', { reason: listing.reason })}</p>}
+                {text && <p className="text-sm text-[var(--ds-text-secondary)]">{text}</p>}
+                {listing?.reason && <p className="text-sm text-[var(--ds-text-secondary)]">{__('The platform says: « :reason »', { reason: listing.reason })}</p>}
             </div>
         </Card>
     );
@@ -78,8 +78,8 @@ function Coupons({ path, canEdit = false }) {
     return (
         <Card className="grid gap-4 p-4 sm:p-5" data-testid="coupons">
             <div className="grid gap-1">
-                <h3 className="flex items-center gap-2 font-sans text-sm font-semibold"><TicketPercent className="size-4 text-label-2" aria-hidden />{__('Coupons')}</h3>
-                <p className="text-xs text-label-3">{__('A code that lowers the price, typed by the buyer in their basket. From 1 to 90 %; a last day and a number of uses if you want.')}</p>
+                <h3 className="flex items-center gap-2 font-sans text-sm font-semibold"><TicketPercent className="size-4 text-[var(--ds-text-secondary)]" aria-hidden />{__('Coupons')}</h3>
+                <p className="text-xs text-[var(--ds-text-muted)]">{__('A code that lowers the price, typed by the buyer in their basket. From 1 to 90 %; a last day and a number of uses if you want.')}</p>
             </div>
             {canEdit && (
                 <>
@@ -107,17 +107,17 @@ function Coupons({ path, canEdit = false }) {
                 </>
             )}
             {items.length === 0 && !canEdit && (
-                <p className="text-xs text-label-3">{__('No coupon yet.')}</p>
+                <p className="text-xs text-[var(--ds-text-muted)]">{__('No coupon yet.')}</p>
             )}
             {items.length > 0 && (
-                <ul className="grid divide-y divide-hairline rounded-lg border border-hairline">
+                <ul className="grid divide-y divide-[var(--ds-border-divider)] rounded-lg border border-[var(--ds-border-divider)]">
                     {items.map((coupon) => (
                         <li key={coupon.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-sm">
-                            <span className="rounded bg-fill-2 px-2 py-0.5 font-mono text-xs font-semibold">{coupon.code}</span>
+                            <span className="rounded bg-[var(--ds-fill-nav-active)] px-2 py-0.5 font-mono text-xs font-semibold">{coupon.code}</span>
                             <span className="font-medium tabular-nums">−{coupon.percent} %</span>
-                            <span className="text-xs text-label-2">{coupon.ends_on ? __('Until :date', { date: longDay(coupon.ends_on) }) : __('No end')}</span>
-                            <span className="text-xs tabular-nums text-label-2">{coupon.max_uses === null ? __(':n used', { n: coupon.uses }) : __(':n of :max used', { n: coupon.uses, max: coupon.max_uses })}</span>
-                            {!coupon.valid && <span className="text-xs font-medium text-destructive">{__('No longer valid')}</span>}
+                            <span className="text-xs text-[var(--ds-text-secondary)]">{coupon.ends_on ? __('Until :date', { date: longDay(coupon.ends_on) }) : __('No end')}</span>
+                            <span className="text-xs tabular-nums text-[var(--ds-text-secondary)]">{coupon.max_uses === null ? __(':n used', { n: coupon.uses }) : __(':n of :max used', { n: coupon.uses, max: coupon.max_uses })}</span>
+                            {!coupon.valid && <span className="text-xs font-medium text-[var(--ds-danger)]">{__('No longer valid')}</span>}
                             {canEdit && (
                                 <span className="ml-auto">
                                     <ConfirmDialog
@@ -201,13 +201,13 @@ export function CourseSale({ coursePath, course }) {
 
     return (
         <div className="grid max-w-3xl gap-5" data-testid="course-sale">
-            <p className="max-w-xl text-sm text-label-2">
+            <p className="max-w-xl text-sm text-[var(--ds-text-secondary)]">
                 {__('Sell this course to the public on the market place. The platform keeps a commission and the Paystack fees, then pays the rest to your company.')}
             </p>
             <State listing={listing} />
             <Card className="grid gap-5 p-4 sm:p-5">
                 {!canEdit && (
-                    <p className="rounded-lg border border-hairline bg-fill-1/50 px-3 py-2 text-xs text-label-2">
+                    <p className="rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/50 px-3 py-2 text-xs text-[var(--ds-text-secondary)]">
                         {__('Only the owner or an administrator can edit marketplace pricing, listing details, and coupons.')}
                     </p>
                 )}
@@ -215,7 +215,7 @@ export function CourseSale({ coursePath, course }) {
                     <div className="grid content-start gap-2">
                         <Label htmlFor="sale-price">{__('Price (CFA francs)')}</Label>
                         <NumberInput id="sale-price" disabled={!canEdit} min={500} max={5000000} step={500} value={form.price} onChange={(e) => set({ price: e.target.value })} placeholder="15000" />
-                        {form.price !== '' && <p className="text-xs text-label-3">{__('The buyer pays :price, all included.', { price: francs(Number(form.price)) })}</p>}
+                        {form.price !== '' && <p className="text-xs text-[var(--ds-text-muted)]">{__('The buyer pays :price, all included.', { price: francs(Number(form.price)) })}</p>}
                     </div>
                     <div className="grid content-start gap-2">
                         <Label>{__('Category of the market place')}</Label>
@@ -235,14 +235,14 @@ export function CourseSale({ coursePath, course }) {
                 </div>
                 <div className="grid gap-2">
                     <Label>{__('Lessons open to all')}</Label>
-                    <p className="text-xs text-label-3">{__('Anyone sees them before buying. Keep at least one lesson for the buyers.')}</p>
+                    <p className="text-xs text-[var(--ds-text-muted)]">{__('Anyone sees them before buying. Keep at least one lesson for the buyers.')}</p>
                     <ul className="grid gap-1">
                         {lessons.map((lesson) => (
                             <li key={lesson.id}>
-                                <label className={cn('flex items-center gap-3 rounded-md px-2 py-1.5 text-sm', canEdit ? 'cursor-pointer hover:bg-fill-1' : 'opacity-80')}>
+                                <label className={cn('flex items-center gap-3 rounded-md px-2 py-1.5 text-sm', canEdit ? 'cursor-pointer hover:bg-[var(--ds-fill-ghost-hover)]' : 'opacity-80')}>
                                     <Checkbox disabled={!canEdit} checked={previewLessons.includes(lesson.id)} onChange={() => canEdit && toggle(lesson.id)} />
                                     <span className="min-w-0 flex-1 truncate">{lesson.title}</span>
-                                    {previewLessons.includes(lesson.id) && <Eye className="size-3.5 text-primary" aria-label={__('Open to all')} />}
+                                    {previewLessons.includes(lesson.id) && <Eye className="size-3.5 text-[var(--ds-brand)]" aria-label={__('Open to all')} />}
                                 </label>
                             </li>
                         ))}
@@ -251,7 +251,7 @@ export function CourseSale({ coursePath, course }) {
                 <div className="flex items-start justify-between gap-4">
                     <div className="grid gap-1">
                         <Label>{__('Forum and announcements open to the buyers')}</Label>
-                        <p className="text-xs text-label-3">{__('Off, the buyers follow the course without its questions and announcements.')}</p>
+                        <p className="text-xs text-[var(--ds-text-muted)]">{__('Off, the buyers follow the course without its questions and announcements.')}</p>
                     </div>
                     <Switch disabled={!canEdit} checked={form.community_open} onCheckedChange={(v) => set({ community_open: v })} aria-label={__('Forum and announcements open to the buyers')} />
                 </div>
@@ -265,8 +265,8 @@ export function CourseSale({ coursePath, course }) {
             {/* Coupons hang on a saved sheet. */}
             {listing.id && <Coupons path={path} canEdit={canEdit} />}
             <div className="flex flex-wrap items-center justify-end gap-3">
-                {!listing.may_submit && <p className="text-sm text-label-3">{__('The owner or an admin of the company sends the course to be checked.')}</p>}
-                {listing.may_submit && course?.status !== 'published' && <p className="text-sm text-label-3">{__('Publish the course first.')}</p>}
+                {!listing.may_submit && <p className="text-sm text-[var(--ds-text-muted)]">{__('The owner or an admin of the company sends the course to be checked.')}</p>}
+                {listing.may_submit && course?.status !== 'published' && <p className="text-sm text-[var(--ds-text-muted)]">{__('Publish the course first.')}</p>}
                 {listing.may_submit && ['submitted', 'live'].includes(listing.status) && (
                     <ConfirmDialog
                         trigger={<Button variant="outline"><Undo2 />{listing.status === 'live' ? __('Take off the sale') : __('Take back the request')}</Button>}

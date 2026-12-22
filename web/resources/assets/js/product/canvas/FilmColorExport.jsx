@@ -71,7 +71,7 @@ export function FilmColorExport({ info, workspaceId, mediaId, onChange }) {
         <Card variant="flat" className="flex flex-wrap items-center justify-between gap-3 p-3" data-testid="film-rgb">
             <div className="min-w-0 flex-auto basis-60 space-y-1">
                 <h3 className="text-sm font-medium">{__('Brand Kit colors')}</h3>
-                <p className="text-xs leading-relaxed text-label-2" aria-live="polite">
+                <p className="text-xs leading-relaxed text-[var(--ds-text-secondary)]" aria-live="polite">
                     {ready
                         ? __('Exact colors in the WebM film: :found/:total. The MP4 is unchanged.', { found, total: colors.length })
                         : busy
@@ -79,10 +79,10 @@ export function FilmColorExport({ info, workspaceId, mediaId, onChange }) {
                             : __('The WebM copy restores colors close to the palette (±6 per RGB channel). It can be large. Your MP4 stays available.')}
                     {ready && info.frames > 0 && (' ' + __('All colors appear together in :count of :frames frames.', { count: info.together, frames: info.frames }))}
                 </p>
-                <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-label-2">
+                <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--ds-text-secondary)]">
                     {colors.map(color => (
                         <li key={color} className="inline-flex items-center gap-1">
-                            <span className="size-3 rounded-full ring-1 ring-hairline" style={{ backgroundColor: color }} />
+                            <span className="size-3 rounded-full ring-1 ring-[var(--ds-border-divider)]" style={{ backgroundColor: color }} />
                             <span className="font-mono">{color.toUpperCase()}</span>
                             {ready && !info.pixels?.[color] && <span>{__('Absent')}</span>}
                         </li>
@@ -93,7 +93,7 @@ export function FilmColorExport({ info, workspaceId, mediaId, onChange }) {
                 )}
                 {failed && <p role="alert" className="text-xs text-[var(--ds-danger)]">{__('Transfer interrupted. Try downloading again.')}</p>}
                 {received !== null && (
-                    <p role="status" className="text-xs text-label-2">
+                    <p role="status" className="text-xs text-[var(--ds-text-secondary)]">
                         {received === info.size_bytes
                             ? __('The browser received the complete file.')
                             : __('Receiving file · :percent%', { percent: Math.floor(100 * received / info.size_bytes) })}

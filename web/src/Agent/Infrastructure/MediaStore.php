@@ -345,7 +345,7 @@ class MediaStore
     /**
      * Lists keys and byte sizes under a prefix (used for workspace persistent memory).
      *
-     * @return list<array{key:string,size:int}>
+     * @return list<array{key:string,size:int,modified:?string}>
      */
     public function listKeys(string $prefix, int $maxKeys = 100): array
     {
@@ -361,7 +361,11 @@ class MediaStore
         $out = [];
         foreach ($page['Contents'] ?? [] as $obj) {
             if (is_string($obj['Key'] ?? null)) {
-                $out[] = ['key' => $obj['Key'], 'size' => (int) ($obj['Size'] ?? 0)];
+                $out[] = [
+                    'key' => $obj['Key'],
+                    'size' => (int) ($obj['Size'] ?? 0),
+                    'modified' => ($obj['LastModified'] ?? null) instanceof \DateTimeInterface ? $obj['LastModified']->format(\DateTimeInterface::ATOM) : null,
+                ];
             }
         }
 

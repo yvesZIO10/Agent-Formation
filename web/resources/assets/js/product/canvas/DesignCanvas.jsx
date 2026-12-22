@@ -392,7 +392,7 @@ function ShapeVisual({ element, theme, editing, onChangeFields, onExitEdit }) {
             {/* Optional subtle numbered step badge */}
             {!isLine && badge && (
                 <span
-                    className="pointer-events-none absolute right-2.5 top-2.5 grid min-w-[24px] place-items-center rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none"
+                    className="pointer-events-none absolute right-2.5 top-2.5 grid min-w-[24px] place-items-center rounded-full px-1.5 py-0.5 text-[12px] font-bold leading-none"
                     style={{
                         backgroundColor: badgeColor ? `${badgeColor}20` : 'rgba(24,24,27,0.08)',
                         color: badgeColor || resolvedTextColor,
@@ -1403,7 +1403,7 @@ export function DesignCanvas({
                                         <path
                                             d={built.path}
                                             fill="none"
-                                            stroke="#2563eb"
+                                            stroke="var(--ds-blue-dot)"
                                             strokeOpacity={0.28}
                                             strokeWidth={sw + 7}
                                             strokeLinecap="round"
@@ -1412,7 +1412,7 @@ export function DesignCanvas({
                                     <path
                                         d={built.path}
                                         fill="none"
-                                        stroke={isSelected ? '#2563eb' : strokeColor}
+                                        stroke={isSelected ? 'var(--ds-blue-dot)' : strokeColor}
                                         strokeWidth={sw}
                                         strokeDasharray={conn.dashed ? '7 6' : undefined}
                                         strokeLinecap="round"
@@ -1422,7 +1422,7 @@ export function DesignCanvas({
                                         <path
                                             d={built.arrowEndPath}
                                             fill="none"
-                                            stroke={isSelected ? '#2563eb' : strokeColor}
+                                            stroke={isSelected ? 'var(--ds-blue-dot)' : strokeColor}
                                             strokeWidth={sw}
                                             strokeLinecap="round"
                                             strokeLinejoin="round"
@@ -1432,7 +1432,7 @@ export function DesignCanvas({
                                         <path
                                             d={built.arrowStartPath}
                                             fill="none"
-                                            stroke={isSelected ? '#2563eb' : strokeColor}
+                                            stroke={isSelected ? 'var(--ds-blue-dot)' : strokeColor}
                                             strokeWidth={sw}
                                             strokeLinecap="round"
                                             strokeLinejoin="round"
@@ -1470,8 +1470,8 @@ export function DesignCanvas({
                                                 cx={built.x1}
                                                 cy={built.y1}
                                                 r={Math.max(6, handleSize * 0.55)}
-                                                fill="#ffffff"
-                                                stroke="#2563eb"
+                                                fill="var(--ds-surface-2)"
+                                                stroke="var(--ds-blue-dot)"
                                                 strokeWidth={outlineWidth}
                                                 style={{ pointerEvents: 'all', cursor: 'grab' }}
                                                 onPointerDown={(e) => startConnectorEndpointDrag(e, conn, 'start')}
@@ -1480,8 +1480,8 @@ export function DesignCanvas({
                                                 cx={built.x2}
                                                 cy={built.y2}
                                                 r={Math.max(6, handleSize * 0.55)}
-                                                fill="#ffffff"
-                                                stroke="#2563eb"
+                                                fill="var(--ds-surface-2)"
+                                                stroke="var(--ds-blue-dot)"
                                                 strokeWidth={outlineWidth}
                                                 style={{ pointerEvents: 'all', cursor: 'grab' }}
                                                 onPointerDown={(e) => startConnectorEndpointDrag(e, conn, 'end')}
@@ -1713,7 +1713,7 @@ export function DesignCanvas({
                                     aria-hidden="true"
                                     className="pointer-events-none absolute inset-0"
                                     style={{
-                                        border: `${Math.max(1, outlineWidth * 0.7)}px solid rgba(37, 99, 235, 0.45)`,
+                                        border: `${Math.max(1, outlineWidth * 0.7)}px solid color-mix(in srgb, var(--ds-blue-dot) 45%, transparent)`,
                                         borderRadius: '3px',
                                     }}
                                 />
@@ -1723,7 +1723,7 @@ export function DesignCanvas({
                                     aria-hidden="true"
                                     className="pointer-events-none absolute inset-0"
                                     style={{
-                                        border: `${Math.max(1, outlineWidth * 0.65)}px dashed rgba(37, 99, 235, 0.55)`,
+                                        border: `${Math.max(1, outlineWidth * 0.65)}px dashed color-mix(in srgb, var(--ds-blue-dot) 55%, transparent)`,
                                         borderRadius: '3px',
                                     }}
                                 />
@@ -1750,7 +1750,7 @@ export function DesignCanvas({
                             aria-hidden="true"
                             className="absolute inset-0"
                             style={{
-                                border: `${outlineWidth}px solid #2563eb`,
+                                border: `${outlineWidth}px solid var(--ds-blue-dot)`,
                                 borderRadius: singleSelected.type === 'image' ? `${singleSelected.borderRadius ?? 12}px` : '2px',
                             }}
                         />
@@ -1768,8 +1768,8 @@ export function DesignCanvas({
                                     height: handleSize,
                                     transform: 'translate(-50%, -50%)',
                                     cursor: h.cursor,
-                                    backgroundColor: '#ffffff',
-                                    border: `${outlineWidth}px solid #2563eb`,
+                                    backgroundColor: 'var(--ds-surface-2)',
+                                    border: `${outlineWidth}px solid var(--ds-blue-dot)`,
                                     borderRadius: '2px',
                                     pointerEvents: 'auto',
                                     zIndex: 130,
@@ -1793,9 +1793,9 @@ export function DesignCanvas({
                                     height: portDotSize,
                                     transform: 'translate(-50%, -50%)',
                                     borderRadius: '9999px',
-                                    backgroundColor: '#2563eb',
-                                    border: `${Math.max(1.5, outlineWidth)}px solid #ffffff`,
-                                    boxShadow: '0 1px 4px rgba(37,99,235,0.35)',
+                                    backgroundColor: 'var(--ds-blue-dot)',
+                                    border: `${Math.max(1.5, outlineWidth)}px solid var(--ds-surface-2)`,
+                                    boxShadow: '0 1px 4px color-mix(in srgb, var(--ds-blue-dot) 35%, transparent)',
                                     cursor: 'crosshair',
                                     pointerEvents: 'auto',
                                     opacity: 0.78,
@@ -1825,7 +1825,7 @@ export function DesignCanvas({
                             aria-hidden="true"
                             className="absolute inset-0"
                             style={{
-                                border: `${outlineWidth}px solid #2563eb`,
+                                border: `${outlineWidth}px solid var(--ds-blue-dot)`,
                                 borderRadius: '3px',
                             }}
                         />
@@ -1843,8 +1843,8 @@ export function DesignCanvas({
                                     height: handleSize,
                                     transform: 'translate(-50%, -50%)',
                                     cursor: h.cursor,
-                                    backgroundColor: '#ffffff',
-                                    border: `${outlineWidth}px solid #2563eb`,
+                                    backgroundColor: 'var(--ds-surface-2)',
+                                    border: `${outlineWidth}px solid var(--ds-blue-dot)`,
                                     borderRadius: '2px',
                                     pointerEvents: 'auto',
                                     zIndex: 130,
@@ -1865,8 +1865,8 @@ export function DesignCanvas({
                             top: marquee.y,
                             width: marquee.w,
                             height: marquee.h,
-                            backgroundColor: 'rgba(37, 99, 235, 0.08)',
-                            border: `${Math.max(1.2, outlineWidth * 0.85)}px solid #2563eb`,
+                            backgroundColor: 'color-mix(in srgb, var(--ds-blue-dot) 8%, transparent)',
+                            border: `${Math.max(1.2, outlineWidth * 0.85)}px solid var(--ds-blue-dot)`,
                             borderRadius: '2px',
                             zIndex: 180,
                         }}
@@ -1894,8 +1894,8 @@ export function DesignCanvas({
                                         cx={pt.x}
                                         cy={pt.y}
                                         r={snapped ? Math.max(7, portDotSize * 0.72) : Math.max(4.5, portDotSize * 0.42)}
-                                        fill={snapped ? '#2563eb' : '#ffffff'}
-                                        stroke="#2563eb"
+                                        fill={snapped ? 'var(--ds-blue-dot)' : 'var(--ds-surface-2)'}
+                                        stroke="var(--ds-blue-dot)"
                                         strokeWidth={Math.max(1.5, outlineWidth)}
                                     />
                                 );
@@ -1918,9 +1918,9 @@ export function DesignCanvas({
                             });
                             return (
                                 <>
-                                    <path d={preview.path} fill="none" stroke="#2563eb" strokeWidth={2.5} strokeDasharray="6 4" strokeLinecap="round" />
+                                    <path d={preview.path} fill="none" stroke="var(--ds-blue-dot)" strokeWidth={2.5} strokeDasharray="6 4" strokeLinecap="round" />
                                     {preview.arrowEndPath && (
-                                        <path d={preview.arrowEndPath} fill="none" stroke="#2563eb" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+                                        <path d={preview.arrowEndPath} fill="none" stroke="var(--ds-blue-dot)" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
                                     )}
                                 </>
                             );
@@ -1946,14 +1946,14 @@ export function DesignCanvas({
                     <div
                         aria-hidden="true"
                         className="pointer-events-none absolute"
-                        style={{ left: guides.x, top: frame.viewY, height: frame.viewH, width: Math.max(1.5, invScale), backgroundColor: '#fa5d19', zIndex: 200 }}
+                        style={{ left: guides.x, top: frame.viewY, height: frame.viewH, width: Math.max(1.5, invScale), backgroundColor: 'var(--ds-brand)', zIndex: 200 }}
                     />
                 )}
                 {!readOnly && guides.y !== null && (
                     <div
                         aria-hidden="true"
                         className="pointer-events-none absolute"
-                        style={{ top: guides.y, left: frame.viewX, width: frame.viewW, height: Math.max(1.5, invScale), backgroundColor: '#fa5d19', zIndex: 200 }}
+                        style={{ top: guides.y, left: frame.viewX, width: frame.viewW, height: Math.max(1.5, invScale), backgroundColor: 'var(--ds-brand)', zIndex: 200 }}
                     />
                 )}
                 {!readOnly && guides.spacing?.length > 0 && guides.spacing.map((sg, i) => (
@@ -1969,8 +1969,8 @@ export function DesignCanvas({
                             zIndex: 201,
                         }}
                     >
-                        <div className="h-[1.5px] w-full bg-[#fa5d19]" />
-                        <span className="absolute rounded bg-[#fa5d19] px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                        <div className="h-[1.5px] w-full bg-[var(--ds-brand)]" />
+                        <span className="absolute rounded bg-[var(--ds-brand)] px-1.5 py-0.5 text-[12px] font-semibold text-white">
                             {sg.gap}
                         </span>
                     </div>

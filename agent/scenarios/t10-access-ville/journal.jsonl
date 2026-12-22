@@ -1,0 +1,13 @@
+{"actions":[["screenshot",{}]],"stop":"tool_use","tour":0}
+{"actions":[["double_click",{"coordinate":[75,378]}],["wait",{"duration":2}],["screenshot",{}]],"stop":"tool_use","tour":1}
+{"actions":[["left_click",{"coordinate":[530,327]}],["key",{"text":"F2"}],["key",{"text":"ctrl+a"}],["type",{"text":"Yamoussoukro"}],["key",{"text":"Return"}],["zoom",{"region":[216,260,768,410]}]],"stop":"tool_use","tour":2}
+{"actions":[["screenshot",{}]],"stop":"tool_use","tour":3}
+{"actions":[["left_click",{"coordinate":[540,327]}],["wait",{"duration":1}],["screenshot",{}]],"stop":"tool_use","tour":4}
+{"actions":[["key",{"text":"ctrl+a"}],["type",{"text":"Yamoussoukro"}],["key",{"text":"Return"}],["wait",{"duration":1}],["zoom",{"region":[216,260,768,410]}]],"stop":"tool_use","tour":5}
+{"actions":[["left_click",{"coordinate":[540,327]}],["key",{"text":"ctrl+a"}],["type",{"text":"Yamoussoukro"}],["wait",{"duration":1}],["zoom",{"region":[216,260,768,410]}]],"stop":"tool_use","tour":6}
+{"actions":[["left_click",{"coordinate":[1000,600]}],["left_click",{"coordinate":[540,327]}],["key",{"text":"Home"}],["key",{"text":"shift+End"}],["type",{"text":"Yamoussoukro"}],["wait",{"duration":1}],["zoom",{"region":[216,260,768,410]}]],"stop":"tool_use","tour":7}
+{"actions":[["key",{"text":"Return"}],["wait",{"duration":1}],["zoom",{"region":[216,260,768,410]}]],"stop":"tool_use","tour":8}
+{"actions":[["left_click",{"coordinate":[540,327]}],["key",{"text":"End"}],["key",{"repeat":40,"text":"BackSpace"}],["type",{"text":"Yamoussoukro"}],["wait",{"duration":1}],["zoom",{"region":[216,260,768,410]}]],"stop":"tool_use","tour":9}
+{"actions":[["key",{"text":"Return"}],["zoom",{"region":[216,260,768,410]}],["left_click",{"coordinate":[324,275]}],["wait",{"duration":1}],["screenshot",{}]],"stop":"tool_use","tour":10}
+{"actions":[],"stop":"end_turn","tour":11}
+{"reponse_finale":"La ville de Kouassi est maintenant « Yamoussoukro » : je l'ai relue dans la table avant de la fermer, et la table Clients est fermée. Mes premières tentatives de saisie n'avaient pas fonctionné, donc j'ai vidé la cellule avant de retaper la valeur.\n\nTERMINÉ"}

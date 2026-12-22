@@ -1,0 +1,42 @@
+{
+  "controle": [],
+  "etapes": [
+    {
+      "action": "left_click",
+      "attendu": "Une fenêtre « Nouvelle équipe » est ouverte avec un champ « Nom de l'équipe » et un bouton « Créer l'équipe ».",
+      "avant": "Le logiciel Agent-Formation est ouvert dans Chrome sur la page « Équipes » avec le bouton « Nouvelle équipe » visible en haut à droite.",
+      "cible": "Bouton vert foncé « Nouvelle équipe » en haut à droite de la page, à droite du titre « Équipes »",
+      "facultative": false,
+      "source": 1,
+      "valeur": ""
+    },
+    {
+      "action": "left_click",
+      "attendu": "Le champ « Nom de l'équipe » est entouré d'un contour vert foncé, il est vide.",
+      "avant": "La fenêtre « Nouvelle équipe » est ouverte avec le champ « Nom de l'équipe » visible.",
+      "cible": "Champ de saisie sous le libellé « Nom de l'équipe » dans la fenêtre « Nouvelle équipe »",
+      "facultative": false,
+      "source": 2,
+      "valeur": ""
+    },
+    {
+      "action": "type",
+      "attendu": "Le champ « Nom de l'équipe » affiche le texte « Comptabilité ».",
+      "avant": "Le champ « Nom de l'équipe » est vide et entouré d'un contour vert foncé dans la fenêtre « Nouvelle équipe ».",
+      "cible": "",
+      "facultative": false,
+      "source": 3,
+      "valeur": "Comptabilité"
+    },
+    {
+      "action": "left_click",
+      "attendu": "La fenêtre est fermée et la liste des équipes affiche une ligne « Comptabilité » suivie de « 0 membres ».",
+      "avant": "La fenêtre « Nouvelle équipe » est ouverte et le champ « Nom de l'équipe » contient « Comptabilité ».",
+      "cible": "Bouton vert foncé « Créer l'équipe » en bas à droite de la fenêtre",
+      "facultative": false,
+      "source": 4,
+      "valeur": ""
+    }
+  ],
+  "rejouable": true
+}

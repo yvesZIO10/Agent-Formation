@@ -4,7 +4,7 @@ import { IconArrowLeft as ArrowLeft, IconCircleCheck as CheckCircle2, IconLoader
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
-import { ConfirmDialog, EmptyState, Forbidden, LoadError, Loading, PageHeader } from '../common';
+import { ConfirmDialog, EmptyState, Forbidden, LoadError, Loading, PageHeader, NextStep } from '../common';
 import { api, canSeeTeams, cn, humanError, useResource } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
@@ -34,21 +34,21 @@ function Markdown({ text }) {
 /** The lesson and the second, a click that plays it again; the course too, on the page of the company. */
 function Where({ question, onJump, course = false }) {
     return (
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-label-3">
-            {course && <span className="truncate font-medium text-label-2">{question.course.title}</span>}
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--ds-text-muted)]">
+            {course && <span className="truncate font-medium text-[var(--ds-text-secondary)]">{question.course.title}</span>}
             {question.lesson && <span className="truncate">{question.lesson.title}</span>}
             {question.at_ms !== null && (onJump
                 ? (
                     <button
                         type="button"
                         onClick={() => onJump(question.lesson.id, question.at_ms)}
-                        className="rounded bg-primary/10 px-1.5 font-medium leading-5 text-primary tabular-nums hover:bg-primary/15"
+                        className="rounded bg-[var(--ds-brand)]/10 px-1.5 font-medium leading-5 text-[var(--ds-brand)] tabular-nums hover:bg-[var(--ds-brand)]/15"
                         aria-label={__('Play from :time', { time: clock(question.at_ms) })}
                     >
                         {clock(question.at_ms)}
                     </button>
                 )
-                : <span className="rounded bg-fill-2 px-1.5 leading-5 tabular-nums">{clock(question.at_ms)}</span>)}
+                : <span className="rounded bg-[var(--ds-fill-nav-active)] px-1.5 leading-5 tabular-nums">{clock(question.at_ms)}</span>)}
         </span>
     );
 }
@@ -57,14 +57,14 @@ function Where({ question, onJump, course = false }) {
 function QuestionRow({ question, onOpen, course = false }) {
     return (
         <li>
-            <button type="button" onClick={() => onOpen(question)} className="grid w-full gap-1 rounded-lg px-3 py-2.5 text-left transition-colors duration-150 hover:bg-fill-1" data-testid="question-row">
+            <button type="button" onClick={() => onOpen(question)} className="grid w-full gap-1 rounded-lg px-3 py-2.5 text-left transition-colors duration-150 hover:bg-[var(--ds-fill-ghost-hover)]" data-testid="question-row">
                 <span className="flex items-start gap-2">
                     <span className="min-w-0 flex-1 break-words text-sm font-medium">{question.title}</span>
-                    {question.hidden && <span className="shrink-0 text-xs text-warning">{__('Hidden')}</span>}
-                    {question.solved && <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-label={__('Answered')} />}
+                    {question.hidden && <span className="shrink-0 text-xs text-[var(--ds-yellow)]">{__('Hidden')}</span>}
+                    {question.solved && <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[var(--ds-brand)]" aria-label={__('Answered')} />}
                 </span>
-                {question.excerpt && <span className="line-clamp-2 text-xs text-label-2">{question.excerpt}</span>}
-                <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-label-3">
+                {question.excerpt && <span className="line-clamp-2 text-xs text-[var(--ds-text-secondary)]">{question.excerpt}</span>}
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--ds-text-muted)]">
                     <Where question={question} course={course} />
                     <span>{question.author} · {when(question.created_at)}</span>
                     <span className="inline-flex items-center gap-1"><MessagesSquare className="size-3" aria-hidden />{question.answers}</span>
@@ -133,7 +133,7 @@ export function QuestionThread({ path, id, onJump, onBack, onChanged }) {
             )}
             <div className="grid gap-2">
                 <h3 className="break-words font-sans text-base font-semibold">{question.title}</h3>
-                <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-label-3">
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--ds-text-muted)]">
                     <Where question={question} onJump={onJump} />
                     <span>{question.author} · {when(question.created_at)}</span>
                 </span>
@@ -144,7 +144,7 @@ export function QuestionThread({ path, id, onJump, onBack, onChanged }) {
                     {question.can_delete && (
                         <ConfirmDialog
                             trigger={(
-                                <Button variant="ghost" size="sm" className="text-destructive" data-testid="question-delete-btn">
+                                <Button variant="ghost" size="sm" className="text-[var(--ds-danger)]" data-testid="question-delete-btn">
                                     <Trash2 />{__('Delete')}
                                 </Button>
                             )}
@@ -160,14 +160,14 @@ export function QuestionThread({ path, id, onJump, onBack, onChanged }) {
                 <h4 className="text-sm font-semibold">
                     {question.answers.length === 0 ? __('No answer yet') : question.answers.length === 1 ? __('1 answer') : __(':n answers', { n: question.answers.length })}
                 </h4>
-                <ul className="grid divide-y divide-hairline">
+                <ul className="grid divide-y divide-[var(--ds-border-divider)]">
                     {question.answers.map((a) => (
-                        <li key={a.id} className={cn('grid gap-2 py-3', a.accepted && '-mx-3 rounded-lg border-l-0 bg-primary/5 px-3')} data-testid="answer">
-                            <span className="flex flex-wrap items-center gap-2 text-xs text-label-3">
-                                <span className="font-medium text-label-1">{a.author}</span>
+                        <li key={a.id} className={cn('grid gap-2 py-3', a.accepted && '-mx-3 rounded-lg border-l-0 bg-[var(--ds-brand)]/5 px-3')} data-testid="answer">
+                            <span className="flex flex-wrap items-center gap-2 text-xs text-[var(--ds-text-muted)]">
+                                <span className="font-medium text-[var(--ds-text-primary)]">{a.author}</span>
                                 {a.staff && <Badge variant="outline">{__('Training team')}</Badge>}
                                 <span>{when(a.created_at)}</span>
-                                {a.accepted && <span className="inline-flex items-center gap-1 font-medium text-primary"><CheckCircle2 className="size-3.5" aria-hidden />{__('Answer kept')}</span>}
+                                {a.accepted && <span className="inline-flex items-center gap-1 font-medium text-[var(--ds-brand)]"><CheckCircle2 className="size-3.5" aria-hidden />{__('Answer kept')}</span>}
                             </span>
                             {a.hidden && <HiddenNote />}
                             <Markdown text={a.body} />
@@ -181,7 +181,7 @@ export function QuestionThread({ path, id, onJump, onBack, onChanged }) {
                                 {a.can_delete && (
                                     <ConfirmDialog
                                         trigger={(
-                                            <Button variant="ghost" size="sm" className="text-destructive" data-testid={`answer-delete-${a.id}`}>
+                                            <Button variant="ghost" size="sm" className="text-[var(--ds-danger)]" data-testid={`answer-delete-${a.id}`}>
                                                 <Trash2 />{__('Delete')}
                                             </Button>
                                         )}
@@ -224,17 +224,17 @@ function AskForm({ path, lesson, playing, now, onAsked, onCancel }) {
         }
     };
     return (
-        <div className="motion-fade grid gap-3 rounded-lg border border-hairline bg-fill-1/40 p-3.5" data-testid="question-form">
+        <div className="motion-fade grid gap-3 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-3.5" data-testid="question-form">
             <div className="grid gap-1.5">
                 <Label htmlFor="question-title">{__('Your question')}</Label>
-                <Input id="question-title" value={title} maxLength={200} autoFocus onChange={(e) => setTitle(e.target.value)} placeholder={__('How do I apply a style to the whole document?')} className="bg-surface" />
+                <Input id="question-title" value={title} maxLength={200} autoFocus onChange={(e) => setTitle(e.target.value)} placeholder={__('How do I apply a style to the whole document?')} className="bg-[var(--ds-surface-1)]" />
             </div>
             <div className="grid gap-1.5">
-                <Label>{__('Details')} <span className="font-normal text-label-3">({__('optional')})</span></Label>
+                <Label>{__('Details')} <span className="font-normal text-[var(--ds-text-muted)]">({__('optional')})</span></Label>
                 <Editor content="" onChange={setBody} className="h-32" placeholder={__('What you tried, what you see.')} />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-label-3">
+                <p className="text-xs text-[var(--ds-text-muted)]">
                     {at !== null ? __('Attached to this lesson, at :time of the video.', { time: clock(at) }) : __('Attached to this lesson.')}
                     {' '}{__('Seen by everyone who follows the course.')}
                 </p>
@@ -321,7 +321,7 @@ export function LessonQuestions({ path, lesson, playing, now, onJump, initial = 
             {loading && !data && <Loading rows={2} />}
             <div className={cn('transition-opacity duration-150', loading && data && 'opacity-60')}>
                 {data && items.length === 0 && (
-                    <p className="text-sm text-label-3">
+                    <p className="text-sm text-[var(--ds-text-muted)]">
                         {debouncedSearch ? __('No question matches.') : all ? __('No question on this course yet.') : __('No question on this lesson yet.')}
                     </p>
                 )}
@@ -351,7 +351,7 @@ export function QuestionsPanel({ data, error, loading, reload, base }) {
                 {loading && !data && <Loading />}
                 {error && <LoadError error={error} retry={reload} />}
                 {data && items.length === 0 && (
-                    <EmptyState icon={MessageCircleQuestion} title={__('Nothing to answer')}>{__('Every question has its answer kept.')}</EmptyState>
+                    <EmptyState icon={MessageCircleQuestion} title={__('Nothing to answer')} action={<NextStep to="/app/tracking" variant="outline">Voir le suivi</NextStep>}>{__('Every question has its answer kept.')}</EmptyState>
                 )}
                 {items.length > 0 && (
                     <Card className="min-w-0 p-2">

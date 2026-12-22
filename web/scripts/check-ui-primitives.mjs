@@ -5,6 +5,10 @@
 // 3. Icons: 100% @tabler/icons-react (stroke 1.5), zero lucide-react imports.
 // 4. Tooltips: no native HTML title= popups on non-<iframe> interactive elements (use ui/tooltip.jsx).
 // 5. Canonical Button/IconButton sizes & shapes.
+// 6. No native browser field, player or fold outside ui/ and media/ (the founder, 15/11).
+// 7. Nothing in the flow carries a drop shadow: `--ds-shadow-card-flat`, or a border alone.
+// 8. Colours are written with their token: the old short names (`text-label-1`…) are gone.
+// 9. No text under 12 px (`[font-size:9px]` is for the letters drawn inside a thumbnail).
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -72,6 +76,32 @@ for (const entry of fs.readdirSync(jsRoot, { recursive: true })) {
             errors.push(`${entry}:${lineNum}: ad-hoc border-radius override on <Button> — keep the canonical rounded-md (8px) or pill prop`);
         }
     }
+    // The shop window (landing, module pages) keeps its own drawn scenes.
+    const file = entry.replace(/\\/g, '/');
+    if (!/^pages\/(welcome|modules)\//.test(file)) {
+        const at = (index) => content.slice(0, index).split('\n').length;
+        if (!/^(ui|media)\//.test(file)) {
+            for (const found of content.matchAll(/type="(checkbox|radio|color|date|datetime-local|month|week|time|range)"|<(select|details|summary|dialog|progress|meter)[\s>]|<(?:video|audio)\b[^>]*\scontrols\b/g)) {
+                errors.push(`${file}:${at(found.index)}: native component (${found[0].trim().slice(0, 40)}) — use the primitives of ui/ and media/ (Checkbox, Radio, ColorPicker, DatePicker, TimeInput, Slider, Select, Disclosure, VideoFile, AudioFile)`);
+            }
+        }
+        lines.forEach((line, idx) => {
+            const floats = /\b(absolute|fixed|sticky|pointer-events-auto|renderItemMenu)\b/.test(line);
+            if (/(?<![\w-])shadow-(xs|sm|md|lg|xl|2xl|float|tile|panel-sm)(?![\w-])|shadow-\[(?!inset|var\(--ds)[^\]]*\]/.test(line)
+                || (!floats && /shadow-\[var\(--ds-shadow-(tile|panel-sm)\)\]/.test(line))) {
+                errors.push(`${file}:${idx + 1}: drop shadow — in the flow use shadow-[var(--ds-shadow-card-flat)], above the page a --ds-shadow-* token`);
+            }
+            if (/text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]/.test(line)) {
+                errors.push(`${file}:${idx + 1}: text under 12 px`);
+            }
+        });
+    }
+    lines.forEach((line, idx) => {
+        const old = /(?<=[\s'"`:!(])(?:text|bg|border(?:-[tblrxy])?|ring|divide|fill|stroke|from|via|to|outline|decoration|accent|caret|placeholder)-(?:label-[1-4]|fill-[1-4](?:-hover)?|hairline|stroke|separator|surface(?:-2|-hover)?|ground|bubble|primary(?:-foreground)?|muted(?:-foreground)?|destructive|success|warning|border|input|foreground|background|card|popover)(?=[\s'"`}!/]|$)/.exec(line);
+        if (old && !/^\s*(\/\/|\*|\/\*)/.test(line)) {
+            errors.push(`${file}:${idx + 1}: old colour name « ${old[0]} » — write the token, e.g. text-[var(--ds-text-primary)]`);
+        }
+    });
     const htmlTitleRe = /<(button|a|span|div|p|li|h[1-6])\b[^>]*?\btitle=/g;
     while ((m = htmlTitleRe.exec(content))) {
         const lineNum = content.slice(0, m.index).split('\n').length;

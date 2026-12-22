@@ -1,0 +1,70 @@
+{
+  "controle": [
+    {
+      "absent": false,
+      "cellule": "",
+      "contient": "<pane ySplit=\"1\"",
+      "genre": "xml",
+      "gras": false,
+      "partie": "xl/worksheets/sheet*.xml",
+      "sql": ""
+    },
+    {
+      "absent": false,
+      "cellule": "",
+      "contient": "state=\"frozen\"",
+      "genre": "xml",
+      "gras": false,
+      "partie": "xl/worksheets/sheet*.xml",
+      "sql": ""
+    },
+    {
+      "absent": true,
+      "cellule": "",
+      "contient": "xSplit=",
+      "genre": "xml",
+      "gras": false,
+      "partie": "xl/worksheets/sheet*.xml",
+      "sql": ""
+    }
+  ],
+  "etapes": [
+    {
+      "action": "left_click",
+      "attendu": "L'onglet Affichage est actif et le ruban montre le bouton Figer les volets dans le groupe Fenêtre.",
+      "avant": "Excel est ouvert sur la feuille avec les données Poste et Montant ; l'onglet Affichage est visible dans la barre des onglets.",
+      "cible": "Onglet Affichage dans la barre des onglets du ruban",
+      "facultative": false,
+      "source": 1,
+      "valeur": ""
+    },
+    {
+      "action": "left_click",
+      "attendu": "Un menu déroulant est ouvert avec les options Figer les volets, Figer la ligne supérieure et Figer la première colonne.",
+      "avant": "L'onglet Affichage est actif et le bouton Figer les volets est visible dans le groupe Fenêtre.",
+      "cible": "Bouton Figer les volets dans le groupe Fenêtre",
+      "facultative": false,
+      "source": 2,
+      "valeur": ""
+    },
+    {
+      "action": "left_click",
+      "attendu": "Le menu déroulant n'est plus affiché et une ligne horizontale sépare les lignes 1 et 2 de la feuille.",
+      "avant": "Le menu déroulant de Figer les volets est ouvert avec l'option Figer la ligne supérieure visible.",
+      "cible": "Option Figer la ligne supérieure dans le menu déroulant",
+      "facultative": false,
+      "source": 3,
+      "valeur": ""
+    },
+    {
+      "action": "key",
+      "attendu": "Aucune boîte de dialogue n'est affichée et les données Poste et Montant restent visibles dans la feuille.",
+      "avant": "Une ligne horizontale sépare les lignes 1 et 2 de la feuille et aucun menu déroulant n'est ouvert.",
+      "cible": "",
+      "facultative": false,
+      "source": 4,
+      "valeur": "ctrl+s"
+    }
+  ],
+  "rejouable": true
+}

@@ -186,7 +186,7 @@ function VisualCodeBlockCanvas({ node, editor, getPos, deleteNode, extension }) 
                         hasSelection
                             ? 'border-sky-400/60'
                             : editable
-                                ? (isTintedBg ? 'border-hairline/50 hover:border-stroke' : 'border-transparent hover:border-hairline')
+                                ? (isTintedBg ? 'border-[var(--ds-border-divider)]/50 hover:border-[var(--ds-border)]' : 'border-transparent hover:border-[var(--ds-border-divider)]')
                                 : 'border-transparent',
                     )}
                 >
@@ -222,7 +222,7 @@ function VisualCodeBlockCanvas({ node, editor, getPos, deleteNode, extension }) 
                     contentEditable={false}
                     onMouseDown={(e) => e.stopPropagation()}
                     className={cn(
-                        'absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-lg border border-hairline bg-surface/95 p-1 shadow-xs backdrop-blur-md transition-opacity',
+                        'absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]/95 p-1 shadow-[var(--ds-shadow-tile-more)] backdrop-blur-md transition-opacity',
                         hasSelection
                             ? 'opacity-100'
                             : 'opacity-0 group-hover/vis:opacity-100 focus-within:opacity-100',
@@ -237,7 +237,7 @@ function VisualCodeBlockCanvas({ node, editor, getPos, deleteNode, extension }) 
                                 aria-label={__('Open in visual studio')}
                                 onClick={openStudio}
                                 data-testid="visual-frame-edit"
-                                className="inline-flex h-7 items-center gap-1 rounded-lg bg-primary/10 px-2 text-xs font-medium text-primary transition-colors hover:bg-primary/20"
+                                className="inline-flex hit h-7 items-center gap-1 rounded-lg bg-[var(--ds-brand)]/10 px-2 text-xs font-medium text-[var(--ds-brand)] transition-colors hover:bg-[var(--ds-brand)]/20"
                             >
                                 <SlidersHorizontal className="size-3.5" />
                                 <span className="hidden sm:inline">{__('Studio')}</span>
@@ -249,7 +249,7 @@ function VisualCodeBlockCanvas({ node, editor, getPos, deleteNode, extension }) 
                             <Tooltip label={__('Style')} side="top">
                                 <DropdownMenuTrigger
                                     aria-label={__('Style')}
-                                    className="grid size-7 place-items-center rounded-lg text-label-2 hover:bg-fill-1 hover:text-label-1"
+                                    className="grid size-7 place-items-center rounded-lg text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                                 >
                                     <Wand2 className="size-3.5" />
                                 </DropdownMenuTrigger>
@@ -257,9 +257,9 @@ function VisualCodeBlockCanvas({ node, editor, getPos, deleteNode, extension }) 
                             <DropdownMenuContent align="end" className="w-auto min-w-[235px] p-1">
                                 {Object.values(VISUAL_STYLES).map((st) => (
                                     <DropdownMenuItem key={st.id} onSelect={() => handleQuickStyleChange({ style: st.id })} className="whitespace-nowrap">
-                                        <span className="size-4 shrink-0 rounded border border-stroke" style={{ backgroundColor: st.bg }} />
+                                        <span className="size-4 shrink-0 rounded border border-[var(--ds-border)]" style={{ backgroundColor: st.bg }} />
                                         <span className="flex-1 whitespace-nowrap text-xs">{st.name}</span>
-                                        {spec.style === st.id && <Check className="size-3.5 shrink-0 text-primary" />}
+                                        {spec.style === st.id && <Check className="size-3.5 shrink-0 text-[var(--ds-brand)]" />}
                                     </DropdownMenuItem>
                                 ))}
                             </DropdownMenuContent>
@@ -270,7 +270,7 @@ function VisualCodeBlockCanvas({ node, editor, getPos, deleteNode, extension }) 
                             <Tooltip label={__('Colors')} side="top">
                                 <DropdownMenuTrigger
                                     aria-label={__('Colors')}
-                                    className="grid size-7 place-items-center rounded-lg text-label-2 hover:bg-fill-1 hover:text-label-1"
+                                    className="grid size-7 place-items-center rounded-lg text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                                 >
                                     <Palette className="size-3.5" />
                                 </DropdownMenuTrigger>
@@ -284,22 +284,22 @@ function VisualCodeBlockCanvas({ node, editor, getPos, deleteNode, extension }) 
                                     >
                                         <span className="flex shrink-0 items-center -space-x-1">
                                             {brandTheme.colors.slice(0, 4).map((c, idx) => (
-                                                <span key={idx} className="size-3 rounded-full border border-surface" style={{ backgroundColor: c }} />
+                                                <span key={idx} className="size-3 rounded-full border border-[var(--ds-surface-1)]" style={{ backgroundColor: c }} />
                                             ))}
                                         </span>
                                         <span className="flex-1 whitespace-nowrap text-xs font-medium">{__('Brand Kit')}</span>
                                         {brandTheme.headingFont && (
-                                            <span className="shrink-0 text-[10px] text-label-3">{brandTheme.headingFont.split(',')[0]}</span>
+                                            <span className="shrink-0 text-[12px] text-[var(--ds-text-muted)]">{brandTheme.headingFont.split(',')[0]}</span>
                                         )}
-                                        {spec.palette === BRAND_KIT_PALETTE_ID && <Check className="size-3.5 shrink-0 text-primary" />}
+                                        {spec.palette === BRAND_KIT_PALETTE_ID && <Check className="size-3.5 shrink-0 text-[var(--ds-brand)]" />}
                                     </DropdownMenuItem>
                                 ) : canConfigure ? (
                                     <DropdownMenuItem
                                         onSelect={() => window.open('/app/brand-kit', '_blank', 'noopener')}
                                         data-testid="visual-configure-brand-kit"
-                                        className="whitespace-nowrap text-label-2"
+                                        className="whitespace-nowrap text-[var(--ds-text-secondary)]"
                                     >
-                                        <Sparkles className="size-3.5 shrink-0 text-primary" />
+                                        <Sparkles className="size-3.5 shrink-0 text-[var(--ds-brand)]" />
                                         <span className="flex-1 whitespace-nowrap text-xs">{__('Configure Brand Kit')}</span>
                                     </DropdownMenuItem>
                                 ) : null}
@@ -308,11 +308,11 @@ function VisualCodeBlockCanvas({ node, editor, getPos, deleteNode, extension }) 
                                     <DropdownMenuItem key={pal.id} onSelect={() => handleQuickStyleChange({ palette: pal.id })} className="whitespace-nowrap">
                                         <span className="flex shrink-0 items-center -space-x-1">
                                             {pal.colors.slice(0, 4).map((c, idx) => (
-                                                <span key={idx} className="size-3 rounded-full border border-surface" style={{ backgroundColor: c }} />
+                                                <span key={idx} className="size-3 rounded-full border border-[var(--ds-surface-1)]" style={{ backgroundColor: c }} />
                                             ))}
                                         </span>
                                         <span className="flex-1 whitespace-nowrap text-xs">{pal.name}</span>
-                                        {spec.palette === pal.id && <Check className="size-3.5 shrink-0 text-primary" />}
+                                        {spec.palette === pal.id && <Check className="size-3.5 shrink-0 text-[var(--ds-brand)]" />}
                                     </DropdownMenuItem>
                                 ))}
                             </DropdownMenuContent>
@@ -324,7 +324,7 @@ function VisualCodeBlockCanvas({ node, editor, getPos, deleteNode, extension }) 
                                     type="button"
                                     aria-label={__('Sync with text')}
                                     onClick={resyncWithText}
-                                    className="grid size-7 place-items-center rounded-lg text-label-2 hover:bg-fill-1 hover:text-label-1"
+                                    className="grid hit size-7 place-items-center rounded-lg text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                                 >
                                     <RefreshCw className="size-3.5" />
                                 </button>
@@ -340,7 +340,7 @@ function VisualCodeBlockCanvas({ node, editor, getPos, deleteNode, extension }) 
                         aria-label={__('Copy elements')}
                         onClick={copyElements}
                         data-testid="visual-frame-copy"
-                        className="grid size-7 place-items-center rounded-lg text-label-2 hover:bg-fill-1 hover:text-label-1"
+                        className="grid hit size-7 place-items-center rounded-lg text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                     >
                         <Copy className="size-3.5" />
                     </button>
@@ -351,7 +351,7 @@ function VisualCodeBlockCanvas({ node, editor, getPos, deleteNode, extension }) 
                     <Tooltip label={__('Export')} side="top">
                         <DropdownMenuTrigger
                             aria-label={__('Export')}
-                            className="grid size-7 place-items-center rounded-lg text-label-2 hover:bg-fill-1 hover:text-label-1"
+                            className="grid size-7 place-items-center rounded-lg text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                         >
                             <Download className="size-3.5" />
                         </DropdownMenuTrigger>
@@ -375,7 +375,7 @@ function VisualCodeBlockCanvas({ node, editor, getPos, deleteNode, extension }) 
                             type="button"
                             aria-label={__('Delete')}
                             onClick={deleteNode}
-                            className="grid size-7 place-items-center rounded-lg text-label-2 hover:bg-destructive/10 hover:text-destructive"
+                            className="grid hit size-7 place-items-center rounded-lg text-[var(--ds-text-secondary)] hover:bg-[var(--ds-danger)]/10 hover:text-[var(--ds-danger)]"
                         >
                             <Trash2 className="size-3.5" />
                         </button>

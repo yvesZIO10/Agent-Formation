@@ -1,0 +1,70 @@
+{
+  "controle": [
+    {
+      "absent": false,
+      "cellule": "",
+      "contient": "Objectifs",
+      "genre": "xml",
+      "gras": false,
+      "partie": "ppt/slides/slide*.xml",
+      "sql": ""
+    },
+    {
+      "absent": false,
+      "cellule": "",
+      "contient": "Point d'équipe",
+      "genre": "xml",
+      "gras": false,
+      "partie": "ppt/slides/slide*.xml",
+      "sql": ""
+    }
+  ],
+  "etapes": [
+    {
+      "action": "left_click",
+      "attendu": "Une deuxième diapositive apparaît dans le volet de gauche avec les zones « Cliquez pour ajouter un titre » et « Cliquez pour ajouter du texte ». La barre d'état indique « Diapositive 2 de 2 ».",
+      "avant": "PowerPoint est ouvert sur l'onglet Accueil, avec une seule diapositive « Point d'équipe » dans le volet de gauche. Le bouton « Nouvelle diapositive » est visible dans le ruban.",
+      "cible": "Icône du haut du bouton « Nouvelle diapositive », au-dessus de son libellé, dans le groupe Diapositives",
+      "facultative": false,
+      "source": 1,
+      "valeur": ""
+    },
+    {
+      "action": "left_click",
+      "attendu": "Le curseur de saisie clignote dans la zone de titre, qui est entourée de poignées de sélection. L'espace réservé « Cliquez pour ajouter un titre » n'est plus affiché.",
+      "avant": "La diapositive 2 est affichée avec la zone « Cliquez pour ajouter un titre » en haut.",
+      "cible": "Zone de titre « Cliquez pour ajouter un titre » en haut de la diapositive 2",
+      "facultative": false,
+      "source": 2,
+      "valeur": ""
+    },
+    {
+      "action": "type",
+      "attendu": "Le titre « Objectifs » est affiché en grand dans la zone de titre. La miniature de la diapositive 2 montre aussi « Objectifs ».",
+      "avant": "Le curseur de saisie est dans la zone de titre vide de la diapositive 2.",
+      "cible": "",
+      "facultative": false,
+      "source": 3,
+      "valeur": "Objectifs"
+    },
+    {
+      "action": "left_click",
+      "attendu": "Le titre « Objectifs » reste affiché sur la diapositive 2, sans poignées de sélection autour du titre.",
+      "avant": "Le titre « Objectifs » est affiché dans la zone de titre en cours d'édition, avec des poignées de sélection.",
+      "cible": "Zone grise vide à droite de la diapositive, hors des zones de texte",
+      "facultative": false,
+      "source": 4,
+      "valeur": ""
+    },
+    {
+      "action": "key",
+      "attendu": "Aucune boîte de dialogue n'est ouverte. La diapositive 2 conserve le titre « Objectifs » et la diapositive 1 « Point d'équipe » reste dans le volet de gauche.",
+      "avant": "La diapositive 2 avec le titre « Objectifs » est affichée, sans zone de texte en cours d'édition.",
+      "cible": "",
+      "facultative": false,
+      "source": 5,
+      "valeur": "ctrl+s"
+    }
+  ],
+  "rejouable": true
+}

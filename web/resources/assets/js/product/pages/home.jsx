@@ -1,109 +1,76 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { IconCheck as Check, IconChevronDown as ChevronDown, IconChevronUp as ChevronUp, IconCreditCard as CreditCard, IconMail as Mail, IconUsersGroup as UsersRound } from '@tabler/icons-react';
+import { IconCreditCard as CreditCard, IconMail as Mail, IconUserPlus as UserPlus, IconUsersGroup as UsersRound, IconX as X } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
-import { Field, FormError, LoadError, Loading, PageHeader } from '../common';
-import { api, canManage, clearActiveView, cn, dateOf, roleLabels, useResource, useSubmit } from '../lib';
-import { useSession } from '../shell';
+import { Field, FormError, Loading } from '../common';
+import { api, canManage, canSeeTeams, clearActiveView, roleLabels, useResource, useSubmit } from '../lib';
+import { remembered, useConversations, useSession } from '../shell';
 import { Button } from '../ui/button';
+import { IconButton } from '../ui/icon-button';
 import { Badge, Card } from '../ui/misc';
 import { LearningHome } from './learning';
 
-function Step({ done, title, children, to, action, icon: Icon, disabled }) {
+/** What is left to set up in a company, on the home of the chat: beside the work, never before it. */
+export function FirstSteps({ workspace, user, role }) {
+    const key = `first_steps_later:${workspace.id}`;
+    const [later, setLater] = useState(() => remembered(key, '0') === '1');
+    const manages = canManage(role);
+    const { data } = useResource(() => (manages && !later ? Promise.all([
+        api('GET', `/api/workspaces/${workspace.id}`),
+        api('GET', `/api/workspaces/${workspace.id}/teams`),
+    ]) : null), `first-steps:${workspace.id}:${role}:${later}`);
+    if (later || (manages && !data)) {
+        return null;
+    }
+    const [company, teams] = data ?? [];
+    const paid = company?.subscription?.is_entitled;
+    const steps = [
+        { icon: Mail, text: 'Confirmer votre adresse e-mail', action: 'Confirmer', to: '/app/account', done: user.is_email_verified !== false },
+        role === 'owner' && { icon: CreditCard, text: __('Choose a plan'), action: __('Choose'), to: '/app/billing/plans', done: paid },
+        company && { icon: UsersRound, text: __('Create your teams'), action: __('Create'), to: '/app/teams', done: teams.data.length > 0 },
+        company && { icon: UserPlus, text: __('Invite your colleagues'), action: __('Invite'), to: '/app/invitations', done: company.users.length + company.invitations.length > 0, waits: !paid },
+    ].filter(Boolean);
+    const left = steps.filter((step) => !step.done);
+    if (left.length === 0) {
+        return null;
+    }
+    const hide = () => {
+        setLater(true);
+        try {
+            localStorage.setItem(key, '1');
+        } catch {
+            // Hidden for this page only.
+        }
+    };
     return (
-        <li className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-4">
-            <span className={cn('grid size-9 shrink-0 place-items-center rounded-full border [&_svg]:size-4', done ? 'border-transparent bg-primary text-primary-foreground' : 'border-input text-muted-foreground')}>
-                {done ? <Check aria-label={__('Done')} /> : <Icon aria-hidden />}
-            </span>
-            <div className="min-w-0 flex-1">
-                <h3 className="font-sans text-sm font-semibold">{title}</h3>
-                <p className="text-sm text-muted-foreground">{children}</p>
+        <section className="motion-fade mt-8 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-2)] shadow-[var(--ds-shadow-card-flat)]" aria-label={__('Getting started')} data-testid="first-steps">
+            <div className="flex items-center gap-2 py-1.5 pr-2 pl-3.5">
+                <h2 className="font-sans text-sm font-medium text-[var(--ds-text-primary)]">{__('Getting started')}</h2>
+                <span className="flex-1 text-xs tabular-nums text-[var(--ds-text-muted)]">{steps.length - left.length} sur {steps.length}</span>
+                <IconButton size="sm" label="Masquer les premières étapes" onClick={hide}><X /></IconButton>
             </div>
-            {!disabled && <Button asChild size="sm" variant={done ? 'outline' : 'default'}><Link to={to}>{action}</Link></Button>}
-        </li>
+            <ul className="divide-y divide-[var(--ds-border-divider)] border-t border-[var(--ds-border-divider)]">
+                {left.map((step) => (
+                    <li key={step.to} className="flex items-center gap-3 py-2 pr-2 pl-3.5">
+                        <step.icon stroke={1.5} className="size-[18px] shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
+                        <span className="min-w-0 flex-1 text-sm text-[var(--ds-text-primary)]">{step.text}</span>
+                        {step.waits ? <span className="pr-2 text-xs text-[var(--ds-text-muted)]">Après le forfait</span> : <Button asChild variant="ghost" size="sm"><Link to={step.to}>{step.action}</Link></Button>}
+                    </li>
+                ))}
+            </ul>
+        </section>
     );
 }
 
-function Setup({ workspace, role, whenDone = null }) {
-    const [expanded, setExpanded] = useState(false);
-    const { data, error, loading, reload } = useResource(() => Promise.all([
-        api('GET', `/api/workspaces/${workspace.id}`),
-        api('GET', `/api/workspaces/${workspace.id}/teams`),
-    ]), `${workspace.id}:${role}`);
-
-    if (loading) {
-        return <Loading rows={3} />;
-    }
-    if (error) {
-        return <LoadError error={error} retry={reload} />;
-    }
-
-    const [company, teams] = data;
-    const subscription = company.subscription;
-    const people = company.users.length + company.invitations.length;
-    const allDone = Boolean(subscription?.is_entitled && teams.data.length > 0 && people > 0);
-
-    if (allDone && whenDone) {
-        return whenDone;
-    }
-    if (allDone && !expanded) {
-        return (
-            <Card className="flex flex-wrap items-center justify-between gap-3 px-4 py-3" data-testid="setup-complete-bar">
-                <div className="flex min-w-0 items-center gap-3">
-                    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
-                        <Check className="size-4" aria-hidden />
-                    </span>
-                    <p className="min-w-0 truncate text-sm text-label-2">
-                        <span className="font-medium text-label-1">{__('Setup complete')}</span>
-                        {' · '}
-                        {subscription.plan.title}
-                        {' · '}
-                        {teams.data.length === 1 ? __('1 team created.') : __(':count teams created.', { count: teams.data.length })}
-                    </p>
-                </div>
-                <Button type="button" variant="ghost" size="sm" onClick={() => setExpanded(true)}>
-                    {__('Show details')}<ChevronDown className="size-3.5" aria-hidden />
-                </Button>
-            </Card>
-        );
-    }
-
-    return (
-        <div>
-            <div className="mb-3 flex items-center justify-between gap-2">
-                <h2 className="text-lg font-semibold">{__('Getting started')}</h2>
-                {allDone && (
-                    <Button type="button" variant="ghost" size="sm" onClick={() => setExpanded(false)}>
-                        {__('Hide')}<ChevronUp className="size-3.5" aria-hidden />
-                    </Button>
-                )}
-            </div>
-            <Card>
-                <ol className="divide-y divide-border">
-                    <Step
-                        icon={CreditCard}
-                        done={subscription?.is_entitled}
-                        title={__('Choose a plan')}
-                        to={subscription?.is_entitled ? '/app/billing' : '/app/billing/plans'}
-                        action={subscription?.is_entitled ? __('See') : __('Choose')}
-                        disabled={role !== 'owner'}
-                    >
-                        {subscription?.is_entitled
-                            ? __(':plan, paid until :date.', { plan: subscription.plan.title, date: dateOf(subscription.paid_until) })
-                            : role === 'owner'
-                                ? __('Invitations open once the subscription is paid.')
-                                : __('The owner of the company must take out a subscription before you can invite anyone.')}
-                    </Step>
-                    <Step icon={UsersRound} done={teams.data.length > 0} title={__('Create your teams')} to="/app/teams" action={teams.data.length ? __('See') : __('Create')}>
-                        {teams.data.length === 1 ? __('1 team created.') : teams.data.length ? __(':count teams created.', { count: teams.data.length }) : __('Group people the way your company works: accounting, sales, support.')}
-                    </Step>
-                    <Step icon={Mail} done={people > 0} title={__('Invite your colleagues')} to="/app/invitations" action={__('Invite')} disabled={!subscription?.is_entitled}>
-                        {people ? __('Members: :members. Pending invitations: :pending.', { members: company.users.length, pending: company.invitations.length }) : __('Paste a list of addresses: each person gets their own link.')}
-                    </Step>
-                </ol>
-            </Card>
-        </div>
-    );
+/** The company's view starts in the chat, on an empty page: the last conversation is one click away. */
+function OpenChat() {
+    const { loaded, create } = useConversations();
+    useEffect(() => {
+        if (loaded) {
+            create('', null, { replace: true });
+        }
+    }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+    return <Loading />;
 }
 
 function CreateCompany() {
@@ -119,7 +86,7 @@ function CreateCompany() {
     return (
         <Card className="p-6">
             <h2 className="text-lg font-semibold">{__('You are not in any company')}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{__('Wait for an invitation from your company, or register a new one.')}</p>
+            <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">{__('Wait for an invitation from your company, or register a new one.')}</p>
             <form className="mt-4 grid max-w-sm gap-3" onSubmit={submission.submit}>
                 <FormError submission={submission} fields={['name']} />
                 <Field label={__('Company name')} name="name" required maxLength={50} error={submission.error} />
@@ -132,16 +99,8 @@ function CreateCompany() {
 export function Home() {
     const { user, role, workspace, view } = useSession();
 
-    // The company's view starts in the chat; its setup comes first while it is not done (the founder, 03/12).
     if (!workspace.is_personal && view === 'company') {
-        return canManage(role)
-            ? (
-                <>
-                    <PageHeader title={__('Hello :name', { name: user.first_name })} description={workspace.name} />
-                    <Setup workspace={workspace} role={role} whenDone={<Navigate to="/app/chat" replace />} />
-                </>
-            )
-            : <Navigate to="/app/chat" replace />;
+        return canSeeTeams(role) ? <OpenChat /> : <Navigate to="/app/chat" replace />;
     }
 
     return (
@@ -166,7 +125,7 @@ export function Home() {
             </header>
             {/* The word of the company to its members, on their home (lot 6, palier 7, PR 5). */}
             {!workspace.is_personal && workspace.appearance?.welcome && (
-                <Card className="mb-6 whitespace-pre-line break-words border-l-4 border-l-primary px-4 py-3 text-sm" data-testid="company-welcome">
+                <Card className="mb-6 whitespace-pre-line break-words border-l-4 border-l-[var(--ds-brand)] px-4 py-3 text-sm" data-testid="company-welcome">
                     {workspace.appearance.welcome}
                 </Card>
             )}

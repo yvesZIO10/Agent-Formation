@@ -38,20 +38,20 @@ function Member({ member, memberTeams, company, me, role, reload, onOpenTeam }) 
     return (
         <li className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
             <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{member.name}{mine && <span className="text-muted-foreground"> ({__('you')})</span>}</p>
-                <p className="truncate text-sm text-muted-foreground">{member.email}</p>
+                <p className="truncate text-sm font-medium">{member.name}{mine && <span className="text-[var(--ds-text-secondary)]"> ({__('you')})</span>}</p>
+                <p className="truncate text-sm text-[var(--ds-text-secondary)]">{member.email}</p>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
                     {/* As Claude Team: the role says the seat it takes. */}
-                    <span className="text-xs text-muted-foreground">{owner || member.role !== 'learner' ? __('Creator seat') : __('Learner seat')}</span>
+                    <span className="text-xs text-[var(--ds-text-secondary)]">{owner || member.role !== 'learner' ? __('Creator seat') : __('Learner seat')}</span>
                     {memberTeams.length > 0 && (
                         <>
-                            <span className="text-xs text-label-4" aria-hidden>·</span>
+                            <span className="text-xs text-[var(--ds-text-muted)]/72" aria-hidden>·</span>
                             {memberTeams.map((team) => (
                                 <Tooltip key={team.id} label={__('Open team')} side="top">
                                     <button
                                         type="button"
                                         onClick={() => onOpenTeam(team.id)}
-                                        className="inline-flex items-center gap-1 rounded-full border border-stroke bg-fill-1/60 px-2 py-0.5 text-[11px] font-medium text-label-2 transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                        className="inline-flex items-center gap-1 rounded-full border border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)]/60 px-2 py-0.5 text-[12px] font-medium text-[var(--ds-text-secondary)] transition-colors hover:border-[var(--ds-brand)]/40 hover:bg-[var(--ds-brand)]/10 hover:text-[var(--ds-brand)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-text-primary)]"
                                     >
                                         <UsersRound className="size-3 shrink-0" aria-hidden />
                                         <span className="max-w-32 truncate">{team.name}</span>
@@ -96,12 +96,12 @@ const addressesIn = (text) => [...new Set(text.split(/[\s,;]+/).map((word) => wo
 function Result({ line }) {
     return (
         <li className="flex items-start gap-2 px-3 py-2 text-sm">
-            {line.state === 'pending' && <LoaderCircle className="mt-0.5 size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden />}
-            {line.state === 'sent' && <Check className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />}
-            {line.state === 'refused' && <CircleX className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />}
+            {line.state === 'pending' && <LoaderCircle className="mt-0.5 size-4 shrink-0 animate-spin text-[var(--ds-text-secondary)]" aria-hidden />}
+            {line.state === 'sent' && <Check className="mt-0.5 size-4 shrink-0 text-[var(--ds-green)]" aria-hidden />}
+            {line.state === 'refused' && <CircleX className="mt-0.5 size-4 shrink-0 text-[var(--ds-danger)]" aria-hidden />}
             <div className="min-w-0">
                 <p className="break-all font-medium">{line.email}</p>
-                <p className={line.state === 'refused' ? 'text-destructive' : 'text-muted-foreground'}>
+                <p className={line.state === 'refused' ? 'text-[var(--ds-danger)]' : 'text-[var(--ds-text-secondary)]'}>
                     {line.state === 'pending' ? __('Sending…') : line.state === 'sent' ? __('Invitation sent') : line.reason}
                 </p>
             </div>
@@ -188,7 +188,7 @@ function BatchInvite({ company, role, reload, focusTrigger }) {
                             refused > 0 && (refused === 1 ? __('1 address refused') : __(':n addresses refused', { n: refused })),
                         ].filter(Boolean).join(' · ')}
                     </p>
-                    <ul className="divide-y divide-border rounded-md border border-border">
+                    <ul className="divide-y divide-[var(--ds-border)] rounded-md border border-[var(--ds-border)]">
                         {lines.map((line) => <Result key={line.email} line={line} />)}
                     </ul>
                 </div>
@@ -392,17 +392,17 @@ function MembersPanel({ company, members, teams, user, role, reload, onGoInvite,
 
             {filtered.length === 0 ? (
                 <Card className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-                    <span className="grid size-10 place-items-center rounded-full bg-fill-1 text-label-3">
+                    <span className="grid size-10 place-items-center rounded-full bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-muted)]">
                         <Search className="size-4" aria-hidden />
                     </span>
-                    <p className="text-sm text-label-2">{__('No member matches your search.')}</p>
+                    <p className="text-sm text-[var(--ds-text-secondary)]">{__('No member matches your search.')}</p>
                     <Button type="button" variant="outline" size="sm" onClick={reset}>
                         {__('Reset filters')}
                     </Button>
                 </Card>
             ) : (
                 <Card>
-                    <ul className="divide-y divide-border" data-testid="members-list">
+                    <ul className="divide-y divide-[var(--ds-border)]" data-testid="members-list">
                         {filtered.map((member) => (
                             <Member
                                 key={member.id}
@@ -441,19 +441,19 @@ function InvitationsPanel({ company, role, reload, focusTrigger }) {
                 <h2 className="mb-3 text-lg font-semibold">
                     {__('Pending')}
                     {company.invitations.length > 0 && (
-                        <span className="ml-1.5 font-normal text-label-3">({company.invitations.filter((invite) => !invite.is_expired).length})</span>
+                        <span className="ml-1.5 font-normal text-[var(--ds-text-muted)]">({company.invitations.filter((invite) => !invite.is_expired).length})</span>
                     )}
                 </h2>
                 {company.invitations.length === 0
-                    ? <p className="text-sm text-muted-foreground">{__('No invitation is pending.')}</p>
+                    ? <p className="text-sm text-[var(--ds-text-secondary)]">{__('No invitation is pending.')}</p>
                     : (
                         <Card>
-                            <ul className="divide-y divide-border" data-testid="pending-invitations">
+                            <ul className="divide-y divide-[var(--ds-border)]" data-testid="pending-invitations">
                                 {company.invitations.map((invitation) => (
                                     <li key={invitation.id} className="flex items-center gap-3 p-4">
                                         <div className="min-w-0 flex-1">
                                             <p className="truncate text-sm font-medium">{invitation.email}</p>
-                                            <p className="text-sm text-muted-foreground">
+                                            <p className="text-sm text-[var(--ds-text-secondary)]">
                                                 {roleLabels()[invitation.role]} · {invitation.is_expired
                                                     ? __('expired')
                                                     : __('valid until :date', { date: dateOf(invitation.expires_at) })}

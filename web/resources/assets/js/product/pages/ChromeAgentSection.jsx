@@ -68,7 +68,7 @@ export function ChromeAgentSection({ workspace, onOpenChromeCapture }) {
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1 rounded-md bg-primary/12 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                        <span className="inline-flex items-center gap-1 rounded-md bg-[var(--ds-brand)]/12 px-2 py-0.5 text-[12px] font-semibold text-[var(--ds-brand)]">
                             <Layers className="size-3" aria-hidden />
                             DemoBox
                         </span>
@@ -89,7 +89,7 @@ export function ChromeAgentSection({ workspace, onOpenChromeCapture }) {
                             </Badge>
                         )}
                     </div>
-                    <p className="mt-0.5 text-sm text-muted-foreground">
+                    <p className="mt-0.5 text-sm text-[var(--ds-text-secondary)]">
                         {__('Zero Cloudflare or SSO blocks: the agent opens and pilots grouped orange tabs directly in your Chrome, without touching your other tabs.')}
                     </p>
                 </div>
@@ -121,7 +121,7 @@ export function ChromeAgentSection({ workspace, onOpenChromeCapture }) {
                     <div className="grid min-w-0 gap-4">
                         <form className="flex min-w-0 flex-wrap items-center gap-2" onSubmit={handleOpenTab}>
                             <div className="relative min-w-[14rem] flex-1">
-                                <Globe className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-label-3" aria-hidden />
+                                <Globe className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--ds-text-muted)]" aria-hidden />
                                 <Input
                                     type="text"
                                     value={openUrl}
@@ -159,7 +159,7 @@ export function ChromeAgentSection({ workspace, onOpenChromeCapture }) {
 
                         {tabs.length > 0 ? (
                             <div className="grid gap-2">
-                                <p className="text-xs font-medium text-label-2">
+                                <p className="text-xs font-medium text-[var(--ds-text-secondary)]">
                                     {__('Grouped tabs in your Chrome')}
                                 </p>
                                 <div className="flex flex-wrap gap-2" data-testid="chrome-agent-tabs">
@@ -172,52 +172,52 @@ export function ChromeAgentSection({ workspace, onOpenChromeCapture }) {
                                             className={cn(
                                                 'inline-flex max-w-full items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-xs transition-colors',
                                                 tab.active
-                                                    ? 'border-primary/40 bg-primary/8 text-label-1'
-                                                    : 'border-hairline bg-fill-1/50 text-label-2 hover:bg-fill-1 hover:text-label-1',
+                                                    ? 'border-[var(--ds-brand)]/40 bg-[var(--ds-brand)]/8 text-[var(--ds-text-primary)]'
+                                                    : 'border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/50 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
                                             )}
                                         >
                                             <span
                                                 className={cn(
                                                     'size-1.5 shrink-0 rounded-full',
-                                                    tab.active ? 'bg-primary' : 'bg-label-3/50',
+                                                    tab.active ? 'bg-[var(--ds-brand)]' : 'bg-[var(--ds-text-muted)]/50',
                                                 )}
                                                 aria-hidden
                                             />
                                             <span className="max-w-[16rem] truncate font-medium">{tab.title || tab.host}</span>
                                             {tab.host && (
-                                                <span className="hidden truncate text-label-3 sm:inline">{tab.host}</span>
+                                                <span className="hidden truncate text-[var(--ds-text-muted)] sm:inline">{tab.host}</span>
                                             )}
-                                            <ExternalLink className="size-3 shrink-0 text-label-3" aria-hidden />
+                                            <ExternalLink className="size-3 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                                         </button>
                                     ))}
                                 </div>
                             </div>
                         ) : (
-                            <p className="text-xs text-label-3">
+                            <p className="text-xs text-[var(--ds-text-muted)]">
                                 {__('Ready. Ask the assistant in Creator Chat to open your tools in Chrome, or test an address above.')}
                             </p>
                         )}
                     </div>
                 ) : (
                     <div className="grid gap-3 sm:grid-cols-3">
-                        <div className="grid gap-1 rounded-lg border border-hairline bg-fill-1/40 p-3">
-                            <span className="text-[11px] font-semibold uppercase tracking-wide text-label-3">1</span>
-                            <p className="text-xs font-medium text-label-1">{__('Open the DemoBox extension')}</p>
-                            <p className="text-xs text-label-2">
+                        <div className="grid gap-1 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-3">
+                            <span className="text-[12px] font-semibold uppercase tracking-wide text-[var(--ds-text-muted)]">1</span>
+                            <p className="text-xs font-medium text-[var(--ds-text-primary)]">{__('Open the DemoBox extension')}</p>
+                            <p className="text-xs text-[var(--ds-text-secondary)]">
                                 {__('Pin DemoBox Copilote in Chrome and sign in with your personal extension key.')}
                             </p>
                         </div>
-                        <div className="grid gap-1 rounded-lg border border-hairline bg-fill-1/40 p-3">
-                            <span className="text-[11px] font-semibold uppercase tracking-wide text-label-3">2</span>
-                            <p className="text-xs font-medium text-label-1">{__('Enable Agent in Chrome')}</p>
-                            <p className="text-xs text-label-2">
+                        <div className="grid gap-1 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-3">
+                            <span className="text-[12px] font-semibold uppercase tracking-wide text-[var(--ds-text-muted)]">2</span>
+                            <p className="text-xs font-medium text-[var(--ds-text-primary)]">{__('Enable Agent in Chrome')}</p>
+                            <p className="text-xs text-[var(--ds-text-secondary)]">
                                 {__('Click "Enable Chrome Agent" in the side panel so the agent can create its orange DemoBox tab group.')}
                             </p>
                         </div>
-                        <div className="grid gap-1 rounded-lg border border-hairline bg-fill-1/40 p-3">
-                            <span className="text-[11px] font-semibold uppercase tracking-wide text-label-3">3</span>
-                            <p className="text-xs font-medium text-label-1">{__('Pilot from Creator Chat')}</p>
-                            <p className="text-xs text-label-2">
+                        <div className="grid gap-1 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-3">
+                            <span className="text-[12px] font-semibold uppercase tracking-wide text-[var(--ds-text-muted)]">3</span>
+                            <p className="text-xs font-medium text-[var(--ds-text-primary)]">{__('Pilot from Creator Chat')}</p>
+                            <p className="text-xs text-[var(--ds-text-secondary)]">
                                 {__('Ask the assistant to open 1, 2 or 4 grouped tabs directly in your signed-in Chrome.')}
                             </p>
                         </div>

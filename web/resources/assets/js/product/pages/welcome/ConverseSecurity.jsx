@@ -32,18 +32,18 @@ const guarantees = () => [
 /** Section 8 — Security: what keeps an agent that drives your software under control, in four guarantees. */
 export function ConverseSecurity() {
     return (
-        <section className="bg-surface text-label-1" id="securite" data-testid="landing-security">
+        <section className="bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]" id="securite" data-testid="landing-security">
             <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-24">
                 <div className="mb-14 grid gap-8 lg:grid-cols-12 lg:items-end">
                     <div className="flex flex-col gap-5 lg:col-span-7">
                         <BracketBadge>{__('Security')}</BracketBadge>
-                        <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
+                        <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-[var(--ds-text-primary)] sm:text-5xl">
                             {__('An agent that drives your software,')}{' '}
                             <span className="text-[var(--ds-brand)]">{__('under control.')}</span>
                         </h2>
                     </div>
                     <div className="lg:col-span-5 lg:text-right">
-                        <p className="text-sm leading-7 text-label-2 sm:text-base dark:text-label-2">
+                        <p className="text-sm leading-7 text-[var(--ds-text-secondary)] sm:text-base dark:text-[var(--ds-text-secondary)]">
                             {__('It works where you tell it to, stops when a screen is not the expected one, and leaves the decisions to you.')}
                         </p>
                     </div>
@@ -51,16 +51,16 @@ export function ConverseSecurity() {
 
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                     {guarantees().map(({ icon: Icon, title, text, proof }) => (
-                        <article key={title} className="flex flex-col justify-between gap-6 rounded-2xl border border-hairline bg-surface p-6 dark:border-white/[0.1] dark:bg-surface">
+                        <article key={title} className="flex flex-col justify-between gap-6 rounded-2xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] p-6 dark:border-white/[0.1] dark:bg-[var(--ds-surface-1)]">
                             <div className="flex flex-col items-start gap-5">
                                 <BracketIcon><Icon className="size-5" aria-hidden /></BracketIcon>
                                 <div className="space-y-2.5">
-                                    <h3 className="text-lg font-semibold tracking-tight text-label-1 dark:text-label-1">{title}</h3>
-                                    <p className="text-sm leading-6 text-label-2 dark:text-label-2">{text}</p>
+                                    <h3 className="text-lg font-semibold tracking-tight text-[var(--ds-text-primary)] dark:text-[var(--ds-text-primary)]">{title}</h3>
+                                    <p className="text-sm leading-6 text-[var(--ds-text-secondary)] dark:text-[var(--ds-text-secondary)]">{text}</p>
                                 </div>
                             </div>
-                            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg border border-hairline bg-ground px-3 py-2 font-mono text-[11px] dark:border-white/[0.08] dark:bg-black/20">
-                                <span className="text-label-1 dark:text-white">{proof[0]}</span>
+                            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-surface-0)] px-3 py-2 font-mono text-[11px] dark:border-white/[0.08] dark:bg-black/20">
+                                <span className="text-[var(--ds-text-primary)] dark:text-white">{proof[0]}</span>
                                 <span className="shrink-0 text-[var(--ds-brand)]">{proof[1]}</span>
                             </div>
                         </article>

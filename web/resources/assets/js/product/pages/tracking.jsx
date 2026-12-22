@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { IconChartBar as ChartNoAxesColumn, IconDownload as Download, IconRotate as RotateCcw } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { EmptyState, Forbidden, LoadError, Loading, PageHeader, useListTools } from '../common';
+import { EmptyState, Forbidden, LoadError, Loading, PageHeader, useListTools, NextStep } from '../common';
 import { api, canFollow, cn, dateOf, humanError, useResource } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
@@ -48,8 +48,8 @@ function QuizLine({ quiz, person, base, reload }) {
     return (
         <li className="flex flex-wrap items-center gap-2 py-2 text-sm">
             {/* On a phone the title has the whole line, the score and the badges go under it. */}
-            <span className="min-w-0 basis-full break-words text-label-1 sm:flex-1 sm:basis-auto sm:truncate">{quiz.title}</span>
-            <span className="tabular-nums text-label-2">{quiz.best_percent === null ? '—' : `${quiz.best_percent} %`} · {attempts}</span>
+            <span className="min-w-0 basis-full break-words text-[var(--ds-text-primary)] sm:flex-1 sm:basis-auto sm:truncate">{quiz.title}</span>
+            <span className="tabular-nums text-[var(--ds-text-secondary)]">{quiz.best_percent === null ? '—' : `${quiz.best_percent} %`} · {attempts}</span>
             {quiz.passed && <Badge variant="success">{__('Passed')}</Badge>}
             {quiz.blocked && <Badge variant="destructive">{__('Attempts spent')}</Badge>}
             {quiz.blocked && base && <Button size="sm" variant="outline" busy={busy} onClick={grant}><RotateCcw />{__('Grant one attempt')}</Button>}
@@ -63,11 +63,11 @@ function PersonDetail({ person, rows, teams, base, reload, onClose }) {
         <Dialog open onOpenChange={(open) => !open && onClose()}>
             <DialogContent title={person.name} description={[person.email, ...person.teams.map((t) => teams[t])].filter(Boolean).join(' · ') || null} className="max-w-2xl">
                 {rows.length === 0
-                    ? <p className="text-sm text-label-2">{__('Nothing begun nor assigned yet.')}</p>
+                    ? <p className="text-sm text-[var(--ds-text-secondary)]">{__('Nothing begun nor assigned yet.')}</p>
                     : (
                         <ul className="grid gap-3" data-testid="person-detail">
                             {rows.map((row) => (
-                                <li key={`${row.kind}:${row.id}`} className="grid gap-2 rounded-lg border border-stroke p-3">
+                                <li key={`${row.kind}:${row.id}`} className="grid gap-2 rounded-lg border border-[var(--ds-border)] p-3">
                                     <div className="flex flex-wrap items-center gap-1.5">
                                         <span className="min-w-0 basis-full break-words font-medium sm:flex-1 sm:basis-auto sm:truncate">{row.title}</span>
                                         {row.kind === 'path' && <Badge variant="outline">{__('Path')}</Badge>}
@@ -76,7 +76,7 @@ function PersonDetail({ person, rows, teams, base, reload, onClose }) {
                                     {row.assigned && <p className="flex flex-wrap gap-1.5"><DueBadges mandatory={row.mandatory} due={row.due_on} overdue={row.overdue} completed={row.completed} /></p>}
                                     <Progress done={row.done} total={row.total} />
                                     {row.quizzes.length > 0 && (
-                                        <ul className="divide-y divide-border border-t border-hairline">
+                                        <ul className="divide-y divide-[var(--ds-border)] border-t border-[var(--ds-border-divider)]">
                                             {row.quizzes.map((quiz) => <QuizLine key={quiz.lesson} quiz={quiz} person={person} base={base} reload={reload} />)}
                                         </ul>
                                     )}
@@ -94,7 +94,7 @@ function ItemDetail({ item, rows, people, onClose }) {
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
             <DialogContent title={item.title} description={item.kind === 'path' ? __('Path') : __('Course')} className="max-w-2xl">
-                <ul className="divide-y divide-border" data-testid="item-detail">
+                <ul className="divide-y divide-[var(--ds-border)]" data-testid="item-detail">
                     {rows.map((row) => (
                         <li key={row.user} className="grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-center">
                             <div className="grid min-w-0 gap-1">
@@ -209,15 +209,15 @@ export function TrackingReport({ report, base = null, reload = () => {} }) {
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                     {tiles.map(([label, n, alarm]) => (
                         <Card key={label} className="grid gap-1 p-4">
-                            <span className="text-xs text-label-2">{label}</span>
-                            <span className={cn('text-2xl font-semibold tabular-nums', alarm && n > 0 && 'text-destructive')}>{n}</span>
+                            <span className="text-xs text-[var(--ds-text-secondary)]">{label}</span>
+                            <span className={cn('text-2xl font-semibold tabular-nums', alarm && n > 0 && 'text-[var(--ds-danger)]')}>{n}</span>
                         </Card>
                     ))}
                 </div>
                 <div className="min-w-0">
                     {/* Four tabs: on a phone they scroll, the page stays its width. */}
                     <div className="relative mb-4">
-                        <div role="tablist" aria-label={__('Tracking')} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-hairline pr-6 sm:pr-0">
+                        <div role="tablist" aria-label={__('Tracking')} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-[var(--ds-border-divider)]">
                             {tabs.map((t) => (
                                 <button
                                     key={t.key}
@@ -229,34 +229,30 @@ export function TrackingReport({ report, base = null, reload = () => {} }) {
                                         e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' });
                                     }}
                                     className={cn(
-                                        '-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm transition-colors duration-150',
-                                        tab === t.key ? 'border-primary font-medium text-label-1' : 'border-transparent text-label-2 hover:text-label-1',
+                                        'hit shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm transition-colors duration-150',
+                                        tab === t.key ? 'border-[var(--ds-brand)] font-medium text-[var(--ds-text-primary)]' : 'border-transparent text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                                     )}
                                 >
-                                    {t.label} <span className="tabular-nums text-label-3">{t.count}</span>
+                                    {t.label} <span className="tabular-nums text-[var(--ds-text-muted)]">{t.count}</span>
                                 </button>
                             ))}
                         </div>
-                        <div
-                            aria-hidden="true"
-                            className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[var(--ds-surface-1)] to-transparent sm:hidden"
-                        />
                     </div>
                     {tab === 'people' && (people.length === 0
-                        ? <EmptyState icon={ChartNoAxesColumn} title={__('Nobody in this team')}>{__('Add people to the team, or choose every team.')}</EmptyState>
+                        ? <EmptyState icon={ChartNoAxesColumn} title={__('Nobody in this team')} action={base && <NextStep to="/app/teams" variant="outline">Voir les équipes</NextStep>}>{__('Add people to the team, or choose every team.')}</EmptyState>
                         : (
                             <Card>
-                                <ul className="divide-y divide-border" data-testid="tracking-people">
+                                <ul className="divide-y divide-[var(--ds-border)]" data-testid="tracking-people">
                                     {list.apply(people).map((person) => {
                                         const mine = rows.filter((r) => r.user === person.id);
                                         return (
                                             <li key={person.id}>
-                                                <button type="button" onClick={() => setOpen({ person })} className="flex w-full flex-col gap-2 p-4 text-left transition-colors duration-150 hover:bg-fill-1 sm:flex-row sm:items-center">
+                                                <button type="button" onClick={() => setOpen({ person })} className="flex w-full flex-col gap-2 p-4 text-left transition-colors duration-150 hover:bg-[var(--ds-fill-ghost-hover)] sm:flex-row sm:items-center">
                                                     <span className="grid min-w-0 flex-1 gap-0.5">
                                                         <span className="truncate text-sm font-medium">{person.name}</span>
-                                                        <span className="truncate text-xs text-label-2">{[person.email, ...person.teams.map((t) => teams[t])].filter(Boolean).join(' · ') || '—'}</span>
+                                                        <span className="truncate text-xs text-[var(--ds-text-secondary)]">{[person.email, ...person.teams.map((t) => teams[t])].filter(Boolean).join(' · ') || '—'}</span>
                                                     </span>
-                                                    {mine.length === 0 ? <span className="text-xs text-label-3">{__('Nothing begun nor assigned yet.')}</span> : <Counts rows={mine} />}
+                                                    {mine.length === 0 ? <span className="text-xs text-[var(--ds-text-muted)]">{__('Nothing begun nor assigned yet.')}</span> : <Counts rows={mine} />}
                                                 </button>
                                             </li>
                                         );
@@ -265,17 +261,17 @@ export function TrackingReport({ report, base = null, reload = () => {} }) {
                             </Card>
                         ))}
                     {tab === 'reminders' && (reminders.length === 0
-                        ? <EmptyState icon={ChartNoAxesColumn} title={__('No reminder sent')}>{__('The reminders of the mandatory assignments, sent before and after the due date, appear here.')}</EmptyState>
+                        ? <EmptyState icon={ChartNoAxesColumn} title={__('No reminder sent')} action={<NextStep to="/app/assignments" variant="outline">Voir les attributions</NextStep>}>{__('The reminders of the mandatory assignments, sent before and after the due date, appear here.')}</EmptyState>
                         : (
                             <Card>
-                                <ul className="divide-y divide-border" data-testid="tracking-reminders">
+                                <ul className="divide-y divide-[var(--ds-border)]" data-testid="tracking-reminders">
                                     {reminders.map((r) => (
                                         <li key={r.id} className="grid gap-0.5 p-4 text-sm">
                                             <span className="flex flex-wrap items-center gap-x-2">
                                                 <span className="font-medium">{r.name}</span>
-                                                {r.failed && <span className="text-xs text-destructive">{__('Not delivered')}</span>}
+                                                {r.failed && <span className="text-xs text-[var(--ds-danger)]">{__('Not delivered')}</span>}
                                             </span>
-                                            <span className="text-xs text-label-2">
+                                            <span className="text-xs text-[var(--ds-text-secondary)]">
                                                 {r.title} · {r.moment === 'before'
                                                     ? (r.days === 1 ? __('1 day before the due date') : __(':n days before the due date', { n: r.days }))
                                                     : (r.days === 1 ? __('1 day after the due date') : __(':n days after the due date', { n: r.days }))} · {dateOf(r.sent_at)}
@@ -286,16 +282,16 @@ export function TrackingReport({ report, base = null, reload = () => {} }) {
                             </Card>
                         ))}
                     {tab !== 'people' && tab !== 'reminders' && (items.filter((i) => i.kind === tab).length === 0
-                        ? <EmptyState icon={ChartNoAxesColumn} title={tab === 'path' ? __('No path followed yet') : __('No course followed yet')}>{__('What people begin, or what is assigned to them, appears here.')}</EmptyState>
+                        ? <EmptyState icon={ChartNoAxesColumn} title={tab === 'path' ? __('No path followed yet') : __('No course followed yet')} action={<NextStep to="/app/assignments">Attribuer une formation</NextStep>}>{__('What people begin, or what is assigned to them, appears here.')}</EmptyState>
                         : (
                             <Card>
-                                <ul className="divide-y divide-border" data-testid="tracking-items">
+                                <ul className="divide-y divide-[var(--ds-border)]" data-testid="tracking-items">
                                     {list.apply(items.filter((i) => i.kind === tab)).map((item) => (
                                         <li key={item.key}>
-                                            <button type="button" onClick={() => setOpen({ item })} className="flex w-full flex-col gap-2 p-4 text-left transition-colors duration-150 hover:bg-fill-1 sm:flex-row sm:items-center">
+                                            <button type="button" onClick={() => setOpen({ item })} className="flex w-full flex-col gap-2 p-4 text-left transition-colors duration-150 hover:bg-[var(--ds-fill-ghost-hover)] sm:flex-row sm:items-center">
                                                 <span className="grid min-w-0 flex-1 gap-0.5">
                                                     <span className="truncate text-sm font-medium">{item.title}</span>
-                                                    <span className="text-xs text-label-2">{item.rows.length === 1 ? __('1 person') : __(':count people', { count: item.rows.length })}</span>
+                                                    <span className="text-xs text-[var(--ds-text-secondary)]">{item.rows.length === 1 ? __('1 person') : __(':count people', { count: item.rows.length })}</span>
                                                 </span>
                                                 <Counts rows={item.rows} />
                                             </button>

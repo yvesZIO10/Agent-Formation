@@ -16,15 +16,15 @@ export const LEARNER_AT = { problem: 0, ask: 3.8, answer: 7.4, unknown: 12.0, ph
 /** a video that jumps to the moment the answer comes from */
 function MiniPlayer({ at, label, play }) {
     return (
-        <div className="flex flex-col gap-2 rounded-xl bg-ground p-3">
-            <div className="flex h-20 flex-col justify-center gap-2 rounded-lg bg-surface px-4 sm:h-24">
-                {[70, 45, 85, 55].map((w, i) => <span key={i} className={cn('h-1.5 rounded-full', i === 2 ? 'bg-[var(--ds-brand)]/40' : 'bg-label-1/10')} style={{ width: `${w}%` }} />)}
+        <div className="flex flex-col gap-2 rounded-xl bg-[var(--ds-surface-0)] p-3">
+            <div className="flex h-20 flex-col justify-center gap-2 rounded-lg bg-[var(--ds-surface-1)] px-4 sm:h-24">
+                {[70, 45, 85, 55].map((w, i) => <span key={i} className={cn('h-1.5 rounded-full', i === 2 ? 'bg-[var(--ds-brand)]/40' : 'bg-[var(--ds-text-primary)]/10')} style={{ width: `${w}%` }} />)}
             </div>
-            <div className="relative h-1.5 rounded-full bg-label-1/10">
+            <div className="relative h-1.5 rounded-full bg-[var(--ds-text-primary)]/10">
                 <span className="absolute inset-y-0 left-0 rounded-full bg-[var(--ds-brand)] transition-all duration-1000 ease-[cubic-bezier(.3,.7,.2,1)]" style={{ width: play ? `${at}%` : '3%' }} />
                 <span className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--ds-brand)] transition-all duration-1000 ease-[cubic-bezier(.3,.7,.2,1)]" style={{ left: play ? `${at}%` : '3%' }} />
             </div>
-            <span className={cn(mono, play ? 'text-[var(--ds-brand)]' : 'text-label-3')}>{play ? label : '00:00'}</span>
+            <span className={cn(mono, play ? 'text-[var(--ds-brand)]' : 'text-[var(--ds-text-muted)]')}>{play ? label : '00:00'}</span>
         </div>
     );
 }
@@ -47,35 +47,35 @@ export function AnswerSwitch({ page, onSeek }) {
         [false, __('Paul is on leave until Monday.')],
     ];
     return (
-        <section className="bg-surface text-label-1">
+        <section className="bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
             <div className={cn(wrap, 'flex flex-col gap-12')}>
                 <Reveal className="flex flex-col items-start gap-5 lg:flex-row lg:items-end lg:justify-between">
                     <div className="flex max-w-2xl flex-col gap-4">
                         <BracketBadge>{__('Today')}</BracketBadge>
-                        <h2 className={h2}>{__('The answer exists.')} <span className="text-label-3">{__('Nobody finds it in time.')}</span></h2>
-                        <p className="text-sm leading-7 text-label-2 sm:text-base">{page.problem.join(' ')}</p>
+                        <h2 className={h2}>{__('The answer exists.')} <span className="text-[var(--ds-text-muted)]">{__('Nobody finds it in time.')}</span></h2>
+                        <p className="text-sm leading-7 text-[var(--ds-text-secondary)] sm:text-base">{page.problem.join(' ')}</p>
                     </div>
                     <label className="flex shrink-0 cursor-pointer items-center gap-3 text-sm font-medium">
-                        <span className={cn('transition-colors', on ? 'text-label-3' : 'text-label-1')}>{__('Asking around')}</span>
+                        <span className={cn('transition-colors', on ? 'text-[var(--ds-text-muted)]' : 'text-[var(--ds-text-primary)]')}>{__('Asking around')}</span>
                         <Switch checked={on} onCheckedChange={(v) => { touched.current = true; setOn(v); }} aria-label={__('With the assistant')} />
-                        <span className={cn('transition-colors', on ? 'text-[var(--ds-brand)]' : 'text-label-3')}>{__('With the assistant')}</span>
+                        <span className={cn('transition-colors', on ? 'text-[var(--ds-brand)]' : 'text-[var(--ds-text-muted)]')}>{__('With the assistant')}</span>
                     </label>
                 </Reveal>
                 <div ref={ref} className="relative min-h-[300px]">
                     <div className={cn(card, 'mx-auto flex max-w-2xl flex-col gap-2.5 p-5 transition-all duration-700 ease-[cubic-bezier(.2,.7,.2,1)]', on ? 'pointer-events-none scale-95 opacity-0 blur-sm' : 'opacity-100')}>
                         {before.map(([mine, s], i) => (
-                            <p key={s} className={cn('max-w-[80%] rounded-2xl px-4 py-2 text-sm transition-all duration-500', mine ? 'self-end bg-fill-2' : 'self-start bg-label-1/[0.04] text-label-2', seen ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0')} style={{ transitionDelay: `${i * 350}ms` }}>{s}</p>
+                            <p key={s} className={cn('max-w-[80%] rounded-2xl px-4 py-2 text-sm transition-all duration-500', mine ? 'self-end bg-[var(--ds-fill-nav-active)]' : 'self-start bg-[var(--ds-text-primary)]/[0.04] text-[var(--ds-text-secondary)]', seen ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0')} style={{ transitionDelay: `${i * 350}ms` }}>{s}</p>
                         ))}
-                        <span className={cn(mono, 'flex items-center gap-1.5 self-center pt-2 text-label-3')}><Clock className="size-3" aria-hidden />{__('Still waiting, 2 days later')}</span>
+                        <span className={cn(mono, 'flex items-center gap-1.5 self-center pt-2 text-[var(--ds-text-muted)]')}><Clock className="size-3" aria-hidden />{__('Still waiting, 2 days later')}</span>
                     </div>
                     <div className={cn('absolute inset-0 flex items-center justify-center transition-all duration-700 ease-[cubic-bezier(.2,.7,.2,1)]', on ? 'scale-100 opacity-100' : 'pointer-events-none scale-90 opacity-0')} aria-hidden={!on}>
                         <DottedFrameCard padding="sm" className="w-full max-w-2xl" innerClassName="flex flex-col gap-3 p-5">
-                            <p className="self-end rounded-2xl bg-fill-2 px-4 py-2 text-sm">{before[0][1]}</p>
+                            <p className="self-end rounded-2xl bg-[var(--ds-fill-nav-active)] px-4 py-2 text-sm">{before[0][1]}</p>
                             <div className="flex items-start gap-3"><Orb size={28} speaking={false} /><p className="rounded-2xl bg-[var(--ds-brand)]/[0.08] px-4 py-2 text-sm">{__('Create a credit note from the paid invoice, then match it with the payment.')}</p></div>
                             <div className="flex flex-wrap items-center gap-2 pl-10">
                                 <Badge variant="outline" className="gap-1"><BookOpen className="size-3" aria-hidden />{__('Supplier invoices · lesson 3')}</Badge>
                                 <Badge className="gap-1 bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]"><Play className="size-3 fill-current" aria-hidden />01:24</Badge>
-                                <span className={cn(mono, 'text-label-3')}>{__('A few seconds later')}</span>
+                                <span className={cn(mono, 'text-[var(--ds-text-muted)]')}>{__('A few seconds later')}</span>
                             </div>
                         </DottedFrameCard>
                     </div>
@@ -115,26 +115,26 @@ export function TryTheAssistant({ page, onSeek }) {
     useEffect(() => { const c = convo.current; if (c) c.scrollTop = c.scrollHeight; }, [n, phase, cur]);
     const lead = page.features.find((f) => f.lead);
     return (
-        <section ref={ref} id="assistant" className="scroll-mt-20 bg-surface text-label-1">
+        <section ref={ref} id="assistant" className="scroll-mt-20 bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
             <div className={cn(wrap, 'grid grid-cols-1 items-center gap-12 lg:grid-cols-2')}>
                 <Reveal className="flex flex-col gap-5">
                     <BracketBadge>{__('Try the assistant')}</BracketBadge>
                     <h2 className={h2}>{__('A question,')} <span className="text-[var(--ds-brand)]">{__('the answer and the moment of the video.')}</span></h2>
-                    <p className="text-sm leading-7 text-label-2 sm:text-base">{lead?.text}</p>
-                    <p className="flex items-start gap-2 text-sm leading-6 text-label-2"><Inbox className="mt-0.5 size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />{page.features[1].text}</p>
+                    <p className="text-sm leading-7 text-[var(--ds-text-secondary)] sm:text-base">{lead?.text}</p>
+                    <p className="flex items-start gap-2 text-sm leading-6 text-[var(--ds-text-secondary)]"><Inbox className="mt-0.5 size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />{page.features[1].text}</p>
                     <SeeInFilm at={LEARNER_AT.answer} onSeek={onSeek} />
                 </Reveal>
                 <Reveal delay={150}>
                     <div className={cn(card, 'flex h-[min(540px,calc(100svh-7rem))] min-h-[400px] flex-col gap-3 p-5')}>
-                        <div className="flex items-center gap-3 border-b border-hairline pb-4 dark:border-white/[0.08]">
+                        <div className="flex items-center gap-3 border-b border-[var(--ds-border-divider)] pb-4 dark:border-white/[0.08]">
                             <Orb size={32} speaking={phase === 'answering'} />
                             <span className="font-medium">{__('Assistant')}</span>
-                            <span className={cn(mono, 'text-label-3')}>{__('answers from your courses')}</span>
+                            <span className={cn(mono, 'text-[var(--ds-text-muted)]')}>{__('answers from your courses')}</span>
                         </div>
                         {/* the conversation scrolls inside the card: the card never grows taller than the screen */}
                         <div ref={convo} className={scrollAreaClass({ className: 'flex min-h-0 flex-1 flex-col gap-3 pr-1' })}>
-                        {item && <p key={`q${cur}`} className="al-pop self-end rounded-2xl bg-fill-2 px-4 py-2.5 text-sm">{item.q}</p>}
-                        {phase === 'thinking' && <span className="flex gap-1.5 px-2">{[0, 1, 2].map((i) => <span key={i} className="size-2 animate-bounce rounded-full bg-label-3" style={{ animationDelay: `${i * 0.12}s` }} />)}</span>}
+                        {item && <p key={`q${cur}`} className="al-pop self-end rounded-2xl bg-[var(--ds-fill-nav-active)] px-4 py-2.5 text-sm">{item.q}</p>}
+                        {phase === 'thinking' && <span className="flex gap-1.5 px-2">{[0, 1, 2].map((i) => <span key={i} className="size-2 animate-bounce rounded-full bg-[var(--ds-text-muted)]" style={{ animationDelay: `${i * 0.12}s` }} />)}</span>}
                         {item && (phase === 'answering' || phase === 'done') && <p className="max-w-[90%] rounded-2xl bg-[var(--ds-brand)]/[0.08] px-4 py-2.5 text-sm">{text.slice(0, n)}</p>}
                         {item && phase === 'done' && (item.a ? (
                             <div key={`s${cur}`} className="al-pop flex flex-col gap-2">
@@ -177,9 +177,9 @@ function AskScene({ active }) {
     }, [active]);
     return (
         <div className={cn(card, 'flex w-full flex-col gap-4 p-5')}>
-            <div className="flex items-center gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-label-1/10"><UserRound className="size-4" aria-hidden /></span><span className="text-sm font-medium">Awa · {__('Accounting')}</span><span className={cn(mono, 'ml-auto text-label-3')}>15:00</span></div>
-            <div className="rounded-xl border border-[var(--ds-brand)]/40 bg-ground px-4 py-3 text-sm">{q.slice(0, n)}{n < q.length && <span className="ml-0.5 inline-block h-4 w-0.5 animate-pulse bg-[var(--ds-brand)] align-middle" />}</div>
-            <p className="text-xs text-label-3">{__('In her own words: no keyword to guess, no folder to search.')}</p>
+            <div className="flex items-center gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-[var(--ds-text-primary)]/10"><UserRound className="size-4" aria-hidden /></span><span className="text-sm font-medium">Awa · {__('Accounting')}</span><span className={cn(mono, 'ml-auto text-[var(--ds-text-muted)]')}>15:00</span></div>
+            <div className="rounded-xl border border-[var(--ds-brand)]/40 bg-[var(--ds-surface-0)] px-4 py-3 text-sm">{q.slice(0, n)}{n < q.length && <span className="ml-0.5 inline-block h-4 w-0.5 animate-pulse bg-[var(--ds-brand)] align-middle" />}</div>
+            <p className="text-xs text-[var(--ds-text-muted)]">{__('In her own words: no keyword to guess, no folder to search.')}</p>
         </div>
     );
 }
@@ -213,17 +213,17 @@ function CourseScene({ active }) {
     }, [active]);
     return (
         <DottedFrameCard padding="md" className="mx-auto w-full max-w-[332px]" innerClassName="flex w-full max-w-[300px] flex-col gap-3 rounded-[28px] p-4">
-            <span className="mx-auto h-5 w-20 rounded-full bg-label-1/10" />
-            <span className={cn(mono, 'text-label-3')}>{__('My courses')}</span>
+            <span className="mx-auto h-5 w-20 rounded-full bg-[var(--ds-text-primary)]/10" />
+            <span className={cn(mono, 'text-[var(--ds-text-muted)]')}>{__('My courses')}</span>
             <span className="font-editorial text-xl">{__('Supplier invoices')}</span>
-            <div className="h-1.5 overflow-hidden rounded-full bg-label-1/10"><div className="h-full bg-[var(--ds-brand)] transition-all duration-500" style={{ width: `${(n / ls.length) * 80 + 10}%` }} /></div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-[var(--ds-text-primary)]/10"><div className="h-full bg-[var(--ds-brand)] transition-all duration-500" style={{ width: `${(n / ls.length) * 80 + 10}%` }} /></div>
             {ls.map((l, i) => (
-                <div key={l} className={cn('flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm transition-colors duration-300', i === n ? 'border-[var(--ds-brand)]/50' : 'border-transparent bg-ground/60')}>
-                    <span className={cn('flex size-5 items-center justify-center rounded-full', i < n ? 'bg-[var(--ds-brand)] text-white' : 'bg-label-1/10')}>{i < n && <Check className="size-3" aria-hidden />}</span>
-                    <span className={cn(i <= n ? 'text-label-1' : 'text-label-3')}>{l}</span>
+                <div key={l} className={cn('flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm transition-colors duration-300', i === n ? 'border-[var(--ds-brand)]/50' : 'border-transparent bg-[var(--ds-surface-0)]/60')}>
+                    <span className={cn('flex size-5 items-center justify-center rounded-full', i < n ? 'bg-[var(--ds-brand)] text-white' : 'bg-[var(--ds-text-primary)]/10')}>{i < n && <Check className="size-3" aria-hidden />}</span>
+                    <span className={cn(i <= n ? 'text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-muted)]')}>{l}</span>
                 </div>
             ))}
-            <span className={cn(mono, 'flex items-center gap-1.5 text-label-3')}><Smartphone className="size-3" aria-hidden />{__('Nothing to install')}</span>
+            <span className={cn(mono, 'flex items-center gap-1.5 text-[var(--ds-text-muted)]')}><Smartphone className="size-3" aria-hidden />{__('Nothing to install')}</span>
         </DottedFrameCard>
     );
 }
@@ -238,19 +238,19 @@ export function CertificateScene({ active }) {
     }, [active]);
     return (
         <div className={cn(card, 'grid w-full gap-4 p-5 sm:grid-cols-2')}>
-            <div className="flex flex-col items-center justify-center gap-2 rounded-xl bg-ground p-5 text-center">
+            <div className="flex flex-col items-center justify-center gap-2 rounded-xl bg-[var(--ds-surface-0)] p-5 text-center">
                 {k === 0 ? (
                     <><span className="al-pop font-mono text-5xl font-semibold">90 %</span><Badge className="bg-[var(--ds-brand)] text-white">{__('Quiz passed')}</Badge></>
                 ) : (
-                    <div className="al-pop flex flex-col items-center gap-1.5"><Award className="size-7 text-[var(--ds-brand)]" strokeWidth={1.5} aria-hidden /><span className={cn(mono, 'text-[var(--ds-brand)]')}>{__('Certificate')}</span><span className="font-editorial text-2xl">Awa Diallo</span><span className="text-xs text-label-2">{__('Supplier invoices')}</span><span className={cn(mono, 'mt-2 text-label-3')}>{__('Checkable online')}</span></div>
+                    <div className="al-pop flex flex-col items-center gap-1.5"><Award className="size-7 text-[var(--ds-brand)]" strokeWidth={1.5} aria-hidden /><span className={cn(mono, 'text-[var(--ds-brand)]')}>{__('Certificate')}</span><span className="font-editorial text-2xl">Awa Diallo</span><span className="text-xs text-[var(--ds-text-secondary)]">{__('Supplier invoices')}</span><span className={cn(mono, 'mt-2 text-[var(--ds-text-muted)]')}>{__('Checkable online')}</span></div>
                 )}
             </div>
             <div className={cn('flex flex-col gap-2 transition-all duration-500', k === 2 ? 'opacity-100' : 'translate-y-2 opacity-30')}>
-                <span className={cn(mono, 'flex items-center gap-1.5 text-label-3')}><Users className="size-3" aria-hidden />{__('My team · manager')}</span>
+                <span className={cn(mono, 'flex items-center gap-1.5 text-[var(--ds-text-muted)]')}><Users className="size-3" aria-hidden />{__('My team · manager')}</span>
                 {[['Awa', k === 2 ? 100 : 80, k === 2], ['Moussa', 100, true], ['Fatou', 60, false], ['Kofi', 10, false]].map(([name, p, done]) => (
-                    <div key={name} className={cn('flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs', name === 'Awa' && k === 2 ? 'bg-[var(--ds-brand)]/10' : 'bg-ground/60')}>
+                    <div key={name} className={cn('flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs', name === 'Awa' && k === 2 ? 'bg-[var(--ds-brand)]/10' : 'bg-[var(--ds-surface-0)]/60')}>
                         <span className="w-14 font-medium">{name}</span>
-                        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-label-1/10"><span className="block h-full bg-[var(--ds-brand)] transition-all duration-700" style={{ width: `${p}%` }} /></span>
+                        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--ds-text-primary)]/10"><span className="block h-full bg-[var(--ds-brand)] transition-all duration-700" style={{ width: `${p}%` }} /></span>
                         {done && <Check className="size-3.5 text-[var(--ds-brand)]" aria-hidden />}
                     </div>
                 ))}
@@ -279,43 +279,43 @@ export function PhoneSpace({ onSeek }) {
     const courses = [[__('Supplier invoices'), 1, '45 min'], [__('Customer credit notes'), 1, '20 min'], [__('Quotes and orders'), 2, '30 min'], [__('The 3 safety reflexes'), 3, '10 min'], [__('Monthly closing'), 1, '1 h']];
     const shown = courses.filter(([, c]) => cat === 0 || c === cat);
     return (
-        <section id="espace" className="scroll-mt-20 bg-surface text-label-1">
+        <section id="espace" className="scroll-mt-20 bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
             <div className={cn(wrap, 'grid grid-cols-1 items-center gap-12 lg:grid-cols-2')}>
                 <Reveal className="flex flex-col gap-5">
                     <BracketBadge>{__('Their space')}</BracketBadge>
                     <h2 className={h2}>{__('On a computer or a phone.')} <span className="text-[var(--ds-brand)]">{__('Nothing to install.')}</span></h2>
-                    <p className="text-sm leading-7 text-label-2 sm:text-base">{__('Their courses, the catalogue of the company and their certificates, in the browser.')}</p>
+                    <p className="text-sm leading-7 text-[var(--ds-text-secondary)] sm:text-base">{__('Their courses, the catalogue of the company and their certificates, in the browser.')}</p>
                     <SeeInFilm at={LEARNER_AT.phone} onSeek={onSeek} />
                 </Reveal>
                 <Reveal delay={150}>
                     <DottedFrameCard padding="md" className="mx-auto w-full max-w-[352px]" innerClassName="flex h-[min(600px,calc(100svh-7rem))] min-h-[440px] w-full max-w-[320px] flex-col gap-3 rounded-[28px] p-4">
-                        <span className="mx-auto h-5 w-20 shrink-0 rounded-full bg-label-1/10" />
+                        <span className="mx-auto h-5 w-20 shrink-0 rounded-full bg-[var(--ds-text-primary)]/10" />
                         <div key={tab} className={scrollAreaClass({ className: 'al-pop flex min-h-0 flex-1 flex-col gap-2 pr-1' })}>
                             {tab === 'catalogue' && (<>
                                 <div className="flex flex-wrap gap-1">{cats.map((c, i) => <Button key={c} variant={i === cat ? 'secondary' : 'ghost'} size="xs" onClick={() => setCat(i)} className={cn(i === cat && 'text-[var(--ds-brand)]')}>{c}</Button>)}</div>
                                 {shown.map(([name, , len]) => (
-                                    <div key={name} className="al-pop flex items-center gap-3 rounded-xl bg-ground/60 p-2.5">
-                                        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-label-1/[0.06]"><Play className="size-4 text-[var(--ds-brand)]" aria-hidden /></span>
-                                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{name}</span><span className={cn(mono, 'text-label-3')}>{len}</span></span>
+                                    <div key={name} className="al-pop flex items-center gap-3 rounded-xl bg-[var(--ds-surface-0)]/60 p-2.5">
+                                        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[var(--ds-text-primary)]/[0.06]"><Play className="size-4 text-[var(--ds-brand)]" aria-hidden /></span>
+                                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{name}</span><span className={cn(mono, 'text-[var(--ds-text-muted)]')}>{len}</span></span>
                                     </div>
                                 ))}
                             </>)}
                             {tab === 'mine' && [[__('Supplier invoices'), 80], [__('The 3 safety reflexes'), 100], [__('Monthly closing'), 15]].map(([name, p]) => (
-                                <div key={name} className="flex flex-col gap-1.5 rounded-xl bg-ground/60 p-3">
+                                <div key={name} className="flex flex-col gap-1.5 rounded-xl bg-[var(--ds-surface-0)]/60 p-3">
                                     <span className="text-sm font-medium">{name}</span>
-                                    <span className="h-1.5 overflow-hidden rounded-full bg-label-1/10"><span className="block h-full bg-[var(--ds-brand)]" style={{ width: `${p}%` }} /></span>
-                                    <span className={cn(mono, p === 100 ? 'text-[var(--ds-brand)]' : 'text-label-3')}>{p === 100 ? __('Finished') : `${p} %`}</span>
+                                    <span className="h-1.5 overflow-hidden rounded-full bg-[var(--ds-text-primary)]/10"><span className="block h-full bg-[var(--ds-brand)]" style={{ width: `${p}%` }} /></span>
+                                    <span className={cn(mono, p === 100 ? 'text-[var(--ds-brand)]' : 'text-[var(--ds-text-muted)]')}>{p === 100 ? __('Finished') : `${p} %`}</span>
                                 </div>
                             ))}
                             {tab === 'certs' && [[__('The 3 safety reflexes'), '12/11'], [__('Customer credit notes'), '02/12']].map(([name, d]) => (
                                 <div key={name} className="flex items-center gap-3 rounded-xl border border-[var(--ds-brand)]/30 bg-[var(--ds-brand)]/[0.05] p-3">
                                     <Award className="size-5 shrink-0 text-[var(--ds-brand)]" aria-hidden />
-                                    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{name}</span><span className={cn(mono, 'text-label-3')}>{d} · {__('Checkable online')}</span></span>
-                                    <FileText className="size-4 text-label-3" aria-hidden />
+                                    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{name}</span><span className={cn(mono, 'text-[var(--ds-text-muted)]')}>{d} · {__('Checkable online')}</span></span>
+                                    <FileText className="size-4 text-[var(--ds-text-muted)]" aria-hidden />
                                 </div>
                             ))}
                         </div>
-                        <div className="grid shrink-0 grid-cols-3 gap-1 border-t border-hairline pt-2 dark:border-white/[0.08]">
+                        <div className="grid shrink-0 grid-cols-3 gap-1 border-t border-[var(--ds-border-divider)] pt-2 dark:border-white/[0.08]">
                             {tabs.map(([k, label]) => <Button key={k} variant={tab === k ? 'secondary' : 'ghost'} size="xs" onClick={() => setTab(k)} className={cn('px-1', tab === k && 'text-[var(--ds-brand)]')}>{label}</Button>)}
                         </div>
                     </DottedFrameCard>

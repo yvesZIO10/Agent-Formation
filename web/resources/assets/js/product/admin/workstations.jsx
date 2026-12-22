@@ -29,9 +29,9 @@ const badgeFor = (status) => {
         case 'error':
             return { label: __('Error'), className: 'border-[color-mix(in_srgb,var(--ds-danger)_32%,transparent)] bg-[var(--ds-danger-bg)] text-[var(--ds-danger)]', icon: AlertTriangle };
         case 'revoked':
-            return { label: __('Revoked'), className: 'border-border text-label-3', icon: WifiOff };
+            return { label: __('Revoked'), className: 'border-[var(--ds-border)] text-[var(--ds-text-muted)]', icon: WifiOff };
         default:
-            return { label: __('Offline'), className: 'border-border bg-fill-1 text-label-2', icon: WifiOff };
+            return { label: __('Offline'), className: 'border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-secondary)]', icon: WifiOff };
     }
 };
 
@@ -83,24 +83,24 @@ export function AdminWorkstations() {
             {summary && (
                 <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                     <Card className="min-w-0 p-3.5">
-                        <p className="truncate text-xs text-label-2">{__('Online / Working')}</p>
-                        <p className="mt-1 text-xl font-semibold text-label-1">{(summary.online || 0) + (summary.busy || 0)}</p>
+                        <p className="truncate text-xs text-[var(--ds-text-secondary)]">{__('Online / Working')}</p>
+                        <p className="mt-1 text-xl font-semibold text-[var(--ds-text-primary)]">{(summary.online || 0) + (summary.busy || 0)}</p>
                     </Card>
                     <Card className="min-w-0 p-3.5">
-                        <p className="truncate text-xs text-label-2">{__('Offline')}</p>
-                        <p className="mt-1 text-xl font-semibold text-label-1">{summary.offline || 0}</p>
+                        <p className="truncate text-xs text-[var(--ds-text-secondary)]">{__('Offline')}</p>
+                        <p className="mt-1 text-xl font-semibold text-[var(--ds-text-primary)]">{summary.offline || 0}</p>
                     </Card>
                     <Card className="min-w-0 p-3.5">
-                        <p className="truncate text-xs text-label-2">{__('Errors / Outdated')}</p>
-                        <p className="mt-1 text-xl font-semibold text-label-1">{(summary.error || 0) + (summary.outdated || 0)}</p>
+                        <p className="truncate text-xs text-[var(--ds-text-secondary)]">{__('Errors / Outdated')}</p>
+                        <p className="mt-1 text-xl font-semibold text-[var(--ds-text-primary)]">{(summary.error || 0) + (summary.outdated || 0)}</p>
                     </Card>
                     <Card className="min-w-0 p-3.5">
-                        <p className="truncate text-xs text-label-2">{__('Waiting queue')}</p>
-                        <p className="mt-1 text-xl font-semibold text-label-1">{summary.queued_requests || 0}</p>
+                        <p className="truncate text-xs text-[var(--ds-text-secondary)]">{__('Waiting queue')}</p>
+                        <p className="mt-1 text-xl font-semibold text-[var(--ds-text-primary)]">{summary.queued_requests || 0}</p>
                     </Card>
                     <Card className="min-w-0 p-3.5">
-                        <p className="truncate text-xs text-label-2">{__('7-day reliability')}</p>
-                        <p className="mt-1 text-xl font-semibold text-label-1">
+                        <p className="truncate text-xs text-[var(--ds-text-secondary)]">{__('7-day reliability')}</p>
+                        <p className="mt-1 text-xl font-semibold text-[var(--ds-text-primary)]">
                             {summary.success_rate_7d === null ? '—' : `${summary.success_rate_7d}%`}
                         </p>
                     </Card>
@@ -131,7 +131,7 @@ export function AdminWorkstations() {
             )}
             {data && rows.length > 0 && (
                 <Card>
-                    <ul className="divide-y divide-border" data-testid="admin-workstations">
+                    <ul className="divide-y divide-[var(--ds-border)]" data-testid="admin-workstations">
                         {rows.map((w) => {
                             const meta = badgeFor(w.live_status);
                             const Icon = meta.icon;
@@ -139,8 +139,8 @@ export function AdminWorkstations() {
                                 <li key={w.id} className="grid gap-1.5 p-4">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <div className="flex min-w-0 flex-wrap items-center gap-2">
-                                            <span className="truncate text-sm font-medium text-label-1">{w.name}</span>
-                                            <span className={cn('inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium', meta.className)}>
+                                            <span className="truncate text-sm font-medium text-[var(--ds-text-primary)]">{w.name}</span>
+                                            <span className={cn('inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[12px] font-medium', meta.className)}>
                                                 <Icon className="size-3" aria-hidden />{meta.label}
                                             </span>
                                             {w.agent_version && <Badge variant="outline">v{w.agent_version}</Badge>}
@@ -179,7 +179,7 @@ export function AdminWorkstations() {
                                             lastSeen,
                                         ].filter(Boolean);
                                         return metaParts.length > 0 ? (
-                                            <p className="text-xs text-label-2">
+                                            <p className="text-xs text-[var(--ds-text-secondary)]">
                                                 {metaParts.map((part, idx) => (
                                                     <span key={idx}>
                                                         {idx > 0 && ' · '}
@@ -190,7 +190,7 @@ export function AdminWorkstations() {
                                         ) : null;
                                     })()}
                                     {w.last_error && (
-                                        <p className="text-xs text-destructive">{__('Last error: :msg', { msg: w.last_error })}</p>
+                                        <p className="text-xs text-[var(--ds-danger)]">{__('Last error: :msg', { msg: w.last_error })}</p>
                                     )}
                                 </li>
                             );

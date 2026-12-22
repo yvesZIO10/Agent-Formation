@@ -1,0 +1,72 @@
+[
+ {
+  "id": "l01",
+  "text": "Neuf heures. Quatorze heures. Vingt-deux heures.",
+  "voice": "fr-FR-YvesNeural",
+  "sub": "9 h. 14 h. 22 h.",
+  "rate": "+0%",
+  "asr": "9 heures 14 heures 22 heures"
+ },
+ {
+  "id": "l02",
+  "text": "Chaque jour, quelqu'un attend la même formation.",
+  "voice": "fr-FR-YvesNeural",
+  "sub": "Chaque jour, quelqu'un attend la même formation."
+ },
+ {
+  "id": "l03",
+  "text": "Et votre formateur ne peut être qu'à un seul endroit.",
+  "voice": "fr-FR-YvesNeural",
+  "sub": "Et votre formateur ne peut être qu'à un seul endroit."
+ },
+ {
+  "id": "l04",
+  "text": "Voici Agents Laïve.",
+  "voice": "fr-FR-YvesNeural",
+  "sub": "Voici Agents Live.",
+  "asr": "Voici agent live."
+ },
+ {
+  "id": "l05",
+  "text": "On s'inscrit, on reçoit l'invitation, puis un rappel.",
+  "voice": "fr-FR-YvesNeural",
+  "sub": "On s'inscrit, on reçoit l'invitation, puis un rappel."
+ },
+ {
+  "id": "l06",
+  "text": "L'agent anime la session, en direct, à la voix.",
+  "voice": "fr-FR-YvesNeural",
+  "sub": "L'agent anime la session, en direct, à la voix."
+ },
+ {
+  "id": "l07",
+  "text": "Une main se lève.",
+  "voice": "fr-FR-YvesNeural",
+  "sub": "Une main se lève."
+ },
+ {
+  "id": "l08",
+  "text": "L'agent donne la parole, écoute, puis répond.",
+  "voice": "fr-FR-YvesNeural",
+  "sub": "L'agent donne la parole, écoute, puis répond."
+ },
+ {
+  "id": "l09",
+  "text": "Qui a manqué la session retrouve le replay, chapitre par chapitre.",
+  "voice": "fr-FR-YvesNeural",
+  "sub": "Qui a manqué la session retrouve le replay, chapitre par chapitre."
+ },
+ {
+  "id": "l10",
+  "text": "Et en mode démo, il présente votre produit à vos prospects.",
+  "voice": "fr-FR-YvesNeural",
+  "sub": "Et en mode démo, il présente votre produit à vos prospects."
+ },
+ {
+  "id": "l11",
+  "text": "Jour et nuit, chaque session a son animateur.",
+  "voice": "fr-FR-YvesNeural",
+  "sub": "Jour et nuit, chaque session a son animateur.",
+  "asr": "Jour et nuit, chaque session à son animateur."
+ }
+]

@@ -1,0 +1,5 @@
+{"actions":[["screenshot",{}]],"stop":"tool_use","tour":0}
+{"actions":[["left_click",{"coordinate":[466,80]}],["wait",{"duration":1}],["screenshot",{}]],"stop":"tool_use","tour":1}
+{"actions":[["left_click",{"coordinate":[357,150]}],["wait",{"duration":1}],["key",{"text":"ctrl+s"}],["wait",{"duration":2}],["screenshot",{}]],"stop":"tool_use","tour":2}
+{"actions":[],"stop":"end_turn","tour":3}
+{"reponse_finale":"La transition Fondu est appliquée à la diapositive 1. Elle est sélectionnée dans le ruban, et la diapositive porte maintenant l'étoile des transitions dans le volet de gauche. Je n'ai pas de confirmation visuelle de l'enregistrement : Ctrl+S est passé sans fenêtre de dialogue, mais je n'ai rien vérifié d'autre à l'écran.\n\nTERMINÉ"}

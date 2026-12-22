@@ -12,7 +12,7 @@ import { ColorPicker } from '../ui/color-picker';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { IconButton } from '../ui/icon-button';
 import { Input, Label, Textarea } from '../ui/input';
-import { Alert, Badge, Card } from '../ui/misc';
+import { Alert, Badge, Card, Disclosure } from '../ui/misc';
 import { Select } from '../ui/select';
 
 const EXTRACT_STEPS_WEB = [
@@ -75,6 +75,7 @@ function makeId() {
 function PaletteAudit({ colors }) {
     const [result, setResult] = useState(null);
     const [busy, setBusy] = useState(false);
+    const sampleInput = useRef(null);
     const check = async (event) => {
         const file = event.target.files?.[0];
         if (!file) return;
@@ -89,18 +90,19 @@ function PaletteAudit({ colors }) {
     };
     return (
         <div className="grid gap-2 text-sm">
-            <label className="grid gap-2">Vérifier les couleurs sur une capture, un PDF ou un film
-                <input type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,application/pdf" disabled={busy} onChange={check} />
-            </label>
-            <p className="text-xs text-label-2">Analyse locale de 10 pages ou 3 images maximum. Une teinte voisine peut venir de la compression. Une correspondance ponctuelle ne garantit pas tout le style.</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>Vérifier les couleurs sur une capture, un PDF ou un film</span>
+                <Button type="button" variant="outline" size="sm" busy={busy} onClick={() => sampleInput.current?.click()}>Choisir un fichier</Button>
+                <input ref={sampleInput} type="file" hidden accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,application/pdf" onChange={check} />
+            </div>
+            <p className="text-xs text-[var(--ds-text-secondary)]">Analyse locale de 10 pages ou 3 images maximum. Une teinte voisine peut venir de la compression. Une correspondance ponctuelle ne garantit pas tout le style.</p>
             <div role="status">{busy ? 'Analyse en cours…' : result?.name}</div>
             {result?.frames?.map(({ label, colors: matches }) => (
-                <details key={label}>
-                    <summary className="cursor-pointer">{label} · Couleurs exactes {matches.filter(m => m.exact).length}/{matches.length}</summary>
+                <Disclosure key={label} label={`${label} · Couleurs exactes ${matches.filter(m => m.exact).length}/${matches.length}`}>
                     {matches.map(({ hex, nearest, exact, delta }, index) => (
                         <p key={index}>{hex} · {exact ? `${exact} pixels exacts` : delta <= 12 ? `teinte proche ${nearest}` : 'absente de l’échantillon'}</p>
                     ))}
-                </details>
+                </Disclosure>
             ))}
         </div>
     );
@@ -234,15 +236,15 @@ function BrandSetupModal({ open, onOpenChange, workspaceId, initialTab = 'websit
                                 return (
                                     <li key={label} className="flex items-center gap-3 text-sm">
                                         {done ? (
-                                            <CircleCheck className="size-4 shrink-0 text-success" />
+                                            <CircleCheck className="size-4 shrink-0 text-[var(--ds-green)]" />
                                         ) : active ? (
-                                            <Loader2 className="size-4 shrink-0 animate-spin text-primary" />
+                                            <Loader2 className="size-4 shrink-0 animate-spin text-[var(--ds-brand)]" />
                                         ) : (
-                                            <span className="size-4 shrink-0 rounded-full border border-stroke" aria-hidden />
+                                            <span className="size-4 shrink-0 rounded-full border border-[var(--ds-border)]" aria-hidden />
                                         )}
                                         <span className={cn(
                                             'transition-colors duration-150',
-                                            done || active ? 'font-medium text-label-1' : 'text-label-4',
+                                            done || active ? 'font-medium text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-muted)]/72',
                                         )}>
                                             {label}
                                         </span>
@@ -250,8 +252,8 @@ function BrandSetupModal({ open, onOpenChange, workspaceId, initialTab = 'websit
                                 );
                             })}
                         </ul>
-                        <div className="flex items-center gap-2 rounded-lg bg-fill-1 px-3 py-2 text-xs font-medium text-label-2">
-                            <Check className="size-3.5 text-success" aria-hidden />
+                        <div className="flex items-center gap-2 rounded-lg bg-[var(--ds-fill-ghost-hover)] px-3 py-2 text-xs font-medium text-[var(--ds-text-secondary)]">
+                            <Check className="size-3.5 text-[var(--ds-green)]" aria-hidden />
                             <span>Extraction du Brand Kit en cours…</span>
                         </div>
                     </div>
@@ -265,7 +267,7 @@ function BrandSetupModal({ open, onOpenChange, workspaceId, initialTab = 'websit
                                 onClick={() => { setTab('website'); setError(null); }}
                                 data-testid="brand-kit-tab-website"
                                 className={cn(
-                                    'inline-flex h-7 items-center gap-1.5 rounded-[var(--ds-radius-xs)] px-3 transition-colors duration-[var(--ds-dur-hover)]',
+                                    'inline-flex hit h-7 items-center gap-1.5 rounded-[var(--ds-radius-xs)] px-3 transition-colors duration-[var(--ds-dur-hover)]',
                                     tab === 'website' ? 'bg-[var(--ds-surface-2)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)]' : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                                 )}
                             >
@@ -279,7 +281,7 @@ function BrandSetupModal({ open, onOpenChange, workspaceId, initialTab = 'websit
                                 onClick={() => { setTab('pdf'); setError(null); }}
                                 data-testid="brand-kit-tab-pdf"
                                 className={cn(
-                                    'inline-flex h-7 items-center gap-1.5 rounded-[var(--ds-radius-xs)] px-3 transition-colors duration-[var(--ds-dur-hover)]',
+                                    'inline-flex hit h-7 items-center gap-1.5 rounded-[var(--ds-radius-xs)] px-3 transition-colors duration-[var(--ds-dur-hover)]',
                                     tab === 'pdf' ? 'bg-[var(--ds-surface-2)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)]' : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                                 )}
                             >
@@ -307,15 +309,15 @@ function BrandSetupModal({ open, onOpenChange, workspaceId, initialTab = 'websit
                                         </Button>
                                     </div>
                                 </div>
-                                <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-5 text-label-2">
+                                <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-5 text-[var(--ds-text-secondary)]">
                                     <button
                                         type="button"
                                         role="checkbox"
                                         aria-checked={authorized}
                                         onClick={() => setAuthorized((v) => !v)}
                                         className={cn(
-                                            'mt-0.5 grid size-4 shrink-0 place-items-center rounded-sm border transition-colors',
-                                            authorized ? 'border-label-1 bg-label-1 text-surface' : 'border-separator bg-surface',
+                                            'mt-0.5 grid hit size-4 shrink-0 place-items-center rounded-sm border transition-colors',
+                                            authorized ? 'border-[var(--ds-text-primary)] bg-[var(--ds-text-primary)] text-[var(--ds-surface-1)]' : 'border-[var(--ds-border-strong)] bg-[var(--ds-surface-1)]',
                                         )}
                                     >
                                         {authorized && <Check className="size-3" />}
@@ -352,20 +354,20 @@ function BrandSetupModal({ open, onOpenChange, workspaceId, initialTab = 'websit
                                             setError(null);
                                         }
                                     }}
-                                    className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-separator bg-fill-1/60 px-6 py-8 text-center transition-colors duration-150 hover:border-label-3 hover:bg-fill-1"
+                                    className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--ds-border-strong)] bg-[var(--ds-fill-ghost-hover)]/60 px-6 py-8 text-center transition-colors duration-150 hover:border-[var(--ds-text-muted)] hover:bg-[var(--ds-fill-ghost-hover)]"
                                 >
-                                    <span className="grid size-10 place-items-center rounded-md border border-hairline bg-surface text-label-2">
-                                        {docFile ? <FileText className="size-5 text-primary" /> : <Upload className="size-5" />}
+                                    <span className="grid size-10 place-items-center rounded-md border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] text-[var(--ds-text-secondary)]">
+                                        {docFile ? <FileText className="size-5 text-[var(--ds-brand)]" /> : <Upload className="size-5" />}
                                     </span>
                                     {docFile ? (
                                         <>
-                                            <span className="max-w-full truncate text-sm font-medium text-label-1">{docFile.name}</span>
-                                            <span className="text-xs text-label-3">{formatBytes(docFile.size)} · Cliquer pour remplacer</span>
+                                            <span className="max-w-full truncate text-sm font-medium text-[var(--ds-text-primary)]">{docFile.name}</span>
+                                            <span className="text-xs text-[var(--ds-text-muted)]">{formatBytes(docFile.size)} · Cliquer pour remplacer</span>
                                         </>
                                     ) : (
                                         <>
-                                            <span className="text-sm font-medium text-label-1">Déposez votre charte graphique ici</span>
-                                            <span className="text-xs text-label-3">PDF, DOCX, Markdown ou texte (25 Mo max.)</span>
+                                            <span className="text-sm font-medium text-[var(--ds-text-primary)]">Déposez votre charte graphique ici</span>
+                                            <span className="text-xs text-[var(--ds-text-muted)]">PDF, DOCX, Markdown ou texte (25 Mo max.)</span>
                                         </>
                                     )}
                                 </button>
@@ -602,7 +604,7 @@ export function BrandKitPage() {
                 <div className="flex flex-wrap items-center gap-2">
                     {!isEmpty && (
                         <Badge variant="success">
-                            <span className="size-1.5 rounded-full bg-success" aria-hidden />
+                            <span className="size-1.5 rounded-full bg-[var(--ds-green)]" aria-hidden />
                             Actif dans le studio
                         </Badge>
                     )}
@@ -685,8 +687,8 @@ export function BrandKitPage() {
                                     className="flex flex-col justify-between gap-4 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] p-5 text-left shadow-[var(--ds-shadow-card-flat)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)]"
                                 >
                                     <div className="flex items-center justify-between gap-2">
-                                        <span className="text-sm font-medium text-label-1">Couleurs</span>
-                                        <span className="text-xs tabular-nums text-label-3">{current.colors.length}</span>
+                                        <span className="text-sm font-medium text-[var(--ds-text-primary)]">Couleurs</span>
+                                        <span className="text-xs tabular-nums text-[var(--ds-text-muted)]">{current.colors.length}</span>
                                     </div>
                                     {current.colors.length > 0 ? (
                                         <div className="flex flex-wrap gap-2">
@@ -700,7 +702,7 @@ export function BrandKitPage() {
                                             ))}
                                         </div>
                                     ) : (
-                                        <p className="text-xs text-label-3">Aucune couleur définie</p>
+                                        <p className="text-xs text-[var(--ds-text-muted)]">Aucune couleur définie</p>
                                     )}
                                 </button>
 
@@ -710,19 +712,19 @@ export function BrandKitPage() {
                                     className="flex flex-col justify-between gap-4 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] p-5 text-left shadow-[var(--ds-shadow-card-flat)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)]"
                                 >
                                     <div className="flex items-center justify-between gap-2">
-                                        <span className="text-sm font-medium text-label-1">Typographies</span>
-                                        <span className="text-xs tabular-nums text-label-3">{current.fonts.length}</span>
+                                        <span className="text-sm font-medium text-[var(--ds-text-primary)]">Typographies</span>
+                                        <span className="text-xs tabular-nums text-[var(--ds-text-muted)]">{current.fonts.length}</span>
                                     </div>
                                     {current.fonts.length > 0 ? (
                                         <div className="grid gap-0.5">
                                             {current.fonts.slice(0, 2).map((f) => (
-                                                <span key={f.id} className="truncate text-sm font-medium text-label-1" style={{ fontFamily: f.family }}>
+                                                <span key={f.id} className="truncate text-sm font-medium text-[var(--ds-text-primary)]" style={{ fontFamily: f.family }}>
                                                     {f.family}
                                                 </span>
                                             ))}
                                         </div>
                                     ) : (
-                                        <p className="text-xs text-label-3">Aucune police définie</p>
+                                        <p className="text-xs text-[var(--ds-text-muted)]">Aucune police définie</p>
                                     )}
                                 </button>
 
@@ -732,8 +734,8 @@ export function BrandKitPage() {
                                     className="flex flex-col justify-between gap-4 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] p-5 text-left shadow-[var(--ds-shadow-card-flat)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)]"
                                 >
                                     <div className="flex items-center justify-between gap-2">
-                                        <span className="text-sm font-medium text-label-1">Logos</span>
-                                        <span className="text-xs tabular-nums text-label-3">{current.logos.length}</span>
+                                        <span className="text-sm font-medium text-[var(--ds-text-primary)]">Logos</span>
+                                        <span className="text-xs tabular-nums text-[var(--ds-text-muted)]">{current.logos.length}</span>
                                     </div>
                                     {current.logos.length > 0 ? (
                                         <div className="flex items-center gap-2">
@@ -742,12 +744,12 @@ export function BrandKitPage() {
                                                     key={l.id}
                                                     src={l.url}
                                                     alt={l.name}
-                                                    className="h-8 max-w-20 rounded-sm border border-hairline bg-surface object-contain p-1"
+                                                    className="h-8 max-w-20 rounded-sm border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] object-contain p-1"
                                                 />
                                             ))}
                                         </div>
                                     ) : (
-                                        <p className="text-xs text-label-3">Aucun logo importé</p>
+                                        <p className="text-xs text-[var(--ds-text-muted)]">Aucun logo importé</p>
                                     )}
                                 </button>
 
@@ -757,10 +759,10 @@ export function BrandKitPage() {
                                     className="flex flex-col justify-between gap-4 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] p-5 text-left shadow-[var(--ds-shadow-card-flat)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)]"
                                 >
                                     <div className="flex items-center justify-between gap-2">
-                                        <span className="text-sm font-medium text-label-1">Sources</span>
-                                        <span className="text-xs tabular-nums text-label-3">{sourceCount}</span>
+                                        <span className="text-sm font-medium text-[var(--ds-text-primary)]">Sources</span>
+                                        <span className="text-xs tabular-nums text-[var(--ds-text-muted)]">{sourceCount}</span>
                                     </div>
-                                    <p className="truncate text-xs text-label-2">
+                                    <p className="truncate text-xs text-[var(--ds-text-secondary)]">
                                         {current.sources.links[0]?.name || current.sources.files[0]?.name || 'Site web ou charte PDF'}
                                     </p>
                                 </button>
@@ -771,12 +773,12 @@ export function BrandKitPage() {
                                     className="flex flex-col justify-between gap-3 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] p-5 text-left shadow-[var(--ds-shadow-card-flat)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)] sm:col-span-2"
                                 >
                                     <div className="flex items-center justify-between gap-2">
-                                        <span className="text-sm font-medium text-label-1">Voix &amp; Tons</span>
-                                        <span className="text-xs tabular-nums text-label-3">
+                                        <span className="text-sm font-medium text-[var(--ds-text-primary)]">Voix &amp; Tons</span>
+                                        <span className="text-xs tabular-nums text-[var(--ds-text-muted)]">
                                             {current.messaging.tones.length} {current.messaging.tones.length <= 1 ? 'ton' : 'tons'}
                                         </span>
                                     </div>
-                                    <p className="line-clamp-2 text-xs leading-5 text-label-2">
+                                    <p className="line-clamp-2 text-xs leading-5 text-[var(--ds-text-secondary)]">
                                         {current.messaging.voice || current.messaging.summary || 'Définissez le style éditorial, l\'audience cible et les prononciations voix off.'}
                                     </p>
                                     {current.messaging.tones.length > 0 && (
@@ -796,8 +798,8 @@ export function BrandKitPage() {
                             <Card className="p-5 sm:p-6">
                                 <div className="flex flex-wrap items-start justify-between gap-3">
                                     <div>
-                                        <h2 className="text-base font-semibold text-label-1">Liens web</h2>
-                                        <p className="mt-1 text-sm text-muted-foreground">Site vitrine, pages produit, centre d&apos;aide ou documentation publique.</p>
+                                        <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">Liens web</h2>
+                                        <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">Site vitrine, pages produit, centre d&apos;aide ou documentation publique.</p>
                                     </div>
                                     {canEdit && (
                                         <Button type="button" size="sm" variant="outline" onClick={() => setSetupModal({ open: true, tab: 'website' })}>
@@ -806,19 +808,19 @@ export function BrandKitPage() {
                                     )}
                                 </div>
                                 {current.sources.links.length === 0 ? (
-                                    <p className="mt-4 text-sm text-label-3">Aucun lien web ajouté pour le moment.</p>
+                                    <p className="mt-4 text-sm text-[var(--ds-text-muted)]">Aucun lien web ajouté pour le moment.</p>
                                 ) : (
-                                    <ul className="mt-4 divide-y divide-hairline">
+                                    <ul className="mt-4 divide-y divide-[var(--ds-border-divider)]">
                                         {current.sources.links.map((l) => (
                                             <li key={l.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                                                 <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                                                    <Globe className="size-4 shrink-0 text-label-3" aria-hidden />
-                                                    <span className="truncate font-medium text-label-1">{l.name}</span>
+                                                    <Globe className="size-4 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
+                                                    <span className="truncate font-medium text-[var(--ds-text-primary)]">{l.name}</span>
                                                     <a
                                                         href={l.url}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
-                                                        className="hidden min-w-0 items-center gap-1 truncate text-xs text-label-3 hover:text-label-1 sm:inline-flex"
+                                                        className="hidden min-w-0 items-center gap-1 truncate text-xs text-[var(--ds-text-muted)] hover:text-[var(--ds-text-primary)] sm:inline-flex"
                                                     >
                                                         <span className="truncate">{l.url}</span>
                                                         <ExternalLink className="size-3 shrink-0" />
@@ -845,8 +847,8 @@ export function BrandKitPage() {
                             <Card className="p-5 sm:p-6">
                                 <div className="flex flex-wrap items-start justify-between gap-3">
                                     <div>
-                                        <h2 className="text-base font-semibold text-label-1">Fichiers (chartes graphiques &amp; guides)</h2>
-                                        <p className="mt-1 text-sm text-muted-foreground">Charte graphique PDF, guide éditorial, pitch deck ou fiche produit.</p>
+                                        <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">Fichiers (chartes graphiques &amp; guides)</h2>
+                                        <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">Charte graphique PDF, guide éditorial, pitch deck ou fiche produit.</p>
                                     </div>
                                     {canEdit && (
                                         <Button type="button" size="sm" variant="outline" onClick={() => setSetupModal({ open: true, tab: 'pdf' })}>
@@ -855,15 +857,15 @@ export function BrandKitPage() {
                                     )}
                                 </div>
                                 {current.sources.files.length === 0 ? (
-                                    <p className="mt-4 text-sm text-label-3">Aucun fichier importé pour le moment.</p>
+                                    <p className="mt-4 text-sm text-[var(--ds-text-muted)]">Aucun fichier importé pour le moment.</p>
                                 ) : (
-                                    <ul className="mt-4 divide-y divide-hairline">
+                                    <ul className="mt-4 divide-y divide-[var(--ds-border-divider)]">
                                         {current.sources.files.map((f) => (
                                             <li key={f.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                                                 <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                                                    <FileText className="size-4 shrink-0 text-primary" aria-hidden />
-                                                    <span className="truncate font-medium text-label-1">{f.name}</span>
-                                                    <span className="shrink-0 text-xs tabular-nums text-label-3">{formatBytes(f.size)}</span>
+                                                    <FileText className="size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
+                                                    <span className="truncate font-medium text-[var(--ds-text-primary)]">{f.name}</span>
+                                                    <span className="shrink-0 text-xs tabular-nums text-[var(--ds-text-muted)]">{formatBytes(f.size)}</span>
                                                 </div>
                                                 {canEdit && (
                                                     <IconButton
@@ -889,8 +891,8 @@ export function BrandKitPage() {
                         <Card className="p-5 sm:p-6">
                             <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div>
-                                    <h2 className="text-base font-semibold text-label-1">Logos</h2>
-                                    <p className="mt-1 text-sm text-muted-foreground">Versions principales, icônes et déclinaisons de votre logo.</p>
+                                    <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">Logos</h2>
+                                    <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">Versions principales, icônes et déclinaisons de votre logo.</p>
                                 </div>
                                 {canEdit && (
                                     <Button type="button" size="sm" variant="outline" busy={uploadingCat === 'logos'} onClick={() => triggerUploadAsset('logos')}>
@@ -899,16 +901,16 @@ export function BrandKitPage() {
                                 )}
                             </div>
                             {current.logos.length === 0 ? (
-                                <p className="mt-5 text-sm text-label-3">Aucun logo importé. Importez un PNG/SVG ou extrayez-le depuis votre site web.</p>
+                                <p className="mt-5 text-sm text-[var(--ds-text-muted)]">Aucun logo importé. Importez un PNG/SVG ou extrayez-le depuis votre site web.</p>
                             ) : (
                                 <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                                     {current.logos.map((logo) => (
-                                        <div key={logo.id} className="overflow-hidden rounded-lg border border-hairline bg-surface">
-                                            <div className="grid h-28 place-items-center bg-fill-1 p-4">
+                                        <div key={logo.id} className="overflow-hidden rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]">
+                                            <div className="grid h-28 place-items-center bg-[var(--ds-fill-ghost-hover)] p-4">
                                                 <img src={logo.url} alt={logo.name} className="max-h-18 max-w-full object-contain" />
                                             </div>
-                                            <div className="flex items-center justify-between gap-2 border-t border-hairline px-3 py-2">
-                                                <span className="truncate text-xs font-medium text-label-1">{logo.name}</span>
+                                            <div className="flex items-center justify-between gap-2 border-t border-[var(--ds-border-divider)] px-3 py-2">
+                                                <span className="truncate text-xs font-medium text-[var(--ds-text-primary)]">{logo.name}</span>
                                                 {canEdit && (
                                                     <IconButton
                                                         size="sm"
@@ -929,20 +931,20 @@ export function BrandKitPage() {
                     {section === 'colors' && (
                         <Card className="grid gap-6 p-5 sm:p-6" data-testid="brand-kit-colors">
                             <div>
-                                <h2 className="text-base font-semibold text-label-1">Palette de couleurs</h2>
-                                <p className="mt-1 text-sm text-muted-foreground">Couleurs de référence pour les vidéos, diapositives et documents.</p>
+                                <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">Palette de couleurs</h2>
+                                <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">Couleurs de référence pour les vidéos, diapositives et documents.</p>
                                 {current.colors.length > 0 && <PaletteAudit key={JSON.stringify(current.colors)} colors={current.colors} />}
                             </div>
 
                             {current.colors.length > 0 && (
                                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                                     {current.colors.map((c) => (
-                                        <div key={c.id} className="overflow-hidden rounded-lg border border-hairline bg-surface">
-                                            <div className="h-16 w-full border-b border-hairline" style={{ backgroundColor: c.hex }} />
+                                        <div key={c.id} className="overflow-hidden rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]">
+                                            <div className="h-16 w-full border-b border-[var(--ds-border-divider)]" style={{ backgroundColor: c.hex }} />
                                             <div className="flex items-center justify-between gap-2 px-3 py-2">
                                                 <div className="min-w-0">
-                                                    <p className="truncate text-sm font-medium text-label-1">{c.name}</p>
-                                                    <p className="font-mono text-xs uppercase text-label-3">
+                                                    <p className="truncate text-sm font-medium text-[var(--ds-text-primary)]">{c.name}</p>
+                                                    <p className="font-mono text-xs uppercase text-[var(--ds-text-muted)]">
                                                         {c.hex} · <span className="font-sans normal-case">{COLOR_ROLES.find((r) => r.value === c.role)?.label || c.role}</span>
                                                     </p>
                                                 </div>
@@ -962,7 +964,7 @@ export function BrandKitPage() {
                             )}
 
                             {canEdit && (
-                                <form onSubmit={addColor} className="grid gap-3 border-t border-hairline pt-5 sm:grid-cols-[auto_1fr_150px_auto] sm:items-end">
+                                <form onSubmit={addColor} className="grid gap-3 border-t border-[var(--ds-border-divider)] pt-5 sm:grid-cols-[auto_1fr_150px_auto] sm:items-end">
                                     <div className="grid gap-1.5">
                                         <Label htmlFor="bk-color-picker">Teinte</Label>
                                         <ColorPicker
@@ -1001,18 +1003,18 @@ export function BrandKitPage() {
                     {section === 'fonts' && (
                         <Card className="grid gap-6 p-5 sm:p-6">
                             <div>
-                                <h2 className="text-base font-semibold text-label-1">Typographies</h2>
-                                <p className="mt-1 text-sm text-muted-foreground">Polices utilisées pour vos titres, sous-titres et écrans vidéo.</p>
+                                <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">Typographies</h2>
+                                <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">Polices utilisées pour vos titres, sous-titres et écrans vidéo.</p>
                             </div>
 
                             {current.fonts.length > 0 && (
-                                <ul className="divide-y divide-hairline">
+                                <ul className="divide-y divide-[var(--ds-border-divider)]">
                                     {current.fonts.map((f) => (
                                         <li key={f.id} className="flex items-center justify-between gap-4 py-3.5 first:pt-0">
                                             <div className="min-w-0">
                                                 <Badge variant="default">{FONT_ROLES.find((r) => r.value === f.role)?.label || f.role}</Badge>
-                                                <p className="mt-1.5 truncate text-lg font-medium text-label-1" style={{ fontFamily: f.family }}>{f.family}</p>
-                                                <p className="mt-0.5 truncate text-xs text-label-2" style={{ fontFamily: f.family }}>
+                                                <p className="mt-1.5 truncate text-lg font-medium text-[var(--ds-text-primary)]" style={{ fontFamily: f.family }}>{f.family}</p>
+                                                <p className="mt-0.5 truncate text-xs text-[var(--ds-text-secondary)]" style={{ fontFamily: f.family }}>
                                                     Aa Bb Cc — Formez vos équipes avec des vidéos toujours à jour.
                                                 </p>
                                             </div>
@@ -1031,7 +1033,7 @@ export function BrandKitPage() {
                             )}
 
                             {canEdit && (
-                                <form onSubmit={addFont} className="grid gap-3 border-t border-hairline pt-5 sm:grid-cols-[1fr_180px_auto] sm:items-end">
+                                <form onSubmit={addFont} className="grid gap-3 border-t border-[var(--ds-border-divider)] pt-5 sm:grid-cols-[1fr_180px_auto] sm:items-end">
                                     <div className="grid gap-1.5">
                                         <Label htmlFor="bk-font-family">Famille de police</Label>
                                         <Input
@@ -1062,8 +1064,8 @@ export function BrandKitPage() {
                         <Card className="p-5 sm:p-6">
                             <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div>
-                                    <h2 className="text-base font-semibold text-label-1">{ASSET_META[section].title}</h2>
-                                    <p className="mt-1 text-sm text-muted-foreground">{ASSET_META[section].hint}</p>
+                                    <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">{ASSET_META[section].title}</h2>
+                                    <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">{ASSET_META[section].hint}</p>
                                 </div>
                                 {canEdit && (
                                     <Button type="button" size="sm" variant="outline" busy={uploadingCat === section} onClick={() => triggerUploadAsset(section)}>
@@ -1072,16 +1074,16 @@ export function BrandKitPage() {
                                 )}
                             </div>
                             {(current.assets[section] || []).length === 0 ? (
-                                <p className="mt-5 text-sm text-label-3">Aucun visuel dans cette catégorie pour le moment.</p>
+                                <p className="mt-5 text-sm text-[var(--ds-text-muted)]">Aucun visuel dans cette catégorie pour le moment.</p>
                             ) : (
                                 <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                                     {(current.assets[section] || []).map((img) => (
-                                        <div key={img.id} className="overflow-hidden rounded-lg border border-hairline bg-surface">
-                                            <div className="aspect-video w-full overflow-hidden bg-fill-1">
+                                        <div key={img.id} className="overflow-hidden rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]">
+                                            <div className="aspect-video w-full overflow-hidden bg-[var(--ds-fill-ghost-hover)]">
                                                 <img src={img.url} alt={img.name} className="size-full object-cover" />
                                             </div>
-                                            <div className="flex items-center justify-between gap-2 border-t border-hairline px-3 py-2">
-                                                <span className="truncate text-xs font-medium text-label-1">{img.name}</span>
+                                            <div className="flex items-center justify-between gap-2 border-t border-[var(--ds-border-divider)] px-3 py-2">
+                                                <span className="truncate text-xs font-medium text-[var(--ds-text-primary)]">{img.name}</span>
                                                 {canEdit && (
                                                     <IconButton
                                                         size="sm"
@@ -1109,8 +1111,8 @@ export function BrandKitPage() {
                         <div className="grid gap-4">
                             <Card className="grid gap-4 p-5 sm:p-6">
                                 <div>
-                                    <h2 className="text-base font-semibold text-label-1">Voix de marque</h2>
-                                    <p className="mt-1 text-sm text-muted-foreground">Guide éditorial suivi par l&apos;assistant et les voix off vidéo.</p>
+                                    <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">Voix de marque</h2>
+                                    <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">Guide éditorial suivi par l&apos;assistant et les voix off vidéo.</p>
                                 </div>
                                 <div className="grid gap-1.5">
                                     <Label htmlFor="bk-summary">Positionnement &amp; résumé</Label>
@@ -1155,17 +1157,17 @@ export function BrandKitPage() {
 
                             <Card className="grid gap-4 p-5 sm:p-6">
                                 <div>
-                                    <h2 className="text-base font-semibold text-label-1">Prononciations voix off</h2>
-                                    <p className="mt-1 text-sm text-muted-foreground">Indiquez comment prononcer votre marque, produits ou acronymes en audio.</p>
+                                    <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">Prononciations voix off</h2>
+                                    <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">Indiquez comment prononcer votre marque, produits ou acronymes en audio.</p>
                                 </div>
                                 {current.messaging.pronunciations.length > 0 && (
-                                    <ul className="divide-y divide-hairline">
+                                    <ul className="divide-y divide-[var(--ds-border-divider)]">
                                         {current.messaging.pronunciations.map((p, idx) => (
                                             <li key={`${p.term}-${idx}`} className="flex items-center justify-between gap-3 py-2 text-sm">
                                                 <span>
-                                                    <strong className="font-medium text-label-1">{p.term}</strong>
-                                                    <span className="mx-2 text-label-4">→</span>
-                                                    <span className="text-label-2">{p.phonetic}</span>
+                                                    <strong className="font-medium text-[var(--ds-text-primary)]">{p.term}</strong>
+                                                    <span className="mx-2 text-[var(--ds-text-muted)]/72">→</span>
+                                                    <span className="text-[var(--ds-text-secondary)]">{p.phonetic}</span>
                                                 </span>
                                                 {canEdit && (
                                                     <IconButton
@@ -1208,12 +1210,12 @@ export function BrandKitPage() {
                     {section === 'tones' && (
                         <Card className="grid gap-5 p-5 sm:p-6">
                             <div>
-                                <h2 className="text-base font-semibold text-label-1">Tons de marque</h2>
-                                <p className="mt-1 text-sm text-muted-foreground">Mots-clés de tonalité appliqués aux scripts, titres et narration.</p>
+                                <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">Tons de marque</h2>
+                                <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">Mots-clés de tonalité appliqués aux scripts, titres et narration.</p>
                             </div>
                             <div className="flex flex-wrap gap-2">
                                 {current.messaging.tones.map((t) => (
-                                    <Badge key={t} variant="outline" className="gap-1.5 py-1 pr-1.5 pl-2.5 text-xs text-label-1">
+                                    <Badge key={t} variant="outline" className="gap-1.5 py-1 pr-1.5 pl-2.5 text-xs text-[var(--ds-text-primary)]">
                                         <span>{t}</span>
                                         {canEdit && (
                                             <button
@@ -1223,7 +1225,7 @@ export function BrandKitPage() {
                                                     ...current,
                                                     messaging: { ...current.messaging, tones: current.messaging.tones.filter((x) => x !== t) },
                                                 }, 'Ton retiré.')}
-                                                className="rounded-sm text-label-3 transition-colors hover:text-destructive"
+                                                className="rounded-sm text-[var(--ds-text-muted)] transition-colors hover:text-[var(--ds-danger)]"
                                             >
                                                 <X className="size-3.5" />
                                             </button>
@@ -1231,7 +1233,7 @@ export function BrandKitPage() {
                                     </Badge>
                                 ))}
                                 {current.messaging.tones.length === 0 && (
-                                    <p className="text-sm text-label-3">Aucun ton défini (ex. Clair, Pédagogue, Direct, Chaleureux).</p>
+                                    <p className="text-sm text-[var(--ds-text-muted)]">Aucun ton défini (ex. Clair, Pédagogue, Direct, Chaleureux).</p>
                                 )}
                             </div>
                             {canEdit && (
@@ -1246,16 +1248,16 @@ export function BrandKitPage() {
                     {section === 'custom' && (
                         <Card className="grid gap-5 p-5 sm:p-6">
                             <div>
-                                <h2 className="text-base font-semibold text-label-1">Règles de marque sur mesure</h2>
-                                <p className="mt-1 text-sm text-muted-foreground">Promesses clés, slogans, formulations obligatoires ou termes à éviter.</p>
+                                <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">Règles de marque sur mesure</h2>
+                                <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">Promesses clés, slogans, formulations obligatoires ou termes à éviter.</p>
                             </div>
                             {current.custom_elements.length > 0 && (
-                                <ul className="divide-y divide-hairline">
+                                <ul className="divide-y divide-[var(--ds-border-divider)]">
                                     {current.custom_elements.map((el) => (
                                         <li key={el.id} className="flex items-start justify-between gap-3 py-3 first:pt-0">
                                             <div className="min-w-0">
-                                                <p className="text-sm font-medium text-label-1">{el.label}</p>
-                                                <p className="mt-0.5 whitespace-pre-line text-sm text-label-2">{el.value}</p>
+                                                <p className="text-sm font-medium text-[var(--ds-text-primary)]">{el.label}</p>
+                                                <p className="mt-0.5 whitespace-pre-line text-sm text-[var(--ds-text-secondary)]">{el.value}</p>
                                             </div>
                                             {canEdit && (
                                                 <IconButton
@@ -1274,7 +1276,7 @@ export function BrandKitPage() {
                                 </ul>
                             )}
                             {canEdit && (
-                                <form onSubmit={addCustom} className="grid gap-3 border-t border-hairline pt-5">
+                                <form onSubmit={addCustom} className="grid gap-3 border-t border-[var(--ds-border-divider)] pt-5">
                                     <div className="grid gap-1.5">
                                         <Label htmlFor="bk-custom-label">Titre</Label>
                                         <Input

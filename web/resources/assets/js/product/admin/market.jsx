@@ -64,7 +64,7 @@ function Sheet({ item, actions }) {
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="grid min-w-0 gap-1">
                     <h3 className="break-words font-sans text-base font-semibold">{item.course?.title}</h3>
-                    <p className="text-xs text-label-3">
+                    <p className="text-xs text-[var(--ds-text-muted)]">
                         {item.company} · {item.category?.name ?? __('No category')} · {__('Sent on :date', { date: when(item.submitted_at) })}
                     </p>
                 </div>
@@ -72,26 +72,26 @@ function Sheet({ item, actions }) {
             </div>
             {item.pitch && (
                 <div
-                    className="prose-thread max-h-56 min-w-0 overflow-y-auto scroll-rounded break-words rounded-lg bg-fill-1 px-3 py-2 text-sm"
+                    className="prose-thread max-h-56 min-w-0 overflow-y-auto scroll-rounded break-words rounded-lg bg-[var(--ds-fill-ghost-hover)] px-3 py-2 text-sm"
                     // The Markdown is sanitised by markdownToHtml, as in a text lesson.
                     // eslint-disable-next-line react/no-danger
                     dangerouslySetInnerHTML={{ __html: markdownToHtml(item.pitch) }}
                 />
             )}
             <div className="grid gap-2">
-                <p className="text-xs font-medium text-label-2">
+                <p className="text-xs font-medium text-[var(--ds-text-secondary)]">
                     {__(':n lessons, :open open to all', { n: lessons.length, open: item.preview_lessons.length })}
                     {item.community_open && ` · ${__('Forum and announcements open to the buyers')}`}
                 </p>
                 <ul className="grid gap-1 text-sm">
                     {item.course?.sections.map((section) => (
                         <li key={section.title} className="grid gap-0.5">
-                            <span className="text-xs font-semibold uppercase tracking-wide text-label-3">{section.title}</span>
+                            <span className="text-xs font-semibold uppercase tracking-wide text-[var(--ds-text-muted)]">{section.title}</span>
                             {section.lessons.map((lesson) => (
                                 <span key={lesson.id} className="flex items-center gap-2 pl-2">
                                     <span className="min-w-0 flex-1 truncate">{lesson.title}</span>
-                                    {item.preview_lessons.includes(lesson.id) && <span className="inline-flex items-center gap-1 text-xs text-primary"><Eye className="size-3" aria-hidden />{__('Open to all')}</span>}
-                                    {lesson.duration_ms > 0 && <span className="text-xs tabular-nums text-label-3">{clock(lesson.duration_ms)}</span>}
+                                    {item.preview_lessons.includes(lesson.id) && <span className="inline-flex items-center gap-1 text-xs text-[var(--ds-brand)]"><Eye className="size-3" aria-hidden />{__('Open to all')}</span>}
+                                    {lesson.duration_ms > 0 && <span className="text-xs tabular-nums text-[var(--ds-text-muted)]">{clock(lesson.duration_ms)}</span>}
                                 </span>
                             ))}
                         </li>
@@ -142,7 +142,7 @@ function Categories() {
                 <Card className="p-2">
                     <ul className="grid gap-0.5">
                         {items.map((c) => (
-                            <li key={c.id} className={cn('group flex min-h-9 items-center gap-2 rounded-md px-2 hover:bg-fill-1', c.parent_id && 'pl-8')}>
+                            <li key={c.id} className={cn('group flex min-h-9 items-center gap-2 rounded-md px-2 hover:bg-[var(--ds-fill-ghost-hover)]', c.parent_id && 'pl-8')}>
                                 {editing === c.id
                                     ? (
                                         <form className="flex flex-1 gap-2" onSubmit={async (e) => { e.preventDefault(); if (await call('PATCH', `/market/categories/${c.id}`, { name: e.currentTarget.elements.name.value })) { setEditing(null); } }}>
@@ -201,7 +201,7 @@ function Payouts() {
     return (
         <div className="grid gap-4" data-testid="payouts">
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="max-w-xl text-sm text-label-2">
+                <p className="max-w-xl text-sm text-[var(--ds-text-secondary)]">
                     {data.every === 'week' ? __('Every week') : __('Every month')}
                     {', '}
                     {__('what is due to each company leaves by Paystack Transfers, once its refund delay is past. The Paystack balance must hold it: settlements to your own account are paid first.')}
@@ -218,20 +218,20 @@ function Payouts() {
             {list.tools(items.length)}
             {items.length > 0 && (
                 <Card className="p-2">
-                    <ul className="grid divide-y divide-hairline">
+                    <ul className="grid divide-y divide-[var(--ds-border-divider)]">
                         {list.apply(items).map((item) => {
                             const [label, variant] = states()[item.status] ?? [item.status, 'default'];
                             return (
                                 <li key={item.id} className="grid gap-1 px-2 py-2 text-sm">
                                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                                        <span className="w-28 shrink-0 text-label-2">{when(item.created_at)}</span>
+                                        <span className="w-28 shrink-0 text-[var(--ds-text-secondary)]">{when(item.created_at)}</span>
                                         <span className="min-w-0 flex-1 truncate font-medium">{item.company}</span>
-                                        <span className="truncate text-xs text-label-2">{item.recipient}</span>
+                                        <span className="truncate text-xs text-[var(--ds-text-secondary)]">{item.recipient}</span>
                                         <span className="tabular-nums">{price(item.amount)}</span>
                                         <Badge variant={variant}>{label}</Badge>
                                         {item.status === 'failed' && <Button size="sm" variant="outline" onClick={() => call(`/market/payouts/${item.id}/retry`, __('Sent again.'))}><RotateCcw />{__('Send again')}</Button>}
                                     </div>
-                                    {item.failure && <p className="text-xs text-destructive">{__(item.failure)}</p>}
+                                    {item.failure && <p className="text-xs text-[var(--ds-danger)]">{__(item.failure)}</p>}
                                 </li>
                             );
                         })}
@@ -270,7 +270,7 @@ function Refunds({ onChange }) {
     }
     return (
         <div className="grid gap-4" data-testid="refunds">
-            <p className="text-sm text-label-2">
+            <p className="text-sm text-[var(--ds-text-secondary)]">
                 {state.days === 0
                     ? __('No refund: the delay is 0 days, under Settings, Billing.')
                     : __('A buyer asks within :days days of the purchase, while less than half of the course is followed.', { days: state.days })}
@@ -281,13 +281,13 @@ function Refunds({ onChange }) {
                     <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="grid min-w-0 gap-1">
                             <h3 className="break-words font-sans text-base font-semibold">{item.title}</h3>
-                            <p className="text-xs text-label-3">
+                            <p className="text-xs text-[var(--ds-text-muted)]">
                                 {item.company} · {item.buyer} ({item.email}) · {__('Bought on :date', { date: when(item.paid_at) })} · {__(':n % followed', { n: item.finished })}
                             </p>
                         </div>
                         <span className="text-lg font-semibold tabular-nums">{price(item.price)}</span>
                     </div>
-                    <p className="rounded-lg bg-fill-1 px-3 py-2 text-sm">{item.reason}</p>
+                    <p className="rounded-lg bg-[var(--ds-fill-ghost-hover)] px-3 py-2 text-sm">{item.reason}</p>
                     <div className="flex flex-wrap justify-end gap-2">
                         <ReasonButton label={__('Refuse')} title={__('Refuse this refund?')} description={__('The buyer keeps the course and reads your reason by e-mail.')} onSend={(reason) => decide(item, 'refuse', reason)} />
                         <ConfirmDialog
@@ -303,13 +303,13 @@ function Refunds({ onChange }) {
             {state.decided.length > 0 && (
                 <Card className="p-2">
                     <h3 className="px-2 py-1.5 font-sans text-sm font-semibold">{__('Decided')}</h3>
-                    <ul className="grid divide-y divide-hairline">
+                    <ul className="grid divide-y divide-[var(--ds-border-divider)]">
                         {state.decided.map((item) => (
                             <li key={item.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2 py-2 text-sm">
                                 <span className="min-w-0 flex-1 truncate">{item.title} · {item.buyer}</span>
                                 <span className="tabular-nums">{price(item.price)}</span>
-                                <span className={cn('text-xs font-medium', item.status === 'refused' || item.status === 'failed' ? 'text-destructive' : 'text-label-2')}>{statuses()[item.status]}</span>
-                                <span className="text-xs text-label-3">{item.decided_by}</span>
+                                <span className={cn('text-xs font-medium', item.status === 'refused' || item.status === 'failed' ? 'text-[var(--ds-danger)]' : 'text-[var(--ds-text-secondary)]')}>{statuses()[item.status]}</span>
+                                <span className="text-xs text-[var(--ds-text-muted)]">{item.decided_by}</span>
                             </li>
                         ))}
                     </ul>
@@ -345,7 +345,7 @@ export function MarketAdmin() {
         <>
             <PageHeader title={__('Market place')} description={__('The courses the companies put on sale: checked here before they go online. The commission, refunds and payouts are under Settings, Billing.')} />
             <div className="grid w-full min-w-0 gap-4">
-                <div role="tablist" aria-label={__('Market place')} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-hairline">
+                <div role="tablist" aria-label={__('Market place')} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-[var(--ds-border-divider)]">
                     {tabs.map(([key, label, n]) => (
                         <button
                             key={key}
@@ -353,9 +353,9 @@ export function MarketAdmin() {
                             role="tab"
                             aria-selected={tab === key}
                             onClick={() => setTab(key)}
-                            className={cn('-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 pb-2 text-sm transition-colors duration-150', tab === key ? 'border-primary font-medium text-label-1' : 'border-transparent text-label-2 hover:text-label-1')}
+                            className={cn('hit shrink-0 whitespace-nowrap border-b-2 px-3 pb-2 text-sm transition-colors duration-150', tab === key ? 'border-[var(--ds-brand)] font-medium text-[var(--ds-text-primary)]' : 'border-transparent text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]')}
                         >
-                            {label} {n !== undefined && <span className="tabular-nums text-label-3">{n}</span>}
+                            {label} {n !== undefined && <span className="tabular-nums text-[var(--ds-text-muted)]">{n}</span>}
                         </button>
                     ))}
                 </div>
@@ -365,7 +365,7 @@ export function MarketAdmin() {
                 {sheets && loading && !data && <Loading />}
                 {sheets && error && <LoadError error={error} retry={reload} />}
                 {sheets && list.tools(items.length)}
-                {items.length > 0 && list.apply(items).length === 0 && <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">Aucun résultat pour cette recherche.</div>}
+                {items.length > 0 && list.apply(items).length === 0 && <div className="rounded-xl border border-dashed border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-6 py-14 text-center text-sm text-[var(--ds-text-muted)]">Aucun résultat pour cette recherche.</div>}
                 {sheets && queue && items.length === 0 && (
                     <EmptyState icon={Store} title={tab === 'submitted' ? __('Nothing to check') : __('Nothing on sale yet')}>
                         {tab === 'submitted' ? __('A course a company submits comes here.') : __('The courses you put online come here.')}

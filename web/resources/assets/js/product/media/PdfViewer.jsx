@@ -150,12 +150,12 @@ function PdfPage({ doc, pageNumber, baseWidth, zoom, defaultAspect, onVisible })
             ref={holderRef}
             data-pdf-page={pageNumber}
             style={widthPx ? { width: `${widthPx}px`, minHeight: `${heightPx}px` } : { aspectRatio: String(aspect) }}
-            className="relative mx-auto shrink-0 overflow-hidden rounded-xl border border-hairline bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06)]"
+            className="relative mx-auto shrink-0 overflow-hidden rounded-xl border border-[var(--ds-border-divider)] bg-white"
         >
             <canvas ref={canvasRef} className={cn('block', !rendered && 'opacity-0')} />
             <div ref={textRef} className="pdf-text-layer textLayer" />
             {!rendered && (
-                <div className="pointer-events-none absolute inset-0 animate-pulse bg-fill-1/40" aria-hidden />
+                <div className="pointer-events-none absolute inset-0 animate-pulse bg-[var(--ds-fill-ghost-hover)]/40" aria-hidden />
             )}
         </div>
     );
@@ -254,11 +254,11 @@ function PdfPresentationSlide({ doc, pageNumber, containerW, containerH, src }) 
     }
 
     return (
-        <div className="relative overflow-hidden rounded-xl border border-hairline bg-white shadow-float">
+        <div className="relative overflow-hidden rounded-xl border border-[var(--ds-border-divider)] bg-white">
             <canvas ref={canvasRef} className={cn('block transition-opacity duration-200', !rendered && 'opacity-0')} />
             <div ref={textRef} className="pdf-text-layer textLayer" />
             {!rendered && (
-                <div className="pointer-events-none absolute inset-0 min-h-[240px] min-w-[320px] animate-pulse bg-fill-1/40" aria-hidden />
+                <div className="pointer-events-none absolute inset-0 min-h-[240px] min-w-[320px] animate-pulse bg-[var(--ds-fill-ghost-hover)]/40" aria-hidden />
             )}
         </div>
     );
@@ -403,11 +403,12 @@ export function PdfViewer({
         }
         const onKeyDown = (event) => {
             if (event.key === 'Escape') {
+                event.preventDefault(); // The canvas around stays open.
                 setFullscreen(false);
             }
         };
-        window.addEventListener('keydown', onKeyDown);
-        return () => window.removeEventListener('keydown', onKeyDown);
+        window.addEventListener('keydown', onKeyDown, true);
+        return () => window.removeEventListener('keydown', onKeyDown, true);
     }, [fullscreen]);
 
     const jumpToPage = useCallback((nextPage) => {
@@ -425,9 +426,9 @@ export function PdfViewer({
 
     if (error) {
         return (
-            <div className="grid justify-items-start gap-3 rounded-xl border border-stroke bg-surface p-6 text-sm" data-testid="pdf-viewer-error">
-                <p className="flex items-center gap-2 font-medium text-label-1">
-                    <FileWarning className="size-4 text-warning" aria-hidden />
+            <div className="grid justify-items-start gap-3 rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-6 text-sm" data-testid="pdf-viewer-error">
+                <p className="flex items-center gap-2 font-medium text-[var(--ds-text-primary)]">
+                    <FileWarning className="size-4 text-[var(--ds-yellow)]" aria-hidden />
                     {__('This PDF could not be displayed.')}
                 </p>
                 {downloadUrl && (
@@ -463,7 +464,7 @@ export function PdfViewer({
                     className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2"
                 >
                     {loading ? (
-                        <div className="grid size-full place-items-center rounded-xl border border-hairline bg-surface">
+                        <div className="grid size-full place-items-center rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]">
                             <Loading rows={4} />
                         </div>
                     ) : (
@@ -478,7 +479,7 @@ export function PdfViewer({
                     )}
                     {highlightNote && (
                         <div
-                            className="pointer-events-none absolute bottom-4 left-1/2 max-w-[85%] -translate-x-1/2 rounded-full border border-primary/25 bg-surface/95 px-4 py-1.5 text-center text-xs font-medium text-label-1 shadow-float backdrop-blur-md"
+                            className="pointer-events-none absolute bottom-4 left-1/2 max-w-[85%] -translate-x-1/2 rounded-full border border-[var(--ds-brand)]/25 bg-[var(--ds-surface-1)]/95 px-4 py-1.5 text-center text-xs font-medium text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-popover)] backdrop-blur-md"
                             data-testid="pdf-highlight-note"
                         >
                             {highlightNote}
@@ -486,8 +487,8 @@ export function PdfViewer({
                     )}
                 </div>
 
-                <div className="flex shrink-0 items-center justify-between gap-2 border-t border-hairline bg-surface/90 px-3 py-1.5">
-                    <div className="flex items-center gap-1 text-xs text-label-2">
+                <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]/90 px-3 py-1.5">
+                    <div className="flex items-center gap-1 text-xs text-[var(--ds-text-secondary)]">
                         {allowUserNavigation && numPages > 1 && (
                             <IconButton
                                 size="sm"
@@ -499,7 +500,7 @@ export function PdfViewer({
                                 <ChevronLeft />
                             </IconButton>
                         )}
-                        <span className="px-1.5 font-medium tabular-nums text-label-1" data-testid="pdf-page-indicator">
+                        <span className="px-1.5 font-medium tabular-nums text-[var(--ds-text-primary)]" data-testid="pdf-page-indicator">
                             {numPages > 0
                                 ? __('Slide :current / :total', { current: currentPage, total: numPages })
                                 : __('Loading…')}
@@ -531,7 +532,7 @@ export function PdfViewer({
         if (fullscreen) {
             return (
                 <div
-                    className="fixed inset-0 z-50 flex flex-col bg-ground p-4 sm:p-6"
+                    className="fixed inset-0 z-50 flex flex-col bg-[var(--ds-surface-0)] p-4 sm:p-6"
                     role="dialog"
                     aria-modal="true"
                     aria-label={title || __('Presentation deck')}
@@ -556,12 +557,12 @@ export function PdfViewer({
             {/* Discreet floating utility bar matching Agent-Formation's surface language */}
             <div
                 className={cn(
-                    'sticky z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stroke bg-surface/95 px-2.5 py-1.5 shadow-xs backdrop-blur-md',
+                    'sticky z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)]/95 px-2.5 py-1.5 shadow-[var(--ds-shadow-tile-more)] backdrop-blur-md',
                     fullscreen ? 'top-3' : 'top-2',
                 )}
                 data-testid="pdf-toolbar"
             >
-                <div className="flex items-center gap-1 text-xs text-label-2">
+                <div className="flex items-center gap-1 text-xs text-[var(--ds-text-secondary)]">
                     {numPages > 1 && (
                         <IconButton
                             size="sm"
@@ -572,7 +573,7 @@ export function PdfViewer({
                             <ChevronLeft />
                         </IconButton>
                     )}
-                    <span className="px-1.5 font-medium tabular-nums text-label-1" data-testid="pdf-page-indicator">
+                    <span className="px-1.5 font-medium tabular-nums text-[var(--ds-text-primary)]" data-testid="pdf-page-indicator">
                         {numPages > 0
                             ? __('Page :current of :total', { current: currentPage, total: numPages })
                             : __('Loading…')}
@@ -597,7 +598,7 @@ export function PdfViewer({
                         <button
                             type="button"
                             onClick={resetZoom}
-                            className="h-7 min-w-[3.25rem] rounded-md px-1.5 text-center text-xs font-medium tabular-nums text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                            className="hit h-7 min-w-[3.25rem] rounded-md px-1.5 text-center text-xs font-medium tabular-nums text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                             data-testid="pdf-zoom-reset"
                         >
                             {Math.round(zoom * 100)} %
@@ -606,7 +607,7 @@ export function PdfViewer({
                     <IconButton size="sm" label={__('Zoom in')} disabled={zoom >= ZOOM_MAX} onClick={zoomIn}>
                         <Plus />
                     </IconButton>
-                    <span className="mx-1 h-4 w-px bg-hairline" aria-hidden />
+                    <span className="mx-1 h-4 w-px bg-[var(--ds-border-divider)]" aria-hidden />
                     <IconButton
                         size="sm"
                         label={fullscreen ? __('Exit fullscreen') : __('Fullscreen')}
@@ -621,7 +622,7 @@ export function PdfViewer({
                                 href={downloadUrl}
                                 download
                                 aria-label={__('Download')}
-                                className="grid size-7 place-items-center rounded-md text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 [&_svg]:size-4"
+                                className="grid hit size-7 place-items-center rounded-md text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] [&_svg]:size-4"
                                 data-testid="pdf-download"
                             >
                                 <Download />
@@ -642,7 +643,7 @@ export function PdfViewer({
                 {loading ? (
                     <div
                         style={{ aspectRatio: String(defaultAspect) }}
-                        className="grid w-full place-items-center rounded-xl border border-hairline bg-surface"
+                        className="grid w-full place-items-center rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]"
                     >
                         <Loading rows={4} />
                     </div>
@@ -668,7 +669,7 @@ export function PdfViewer({
     if (fullscreen) {
         return (
             <div
-                className="subtle-scroll fixed inset-0 z-50 overflow-y-auto bg-ground px-4 py-4 sm:px-8 sm:py-6"
+                className="subtle-scroll fixed inset-0 z-50 overflow-y-auto bg-[var(--ds-surface-0)] px-4 py-4 sm:px-8 sm:py-6"
                 role="dialog"
                 aria-modal="true"
                 aria-label={title || __('PDF document')}

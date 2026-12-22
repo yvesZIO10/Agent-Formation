@@ -33,10 +33,10 @@ export function ArtifactSubToolbar({ tabs = [], value, onChange, ariaLabel, righ
                 className="ds-header-feather pointer-events-none absolute inset-x-0 top-0"
                 style={{ height: 'var(--ds-header-feather-h)' }}
             />
-            <div className="relative flex h-12 items-center justify-between gap-2 px-1">
-                <div className="relative min-w-0 flex-1">
+            <div className="relative flex min-h-12 items-center justify-between gap-2 px-1 max-sm:flex-wrap max-sm:py-2">
+                <div className="relative min-w-0 flex-1 max-sm:basis-full">
                     <div
-                        className="no-scrollbar flex items-center gap-0.5 overflow-x-auto pr-7 sm:pr-0"
+                        className="no-scrollbar flex items-center gap-0.5 overflow-x-auto"
                         role="tablist"
                         aria-label={ariaLabel}
                     >
@@ -51,7 +51,7 @@ export function ArtifactSubToolbar({ tabs = [], value, onChange, ariaLabel, righ
                                     onClick={() => onChange(t.key)}
                                     data-testid={t.testId}
                                     className={cn(
-                                        'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[var(--ds-radius-base)] px-2.5 text-[13.5px] transition-colors duration-[var(--ds-dur-hover)]',
+                                        'inline-flex hit h-7 items-center gap-1.5 whitespace-nowrap rounded-[var(--ds-radius-base)] px-2.5 text-[13.5px] transition-colors duration-[var(--ds-dur-hover)]',
                                         active
                                             ? 'bg-[var(--ds-fill-ghost-selected)] font-medium text-[var(--ds-text-primary)]'
                                             : 'font-normal text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
@@ -74,13 +74,6 @@ export function ArtifactSubToolbar({ tabs = [], value, onChange, ariaLabel, righ
                             );
                         })}
                     </div>
-                    <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-y-0 right-0 w-8 sm:hidden"
-                        style={{
-                            background: 'linear-gradient(to right, transparent 0%, var(--ds-surface-1) 85%)',
-                        }}
-                    />
                 </div>
                 {right && <div className="flex shrink-0 items-center gap-1.5">{right}</div>}
             </div>
@@ -178,7 +171,7 @@ export function ArtifactCard({
                         {title}
                     </p>
                     {fallbackSubtitle && (
-                        <p className="relative line-clamp-1 max-w-[80%] text-[11.5px] text-[var(--ds-text-secondary)]">
+                        <p className="relative line-clamp-1 max-w-[80%] text-[12px] text-[var(--ds-text-secondary)]">
                             {fallbackSubtitle}
                         </p>
                     )}
@@ -213,7 +206,7 @@ export function ArtifactCard({
             {hoverBadge && (
                 <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-10 opacity-0 transition-opacity duration-[var(--ds-dur-hover)] group-hover:opacity-100">
                     <span
-                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium text-[var(--ds-text-primary)]"
+                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium text-[var(--ds-text-primary)]"
                         style={{
                             backgroundColor: 'var(--ds-surface-glass)',
                             backdropFilter: 'blur(8px)',
@@ -227,7 +220,7 @@ export function ArtifactCard({
 
             {bottomRightPill && (
                 <span
-                    className="pointer-events-none absolute bottom-2 right-2 z-10 inline-flex items-center gap-1 rounded-[var(--ds-radius-xs)] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[var(--ds-text-primary)]"
+                    className="pointer-events-none absolute bottom-2 right-2 z-10 inline-flex items-center gap-1 rounded-[var(--ds-radius-xs)] px-2 py-0.5 text-[12px] font-medium tabular-nums text-[var(--ds-text-primary)]"
                     style={{
                         backgroundColor: 'var(--ds-surface-glass)',
                         backdropFilter: 'blur(8px)',
@@ -335,7 +328,7 @@ export function ArtifactCard({
                                     setMenuOpen((o) => !o);
                                 }}
                                 aria-label={`Plus d’options pour ${title}`}
-                                className="grid size-7 place-items-center rounded-[var(--ds-radius-base)] bg-[var(--ds-surface-popover)] text-[var(--ds-text-primary)]"
+                                className="grid hit size-7 place-items-center rounded-[var(--ds-radius-base)] bg-[var(--ds-surface-popover)] text-[var(--ds-text-primary)]"
                                 style={{ boxShadow: 'var(--ds-shadow-tile-more)' }}
                             >
                                 <IconDots size={16} stroke={1.5} aria-hidden="true" />
