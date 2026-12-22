@@ -64,7 +64,7 @@ class MediaAssetEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::STRING, length: 16)]
     private string $status = self::UPLOADING;
 
-    #[ORM\Column(name: 'upload_id', type: Types::STRING, length: 255, nullable: true)]
+    #[ORM\Column(name: 'upload_id', type: Types::TEXT, nullable: true)]
     private ?string $uploadId = null;
 
     #[ORM\Column(type: Types::BIGINT)]

@@ -91,6 +91,9 @@ class ConversationToolCallRequestHandler extends ConversationApi implements Requ
         } catch (HttpException $e) {
             $this->turns->release($conversation);
             throw $e;
+        } catch (\Throwable $e) {
+            $this->turns->release($conversation);
+            throw $e;
         }
 
         if ($answer) {

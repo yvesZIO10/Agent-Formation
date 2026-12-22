@@ -19,6 +19,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\CommandBus\Exception\NoHandlerFoundException;
 use User\Application\Commands\UpdateEmailCommand;
+use User\Application\Services\AuthenticationRateLimiter;
 use User\Domain\Entities\UserEntity;
 use User\Domain\Exceptions\EmailTakenException;
 use User\Domain\Exceptions\InvalidPasswordException;
@@ -36,7 +37,8 @@ class ChangeEmailRequestHandler extends AccountApi implements
      */
     public function __construct(
         private Validator $validator,
-        private Dispatcher $dispatcher
+        private Dispatcher $dispatcher,
+        private AuthenticationRateLimiter $rateLimiter,
     ) {
     }
 
@@ -55,6 +57,10 @@ class ChangeEmailRequestHandler extends AccountApi implements
 
         $this->validateRequest($request);
         $payload = (object) $request->getParsedBody();
+
+        if ($this->rateLimiter->consumeReauthentication((string) $user->getId()->getValue()) > 0) {
+            throw new HttpException('Too many requests. Please try again later.', StatusCode::TOO_MANY_REQUESTS);
+        }
 
         $cmd = new UpdateEmailCommand(
             $user,

@@ -31,3 +31,11 @@ export function requestLine(request) {
         failed: __('The request failed.'),
     }[request.status] || request.status;
 }
+
+/** A video sent to be turned into a lesson, ready, but whose documents are missing: what is there and what is not. */
+export function missingDocumentsLine({ software, status, video }) {
+    if (software !== 'ingested_video' || status !== 'completed' || video?.status !== 'ready' || video.progress) return null;
+    if (video.render === 'failed') return 'Vidéo disponible. La génération des documents a échoué.';
+    if (!video.guide_ready) return 'Vidéo disponible. Guide illustré indisponible.';
+    return video.slides_ready ? null : 'Vidéo et guide disponibles. Présentation indisponible.';
+}

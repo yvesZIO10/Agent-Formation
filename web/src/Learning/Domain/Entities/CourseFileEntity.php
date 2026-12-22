@@ -70,7 +70,7 @@ class CourseFileEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::STRING, length: 20)]
     private string $status = self::UPLOADING;
 
-    #[ORM\Column(name: 'upload_id', type: Types::STRING, length: 255, nullable: true)]
+    #[ORM\Column(name: 'upload_id', type: Types::TEXT, nullable: true)]
     private ?string $uploadId = null;
 
     /** How many pieces arrived, one after the other. */

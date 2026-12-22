@@ -44,13 +44,16 @@ class LiveVoiceSignalRequestHandler extends AbstractRequestHandler implements Re
         $ip = $request->getAttribute(ClientIpMiddleware::class);
         $clientIp = is_string($ip) && $ip !== '' ? $ip : 'unknown';
 
-        $ipDecision = $this->limiter->consume('live-voice-signal-ip', $clientIp, self::SIGNALS_PER_10MIN_IP, 600);
-        if (!$ipDecision->allowed) {
-            return new JsonResponse(
-                ['code' => 'too_many_requests', 'message' => 'Too many voice signals.'],
-                StatusCode::TOO_MANY_REQUESTS,
-                ['Retry-After' => (string) max(1, $ipDecision->retryAfter)],
-            );
+        $trustedRelay = $this->isTrustedRelay($request);
+        if (!$trustedRelay) {
+            $ipDecision = $this->limiter->consume('live-voice-signal-ip', $clientIp, self::SIGNALS_PER_10MIN_IP, 600);
+            if (!$ipDecision->allowed) {
+                return new JsonResponse(
+                    ['code' => 'too_many_requests', 'message' => 'Too many voice signals.'],
+                    StatusCode::TOO_MANY_REQUESTS,
+                    ['Retry-After' => (string) max(1, $ipDecision->retryAfter)],
+                );
+            }
         }
         $vidDecision = $this->limiter->consume('live-voice-signal-vid', $vid, self::SIGNALS_PER_10MIN_VOICE, 600);
         if (!$vidDecision->allowed) {
@@ -71,5 +74,16 @@ class LiveVoiceSignalRequestHandler extends AbstractRequestHandler implements Re
 
         return (new JsonResponse(['ok' => true, 'ended' => $ended]))
             ->withHeader('Cache-Control', 'no-store, private');
+    }
+
+    private function isTrustedRelay(ServerRequestInterface $request): bool
+    {
+        if ($request->getHeaderLine('X-Forwarded-For') !== '' || $request->getHeaderLine('Forwarded') !== '') {
+            return false;
+        }
+        $expected = trim((string) env('WEBINAR_RELAY_SECRET', ''));
+        $provided = trim($request->getHeaderLine('X-Webinar-Relay-Secret'));
+
+        return $expected !== '' && $provided !== '' && hash_equals($expected, $provided);
     }
 }

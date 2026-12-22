@@ -273,36 +273,46 @@ class FilmJobs
     public function planned(MediaAssetEntity $asset, array $made): void
     {
         $text = is_string($made['treatment'] ?? null) ? trim($made['treatment']) : '';
-        if (self::stage($asset) !== self::PLAN || $text === '' || strlen($text) > self::MAX_PLAN_BYTES) {
-            throw new InvalidArgumentException('A scenario is a text, for a film whose scenario is being written.');
-        }
-        $narration = $asset->getNarration() ?? [];
-        $version = (int) ($narration['film']['plan']['version'] ?? 0) + 1;
-        $pictures = [];
-        foreach (is_array($made['images'] ?? null) ? $made['images'] : [] as $name) {
-            if (
-                is_string($name) && preg_match('/\Aplan' . $version . '_[1-' . self::PLAN_IMAGES . ']\.png\z/', $name) === 1
-                && $this->store->size($asset->prefix() . 'hls/' . $name) !== null
-            ) {
-                $pictures[] = $name;
+        $db = $this->em->getConnection();
+        $lock = 'film_settle:' . (string) $asset->getId();
+        $gotLock = (int) $db->fetchOne('SELECT GET_LOCK(?, 10)', [$lock]) === 1;
+        try {
+            $this->em->refresh($asset);
+            if (self::stage($asset) !== self::PLAN || $text === '' || strlen($text) > self::MAX_PLAN_BYTES) {
+                throw new InvalidArgumentException('A scenario is a text, for a film whose scenario is being written.');
+            }
+            $narration = $asset->getNarration() ?? [];
+            $version = (int) ($narration['film']['plan']['version'] ?? 0) + 1;
+            $pictures = [];
+            foreach (is_array($made['images'] ?? null) ? $made['images'] : [] as $name) {
+                if (
+                    is_string($name) && preg_match('/\Aplan' . $version . '_[1-' . self::PLAN_IMAGES . ']\.png\z/', $name) === 1
+                    && $this->store->size($asset->prefix() . 'hls/' . $name) !== null
+                ) {
+                    $pictures[] = $name;
+                }
+            }
+            $said = is_array($made['bilan'] ?? null) ? $made['bilan'] : [];
+            $narration['film'] = [
+                'stage' => self::REVIEW,
+                'plan' => ['version' => $version, 'text' => $text, 'images' => array_values(array_unique($pictures))],
+                // The session of the studio: the film is made, or the scenario corrected, in the same conversation.
+                'session' => is_string($said['session'] ?? null) && preg_match('/\A[0-9a-f-]{36}\z/i', $said['session']) === 1 ? $said['session'] : ($narration['film']['session'] ?? null),
+                'job' => (string) ($narration['film']['job'] ?? $asset->getId()),
+                'progress' => null,
+                'started_at' => null,
+                'reached' => null,
+            ] + $narration['film'];
+            $asset->narrate($narration);
+            $asset->resetTries();
+            $this->em->flush();
+            $this->pay($asset, $said);
+            $this->notes->filmPlanned($asset->getTrainingRequest(), $version > 1);
+        } finally {
+            if ($gotLock) {
+                $db->executeStatement('SELECT RELEASE_LOCK(?)', [$lock]);
             }
         }
-        $said = is_array($made['bilan'] ?? null) ? $made['bilan'] : [];
-        $this->pay($asset, $said);
-        $narration['film'] = [
-            'stage' => self::REVIEW,
-            'plan' => ['version' => $version, 'text' => $text, 'images' => array_values(array_unique($pictures))],
-            // The session of the studio: the film is made, or the scenario corrected, in the same conversation.
-            'session' => is_string($said['session'] ?? null) && preg_match('/\A[0-9a-f-]{36}\z/i', $said['session']) === 1 ? $said['session'] : ($narration['film']['session'] ?? null),
-            'job' => (string) ($narration['film']['job'] ?? $asset->getId()),
-            'progress' => null,
-            'started_at' => null,
-            'reached' => null,
-        ] + $narration['film'];
-        $asset->narrate($narration);
-        $asset->resetTries();
-        $this->em->flush();
-        $this->notes->filmPlanned($asset->getTrainingRequest(), $version > 1);
     }
 
     /**
@@ -462,30 +472,40 @@ class FilmJobs
         ) {
             throw new InvalidArgumentException('A film says its size, its SHA-256 and its length.');
         }
-        if (self::stage($asset) !== self::MAKE) {
-            throw new InvalidArgumentException('The scenario of this film is not validated.');
+        $db = $this->em->getConnection();
+        $lock = 'film_settle:' . (string) $asset->getId();
+        $gotLock = (int) $db->fetchOne('SELECT GET_LOCK(?, 10)', [$lock]) === 1;
+        try {
+            $this->em->refresh($asset);
+            if (self::stage($asset) !== self::MAKE) {
+                throw new InvalidArgumentException('The scenario of this film is not validated.');
+            }
+            if ($this->store->size($asset->sourceKey()) !== $size) {
+                throw new InvalidArgumentException('The film is not in the storage, or not whole.');
+            }
+            $subtitles = is_string($made['subtitles'] ?? null) && strlen($made['subtitles']) <= self::MAX_SUBTITLES_BYTES ? $made['subtitles'] : '';
+            $said = is_array($made['bilan'] ?? null) ? $made['bilan'] : [];
+            $narration = $asset->getNarration() ?? [];
+            $narration['film'] = [
+                'cues' => self::cues($subtitles, $duration),
+                // The session of the studio: a retouch takes the conversation up where it stopped.
+                'session' => is_string($said['session'] ?? null) && preg_match('/\A[0-9a-f-]{36}\z/i', $said['session']) === 1 ? $said['session'] : null,
+                'job' => (string) ($narration['film']['job'] ?? $asset->getId()),
+                'cost_usd' => is_int($said['cout_usd_estime'] ?? null) || is_float($said['cout_usd_estime'] ?? null) ? round((float) $said['cout_usd_estime'], 2) : null,
+                'turns' => is_int($said['tours'] ?? null) ? $said['tours'] : null,
+                'made_ms' => is_int($said['duree_ms'] ?? null) ? $said['duree_ms'] : null,
+                'progress' => null,
+            ] + $narration['film'];
+            $asset->narrate($narration);
+            $asset->filmDelivered($size, $sha, $duration);
+            $this->styleMade($asset, $made['style'] ?? null);
+            $this->em->flush();
+            $this->pay($asset, $said);
+        } finally {
+            if ($gotLock) {
+                $db->executeStatement('SELECT RELEASE_LOCK(?)', [$lock]);
+            }
         }
-        if ($this->store->size($asset->sourceKey()) !== $size) {
-            throw new InvalidArgumentException('The film is not in the storage, or not whole.');
-        }
-        $subtitles = is_string($made['subtitles'] ?? null) && strlen($made['subtitles']) <= self::MAX_SUBTITLES_BYTES ? $made['subtitles'] : '';
-        $said = is_array($made['bilan'] ?? null) ? $made['bilan'] : [];
-        $this->pay($asset, $said);
-        $narration = $asset->getNarration() ?? [];
-        $narration['film'] = [
-            'cues' => self::cues($subtitles, $duration),
-            // The session of the studio: a retouch takes the conversation up where it stopped.
-            'session' => is_string($said['session'] ?? null) && preg_match('/\A[0-9a-f-]{36}\z/i', $said['session']) === 1 ? $said['session'] : null,
-            'job' => (string) ($narration['film']['job'] ?? $asset->getId()),
-            'cost_usd' => is_int($said['cout_usd_estime'] ?? null) || is_float($said['cout_usd_estime'] ?? null) ? round((float) $said['cout_usd_estime'], 2) : null,
-            'turns' => is_int($said['tours'] ?? null) ? $said['tours'] : null,
-            'made_ms' => is_int($said['duree_ms'] ?? null) ? $said['duree_ms'] : null,
-            'progress' => null,
-        ] + $narration['film'];
-        $asset->narrate($narration);
-        $asset->filmDelivered($size, $sha, $duration);
-        $this->styleMade($asset, $made['style'] ?? null);
-        $this->em->flush();
     }
 
     /**

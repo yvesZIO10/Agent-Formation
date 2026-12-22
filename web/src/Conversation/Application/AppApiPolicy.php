@@ -183,12 +183,12 @@ final class AppApiPolicy
         }
         $sub = $wm[1] ?? '';
 
-        // Update workspace name/profile.
+        // Update workspace name/address only: anything else in the body (owner_id…) waits for the click.
         if ($sub === '' && in_array($method, ['PATCH', 'POST'], true)) {
-            return false;
+            return array_diff(array_keys($body), ['name', 'address']) !== [];
         }
 
-        // Teams: create, rename, add existing member, mark team lead (DELETE member/team requires click).
+        // Teams: create, rename, add existing member (marking a lead, who then follows the team, and DELETE require click).
         if ($method === 'POST' && $sub === '/teams') {
             return false;
         }
@@ -196,9 +196,6 @@ final class AppApiPolicy
             return false;
         }
         if ($method === 'POST' && preg_match('#^/teams/' . $w . '/members$#i', $sub) === 1) {
-            return false;
-        }
-        if ($method === 'PUT' && preg_match('#^/teams/' . $w . '/members/' . $w . '/lead$#i', $sub) === 1) {
             return false;
         }
 

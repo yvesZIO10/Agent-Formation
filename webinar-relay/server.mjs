@@ -13,7 +13,8 @@ const HOST_BRIDGE_HTML = fs.readFileSync(path.join(__dirname, 'host-bridge.html'
 
 const PORT = Number(process.env.PORT || 3200);
 const CHROMIUM_PATH = process.env.CHROMIUM_PATH || '/usr/bin/chromium';
-const RELAY_SECRET = (process.env.WEBINAR_RELAY_SECRET || process.env.DEMO_BROWSER_SECRET || process.env.JWT_TOKEN || '').trim();
+// A secret of its own: the relay never falls back to the session key of the platform (JWT_TOKEN).
+const RELAY_SECRET = (process.env.WEBINAR_RELAY_SECRET || '').trim();
 const PLATFORM_URL = (process.env.PLATFORM_URL || 'http://app:8080').replace(/\/+$/, '');
 const MAX_ROOMS = Math.max(1, Number(process.env.WEBINAR_RELAY_MAX_ROOMS || 20));
 const EMPTY_ROOM_GRACE_MS = Math.max(5_000, Number(process.env.WEBINAR_RELAY_EMPTY_GRACE_MS || 60_000));
@@ -60,7 +61,8 @@ function verifyJoinTicket(ticket, expectedRoomKey) {
         webinarId: String(payload.webinar_id),
         participantId: String(payload.participant_id),
         name: String(payload.name || 'Participant').slice(0, 120),
-        firstName: String(payload.first_name || payload.name || 'Participant').split(/\s+/)[0].slice(0, 60),
+        // Spoken by the model inside its instructions: letters only, never words for it to obey.
+        firstName: String(payload.first_name || payload.name || '').split(/\s+/)[0].replace(/[^\p{L}\p{M}'’.-]/gu, '').slice(0, 40) || 'Participant',
         role: payload.role === 'host' ? 'host' : 'attendee',
         isDryRun: Boolean(payload.is_dry_run),
     };
@@ -157,7 +159,9 @@ function createRoom(roomKey, webinarId, isDryRun) {
         followPage: null,
         aiQuietTimer: null,
         pendingCalls: [],
+        queuedToolCalls: [],
         runningTools: false,
+        hostTeardownPromise: null,
         saidAssistant: '',
         saidAssistantTimer: null,
         saidSpeaker: '',
@@ -430,37 +434,45 @@ function applyStageCommand(room, cmd) {
 }
 
 async function runHostToolCalls(room, calls) {
-    if (room.runningTools || !calls.length) return;
+    if (!calls.length) return;
+    if (room.runningTools) {
+        room.queuedToolCalls.push(...calls);
+        return;
+    }
     room.runningTools = true;
     room.liveStatus = 'working';
     broadcastJson(room, { type: 'room_status', live_status: 'working', live_error: null });
 
     try {
-        for (const call of calls) {
-            let outputStr;
-            try {
-                const speakerMeta = room.activeSpeaker || room.lastSpeakerMeta;
-                const res = await callPlatform('POST', '/api/internal/webinar-relay/tools', {
-                    webinar_id: room.webinarId,
-                    room_key: room.roomKey,
-                    is_dry_run: room.isDryRun,
-                    participant_id: speakerMeta?.participantId || null,
-                    name: call.name,
-                    arguments: call.arguments || '{}',
-                }, 25_000);
-                if (res?.data?.stage_command) {
-                    applyStageCommand(room, res.data.stage_command);
+        let batch = [...calls];
+        while (batch.length > 0) {
+            for (const call of batch) {
+                let outputStr;
+                try {
+                    const speakerMeta = room.activeSpeaker || room.lastSpeakerMeta;
+                    const res = await callPlatform('POST', '/api/internal/webinar-relay/tools', {
+                        webinar_id: room.webinarId,
+                        room_key: room.roomKey,
+                        is_dry_run: room.isDryRun,
+                        participant_id: speakerMeta?.participantId || null,
+                        name: call.name,
+                        arguments: call.arguments || '{}',
+                    }, 25_000);
+                    if (res?.data?.stage_command) {
+                        applyStageCommand(room, res.data.stage_command);
+                    }
+                    outputStr = typeof res?.output === 'string'
+                        ? res.output
+                        : JSON.stringify(res?.data?.output ?? { ok: true });
+                } catch (err) {
+                    outputStr = JSON.stringify({ error: String(err?.message || 'Tool execution failed') });
                 }
-                outputStr = typeof res?.output === 'string'
-                    ? res.output
-                    : JSON.stringify(res?.data?.output ?? { ok: true });
-            } catch (err) {
-                outputStr = JSON.stringify({ error: String(err?.message || 'Tool execution failed') });
+                sendDcToHost(room, {
+                    type: 'response.item.create',
+                    item: { type: 'function_call_output', call_id: call.call_id, output: outputStr },
+                });
             }
-            sendDcToHost(room, {
-                type: 'response.item.create',
-                item: { type: 'function_call_output', call_id: call.call_id, output: outputStr },
-            });
+            batch = room.queuedToolCalls.splice(0);
         }
     } finally {
         room.runningTools = false;
@@ -598,6 +610,15 @@ function grantFloorToEntry(room, entry) {
         levelSentAt: 0,
     };
 
+    // Explicit barge-in: gpt-live-1.1 does not accept legacy Realtime 'response.cancel'.
+    // Mute outgoing AI audio relay while the human speaker holds the floor and instruct the model to yield immediately.
+    room.aiSpeaking = false;
+    clearTimeout(room.aiQuietTimer);
+    if (room.liveStatus === 'speaking') {
+        room.liveStatus = 'live';
+        broadcastJson(room, { type: 'room_status', live_status: 'live', live_error: null });
+    }
+
     sendJson(client.ws, {
         type: 'floor_granted',
         max_turn_sec: maxSec,
@@ -608,8 +629,8 @@ function grantFloorToEntry(room, entry) {
         type: 'session.commentary.append',
         delegation_id: null,
         content: entry.role === 'host'
-            ? `[Intervention de l’hôte] ${entry.firstName} (l’organisateur) prend la parole en direct. Écoute ses consignes et réponds brièvement.`
-            : `[Prise de parole prioritaire] ${entry.firstName} vient de lever la main et a maintenant le micro en direct (max ${maxSec}s). Salue-le brièvement par son prénom, écoute sa question, réponds avec précision depuis la base de connaissances (appelle search_knowledge si nécessaire), puis reprends le webinaire.`,
+            ? `[Interruption prioritaire de l’hôte] Arrête immédiatement ta phrase en cours : ${entry.firstName} (l’organisateur) prend la parole en direct. Écoute ses consignes sans lui couper la parole puis réponds brièvement.`
+            : `[Interruption prioritaire] Arrête immédiatement ta phrase en cours : ${entry.firstName} vient de lever la main et a le micro en direct (max ${maxSec}s). Écoute sa question sans lui couper la parole, réponds avec précision depuis la base de connaissances (appelle search_knowledge si nécessaire), puis reprends le webinaire.`,
     });
 
     broadcastFloorState(room);
@@ -746,8 +767,15 @@ function handleHostDcEvent(room, rawData) {
             const deckInfo = room.roomMeta.hasDeck
                 ? `Un support PDF de ${room.roomMeta.deckPagesCount} slide(s) est chargé (slide active : ${room.stage.currentPage}).`
                 : 'Aucune slide PDF n’est chargée : pilote la démonstration logiciel ou présente le plan configuré.';
+            const historySummary = isReconnect
+                ? room.recentTurns
+                    .slice(-8)
+                    .map((t) => `${t.author_name || t.role || 'Intervenant'} : ${String(t.content || '').replace(/\s+/g, ' ').slice(0, 260)}`)
+                    .join(' | ')
+                    .slice(0, 2000)
+                : '';
             const intro = isReconnect
-                ? `[Reconnexion technique] La liaison audio du webinaire vient d’être rétablie. Reprends naturellement exactement où tu en étais (slide ${room.stage.currentPage}). Dernier propos : « ${room.recentTurns[room.recentTurns.length - 1]?.content?.slice(0, 180) || ''} ».`
+                ? `[Reconnexion technique] La liaison audio du webinaire vient d’être rétablie (slide active : ${room.stage.currentPage}). Tu conserves toute la mémoire des échanges précédents ci-dessous. Reprends naturellement en 1 phrase sans recommencer depuis le début.\nHistorique récent de la session : ${historySummary}`
                 : `[Début du webinaire en direct 1-vers-N] La salle est ouverte (${room.clients.size} participant(s) connecté(s)). ${deckInfo} Souhaite chaleureusement la bienvenue à tous les participants, rappelle en 1 phrase qu’ils peuvent lever la main ou poser leurs questions dans le Q&A, puis lance la présentation (appelle go_to_page(1) si un PDF est chargé) et déroule les slides de manière fluide et vivante.`;
 
             sendDcToHost(room, {
@@ -899,24 +927,34 @@ function stopVoiceMeter(room) {
 }
 
 async function teardownHost(room) {
-    room.voiceReady = false;
-    stopVoiceMeter(room);
-    clearTimeout(room.reconnectTimer);
-    room.reconnectTimer = null;
-    if (room.hostWs) {
-        try { sendJson(room.hostWs, { type: 'shutdown' }); } catch {}
-        try { room.hostWs.close(); } catch {}
-        room.hostWs = null;
+    if (room.hostTeardownPromise) {
+        return room.hostTeardownPromise;
     }
-    if (room.hostPage) {
-        try { await room.hostPage.close(); } catch {}
-        room.hostPage = null;
-    }
-    if (room.hostContext) {
-        try { await room.hostContext.close(); } catch {}
-        room.hostContext = null;
-    }
-    room.hostBooting = false;
+    room.hostTeardownPromise = (async () => {
+        room.voiceReady = false;
+        stopVoiceMeter(room);
+        clearTimeout(room.reconnectTimer);
+        room.reconnectTimer = null;
+        if (room.hostWs) {
+            try { sendJson(room.hostWs, { type: 'shutdown' }); } catch {}
+            try { room.hostWs.close(); } catch {}
+            room.hostWs = null;
+        }
+        if (room.hostPage) {
+            const p = room.hostPage;
+            room.hostPage = null;
+            try { await p.close(); } catch {}
+        }
+        if (room.hostContext) {
+            const c = room.hostContext;
+            room.hostContext = null;
+            try { await c.close(); } catch {}
+        }
+        room.hostBooting = false;
+    })().finally(() => {
+        room.hostTeardownPromise = null;
+    });
+    return room.hostTeardownPromise;
 }
 
 function scheduleHostReconnect(room, reason) {
@@ -941,6 +979,9 @@ function scheduleHostReconnect(room, reason) {
 }
 
 async function ensureHostStarted(room) {
+    if (room.hostTeardownPromise) {
+        await room.hostTeardownPromise;
+    }
     if (room.hostBooting || room.hostPage) return;
     room.hostBooting = true;
     room.liveStatus = 'connecting';
@@ -1188,7 +1229,10 @@ function attachHostWs(room, ws) {
         if (isBinary) {
             const buf = Buffer.isBuffer(data) ? data : Buffer.from(data);
             if (buf.length > 1 && buf[0] === 0x01) {
-                broadcastBinary(room, buf);
+                // Suppress stale AI speech frames while a human speaker holds the floor (clean zero-overlap barge-in).
+                if (room.activeSpeaker === null) {
+                    broadcastBinary(room, buf);
+                }
             }
             return;
         }

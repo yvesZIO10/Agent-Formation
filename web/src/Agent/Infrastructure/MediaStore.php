@@ -405,10 +405,18 @@ class MediaStore
         if ($this->bucketChecked) {
             return;
         }
+        $marker = sys_get_temp_dir() . '/demobox_s3_bucket_' . sha1((string) $this->endpoint . "\0" . (string) $this->bucket);
+        $mtime = @filemtime($marker);
+        if (is_int($mtime) && time() - $mtime < 600) {
+            $this->bucketChecked = true;
+
+            return;
+        }
         // A key of R2 limited to its bucket may not ask about the bucket: a refusal means it is there.
         if (!$this->client()->doesBucketExistV2((string) $this->bucket, true)) {
             $this->client()->createBucket(['Bucket' => $this->bucket]);
         }
+        @touch($marker);
         $this->bucketChecked = true;
     }
 

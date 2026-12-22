@@ -18,7 +18,7 @@ import { QuestionCard } from './QuestionCard';
 import { Forbidden, LoadError, Loading } from '../common';
 import { CREDITS_UPDATED, announceCreditsExhausted, api, canSeeTeams, cn, focusComposer, humanError, isCreditsExhaustedCode, onPhone, readDraft, readPlanRequest, requestHeaders, saveDraft, savePlanRequest, upload, useResource } from '../lib';
 import { toolLabel } from './tool-labels';
-import { requestLine } from '../request-line';
+import { missingDocumentsLine, requestLine } from '../request-line';
 import { ACTIVE } from '../request-status.js';
 import { Brand, ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
 import { ArtifactCard } from '../ui/artifact-card';
@@ -463,7 +463,7 @@ function AnnouncementOfCard({ input, workspace, onBlocked }) {
                     className="prose-thread min-w-0 break-words text-[var(--ds-text-secondary)]"
                     // The Markdown is sanitised by markdownToHtml, as everywhere in the thread.
                     // eslint-disable-next-line react/no-danger
-                    dangerouslySetInnerHTML={{ __html: markdownToHtml(input?.body ?? '') }}
+                    dangerouslySetInnerHTML={{ __html: markdownToHtml(input?.body ?? '', false, '', { localImages: true }) }}
                 />
             </div>
         </div>
@@ -1974,7 +1974,8 @@ function RequestProgress({ path, workspace, onChange, onRequest, onOpenVideo, ca
             />
         );
     }
-    return null;
+    const missing = missingDocumentsLine(request);
+    return missing && <p role="status" className="text-xs text-[var(--ds-text-secondary)]" data-testid="request-progress">{missing}</p>;
 }
 
 /**

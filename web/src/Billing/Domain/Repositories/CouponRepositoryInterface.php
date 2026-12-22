@@ -36,6 +36,14 @@ interface CouponRepositoryInterface extends RepositoryInterface
     public function remove(CouponEntity $coupon): static;
 
     /**
+     * One more use of the coupon, unless its limit is reached. A single
+     * conditional UPDATE: two orders paid at the last use cannot both take it.
+     *
+     * @return bool False when the limit was reached: nothing counted.
+     */
+    public function redeem(CouponEntity $coupon): bool;
+
+    /**
      * Find entity by id
      *
      * @param Id $id

@@ -107,8 +107,8 @@ class StatusApi extends AdminApi implements
             'mail_transport' => trim((string) ($this->mailTransport ?: env('MAIL_TRANSPORT', 'null'))),
         ];
         $data['services'] = [
-            'demo_browser' => $this->probeService(rtrim((string) env('DEMO_BROWSER_URL', 'http://demo-browser:3900'), '/') . '/health'),
-            'webinar_relay' => $this->probeService(rtrim((string) env('WEBINAR_RELAY_URL', 'http://webinar-relay:3800'), '/') . '/health'),
+            'demo_browser' => $this->probeService(rtrim((string) env('DEMO_BROWSER_URL', 'http://demo-browser:3100'), '/') . '/health'),
+            'webinar_relay' => $this->probeService(rtrim((string) env('WEBINAR_RELAY_URL', 'http://webinar-relay:3200'), '/') . '/health'),
         ];
         // The backup of the night (scripts/backup.sh), on the server only.
         $backup = HealthRequestHandler::lastBackup($this->privateDir);
@@ -130,6 +130,13 @@ class StatusApi extends AdminApi implements
     {
         $storage = $this->store->isConfigured() && $this->store->reachable();
         $uri = $request->getUri();
+        $forwardedProto = strtolower(trim(explode(',', $request->getHeaderLine('X-Forwarded-Proto'))[0] ?? ''));
+        $siteDomain = trim((string) env('SITE_DOMAIN', ''));
+        $scheme = $forwardedProto === 'https'
+            || $uri->getScheme() === 'https'
+            || ($siteDomain !== '' && strcasecmp($uri->getHost(), $siteDomain) === 0 && strtolower((string) env('ENVIRONMENT', 'prod')) === 'prod')
+            ? 'https'
+            : ($uri->getScheme() ?: 'http');
         $seen = $this->worker->last();
         $age = $seen === null ? null : time() - $seen;
 
@@ -137,7 +144,7 @@ class StatusApi extends AdminApi implements
             'storage' => $storage,
             'bucket' => $this->store->bucket(),
             'host' => $this->store->host(),
-            'browser' => $storage ? $this->store->readableFrom($uri->getScheme() . '://' . $uri->getAuthority()) : null,
+            'browser' => $storage ? $this->store->readableFrom($scheme . '://' . $uri->getAuthority()) : null,
             'worker' => match (true) {
                 $age === null => 'missing',
                 $age <= 60 => 'healthy',

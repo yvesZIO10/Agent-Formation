@@ -18,6 +18,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\CommandBus\Exception\NoHandlerFoundException;
 use User\Application\Commands\UpdatePasswordCommand;
+use User\Application\Services\AuthenticationRateLimiter;
 use User\Domain\Entities\UserEntity;
 use User\Domain\Exceptions\InvalidPasswordException;
 use User\Domain\Exceptions\UserNotFoundException;
@@ -34,7 +35,8 @@ class ChangePasswordRequestHandler extends AccountApi implements
      */
     public function __construct(
         private Validator $validator,
-        private Dispatcher $dispatcher
+        private Dispatcher $dispatcher,
+        private AuthenticationRateLimiter $rateLimiter,
     ) {
     }
 
@@ -53,6 +55,10 @@ class ChangePasswordRequestHandler extends AccountApi implements
 
         $this->validateRequest($request);
         $payload = (object) $request->getParsedBody();
+
+        if ($this->rateLimiter->consumeReauthentication((string) $user->getId()->getValue()) > 0) {
+            throw new HttpException('Too many requests. Please try again later.', StatusCode::TOO_MANY_REQUESTS);
+        }
 
         $cmd = new UpdatePasswordCommand(
             $user,

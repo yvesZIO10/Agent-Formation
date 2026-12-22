@@ -128,9 +128,9 @@ final class TwoFactorAuthTest extends HttpTestCase
         $afterUse = $this->json($this->request('GET', '/api/account/two-factor', $user))['data'];
         self::assertSame(7, $afterUse['recovery_codes_remaining']);
 
-        // 8. Regenerate recovery codes with next TOTP step invalidates old codes.
+        // 8. Regenerate recovery codes (password + next TOTP step) invalidates old codes.
         $nextStepCode = TotpCodec::codeForStep($secret, $currentStep + 1);
-        $regen = $this->request('POST', '/api/account/two-factor/recovery-codes', $user, ['code' => $nextStepCode]);
+        $regen = $this->request('POST', '/api/account/two-factor/recovery-codes', $user, ['password' => $password, 'code' => $nextStepCode]);
         self::assertSame(200, $regen->getStatusCode(), (string) $regen->getBody());
         $newCodes = $this->json($regen)['data']['recovery_codes'];
         self::assertCount(8, $newCodes);

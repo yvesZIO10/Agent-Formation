@@ -15,7 +15,12 @@ use Presentation\Security\PasswordRecoveryExchange;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Shared\Infrastructure\CommandBus\Dispatcher;
+use User\Application\Commands\ReadUserCommand;
 use User\Domain\Entities\UserEntity;
+use User\Domain\Exceptions\InvalidTokenException;
+use User\Domain\Exceptions\UserNotFoundException;
+use User\Domain\ValueObjects\RecoveryToken;
 use User\Domain\ValueObjects\Role;
 
 /**
@@ -35,6 +40,7 @@ class PasswordResetRequestHandler extends AbstractRequestHandler implements
      */
     public function __construct(
         private PasswordRecoveryExchange $exchange,
+        private Dispatcher $dispatcher,
     ) {
     }
 
@@ -78,7 +84,10 @@ class PasswordResetRequestHandler extends AbstractRequestHandler implements
             );
         }
 
-        $cookieHeader = $this->exchange->exchange($userId, $rawToken);
+        $freshToken = $this->freshToken($userId, $rawToken);
+        $cookieHeader = $freshToken === null
+            ? null
+            : $this->exchange->exchange($userId, $freshToken);
         if ($cookieHeader === null) {
             return new RedirectResponse(
                 '/login',
@@ -94,6 +103,26 @@ class PasswordResetRequestHandler extends AbstractRequestHandler implements
                 'Set-Cookie' => $cookieHeader,
             ],
         );
+    }
+
+    /**
+     * The link works once: its token is traded for a fresh one that only the
+     * cookie carries, so the URL left in a history or a log is already dead.
+     */
+    private function freshToken(string $userId, string $rawToken): ?string
+    {
+        if (preg_match('/\A[A-Za-z0-9_-]{43}\z/D', $rawToken) !== 1) {
+            return null;
+        }
+
+        try {
+            /** @var UserEntity $user */
+            $user = $this->dispatcher->dispatch(new ReadUserCommand($userId));
+
+            return $user->exchangeRecoveryToken(new RecoveryToken($rawToken))->value;
+        } catch (UserNotFoundException | InvalidTokenException) {
+            return null;
+        }
     }
 
     /** @return array<string,string> */

@@ -29,7 +29,7 @@ final class DemoBrowserClient
         ?string $secret = null,
     ) {
         $this->baseUrl = rtrim($baseUrl ?? (string) env('DEMO_BROWSER_URL', 'http://demo-browser:3100'), '/');
-        $this->secret = trim($secret ?? (string) env('DEMO_BROWSER_SECRET', (string) env('JWT_TOKEN', '')));
+        $this->secret = trim($secret ?? (string) env('DEMO_BROWSER_SECRET', ''));
     }
 
     public function isConfigured(): bool
@@ -216,14 +216,20 @@ final class DemoBrowserClient
         $iv = substr($raw, 0, 12);
         $tag = substr($raw, 12, 16);
         $ciphertext = substr($raw, 28);
-        $plain = openssl_decrypt($ciphertext, 'aes-256-gcm', self::cryptoKey(), OPENSSL_RAW_DATA, $iv, $tag);
+        // A password saved while DEMO_BROWSER_SECRET still fell back to JWT_TOKEN stays readable.
+        foreach (array_unique([self::cryptoKey(), self::cryptoKey(trim((string) env('JWT_TOKEN', '')))]) as $key) {
+            $plain = openssl_decrypt($ciphertext, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
+            if (is_string($plain)) {
+                return $plain;
+            }
+        }
 
-        return is_string($plain) ? $plain : null;
+        return null;
     }
 
-    private static function cryptoKey(): string
+    private static function cryptoKey(?string $seed = null): string
     {
-        $seed = trim((string) env('DEMO_BROWSER_SECRET', (string) env('JWT_TOKEN', 'agent-formation-demo-fallback')));
+        $seed ??= trim((string) env('DEMO_BROWSER_SECRET', (string) env('JWT_TOKEN', 'agent-formation-demo-fallback')));
 
         return hash('sha256', 'af-demo-browser-secret|' . $seed, true);
     }

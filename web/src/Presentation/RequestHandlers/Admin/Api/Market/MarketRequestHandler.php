@@ -10,6 +10,7 @@ use Easy\Router\Attributes\Path;
 use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
 use Billing\Infrastructure\Payments\Exceptions\PaymentException;
+use Billing\Infrastructure\Payments\Exceptions\UnknownOutcomeException;
 use Learning\Application\Listings;
 use Learning\Application\Payouts;
 use Learning\Application\Refunds;
@@ -70,6 +71,8 @@ class MarketRequestHandler extends AdminApi implements RequestHandlerInterface
                 if ($request->getAttribute('decision') !== null) {
                     try {
                         $this->refunds->decide((string) $request->getAttribute('rid'), (string) $request->getAttribute('decision'), $body['reason'] ?? null, $user);
+                    } catch (UnknownOutcomeException) {
+                        throw new HttpException(message: 'Pas de réponse claire du prestataire de paiement : le remboursement est peut-être parti. Vérifiez-le dans son tableau de bord avant toute autre action.', statusCode: StatusCode::BAD_GATEWAY, errorCode: 'payment_outcome_unknown');
                     } catch (PaymentException) {
                         throw new HttpException(message: 'Paystack did not take the refund. Nothing changed: try again in a moment.', statusCode: StatusCode::BAD_GATEWAY, errorCode: 'payment_gateway_error');
                     }

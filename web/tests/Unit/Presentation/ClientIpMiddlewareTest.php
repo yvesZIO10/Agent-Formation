@@ -55,6 +55,49 @@ final class ClientIpMiddlewareTest extends TestCase
         );
     }
 
+    public function testOnlyTheRightMostUntrustedForwardedForHopIsBelieved(): void
+    {
+        // The proxy rewrites X-Forwarded-For only: Forwarded and the like, and
+        // the hops left of the one it wrote, are whatever the client sent.
+        self::assertSame(
+            '198.51.100.25',
+            $this->resolveIp(
+                new ClientIpMiddleware(['203.0.113.0/24']),
+                '203.0.113.10',
+                [
+                    'Forwarded' => 'for=192.0.2.66',
+                    'Client-Ip' => '192.0.2.67',
+                    'X-Cluster-Client-Ip' => '192.0.2.68',
+                    'X-Forwarded-For' => '192.0.2.69, 198.51.100.25, 203.0.113.11',
+                ]
+            )
+        );
+    }
+
+    public function testForwardedHeaderFromTrustedProxyIsIgnored(): void
+    {
+        self::assertSame(
+            '203.0.113.10',
+            $this->resolveIp(
+                new ClientIpMiddleware(['203.0.113.10']),
+                '203.0.113.10',
+                ['Forwarded' => 'for=192.0.2.66', 'Client-Ip' => '192.0.2.67']
+            )
+        );
+    }
+
+    public function testUnreadableProxyHopIsNotSkippedForAClientHop(): void
+    {
+        self::assertSame(
+            '203.0.113.10',
+            $this->resolveIp(
+                new ClientIpMiddleware(['203.0.113.10']),
+                '203.0.113.10',
+                '192.0.2.69, not-an-ip'
+            )
+        );
+    }
+
     public function testInvalidProxyConfigurationFailsClosed(): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -69,10 +112,11 @@ final class ClientIpMiddlewareTest extends TestCase
         ];
     }
 
+    /** @param string|array<string,string> $forwarded X-Forwarded-For, or headers */
     private function resolveIp(
         ClientIpMiddleware $middleware,
         string $remoteAddress,
-        string $forwardedFor,
+        string|array $forwarded,
     ): ?string {
         $captured = (object) ['ip' => null];
         $handler = new class ($captured) implements RequestHandlerInterface {
@@ -89,10 +133,13 @@ final class ClientIpMiddlewareTest extends TestCase
             }
         };
 
-        $request = (new ServerRequest(
+        $request = new ServerRequest(
             ['REMOTE_ADDR' => $remoteAddress],
             body: 'php://memory'
-        ))->withHeader('X-Forwarded-For', $forwardedFor);
+        );
+        foreach (is_string($forwarded) ? ['X-Forwarded-For' => $forwarded] : $forwarded as $name => $value) {
+            $request = $request->withHeader($name, $value);
+        }
         $middleware->process($request, $handler);
 
         return $captured->ip;

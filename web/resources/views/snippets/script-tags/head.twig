@@ -28,32 +28,33 @@
 <script>
   window.intercomSettings = {
     api_base: "https://api-iam.intercom.io",
-    app_id: "{{ option.script_tags.intercom.app_id }}",
+    app_id: "{{ option.script_tags.intercom.app_id|e('js') }}",
 
     {% if user is defined %}
-    name: `{{ user.first_name }} {{ user.last_name }}`, 
-    user_id: `{{ user.id }}`,
-    email: `{{ user.email }}`,
+    {# Names come from the people themselves: escaped for a JavaScript string, never a template literal. #}
+    name: "{{ (user.first_name ~ ' ' ~ user.last_name)|e('js') }}",
+    user_id: "{{ user.id|e('js') }}",
+    email: "{{ user.email|e('js') }}",
     created_at: {{ user.created_at }},
     company: {
-      id: `{{ workspace.id }}`,
-      name: `{{ workspace.name }}`,
+      id: "{{ workspace.id|e('js') }}",
+      name: "{{ workspace.name|e('js') }}",
       created_at: {{ workspace.created_at }},
       {% if workspace.subscription %}
-      plan: `{{ workspace.subscription.plan.title }}`,
+      plan: "{{ workspace.subscription.plan.title|e('js') }}",
       {% endif %}
     },
     companies: [
       {% for ws in workspace_selector.data|default([]) %}
       {
-        id: `{{ ws.id }}`,
-        name: `{{ ws.name }}`,
+        id: "{{ ws.id|e('js') }}",
+        name: "{{ ws.name|e('js') }}",
       },  
       {% endfor %}
     ],
     
     {% if intercom_user_hash is defined and intercom_user_hash %}
-    user_hash: "{{ intercom_user_hash }}",
+    user_hash: "{{ intercom_user_hash|e('js') }}",
     {% endif %}
     {% endif %}
 
@@ -61,7 +62,7 @@
 </script>
 
 <script>
-(function(){var w=window;var ic=w.Intercom;if(typeof ic==="function"){ic('reattach_activator');ic('update',w.intercomSettings);}else{var d=document;var i=function(){i.c(arguments);};i.q=[];i.c=function(args){i.q.push(args);};w.Intercom=i;var l=function(){var s=d.createElement('script');s.type='text/javascript';s.async=true;s.src='https://widget.intercom.io/widget/{{ option.script_tags.intercom.app_id }}';var x=d.getElementsByTagName('script')[0];x.parentNode.insertBefore(s,x);};if(document.readyState==='complete'){l();}else if(w.attachEvent){w.attachEvent('onload',l);}else{w.addEventListener('load',l,false);}}})();
+(function(){var w=window;var ic=w.Intercom;if(typeof ic==="function"){ic('reattach_activator');ic('update',w.intercomSettings);}else{var d=document;var i=function(){i.c(arguments);};i.q=[];i.c=function(args){i.q.push(args);};w.Intercom=i;var l=function(){var s=d.createElement('script');s.type='text/javascript';s.async=true;s.src='https://widget.intercom.io/widget/{{ option.script_tags.intercom.app_id|e('js') }}';var x=d.getElementsByTagName('script')[0];x.parentNode.insertBefore(s,x);};if(document.readyState==='complete'){l();}else if(w.attachEvent){w.attachEvent('onload',l);}else{w.addEventListener('load',l,false);}}})();
 </script>
 {% endif %}
 
@@ -73,12 +74,12 @@
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     OneSignalDeferred.push(async function (OneSignal) {
       await OneSignal.init({
-        appId: `{{ option.onesignal.app_id ?? '' }}`,
+        appId: "{{ (option.onesignal.app_id ?? '')|e('js') }}",
         serviceWorkerParam: { scope: "/push/onesignal/" },
         serviceWorkerPath: "push/onesignal/OneSignalSDKWorker.js"
       });
 
-      let userId = `{{ user.id ?? '' }}`;
+      let userId = "{{ (user.id ?? '')|e('js') }}";
       if (userId != '') {
         await OneSignal.login(userId);
       } else {

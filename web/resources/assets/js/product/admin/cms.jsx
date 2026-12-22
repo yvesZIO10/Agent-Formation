@@ -1422,7 +1422,7 @@ export function CmsEditor() {
                                 )}
                                 <hr className="my-6 border-[var(--ds-border-divider)]" />
                                 <div className="prose-editorial min-w-0">
-                                    <ChatMarkdown text={form.content || ''} scope={`cms-preview-${form.id}`} />
+                                    <ChatMarkdown text={form.content || ''} scope={`cms-preview-${form.id}`} localImages={false} />
                                 </div>
                                 {parsedTags.length > 0 && (
                                     <div className="mt-8 flex flex-wrap gap-1.5 border-t border-[var(--ds-border-divider)] pt-5">

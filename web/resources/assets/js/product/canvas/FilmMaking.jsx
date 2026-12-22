@@ -143,7 +143,7 @@ export function FilmMaking({ film, progress, workspace, mediaId, onChanged, foot
                             className="prose-thread min-w-0 break-words text-sm"
                             // The Markdown is sanitised by markdownToHtml, as in a text lesson.
                             // eslint-disable-next-line react/no-danger
-                            dangerouslySetInnerHTML={{ __html: markdownToHtml(film.plan.text) }}
+                            dangerouslySetInnerHTML={{ __html: markdownToHtml(film.plan.text, false, '', { localImages: true }) }}
                         />
                     )}
                 </section>

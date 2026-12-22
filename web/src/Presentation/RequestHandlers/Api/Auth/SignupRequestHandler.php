@@ -23,6 +23,7 @@ use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\IpService;
 use Shared\Infrastructure\Security\PersistentRateLimiter;
 use User\Application\Commands\CreateUserCommand;
+use User\Application\Services\AuthenticationRateLimiter;
 use User\Domain\Entities\UserEntity;
 use User\Domain\Exceptions\EmailTakenException;
 
@@ -38,6 +39,7 @@ class SignupRequestHandler extends AuthApi implements
         private Validator $validator,
         private Dispatcher $dispatcher,
         private IpService $ipService,
+        private AuthenticationRateLimiter $rateLimiter,
         private PersistentRateLimiter $limiter,
         #[Inject('option.site.user_accounts_enabled')]
         private bool $userAccountsEnabled = true,
@@ -63,6 +65,19 @@ class SignupRequestHandler extends AuthApi implements
 
         $this->validateRequest($request);
         $payload = (object) $request->getParsedBody();
+
+        // Limited even when the captcha is off: per e-mail and per network address.
+        $retryAfter = $this->rateLimiter->consumeSignup(
+            (string) $payload->email,
+            (string) ($request->getAttribute(ClientIpMiddleware::class) ?: 'unknown'),
+        );
+        if ($retryAfter > 0) {
+            return new JsonResponse(
+                ['message' => function_exists('__') ? __('Too many requests. Please try again later.') : 'Trop de tentatives. Veuillez réessayer plus tard.'],
+                StatusCode::TOO_MANY_REQUESTS,
+                ['Retry-After' => (string) $retryAfter],
+            );
+        }
 
         $cmd = new CreateUserCommand(
             $payload->email,

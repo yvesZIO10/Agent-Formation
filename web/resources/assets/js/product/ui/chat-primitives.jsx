@@ -139,13 +139,14 @@ function LargeView({ title, code = null, html = null, svg = null, width = 0, hei
 }
 
 /** Shared Markdown renderer for every chat surface: SmartCodeBlock (copy + fullscreen modal), table copy, KaTeX, Mermaid diagrams, and clickable [n] citations. */
-export function ChatMarkdown({ text, scope = '', compact = false, citations = null, onCitationClick = null }) {
+export function ChatMarkdown({ text, scope = '', compact = false, citations = null, onCitationClick = null, localImages = true }) {
     const ref = useRef(null);
     const [large, setLarge] = useState(null); // What is open on the whole screen: a code or a diagram.
     const html = useMemo(() => {
-        const rendered = markdownToProductHtml(text || '', scope);
+        // Images of this site only, unless the text comes from the platform's own pages (CMS).
+        const rendered = markdownToProductHtml(text || '', scope, { localImages });
         return citations?.length ? injectCitations(rendered, citations) : rendered;
-    }, [text, scope, citations]);
+    }, [text, scope, citations, localImages]);
 
     // A table wider than the screen fades at its right edge, as long as something is left to see there.
     useEffect(() => {

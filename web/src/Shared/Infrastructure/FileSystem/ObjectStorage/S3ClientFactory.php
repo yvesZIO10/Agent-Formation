@@ -49,6 +49,8 @@ final class S3ClientFactory
             // a page never waits for the default timeouts of the network.
             'http' => ['connect_timeout' => self::CONNECT_TIMEOUT],
             'retries' => self::ATTEMPTS,
+            'request_checksum_calculation' => 'when_required',
+            'response_checksum_validation' => 'when_required',
         ];
         if ($endpoint !== '') {
             $arguments['endpoint'] = $endpoint;

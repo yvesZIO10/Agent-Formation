@@ -90,41 +90,50 @@ class VideoVisionJobs
             throw new RuntimeException('Aucun moteur de visionnage vidéo n’est configuré dans l’administration.');
         }
 
-        // Reuse any active job already running for the same asset or attachment & mode (idempotent).
-        if ($assetId !== null) {
-            $activeAssetJob = $this->findActiveForAsset($conversation, $assetId, $mode);
-            if ($activeAssetJob !== null) {
-                return $activeAssetJob;
+        // Reuse any active job already running for the same asset or attachment & mode (idempotent under lock).
+        $db = $this->em->getConnection();
+        $enqueueLock = 'vision_enqueue:' . sha1((string) $conversation->getId() . "\0" . ($assetId ?? (string) $attachment->getId()) . "\0" . $mode);
+        $gotLock = (int) $db->fetchOne('SELECT GET_LOCK(?, 5)', [$enqueueLock]) === 1;
+        try {
+            if ($assetId !== null) {
+                $activeAssetJob = $this->findActiveForAsset($conversation, $assetId, $mode);
+                if ($activeAssetJob !== null) {
+                    return $activeAssetJob;
+                }
+            }
+            $existing = $this->em->getRepository(VideoVisionJobEntity::class)->findBy(
+                ['conversation' => $conversation, 'attachment' => $attachment, 'mode' => $mode],
+                ['createdAt' => 'DESC'],
+                1,
+            );
+            if ($existing !== [] && $existing[0]->isActive()) {
+                return $existing[0];
+            }
+
+            $driver = $this->engine->driver($cfg['provider']);
+            $initialPersistent = $persistentOverride ?? ($cfg['persistent_mode'] === 'always' && $driver->supportsPersistentMode());
+
+            $job = new VideoVisionJobEntity(
+                conversation: $conversation,
+                attachment: $attachment,
+                requestedBy: $user,
+                mode: $mode,
+                provider: $cfg['provider'],
+                model: $cfg['model'],
+                execution: $cfg['execution'],
+                persistent: $initialPersistent,
+                instructions: $instructions,
+            );
+            if ($assetId !== null) {
+                $job->linkAsset($assetId);
+            }
+            $this->em->persist($job);
+            $this->em->flush();
+        } finally {
+            if ($gotLock) {
+                $db->executeStatement('SELECT RELEASE_LOCK(?)', [$enqueueLock]);
             }
         }
-        $existing = $this->em->getRepository(VideoVisionJobEntity::class)->findBy(
-            ['conversation' => $conversation, 'attachment' => $attachment, 'mode' => $mode],
-            ['createdAt' => 'DESC'],
-            1,
-        );
-        if ($existing !== [] && $existing[0]->isActive()) {
-            return $existing[0];
-        }
-
-        $driver = $this->engine->driver($cfg['provider']);
-        $initialPersistent = $persistentOverride ?? ($cfg['persistent_mode'] === 'always' && $driver->supportsPersistentMode());
-
-        $job = new VideoVisionJobEntity(
-            conversation: $conversation,
-            attachment: $attachment,
-            requestedBy: $user,
-            mode: $mode,
-            provider: $cfg['provider'],
-            model: $cfg['model'],
-            execution: $cfg['execution'],
-            persistent: $initialPersistent,
-            instructions: $instructions,
-        );
-        if ($assetId !== null) {
-            $job->linkAsset($assetId);
-        }
-        $this->em->persist($job);
-        $this->em->flush();
 
         $this->events->append($conversation, 'video-job', $job->toView());
 

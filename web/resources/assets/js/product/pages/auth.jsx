@@ -8,13 +8,9 @@ import { Logo, logout, ThemeToggle } from '../shell';
 import { Button } from '../ui/button';
 import { Alert, Card } from '../ui/misc';
 import { Checkbox } from '../ui/switch';
+import { safeRedirect } from '../../base/safe-urls';
 
 const inlineLink = 'font-medium text-[var(--ds-text-primary)] underline-offset-4 hover:underline';
-
-/** Only a path of this site: the query string comes from anywhere. */
-function safeRedirect(path) {
-    return path && path.startsWith('/') && !path.startsWith('//') && !path.includes('\\') ? path : null;
-}
 
 function Page({ title, description, children, footer, audience = __('For companies and their teams.') }) {
     return (
